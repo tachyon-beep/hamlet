@@ -160,6 +160,49 @@ For example, `checkpoint_save00002_next00040.pt` is save 2 after 40
 episodes. Use the save number for `--rewind-to-sequence`. Keep its
 matching `.pt.sha256` file beside it.
 
+### Transfer a policy
+
+Use `scripts/run_demo.py` to start a **new run** with the learned weights from a
+trusted local checkpoint. The receiving pack and level come from `--config` and
+`--level`. This example uses two shipped test packs and fresh output directories.
+
+```bash
+source_run=runs/transfer-source
+uv run scripts/run_demo.py --config configs/test/token_transfer_a --level L0_transfer \
+    --episodes 1 --inference-port 8766 --checkpoint-dir "$source_run/checkpoints"
+
+uv run scripts/run_demo.py --config configs/test/token_transfer_c --level L0_transfer \
+    --episodes 1 --inference-port 8766 --checkpoint-dir runs/transfer-target/checkpoints \
+    --transfer-checkpoint "$source_run"/checkpoints/run-*/checkpoint_save00001_next00001.pt \
+    --source-db "$source_run/metrics.db" --source-config "$source_run/config_snapshot" \
+    --source-level L0_transfer --parameter-policy partial --state-policy fresh_target
+```
+
+For an existing source, pass the exact checkpoint path. Keep the digest beside it
+and the `.run.json` declaration beside the source metrics database. Use the pack
+snapshot and level that produced the checkpoint. Supply all six transfer options
+together and choose both policies explicitly.
+
+| Option | Choices |
+| --- | --- |
+| `--parameter-policy` | `strict_complete` requires a complete match. `partial` carries compatible parameters, matches learned rows by declaration and traits by name, and leaves unmatched receiving weights at their initial values. |
+| `--state-policy` | `fresh_target` resets the receiving learner, including replay, optimizer and curiosity state. `retain_compatible` keeps the receiver's initial learner state. Neither imports the source's training history. |
+
+Both packs need compatible token-set brains, token schemas and action and reward
+meanings. Even `partial` refuses a mismatch before opening training outputs.
+Check the JSON `Transfer report` in the console or the receiver's `training.log`.
+It identifies the source publication, both levels, action heads, parameter and
+state decisions. In this example `parameters.dropped_types` includes `structure`.
+
+The receiver needs an unused metrics database. By default this is `metrics.db`
+beside its checkpoint directory. Transfer cannot rewind or resume a run.
+The receiver saves the installed weights at episode zero, before training starts.
+Keep the receiver's `<metrics-db>.transfer.json` with its run declaration and
+database. It records the source and transfer decisions. If startup fails before
+the first receiver checkpoint is published, resume refuses to substitute random
+weights. Repeat the transfer with a new metrics database in that case.
+To continue the receiver later, omit all six transfer options and [resume](#resume).
+
 ### Resume
 
 `--episodes` is the **total** episode count for the run, not the number to add. To continue,
@@ -378,7 +421,7 @@ formulas are recipes written as terms; [drive](docs/config-schemas/drive.md) lis
 | [Declared measures](docs/config-schemas/measures.md) | Shipped | Record terminal or outcome rates, final scalar values and live transition counts. |
 | Measuring progress | Shipped | `level.progress_measure` selects a measure or explicit `null`. The static clock and adaptive curiosity use the same individual world scores. Annealing requires a selection. |
 | [Learner reward transform](docs/config-schemas/learner.md#reward-transforms) | Shipped | Keep, clip or scale the immediate reward for DQN targets. Logs, evaluation and replay keep the delivered reward. |
-| Transfer between levels | Partial | Trained weights can be carried to another level, checked against the token type schema and the encoder. Learned slot identity carries by declaration key and traits by name (`src/townlet/training/transfer.py:348`). This is a Python API (`townlet.training.transfer`); no command or config drives it. |
+| Transfer between levels | Shipped | [Start a new run from a checkpoint](#transfer-a-policy) with `scripts/run_demo.py`. The command uses the same compatibility checks as `townlet.training.transfer` and reports which parameters and state carried over. |
 
 The token type schema is the transfer contract: every compilable shipped level, across 2-D and
 3-D grids, N-dimensional grids, continuous and aspatial worlds, has the same

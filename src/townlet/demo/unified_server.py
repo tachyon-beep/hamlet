@@ -31,6 +31,7 @@ from townlet.config.run_config import RunConfig
 # Import DemoRunner at module level to avoid atexit threading issues on Python 3.13 and later
 # (importing TensorBoard/TensorFlow in background threads triggers atexit registration errors)
 from townlet.demo.inference_worker import InferenceSession
+from townlet.demo.policy_transfer import PolicyTransfer
 from townlet.demo.run_identity import read_training_run, training_event_directory
 from townlet.demo.runner import DemoRunner
 from townlet.demo.viewer_access import LOOPBACK_HOST
@@ -63,6 +64,7 @@ class UnifiedServer:
         *,
         metrics_db: Path | None = None,
         rewind_to_sequence: int | None = None,
+        transfer: PolicyTransfer | None = None,
         inference_host: str = LOOPBACK_HOST,
         inference_extra_origins: Sequence[str] = (),
     ):
@@ -75,6 +77,7 @@ class UnifiedServer:
             checkpoint_dir: Directory for checkpoints (auto-generated if None)
             inference_port: Port for inference WebSocket server
             rewind_to_sequence: Discard later checkpoints and outputs before resuming.
+            transfer: Install a donor policy when starting a new run.
             inference_host: Interface the viewer listens on; loopback unless explicitly widened.
             inference_extra_origins: Browser origins the viewer's CORS allows besides the frontend dev server's.
         """
@@ -103,6 +106,7 @@ class UnifiedServer:
         self.checkpoint_dir = Path(checkpoint_dir) if checkpoint_dir else None
         self.metrics_db = metrics_db
         self.rewind_to_sequence = rewind_to_sequence
+        self.transfer = transfer
         self.inference_port = inference_port
         self.inference_host = inference_host
         self.inference_extra_origins = tuple(inference_extra_origins)
@@ -389,6 +393,7 @@ class UnifiedServer:
                 checkpoint_dir=str(self.checkpoint_dir),
                 max_episodes=self.total_episodes,
                 rewind_to_sequence=self.rewind_to_sequence,
+                transfer=self.transfer,
             ) as runner:
                 if runner.compiled.metadata.config_hash != self.resolved_launch.compiled.metadata.config_hash:
                     raise ValueError("Config changed between server and training launch")
@@ -397,7 +402,7 @@ class UnifiedServer:
                 runner.on_outputs_admitted = self._prepare_training_outputs
                 if self.shutdown_requested:
                     return
-                logger.info("[Training] Starting training loop...")
+                logger.info("[Training] Preparing training run...")
                 runner.run()
             logger.info("[Training] Training loop completed normally")
 

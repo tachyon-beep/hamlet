@@ -272,6 +272,16 @@ def _model_providers(state: Mapping[str, Any], strategy: str) -> dict[str | None
     return {record["world_id"]: record["backend"]["backend"] for record in state["worlds"]}
 
 
+def initial_receipt_state(state: dict[str, Any]) -> dict[str, Any]:
+    """Represent the shared optimizer in a string-keyed receipt without changing its native identity."""
+    origin = state["learning_reset_origin"]
+    if origin is None or None not in origin["optimizer_origins"]:
+        return state
+    owners = origin["optimizer_origins"]
+    require(state["shared_backend"] is not None and owners.keys() == {None}, "shared reset optimizer owner")
+    return dict(state, learning_reset_origin=dict(origin, optimizer_origins={"shared": owners[None]}))
+
+
 def make_learning_reset_origin(state: dict[str, Any], *, policy: ResolvedExplorationPolicy) -> dict[str, Any]:
     """Take bounded reset evidence from the settled destination before fresh native learning is installed."""
     require(state["bank_phase"] in ("initial", "completed_boundary"), "reset requires a settled initial or completed boundary")

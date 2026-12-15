@@ -52,7 +52,7 @@ name `00f971ec`.
 | Learning check (#8) | Built (#125): L0_0_minimal beats random and wait-only; L0_5_dual_resource and L1_full_observability tie wait-only; the Low Energy Delirium contrast is untested | 00f971ec: `scripts/learning_check/`, README.md:43-56; the published results used training worlds and extrinsic return |
 | Progress from declared measures | Built | Per-world outcomes, time caps and final values feed the [selected progress measure](../config-schemas/measures.md#measure-progress). |
 | Staged curriculum | Target (not built) | `curriculum/factory.py:6-8` builds `StaticCurriculum` only; its stage is always 0 (`curriculum/static.py:12-16`) |
-| Transfer between levels | Partly built | `training/transfer.py`; no command or config drives it (README) |
+| Transfer between levels | Built | [Training command](../../README.md#transfer-a-policy) through `demo/policy_transfer.py` and `training/transfer.py`, before the receiver's first episode. |
 | Several agents per world; several bound brains; brain scoping | Target (not built) | Section 13; `AGENTS.md` |
 | Pareto tracking and evolutionary operators | Target (not built) | Promised by `population/base.py:1-26`; nothing implements them |
 

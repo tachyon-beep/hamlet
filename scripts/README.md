@@ -143,6 +143,11 @@ The metrics database selects a persistent training run. By default it is the
 different database when multiple runs share a checkpoint directory. Standalone
 inference takes the same database path through `--source-db`.
 
+For [policy transfer](../README.md#transfer-a-policy), use `--transfer-checkpoint`,
+`--source-db`, `--source-config`, `--source-level`, `--parameter-policy` and
+`--state-policy` together. The receiver starts a new run. Its `training.log`
+includes the transfer report.
+
 **Note**: Frontend runs separately for better stability and Vue HMR support.
 
 ---

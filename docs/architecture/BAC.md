@@ -40,7 +40,7 @@ README wins; where either disagrees with `src/townlet/`, the source wins.
 | Batch-episode training telemetry (learner, brain, replay, drive, curiosity) | Built (#120) | `training/telemetry.py`, `QNetwork.telemetry_groups` (`networks.py:365`) |
 | Evaluation and serving | Built with separate held-out evaluation worlds (q56) | `scripts/evaluate_policy.py`, `demo/policy_evaluation.py`, `demo/live_inference.py` |
 | Curriculum | Static stage with per-world progress based on a named measure | [Progress](../config-schemas/measures.md#measure-progress) |
-| Transfer between levels | Partly built: Python API reachable only from tests | `training/transfer.py:349`; no caller in `src/townlet/demo/` or `scripts/`. *Landed since (#121, #124):* learned identity transfers by declaration key and traits by name (`training/transfer.py:64-67`, 00f971ec); the receiving brain must be the level's own |
+| Transfer between levels | Built | [Training command](../../README.md#transfer-a-policy) and Python API. Learned identity transfers by declaration key and traits by name. The receiving brain must be the level's own. |
 | Token identity stamps (`history_only`, `sums_only`) and binding findings in run records | Built (#121) | `universe/compilers/observation.py:240-292`; checkpoints record `binding_degradations` (`training/checkpoint_utils.py:390-396`, 00f971ec) |
 | Learning check against uniform-random and wait-only policies | Built (#125) | `scripts/learning_check/`; results in README "Learning check" (§2.9) |
 | Learner reward transform | Built | [DQN target transforms](../config-schemas/learner.md#reward-transforms) |
@@ -286,8 +286,8 @@ never emit a transition.
 
 ### 2.10 Transfer
 
-`training/transfer.py:349` (`transfer_artifact`) carries trained weights to another level
-through `VectorizedPopulation.apply_artifact_transfer` (`population/vectorized.py:3523`). It is
+`training/transfer.py` (`transfer_artifact`) carries trained weights to another level
+through `VectorizedPopulation.apply_artifact_transfer`. It is
 stricter than "same token schema and encoder": it refuses a `flat_mlp` encoder outright
 (`transfer.py:71-72`), and refuses unless source and target agree on the token type schema, the
 whole `brain_hash`, and every action head's meaning, which includes the drive hash,
@@ -296,8 +296,14 @@ the intrinsic policy, its selected annealing measure and the target reward trans
 learned slot identity carries by declaration key and traits by name, and anything the source
 lacks keeps the target's value. These checks run before
 `parameter_policy` is consulted, so `partial` cannot carry weights between levels whose drives or
-action sets differ. Nothing in
-`src/townlet/demo/` or `scripts/` calls it; only tests do. No command or declaration drives it.
+action sets differ.
+
+The [training command](../../README.md#transfer-a-policy) accepts an explicit source
+publication and both policies. The runner applies the verified artifact at the new
+run's bootstrap boundary, before the initial checkpoint capture and output admission.
+It saves the transferred initial boundary and records the transfer report in
+the training log before the first episode.
+Subsequent launches use the receiver's own checkpoints for resume.
 
 ### 2.11 Telemetry
 
