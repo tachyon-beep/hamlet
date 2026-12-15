@@ -27,6 +27,7 @@ _INCREMENT_GCOUNT = {
     "rules": [
         {
             "id": "inc",
+            "priority": None,
             "phase": "after_effects",
             "condition": None,
             "writes": [
@@ -36,7 +37,9 @@ _INCREMENT_GCOUNT = {
                     "composition": "overwrite",
                     "condition": None,
                     "clamp": None,
-                    "effect": None,
+                    "phase": None,
+                    "priority": None,
+                    "telemetry_label": None,
                 }
             ],
         }
@@ -50,6 +53,7 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None) 
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],

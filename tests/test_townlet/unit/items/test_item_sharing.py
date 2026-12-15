@@ -21,9 +21,10 @@ def _make_catalog(*, exclusive: bool) -> ItemsCatalogConfig:
     item_type = ItemTypeConfig(
         name="Test Item",
         icon="*",
-        tags=["test"],
         id="test_item",
         vfs_profile="test_profile",
+        duration=None,
+        cooldown=None,
         interactions=interactions,
         exclusive=exclusive,
     )

@@ -47,6 +47,7 @@ def _variable(var_id: str, scope: str, expression: str | None) -> dict:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
@@ -71,8 +72,17 @@ def _declare(pack: Path, *declarations: dict) -> None:
 
 def _rule(pack: Path, number: str) -> None:
     _declare(pack, _variable("scratch", "agent", None))
-    write = {"variable_id": "scratch", "expression": number, "composition": "overwrite", "condition": None, "clamp": None, "effect": None}
-    rule = {"id": "maths", "phase": "after_effects", "condition": None, "writes": [write]}
+    write = {
+        "variable_id": "scratch",
+        "expression": number,
+        "composition": "overwrite",
+        "condition": None,
+        "clamp": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
+    }
+    rule = {"id": "maths", "priority": None, "phase": "after_effects", "condition": None, "writes": [write]}
     append_rules(pack, [rule])
 
 

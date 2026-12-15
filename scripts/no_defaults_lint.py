@@ -11,20 +11,11 @@ Whitelist Format (supports both structural and line-based):
         <filepath>::<class>::<function>::<variable>:<rule_id>
 
     Examples:
-        # Whitelist entire module
-        src/townlet/recording/**:*
+        # A class field has no enclosing function.
+        src/townlet/config/items_config.py::ItemTypeConfig::::description:CALL003
 
-        # Whitelist entire file
-        src/townlet/demo/runner.py:*
-
-        # Whitelist all defaults in a class
-        src/townlet/agent/networks.py::SimpleQNetwork:*
-
-        # Whitelist specific function
-        src/townlet/environment/cascade_engine.py::apply_base_depletions:DEF001
-
-        # Whitelist specific field in class
-        src/townlet/training/state.py::BatchedAgentState::description:CALL003
+        # A module function has no enclosing class.
+        src/townlet/effects/collections.py::::resolve_collection:DEF001
 
     Line-based (legacy - fragile, use only when necessary):
         <filepath>:<lineno>:<rule_id>
@@ -57,14 +48,8 @@ class ASTContext:
 
     def to_path(self) -> str:
         """Convert to structural path: module::class::function::variable"""
-        parts = [self.module]
-        if self.class_name:
-            parts.append(self.class_name)
-        if self.function_name:
-            parts.append(self.function_name)
-        if self.variable_name:
-            parts.append(self.variable_name)
-        return "::".join(parts)
+        parts = (self.module, self.class_name or "", self.function_name or "", self.variable_name or "")
+        return "::".join(parts).rstrip(":")
 
 
 @dataclass
@@ -107,6 +92,8 @@ class WhitelistPattern:
                 return False
 
         # Check class
+        if self.class_pattern == "" and context.class_name:
+            return False
         if self.class_pattern and self.class_pattern != "*":
             if not context.class_name:
                 return False
@@ -114,6 +101,8 @@ class WhitelistPattern:
                 return False
 
         # Check function
+        if self.function_pattern == "" and context.function_name:
+            return False
         if self.function_pattern and self.function_pattern != "*":
             if not context.function_name:
                 return False
@@ -152,6 +141,7 @@ class NoDefaultsVisitor(ast.NodeVisitor):
         # Track AST context
         self.class_stack: list[str] = []
         self.function_stack: list[str] = []
+        self.call_targets: dict[ast.Call, str] = {}
 
     def _current_context(self, variable_name: str | None = None) -> ASTContext:
         """Get current AST context."""
@@ -247,16 +237,21 @@ class NoDefaultsVisitor(ast.NodeVisitor):
         return None
 
     def _check_assignment_value(self, value: ast.AST, var_name: str | None = None):
+        if isinstance(value, ast.Call) and var_name:
+            # Associate only the outer call with its assignment. A nested call
+            # must not inherit an exception for the receiving field.
+            self.call_targets[value] = var_name
         if isinstance(value, ast.BoolOp) and isinstance(value.op, ast.Or):
             self._report(value, "ASG001", "Logical OR used as a default (x = a or b)", var_name)
         if isinstance(value, ast.IfExp):
             self._report(value, "ASG002", "Ternary expression used as a default (x = a if cond else b)", var_name)
 
     def visit_Call(self, node: ast.Call):  # noqa: N802
+        target = self.call_targets.pop(node, None)
         # dict.get(key, default) / dict.setdefault(key, default)
         if isinstance(node.func, ast.Attribute) and node.func.attr in {"get", "setdefault"}:
             if len(node.args) >= 2:
-                self._report(node, "CALL001", f"'{node.func.attr}(..., default)' provides a default")
+                self._report(node, "CALL001", f"'{node.func.attr}(..., default)' provides a default", target)
 
         # os.getenv(NAME, default)
         if self._is_os_getenv(node) and len(node.args) >= 2:
@@ -265,7 +260,7 @@ class NoDefaultsVisitor(ast.NodeVisitor):
         # Any call using default= or default_factory=
         kw = self._has_default_kwargs(node.keywords)
         if kw:
-            self._report(node, "CALL003", f"Call provides '{kw}='")
+            self._report(node, "CALL003", f"Call provides '{kw}='", target)
 
         # Framework-specific hints
         if isinstance(node.func, ast.Attribute):
@@ -434,20 +429,11 @@ Whitelist Format (supports both structural and line-based):
     <filepath>::<class>::<function>::<variable>:<rule_id>
 
   Examples:
-    # Whitelist entire module
-    src/townlet/recording/**:*
+    # A module function has an empty class slot.
+    src/townlet/effects/collections.py::::resolve_collection:DEF001
 
-    # Whitelist entire file
-    src/townlet/demo/runner.py:*
-
-    # Whitelist all defaults in a class
-    src/townlet/agent/networks.py::SimpleQNetwork:*
-
-    # Whitelist specific function
-    src/townlet/environment/cascade_engine.py::apply_base_depletions:DEF001
-
-    # Whitelist specific field in class
-    src/townlet/training/state.py::BatchedAgentState::description:CALL003
+    # A class field has an empty function slot.
+    src/townlet/config/items_config.py::ItemTypeConfig::::description:CALL003
 
   Line-based (legacy - fragile):
     <filepath>:<lineno>:<rule_id>

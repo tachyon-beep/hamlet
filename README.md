@@ -58,8 +58,8 @@ on this branch. The capability descriptions below also flag gaps.
 | World aggregates filter the agents in each world (q27) | [Filtered reductions](docs/config-schemas/expressions.md) require `where:` and `empty:`. Today each world has one agent. Named groups come with multiple agents per world. |
 | `time_in_window` uses the level's `day_length` (q32) | The three-argument call requires an active clock. |
 | One `level.yaml` per level, with vision and clock facts as defines (q46, q62) | Built. Each level declares its own [settings](docs/config-schemas/declarations.md#level-settings), which gate resume. |
-| The compiler enforces no hidden defaults (q18) | A source lint (`scripts/no_defaults_lint.py`) with a whitelist; some item, action and rule fields still have defaults. |
-| Config that parses but never runs is refused or cut (q25) | Item `tags`, the `clamp` and `last_write_wins` write compositions (which store exactly as `overwrite` does) and a rule write's `effect` label still parse and change no behaviour. |
+| The compiler enforces no hidden defaults (q18) | Action writes and bindings, item behavior, rule overrides and variable expressions are explicit. The [source lint](scripts/README-no-defaults-lint.md) checks common patterns. Reporting the source of every value is still planned. |
+| Config that parses but never runs is refused or cut (q25) | The loader rejects item tags, redundant write modes and separate rule effect labels. Write bounds and diagnostic labels remain. Use `check` for token advisories. |
 | Several agents per world (step B, q1) | Not started: every world holds one agent. |
 
 **Learning check** (measured 2026-12-13 on CPU: three seeds per level, 500,000 world steps per

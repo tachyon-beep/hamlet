@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 import torch
+import yaml
 
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.viewer_world import ViewerWorld
@@ -122,30 +123,28 @@ def test_done_lane_interact_never_reads_availability_after_tick_reset(tmp_path):
     pack = tmp_path / "trade"
     shutil.copytree(PACK, pack)
     variables = pack / "variables.yaml"
-    stock = "  - id: stock\n    scope: agent\n    type: scalar\n    lifetime: "
-    variables.write_text(variables.read_text().replace(stock + "episode", stock + "tick"))
+    document = yaml.safe_load(variables.read_text())
+    stock = next(var for var in document["variables"]["declarations"] if var["id"] == "stock")
+    stock["lifetime"] = "tick"
+    variables.write_text(yaml.safe_dump(document, sort_keys=False))
     affordances = pack / "levels" / LEVEL / "affordances.yaml"
     affordances.write_text(affordances.read_text().replace("stock >= 1 and fuel >= 4", "phase_sin(1.0, stock) >= -1.0"))
     actions = pack / "actions.yaml"
-    hold = '    when: "true"\n    commands: []\n  labels:'
-    assert actions.read_text().count(hold) == 1
-    actions.write_text(
-        actions.read_text().replace(
-            hold,
-            """    when: "true"
-    writes:
-    - variable_id: stock
-      expression: "1.0"
-      condition: null
-      composition: overwrite
-      phase: after_interactions
-      priority: 0
-      clamp: null
-      telemetry_label: restore_stock
-    commands: []
-  labels:""",
-        )
-    )
+    document = yaml.safe_load(actions.read_text())
+    hold = next(action for action in document["actions"]["custom_actions"] if action["name"] == "HOLD")
+    hold["writes"] = [
+        {
+            "variable_id": "stock",
+            "expression": "1.0",
+            "condition": None,
+            "composition": "overwrite",
+            "phase": "after_interactions",
+            "priority": 0,
+            "clamp": None,
+            "telemetry_label": "restore_stock",
+        }
+    ]
+    actions.write_text(yaml.safe_dump(document, sort_keys=False))
     universe = _compile(pack)
 
     def advance(transport):

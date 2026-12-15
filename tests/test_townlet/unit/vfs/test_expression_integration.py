@@ -39,6 +39,7 @@ def test_agent_expression_static_dependency_retains_batched_shape():
             scope="agent",
             type="scalar",
             lifetime="episode",
+            expression=None,
             semantic_type="custom",
             exposed_to=[],
             bounds=None,
@@ -68,6 +69,7 @@ def test_build_dependency_graph_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             semantic_type="custom",
             id="day_count",
             type="scalar",
@@ -80,6 +82,7 @@ def test_build_dependency_graph_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             semantic_type="custom",
             id="hour",
             type="scalar",
@@ -108,6 +111,7 @@ def test_build_dependency_graph_with_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             semantic_type="custom",
             id="hour",
             type="scalar",
@@ -142,6 +146,7 @@ def test_build_dependency_graph_nested_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             semantic_type="custom",
             id="a",
             type="scalar",
@@ -273,6 +278,7 @@ def test_topological_sort_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             semantic_type="custom",
             id="a",
             type="scalar",
@@ -285,6 +291,7 @@ def test_topological_sort_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             semantic_type="custom",
             id="b",
             type="scalar",
@@ -319,6 +326,7 @@ def test_topological_sort_linear_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             semantic_type="custom",
             id="a",
             type="scalar",
@@ -376,6 +384,7 @@ def test_compile_variable_with_initial_value():
     var = VariableDeclaration(
         readable_by=["engine", "agent"],
         writable_by=["engine"],
+        expression=None,
         semantic_type="custom",
         id="day_count",
         type="scalar",
@@ -435,6 +444,7 @@ def test_compile_global_profile():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             semantic_type="custom",
             id="a",
             type="scalar",
@@ -498,6 +508,7 @@ def test_agent_static_dependency_proves_a_batched_output():
             scope="agent",
             type="scalar",
             lifetime="episode",
+            expression=None,
             semantic_type="custom",
             exposed_to=[],
             bounds=None,
@@ -529,6 +540,7 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None, 
         "scope": scope,
         "type": type,
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "exposed_to": [],
         "bounds": None,

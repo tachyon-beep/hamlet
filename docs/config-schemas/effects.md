@@ -1742,6 +1742,7 @@ variables:
     type: bool
     lifetime: episode
     semantic_type: custom
+    expression: null
     readable_by: [engine]
     writable_by: [engine]
     initial_value: false

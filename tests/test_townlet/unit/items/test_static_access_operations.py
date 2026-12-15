@@ -45,11 +45,10 @@ def _manager() -> ItemManager:
                 id="object",
                 name="Object",
                 icon="o",
-                tags=["object"],
                 vfs_profile="object",
                 duration=None,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                interactions=ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[]),
             )
         ],
     )

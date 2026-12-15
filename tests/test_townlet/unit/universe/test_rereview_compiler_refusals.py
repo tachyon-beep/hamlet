@@ -153,7 +153,8 @@ def test_n3_engine_action_names_refuse_with_a_code_and_a_location(tmp_path: Path
         pack,
         "actions.yaml",
         "  custom_actions:\n",
-        f'  custom_actions:\n    - name: {name}\n      when: "true"\n      description: shadow\n      commands: []\n',
+        f'  custom_actions:\n    - name: {name}\n      when: "true"\n'
+        "      description: shadow\n      source_affordance: null\n      writes: []\n      commands: []\n",
     )
     error = _refused(pack, ITEMS_SMOKE[1], ErrorCode.ACTION_NAME_RESERVED, "actions.yaml")
     assert f"Custom action '{name}'" in str(error)
@@ -240,7 +241,8 @@ def test_green_call_custom_action_type_comes_from_its_declaration_not_its_name(t
 def test_n6_unreferenceable_variable_ids_refuse_at_the_declaration_line(tmp_path: Path, identifier: str) -> None:
     pack = _pack(tmp_path, SEA[0])
     declaration = (
-        f"  - id: '{identifier}'\n    scope: agent\n    type: scalar\n    lifetime: episode\n    semantic_type: custom\n"
+        f"  - id: '{identifier}'\n    scope: agent\n    type: scalar\n    lifetime: episode\n"
+        "    semantic_type: custom\n    expression: null\n"
         "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: 0.0\n    bounds: null\n"
         "  - id: hidden_score"
     )
@@ -338,7 +340,7 @@ def test_n10_duplicate_symbol_refusals_carry_a_code() -> None:
     from townlet.universe.symbol_table import UniverseSymbolTable
 
     table = UniverseSymbolTable()
-    action = CustomActionConfig(name="REST", description="rest", when="true", commands=[])
+    action = CustomActionConfig(name="REST", description="rest", when="true", source_affordance=None, writes=[], commands=[])
     table.register_action(action)
     with pytest.raises(CompilationError) as caught:
         table.register_action(action)
@@ -349,7 +351,8 @@ def test_n10_duplicate_custom_action_names_both_origins_at_discovery(tmp_path: P
     pack = _pack(tmp_path, SEA[0])
     (pack / "more_actions.yaml").write_text(
         "actions:\n  version: '1.0'\n  custom_actions:\n"
-        '  - name: ADVANCE\n    description: again\n    when: "true"\n    commands: []\n  labels:\n    preset: gaming\n'
+        '  - name: ADVANCE\n    description: again\n    when: "true"\n'
+        "    source_affordance: null\n    writes: []\n    commands: []\n  labels:\n    preset: gaming\n"
     )
     error = _refused(pack, SEA[1], ErrorCode.DECLARATION_COLLISION, "more_actions.yaml")
     assert f"{pack / 'actions.yaml'}:" in str(error)

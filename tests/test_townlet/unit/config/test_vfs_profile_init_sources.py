@@ -15,6 +15,7 @@ def _base(**extra):
         "lifetime": "persistent",
         "exposed_to": [],
         "type": "scalar",
+        "expression": None,
         "semantic_type": "temporal",
         "bounds": None,
         **extra,

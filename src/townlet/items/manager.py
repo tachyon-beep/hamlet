@@ -450,7 +450,6 @@ class ItemManager:
             vfs_profile=item_def.vfs_profile,  # Assign VFS profile from item type
             name=item_def.name,
             icon=item_def.icon,
-            tags=tuple(item_def.tags),
             spawn_tick=current_tick,
             duration_total=item_def.duration,
             duration_remaining=item_def.duration,

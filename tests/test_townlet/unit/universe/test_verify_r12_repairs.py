@@ -97,6 +97,8 @@ def _agent_variable(identifier: str, kind: str, initial: object, expression: str
     )
     if expression is not None:
         text += f"    expression: {expression}\n"
+    else:
+        text += "    expression: null\n"
     return text
 
 
@@ -233,7 +235,9 @@ def _write(variable_id: str, expression: str, composition: str = "additive_delta
         "composition": composition,
         "condition": None,
         "clamp": clamp,
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
     }
 
 
@@ -264,9 +268,9 @@ def test_d3_meter_rule_overshoot_does_not_drive_the_cascades(tmp_path: Path, pha
     clamp of its own (refused at compile): there the reference is a drain of -1.0, which the
     commit also holds at 0.0.
     """
-    unclamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [_write("satiation", "-5.0")]}]
+    unclamped = [{"id": "drain", "priority": None, "phase": phase, "condition": None, "writes": [_write("satiation", "-5.0")]}]
     reference = _write("satiation", "-1.0") if phase == "tick" else _write("satiation", "-5.0", clamp=[0.0, 1.0])
-    clamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [reference]}]
+    clamped = [{"id": "drain", "priority": None, "phase": phase, "condition": None, "writes": [reference]}]
     delta_unclamped = _meters_after_one_wait(_rules_pack(tmp_path, unclamped, "unclamped"))
     delta_clamped = _meters_after_one_wait(_rules_pack(tmp_path, clamped, "clamped"))
     assert delta_unclamped == pytest.approx(delta_clamped, abs=1e-7)
@@ -280,12 +284,14 @@ def test_d3_a_later_rule_reads_the_clamped_meter(tmp_path: Path) -> None:
         return [
             {
                 "id": "drain",
+                "priority": None,
                 "phase": "after_tick",
                 "condition": None,
                 "writes": [_write("satiation", "-5.0", clamp=clamp)],
             },
             {
                 "id": "mood_from_satiation",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": None,
                 "writes": [_write("mood", "satiation * 0.01")],
@@ -303,6 +309,7 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
     rules = [
         {
             "id": "observe",
+            "priority": None,
             "phase": "after_interactions",
             "condition": None,
             "writes": [_write("seen_satiation", "satiation", composition="overwrite")],
@@ -316,6 +323,7 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
+            "expression": None,
             "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
@@ -343,6 +351,7 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
                     "telemetry_label": "drain",
                 }
             ],
+            "source_affordance": None,
             "commands": [],
         }
     )
@@ -374,8 +383,8 @@ def test_d3_writes_in_one_phase_compose_before_the_meter_is_clamped(tmp_path: Pa
     """
     baseline_pack = _rules_pack(tmp_path, [], "baseline")
     cancelling = [
-        {"id": "up", "phase": "after_effects", "condition": None, "writes": [_write("satiation", "0.8")]},
-        {"id": "down", "phase": "after_effects", "condition": None, "writes": [_write("satiation", "-0.8")]},
+        {"id": "up", "priority": None, "phase": "after_effects", "condition": None, "writes": [_write("satiation", "0.8")]},
+        {"id": "down", "priority": None, "phase": "after_effects", "condition": None, "writes": [_write("satiation", "-0.8")]},
     ]
     pack = _rules_pack(tmp_path, cancelling, "cancelling")
     variables = yaml.safe_load((pack / "variables.yaml").read_text())
@@ -591,7 +600,8 @@ def test_p3c_int_and_float_literals_hash_as_every_sibling_canonical_ast_hash_doe
 def _ref_variable(identifier: str, kind: str, scope: str, lifetime: str) -> str:
     return (
         f"  - id: {identifier}\n    scope: {scope}\n    type: {kind}\n    lifetime: {lifetime}\n    semantic_type: custom\n"
-        "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: null\n    bounds: null\n"
+        "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n"
+        "    initial_value: null\n    expression: null\n    bounds: null\n"
     )
 
 

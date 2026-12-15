@@ -38,6 +38,7 @@ def _global(identifier: str, *, initial: float = 0.0, expression: str | None = N
         "scope": "global",
         "type": "scalar",
         "lifetime": lifetime,
+        "expression": None,
         "semantic_type": "custom",
         "exposed_to": [],
         "bounds": None,

@@ -108,6 +108,7 @@ def _engine_scalar(variable_id: str, initial_value: float) -> dict[str, Any]:
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "exposed_to": [],
         "bounds": None,
@@ -635,7 +636,9 @@ def recorded_vfs_runner(tmp_path: Path):
                         "composition": "overwrite",
                         "condition": None,
                         "clamp": None,
-                        "effect": None,
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": None,
                     }
                 ],
             }

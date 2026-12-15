@@ -205,8 +205,6 @@ def _print_token_census(compiled: CompiledUniverse, level_name: str) -> None:
         print(f"  Token Type Schema Hash : {level.token_type_schema_hash[:16]}")
     if level.layout_hash:
         print(f"  Layout Hash : {level.layout_hash[:16]}")
-    for advisory in level.token_advisories:
-        print(f"  ADVISORY: {advisory}")
     for line in degraded_lines(level.binding_degradations):
         print(line)
 
@@ -413,6 +411,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
     if findings.sampled_ticks == 1:
         unit = "tick"
     sample = f"in {findings.sampled_ticks} {unit} from seed {args.seed}"
+    for advisory in findings.token_advisories:
+        print(f"ADVISORY: {advisory}")
     for group in findings.indistinguishable:
         print(f"Indistinguishable actions: {', '.join(group)} {sample}")
     for name in findings.never_legal:

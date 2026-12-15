@@ -29,6 +29,7 @@ def _copy_l5_pack(tmp_path: Path, name: str) -> Path:
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
+            "expression": None,
             "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
@@ -47,12 +48,15 @@ def _write_transition_rule(config_dir: Path, *, variable_id: str = "reputation",
         "rules": [
             {
                 "id": "constant_reputation_delta",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": None,
                 "writes": [
                     {
                         "variable_id": variable_id,
-                        "effect": "reputation_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "reputation_delta",
                         "expression": str(delta),
                         "composition": "additive_delta",
                         "condition": None,
@@ -106,12 +110,15 @@ def test_transition_rules_typo_key_fails_at_load_not_silently(tmp_path: Path) ->
         "rules": [
             {
                 "id": "constant_reputation_delta",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": None,
                 "writes": [
                     {
                         "variable_id": "reputation",
-                        "effect": "reputation_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "reputation_delta",
                         "expression": "0.1",
                         "composition": "additive_delta",
                         "clamp": [0.0, 1.0],

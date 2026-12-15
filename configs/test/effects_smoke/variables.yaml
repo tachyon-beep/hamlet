@@ -5,6 +5,7 @@ variables:
   - default_item
   declarations:
   - id: energy
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -17,6 +18,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Energy
   - id: health
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -29,6 +31,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Health
   - id: day_count
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: global
@@ -39,6 +42,7 @@ variables:
     initial_value: 0
     bounds: null
   - id: position
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -50,6 +54,7 @@ variables:
     description: Normalized agent position in [0, 1]^2 range
     bounds: null
   - id: digesting
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -61,6 +66,7 @@ variables:
     description: Agent is currently digesting food (set by effects)
     bounds: null
   - id: is_wet
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent

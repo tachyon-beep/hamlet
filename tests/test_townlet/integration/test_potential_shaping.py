@@ -234,6 +234,7 @@ def _goal_pack(root: Path, phi: str = PHI) -> Path:
                 "telemetry_label": "empty",
             }
         ],
+        "source_affordance": None,
         "commands": [],
     }
     _edit(pack / "actions.yaml", lambda actions: actions["actions"]["custom_actions"].append(empty))

@@ -36,6 +36,7 @@ def _variable(var_id: str, *, scope: str, lifetime: str, initial_value: float) -
         "scope": scope,
         "type": "scalar",
         "lifetime": lifetime,
+        "expression": None,
         "semantic_type": "custom",
         "exposed_to": [],
         "bounds": None,
@@ -46,7 +47,9 @@ def _variable(var_id: str, *, scope: str, lifetime: str, initial_value: float) -
 def _advance(var_id: str, expression: str) -> dict[str, object]:
     return {
         "variable_id": var_id,
-        "effect": "advance",
+        "phase": None,
+        "priority": None,
+        "telemetry_label": "advance",
         "expression": expression,
         "composition": "additive_delta",
         "condition": None,
@@ -71,6 +74,7 @@ def _author_pack(destination: Path, *, season_initial: float = 0.0) -> Path:
         "rules": [
             {
                 "id": "advance_world",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": None,
                 "writes": [

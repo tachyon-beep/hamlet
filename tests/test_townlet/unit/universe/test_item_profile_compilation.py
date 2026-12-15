@@ -21,6 +21,7 @@ def _item_variable(profile: str, identifier: str, initial: float) -> dict:
         "profile": profile,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "exposed_to": [],
         "bounds": None,
@@ -38,12 +39,11 @@ def _item(identifier: str, profile: str) -> dict:
         "id": identifier,
         "name": identifier,
         "icon": "item",
-        "tags": ["test"],
         "exclusive": True,
         "vfs_profile": profile,
         "duration": None,
         "cooldown": None,
-        "interactions": {"on_pickup": [], "on_use": [], "on_drop": []},
+        "interactions": {"local_commands": [], "inventory_commands": [], "on_pickup": [], "on_use": [], "on_drop": []},
     }
 
 
@@ -111,6 +111,7 @@ def test_compiler_handles_empty_item_profile_inventory(tmp_path: Path) -> None:
                 "scope": "global",
                 "type": "scalar",
                 "lifetime": "persistent",
+                "expression": None,
                 "semantic_type": "custom",
                 "exposed_to": [],
                 "bounds": None,

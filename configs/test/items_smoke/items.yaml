@@ -8,6 +8,8 @@ items:
     duration: null
     cooldown: null
     interactions:
+      local_commands: []
+      inventory_commands: []
       on_pickup: []
       on_use:
       - modify: energy
@@ -15,8 +17,6 @@ items:
       on_drop: []
     name: Apple
     icon: "\U0001F34E"
-    tags:
-    - apple
   - id: medkit
     exclusive: true
     vfs_profile: medical
@@ -24,6 +24,8 @@ items:
     duration: 100
     cooldown: 50
     interactions:
+      local_commands: []
+      inventory_commands: []
       on_pickup: []
       on_use:
       - modify: health
@@ -33,8 +35,6 @@ items:
       on_drop: []
     name: Medkit
     icon: "\U0001F48A"
-    tags:
-    - medkit
   - id: coin
     exclusive: true
     vfs_profile: currency
@@ -42,6 +42,8 @@ items:
     duration: null
     cooldown: null
     interactions:
+      local_commands: []
+      inventory_commands: []
       on_pickup:
       - modify: money
         value: money + 0.1
@@ -49,7 +51,5 @@ items:
       on_drop: []
     name: Coin
     icon: "\U0001FA99"
-    tags:
-    - coin
   max_items_per_agent: 3
   max_items_in_world: 10

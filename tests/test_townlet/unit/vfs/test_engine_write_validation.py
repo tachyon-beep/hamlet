@@ -71,6 +71,7 @@ def _declaration(variable_id: str, scope: str = "agent", **extra: Any) -> dict[s
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "readable_by": ["engine"],
         "writable_by": ["engine"],
@@ -110,9 +111,10 @@ def _advance_writes(pack: Path, *writes: dict[str, Any]) -> None:
 def _transition_rule(pack: Path, write: dict[str, Any]) -> None:
     rule = {
         "id": "typed",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
-        "writes": [{**write, "effect": None}],
+        "writes": [write],
     }
     append_rules(pack, [rule])
 

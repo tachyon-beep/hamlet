@@ -16,7 +16,6 @@ class ItemInstance:
 
     name: str | None
     icon: str | None
-    tags: tuple[str, ...]
 
     item_type: str  # Reference to ItemTypeConfig.id
     instance_id: int  # Unique instance ID (incrementing counter)

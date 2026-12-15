@@ -62,6 +62,7 @@ def variable(name, scope, **fields):
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "exposed_to": [],
         "bounds": None,
@@ -91,6 +92,7 @@ def declare_action(pack, expression, condition):
                         "telemetry_label": "probe",
                     }
                 ],
+                "source_affordance": None,
                 "commands": [],
             }
         ),
@@ -106,6 +108,7 @@ def declare_rule(pack, target, expression, condition):
             "rules": [
                 {
                     "id": "probe",
+                    "priority": None,
                     "phase": "after_effects",
                     "condition": condition,
                     "writes": [
@@ -115,7 +118,9 @@ def declare_rule(pack, target, expression, condition):
                             "composition": "overwrite",
                             "condition": None,
                             "clamp": None,
-                            "effect": None,
+                            "phase": None,
+                            "priority": None,
+                            "telemetry_label": None,
                         }
                     ],
                 }

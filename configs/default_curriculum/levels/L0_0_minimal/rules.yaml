@@ -5,37 +5,44 @@ rules:
   version: "1.0"
   rules:
   - id: move_cost
+    priority: null
     phase: after_movement
     condition: acted_movement()
     writes:
-    - {variable_id: energy, expression: "-0.02", composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {phase: null, priority: null, telemetry_label: null, variable_id: energy, expression: "-0.02", composition: additive_delta, condition: null, clamp: null}
   - id: interact_cost
+    priority: null
     phase: after_movement
     condition: acted("INTERACT")
     writes:
-    - {variable_id: energy, expression: "-0.05", composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {phase: null, priority: null, telemetry_label: null, variable_id: energy, expression: "-0.05", composition: additive_delta, condition: null, clamp: null}
   - id: energy_drain
+    priority: null
     phase: tick
     condition: null
     writes:
-    - {variable_id: energy, expression: "-0.01", composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {phase: null, priority: null, telemetry_label: null, variable_id: energy, expression: "-0.01", composition: additive_delta, condition: null, clamp: null}
   - id: hunger_hurts_health
+    priority: null
     phase: after_tick
     condition: satiation < 0.3
     writes:
-    - {variable_id: health, expression: -0.004 * ((0.3 - satiation) / 0.3), composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {phase: null, priority: null, telemetry_label: null, variable_id: health, expression: -0.004 * ((0.3 - satiation) / 0.3), composition: additive_delta, condition: null, clamp: null}
   - id: hunger_tires
+    priority: null
     phase: after_tick
     condition: satiation < 0.3
     writes:
-    - {variable_id: energy, expression: -0.006 * ((0.3 - satiation) / 0.3), composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {phase: null, priority: null, telemetry_label: null, variable_id: energy, expression: -0.006 * ((0.3 - satiation) / 0.3), composition: additive_delta, condition: null, clamp: null}
   - id: low_mood_tires
+    priority: null
     phase: after_tick
     condition: mood < 0.2
     writes:
-    - {variable_id: energy, expression: -0.001 * ((0.2 - mood) / 0.2), composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {phase: null, priority: null, telemetry_label: null, variable_id: energy, expression: -0.001 * ((0.2 - mood) / 0.2), composition: additive_delta, condition: null, clamp: null}
   - id: dirt_lowers_mood
+    priority: null
     phase: after_tick
     condition: hygiene < 0.4
     writes:
-    - {variable_id: mood, expression: -0.003 * ((0.4 - hygiene) / 0.4), composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {phase: null, priority: null, telemetry_label: null, variable_id: mood, expression: -0.003 * ((0.4 - hygiene) / 0.4), composition: additive_delta, condition: null, clamp: null}

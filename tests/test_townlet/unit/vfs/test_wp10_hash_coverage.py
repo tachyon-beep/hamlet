@@ -94,6 +94,7 @@ def _declaration(var_id: str, **extra: Any) -> dict[str, Any]:
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
@@ -189,7 +190,7 @@ def test_removing_an_expression_moves_vfs_hash(tmp_path: Path) -> None:
     def drop_expression(variables: dict[str, Any]) -> None:
         for declaration in variables["declarations"]:
             if declaration["id"] == "scaled_public":
-                del declaration["expression"]
+                declaration["expression"] = None
 
     _edit_variables(literal_pack, drop_expression)
     moved = _moved(_compile(base_pack), _compile(literal_pack))
