@@ -18,8 +18,8 @@ from townlet.world.expression.checked import Origin, check_expr
 def _checked(commands, location, context, symbols, site):
     checked = {}
 
-    def check(key, text, binding):
-        checked[key] = check_expr(text, Origin.synthetic("<test>", key), binding, symbols.namespace)
+    def check(key, text, binding, namespace):
+        checked[key] = check_expr(text, Origin.synthetic("<test>", key), binding, namespace)
         return checked[key].type, frozenset()
 
     def refuse(key, message):

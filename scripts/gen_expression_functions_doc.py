@@ -44,7 +44,12 @@ FAMILY_NOTES: dict[str, str] = {
         "Write a reduction in a global expression variable or a transition rule with a global or affordance target. "
         "Other consumers can read a stored global by name. See [variables.md](variables.md#agent-reductions)."
     ),
-    "Logic and masks": "Boolean combination and masked selection; `gather`/`scatter` index rows of a per-agent value.",
+    "Logic and masks": (
+        "Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. "
+        "`gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie "
+        "between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because "
+        "the last index is 2. The evaluator checks dynamic indices in the rows that use their results."
+    ),
     "Sampling": (
         "`uniform` and `normal_dist` draw once per element of the context they run in, every element its own world's "
         "(S1): per world in a global expression or on a global rule target, per agent in an agent expression, an action "
@@ -67,15 +72,16 @@ FAMILY_NOTES: dict[str, str] = {
         "resolved `day_length`. Every level using the expression must have an active clock."
     ),
     "Spatial": (
-        "Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); the distance between two scalars is `abs(a - b)`. "
-        "Both vectors must share a width: `vec2*` against `vec3*`, and two declared variables of different `dims` or `shape`, "
-        "are refused at compile time, as is a literal `gather`/`scatter` index outside a declared width; a width only an "
-        "expression produces is checked at run time, and a mismatch there raises an error naming the function. "
-        "Vector equality (`v == w`) is refused: compare an element or a distance. Int and float vectors mix freely and are "
-        "measured in float. A scalar- or bool-returning vector function (`distance`, `manhattan_distance`, `within_radius`, "
-        "`nearest`, `gather`) runs in every context, a variable expression included: its result has its arguments' row axis, "
-        "and that is how a declared vector variable is read into a scalar or bool expression variable. A vector-returning "
-        "function (`normalize`, `scatter`, `one_hot`, `direction_to_affordance`) fits no scalar or bool target."
+        "Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, "
+        "as must the point and each candidate in `nearest`. The compiler reads widths from fixed vector types, `dims` and "
+        "the last axis of `shape`. `one_hot` supplies its class count, `normalize` and `scatter` preserve the input width, "
+        "and `direction_to_affordance` uses the substrate's position width. `if`, `where` and `masked_set` preserve a "
+        "shared branch width. A `modify` value must have the width of its destination. "
+        "The compiler reports known mismatches at the expression. The evaluator checks any remaining "
+        "unknown widths. Integer and float vectors mix freely and distances are measured in float. "
+        "For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. "
+        "Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to turn a vector into a scalar "
+        "or boolean expression variable."
     ),
     "Affordance": (
         "The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and "

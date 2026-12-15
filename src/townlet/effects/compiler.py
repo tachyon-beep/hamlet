@@ -106,12 +106,15 @@ class CommandCompiler:
         return self
 
     def _checked(self, text: str, context: ReadContext, key: str) -> Expr:
+        return self._checked_value(text, context, key, self.namespace)
+
+    def _checked_value(self, text: str, context: ReadContext, key: str, namespace: Namespace) -> Expr:
         if self.checked is not None:
             expr = self.checked[key]
             if expr.context != context:
                 raise AssertionError(f"Expression {key!r} was checked in the wrong context")
             return expr
-        expr = check_expr(text, Origin.synthetic("<command>", key), context, self.namespace)
+        expr = check_expr(text, Origin.synthetic("<command>", key), context, namespace)
         if expr.rows not in {"scalar", "agent"}:
             raise TypeCheckError(f"{context.label} does not admit {expr.rows}-shaped values")
         return expr
@@ -193,7 +196,7 @@ class CommandCompiler:
                 raise TypeCheckError(f"Path '{path}' not found in schema. Available: {list(schema.keys())}")
 
             # Parse and type-check value expression
-            checked_expr = self._checked(node.value_expr, binding, f"{origin}.value")
+            checked_expr = self._checked_value(node.value_expr, binding, f"{origin}.value", self.namespace.for_write(path))
             value_ast, value_type = self._lower(checked_expr)
 
             # Verify type matches target path
@@ -541,7 +544,7 @@ class CommandListChecker:
 
     A ``let`` binds its name for the commands after it in its own list and in the lists nested in
     them (a delayed block excepted: it runs after its list has ended). ``check(key, text,
-    binding)`` proves one operand and returns its type, or None when it is refused (and reported),
+    binding, namespace)`` proves one operand against its registry target, if any, and returns its type or None when refused,
     with the read paths ``binding`` refused; ``refuse(key, message)`` reports a refused ``let``, and
     explains a refused read of a ``let`` name where it is not bound.
     """
@@ -550,7 +553,7 @@ class CommandListChecker:
         self,
         namespace: Namespace,
         *,
-        check: Callable[[str, str, ReadContext], tuple[str | None, frozenset[str]]],
+        check: Callable[[str, str, ReadContext, Namespace], tuple[str | None, frozenset[str]]],
         refuse: Callable[[str, str], None],
         locate: Callable[[str], str],
         site: CommandSite,
@@ -578,8 +581,11 @@ class CommandListChecker:
         """Check ``node`` and its nested lists; the binding of the command after it."""
         if not admits(self.site, node.type):
             self.refuse(origin, f"{self.site.value} does not admit `{node.type.value}` commands")
+        namespace = self.namespace
+        if node.type == CommandType.MODIFY and node.path is not None:
+            namespace = namespace.for_write(node.path)
         for key, text in self._operands(node, origin):
-            self._operand(key, text, binding, lets)
+            self._operand(key, text, binding, lets, namespace)
         if node.type == CommandType.LET:
             binding = self._let(node, origin, binding, lets, bound)
         for suffix, body, delayed in _nested(node):
@@ -601,9 +607,9 @@ class CommandListChecker:
             self._node(branch, branch_origin, binding, lets, dict(bound))
         return binding
 
-    def _operand(self, key: str, text: str, binding: ReadContext, lets: Mapping[str, str]) -> str | None:
+    def _operand(self, key: str, text: str, binding: ReadContext, lets: Mapping[str, str], namespace: Namespace) -> str | None:
         """Check one operand; its type, or None when it is refused."""
-        value_type, refused = self.check(key, text, binding)
+        value_type, refused = self.check(key, text, binding, namespace)
         for name in sorted((refused & lets.keys()) - let_names(binding)):
             self.refuse(
                 key,
@@ -615,7 +621,7 @@ class CommandListChecker:
     def _let(self, node: CommandNode, origin: str, binding: ReadContext, lets: Mapping[str, str], bound: dict[str, str]) -> ReadContext:
         assert node.path is not None and node.value_expr is not None
         name, key = node.path, f"{origin}.let"
-        value_type = self._operand(f"{origin}.value", node.value_expr, binding, lets)
+        value_type = self._operand(f"{origin}.value", node.value_expr, binding, lets, self.namespace)
         if name in bound:
             self.refuse(
                 key,

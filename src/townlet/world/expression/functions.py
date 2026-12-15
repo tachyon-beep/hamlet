@@ -14,10 +14,9 @@ literal arguments. Scalar values have no element axis. Vectors and tensors appen
 their declared element axes. A function may index or reduce elements only within
 one frame lane; it never indexes or reduces the world axis.
 
-Vector widths: ``vec2*`` and ``vec3*`` carry their width in the type, so a pair of
-mismatched widths is refused at type check; ``vecN*`` and ``tensor2d`` do not, so their
-widths are checked when the function runs and a mismatch raises a ``ValueError`` naming
-the function.
+Vector widths: the type checker joins facts from fixed vector types, declarations and
+the substrate with each call's ``width_rule``. A rule checks the known input widths and
+returns the result's width when known. The evaluator still checks dynamic values.
 
 Row shape: every spec declares ``shape``, the rule the VFS shape proof
 (``townlet.vfs.profiles.VFSProfileCompiler``) derives a call's leading registry axes by,
@@ -40,6 +39,8 @@ import torch
 
 from townlet.world.expression.ast_nodes import ASTNode, Constant, OperatorType, PathAccess, UnaryOp, Variable, WindowBound
 from townlet.world.expression.domain import KernelResult, Typed, select_poison, union_poison
+from townlet.world.expression.references import REFERENCE_TYPES
+from townlet.world.expression.types import IndexRangeError, Numeric, branch_type, common_width, static_vector_width
 
 if TYPE_CHECKING:  # pragma: no cover
     from townlet.substrate.base import SpatialSubstrate
@@ -47,7 +48,6 @@ if TYPE_CHECKING:  # pragma: no cover
     from townlet.world.expression.context import ExecutionContext, InteractionSlots
     from townlet.world.expression.history import TemporalHistory
 
-Numeric = frozenset({"int", "float"})
 VectorTypes = frozenset({"vec2i", "vec3i", "vec2f", "vec3f", "vecNi", "vecNf"})
 
 FAMILY_MATH = "Math"
@@ -118,10 +118,10 @@ SHAPES = frozenset({SHAPE_POINTWISE, SHAPE_AGENT_ROWS, SHAPE_DRAW, SHAPE_AGENT_R
 class FunctionFacts:
     """World facts that let a function prove more than argument types alone."""
 
-    aspatial: bool
+    #: The substrate's position width. An aspatial substrate has no axes.
+    position_rank: int
     affordances: frozenset[str]
     deployed: Mapping[str, frozenset[str]]
-    widths: Mapping[str, int]
     #: Each bounded variable's declared ``(low, high)``, by id: what ``fraction()`` scales by.
     bounds: Mapping[str, tuple[float, float]]
     #: Each item profile's bounded state, ``{profile: {name: (low, high)}}``, with every declared
@@ -130,8 +130,13 @@ class FunctionFacts:
     #: All levels an expression can run on. None means the level has no active clock.
     day_lengths: Mapping[str, int | None]
 
+    @property
+    def aspatial(self) -> bool:
+        return self.position_rank == 0
+
 
 LiteralRule = Callable[[str, tuple[ASTNode, ...], FunctionFacts | None, Mapping[str, "Symbol"]], list[tuple[str | None, str]]]
+WidthRule = Callable[[str, tuple[ASTNode, ...], list[int | None], FunctionFacts | None], int | None]
 
 
 @dataclass(frozen=True)
@@ -151,6 +156,8 @@ class FunctionSpec:
     validate_args: Callable[[list[str]], None]
     eval_fn: Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor | KernelResult]
     literal_rules: tuple[LiteralRule, ...]
+    #: After argument validation, prove the call's element width independently of its row shape.
+    width_rule: WidthRule | None = None
 
 
 def number_literal(node: ASTNode) -> int | float | None:
@@ -192,53 +199,38 @@ def _active_clock(
     ]
 
 
+def _class_count(node: ASTNode) -> int | None:
+    width = number_literal(node)
+    return width if type(width) is int and width >= 2 else None
+
+
 def _one_hot_classes(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
-    if len(args) == 2:
-        width = number_literal(args[1])
-        if type(width) is not int or width < 2:
-            return [(None, f"Function '{name}' classes must be an integer literal >= 2.")]
+    if len(args) == 2 and _class_count(args[1]) is None:
+        return [(None, f"Function '{name}' classes must be an integer literal >= 2.")]
     return []
 
 
-def _width(node: ASTNode, facts: FunctionFacts | None, symbols: Mapping[str, Symbol]) -> int | None:
-    if isinstance(node, Variable):
-        spelling = node.name
-    elif isinstance(node, PathAccess):
-        spelling = ".".join(node.segments)
-    else:
-        return None
-    symbol = symbols.get(spelling)
-    if symbol is None:
-        return None
-    physical = _static_vector_width(symbol.type)
-    return physical if physical is not None or facts is None else facts.widths.get(spelling)
+def _check_index(name: str, node: ASTNode, width: int | None) -> None:
+    index = number_literal(node)
+    if width is not None and type(index) is int and not 0 <= index < width:
+        raise IndexRangeError(f"Function '{name}' uses index {index} into width {width}. An index is 0 to {width - 1}.")
 
 
-def _same_width(
-    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
-) -> list[tuple[str | None, str]]:
-    if len(args) >= 2:
-        left, right = (_width(node, facts, symbols) for node in args[:2])
-        if left is not None and right is not None and left != right:
-            return [
-                ("EXPRESSION-VECTOR-WIDTH", f"calls {name}() on vectors of declared widths {left} and {right}; '{name}' needs one width.")
-            ]
-    return []
+def _one_hot_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> int | None:
+    width = _class_count(args[1])
+    _check_index(name, args[0], width)
+    return width
 
 
-def _element_index(
-    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
-) -> list[tuple[str | None, str]]:
-    if len(args) >= 2:
-        width = _width(args[0], facts, symbols)
-        index = number_literal(args[1])
-        if width is not None and type(index) is int and not 0 <= index < width:
-            return [
-                ("EXPRESSION-INDEX-RANGE", f"calls {name}() with index {index} into declared width {width}: an index is 0 to {width - 1}.")
-            ]
-    return []
+def _scatter_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> int | None:
+    _check_index(name, args[1], widths[0])
+    return widths[0]
+
+
+def _same_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> None:
+    common_width(name, widths[0], widths[1])
 
 
 def _uniform_bounds(
@@ -560,45 +552,9 @@ def _ensure_candidates_arg(name: str, arg: str, position: int) -> None:
     )
 
 
-def _static_vector_width(arg: str) -> int | None:
-    """The vector width the type name carries: 2 or 3, or None for vecN* and tensor2d."""
-    if arg in {"vec2i", "vec2f"}:
-        return 2
-    if arg in {"vec3i", "vec3f"}:
-        return 3
-    return None
-
-
-def _ensure_same_vector_width(name: str, left: str, right: str) -> None:
-    """Refuse two vector arguments whose statically known widths differ."""
-    left_width = _static_vector_width(left)
-    right_width = _static_vector_width(right)
-    if left_width is not None and right_width is not None and left_width != right_width:
-        raise ValueError(
-            f"Function '{name}' requires vectors of one width, got {left} (width {left_width}) and {right} (width {right_width})"
-        )
-
-
-REFERENCE_TYPES = frozenset({"agent_ref", "item_ref"})
-"""Batch-row reference types: a row of this world, or the null row -1 (an int)."""
-
-
-def branch_type(left: str, right: str) -> str | None:
-    """The type two selected branches unify to, or None when they do not.
-
-    Equal types unify to themselves, numerics promote, and a reference unifies with an
-    int (its null, ``-1``) to the reference: ``where(c, ref, -1)``. Whether the int is
-    the null is the write's world-locality proof to make, not the type checker's.
-    """
-    if left == right:
-        return left
-    if left in Numeric and right in Numeric:
-        return "float" if "float" in {left, right} else "int"
-    if left in REFERENCE_TYPES and right == "int":
-        return left
-    if right in REFERENCE_TYPES and left == "int":
-        return right
-    return None
+def _ensure_reference(name: str, arg: str) -> None:
+    if arg not in REFERENCE_TYPES:
+        raise ValueError(f"Function '{name}' requires a reference, got {arg}")
 
 
 def _ensure_branches(name: str, left: str, right: str) -> None:
@@ -674,12 +630,8 @@ def _return_masked_numeric(args: list[str]) -> str:
 
 def _return_float_vector(args: list[str]) -> str:
     """The float vector type of the same width as the (vector) first argument."""
-    arg = args[0]
-    if arg in {"vec2i", "vec2f"}:
-        return "vec2f"
-    if arg in {"vec3i", "vec3f"}:
-        return "vec3f"
-    return "vecNf"
+    width = static_vector_width(args[0])
+    return "vecNf" if width is None else f"vec{width}f"
 
 
 # --- Shared evaluation helpers -------------------------------------------------------
@@ -1186,6 +1138,10 @@ def _eval_all(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple
 def _eval_any(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     args: list[Any] = [operand.value for operand in operands]
     return torch.any(_stack_args(args).bool(), dim=-1)
+
+
+def _eval_is_null(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return cast(torch.Tensor, operands[0].value) == -1
 
 
 def _eval_where(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
@@ -2138,6 +2094,26 @@ _register(_agent_reduction_spec("all_over", summary="True when every selected ag
 
 # --- Logic and masks ---
 _register(
+    FunctionSpec(
+        name="is_null",
+        signature="is_null(ref)",
+        summary="True when an `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` holds null (`-1`). Row zero is assigned.",
+        returns="bool",
+        family=FAMILY_LOGIC,
+        requires=(),
+        shape=SHAPE_POINTWISE,
+        min_args=1,
+        max_args=1,
+        return_type=_return_bool,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("is_null", args, 1, 1),
+            lambda: _ensure_reference("is_null", args[0]),
+        ),
+        eval_fn=_eval_is_null,
+        literal_rules=(),
+    )
+)
+_register(
     _variadic_spec(
         "all",
         signature="all(c1, c2, ...)",
@@ -2199,6 +2175,7 @@ _register(
         ),
         eval_fn=_eval_where,
         literal_rules=(),
+        width_rule=lambda name, args, widths, facts: common_width(name, widths[1], widths[2]),
     )
 )
 _register(
@@ -2241,6 +2218,7 @@ _register(
         ),
         eval_fn=_eval_masked_set,
         literal_rules=(),
+        width_rule=lambda name, args, widths, facts: common_width(name, widths[0], widths[1]),
     )
 )
 _register(
@@ -2261,7 +2239,8 @@ _register(
             lambda: _ensure_int("gather", args[1]),
         ),
         eval_fn=_eval_gather,
-        literal_rules=(_element_index,),
+        literal_rules=(),
+        width_rule=lambda name, args, widths, facts: _check_index(name, args[1], widths[0]),
     )
 )
 _register(
@@ -2283,7 +2262,8 @@ _register(
             lambda: _ensure_element_update("scatter", args[0], args[2]),
         ),
         eval_fn=_eval_scatter,
-        literal_rules=(_element_index,),
+        literal_rules=(),
+        width_rule=_scatter_width,
     )
 )
 _register(
@@ -2305,6 +2285,7 @@ _register(
         ),
         eval_fn=_eval_one_hot,
         literal_rules=(_one_hot_classes,),
+        width_rule=_one_hot_width,
     )
 )
 
@@ -2564,7 +2545,7 @@ _register(
     FunctionSpec(
         name="distance",
         signature='distance(a, b[, "manhattan" | "euclidean"])',
-        summary="Distance between two vector variables of one width. The optional metric is a string literal (default euclidean).",
+        summary="Distance between two vectors of one width. The optional metric is a string literal (default euclidean).",
         returns="float",
         family=FAMILY_SPATIAL,
         requires=(),
@@ -2576,18 +2557,18 @@ _register(
             lambda: _ensure_arg_count("distance", args, 2, 3),
             lambda: _ensure_vector_arg("distance", args[0], 1),
             lambda: _ensure_vector_arg("distance", args[1], 2),
-            lambda: _ensure_same_vector_width("distance", args[0], args[1]),
             lambda: _ensure_optional_string_arg("distance", args, 2),
         ),
         eval_fn=_eval_distance,
-        literal_rules=(_same_width, _metric_at(2)),
+        literal_rules=(_metric_at(2),),
+        width_rule=_same_width,
     )
 )
 _register(
     FunctionSpec(
         name="manhattan_distance",
         signature="manhattan_distance(a, b)",
-        summary="L1 distance between two vector variables of one width, measured in float.",
+        summary="L1 distance between two vectors of one width, measured in float.",
         returns="float",
         family=FAMILY_SPATIAL,
         requires=(),
@@ -2599,10 +2580,10 @@ _register(
             lambda: _ensure_arg_count("manhattan_distance", args, 2, 2),
             lambda: _ensure_vector_arg("manhattan_distance", args[0], 1),
             lambda: _ensure_vector_arg("manhattan_distance", args[1], 2),
-            lambda: _ensure_same_vector_width("manhattan_distance", args[0], args[1]),
         ),
         eval_fn=_eval_manhattan_distance,
-        literal_rules=(_same_width,),
+        literal_rules=(),
+        width_rule=_same_width,
     )
 )
 _register(
@@ -2621,12 +2602,12 @@ _register(
             lambda: _ensure_arg_count("within_radius", args, 3, 4),
             lambda: _ensure_vector_arg("within_radius", args[0], 1),
             lambda: _ensure_vector_arg("within_radius", args[1], 2),
-            lambda: _ensure_same_vector_width("within_radius", args[0], args[1]),
             lambda: _ensure_all_numeric("within_radius", [args[2]]),
             lambda: _ensure_optional_string_arg("within_radius", args, 3),
         ),
         eval_fn=_eval_within_radius,
-        literal_rules=(_same_width, _metric_at(3)),
+        literal_rules=(_metric_at(3),),
+        width_rule=_same_width,
     )
 )
 _register(
@@ -2645,11 +2626,11 @@ _register(
             lambda: _ensure_arg_count("nearest", args, 2, 3),
             lambda: _ensure_vector_arg("nearest", args[0], 1),
             lambda: _ensure_candidates_arg("nearest", args[1], 2),
-            lambda: _ensure_same_vector_width("nearest", args[0], args[1]),
             lambda: _ensure_optional_string_arg("nearest", args, 2),
         ),
         eval_fn=_eval_nearest,
-        literal_rules=(_same_width, _metric_at(2)),
+        literal_rules=(_metric_at(2),),
+        width_rule=_same_width,
     )
 )
 _register(
@@ -2670,6 +2651,7 @@ _register(
         ),
         eval_fn=_eval_normalize,
         literal_rules=(),
+        width_rule=lambda name, args, widths, facts: widths[0],
     )
 )
 
@@ -2744,6 +2726,7 @@ _register(
         ),
         eval_fn=_eval_direction_to_affordance,
         literal_rules=(_affordance_id, _substrate_metric(1)),
+        width_rule=lambda name, args, widths, facts: facts.position_rank if facts is not None and not facts.aspatial else None,
     )
 )
 _register(

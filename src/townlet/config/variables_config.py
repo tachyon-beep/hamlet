@@ -10,10 +10,16 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 from townlet.config.trait_roles import TraitRoles
 from townlet.vfs.access_policy import validate_static_access
-from townlet.vfs.schema import Bounds, NormalizationSpec, VariableScope, check_bounds
+from townlet.vfs.schema import Bounds, NormalizationSpec, VariableScope, check_bounds, variable_element_shape
 from townlet.vfs.semantic_type import SemanticType
-from townlet.vfs.storage_dtype import BATCH_ROW_REFERENCE_TYPES
-from townlet.world.expression.references import EXPRESSION_KEYWORDS, IDENTIFIER_GRAMMAR, RESERVED_NAMES, is_identifier
+from townlet.world.expression.references import (
+    BATCH_ROW_REFERENCE_TYPES,
+    EXPRESSION_KEYWORDS,
+    IDENTIFIER_GRAMMAR,
+    REFERENCE_TYPES,
+    RESERVED_NAMES,
+    is_identifier,
+)
 
 VariableType = Literal[
     "scalar",
@@ -34,7 +40,6 @@ VariableType = Literal[
     "tensorNd",
 ]
 VariableLifetime = Literal["tick", "episode", "persistent"]
-_REFERENCE_TYPES = frozenset({"agent_ref", "item_ref", "affordance_ref", "effect_ref"})
 # A reference whose target row is episode state: reset() rebuilds what the row holds, so a
 # persistent reference would dangle into the next episode. Each names why.
 _EPISODE_ROW_REFERENCES: dict[str, str] = {
@@ -50,7 +55,6 @@ _EPISODE_ROW_REFERENCES: dict[str, str] = {
     ),
 }
 _TENSOR_TYPES = frozenset({"tensor1d", "tensor2d", "tensor3d", "tensorNd"})
-_FIXED_VECTOR_WIDTHS = {"vec2i": 2, "vec3i": 3, "vec2f": 2, "vec3f": 3}
 _INTEGER_VECTOR_TYPES = frozenset({"vec2i", "vec3i", "vecNi"})
 
 
@@ -114,7 +118,7 @@ class VariableDeclaration(BaseModel):
         if self.scope == VariableScope.ITEM:
             if not self.profile or "." in self.profile or "[" in self.profile or "]" in self.profile:
                 raise ValueError(f"Item variable '{self.id}' requires a simple declared profile identifier")
-            if self.type not in {"scalar", "bool", *_REFERENCE_TYPES}:
+            if self.type not in {"scalar", "bool", *REFERENCE_TYPES}:
                 raise ValueError(f"Item variable '{self.id}' type has no supported scalar item-arena storage")
             if self.lifetime != "episode":
                 raise ValueError(f"Item variable '{self.id}' lifetime must be episode")
@@ -133,7 +137,7 @@ class VariableDeclaration(BaseModel):
                 f"Variable '{self.id}' is an exposed affordance-scope {self.type}; an affordance-scope variable publishes "
                 "one scalar row per affordance, so only type scalar can be exposed"
             )
-        if self.exposed_to and self.scope != VariableScope.ITEM and self.type in {"bool", "vec2i", "vec3i", "vecNi", *_REFERENCE_TYPES}:
+        if self.exposed_to and self.scope != VariableScope.ITEM and self.type in {"bool", "vec2i", "vec3i", "vecNi", *REFERENCE_TYPES}:
             raise ValueError(
                 f"Variable '{self.id}' registry observation publisher requires float32 storage; type '{self.type}' is unsupported"
             )
@@ -195,7 +199,7 @@ class VariableDeclaration(BaseModel):
             return {affordance: float(entry) for affordance, entry in value.items()}
         if isinstance(value, list):
             return [self._typed_literal(child) for child in value]
-        if self.type in _REFERENCE_TYPES or self.type in _INTEGER_VECTOR_TYPES:
+        if self.type in REFERENCE_TYPES or self.type in _INTEGER_VECTOR_TYPES:
             return int(value)
         return float(value)
 
@@ -242,17 +246,17 @@ class VariableDeclaration(BaseModel):
             self._validate_per_affordance_literal(value)
             return
         if value is None:
-            if self.type not in _REFERENCE_TYPES:
+            if self.type not in REFERENCE_TYPES:
                 raise ValueError(f"Variable '{self.id}' null initial_value is only valid for an unbound reference")
             return
         if self.type == "bool":
             if not isinstance(value, bool):
                 raise ValueError(f"Variable '{self.id}' bool initial_value must be boolean")
             return
-        if self.type == "scalar" or self.type in _REFERENCE_TYPES:
+        if self.type == "scalar" or self.type in REFERENCE_TYPES:
             if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
                 raise ValueError(f"Variable '{self.id}' initial_value must be a finite number")
-            if self.type in _REFERENCE_TYPES and (int(value) != value or value < -1):
+            if self.type in REFERENCE_TYPES and (int(value) != value or value < -1):
                 raise ValueError(f"Variable '{self.id}' reference initial_value must be an integer >= -1 or null")
             if self.type in BATCH_ROW_REFERENCE_TYPES and value != -1:
                 raise ValueError(
@@ -261,18 +265,8 @@ class VariableDeclaration(BaseModel):
                     "name another world's entity. Declare it null (or -1) and bind it at runtime."
                 )
             return
-        if self.type in _TENSOR_TYPES:
-            assert self.shape is not None
-            expected = self.shape
-        else:
-            if self.type in _FIXED_VECTOR_WIDTHS:
-                vector_width: int | None = _FIXED_VECTOR_WIDTHS[self.type]
-            else:
-                vector_width = self.dims
-            assert vector_width is not None
-            expected = [vector_width]
 
-        def check_shape(payload: Any, axes: list[int]) -> None:
+        def check_shape(payload: Any, axes: tuple[int, ...]) -> None:
             if not axes:
                 if isinstance(payload, bool) or not isinstance(payload, int | float) or not math.isfinite(payload):
                     raise ValueError(f"Variable '{self.id}' initial_value contains a nonfinite or nonnumeric element")
@@ -284,8 +278,7 @@ class VariableDeclaration(BaseModel):
             for child in payload:
                 check_shape(child, axes[1:])
 
-        assert expected is not None
-        check_shape(value, expected)
+        check_shape(value, variable_element_shape(self))
 
     def _validate_per_affordance_literal(self, value: dict[Any, Any]) -> None:
         """A mapping initial value: one declared starting value per affordance, keyed by affordance name.

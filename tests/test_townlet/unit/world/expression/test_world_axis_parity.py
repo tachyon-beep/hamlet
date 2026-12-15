@@ -34,7 +34,7 @@ from townlet.world.expression.parser import ExpressionParser
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 
 CPU = torch.device("cpu")
-KINDS = ("int", "float", "bool", "str", "vec2f", "vecNf", "vecNi", "tensor1d", "tensor2d")
+KINDS = ("int", "float", "bool", "str", "vec2f", "vecNf", "vecNi", "tensor1d", "tensor2d", "effect_ref")
 SCHEMA = {f"{prefix}_{kind}": kind for kind in KINDS if kind != "str" for prefix in ("live", "fixed")}
 WORLD_PAYLOADS = {f"world_{kind}": kind for kind in KINDS if kind in VectorTypes | {"tensor1d"}}
 SCHEMA.update(WORLD_PAYLOADS)
@@ -51,6 +51,7 @@ def evaluators(n, rows, width):
         "int": lanes.remainder(2),
         "float": torch.where(lanes % 3 == 0, -0.0, lanes.float() / 7 - 0.5),
         "bool": lanes % 2 == 0,
+        "effect_ref": lanes.remainder(3) - 1,
         "vec2f": lanes[..., None].float() / 8 - torch.arange(2),
         "vecNf": lanes[..., None].float() / 8 - torch.arange(width),
         "vecNi": (lanes[..., None] + torch.arange(width)).remainder(width),
@@ -115,16 +116,11 @@ BOUNDS = {"live_float": (-4.0, 4.0), "fixed_float": (-4.0, 4.0), "positive_float
 """The float reads that declare bounds, so ``fraction`` has generated cases where a context serves them."""
 
 
-def function_facts(width):
+def function_facts():
     facts = FunctionFacts(
-        False,
+        SUBSTRATE.position_dim,
         frozenset({"probe"}),
         {"parity": frozenset({"probe"})},
-        {
-            f"{prefix}_{kind}": 2 if kind == "vec2f" else width
-            for prefix in ("live", "fixed")
-            for kind in (*VectorTypes, "tensor1d", "tensor2d")
-        },
         BOUNDS,
         {},
         {"parity": 7},
@@ -139,7 +135,7 @@ POSITIVE_FIRST_ARGUMENT = frozenset({"log", "sqrt"})
 
 
 def cases(checker, carries, width):
-    facts, symbols = function_facts(width)
+    facts, symbols = function_facts()
     for spec in FUNCTION_SPECS.values():
         if not set(spec.requires) <= carries:
             continue
@@ -382,7 +378,7 @@ INT_OVERFLOW_EDGES = {OperatorType.ADD: 2**63 - 1, OperatorType.SUB: -(2**63), O
 
 def domain_probes():
     checker = TypeChecker(SCHEMA)
-    facts, symbols = function_facts(3)
+    facts, symbols = function_facts()
     carries = {REQUIRES_RANDOM, REQUIRES_POSITIONS, REQUIRES_HISTORY}
     seen = set()
     for name, safe, kind in cases(checker, carries, 3):

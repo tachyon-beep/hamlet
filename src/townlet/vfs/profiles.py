@@ -263,10 +263,7 @@ class VFSProfileCompiler:
                 raise ValueError(
                     f"cross_scope for a {scope} profile holds {other_scope} declarations only; got {sorted(str(v) for v in stray)}"
                 )
-        namespace = Namespace(
-            variables=[(var.id, var.scope, var.type, tuple(var.shape or ())) for var in (*variables, *cross_scope)],
-            item_profiles={},
-        )
+        namespace = Namespace.of_registry((*variables, *cross_scope), item_profiles={})
         checked = {}
         for var in variables:
             if var.expression is None:

@@ -10,6 +10,8 @@ so `distance_to_affordance` and `direction_to_affordance` refuse it, while `in_r
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 import torch
 
@@ -94,11 +96,10 @@ def test_in_range_and_direction_wrap() -> None:
 
 FACTS = FunctionFacts(
     item_bounds={},
-    aspatial=False,
+    position_rank=2,
     affordances=frozenset({"A", "B"}),
     deployed={"L0": frozenset({"A"})},
     day_lengths={"L0": None},
-    widths={},
     bounds={"energy": (0.0, 1.0)},
 )
 
@@ -146,6 +147,16 @@ def test_a_measuring_affordance_function_refuses_an_undeployed_affordance(source
     assert "EXPRESSION-AFFORDANCE-UNDEPLOYED" in {code for code, _ in error.problems}, error
 
 
+def test_direction_width_uses_all_position_axes_and_aspatial_has_no_width() -> None:
+    facts = replace(FACTS, position_rank=3)
+    source = 'gather(normalize(direction_to_affordance("A")), 2)'
+    assert check_expr(source, Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(facts)).type == "float"
+    error = _refusal('gather(direction_to_affordance("A"), 3)', facts=facts)
+    assert {code for code, _ in error.problems} == {"EXPRESSION-INDEX-RANGE"}
+    error = _refusal(source, facts=replace(FACTS, position_rank=0))
+    assert {code for code, _ in error.problems} == {"EXPRESSION-POSITION-ASPATIAL"}
+
+
 @pytest.mark.parametrize("source", ['in_range("B", 1.0)', 'completed("B")', 'interacted("B")'])
 def test_a_predicate_affordance_function_accepts_an_undeployed_affordance(source: str) -> None:
     """The level deploys no B, so nothing is in range of it and nobody interacts with it: the call reads false."""
@@ -163,10 +174,9 @@ def test_interaction_functions_accept_an_undeployed_affordance_on_an_aspatial_su
     aspatial = FunctionFacts(
         item_bounds={},
         day_lengths=FACTS.day_lengths,
-        aspatial=True,
+        position_rank=0,
         affordances=FACTS.affordances,
         deployed=FACTS.deployed,
-        widths={},
         bounds={},
     )
     assert check_expr(source, Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial)).type == "bool"

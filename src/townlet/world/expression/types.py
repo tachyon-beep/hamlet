@@ -1,7 +1,9 @@
 """Type and rank rules shared by expression checking and evaluation."""
 
 from townlet.world.expression.ast_nodes import OperatorType
-from townlet.world.expression.functions import branch_type
+from townlet.world.expression.references import BATCH_ROW_REFERENCE_TYPES
+
+Numeric = frozenset({"int", "float"})
 
 
 class TypeCheckError(Exception):
@@ -14,7 +16,49 @@ class TypeCheckError(Exception):
         - Function signature mismatch: max("a", "b") when max expects numbers
     """
 
-    pass
+    code: str | None = None
+
+
+class VectorWidthError(TypeCheckError):
+    code = "EXPRESSION-VECTOR-WIDTH"
+
+
+class IndexRangeError(TypeCheckError):
+    code = "EXPRESSION-INDEX-RANGE"
+
+
+def static_vector_width(kind: str) -> int | None:
+    """The width carried by a fixed vector type. Other widths need declaration or call facts."""
+    if kind in {"vec2i", "vec2f"}:
+        return 2
+    if kind in {"vec3i", "vec3f"}:
+        return 3
+    return None
+
+
+def common_width(name: str, left: int | None, right: int | None) -> int | None:
+    """Only equal, known widths prove a selection's result width."""
+    if left is None or right is None:
+        return None
+    if left != right:
+        raise VectorWidthError(f"Function '{name}' requires vectors of one width, got widths {left} and {right}")
+    return left
+
+
+def branch_type(left: str, right: str) -> str | None:
+    """Unify matching types, numeric pairs, or a batch-row reference with its integer null.
+
+    The write's world-locality proof checks whether the integer is a legal reference.
+    """
+    if left == right:
+        return left
+    if left in Numeric and right in Numeric:
+        return "float"
+    if left in BATCH_ROW_REFERENCE_TYPES and right == "int":
+        return left
+    if right in BATCH_ROW_REFERENCE_TYPES and left == "int":
+        return right
+    return None
 
 
 def binary_type(op: OperatorType, left_type: str, right_type: str) -> str:

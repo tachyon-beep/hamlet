@@ -11,7 +11,7 @@ for the runtime VFS profile pipeline.
 import math
 from collections.abc import Iterable
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Protocol
 
 import numpy as np
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
@@ -22,6 +22,7 @@ __all__ = [
     "WritePriority",
     "MAX_WRITE_PRIORITY",
     "VariableDef",
+    "VariableShape",
     "VariableScope",
     "Bounds",
     "agent_state_roster",
@@ -32,15 +33,29 @@ __all__ = [
 
 from townlet.vfs.access_policy import validate_static_access
 from townlet.vfs.semantic_type import SemanticType
+from townlet.world.expression.types import static_vector_width
 
 
-def variable_element_shape(variable: VariableDef) -> tuple[int, ...]:
-    """Declared element axes, excluding storage-scope axes, for every token consumer."""
+class VariableShape(Protocol):
+    """The element shape fields shared by authored variables and compiled registry variables."""
+
+    @property
+    def type(self) -> str: ...
+
+    @property
+    def shape(self) -> list[int] | None: ...
+
+    @property
+    def dims(self) -> int | None: ...
+
+
+def variable_element_shape(variable: VariableShape) -> tuple[int, ...]:
+    """Declared element axes, excluding storage-scope axes, for expressions and token consumers."""
     if variable.shape:
         return tuple(variable.shape)
-    fixed_widths = {"vec2i": 2, "vec3i": 3, "vec2f": 2, "vec3f": 3}
-    if variable.type in fixed_widths:
-        return (fixed_widths[variable.type],)
+    width = static_vector_width(variable.type)
+    if width is not None:
+        return (width,)
     if variable.type in {"vecNi", "vecNf"}:
         assert variable.dims is not None
         return (variable.dims,)

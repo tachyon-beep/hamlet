@@ -30,7 +30,7 @@ from townlet.vfs.namespace import (
 )
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
-from townlet.vfs.schema import VariableDef, VariableScope, WriteSpec
+from townlet.vfs.schema import VariableDef, VariableScope, WriteSpec, variable_element_shape
 from townlet.vfs.storage_dtype import (
     BATCH_ROW_REFERENCE_TYPES,
     ELEMENT_PAYLOAD_TYPES,
@@ -406,7 +406,7 @@ def vtc_write_targets(
         variable.id: VTCWriteTarget(
             VariableScope(variable.scope),
             variable.type,
-            tuple(variable.shape or ()),
+            variable_element_shape(variable),
             bounds=variable.bounds,
             expression=expressions.pop(variable.id, None),
         )

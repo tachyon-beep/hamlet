@@ -35,8 +35,9 @@ from townlet.world.expression.ast_nodes import (
     UnaryOp,
     Variable,
 )
+from townlet.world.expression.functions import FUNCTION_SPECS, FunctionFacts
 from townlet.world.expression.types import TypeCheckError as TypeCheckError
-from townlet.world.expression.types import binary_type, branch_rank, element_rank, if_type, unary_type
+from townlet.world.expression.types import binary_type, branch_rank, common_width, element_rank, if_type, static_vector_width, unary_type
 
 _FLOAT32_MAX = 3.4028234663852886e38
 """The largest finite float32: a float literal evaluates as a float32, so a larger one would be infinite."""
@@ -63,6 +64,9 @@ class TypeChecker(ASTVisitor):
         """
         self.schema = schema
         self._inferred: dict[int, str | None] = {}
+        self._widths: dict[int, int | None] = {}
+        self._read_widths: Mapping[str, int] = {}
+        self._facts: FunctionFacts | None = None
 
     def check(self, node: ASTNode) -> str:
         """Type check an AST and return inferred type.
@@ -76,15 +80,24 @@ class TypeChecker(ASTVisitor):
         Raises:
             TypeCheckError: If type checking fails
         """
-        result = node.accept(self)
-        return str(result)
+        try:
+            return str(node.accept(self))
+        finally:
+            self._widths.clear()
 
-    def check_all(self, node: ASTNode, refused_reads: Set[str], read_ranks: Mapping[str, int]) -> tuple[str | None, tuple[str, ...]]:
-        """Check independent subtrees before their parent, without cascading type errors."""
+    def check_all(
+        self,
+        node: ASTNode,
+        refused_reads: Set[str],
+        read_ranks: Mapping[str, int],
+        read_widths: Mapping[str, int],
+        facts: FunctionFacts | None,
+    ) -> tuple[str | None, int | None, tuple[tuple[str | None, str], ...]]:
+        """Prove the result type and width, checking independent subtrees without cascading errors."""
         from dataclasses import fields
 
         inferred: dict[int, str | None] = {}
-        issues: list[str] = []
+        issues: list[tuple[str | None, str]] = []
         ranks: dict[int, int] = {}
 
         def infer(current: ASTNode) -> str | None:
@@ -119,15 +132,32 @@ class TypeChecker(ASTVisitor):
                     ranks[id(current)] = rank
                 except TypeCheckError as error:
                     result = None
-                    issues.append(str(error))
+                    issues.append((error.code, str(error)))
             inferred[id(current)] = result
             return result
 
         self._inferred = inferred
+        self._read_widths = read_widths
+        self._facts = facts
         try:
-            return infer(node), tuple(dict.fromkeys(issues))
+            result = infer(node)
+            return result, self._width(node) if result is not None else None, tuple(dict.fromkeys(issues))
         finally:
             self._inferred = {}
+            self._read_widths = {}
+            self._facts = None
+            self._widths.clear()
+
+    def _width(self, node: ASTNode) -> int | None:
+        """The last element axis of a declared read or a previously checked subtree."""
+        if isinstance(node, Variable):
+            path = node.name
+        elif isinstance(node, PathAccess):
+            path = ".".join(node.segments)
+        else:
+            return self._widths.get(id(node))
+        width = static_vector_width(self.schema[path])
+        return self._read_widths.get(path) if width is None else width
 
     def _child_type(self, node: ASTNode) -> str:
         if id(node) in self._inferred:
@@ -207,8 +237,6 @@ class TypeChecker(ASTVisitor):
 
     def visit_function_call(self, node: FunctionCall) -> str:
         """Type check function call using shared function registry."""
-        from townlet.world.expression.functions import FUNCTION_SPECS
-
         func = node.function_name
         arg_types = [self._child_type(arg) for arg in node.arguments]
         spec = FUNCTION_SPECS.get(func)
@@ -220,6 +248,9 @@ class TypeChecker(ASTVisitor):
         except ValueError as exc:
             raise TypeCheckError(str(exc)) from exc
 
+        if spec.width_rule is not None:
+            widths = [self._width(arg) for arg in node.arguments]
+            self._widths[id(node)] = spec.width_rule(func, node.arguments, widths, self._facts)
         return spec.return_type(arg_types)
 
     def visit_if_then_else(self, node: IfThenElse) -> str:
@@ -239,4 +270,6 @@ class TypeChecker(ASTVisitor):
             - True and false branches must have same type
             - Result type is branch type
         """
-        return if_type(self._child_type(node.condition), self._child_type(node.true_branch), self._child_type(node.false_branch))
+        result = if_type(self._child_type(node.condition), self._child_type(node.true_branch), self._child_type(node.false_branch))
+        self._widths[id(node)] = common_width("if", self._width(node.true_branch), self._width(node.false_branch))
+        return result

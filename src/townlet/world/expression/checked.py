@@ -31,6 +31,7 @@ from townlet.world.expression.functions import (
 )
 from townlet.world.expression.parser import BracketIndexError, ExpressionParser
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
+from townlet.world.expression.types import VectorWidthError
 
 if TYPE_CHECKING:
     from townlet.vfs.namespace import Namespace, ReadContext, Symbol
@@ -296,8 +297,15 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
             problems.extend(rule(spec.name, tuple(call.arguments), facts, symbols))
 
     checker = TypeChecker({spelling: symbol.type for spelling, symbol in symbols.items()})
-    result, type_problems = checker.check_all(ast, refused, {name: symbol.element_rank for name, symbol in symbols.items()})
-    problems.extend((None, f"does not type-check: {reason}") for reason in type_problems)
+    result, width, type_problems = checker.check_all(
+        ast, refused, {name: symbol.element_rank for name, symbol in symbols.items()}, namespace.widths, facts
+    )
+    problems.extend((code, f"does not type-check: {reason}") for code, reason in type_problems)
+    target = namespace.write_target
+    if target is not None and result == target.type and width is not None:
+        expected = namespace.widths.get(target.spelling)
+        if expected is not None and width != expected:
+            problems.append((VectorWidthError.code, f"has width {width}, but the target '{target.spelling}' has width {expected}."))
     if problems:
         raise ExpressionCheckError(origin, text, list(dict.fromkeys(problems)), refused=frozenset(refused))
     assert result is not None

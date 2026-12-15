@@ -34,7 +34,7 @@ from townlet.vfs.namespace import (
     ReadContext,
     profile_read_context,
 )
-from townlet.vfs.schema import VariableScope
+from townlet.vfs.schema import VariableScope, variable_element_shape
 from townlet.world.expression.checked import Expr, ExpressionCheckError, Origin, check_expr, stale_reduction_reads
 from townlet.world.expression.functions import FunctionFacts
 
@@ -65,20 +65,12 @@ class CheckedExpressions:
 
 
 def _registry_roster(raw: RawConfigsV21) -> list[tuple[str, VariableScope, str, tuple[int, ...]]]:
-    return [(v.id, v.scope, v.type, tuple(v.shape or ())) for v in raw.variables.declarations if v.scope != VariableScope.ITEM]
+    return [(v.id, v.scope, v.type, variable_element_shape(v)) for v in raw.variables.declarations if v.scope != VariableScope.ITEM]
 
 
 def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
-    widths = {}
-    for v in raw.variables.declarations:
-        if v.profile is not None:
-            continue
-        if v.dims is not None:
-            widths[v.id] = v.dims
-        elif v.shape:
-            widths[v.id] = v.shape[-1]
     return FunctionFacts(
-        aspatial=raw.stratum.stratum.substrate.type == "aspatial",
+        position_rank=raw.stratum.stratum.substrate.rank,
         day_lengths={
             name: (
                 level.settings.day_length if raw.stratum.stratum.temporal_support == "enabled" and level.settings.active_temporal else None
@@ -87,7 +79,6 @@ def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
         },
         affordances=frozenset(a.name for level in raw.levels.values() for a in level.affordances.affordances),
         deployed={name: frozenset(level.settings.enabled_affordances) for name, level in raw.levels.items()},
-        widths=widths,
         bounds={v.id: v.bounds for v in raw.variables.declarations if v.profile is None and v.bounds is not None},
         item_bounds={
             profile: {v.id: v.bounds for v in raw.variables.for_item_profile(profile) if v.bounds is not None}
@@ -228,7 +219,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
         if prefix not in command_trees:
             command_trees[prefix] = tuple(parser.parse_command(command) for command in commands)
 
-        def check(key: str, text: str, binding: ReadContext) -> tuple[str | None, frozenset[str]]:
+        def check(key: str, text: str, binding: ReadContext, namespace: Namespace) -> tuple[str | None, frozenset[str]]:
             code = ErrorCode.EFFECT_COMPILE
             if key.endswith(".target"):
                 code = ErrorCode.EFFECT_SPAWN_TARGET

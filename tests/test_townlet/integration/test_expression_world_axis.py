@@ -187,6 +187,32 @@ def test_index_refused_at_parse_at_every_site(tmp_path, site, code):
     assert any(issue.code == code and "read element i with gather(x, i)" in issue.message for issue in failure.value.issues)
 
 
+@pytest.mark.parametrize(
+    "expression",
+    ["normalize(one_hot(1, 3))", "scatter(other, 2, 1.0)", "if true then other else one_hot(1, 3)"],
+)
+def test_modify_refuses_a_vector_of_the_wrong_width_at_the_value_line(tmp_path, expression):
+    from townlet.universe.errors import CompilationError
+
+    pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    vectors = [variable(name, "agent", type="vecNf", dims=n, initial_value=[0.0] * n) for name, n in (("sink", 2), ("other", 3))]
+    edit(pack, "variables.yaml", "variables", lambda body: body["declarations"].extend(vectors))
+    edit(
+        pack,
+        "effects.yaml",
+        "effects",
+        lambda body: body["effect_definitions"][0]["on_tick"][0].update(modify="sink", value=expression),
+    )
+    source = pack / "effects.yaml"
+    line = next(index for index, text in enumerate(source.read_text().splitlines(), 1) if expression in text)
+    with pytest.raises(CompilationError) as failure:
+        UniverseCompiler().compile(pack, use_cache=False)
+    assert any(
+        issue.code == "EXPRESSION-VECTOR-WIDTH" and issue.location == f"{source}:{line}" and "sink" in issue.message
+        for issue in failure.value.issues
+    ), failure.value
+
+
 def source(form, condition, width):
     yes, no = f"one_hot(0, {width})", f"one_hot(1, {width})"
     return {

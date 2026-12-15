@@ -21,6 +21,7 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
 from townlet.environment.vectorized_env import VectorizedHamletEnv
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -519,3 +520,61 @@ def test_p3_matching_widths_and_in_range_indices_compile_and_step(tmp_path: Path
     env, execute = _env(_compile(_pack(tmp_path, declarations)), 2)
     execute(torch.full((2,), _wait(env), dtype=torch.long))
     assert _reg(env, "probe").tolist() == pytest.approx([9.0, 9.0])
+
+
+@pytest.mark.parametrize(
+    ("expression", "code"),
+    [
+        ("gather(one_hot(0, 3), 3)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(one_hot(-1, 3), 0)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(normalize(scatter(vn, 2, 1.0)), 4)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(scatter(one_hot(0, 3), -1, 0.0), 0)", "EXPRESSION-INDEX-RANGE"),
+        ('gather(direction_to_affordance("COOK"), 2)', "EXPRESSION-INDEX-RANGE"),
+        ("distance(normalize(vn), one_hot(0, 3))", "EXPRESSION-VECTOR-WIDTH"),
+        ('manhattan_distance(one_hot(0, 4), direction_to_affordance("COOK"))', "EXPRESSION-VECTOR-WIDTH"),
+        ("if within_radius(scatter(vn, 0, 2), one_hot(0, 3), 2.0) then 1 else 0", "EXPRESSION-VECTOR-WIDTH"),
+        ("nearest(normalize(one_hot(0, 3)), candidates)", "EXPRESSION-VECTOR-WIDTH"),
+        ("gather(if true then one_hot(0, 2) else one_hot(1, 2), 2)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(where(true, one_hot(0, 2), one_hot(1, 2)), 2)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(masked_set(vn, one_hot(1, 4), true), 4)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(if true then vn else one_hot(1, 3), 0)", "EXPRESSION-VECTOR-WIDTH"),
+        ("gather(where(false, one_hot(1, 3), vn), 0)", "EXPRESSION-VECTOR-WIDTH"),
+        ("gather(masked_set(vn, one_hot(1, 3), true), 0)", "EXPRESSION-VECTOR-WIDTH"),
+    ],
+)
+def test_call_width_refusal_points_at_the_expression(tmp_path: Path, expression: str, code: str) -> None:
+    declarations = [
+        _decl("vn", type_="vecNf", dims=4, initial_value=[0.0] * 4),
+        _decl("candidates", type_="tensor2d", shape=[2, 4], initial_value=[[0.0] * 4] * 2),
+        _decl("probe", expression=f"({expression}) + energy"),
+    ]
+    pack = _pack(tmp_path, declarations)
+    message = _refusal(pack)
+    assert _located(pack, message, code).startswith("expression:")
+    assert expression in message
+
+
+def test_call_width_proof_is_rebuilt_from_the_cached_pack(tmp_path: Path) -> None:
+    expression = 'gather(normalize(scatter(one_hot(1, 2), 0, 0.0)), 1) + gather(direction_to_affordance("COOK"), 1) * 0.0'
+    payload = _compile(_pack(tmp_path, [_decl("probe", expression=expression)])).to_dict()
+    restored = CompiledUniverse.from_dict(payload)
+    env, execute = _env(restored, 2)
+    execute(torch.full((2,), _wait(env), dtype=torch.long))
+    assert _reg(env, "probe").tolist() == [1.0, 1.0]
+    probe = next(d for d in payload["variables"]["declarations"] if d["id"] == "probe")
+    probe["expression"] = 'gather(direction_to_affordance("COOK"), 2)'
+    with pytest.raises(ValueError, match="EXPRESSION-INDEX-RANGE"):
+        CompiledUniverse.from_dict(payload)
+
+
+def test_standalone_profile_checks_the_width_of_a_declared_vector_through_scatter() -> None:
+    from townlet.config.variables_config import VariableDeclaration
+    from townlet.vfs.profiles import VariableExpressionError, VFSProfileCompiler
+
+    declarations = [
+        _decl("vn", type_="vecNi", dims=4, initial_value=[0] * 4),
+        _decl("probe", expression="gather(normalize(scatter(vn, 2, 1)), 4)"),
+    ]
+    profile = [VariableDeclaration.model_validate(d) for d in declarations]
+    with pytest.raises(VariableExpressionError, match="width 4"):
+        VFSProfileCompiler().compile_profile(profile, cross_scope=())

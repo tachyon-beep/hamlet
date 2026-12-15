@@ -139,6 +139,11 @@ of day is a declared variable derived from it.
 
 **Type checking**: Paths must exist in the schema. Invalid paths fail at compile time.
 
+For a nullable reference, write `is_null(owner)` or, in an item interaction, `is_null(item.owner)`.
+Both return a boolean. A cleared reference holds `-1`, and an assigned reference can hold row zero.
+Use `not is_null(owner)` to test for an assignment. The compiler rejects `owner == -1` and
+`is_null(-1)` because integers and references have different types.
+
 ### Operators
 
 Expression Language supports arithmetic, comparison, and logical operators with C-style precedence.
@@ -464,7 +469,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-70 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+71 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:
 `one_hot(2, 3)` is `[3]`, `one_hot(slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
@@ -534,13 +539,14 @@ Each call selects agents in the current world and returns one scalar for that wo
 
 ### Logic and masks
 
-Boolean combination and masked selection; `gather`/`scatter` index rows of a per-agent value.
+Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. `gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because the last index is 2. The evaluator checks dynamic indices in the rows that use their results.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `all(c1, c2, ...)` | bool | True when every bool argument is true. | — |
 | `any(c1, c2, ...)` | bool | True when at least one bool argument is true. | — |
 | `gather(values, index)` | the element type of `values` (int for vec2i/vec3i/vecNi, else float) | Select one element of a vector (or tensor1d) inside the reading world's value. | — |
+| `is_null(ref)` | bool | True when an `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` holds null (`-1`). Row zero is assigned. | — |
 | `masked_add(value, delta, mask)` | the numeric type of `value` and `delta` (promoted) | `value + delta` where `mask` holds, `value` elsewhere. | — |
 | `masked_set(value, replacement, mask)` | the type of `value` (numeric pairs promote) | `replacement` where `mask` holds, `value` elsewhere. | — |
 | `one_hot(index, classes)` | vecNf of width `classes` | One-hot vector of width `classes` (an integer literal >= 2) with a 1.0 at `index`. | — |
@@ -576,12 +582,12 @@ History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `r
 
 ### Spatial
 
-Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); the distance between two scalars is `abs(a - b)`. Both vectors must share a width: `vec2*` against `vec3*`, and two declared variables of different `dims` or `shape`, are refused at compile time, as is a literal `gather`/`scatter` index outside a declared width; a width only an expression produces is checked at run time, and a mismatch there raises an error naming the function. Vector equality (`v == w`) is refused: compare an element or a distance. Int and float vectors mix freely and are measured in float. A scalar- or bool-returning vector function (`distance`, `manhattan_distance`, `within_radius`, `nearest`, `gather`) runs in every context, a variable expression included: its result has its arguments' row axis, and that is how a declared vector variable is read into a scalar or bool expression variable. A vector-returning function (`normalize`, `scatter`, `one_hot`, `direction_to_affordance`) fits no scalar or bool target.
+Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, as must the point and each candidate in `nearest`. The compiler reads widths from fixed vector types, `dims` and the last axis of `shape`. `one_hot` supplies its class count, `normalize` and `scatter` preserve the input width, and `direction_to_affordance` uses the substrate's position width. `if`, `where` and `masked_set` preserve a shared branch width. A `modify` value must have the width of its destination. The compiler reports known mismatches at the expression. The evaluator checks any remaining unknown widths. Integer and float vectors mix freely and distances are measured in float. For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to turn a vector into a scalar or boolean expression variable.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
-| `distance(a, b[, "manhattan" \| "euclidean"])` | float | Distance between two vector variables of one width. The optional metric is a string literal (default euclidean). | — |
-| `manhattan_distance(a, b)` | float | L1 distance between two vector variables of one width, measured in float. | — |
+| `distance(a, b[, "manhattan" \| "euclidean"])` | float | Distance between two vectors of one width. The optional metric is a string literal (default euclidean). | — |
+| `manhattan_distance(a, b)` | float | L1 distance between two vectors of one width, measured in float. | — |
 | `nearest(point, candidates[, "manhattan" \| "euclidean"])` | int | Row index of the candidate nearest to `point` in its world's tensor2d. The optional metric is a string literal. | — |
 | `normalize(v)` | the float vector type of `v`'s width (vec2f, vec3f or vecNf) | `v` scaled to unit euclidean length (the zero vector stays zero). | — |
 | `within_radius(a, b, radius[, "manhattan" \| "euclidean"])` | bool | True when `distance(a, b)` is at most `radius`. The optional metric is a string literal. | — |

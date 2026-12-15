@@ -440,10 +440,9 @@ class TestPotentialAdmission:
         facts = FunctionFacts(
             item_bounds={},
             day_lengths={"test": None},
-            aspatial=False,
+            position_rank=2,
             affordances=frozenset({"Bed"}),
             deployed={"test": frozenset({"Bed"})},
-            widths={},
             bounds={},
         )
         namespace = Namespace(variables=[("energy", "agent", "scalar", ())], item_profiles={}).with_function_facts(facts)

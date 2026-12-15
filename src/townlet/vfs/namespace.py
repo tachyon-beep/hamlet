@@ -30,7 +30,7 @@ from typing import Any, Protocol
 
 import torch
 
-from townlet.vfs.schema import VariableScope
+from townlet.vfs.schema import VariableScope, VariableShape, variable_element_shape
 from townlet.world.expression.ast_nodes import ASTNode, OperatorType, PathAccess, UnaryOp, Variable, read_paths
 from townlet.world.expression.checked import MAX_EXPRESSION_DEPTH
 from townlet.world.expression.frame import Frame
@@ -339,18 +339,12 @@ _WRITABLE_KINDS = frozenset({SymbolKind.VARIABLE, SymbolKind.ITEM_STATE})
 _LEGACY_ENTITY_QUALIFIERS = frozenset({*ENTITY_NAMES, "global", "agent"})
 
 
-class _RegistryVariable(Protocol):
+class _RegistryVariable(VariableShape, Protocol):
     @property
     def id(self) -> str: ...
 
     @property
     def scope(self) -> VariableScope | str: ...
-
-    @property
-    def type(self) -> str: ...
-
-    @property
-    def shape(self) -> list[int] | None: ...
 
 
 class _ItemVariable(Protocol):
@@ -375,7 +369,7 @@ class Namespace:
         variables: Iterable[tuple[str, VariableScope | str, str, tuple[int, ...]]],
         item_profiles: Mapping[str, Mapping[str, str]],
     ) -> None:
-        """``variables`` are ``(id, scope, declared type)`` registry variables; ``item_profiles`` maps each
+        """``variables`` are ``(id, scope, declared type, element shape)`` registry variables; ``item_profiles`` maps each
         item profile to its state ``{name: declared type}``.
 
         The engine clock ``tick`` is an engine name, not a variable: a ``tick`` entry in
@@ -383,12 +377,16 @@ class Namespace:
         name refuses here as well as at its declaration.
         """
         self.function_facts: FunctionFacts | None = None
+        self.write_target: Symbol | None = None
+        self.widths: dict[str, int] = {}
         self._variables: dict[str, Symbol] = {}
         for name, scope, declared_type, shape in variables:
             if name == ENGINE_TICK:
                 continue
             if name in RESERVED_NAMES:
                 raise ValueError(f"Variable '{name}' takes a reserved engine or pipeline-local name")
+            if shape:
+                self.widths[name] = shape[-1]
             self._variables[name] = Symbol(
                 SymbolKind.VARIABLE,
                 name,
@@ -407,6 +405,12 @@ class Namespace:
         namespace.function_facts = facts
         return namespace
 
+    def for_write(self, path: str) -> Namespace:
+        """Bind the destination of one command value while proving its element width."""
+        namespace = copy(self)
+        namespace.write_target = self.variable(path)
+        return namespace
+
     @classmethod
     def of_registry(cls, variables: Iterable[_RegistryVariable], *, item_profiles: Mapping[str, _ItemProfile]) -> Namespace:
         """The namespace of a compiled roster: the registry's variables (``VFSCompiler.build_runtime_variables``)
@@ -416,7 +420,7 @@ class Namespace:
         through this one constructor, from the same compiled products.
         """
         return cls(
-            variables=[(variable.id, variable.scope, variable.type, tuple(variable.shape or ())) for variable in variables],
+            variables=[(variable.id, variable.scope, variable.type, variable_element_shape(variable)) for variable in variables],
             item_profiles={
                 name: {variable.name: variable.type for variable in profile.variables} for name, profile in item_profiles.items()
             },

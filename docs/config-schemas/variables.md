@@ -247,6 +247,10 @@ than -1 (`VTC-WRITE-TYPE`). A transition write into a reference must be provably
 by a syntactic rule: -1, `agent_id` (into an `agent_ref` only), a read of a reference of the
 target's type, or `where(...)` / if-then-else choosing between those. Anything else, such as
 `agent_id * 0`, can name another world's row and refuses at compile (`VTC-WRITE-TYPE`).
+Use [`is_null(owner)`](expressions.md#logic-and-masks) to test for a cleared reference and
+`not is_null(owner)` for an assigned one. This works for all four reference types, including
+`affordance_ref` and `effect_ref`. Comparing a reference directly to an integer is a type error.
+
 Under S1 an `agent_ref` is a nullable self-pointer (bind it with `agent_id`); there is no
 traversal spelling (`x.vfs.y`, `x.bar.y`): the referenced agent is the world's own, read by bare
 id.
