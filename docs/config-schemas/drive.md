@@ -123,14 +123,16 @@ separately and never contribute to the reward.
 - `completed("A")`, true where an interaction with A completed on this transition (an instant
   success or the last tick of a multi-tick interaction), and `interacted("A")`, true on every
   successful interaction tick with A, including each progress tick of a multi-tick interaction;
+- `interaction_progress("A")`, the fraction of an unfinished interaction with A. It reads zero at
+  completion, after interruption or when A is absent. Use `completed("A")` for the final tick;
 - `tick`, which is already *k+1*;
 - random draws, one stream per site: `drive:<term id>:when`, `drive:<term id>:value` and
   `learner:intrinsic.weight`.
 
 A potential's `value` reads the same, over the entry state and over the successor, except that
-it may not draw (`uniform`, `normal_dist`) or call `completed()` or `interacted()`: Φ is a
-function of state, and at step entry no interaction of the step has happened yet. Read a
-declared variable instead; its stored value is state.
+it may not draw (`uniform`, `normal_dist`) or call `completed()`, `interacted()` or
+`interaction_progress()`. Φ is a function of state. At step entry no interaction of the step
+has happened yet. A declared variable's stored value is part of the state.
 
 A term may not read:
 
@@ -163,7 +165,7 @@ separately against every level that inherits it, so a term can be refused for on
 | A field that is not in the schema, a missing field, an unknown `kind`, a `terminal:` on a step term, an unquoted expression | `LEVEL_LOAD_ERROR` |
 | A `potential` in `extrinsic` (its kind is not one of that list's tags), or a `when` on a potential | `LEVEL_LOAD_ERROR` |
 | A `value` or `weight` that is not numeric, or a `when` that is not bool; a result that is not one row per world | `DRIVE-TERM` |
-| A draw, `completed()` or `interacted()` in a potential | `DRIVE-TERM` |
+| A draw, `completed()`, `interacted()` or `interaction_progress()` in a potential | `DRIVE-TERM` |
 | A refused reference, with the spelling to use | `DRIVE-TERM` |
 | A history operator, `item.<name>` or an affordance-scope variable | `DRIVE-TERM` |
 | A term id used twice across both lists | `DRIVE-TERM` |
@@ -171,7 +173,7 @@ separately against every level that inherits it, so a term can be refused for on
 | A `terminal:` that names an unknown terminal, or anything on a level with no terminals | `TERMINAL-REWARD` |
 | An authored terminal that no `kind: terminal` term pays. Paying at an episode end is an authored choice: author `value: '0.0'` to pay nothing | `TERMINAL-REWARD` |
 | A position function on an aspatial substrate | `EXPRESSION-POSITION-ASPATIAL` |
-| An affordance the level does not deploy, in `distance_to_affordance` or `direction_to_affordance` (there `in_range`, `completed` and `interacted` compile and read false) | `EXPRESSION-AFFORDANCE-UNDEPLOYED` |
+| A call to `distance_to_affordance` or `direction_to_affordance` without a [fallback](expressions.md#affordance) where the level omits the affordance. `in_range`, `completed` and `interacted` read false there. | `EXPRESSION-AFFORDANCE-UNDEPLOYED` |
 | `fraction()` of an unbounded variable (`bounds: null`) or of anything but a variable id | `EXPRESSION-FRACTION-UNBOUNDED` |
 
 `when: 'true'` and any read-free expression that folds to true become "no gate"; an intrinsic
@@ -352,8 +354,8 @@ shaping:
   shaping paid on the way there cancels it.
 - **On a time-limit truncation, Φ(s′) is the real successor's**: the episode is cut by the
   caller, the transition is stored live, and the learner's bootstrap from `s′` continues the sum.
-- **Refused:** a potential in `extrinsic`, a `when`, a non-numeric value, a draw, `completed()` or
-  `interacted()` (§5).
+- **Refused:** a potential in `extrinsic`, a `when`, a non-numeric value, a draw, `completed()`,
+  `interacted()` or `interaction_progress()` (§5).
 
 Use a potential when the shaping must not change which policy is optimal. The discounted sum of
 everything it pays over an episode that ends is `−Φ(s₀)`, the same for every policy from a given

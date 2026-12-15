@@ -12,11 +12,12 @@ a rule by its id.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from townlet.vfs.schema import MAX_WRITE_PRIORITY, WritePriority
+from townlet.config.errors import DuplicateIdentifierError
+from townlet.vfs.schema import MAX_WRITE_PRIORITY, WriteClamp, WritePriority
 
 __all__ = [
     "TransitionRuleConfig",
@@ -24,6 +25,15 @@ __all__ = [
     "RulesConfig",
     "effective_rule_sources",
 ]
+
+
+def _nonblank_condition(value: str) -> str:
+    if not value.strip():
+        raise ValueError("condition must be null or a non-empty expression")
+    return value
+
+
+_Condition = Annotated[str, AfterValidator(_nonblank_condition)] | None
 
 
 class TransitionRuleWriteConfig(BaseModel):
@@ -66,11 +76,11 @@ class TransitionRuleWriteConfig(BaseModel):
         ),
     )
 
-    condition: str | None = Field(
+    condition: _Condition = Field(
         description="Optional predicate gating this write, combined with the rule-level condition. Pass null for unconditional writes.",
     )
 
-    clamp: tuple[float, float] | None = Field(
+    clamp: WriteClamp | None = Field(
         description="Optional inclusive post-write bounds. Pass null when no clamp applies.",
     )
 
@@ -89,16 +99,6 @@ class TransitionRuleWriteConfig(BaseModel):
         description="Diagnostic label, or null to derive rule_id:variable_id.",
     )
 
-    @model_validator(mode="after")
-    def validate_write(self) -> TransitionRuleWriteConfig:
-        if self.condition is not None and not self.condition.strip():
-            raise ValueError("condition must be null or a non-empty expression")
-        if self.clamp is not None:
-            low, high = self.clamp
-            if low > high:
-                raise ValueError("clamp lower bound must be <= upper bound")
-        return self
-
 
 class TransitionRuleConfig(BaseModel):
     """One declarative per-tick transition rule: condition-gated writes to VFS variables."""
@@ -115,7 +115,7 @@ class TransitionRuleConfig(BaseModel):
         description="Transition phase inherited by writes whose phase is null.",
     )
 
-    condition: str | None = Field(
+    condition: _Condition = Field(
         description="Optional rule-level predicate combined with each write's condition. Pass null for unconditional rules.",
     )
 
@@ -134,8 +134,6 @@ class TransitionRuleConfig(BaseModel):
             for index, write in enumerate(self.writes):
                 if write.priority is None and self.priority + index > MAX_WRITE_PRIORITY:
                     raise ValueError(f"Rule {self.id!r} write {index} derives a priority above {MAX_WRITE_PRIORITY}")
-        if self.condition is not None and not self.condition.strip():
-            raise ValueError("condition must be null or a non-empty expression")
         return self
 
 
@@ -162,7 +160,7 @@ class RulesConfig(BaseModel):
         seen: set[str] = set()
         for rule in self.rules:
             if rule.id in seen:
-                raise ValueError(f"Duplicate transition rule id '{rule.id}'")
+                raise DuplicateIdentifierError(f"Duplicate transition rule id '{rule.id}'")
             seen.add(rule.id)
         return self
 

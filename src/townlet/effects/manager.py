@@ -67,7 +67,7 @@ class ActiveEffect:
 
     # Lifecycle state
     intensity: float  # Current intensity multiplier
-    duration_total: int  # Total ticks when spawned
+    duration_total: int  # Total ticks settled at spawn or the latest renewal
     duration_remaining: int  # Ticks until despawn
     elapsed_ticks: int  # How long active
     spawn_step: int  # When it was created
@@ -107,6 +107,16 @@ class SpawnRefusal:
             "live": self.live,
             "step": self.step,
         }
+
+
+@dataclass(frozen=True)
+class _SpawnTarget:
+    """The target and incoming intensity before an instance has lifecycle counters."""
+
+    scope: EffectScope
+    target_entity_id: int
+    world: int
+    intensity: float
 
 
 @dataclass(frozen=True)
@@ -354,7 +364,6 @@ class EffectManager:
         # Get compiled effect definition (validates effect_id exists)
         effect_def = self.catalog.effects[effect_id]
         scope = EffectScope(effect_def.scope)
-        duration = effect_def.duration
         intensity = require_float32(intensity, field=f"effect {effect_id!r} intensity")
         effect_index = self.catalog.get_effect_index(effect_id)
         observable = effect_def.observable
@@ -362,18 +371,58 @@ class EffectManager:
         # Check for existing effect on same target (in the same world)
         existing = self._find_existing(effect_id, self._scope_key(scope, target_entity_id, world), scope)
 
-        if existing and effect_def.reapply_policy == "renew":
-            # Renew invokes no lifecycle commands.
-            existing.duration_remaining = duration
-            return existing
-
         merging = existing is not None and effect_def.reapply_policy == "merge"
+        renewing = existing is not None and effect_def.reapply_policy == "renew"
         replacing = existing is not None and effect_def.reapply_policy == "replace"
         merged_intensity = (
             require_float32(existing.intensity + intensity, field=f"merged effect intensity for {effect_id!r}")
             if merging and existing is not None
             else intensity
         )
+        # Authorize both hooks against the attached row before even drawing a duration.
+        # The target is already known, but the new instance has no counters yet.
+        interrupt_context = None
+        spawn_context = None
+        if self.command_executor is not None and (merging or replacing) and existing is not None and effect_def.on_interrupt:
+            interrupt_context = self._lifecycle_context(
+                existing,
+                vfs_registry=vfs_registry,
+                item_manager=item_manager,
+                spawn_depth=spawn_depth,
+                spatial=spatial,
+                interrupt_reason="merged_by_effect" if merging else "replaced_by_effect",
+                current_tick=current_step,
+            )
+            self.command_executor.preflight_commands(effect_def.on_interrupt, interrupt_context)
+        if not merging and (isinstance(effect_def.duration, str) or (not renewing and effect_def.on_spawn)):
+            spawn_context = self._lifecycle_context(
+                _SpawnTarget(scope, target_entity_id, world, intensity),
+                vfs_registry=vfs_registry,
+                item_manager=item_manager,
+                spawn_depth=spawn_depth + 1,
+                spatial=spatial,
+                current_tick=current_step,
+            )
+            if not renewing and effect_def.on_spawn and self.command_executor is not None:
+                self.command_executor.preflight_commands(effect_def.on_spawn, spawn_context)
+
+        if merging and existing is not None:
+            duration = existing.duration_total
+        elif isinstance(effect_def.duration, int):
+            duration = effect_def.duration
+        else:
+            from townlet.effects.executor import CommandExecutor
+
+            assert spawn_context is not None
+            if effect_def.duration_program is None:
+                raise RuntimeError(f"Effect {effect_id!r} duration expression was not lowered")
+            duration = CommandExecutor.evaluate_duration(effect_def.duration_program, spawn_context)
+
+        if renewing and existing is not None:
+            existing.duration_total = duration
+            existing.duration_remaining = duration
+            return existing
+
         active = (
             existing
             if merging
@@ -394,34 +443,6 @@ class EffectManager:
         )
         assert active is not None
 
-        # Resolve every immediate lifecycle context before changing manager state.
-        # In particular, replacement must authorize BOTH hooks before interrupting
-        # the existing effect, and item writes must use the attached row's profile.
-        interrupt_context = None
-        spawn_context = None
-        if self.command_executor is not None:
-            if (merging or replacing) and existing is not None and effect_def.on_interrupt:
-                interrupt_context = self._lifecycle_context(
-                    existing,
-                    vfs_registry=vfs_registry,
-                    item_manager=item_manager,
-                    spawn_depth=spawn_depth,
-                    spatial=spatial,
-                    interrupt_reason="merged_by_effect" if merging else "replaced_by_effect",
-                    current_tick=current_step,
-                )
-                self.command_executor.preflight_commands(effect_def.on_interrupt, interrupt_context)
-            if not merging and effect_def.on_spawn:
-                spawn_context = self._lifecycle_context(
-                    active,
-                    vfs_registry=vfs_registry,
-                    item_manager=item_manager,
-                    spawn_depth=spawn_depth + 1,
-                    spatial=spatial,
-                    current_tick=current_step,
-                )
-                self.command_executor.preflight_commands(effect_def.on_spawn, spawn_context)
-
         if merging:
             active.intensity = merged_intensity
         elif replacing and existing is not None:
@@ -439,7 +460,8 @@ class EffectManager:
         active.instance_id = (self.world_ids[world], self.next_instance_ids[world])
         self.next_instance_ids[world] += 1
         self._add_to_scope(active)
-        if spawn_context is not None and self.command_executor is not None:
+        if spawn_context is not None and effect_def.on_spawn and self.command_executor is not None:
+            spawn_context.effect = active
             self._spawn_chain.append(effect_id)
             try:
                 self.command_executor.execute_commands(effect_def.on_spawn, spawn_context)
@@ -454,7 +476,7 @@ class EffectManager:
 
     def _lifecycle_context(
         self,
-        effect: ActiveEffect,
+        effect: ActiveEffect | _SpawnTarget,
         *,
         vfs_registry: Any | None,
         item_manager: Any | None,

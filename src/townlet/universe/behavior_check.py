@@ -586,7 +586,9 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         near_twins=identity.near_twins,
         anonymous_affordances=identity.anonymous_affordances,
         history_only_twins=tuple(
-            HistoryOnlyReport(degradation.members) for degradation in level.binding_degradations if degradation.kind == "history_only"
+            HistoryOnlyReport(degradation.members, has_duration_expression=degradation.has_duration_expression)
+            for degradation in level.binding_degradations
+            if degradation.kind == "history_only"
         ),
         traits=identity.trait_lines,
         degraded=degraded_lines(level.binding_degradations),

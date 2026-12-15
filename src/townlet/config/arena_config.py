@@ -4,7 +4,18 @@ from collections.abc import Mapping
 from itertools import product
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    ValidationError,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+    field_validator,
+)
 
 Boundary = Literal["clamp", "wrap", "bounce", "sticky"]
 GridCell = tuple[int, ...]
@@ -57,9 +68,17 @@ class RandomPlacement(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def _coordinate(value: Any, validate: ValidatorFunctionWrapHandler) -> Any:
+    """One coordinate has one error even when both numeric representations reject it."""
+    try:
+        return validate(value)
+    except ValidationError as exc:
+        raise ValueError("A coordinate must be an integer or a finite number.") from exc
+
+
 class FixedPlacement(BaseModel):
     type: Literal["fixed"]
-    at: list[StrictInt | Annotated[float, Field(strict=True, allow_inf_nan=False)]]
+    at: list[Annotated[StrictInt | Annotated[float, Field(strict=True, allow_inf_nan=False)], WrapValidator(_coordinate)]]
 
     model_config = ConfigDict(extra="forbid")
 
@@ -98,6 +117,17 @@ class CellZone(BaseModel):
     @classmethod
     def canonical_cells(cls, cells: tuple[GridCell, ...]) -> tuple[GridCell, ...]:
         return tuple(sorted(set(cells)))
+
+
+def _grid_zone(value: Any) -> BoxZone | CellZone:
+    if isinstance(value, (BoxZone, CellZone)):
+        return value
+    if isinstance(value, Mapping):
+        if "box" in value:
+            return BoxZone.model_validate(value)
+        if "cells" in value:
+            return CellZone.model_validate(value)
+    raise ValueError("A grid zone requires box or cells.")
 
 
 class MapZone(BaseModel):
@@ -150,7 +180,7 @@ class _GridLayout(_ArenaLayout):
 class GridArena(_GridLayout):
     axes: list[GridAxis]
     blocked: tuple[StrictCell, ...]
-    zones: dict[str, BoxZone | CellZone]
+    zones: dict[str, Annotated[BoxZone | CellZone, BeforeValidator(_grid_zone)]]
 
     @field_validator("blocked")
     @classmethod
@@ -198,25 +228,32 @@ class ArenaConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    @model_validator(mode="before")
+    @field_validator("arena", mode="before", json_schema_input_type=GridArena | ContinuousArena | _GridMapArena)
     @classmethod
-    def lower_map(cls, value: Any) -> Any:
-        if not isinstance(value, Mapping) or "arena" not in value:
-            return value
-        arena = value["arena"]
-        if not isinstance(arena, Mapping) or "map" not in arena:
-            return value
+    def parse_layout(cls, arena: Any) -> GridArena | ContinuousArena:
+        """Select by the declared extent, so an invalid field never tries a second layout."""
+        if isinstance(arena, (GridArena, ContinuousArena)):
+            return arena
+        if not isinstance(arena, Mapping):
+            raise ValueError("An arena must be a mapping.")
+        if "map" not in arena:
+            if "bounds" in arena and "axes" not in arena:
+                return ContinuousArena.model_validate(arena)
+            if "axes" in arena or "blocked" in arena or "max_structure_regions" in arena:
+                return GridArena.model_validate(arena)
+            if "boundary" in arena:
+                return ContinuousArena.model_validate(arena)
+            raise ValueError("An arena requires grid axes, a grid map or continuous bounds.")
         for field in ("axes", "blocked", "zones", "bounds"):
             if field in arena:
                 raise ValueError(f"A grid map cannot also declare {field}.")
         layout = _GridMapArena.model_validate(arena)
-        lowered = GridArena(
+        return GridArena(
             **layout.map.lower(layout.boundary),
             max_structure_regions=layout.max_structure_regions,
             placement=layout.placement,
             spawn=layout.spawn,
         )
-        return {**value, "arena": lowered}
 
 
 def grid_axis_sizes(config: ArenaConfig | None) -> tuple[int, ...] | None:

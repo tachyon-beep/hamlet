@@ -14,10 +14,9 @@ literal arguments. Scalar values have no element axis. Vectors and tensors appen
 their declared element axes. A function may index or reduce elements only within
 one frame lane; it never indexes or reduces the world axis.
 
-Vector widths: ``vec2*`` and ``vec3*`` carry their width in the type, so a pair of
-mismatched widths is refused at type check; ``vecN*`` and ``tensor2d`` do not, so their
-widths are checked when the function runs and a mismatch raises a ``ValueError`` naming
-the function.
+Vector widths: the type checker joins facts from fixed vector types, declarations and
+the substrate with each call's ``width_rule``. A rule checks the known input widths and
+returns the result's width when known. The evaluator still checks dynamic values.
 
 Row shape: every spec declares ``shape``, the rule the VFS shape proof
 (``townlet.vfs.profiles.VFSProfileCompiler``) derives a call's leading registry axes by,
@@ -40,6 +39,8 @@ import torch
 
 from townlet.world.expression.ast_nodes import ASTNode, Constant, OperatorType, PathAccess, UnaryOp, Variable, WindowBound
 from townlet.world.expression.domain import KernelResult, Typed, select_poison, union_poison
+from townlet.world.expression.references import REFERENCE_TYPES
+from townlet.world.expression.types import IndexRangeError, Numeric, branch_type, common_width, static_vector_width
 
 if TYPE_CHECKING:  # pragma: no cover
     from townlet.substrate.base import SpatialSubstrate
@@ -47,7 +48,6 @@ if TYPE_CHECKING:  # pragma: no cover
     from townlet.world.expression.context import ExecutionContext, InteractionSlots
     from townlet.world.expression.history import TemporalHistory
 
-Numeric = frozenset({"int", "float"})
 VectorTypes = frozenset({"vec2i", "vec3i", "vec2f", "vec3f", "vecNi", "vecNf"})
 
 FAMILY_MATH = "Math"
@@ -118,10 +118,10 @@ SHAPES = frozenset({SHAPE_POINTWISE, SHAPE_AGENT_ROWS, SHAPE_DRAW, SHAPE_AGENT_R
 class FunctionFacts:
     """World facts that let a function prove more than argument types alone."""
 
-    aspatial: bool
+    #: The substrate's position width. An aspatial substrate has no axes.
+    position_rank: int
     affordances: frozenset[str]
     deployed: Mapping[str, frozenset[str]]
-    widths: Mapping[str, int]
     #: Each bounded variable's declared ``(low, high)``, by id: what ``fraction()`` scales by.
     bounds: Mapping[str, tuple[float, float]]
     #: Each item profile's bounded state, ``{profile: {name: (low, high)}}``, with every declared
@@ -130,8 +130,13 @@ class FunctionFacts:
     #: All levels an expression can run on. None means the level has no active clock.
     day_lengths: Mapping[str, int | None]
 
+    @property
+    def aspatial(self) -> bool:
+        return self.position_rank == 0
+
 
 LiteralRule = Callable[[str, tuple[ASTNode, ...], FunctionFacts | None, Mapping[str, "Symbol"]], list[tuple[str | None, str]]]
+WidthRule = Callable[[str, tuple[ASTNode, ...], list[int | None], FunctionFacts | None], int | None]
 
 
 @dataclass(frozen=True)
@@ -151,6 +156,10 @@ class FunctionSpec:
     validate_args: Callable[[list[str]], None]
     eval_fn: Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor | KernelResult]
     literal_rules: tuple[LiteralRule, ...]
+    #: After argument validation, prove the call's element width independently of its row shape.
+    width_rule: WidthRule | None = None
+    #: The two value operands of a conditional selection, used by reference and width proofs.
+    selection: tuple[int, int] | None = None
 
 
 def number_literal(node: ASTNode) -> int | float | None:
@@ -192,53 +201,46 @@ def _active_clock(
     ]
 
 
+def _class_count(node: ASTNode) -> int | None:
+    width = number_literal(node)
+    return width if type(width) is int and width >= 2 else None
+
+
 def _one_hot_classes(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
+    if len(args) == 2 and _class_count(args[1]) is None:
+        return [(None, f"Function '{name}' classes must be an integer literal >= 2.")]
+    return []
+
+
+def _check_index(name: str, node: ASTNode, width: int | None) -> None:
+    index = number_literal(node)
+    if width is not None and type(index) is int and not 0 <= index < width:
+        raise IndexRangeError(f"Function '{name}' uses index {index} into width {width}. An index is 0 to {width - 1}.")
+
+
+def _one_hot_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> int | None:
+    width = _class_count(args[1])
+    _check_index(name, args[0], width)
+    return width
+
+
+def _scatter_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> int | None:
+    _check_index(name, args[1], widths[0])
+    return widths[0]
+
+
+def _same_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> None:
+    common_width(name, widths[0], widths[1])
+
+
+def _direction_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> int | None:
+    if facts is None or facts.aspatial:
+        return None
     if len(args) == 2:
-        width = number_literal(args[1])
-        if type(width) is not int or width < 2:
-            return [(None, f"Function '{name}' classes must be an integer literal >= 2.")]
-    return []
-
-
-def _width(node: ASTNode, facts: FunctionFacts | None, symbols: Mapping[str, Symbol]) -> int | None:
-    if isinstance(node, Variable):
-        spelling = node.name
-    elif isinstance(node, PathAccess):
-        spelling = ".".join(node.segments)
-    else:
-        return None
-    symbol = symbols.get(spelling)
-    if symbol is None:
-        return None
-    physical = _static_vector_width(symbol.type)
-    return physical if physical is not None or facts is None else facts.widths.get(spelling)
-
-
-def _same_width(
-    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
-) -> list[tuple[str | None, str]]:
-    if len(args) >= 2:
-        left, right = (_width(node, facts, symbols) for node in args[:2])
-        if left is not None and right is not None and left != right:
-            return [
-                ("EXPRESSION-VECTOR-WIDTH", f"calls {name}() on vectors of declared widths {left} and {right}; '{name}' needs one width.")
-            ]
-    return []
-
-
-def _element_index(
-    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
-) -> list[tuple[str | None, str]]:
-    if len(args) >= 2:
-        width = _width(args[0], facts, symbols)
-        index = number_literal(args[1])
-        if width is not None and type(index) is int and not 0 <= index < width:
-            return [
-                ("EXPRESSION-INDEX-RANGE", f"calls {name}() with index {index} into declared width {width}: an index is 0 to {width - 1}.")
-            ]
-    return []
+        common_width(name, facts.position_rank, widths[1])
+    return facts.position_rank
 
 
 def _uniform_bounds(
@@ -270,15 +272,10 @@ def _std(name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symb
     return []
 
 
-def _affordance_reference(*, positional: bool, consequence: str | None) -> LiteralRule:
-    """Declare that a call names a declared affordance by a string literal.
-
-    With a ``consequence``, the call has no value where a level does not deploy the
-    affordance, and each such level refuses, naming the level and the affordance (the
-    reading site is the refusal's location). Without one, the call has a value there
-    (it reads false) and only an unknown name refuses. A ``positional`` function is
-    refused outright on an aspatial substrate (``EXPRESSION-POSITION-ASPATIAL``), so
-    nothing more is checked there.
+def _affordance_reference(*, positional: bool, measurement: bool) -> LiteralRule:
+    """Every call names a declared affordance. Predicates read false without a deployment.
+    A measurement needs a position in every applicable level unless it has a fallback.
+    An aspatial substrate already refuses every positional call.
     """
 
     def check(
@@ -302,7 +299,7 @@ def _affordance_reference(*, positional: bool, consequence: str | None) -> Liter
                     f"Declared affordances: {sorted(facts.affordances)}.",
                 )
             ]
-        if consequence is None:
+        if not measurement or len(args) == 2:
             return []
         remedy = "Deploy it in every level"
         if len(facts.deployed) == 1:
@@ -311,7 +308,8 @@ def _affordance_reference(*, positional: bool, consequence: str | None) -> Liter
             (
                 "EXPRESSION-AFFORDANCE-UNDEPLOYED",
                 f"calls {name}({target.value!r}), but level '{level}' does not deploy '{target.value}' "
-                f"(level.enabled_affordances), {consequence}. {remedy}, or read a deployed one.",
+                f"(level.enabled_affordances), so it has no position there and the call has no value. "
+                f"{remedy} or supply a fallback as the second argument.",
             )
             for level, deployed in sorted(facts.deployed.items())
             if target.value not in deployed
@@ -320,30 +318,9 @@ def _affordance_reference(*, positional: bool, consequence: str | None) -> Liter
     return check
 
 
-_affordance_id = _affordance_reference(positional=True, consequence="so it has no position there and the call has no value")
-# A level that does not deploy the affordance reads false: nothing there is in range of it, and
-# no interaction with it happens (as acted() of a disabled action reads false).
-_in_range_affordance = _affordance_reference(positional=True, consequence=None)
-_interacted_affordance = _affordance_reference(positional=False, consequence=None)
-
-
-def _substrate_metric(index: int) -> LiteralRule:
-    """Refuse a metric argument: the affordance geometry is the substrate's."""
-
-    def check(
-        name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
-    ) -> list[tuple[str | None, str]]:
-        if len(args) > index:
-            return [
-                (
-                    None,
-                    f"calls {name}() with a metric argument, but '{name}' measures with the substrate's declared distance "
-                    "metric and boundary (arena.yaml / stratum.yaml), so it takes none. Delete the argument.",
-                )
-            ]
-        return []
-
-    return check
+_measured_affordance = _affordance_reference(positional=True, measurement=True)
+_in_range_affordance = _affordance_reference(positional=True, measurement=False)
+_interacted_affordance = _affordance_reference(positional=False, measurement=False)
 
 
 def _read_spelling(node: ASTNode) -> str | None:
@@ -424,7 +401,7 @@ def _history_read(
             (
                 None,
                 f"Function '{name}' reads the history of a named value, but its first argument is a computed expression. "
-                "Declare that expression as its own variable.",
+                "If a global or agent variable can compute it, use that variable's name here.",
             )
         ]
     return []
@@ -494,11 +471,32 @@ def _ensure_string_arg(name: str, arg: str, position: int) -> None:
         raise ValueError(f"Function '{name}' argument {position} must be a string literal, got {arg}")
 
 
+def _reject_metric(name: str, args: list[str], index: int) -> None:
+    if len(args) > index and args[index] == "str":
+        raise ValueError(
+            f"Function '{name}' measures with the substrate's declared distance metric and boundary "
+            "(arena.yaml / stratum.yaml). Delete the metric argument."
+        )
+
+
+def _ensure_measurement_args(name: str, args: list[str], *, vector: bool) -> None:
+    _reject_metric(name, args, 1)
+    _ensure_arg_count(name, args, 1, 2)
+    _ensure_string_arg(name, args[0], 1)
+    if len(args) == 1:
+        return
+    if vector:
+        if args[1] not in VectorTypes:
+            raise ValueError(f"Function '{name}' fallback must be a vector of the substrate's position width, got {args[1]}")
+    elif args[1] not in Numeric:
+        raise ValueError(f"Function '{name}' fallback must be a numeric scalar, got {args[1]}")
+
+
 def _ensure_int(name: str, arg: str) -> None:
     if arg != "int":
         raise ValueError(
             f"Function '{name}' requires integer argument, got {arg}. Use a literal, argmax/argmin/count_where/nearest, "
-            "agent_id, or an element of an int vector."
+            "an int variable, agent_id, or an element of an int vector."
         )
 
 
@@ -560,45 +558,9 @@ def _ensure_candidates_arg(name: str, arg: str, position: int) -> None:
     )
 
 
-def _static_vector_width(arg: str) -> int | None:
-    """The vector width the type name carries: 2 or 3, or None for vecN* and tensor2d."""
-    if arg in {"vec2i", "vec2f"}:
-        return 2
-    if arg in {"vec3i", "vec3f"}:
-        return 3
-    return None
-
-
-def _ensure_same_vector_width(name: str, left: str, right: str) -> None:
-    """Refuse two vector arguments whose statically known widths differ."""
-    left_width = _static_vector_width(left)
-    right_width = _static_vector_width(right)
-    if left_width is not None and right_width is not None and left_width != right_width:
-        raise ValueError(
-            f"Function '{name}' requires vectors of one width, got {left} (width {left_width}) and {right} (width {right_width})"
-        )
-
-
-REFERENCE_TYPES = frozenset({"agent_ref", "item_ref"})
-"""Batch-row reference types: a row of this world, or the null row -1 (an int)."""
-
-
-def branch_type(left: str, right: str) -> str | None:
-    """The type two selected branches unify to, or None when they do not.
-
-    Equal types unify to themselves, numerics promote, and a reference unifies with an
-    int (its null, ``-1``) to the reference: ``where(c, ref, -1)``. Whether the int is
-    the null is the write's world-locality proof to make, not the type checker's.
-    """
-    if left == right:
-        return left
-    if left in Numeric and right in Numeric:
-        return "float" if "float" in {left, right} else "int"
-    if left in REFERENCE_TYPES and right == "int":
-        return left
-    if right in REFERENCE_TYPES and left == "int":
-        return right
-    return None
+def _ensure_reference(name: str, arg: str) -> None:
+    if arg not in REFERENCE_TYPES:
+        raise ValueError(f"Function '{name}' requires a reference, got {arg}")
 
 
 def _ensure_branches(name: str, left: str, right: str) -> None:
@@ -674,12 +636,8 @@ def _return_masked_numeric(args: list[str]) -> str:
 
 def _return_float_vector(args: list[str]) -> str:
     """The float vector type of the same width as the (vector) first argument."""
-    arg = args[0]
-    if arg in {"vec2i", "vec2f"}:
-        return "vec2f"
-    if arg in {"vec3i", "vec3f"}:
-        return "vec3f"
-    return "vecNf"
+    width = static_vector_width(args[0])
+    return "vecNf" if width is None else f"vec{width}f"
 
 
 # --- Shared evaluation helpers -------------------------------------------------------
@@ -771,17 +729,22 @@ class _Spatial:
     substrate: SpatialSubstrate
 
 
-def _spatial(function: str, operands: list[Typed], context: ExecutionContext) -> _Spatial:
+def _spatial(operands: list[Typed], context: ExecutionContext) -> _Spatial | None:
     positions, layout, substrate = context.agent_positions, context.affordance_layout, context.substrate
     assert positions is not None and layout is not None and substrate is not None, "require_context runs first"
-    name = _string_arg(operands[0].value)
-    target = layout.get(name)
-    if target is None:
-        raise RuntimeError(
-            f"Engine defect: '{function}' names affordance '{name}', which is not in the level's affordance layout "
-            "(the compiler refuses an affordance the level does not deploy)"
-        )
-    return _Spatial(positions, target, substrate)
+    target = layout.get(_string_arg(operands[0].value))
+    return None if target is None else _Spatial(positions, target, substrate)
+
+
+def _missing_position(function: str, operands: list[Typed]) -> KernelResult:
+    """Deployment is level-wide. Only an undeployed target selects the already evaluated fallback."""
+    if len(operands) == 2:
+        fallback = operands[1]
+        return KernelResult(cast(torch.Tensor, fallback.value).to(dtype=torch.float32), fallback.poison)
+    raise RuntimeError(
+        f"Engine defect: '{function}' names affordance '{operands[0].value}', which is not in the level's affordance layout "
+        "(the compiler refuses this read without a fallback)"
+    )
 
 
 def _string_arg(value: Any) -> str:
@@ -1188,6 +1151,10 @@ def _eval_any(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple
     return torch.any(_stack_args(args).bool(), dim=-1)
 
 
+def _eval_is_null(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return cast(torch.Tensor, operands[0].value) == -1
+
+
 def _eval_where(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     condition, if_true, if_false = operands
     return _select(condition, if_true, if_false)
@@ -1506,30 +1473,37 @@ def _eval_nearest(operands: list[Typed], context: ExecutionContext, arg_nodes: t
     return torch.argmin(distances, dim=-1)
 
 
-def _eval_distance_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    spatial = _spatial("distance_to_affordance", operands, context)
-    return spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
+def _eval_distance_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    spatial = _spatial(operands, context)
+    if spatial is None:
+        return _missing_position("distance_to_affordance", operands)
+    # Grid Manhattan and Chebyshev distances can be integral. Both branches return float32.
+    distance = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
+    return KernelResult(distance.to(dtype=torch.float32), None)
 
 
 def _eval_in_range(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     radius = cast(torch.Tensor, operands[1].value)
     invalid = radius < 0
-    layout, positions = context.affordance_layout, context.agent_positions
-    assert layout is not None and positions is not None, "require_context runs first"
-    if layout.get(_string_arg(operands[0].value)) is None:
+    spatial = _spatial(operands, context)
+    if spatial is None:
         # The compiler admits only declared names, so this level does not deploy it: nothing is in range.
-        undeployed = torch.zeros(positions.shape[:-1], dtype=torch.bool, device=positions.device)
+        undeployed = torch.zeros(context.frame.shape, dtype=torch.bool, device=context.device)
         return _domain(undeployed, operands, invalid)
-    spatial = _spatial("in_range", operands, context)
     distance = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
     return _domain(distance <= torch.where(invalid, 0.0, radius), operands, invalid)
 
 
-def _eval_direction_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    spatial = _spatial("direction_to_affordance", operands, context)
+def _eval_direction_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    if len(operands) == 2:
+        assert context.agent_positions is not None, "require_context runs first"
+        _check_vector_widths("direction_to_affordance", context.agent_positions, cast(torch.Tensor, operands[1].value))
+    spatial = _spatial(operands, context)
+    if spatial is None:
+        return _missing_position("direction_to_affordance", operands)
     vector = spatial.substrate.displacement(spatial.agent_positions, spatial.target)
     norm = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target).unsqueeze(-1)
-    return torch.where(norm > 0, vector / norm, torch.zeros_like(vector))
+    return KernelResult(torch.where(norm > 0, vector / norm, torch.zeros_like(vector)), None)
 
 
 def _interactions(context: ExecutionContext) -> InteractionSlots:
@@ -1551,6 +1525,17 @@ def _eval_completed(operands: list[Typed], context: ExecutionContext, arg_nodes:
 
 def _eval_interacted(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     return _slot_hits(context, _interactions(context).interacted, _string_arg(operands[0].value))
+
+
+def _eval_interaction_progress(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    interactions = _interactions(context)
+    name = _string_arg(operands[0].value)
+    duration = interactions.durations.get(name)
+    if duration is None:
+        # Instant and undeployed affordances cannot have an unfinished interaction.
+        return torch.zeros_like(interactions.ticks, dtype=torch.float32)
+    ongoing = _slot_hits(context, interactions.interacted, name)
+    return torch.where(ongoing, interactions.ticks, 0).to(torch.float32) / duration
 
 
 def _eval_acted(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -2138,6 +2123,26 @@ _register(_agent_reduction_spec("all_over", summary="True when every selected ag
 
 # --- Logic and masks ---
 _register(
+    FunctionSpec(
+        name="is_null",
+        signature="is_null(ref)",
+        summary="True when an `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` holds null (`-1`). Row zero is assigned.",
+        returns="bool",
+        family=FAMILY_LOGIC,
+        requires=(),
+        shape=SHAPE_POINTWISE,
+        min_args=1,
+        max_args=1,
+        return_type=_return_bool,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("is_null", args, 1, 1),
+            lambda: _ensure_reference("is_null", args[0]),
+        ),
+        eval_fn=_eval_is_null,
+        literal_rules=(),
+    )
+)
+_register(
     _variadic_spec(
         "all",
         signature="all(c1, c2, ...)",
@@ -2184,8 +2189,8 @@ _register(
     FunctionSpec(
         name="where",
         signature="where(condition, if_true, if_false)",
-        summary="Select `if_true` where `condition` holds, else `if_false`; the branches must share a type.",
-        returns="the branch type (numeric branches promote; a reference and an int give the reference)",
+        summary="Select `if_true` where `condition` holds and `if_false` elsewhere.",
+        returns="the common branch type, promoted numeric type or world-local reference",
         family=FAMILY_LOGIC,
         requires=(),
         shape=SHAPE_POINTWISE,
@@ -2199,6 +2204,7 @@ _register(
         ),
         eval_fn=_eval_where,
         literal_rules=(),
+        selection=(1, 2),
     )
 )
 _register(
@@ -2241,6 +2247,7 @@ _register(
         ),
         eval_fn=_eval_masked_set,
         literal_rules=(),
+        selection=(0, 1),
     )
 )
 _register(
@@ -2261,7 +2268,8 @@ _register(
             lambda: _ensure_int("gather", args[1]),
         ),
         eval_fn=_eval_gather,
-        literal_rules=(_element_index,),
+        literal_rules=(),
+        width_rule=lambda name, args, widths, facts: _check_index(name, args[1], widths[0]),
     )
 )
 _register(
@@ -2283,7 +2291,8 @@ _register(
             lambda: _ensure_element_update("scatter", args[0], args[2]),
         ),
         eval_fn=_eval_scatter,
-        literal_rules=(_element_index,),
+        literal_rules=(),
+        width_rule=_scatter_width,
     )
 )
 _register(
@@ -2305,6 +2314,7 @@ _register(
         ),
         eval_fn=_eval_one_hot,
         literal_rules=(_one_hot_classes,),
+        width_rule=_one_hot_width,
     )
 )
 
@@ -2564,7 +2574,7 @@ _register(
     FunctionSpec(
         name="distance",
         signature='distance(a, b[, "manhattan" | "euclidean"])',
-        summary="Distance between two vector variables of one width. The optional metric is a string literal (default euclidean).",
+        summary="Distance between two vectors of one width. The optional metric is a string literal (default euclidean).",
         returns="float",
         family=FAMILY_SPATIAL,
         requires=(),
@@ -2576,18 +2586,18 @@ _register(
             lambda: _ensure_arg_count("distance", args, 2, 3),
             lambda: _ensure_vector_arg("distance", args[0], 1),
             lambda: _ensure_vector_arg("distance", args[1], 2),
-            lambda: _ensure_same_vector_width("distance", args[0], args[1]),
             lambda: _ensure_optional_string_arg("distance", args, 2),
         ),
         eval_fn=_eval_distance,
-        literal_rules=(_same_width, _metric_at(2)),
+        literal_rules=(_metric_at(2),),
+        width_rule=_same_width,
     )
 )
 _register(
     FunctionSpec(
         name="manhattan_distance",
         signature="manhattan_distance(a, b)",
-        summary="L1 distance between two vector variables of one width, measured in float.",
+        summary="L1 distance between two vectors of one width, measured in float.",
         returns="float",
         family=FAMILY_SPATIAL,
         requires=(),
@@ -2599,10 +2609,10 @@ _register(
             lambda: _ensure_arg_count("manhattan_distance", args, 2, 2),
             lambda: _ensure_vector_arg("manhattan_distance", args[0], 1),
             lambda: _ensure_vector_arg("manhattan_distance", args[1], 2),
-            lambda: _ensure_same_vector_width("manhattan_distance", args[0], args[1]),
         ),
         eval_fn=_eval_manhattan_distance,
-        literal_rules=(_same_width,),
+        literal_rules=(),
+        width_rule=_same_width,
     )
 )
 _register(
@@ -2621,12 +2631,12 @@ _register(
             lambda: _ensure_arg_count("within_radius", args, 3, 4),
             lambda: _ensure_vector_arg("within_radius", args[0], 1),
             lambda: _ensure_vector_arg("within_radius", args[1], 2),
-            lambda: _ensure_same_vector_width("within_radius", args[0], args[1]),
             lambda: _ensure_all_numeric("within_radius", [args[2]]),
             lambda: _ensure_optional_string_arg("within_radius", args, 3),
         ),
         eval_fn=_eval_within_radius,
-        literal_rules=(_same_width, _metric_at(3)),
+        literal_rules=(_metric_at(3),),
+        width_rule=_same_width,
     )
 )
 _register(
@@ -2645,11 +2655,11 @@ _register(
             lambda: _ensure_arg_count("nearest", args, 2, 3),
             lambda: _ensure_vector_arg("nearest", args[0], 1),
             lambda: _ensure_candidates_arg("nearest", args[1], 2),
-            lambda: _ensure_same_vector_width("nearest", args[0], args[1]),
             lambda: _ensure_optional_string_arg("nearest", args, 2),
         ),
         eval_fn=_eval_nearest,
-        literal_rules=(_same_width, _metric_at(2)),
+        literal_rules=(_metric_at(2),),
+        width_rule=_same_width,
     )
 )
 _register(
@@ -2670,6 +2680,7 @@ _register(
         ),
         eval_fn=_eval_normalize,
         literal_rules=(),
+        width_rule=lambda name, args, widths, facts: widths[0],
     )
 )
 
@@ -2677,25 +2688,22 @@ _register(
 _register(
     FunctionSpec(
         name="distance_to_affordance",
-        signature='distance_to_affordance("NAME")',
+        signature='distance_to_affordance("NAME"[, fallback])',
         summary=(
             "Each agent's distance to the named affordance, measured with the substrate's declared distance metric "
             "and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). "
-            "Refused at compile in a level that does not deploy the affordance: it has no position there."
+            "An undeployed affordance requires a numeric scalar fallback."
         ),
         returns="float",
         family=FAMILY_AFFORDANCE,
         requires=(REQUIRES_POSITIONS,),
         shape=SHAPE_AGENT_ROWS,
         min_args=1,
-        max_args=1,
+        max_args=2,
         return_type=_return_float,
-        validate_args=lambda args: _run_validators(
-            lambda: _ensure_arg_count("distance_to_affordance", args, 1, 1),
-            lambda: _ensure_string_arg("distance_to_affordance", args[0], 1),
-        ),
+        validate_args=lambda args: _ensure_measurement_args("distance_to_affordance", args, vector=False),
         eval_fn=_eval_distance_to_affordance,
-        literal_rules=(_affordance_id, _substrate_metric(1)),
+        literal_rules=(_measured_affordance,),
     )
 )
 _register(
@@ -2714,36 +2722,35 @@ _register(
         max_args=2,
         return_type=_return_bool,
         validate_args=lambda args: _run_validators(
+            lambda: _reject_metric("in_range", args, 2),
             lambda: _ensure_arg_count("in_range", args, 2, 2),
             lambda: _ensure_string_arg("in_range", args[0], 1),
             lambda: _ensure_all_numeric("in_range", [args[1]]),
         ),
         eval_fn=_eval_in_range,
-        literal_rules=(_in_range_affordance, _substrate_metric(2)),
+        literal_rules=(_in_range_affordance,),
     )
 )
 _register(
     FunctionSpec(
         name="direction_to_affordance",
-        signature='direction_to_affordance("NAME")',
+        signature='direction_to_affordance("NAME"[, fallback])',
         summary=(
             "Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by "
             "`distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. "
-            "Refused at compile in a level that does not deploy the affordance."
+            "An undeployed affordance requires a fallback vector of the substrate's position width."
         ),
         returns="vecNf of the substrate's position width",
         family=FAMILY_AFFORDANCE,
         requires=(REQUIRES_POSITIONS,),
         shape=SHAPE_AGENT_ROWS,
         min_args=1,
-        max_args=1,
+        max_args=2,
         return_type=_return_vecnf,
-        validate_args=lambda args: _run_validators(
-            lambda: _ensure_arg_count("direction_to_affordance", args, 1, 1),
-            lambda: _ensure_string_arg("direction_to_affordance", args[0], 1),
-        ),
+        validate_args=lambda args: _ensure_measurement_args("direction_to_affordance", args, vector=True),
         eval_fn=_eval_direction_to_affordance,
-        literal_rules=(_affordance_id, _substrate_metric(1)),
+        literal_rules=(_measured_affordance,),
+        width_rule=_direction_width,
     )
 )
 _register(
@@ -2791,6 +2798,31 @@ _register(
             lambda: _ensure_string_arg("interacted", args[0], 1),
         ),
         eval_fn=_eval_interacted,
+        literal_rules=(_interacted_affordance,),
+    )
+)
+_register(
+    FunctionSpec(
+        name="interaction_progress",
+        signature='interaction_progress("NAME")',
+        summary=(
+            "Fraction of an unfinished interaction with this affordance after the current step. "
+            "A three-tick interaction reads 1/3, 2/3, then zero on completion. "
+            "Also zero at reset, after interruption, on instant actions and when undeployed. "
+            "Use completed() for the final tick."
+        ),
+        returns="float",
+        family=FAMILY_AFFORDANCE,
+        requires=(REQUIRES_INTERACTIONS,),
+        shape=SHAPE_AGENT_ROWS,
+        min_args=1,
+        max_args=1,
+        return_type=_return_float,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("interaction_progress", args, 1, 1),
+            lambda: _ensure_string_arg("interaction_progress", args[0], 1),
+        ),
+        eval_fn=_eval_interaction_progress,
         literal_rules=(_interacted_affordance,),
     )
 )

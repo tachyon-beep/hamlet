@@ -40,7 +40,7 @@ src/townlet/effects/executor.py::CommandExecutor::_execute_sample::sample_count:
 src/townlet/effects/executor.py::CommandExecutor::_execute_sample::result:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_run_branch::branch_context:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_execute_delay::scope:ASG002
-src/townlet/effects/executor.py::CommandExecutor::_make_eval_context::device:ASG002
+src/townlet/effects/executor.py::CommandExecutor::_bind_eval_context::device:ASG002
 
 # Optional engine services, root cascade depth, lifecycle context and live
 # mask. Count instances and select the instance and intensity from the
@@ -97,7 +97,6 @@ src/townlet/universe/dto/action_metadata.py::RuntimeAction::::writes:CALL003
 # catalogs and conditional reward gates folded at compile time.
 src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_catalog::suffix:ASG002
 src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_interactions::item_catalog:ASG002
-src/townlet/universe/compilers/expressions.py::::bind::origin:ASG002
 src/townlet/universe/compilers/rewards.py::_Lowering::refuse:DEF001
 src/townlet/universe/compilers/rewards.py::_Lowering::term::gate:ASG002
 

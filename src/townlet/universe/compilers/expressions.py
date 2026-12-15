@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from pathlib import Path
 from types import MappingProxyType
 
 from townlet.config.effects_config import CommandConfig, EffectScope
@@ -14,16 +15,18 @@ from townlet.effects.parser import CommandParser
 from townlet.effects.schema import CommandNode
 from townlet.effects.sites import CommandSite
 from townlet.identity import identity
-from townlet.universe.compilers.effects import EFFECT_HOOKS, interaction_pipelines
+from townlet.universe.compilers.effects import EFFECT_HOOKS, effect_key, interaction_pipelines
 from townlet.universe.error_codes import ErrorCode
-from townlet.universe.errors import CompilationError, CompilationErrorCollector
+from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.universe.source_map import SourceMap
+from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import (
     ACTION_PREDICATE,
     AFFORDANCE_PIPELINE,
     AGENT_EXPRESSION,
     ANY_ITEM,
+    EFFECT_DURATION,
     EFFECT_PIPELINE,
     GLOBAL_EXPRESSION,
     SPAWN_PREDICATE,
@@ -34,7 +37,7 @@ from townlet.vfs.namespace import (
     ReadContext,
     profile_read_context,
 )
-from townlet.vfs.schema import VariableScope
+from townlet.vfs.schema import VariableScope, variable_element_shape
 from townlet.world.expression.checked import Expr, ExpressionCheckError, Origin, check_expr, stale_reduction_reads
 from townlet.world.expression.functions import FunctionFacts
 
@@ -65,20 +68,12 @@ class CheckedExpressions:
 
 
 def _registry_roster(raw: RawConfigsV21) -> list[tuple[str, VariableScope, str, tuple[int, ...]]]:
-    return [(v.id, v.scope, v.type, tuple(v.shape or ())) for v in raw.variables.declarations if v.scope != VariableScope.ITEM]
+    return [(v.id, v.scope, v.type, variable_element_shape(v)) for v in raw.variables.declarations if v.scope != VariableScope.ITEM]
 
 
 def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
-    widths = {}
-    for v in raw.variables.declarations:
-        if v.item_profile is not None:
-            continue
-        if v.dims is not None:
-            widths[v.id] = v.dims
-        elif v.shape:
-            widths[v.id] = v.shape[-1]
     return FunctionFacts(
-        aspatial=raw.stratum.stratum.substrate.type == "aspatial",
+        position_rank=raw.stratum.stratum.substrate.rank,
         day_lengths={
             name: (
                 level.settings.day_length if raw.stratum.stratum.temporal_support == "enabled" and level.settings.active_temporal else None
@@ -87,7 +82,6 @@ def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
         },
         affordances=frozenset(a.name for level in raw.levels.values() for a in level.affordances.affordances),
         deployed={name: frozenset(level.settings.enabled_affordances) for name, level in raw.levels.items()},
-        widths=widths,
         bounds={v.id: v.bounds for v in raw.variables.declarations if v.item_profile is None and v.bounds is not None},
         item_bounds={
             profile: {v.id: v.bounds for v in raw.variables.for_item_profile(profile) if v.bounds is not None}
@@ -133,9 +127,16 @@ def _pack_operands(levels: Mapping[str, Mapping[str, Expr]]) -> dict[str, Expr]:
     return operands
 
 
+def expression_origin(source_map: SourceMap | None, experiment_dir: Path, key: str) -> Origin:
+    """Locate a checked expression the same way during compilation and cache comparison."""
+    if source_map is not None and (origin := source_map.lookup_origin(key)) is not None:
+        return origin
+    return Origin(experiment_dir, 1, 1, key)
+
+
 def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> CheckedExpressions:
     """Check every authored operand in the namespace that will supply its reads."""
-    errors = CompilationErrorCollector(stage="Expression resolution")
+    errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
     roster = raw.variables.declarations
     registry = _registry_roster(raw)
     agent_expressions = frozenset(v.id for v in roster if v.scope == VariableScope.AGENT and v.expression is not None)
@@ -155,9 +156,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
         owner: str | None,
     ) -> frozenset[str]:
         """Check ``text`` at ``key`` into ``into``, or report why not; the read paths its context refused."""
-        origin = source_map.lookup_origin(key) if source_map is not None else None
-        if origin is None:
-            origin = Origin(raw.experiment_dir, 1, 1, key)
+        origin = expression_origin(source_map, raw.experiment_dir, key)
         location = key
         if source_map is not None:
             location = origin.location
@@ -209,10 +208,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
         """Where ``key`` was authored, as ``bind`` reports it."""
         if source_map is None:
             return key
-        origin = source_map.lookup_origin(key)
-        if origin is None:
-            return Origin(raw.experiment_dir, 1, 1, key).location
-        return origin.location
+        return expression_origin(source_map, raw.experiment_dir, key).location
 
     command_trees: dict[str, tuple[CommandNode, ...]] = {}
 
@@ -228,7 +224,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
         if prefix not in command_trees:
             command_trees[prefix] = tuple(parser.parse_command(command) for command in commands)
 
-        def check(key: str, text: str, binding: ReadContext) -> tuple[str | None, frozenset[str]]:
+        def check(key: str, text: str, binding: ReadContext, namespace: Namespace) -> tuple[str | None, frozenset[str]]:
             code = ErrorCode.EFFECT_COMPILE
             if key.endswith(".target"):
                 code = ErrorCode.EFFECT_SPAWN_TARGET
@@ -259,11 +255,22 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
     if raw.effects is not None:
         for index, effect in enumerate(raw.effects.effect_definitions):
             context = EFFECT_PIPELINE.with_item(ANY_ITEM if effect.scope == EffectScope.ITEM else None)
+            if isinstance(effect.duration, str):
+                bind(
+                    sites,
+                    effect.duration,
+                    effect_key(index, "duration"),
+                    EFFECT_DURATION.with_item(context.item),
+                    pack_namespace,
+                    ErrorCode.EFFECT_COMPILE,
+                    None,
+                    f"Effect {effect.id!r} duration",
+                )
             for hook in EFFECT_HOOKS:
                 pipeline(
                     sites,
                     getattr(effect, hook),
-                    f"effects:effect_definitions[{index}].{hook}",
+                    effect_key(index, hook),
                     f"Effect {effect.id!r}",
                     context,
                     pack_namespace,
@@ -361,9 +368,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
         levels[name] = MappingProxyType(checked)
 
     pack_operands = _pack_operands(levels)
-    # Several levels can surface the same pack-scoped refusal at the same origin.
-    if errors.issues:
-        raise CompilationError(errors.stage, dict.fromkeys(errors.issues))
+    errors.check_and_raise()
     return CheckedExpressions(
         MappingProxyType(sites), MappingProxyType(levels), MappingProxyType(command_trees), MappingProxyType(pack_operands)
     )

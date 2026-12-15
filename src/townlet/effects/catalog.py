@@ -6,8 +6,17 @@ from dataclasses import dataclass
 
 from townlet.config.effects_config import EffectScope
 from townlet.effects.schema import CommandNode
+from townlet.world.expression.ast_nodes import ASTNode
 
-__all__ = ["CompiledEffect", "EffectCatalog"]
+__all__ = ["CompiledEffect", "DurationProgram", "EffectCatalog"]
+
+
+@dataclass(frozen=True)
+class DurationProgram:
+    """A lowered tick expression and the authored site used for domain errors."""
+
+    ast: ASTNode
+    site: str
 
 
 @dataclass
@@ -16,7 +25,7 @@ class CompiledEffect:
 
     id: str
     scope: str
-    duration: int
+    duration: int | str
     reapply_policy: str
     observable: bool
 
@@ -25,6 +34,8 @@ class CompiledEffect:
     on_tick: list[CommandNode]
     on_despawn: list[CommandNode]
     on_interrupt: list[CommandNode]
+    # Present only after lowering a string duration. Cache transport keeps the checked expression.
+    duration_program: DurationProgram | None = None
 
 
 @dataclass

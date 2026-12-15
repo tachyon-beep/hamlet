@@ -421,6 +421,35 @@ def test_episode_lifetime_history_read_compiles_and_reads_storage(tmp_path: Path
 # at runtime ("Engine defect: agent_ref ... names agent 0") in every world but world 0.
 
 
+def test_is_null_inlined_in_a_write_tracks_assignment_and_clearing_after_cache_rebuild(tmp_path: Path) -> None:
+    pack = _pack(
+        tmp_path,
+        declarations=[
+            _decl("buddy", type="agent_ref", initial_value=None),
+            _decl("unassigned", type="bool", expression="is_null(buddy)"),
+            _decl("hits"),
+        ],
+        writes=[
+            {**_write("buddy", "where(unassigned, agent_id, -1)", phase=EARLY_PHASE), "composition": "overwrite"},
+            _write("hits", "1.0", condition="not unassigned"),
+        ],
+    )
+    fresh = _compile(pack)
+    cache = tmp_path / "refs.msgpack"
+    fresh.save_to_cache(cache)
+    for universe in (fresh, CompiledUniverse.load_from_cache(cache)):
+        env, step = _episode(universe, num_agents=2)
+        assert _read(env, "unassigned") == [True, True]
+        step("ADVANCE")
+        assert _read(env, "buddy") == [0, 1]
+        assert _read(env, "unassigned") == [False, False]
+        assert _read(env, "hits") == [1.0, 1.0]
+        step("ADVANCE")
+        assert _read(env, "buddy") == [-1, -1]
+        assert _read(env, "unassigned") == [True, True]
+        assert _read(env, "hits") == [1.0, 1.0]
+
+
 def _ref_targets() -> dict:
     variables = [
         _variable_def("buddy", var_type="agent_ref"),

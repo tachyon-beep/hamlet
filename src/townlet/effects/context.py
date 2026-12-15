@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 import torch
 
 from townlet.vfs.registry import VariableRegistry
-from townlet.vfs.storage_dtype import storage_dtype
+from townlet.vfs.storage_dtype import storage_dtype, to_storage_dtype
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.references import Reference, ReferenceKind, parse_reference
 
@@ -245,5 +245,5 @@ class ExecutionContext:
         if self.vfs_registry is None:
             raise RuntimeError("VFS registry is not configured; cannot write VFS variable")
         batch = self.vfs_registry.get(var_name, reader="engine")
-        batch[index] = value
+        batch[index] = to_storage_dtype(value, batch.dtype, f"Command value for '{var_name}'")
         self.vfs_registry.set(var_name, batch, writer="engine")

@@ -44,13 +44,16 @@ class InteractionSlots:
     ``completed`` and ``interacted`` hold the deployed affordance slot each world's
     interaction completed / succeeded at this step, or -1; ``slots`` maps a deployed
     affordance name to its slot. ``actions`` is this step's actions where the read context
-    carries them (a transition rule), else None.
+    carries them (a transition rule), else None. ``ticks`` is the progress program's
+    unfinished tick count per world. ``durations`` holds the multi-tick lengths.
     """
 
     completed: torch.Tensor
     interacted: torch.Tensor
     slots: Mapping[str, int]
     actions: ActionsTaken | None
+    ticks: torch.Tensor = field(kw_only=True)
+    durations: Mapping[str, int] = field(kw_only=True)
 
 
 @dataclass
@@ -83,6 +86,7 @@ class ExecutionContext:
                 raise ValueError("Interaction slots require a frame with no row axes")
             self.frame.validate(self.interactions.completed, 0)
             self.frame.validate(self.interactions.interacted, 0)
+            self.frame.validate(self.interactions.ticks, 0)
             if self.interactions.actions is not None:
                 self.frame.validate(self.interactions.actions.acted, 0)
 

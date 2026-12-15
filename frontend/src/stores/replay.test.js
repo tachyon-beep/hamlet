@@ -4,6 +4,9 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import App from '../App.vue'
 import { useSimulationStore } from './simulation'
 
 class FakeWebSocket {
@@ -44,6 +47,7 @@ describe('replay screen state', () => {
   })
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('plays live inference once the server says it is live, and not while it is replaying', () => {
@@ -56,6 +60,7 @@ describe('replay screen state', () => {
     const replaying = connected('replay')
     expect(replaying.socket.sent).toEqual([])
     expect(replaying.store.serverMode).toBe('replay')
+    expect(replaying.store.viewerProgress).toEqual({ kind: 'replay', current: null, total: null })
     replaying.socket.receive(replayFrame(1))
     expect(replaying.store.replay).toMatchObject({ episodeId: 9, currentStep: 1, totalSteps: 3 })
   })
@@ -107,6 +112,45 @@ describe('replay screen state', () => {
     expect(store.replay).toBeNull()
     // The server resumes live inference itself; the viewer does not need to send play.
     expect(socket.sent.at(-1)).toEqual({ command: 'leave_replay' })
+  })
+
+  it('shows recorded progress instead of the live checkpoint until live inference returns', async () => {
+    const { store, socket } = connected()
+    vi.spyOn(store, 'checkServerAvailability').mockResolvedValue()
+    socket.receive({ type: 'episode_start', episode: 54, checkpoint_episode: 60, total_episodes: 100 })
+    const app = mount(App, { global: { stubs: { Grid: true } } })
+    try {
+      const progress = () => app.get('.learning-section')
+      const percent = () => progress().get('.bar-fill').element.style.width
+      expect(progress().text()).toContain('TRAINING')
+      expect(percent()).toBe('60%')
+      expect(app.get('.checkpoint-ref').text()).toContain('60')
+
+      socket.receive({ type: 'replay_loaded', run_id: 'run-a', lane: 2, episode_id: 9, total_steps: 4 })
+      await nextTick()
+      expect(progress().text()).toContain('REPLAY')
+      expect(progress().text()).not.toContain('Training')
+      expect(app.find('.checkpoint-ref').exists()).toBe(false)
+      expect(app.get('[data-replay-identity]').text()).toContain('episode 9')
+      socket.receive(replayFrame(1, 4))
+      await nextTick()
+      expect(percent()).toBe('50%')
+      expect(app.get('[data-replay-progress]').text()).toContain('step 1 / 3')
+
+      socket.receive({ type: 'replay_loaded', run_id: 'run-a', lane: 2, episode_id: 0, total_steps: 1 })
+      await nextTick()
+      expect(progress().text()).toContain('Frame 1 of 1')
+      expect(percent()).toBe('100%')
+
+      socket.receive({ type: 'mode_changed', mode: 'inference', checkpoint_episode: 80 })
+      await nextTick()
+      expect(progress().text()).toContain('TRAINING')
+      expect(percent()).toBe('80%')
+      expect(app.get('.checkpoint-ref').text()).toContain('80')
+      expect(app.find('[data-replay-progress]').exists()).toBe(false)
+    } finally {
+      app.unmount()
+    }
   })
 
   it('keeps the server error for the screen until it is dismissed or superseded', () => {
