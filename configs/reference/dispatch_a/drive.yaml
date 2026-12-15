@@ -1,0 +1,6 @@
+# Pay for every parcel dispatched.
+drive:
+  extrinsic:
+  - {id: on_time, kind: terminal, terminal: shipped, when: "true", value: "dispatched"}
+  - {id: late, kind: terminal, terminal: missed_pickup, when: "true", value: "dispatched"}
+  shaping: []

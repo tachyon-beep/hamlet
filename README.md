@@ -310,7 +310,7 @@ and [transition rules](docs/config-schemas/rules.md).
 | --- | --- | --- |
 | Meters | Shipped | A meter is an ordinary bounded variable, read and written by its bare id. Depletion, recovery and cascades between meters are transition rules, and a lethal bound is an authored failure terminal. Meters publish as `variable_element` tokens. |
 | Affordances | Shipped | Things to interact with: instant and multi-tick interactions, an `available_when` gate (opening hours are a `time_in_window` conjunct), a `requires` gate (a price is a `requires` conjunct and a leading command) and the writes each interaction makes. |
-| Effects | Shipped | Timed effects attached to an agent, an item, an affordance or the world, with commands on spawn, on each tick, on despawn and on interruption, and a declared cap on active instances per scope. No shipped level uses one. |
+| Effects | Shipped | Timed effects attached to an agent, an item, an affordance or the world, with commands on spawn, on each tick, on despawn and on interruption, and a declared cap on active instances per scope. The [Lunchbox example](configs/reference/lunchbox/meal.yaml) grants a timed boost each time an agent eats a serving. |
 | Items | Shipped | Items have their own state, inventory slots and actions to pick up, use and drop. The [`item_slot` field](docs/config-schemas/items.md#actions) joins an item to its exposed state rows on the ground and while carried (q53a). The separate `owner_slot` identifies its inventory slot when held. |
 | Actions and legality | Shipped | Custom actions with writes. Every action declares a boolean `when` and every affordance an `available_when`; illegal actions are masked and their writes never run. |
 | Terminals | Shipped | Authored `success` and `failure` conditions that end an episode. The demonstration levels declare two failure terminals, at zero energy and zero health; otherwise an episode ends at the level time limit. |
@@ -394,6 +394,8 @@ The token type schema is the transfer contract: every compilable shipped level, 
 | Checkpoints and exact resume | Shipped | A run stopped by Ctrl+C or killed outright resumes to the same results as an uninterrupted run (tested on CPU for each brain family). Checkpoints carry SHA-256 sidecars and are refused on any identity mismatch. |
 | Determinism | Shipped | The same seed on the same device gives a bit-identical observation and reward trace. Equality between CPU and CUDA is not claimed. A checkpoint can be evaluated and served under `fresh` curiosity on another device (results are not bitwise equal across devices); resume and `source_snapshot` need the training device. |
 | Evaluator | Shipped | `scripts/evaluate_policy.py` measures a checkpoint or named baseline on the same held-out worlds. Each record includes actions, winning terminal, declared outcome and duration. |
+| Run comparison | Shipped | [Compare two published policies](docs/config-schemas/comparison.md) on one declared measure. The report pairs the same held-out worlds and shows each episode's readings. |
+| Reference experiments | Shipped | [Six examples](configs/reference/README.md) cover a counter, two dispatch incentives, a lunchbox, a workshop and one empire per galaxy. |
 | Metrics | Shipped | A SQLite metrics database and TensorBoard logs per run, with reward components logged separately. |
 | Recording | Partial | `run.envelope.recording` records selected episodes for replay. Video export (`python -m townlet.recording export`) draws 2-D grids only. No shipped level enables recording. |
 | Live viewer | Partial | A Vue app that follows training or a saved run over WebSocket. It draws 2-D grids and aspatial worlds; for 3-D, N-dimensional and continuous worlds it shows no map. |
@@ -410,7 +412,6 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 | Model export | No export path. |
 | Mixed discrete/continuous substrates, authored position writes, declared observation gates | Proposals without a design. Mixed axes are refused until a reference experiment needs one (q63); rules read location but do not write it (q31). |
 | Variables created at run time | Every variable is fixed at compile time. Ruling q6 fixes instance capacity at compile, which withdraws this promise. |
-| A second demonstration world in a different domain | The only demonstration is the survival world. |
 | Entry paths for learners, gamers and researchers | A direction in the vision; nothing is designed. |
 
 ## Unmeasured
@@ -420,7 +421,7 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 | The "Low Energy Delirium" contrast | `L0_0_minimal` pays energy × health with unsuppressed curiosity; `L0_5_dual_resource` uses an additive reward and suppresses curiosity in an energy crisis. The reward mechanism is tested. In the learning check, trained agents in both arms kept energy above 0.2 for the whole evaluation, so the predicted difference had no room to appear: the contrast is untested, not refuted. Training stopped at the step budget with exploration still at about 0.5. |
 | Economic balance of WORK | WORK pays a fixed amount of money per interaction. Whether that sustains an agent is unmeasured. |
 | Token networks match the earlier baseline | Unmeasured. The [vision](docs/vision.md) records a single-seed regression gate from September 2026 that does not discriminate: a policy that only waits survives as long as the baseline. It has not been re-run since its brain templates changed, and it is not a convergence study. |
-| How often an idea can be authored without Python | No corpus of mechanic ideas has been attempted and scored. |
+| How often an idea can be authored without Python | The [mechanics catalogue](configs/reference/README.md) exercises eight examples with fixed sequences of declared operations. It does not estimate a success rate for other ideas. |
 
 The pedagogical stance applies: reward hacking and other emergent failures are documented as
 teaching material rather than patched out. An engine defect is fixed even when the fix changes
@@ -465,6 +466,8 @@ CI does not run yet. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.
 
 - [Vision](docs/vision.md): what Townlet is for, who it serves, what it refuses to be, and
   [known gaps](docs/vision.md#known-gaps).
+- Try the [reference packs](configs/reference/README.md) or [compare two trained policies](docs/config-schemas/comparison.md)
+  on the same held-out worlds using a declared measure.
 - [Architecture overview](docs/architecture/HLD.md), with companion documents on
   [the compiler](docs/architecture/COMPILER.md), [universe as code](docs/architecture/UAC.md),
   [spatial substrates](docs/architecture/STRATA.md), [variables](docs/architecture/VFS.md),
