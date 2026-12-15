@@ -33,7 +33,9 @@ Validate each converted pack, recompile it and start a new training run.
   world's only agent. A reduction never pools worlds.
 - `time_in_window(time, start, end)` uses the active level's `day_length`. Reconcile any
   conflicting fourth argument before migration. Use `perlin_noise` for the gradient field
-  previously also named `simplex_noise`.
+  previously also named `simplex_noise`. Clock periods and integer literals must fit in
+  signed 64 bits. The clock capability enters the identity of checked expressions, so
+  action and rule hashes can change even where no window is used.
 - Training derives world IDs in order from the positive integer `run.identity.worlds`.
   Strings, floats and booleans are refused. Remove `--world-roster`
   from launch and resume commands. See the roster in `inspect` and `<metrics-db>.run.json`.

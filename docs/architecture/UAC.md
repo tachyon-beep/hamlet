@@ -43,7 +43,7 @@ tiers), `RUNTIME.md` (environment, effects and items at run time, custody) and
 | Items: pick up, use, drop, spawn rules, carried-item tokens | Built; parts parse but are inert; no shipped level uses one | `items/`; spawn modes #118; §6 |
 | `check`: sample a world and report behaviour | Built | `universe/behavior_check.py`; `universe/__main__.py:331-361`. *Landed since (#121, 00f971ec):* it also reports rules, variables and `requires` that never did anything, observation ranges and token identity findings (`universe/__main__.py:380-444`) |
 | Several agents in one world; agent/brain pairings; brain scoping | Target (not built) | S1 ruling ("Worlds are independent", `CONTRIBUTING.md`); see `AGENTS.md` |
-| Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) and inventory predicates | Target (not built) | *Not built yet:* main 00f971ec has unfiltered `sum_agents` and family (`world/expression/functions.py:2092-2150`, landed 13 Dec in #123 against q27); they are to be replaced by filtered `*_over` reductions. No `has_item` or `count_items` |
+| Filtered reductions (`*_over` with `where:` and `empty:`, q27) | Built for the world's one agent | [VFS §10](VFS.md) covers the extension to named groups and inventory predicates. |
 | Token-schema hash move (meter token folded, `structure` token, hours into `available_when`) | Built (#121), updated in 0.2.1 | Capped region tokens (q30) and the item slot join (q53a) share one transfer schema (§9). |
 | Token identity v3: per-level twin rule and stamps, learned identity keyed by declaration, traits | Built (#121) | `universe/compilers/observation.py:240-292`; `config/trait_roles.py`; VFS.md §5.1 |
 | `presentation`: the viewer's display, including its critical cue | Built (#121) | `config/presentation_config.py:91-105` (`critical_below`, `critical_above`) |
@@ -141,7 +141,7 @@ How the example maps onto today's surfaces:
 | "an agent" | Implicit: each world has one agent (S1). `run.identity.worlds` sets how many worlds | The agent cannot be declared, named or counted per world (`AGENTS.md`) |
 | "health, money, tiredness" | Three bounded `agent` variables in `variables`; a rule write each if they drain or recover per tick (since #121) | Nine required fields per variable plus a value or expression and, when exposed, a normalization (§4.1) |
 | "a job" | An affordance whose `on_start` interaction writes `money`, with its price on `tiredness` as a `requires` conjunct and a leading command (since #121) | A spatial level must also place it in the arena |
-| "a bed" | An affordance that writes `tiredness` down | Hours, if used, are an `available_when` conjunct; `time_in_window` takes the period as an argument, against q32 (§8) |
+| "a bed" | An affordance that writes `tiredness` down | An `available_when` conjunct such as `time_in_window(tick, 9, 17)` uses the level's `day_length` (q32). |
 | what they are measuring | `drive` terms | Readable once learned; curiosity settings still speak of survival (§1.3) |
 | what "done" means | `terminals` (for example `health <= 0.0` as failure) | None |
 
@@ -387,10 +387,11 @@ at its line and lowers the drive to the level's `reward_program`
 is `extrinsic + intrinsic + shaping`, each logged. Reference: `docs/config-schemas/drive.md`;
 old reward strategies map to recipes in `docs/concepts-index.md`.
 
-A drive is a per-agent reward. A group measure ("average health of every living agent in the
-box") needs reductions across agents and an authored filter for "living" (`EXPERIMENTS.md`).
-Filtered reductions (`*_over`, q27) are not built; main 00f971ec has only the unfiltered
-`mean_agents` and family, landed against q27 and to be replaced.
+A drive pays the agent. A filtered reduction such as
+`mean_over(health, where: alive, empty: 0.0)` calculates one value within a world.
+Under S1 the predicate chooses whether to include the world's one agent. An
+experiment can measure a variable across worlds outside the simulation
+([EXPERIMENTS §3](EXPERIMENTS.md)).
 
 ---
 
@@ -541,10 +542,9 @@ For UAC this means, as design direction rather than built fact:
 
 - several instances of an agent group per world, each with its own rows, and a per-world count
   that is declared, not implied;
-- reductions across instances (`*_over`, such as `mean_over(villager, health, where: alive)`,
-  filtered by an authored predicate such as "living", which is itself a declared variable or
-  expression, not an engine concept; q27). *Not built yet:* main 00f971ec has the unfiltered
-  `sum_agents` and family, landed against q27 and to be replaced;
+- named groups for reductions such as
+  `mean_over(villager, health, where: alive, empty: 0.0)` (q27). The 0.2.1
+  form omits the group and uses the one agent in each world.
 - `global` meaning one value per world shared by its agents, as it does now;
 - scopes relating two agents (the deleted `pair` and `message` scopes) returning only once
   agents per world is declarable (S1, "Worlds are independent" in `CONTRIBUTING.md`).
@@ -569,7 +569,7 @@ removed by #121 (12 Dec); the note in each says what replaced it.
 | ~~Costs can name only meters~~ | `universe/validation/semantics.py:840-843` (`AFFORDANCE_INVALID_METER`); `environment/affordance_engine.py:175-176, 258-259` | ~~A non-meter bounded variable cannot be a cost~~ *Landed since (#121):* affordance costs are deleted; a price is a `requires` conjunct and a command on any variable (q26) |
 | ~~`costs_per_tick` keys are not checked at the semantic stage~~ | only `costs` is checked at `semantics.py:840`; the token-spec builder appears to refuse an unknown meter later (`universe/dto/token_spec.py:1529-1531`) *(inferred, not run)* | *Landed since (#121):* `costs_per_tick` is deleted; a command's target is checked like any write |
 | ~~Opening hours assume a 24-tick day~~ | hours are `0..23`/`1..28` (`config/affordances_v2_config.py:40-41`); refused unless the day period is 24 (`universe/validation/semantics.py:472-505`); 24 hour lanes in the token (`universe/dto/token_spec.py:393`) | *Landed since (#121):* `opening_hours` and the hour lanes are deleted; hours are an `available_when` conjunct over a clock variable |
-| `time_in_window` assumes 24 ticks | `world/expression/functions.py:1290` | *Landed since (#121):* it takes the period as a fourth argument (`world/expression/functions.py:2408-2420`, 00f971ec), so any day length works. q32 rules the period comes from `day_length`; *not built yet* as ruled |
+| ~~`time_in_window` assumes 24 ticks~~ | [Clock declarations](../config-schemas/declarations.md#level-settings) | The active level supplies the period in 0.2.1 (q32). |
 | Multi-tick interactions need the day clock (triage of the Gemini review, 11 Dec 2026) | `universe/validation/semantics.py:695-719` refuses any `interaction_type: multi_tick` affordance (`MULTI_TICK_REQUIRES_TEMPORAL`) unless `stratum.temporal_support: enabled` and `active_temporal: true`; `environment/action_executor.py:213` falls back to instant resolution otherwise | A bed that takes three ticks needs a 24-tick day switched on, though progress only needs the tick count. Still true at 00f971ec (`universe/validation/semantics.py:611-634`) |
 | ~~Cascades fire only below a threshold capped at 1~~ (triage of the Gemini review, 11 Dec 2026) | `config/bars_v2_config.py:131` (`threshold` in `[0, 1]`); lowered as `source < threshold` on the raw value (`vfs/vtc.py:2908`) | "Too tired hurts health" (above a threshold) and any meter with bounds beyond `[0, 1]` cannot be written as a cascade; a rule can. *Landed since (#121):* every cascade is a rule |
 | Access actors are only `engine` and `agent` | `vfs/registry.py:1080-1083` | No role-based visibility |

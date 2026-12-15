@@ -332,8 +332,8 @@ replacement. Remove the old declaration. Change `enabled_actions: null` to
 
 `day_phase` must identify a declared global temporal variable derived from ambient engine
 `tick`, with cyclical normalization. After all families parse, the compiler resolves the
-normalization `period` into an integer `day_length`. The period must be finite, positive and
-integral. Missing and wrong-kind targets are refused. The artifact keeps the authored
+normalization `period` into an integer `day_length`. Both literal and linked periods must be
+positive whole numbers no greater than 2⁶³ − 1, the largest signed tick. Missing and wrong-kind targets are refused. The artifact keeps the authored
 `period_of` link and resolves it again on load. Changing the period on the variable moves
 `variables_hash`, which also gates resume.
 

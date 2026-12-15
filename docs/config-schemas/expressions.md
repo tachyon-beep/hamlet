@@ -176,7 +176,8 @@ base with a whole exponent takes the exponent's parity as its sign. The special 
 A NaN or infinite result marks its row as outside the domain (see
 [World axis](#world-axis)). For an exponential, write `exp(x)`, not `2.718281828 ** x`.
 
-**Integer arithmetic.** Integer arithmetic is exact int64 and never wraps. A result outside
+**Integer arithmetic.** An integer literal must fit in int64, including a literal in a
+branch that a filter excludes. Integer arithmetic is exact and never wraps. A result outside
 int64 (−2⁶³ to 2⁶³ − 1) marks its row as outside the domain, like integer remainder by zero
 (see [World axis](#world-axis)): `+`, `-`, `*`, `**`, unary `-` (`-i` where `i` is −2⁶³), and
 the int forms of `abs`, `masked_add` and `delta`. `int ** int` also needs a non-negative
