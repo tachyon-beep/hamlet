@@ -70,9 +70,9 @@ episodes or contribute to a reward. It has no observation token or clock period.
   with `readable_by: [engine]` and `exposed_to: []` is private and keeps every consumer.
   The `zone`, `group`, `pair`, `message` and `agent_private` scopes are deleted, and a
   declaration naming one fails validation.
-- **Type:** `scalar` (float32 storage), `bool`, supported fixed/dynamic vectors,
-  references or tensors. There are no authored `float`, `int` or
-  generic `vector` aliases. Tensor shapes and dynamic vector dimensions are explicit.
+- Use `type: scalar` for float32 storage and [`type: int`](#integer-indices) for exact
+  signed 64-bit integers. Other types include `bool`, fixed and dynamic vectors,
+  references and tensors. Tensor shapes and dynamic vector dimensions are explicit.
 - **Lifetime:** `tick` resets before each step; `episode` resets with the environment;
   `persistent` retains state across episode resets, and the demo checkpoint saves it:
   checkpoint resume and live serving restore the saved value (tick and episode state is
@@ -116,15 +116,15 @@ episodes or contribute to a reward. It has no observation token or clock period.
   declaration. It publishes as a `variable_element` token in variable declaration order and is
   read and written by its bare id, like any other variable.
 - **Declare `expression` on every variable.** Use `expression: null` for stored state,
-  including every item and affordance variable. A global or agent scalar or boolean can
+  including every item and affordance variable. A global or agent `scalar`, `int` or `bool` can
   instead supply a formula. The formula needs a literal `initial_value`, which is also
   the history seed a `lag` of it reads before the episode has history
   ([history operators](#history-operators)). Dependencies are resolved and ordered before
   execution; a cycle refuses unless a `lag` read closes it. Scalar expressions can produce integers or floats.
   A read of that scalar has type float32, including when the compiler substitutes its
   formula into a rule or command.
-  The compiler proves output shape: global scalar/bool expressions produce a scalar,
-  agent scalar/bool expressions produce an agent batch. An agent expression may read
+  The compiler checks that a global expression produces one value per world
+  and an agent expression produces one value per agent. An agent expression may read
   any global variable by bare name; the global profile evaluates before the agent profile
   each tick, so an agent expression sees this tick's global value. A global expression may
   not read agent state (scope widening); it refuses at compile, except inside an
@@ -132,8 +132,8 @@ episodes or contribute to a reward. It has no observation token or clock period.
   A variable id must be an
   expression identifier (`[A-Za-z_][A-Za-z0-9_]*`, not an expression keyword such as `true`,
   `false`, `and`), may not take a reserved engine name (`tick`, `agent_id`, `self`, `target`,
-  `intensity`, `elapsed_ticks`, `duration_remaining`). An expression variable is scalar or bool: a vector/tensor
-  expression output refuses, and a declared vector variable is read through a function
+  `intensity`, `elapsed_ticks`, `duration_remaining`). The compiler rejects a vector or tensor
+  as the result of an expression variable. Read a declared vector through a function
   that consumes it (`distance`, `within_radius`, `gather`). The compiler proves every
   call's row axis from the function registry (`expressions.md`, Function Reference): a
   position function (`distance_to_affordance`, `in_range`) is one row per agent and so
@@ -256,6 +256,10 @@ than -1 (`VTC-WRITE-TYPE`). A transition write into a reference must be provably
 by a syntactic rule: -1, `agent_id` (into an `agent_ref` only), a read of a reference of the
 target's type, or `where(...)` / if-then-else choosing between those. Anything else, such as
 `agent_id * 0`, can name another world's row and refuses at compile (`VTC-WRITE-TYPE`).
+Use [`is_null(owner)`](expressions.md#logic-and-masks) to test for a cleared reference and
+`not is_null(owner)` for an assigned one. This works for all four reference types, including
+`affordance_ref` and `effect_ref`. Comparing a reference directly to an integer is a type error.
+
 Under S1 an `agent_ref` is a nullable self-pointer (bind it with `agent_id`); there is no
 traversal spelling (`x.vfs.y`, `x.bar.y`): the referenced agent is the world's own, read by bare
 id.
@@ -283,6 +287,59 @@ exposure rules (`[TOKEN-EXPOSURE]`), item or effect capacity (`[TOKEN-CAPACITY]`
 declared parameters that cannot enter a token (`[TOKEN-SPEC]`) — is a stage-7
 `CompilationError` located at the subject declaration, never a bare `ValueError`.
 
+## Integer indices
+
+Declare a changing vector index with `type: int`. These two entries in
+`variables.declarations` keep the index exact and publish a separate observation.
+
+```yaml
+- id: cursor
+  scope: agent
+  type: int
+  lifetime: episode
+  initial_value: 0
+  expression: null
+  bounds: null
+  readable_by: [engine, agent]
+  writable_by: [engine]
+  exposed_to: []
+- id: visible_cursor
+  scope: agent
+  type: scalar
+  lifetime: episode
+  semantic_type: custom
+  initial_value: 0.0
+  expression: cursor
+  bounds: null
+  readable_by: [engine, agent]
+  writable_by: [engine]
+  exposed_to: [agent]
+  normalization: {kind: minmax, min: 0.0, max: 2.0, clip: true}
+```
+
+For a three-element `vecNi` named `cells`, `gather(cells, cursor)` reads the selected
+integer. A `modify` command targeting `cells` can store `scatter(cells, cursor, 7)`.
+An `overwrite` action write targeting `cursor` with expression `(cursor + 1) % 3`
+then advances that world's index. The valid indices are 0, 1 and 2. A selected
+out-of-range index raises an [expression domain error](expressions.md#world-axis).
+
+- The registry stores one signed 64-bit integer per `agent`, `global` or `affordance`
+  row. Use an integer literal from −2⁶³ through 2⁶³ − 1 for `initial_value`. The
+  compiler rejects `1.0`, `true`, `null` and quoted numbers. The item arena uses
+  float32 and cannot store an `int` variable.
+- Agent and global formulas, `modify`, action writes and transition rules must
+  produce `int` values for an `int` destination. Integer overflow raises before
+  any clamp. A categorical sample can store its index in an `int` variable.
+- Declare `bounds: null`. Variable bounds use float32. A write can still use an
+  inclusive `clamp`, such as `[0, 2]`. Both endpoints must be whole numbers between
+  −(2⁵³ − 1) and 2⁵³ − 1 so that the write schema can represent them exactly.
+  Prefer integer literals. Validation checks the numbers decoded from YAML.
+  A decimal literal may have rounded during decoding before validation runs.
+  Use `clamp: null` for the full signed 64-bit range.
+- Set `exposed_to: []` on the integer itself. Direct observations use float32.
+  The separate `visible_cursor` expression above publishes 0, 0.5 or 1.
+  Use `cursor` for indexing. The observed projection may round large integers.
+
 ## Item state and supported consumers
 
 Item declarations use `scope: item`, an `item_profile`, `lifetime: episode` and
@@ -294,7 +351,7 @@ The current item arena does not execute expressions, vectors, tensors or alterna
 lifetimes. Those declarations fail validation instead of being silently accepted.
 
 Global/agent registry observation supports float32-backed scalar, floating vector and tensor
-state. Registry booleans, integer vectors and references cannot be
+state. Registry booleans, integer scalars, integer vectors and references cannot be
 exposed by the current publisher and fail compilation. Item booleans/references use its
 float-backed arena and remain supported. Ordinary named reward inputs require scalar or
 boolean global/agent state; other scopes/shapes need a separately implemented reduction.
@@ -345,8 +402,9 @@ exactly the schedule `step()` executes, in this order:
      same phase-entry snapshot.
 
    A rule at `after_movement` therefore runs after movement and before interactions
-   resolve; a rule at `before_movement` runs before movement. `interacted()` and
-   `completed()` read false before interactions resolve, so a rule that calls them at
+   resolve. A rule at `before_movement` runs before movement.
+   `interacted()`, `completed()` and `interaction_progress()` require the interaction
+   result, so a rule that calls them at
    `before_movement` or `after_movement` refuses at compile.
 2. `tick`, then `after_tick`; then scheduled effects tick.
 3. `after_effects`, `clamp_and_validate`.
@@ -390,7 +448,15 @@ Two further write rules hold for action writes and transition rules alike, refus
   state — a variable, a meter, a global, `agent_id` — would be spread over the elements
   implicitly, so it is refused; declare a scalar variable for a per-row quantity. (An
   occupancy claim's payload lands in a slot, not across elements, and is exempt.)
-- **`clamp` bounds a number.** A `clamp` on a `bool` target (a truth value) or on an
+- **`clamp` bounds a number.** Supply two finite numbers in ascending order. Equal
+  endpoints are allowed. Action and rule writes store clamp endpoints as binary64
+  numbers. The compiler rejects an integer endpoint if conversion would round it
+  or overflow. For example, 2⁵³ + 2 is exactly representable while 2⁵³ + 1 and
+  2⁶³ − 1 would round. A decimal literal may already have rounded when YAML
+  decoded it. An integer vector write truncates fractional endpoints
+  toward zero and preserves in-range elements exactly. A clamp entirely outside
+  the signed 64-bit range is invalid for those vectors. [Integer scalars](#integer-indices)
+  require whole-number endpoints. A `clamp` on a `bool` target (a truth value) or on an
   `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` target (a row index, which a clamp
   would rewrite into another row) is refused; write `clamp: null`. A `capacity_claim`'s clamp
   declares its slot count and is exempt.
@@ -408,7 +474,7 @@ first and each written row of the committed variable is clamped once, so two `ad
 writes of `+0.8` and `-0.8` in one phase cancel. An action write to a bounded variable is held
 to its bounds the same way, in the rows it fired in.
 `clamp_and_validate` then re-asserts every bounded variable's bounds as the end-of-transition
-invariant. An unbounded (`bounds: null`) target is never clamped.
+invariant. An unbounded (`bounds: null`) target has only the clamps declared on individual writes.
 Schedule any write the terminal must see at `clamp_and_validate` or earlier.
 `evaluate_terminal_conditions` is not a phase and refuses as an unknown name.
 
@@ -443,14 +509,16 @@ An action write or transition rule that reads an expression variable reads the
 expression evaluated on the state the write sees, not a stored value: the compiler
 substitutes the expression (recursively, through every expression variable it reads)
 into the write's expression and condition. A write gated on `rich: money > 0.1` sees
-`rich` true on the tick an earlier phase raised `money`, whatever `rich`'s lifetime. The
-one exception is an expression that needs evaluation-time context: a history operator
-(`lag`, `delta`, ...), which reads the rings only the profile evaluator keeps; a position
-function (`distance_to_affordance`, `in_range`), which reads the positions only the
-evaluator and the effect pipelines are handed; or a draw (`uniform`, `normal_dist`), which
-re-evaluated would draw again. Such an expression is not inlined, and a write reads its
-stored value, the one evaluated at the end of the previous step (or by `reset()`), which
-the observation the action was chosen on showed. A `tick`-lifetime one has no stored value
+`rich` true on the tick an earlier phase raised `money`, whatever `rich`'s lifetime.
+
+History operators, position functions, interaction reads and random draws
+depend on the evaluation context. The compiler keeps these expressions in
+the profile. A write reads their stored result from the previous step or
+`reset()`. For example, a rule that reads the episode variable `sleep_progress`
+sees the last observation. Calling `interaction_progress("SLEEP")` directly
+in the rule reads the current step once interactions resolve.
+
+A `tick`-lifetime expression of this kind has no stored value
 while the transition phases run, so a write or rule reading it refuses at compile
 (`VTC-WRITE-TYPE`). A write may call a draw itself (the transition phases carry the world
 streams) but not a history operator or a position function: name that quantity as an
@@ -460,6 +528,44 @@ A variable that carries an `expression` is owned by it: an action write, transit
 write or command-pipeline write (effect, affordance interaction, item hook) that targets it
 would be overwritten by evaluation, so it refuses at compile (`UAC-STATIC-WRITE`) at the
 write's `file:line`, naming the expression variable's declaration `file:line`.
+
+## Observe an unfinished interaction
+
+`interaction_progress("SLEEP")` reads the fraction of a multi-tick
+interaction that is still in progress. The engine divides ticks already
+spent by the declared duration in ticks. This is the same value the viewer
+and recordings show. A different, instant or undeployed affordance reads
+zero. The pack must declare the name.
+
+For a three-tick sleep the first two successful steps read `1/3` and
+`2/3`. The third completes the interaction and clears the counter.
+On that step `completed("SLEEP")` is true and progress is zero. Waiting,
+moving away or failing a requirement interrupts the interaction. Progress
+returns to zero with no completion. The next success starts at `1/3`.
+A reset clears both the counter and completion.
+
+Add this entry to `variables.declarations` to give the agent a normalized
+scalar in the next observation.
+
+```yaml
+- id: sleep_fraction
+  scope: agent
+  type: scalar
+  lifetime: episode
+  readable_by: [engine, agent]
+  writable_by: [engine]
+  exposed_to: [agent]
+  semantic_type: custom
+  bounds: null
+  initial_value: 0.0
+  normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+  expression: 'interaction_progress("SLEEP")'
+```
+
+A transition rule can call the function directly from
+`resolve_affordance_access_and_occupancy` onwards. An agent expression and
+a drive term see the result after interactions resolve. A potential cannot
+read this step's interactions.
 
 ## Random draws
 
@@ -619,7 +725,7 @@ A reduction can appear in a global expression variable or a transition rule with
 a `global` or `affordance` target. For any other consumer, including a drive term,
 terminal condition, spawn predicate or action, declare a global expression variable
 and read it by name. A rule with an `affordance` target cannot call `completed()`,
-`interacted()` or `acted()`, even inside a reduction. Use a global-target rule to
+`interacted()`, `interaction_progress()` or `acted()`, even inside a reduction. Use a global-target rule to
 store a count of interactions for a drive.
 
 Reduction expressions cannot read item or affordance state, use `agent_id`, draw

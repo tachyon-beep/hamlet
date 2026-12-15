@@ -1920,6 +1920,7 @@ class DemoRunner:
                         self.recorder.record_bound_step(
                             step=step,
                             positions=self.env.positions[k],
+                            position_dtype=self.env.substrate.position_dtype,
                             state=self.env.vfs_registry.agent_state()[k],
                             action=(
                                 agent_state.actions[k].item() if hasattr(agent_state.actions[k], "item") else int(agent_state.actions[k])

@@ -27,8 +27,10 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.viewer_world import ViewerWorld
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 from townlet.vfs import namespace
@@ -414,6 +416,7 @@ SERVED = {
         "test_available_when",
         "test_requires",
     ),
+    "an effect duration": ("test_shared_position_fallbacks_follow_the_executing_level_after_cache_load",),
     "an effect pipeline": (
         "test_effect_spawned_by_an_affordance_command",
         "test_effect_on_tick_reads_the_position_after_this_steps_movement",
@@ -433,3 +436,116 @@ def test_every_context_that_carries_positions_is_evaluated_here() -> None:
     assert declared == set(SERVED)
     for tests in SERVED.values():
         assert all(callable(globals().get(name)) for name in tests), tests
+
+
+WITH_STATION = "L1_station"
+STATION_DISTANCE = 'distance_to_affordance("energy_station", -7)'
+STATION_HEADING = 'direction_to_affordance("energy_station", idle_heading)'
+
+
+def _two_levels(root: Path) -> Path:
+    """Only the second level deploys the station and uses the pack's original, strict drive."""
+    pack = shutil.copytree(PACK, root / "two_levels", ignore=shutil.ignore_patterns(".compiled"))
+    early = pack / "levels" / LEVEL
+    _edit(early / "arena.yaml", lambda d: d["arena"].update(spawn={"type": "fixed", "at": [0, 0]}))
+
+    def appearance(d: dict) -> None:
+        for item in d["items_appearance"]["items"]:
+            item["spawn_count"] = 1 if item["item_type"] == "apple" else 0
+            if item["item_type"] == "apple":
+                item["placement"] = {"mode": "fixed", "fixed_positions": [[0, 0]]}
+
+    _edit(early / "items.yaml", appearance)
+    late = shutil.copytree(early, early.parent / WITH_STATION)
+    _edit(late / "run.yaml", lambda d: d["run"]["envelope"].update(output_subdir=WITH_STATION))
+    _edit(early / "level.yaml", lambda d: d["level"].update(enabled_affordances=[]))
+    _edit(early / "arena.yaml", lambda d: d["arena"]["placement"].update(affordances={}))
+    _edit(early / "drive.yaml", lambda d: d["drive"].update(shaping=[]))
+    declarations = [
+        {**_probe("idle_heading"), "type": "vec2i", "initial_value": [-3, 4]},
+        _probe("range_now", STATION_DISTANCE),
+        _probe("heading_now", f"gather({STATION_HEADING}, 0)"),
+        _probe("near_now", 'where(in_range("energy_station", 10), 1.0, 0.0)'),
+        _probe("via_action"),
+        _probe("via_effect"),
+        _probe("via_item"),
+    ]
+    _edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].extend(declarations))
+    return pack
+
+
+def test_shared_position_fallbacks_follow_the_executing_level_after_cache_load(tmp_path: Path) -> None:
+    pack = _two_levels(tmp_path)
+
+    def effects(d: dict) -> None:
+        look = _effect("look", [_write("via_effect", f"gather({STATION_HEADING}, 1)")], [])
+        look["duration"] = f"abs({STATION_DISTANCE}) + 1"
+        d["effects"]["effect_definitions"].append(look)
+        d["effects"]["max_active_effects"]["agent"] = 1
+
+    _edit(pack / "effects.yaml", effects)
+    commands = [_write("via_action", STATION_DISTANCE), {"spawn_effect": "look", "target": "target", "intensity": 1.0}]
+    _edit(pack / "actions.yaml", lambda d: d["actions"]["custom_actions"][0].update(commands=commands))
+    _edit(
+        pack / "items.yaml", lambda d: d["items"]["item_types"][0]["interactions"].update(on_pickup=[_write("via_item", STATION_DISTANCE)])
+    )
+    compiled = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    artifact = tmp_path / "spatial.msgpack"
+    compiled.save_to_cache(artifact)
+    for universe in (compiled, CompiledUniverse.load_from_cache(artifact)):
+        # From (0, 0) to (1, 1) on a Manhattan grid, distance 2 and direction (0.5, 0.5).
+        for level, distance, dx, dy, near in ((LEVEL, -7.0, -3.0, 4.0, 0.0), (WITH_STATION, 2.0, 0.5, 0.5, 1.0)):
+            env, step = start_named_action_episode(universe, level=level, worlds=("a", "b", "c"))
+
+            def read(name: str) -> list[float]:
+                return env.vfs_registry.get(name, reader="engine").tolist()
+
+            assert read("range_now") == [distance] * 3
+            assert read("heading_now") == [dx] * 3
+            assert read("near_now") == [near] * 3
+            step("WAIT")
+            assert read("via_action") == [distance] * 3
+            assert read("via_effect") == [dy] * 3
+            assert env.effect_manager is not None
+            for world in range(3):
+                (look,) = env.effect_manager.effects_in_world(world)
+                assert look.duration_total == abs(distance) + 1
+            step("GET")
+            assert read("via_item") == [distance] * 3
+
+
+def test_disabled_shared_commands_still_need_a_fallback_and_a_declared_name(tmp_path: Path) -> None:
+    pack = _two_levels(tmp_path)
+    # Only the later level enables CHECK and spawns apples.
+    early, late = (pack / "levels" / name for name in (LEVEL, WITH_STATION))
+    _edit(late / "level.yaml", lambda d: d["level"]["enabled_actions"]["custom"].append("CHECK"))
+    _edit(early / "items.yaml", lambda d: d["items_appearance"]["items"][0].update(spawn_count=0, placement={"mode": "random"}))
+    strict = 'where(in_range("energy_station", 10), distance_to_affordance("energy_station"), 0.0)'
+    unknown = 'gather(direction_to_affordance("typo", idle_heading), 0)'
+
+    def check_action(d: dict) -> None:
+        actions = d["actions"]["custom_actions"]
+        actions.append({**actions[0], "name": "CHECK", "commands": [_write("via_action", strict)]})
+
+    _edit(pack / "actions.yaml", check_action)
+    _edit(pack / "items.yaml", lambda d: d["items"]["item_types"][0]["interactions"].update(on_pickup=[_write("via_item", strict)]))
+    _edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].append(_probe("bad_heading", unknown)))
+    with pytest.raises(CompilationError) as exc:
+        UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+
+    expected = {
+        "actions.yaml": ("EXPRESSION-AFFORDANCE-UNDEPLOYED", "value", strict),
+        "items.yaml": ("EXPRESSION-AFFORDANCE-UNDEPLOYED", "value", strict),
+        "variables.yaml": ("EXPRESSION-AFFORDANCE-UNKNOWN", "expression", unknown),
+    }
+    for issue in exc.value.issues:
+        assert issue.location is not None
+        path, line = issue.location.rsplit(":", 1)
+        code, field, value = expected.pop(Path(path).name)
+        assert issue.code == code and value in issue.message
+        # A long expression may wrap onto the next YAML line. Check the start of the authored field.
+        source = Path(path).read_text().splitlines()[int(line) - 1].strip()
+        assert source.startswith(f"{field}: ") and f"{field}: {value}".startswith(source)
+        if code == "EXPRESSION-AFFORDANCE-UNDEPLOYED":
+            assert LEVEL in issue.message and WITH_STATION not in issue.message and "fallback" in issue.message
+    assert not expected

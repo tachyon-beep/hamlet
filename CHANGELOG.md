@@ -105,6 +105,41 @@ Validate each converted pack, recompile it and start a new training run.
   close to a literal terminal threshold. The advisory leaves float32 comparisons, episode
   timing and the command's exit status unchanged.
 
+#### Comparisons and examples
+
+- [Compare two checkpoints](docs/config-schemas/comparison.md) on the same declared
+  measure, evaluation seed and held-out worlds. The report includes paired scores,
+  terminal outcomes and the configuration families that differ.
+- Try the [reference packs](configs/reference/README.md) for a one-meter experiment,
+  two dispatch rewards, a solitaire economy and eight mechanics written in YAML.
+
+#### Compiler and recording fixes
+
+- [Query the compiler](docs/config-schemas/authoring.md) for structured diagnostics,
+  authored schemas and the legal names in an expression. Diagnostics identify the
+  reporting stage and the YAML field. Some include suggested edits.
+- A cache hit checks the stored declarations against the current pack, including
+  order and level overrides. The fingerprint uses the same source snapshot as
+  parsing and tracks the versions of libraries that affect compiled values.
+- Zero-count grid and random item rules no longer cause unreachable-cell errors.
+  [Random placement](docs/config-schemas/items.md) permits overlap with existing
+  items and other items from the same batch.
+- Frame capture rejects incorrect coordinate types before queueing. The viewer
+  shows recording progress during replay and restores checkpoint progress on return
+  to live inference.
+
+#### Expression capabilities
+
+- Test references with `is_null`, use [integer indices](docs/config-schemas/variables.md#integer-indices)
+  for `gather` and `scatter`, and catch known vector width mismatches during compilation.
+  Integer storage is exact. Use a separate scalar expression for observations.
+- Supply a fallback for a declared affordance's position in levels without that
+  deployment. Read [unfinished interactions](docs/config-schemas/variables.md#observe-an-unfinished-interaction)
+  with `interaction_progress`.
+- [Effect duration](docs/config-schemas/effects.md#duration) accepts an expression
+  evaluated at spawn and renewal. The result must be a positive integer tick count.
+  The [reference](docs/config-schemas/effects.md) covers capacity for all four scopes.
+
 ### 0.2.0 pre-release
 
 - Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.

@@ -11,10 +11,10 @@ for the runtime VFS profile pipeline.
 import math
 from collections.abc import Iterable
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Protocol
 
 import numpy as np
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 __all__ = [
     "NormalizationSpec",
@@ -22,8 +22,11 @@ __all__ = [
     "WritePriority",
     "MAX_WRITE_PRIORITY",
     "VariableDef",
+    "VariableShape",
     "VariableScope",
+    "VariableType",
     "Bounds",
+    "WriteClamp",
     "agent_state_roster",
     "check_bounds",
     "variable_element_shape",
@@ -32,15 +35,49 @@ __all__ = [
 
 from townlet.vfs.access_policy import validate_static_access
 from townlet.vfs.semantic_type import SemanticType
+from townlet.world.expression.types import is_int64_literal, static_vector_width
+
+VariableType = Literal[
+    "scalar",
+    "vec2i",
+    "vec3i",
+    "vec2f",
+    "vec3f",
+    "vecNi",
+    "vecNf",
+    "bool",
+    "agent_ref",
+    "item_ref",
+    "affordance_ref",
+    "effect_ref",
+    "tensor1d",
+    "tensor2d",
+    "tensor3d",
+    "tensorNd",
+    "int",
+]
 
 
-def variable_element_shape(variable: VariableDef) -> tuple[int, ...]:
-    """Declared element axes, excluding storage-scope axes, for every token consumer."""
+class VariableShape(Protocol):
+    """The element shape fields shared by authored variables and compiled registry variables."""
+
+    @property
+    def type(self) -> str: ...
+
+    @property
+    def shape(self) -> list[int] | None: ...
+
+    @property
+    def dims(self) -> int | None: ...
+
+
+def variable_element_shape(variable: VariableShape) -> tuple[int, ...]:
+    """Declared element axes, excluding storage-scope axes, for expressions and token consumers."""
     if variable.shape:
         return tuple(variable.shape)
-    fixed_widths = {"vec2i": 2, "vec3i": 3, "vec2f": 2, "vec3f": 3}
-    if variable.type in fixed_widths:
-        return (fixed_widths[variable.type],)
+    width = static_vector_width(variable.type)
+    if width is not None:
+        return (width,)
     if variable.type in {"vecNi", "vecNf"}:
         assert variable.dims is not None
         return (variable.dims,)
@@ -84,6 +121,34 @@ def _numeric_bound_pair(value: Any) -> Any:
 
 Bounds = Annotated[tuple[float, float], BeforeValidator(_numeric_bound_pair)]
 """An inclusive ``[low, high]`` pair of numbers; ``check_bounds`` holds the rest of the contract."""
+
+
+def _exact_write_clamp_endpoints(value: Any) -> Any:
+    """Prove integer endpoints survive conversion before Bounds stores the pair as binary64."""
+    if isinstance(value, list | tuple):
+        for endpoint in value:
+            if type(endpoint) is not int:
+                continue
+            try:
+                converted = float(endpoint)
+            except OverflowError as error:
+                raise ValueError("integer clamp endpoint exceeds the binary64 range") from error
+            if converted != endpoint:
+                raise ValueError(f"integer clamp endpoint {endpoint} cannot be represented exactly in binary64")
+    return value
+
+
+def _ordered_write_clamp(clamp: tuple[float, float]) -> tuple[float, float]:
+    """Validate write metadata before it enters an action or rule identity."""
+    low, high = clamp
+    if not (math.isfinite(low) and math.isfinite(high)):
+        raise ValueError("clamp endpoints must be finite numbers")
+    if low > high:
+        raise ValueError("clamp lower bound must be <= upper bound")
+    return clamp
+
+
+WriteClamp = Annotated[Bounds, BeforeValidator(_exact_write_clamp_endpoints), AfterValidator(_ordered_write_clamp)]
 
 
 def check_bounds(var_id: str, bounds: tuple[float, float]) -> None:
@@ -374,7 +439,7 @@ class WriteSpec(BaseModel):
 
     priority: WritePriority = Field(description="Non-negative ordering key within the transition phase")
 
-    clamp: tuple[float, float] | None = Field(
+    clamp: WriteClamp | None = Field(
         description="Optional inclusive post-write bounds. Pass None when no clamp applies.",
     )
 
@@ -393,10 +458,6 @@ class WriteSpec(BaseModel):
             raise ValueError("phase must be a non-empty transition phase")
         if not self.telemetry_label.strip():
             raise ValueError("telemetry_label must be non-empty")
-        if self.clamp is not None:
-            low, high = self.clamp
-            if low > high:
-                raise ValueError("clamp lower bound must be <= upper bound")
         return self
 
 
@@ -412,6 +473,7 @@ class VariableDef(BaseModel):
 
     Type system (Phase 1):
     - scalar: Single float value
+    - int: Single signed int64 value
     - vec2i, vec3i: Fixed 2D/3D integer vectors
     - vecNi: N-dimensional integer vector (requires dims field)
     - vecNf: N-dimensional float vector (requires dims field)
@@ -463,24 +525,7 @@ class VariableDef(BaseModel):
 
     scope: VariableScope = Field(description="Scope: global (world state), agent (per agent), item (per item), or affordance")
 
-    type: Literal[
-        "scalar",
-        "vec2i",
-        "vec3i",
-        "vec2f",
-        "vec3f",
-        "vecNi",
-        "vecNf",
-        "bool",
-        "agent_ref",
-        "item_ref",
-        "affordance_ref",
-        "effect_ref",
-        "tensor1d",
-        "tensor2d",
-        "tensor3d",
-        "tensorNd",
-    ] = Field(description="Variable type (scalar, vector, bool, reference, or tensor)")
+    type: VariableType = Field(description="Variable type (scalar, int, vector, bool, reference, or tensor)")
 
     dims: int | None = Field(
         default=None,
@@ -547,6 +592,19 @@ class VariableDef(BaseModel):
     @model_validator(mode="after")
     def validate_access_policy(self) -> VariableDef:
         validate_static_access(self.id, self.readable_by, self.writable_by, self.exposed_to)
+        return self
+
+    @model_validator(mode="after")
+    def validate_integer(self) -> VariableDef:
+        """Keep a directly constructed registry definition as exact as an authored declaration."""
+        if self.type != "int":
+            return self
+        if not is_int64_literal(self.default):
+            raise ValueError(f"Variable '{self.id}' requires an int64 integer literal as its default")
+        if self.scope == VariableScope.ITEM or self.exposed_to or self.normalization is not None:
+            raise ValueError(f"Variable '{self.id}' requires int64 storage. The item arena and direct observations use float32.")
+        if any(field is not None for field in (self.dims, self.shape, self.initial_value_mode, self.initial_value_params)):
+            raise ValueError(f"Variable '{self.id}' stores one int64. It takes no dims, shape or initializer mode or parameters.")
         return self
 
     @model_validator(mode="after")

@@ -30,7 +30,7 @@ function (the **Needs** column of the [Function Reference](#function-reference))
 there; a call a consumer cannot serve refuses at compile, naming the consumer and the
 expression-variable route:
 
-| consumer | temporal history (`lag`, `delta`, ...) | positions and substrate (`distance_to_affordance`, `in_range`, `direction_to_affordance`) | random stream (`uniform`, `normal_dist`) | this step's interactions (`completed`, `interacted`) | declared variable bounds (`fraction`) |
+| consumer | temporal history (`lag`, `delta`, ...) | positions and substrate (`distance_to_affordance`, `in_range`, `direction_to_affordance`) | random stream (`uniform`, `normal_dist`) | this step's interactions (`completed`, `interacted`, `interaction_progress`) | declared variable bounds (`fraction`) |
 |---|---|---|---|---|---|
 | global / agent variable expression | yes | yes (agent expressions and reductions in global expressions) | yes, counter-based, one draw per element | agent variable expression only | yes |
 | action write | no | no | yes, counter-based, one draw per element of the target's rows | no | no |
@@ -45,7 +45,7 @@ expression variable and read it by name (a random or position expression variabl
 stored, so a write reads the value the observation showed, never a fresh draw).
 - **Drive terms**: a drive term's `when` and `value`, and the intrinsic `weight`, are
   expressions read over the transition's successor. They may read global and agent variables
-  (raw meters included), `fraction` of a bounded variable, the affordance position functions, `completed`, `interacted` and draws.
+  (raw meters included), `fraction` of a bounded variable, the affordance position functions, `completed`, `interacted`, `interaction_progress` and draws.
   History operators, `item.x` and affordance-scope variables are refused there: declare the
   quantity as a global or agent expression variable and read it by name. See
   `docs/config-schemas/drive.md`.
@@ -84,6 +84,11 @@ Expression Language supports four literal types:
 ```
 
 **Note**: `42` is an integer, `42.0` is a float. This distinction matters for type checking.
+
+Declare a [changing index](variables.md#integer-indices) with `type: int` and an integer
+`initial_value`. Both `gather(cells, cursor)` and `scatter(cells, cursor, 7)` accept an
+integer variable named `cursor`. A `type: scalar` variable always reads as float32,
+even when its formula returns a whole number.
 
 **Booleans** (type: `bool`):
 ```
@@ -138,6 +143,18 @@ naming the one spelling to write: `bar.energy`, `env.energy` and `vfs.energy` al
 of day is a declared variable derived from it.
 
 **Type checking**: Paths must exist in the schema. Invalid paths fail at compile time.
+
+For a nullable reference, write `is_null(owner)` or, in an item interaction, `is_null(item.owner)`.
+Both return a boolean. A cleared reference holds `-1`, and an assigned reference can hold row zero.
+Use `not is_null(owner)` to test for an assignment. The compiler rejects `owner == -1` and
+`is_null(-1)` because integers and references have different types.
+
+An `if` or `where` may select an `agent_ref` or `item_ref` alongside its null,
+as in `where(done, -1, owner)`. The compiler checks both branches, including
+nested choices. It accepts a constant integer expression equal to −1. For an
+`agent_ref` in action writes and transition rules it also accepts `agent_id`.
+An arbitrary integer variable cannot supply a row, even when it currently
+holds −1. The two reference operands of `masked_set` must have the same type.
 
 ### Operators
 
@@ -390,6 +407,17 @@ Each expression runs inside one world, or independently in a batch of worlds.
 A vector or tensor's element axes are separate from the world axis. Bracket
 indexing is not part of the language. Read a vector element with `gather(x, i)`.
 
+For tensor values, `if`, `where` and `masked_set` broadcast a singleton element
+axis to its matching axis in the other branch. Selecting between two `tensor2d`
+values with shapes `[2, 1]` and `[2, 2]` gives shape `[2, 2]`. Vector choices
+and pairwise geometry require equal widths.
+
+The compiler checks literal indices in each authored expression. Reading a
+declared `int` as an index keeps the runtime range check, even when the compiler
+inlines a formula that currently produces a constant. A guard such as
+`where(cursor < 2, gather(pair, cursor), -1)` skips the out-of-range result
+when `cursor` is 2.
+
 Evaluation is eager. Both branches of `if` and `where` compute, but an invalid
 index, integer remainder by zero, an integer result beyond int64, an integer power with a
 negative exponent, non-positive phase period, negative `in_range` radius, `log` of a number that is not positive, `sqrt` of a negative
@@ -408,7 +436,7 @@ unmarked true, `a or b` is true and unmarked. On any other row a mark on either 
 propagates. So `x > 0.0 and 1.0 / x > 0.5` and `1.0 / x > 0.5 and x > 0.0` are both guards
 and never raise where `x` is 0, while `true and P` and `false or P` carry `P`'s mark.
 
-**Overflow is a domain error.** Values are float32. An operator (`+ - * / % **`) or a
+**Overflow is a domain error.** Floating-point values use float32. An operator (`+ - * / % **`) or a
 function whose float result is infinite or NaN (`1e30 * 1e30`, `1.0 / 0.0`, `x - x` on
 infinities, `exp(100.0)`, a `sum` past about 3.4e38) marks its row, like an invalid index,
 whatever its operands were: the check is on the result, not on how it arose. A function's
@@ -426,7 +454,7 @@ marked through it.
 A write that composes into current state follows the same rule. An action write or
 transition rule with `additive_delta` (`current + value`), `multiplicative_modifier`
 (`current * value`), `min` or `max` computes outside its expression; where that result is
-infinite or NaN, or (on integer storage such as `vec2i`) beyond int64, on a row the write
+infinite or NaN, or (on integer storage such as `int` or `vec2i`) beyond int64, on a row the write
 commits, the write raises before any `clamp`, naming the rule (or action), its composition
 and its target, and nothing is stored. A row the write does not commit, such as a done
 world's, keeps its value and never raises. `overwrite` and `priority_write` store
@@ -463,7 +491,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-70 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+72 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:
 `one_hot(2, 3)` is `[3]`, `one_hot(slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
@@ -533,18 +561,19 @@ Each call selects agents in the current world and returns one scalar for that wo
 
 ### Logic and masks
 
-Boolean combination and masked selection; `gather`/`scatter` index rows of a per-agent value.
+Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. `gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because the last index is 2. Use [`type: int`](variables.md#integer-indices) for a changing index. The evaluator checks dynamic indices in the rows that use their results.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `all(c1, c2, ...)` | bool | True when every bool argument is true. | — |
 | `any(c1, c2, ...)` | bool | True when at least one bool argument is true. | — |
 | `gather(values, index)` | the element type of `values` (int for vec2i/vec3i/vecNi, else float) | Select one element of a vector (or tensor1d) inside the reading world's value. | — |
+| `is_null(ref)` | bool | True when an `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` holds null (`-1`). Row zero is assigned. | — |
 | `masked_add(value, delta, mask)` | the numeric type of `value` and `delta` (promoted) | `value + delta` where `mask` holds, `value` elsewhere. | — |
 | `masked_set(value, replacement, mask)` | the type of `value` (numeric pairs promote) | `replacement` where `mask` holds, `value` elsewhere. | — |
 | `one_hot(index, classes)` | vecNf of width `classes` | One-hot vector of width `classes` (an integer literal >= 2) with a 1.0 at `index`. | — |
 | `scatter(base, index, update)` | the type of `base` | A copy of the vector (or tensor1d) `base` with element `index` set to `update`, inside each world's value. | — |
-| `where(condition, if_true, if_false)` | the branch type (numeric branches promote; a reference and an int give the reference) | Select `if_true` where `condition` holds, else `if_false`; the branches must share a type. | — |
+| `where(condition, if_true, if_false)` | the common branch type, promoted numeric type or world-local reference | Select `if_true` where `condition` holds and `if_false` elsewhere. | — |
 
 ### Sampling
 
@@ -575,29 +604,38 @@ History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `r
 
 ### Spatial
 
-Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); the distance between two scalars is `abs(a - b)`. Both vectors must share a width: `vec2*` against `vec3*`, and two declared variables of different `dims` or `shape`, are refused at compile time, as is a literal `gather`/`scatter` index outside a declared width; a width only an expression produces is checked at run time, and a mismatch there raises an error naming the function. Vector equality (`v == w`) is refused: compare an element or a distance. Int and float vectors mix freely and are measured in float. A scalar- or bool-returning vector function (`distance`, `manhattan_distance`, `within_radius`, `nearest`, `gather`) runs in every context, a variable expression included: its result has its arguments' row axis, and that is how a declared vector variable is read into a scalar or bool expression variable. A vector-returning function (`normalize`, `scatter`, `one_hot`, `direction_to_affordance`) fits no scalar or bool target.
+Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, as must the point and each candidate in `nearest`. The compiler reads widths from fixed vector types, `dims` and the last axis of `shape`. `one_hot` supplies its class count, `normalize` and `scatter` preserve the input width, and `direction_to_affordance` uses the substrate's position width. `if`, `where` and `masked_set` preserve a shared branch width. A `modify` value must have the width of its destination. The compiler reports known mismatches at the expression. The evaluator checks any remaining unknown widths. Integer and float vectors mix freely and distances are measured in float. For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to read a vector in an expression variable of type `scalar`, `int` or `bool`.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
-| `distance(a, b[, "manhattan" \| "euclidean"])` | float | Distance between two vector variables of one width. The optional metric is a string literal (default euclidean). | — |
-| `manhattan_distance(a, b)` | float | L1 distance between two vector variables of one width, measured in float. | — |
+| `distance(a, b[, "manhattan" \| "euclidean"])` | float | Distance between two vectors of one width. The optional metric is a string literal (default euclidean). | — |
+| `manhattan_distance(a, b)` | float | L1 distance between two vectors of one width, measured in float. | — |
 | `nearest(point, candidates[, "manhattan" \| "euclidean"])` | int | Row index of the candidate nearest to `point` in its world's tensor2d. The optional metric is a string literal. | — |
 | `normalize(v)` | the float vector type of `v`'s width (vec2f, vec3f or vecNf) | `v` scaled to unit euclidean length (the zero vector stays zero). | — |
 | `within_radius(a, b, radius[, "manhattan" \| "euclidean"])` | bool | True when `distance(a, b)` is at most `radius`. The optional metric is a string literal. | — |
 
 ### Affordance
 
-The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and affordance positions and the level substrate the engine threads into the context, and measure with the substrate's declared distance metric and boundary: the shortest path around a `wrap` axis, world units on a continuous substrate. They take no metric argument; a call that passes one refuses at compile. They are one value per agent, so use them in an `agent` variable or inside a global variable's agent reduction. The environment lays out affordances and positions before the instant-0 evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in global and agent variable expressions, drive terms, an affordance's commands, `available_when` and `requires`, item commands (`on_pickup`, `on_use`, `on_drop` and custom verbs) and effect pipelines, each in its own world, with the positions after this step's movement; a transition write or rule, an action's `when`, a terminal and a spawn predicate are handed no positions and refuse, naming the expression-variable route (declare the distance as an agent expression variable and read it by name). `completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. They are served in an agent variable expression, a transition rule and a drive term (not a potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at `resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an earlier phase they would read false, so the rule refuses at compile, naming the first phase where they can be true. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false there. The name is a literal: an affordance the pack does not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there.
+`distance_to_affordance`, `direction_to_affordance` and `in_range` return one value per agent. They use the substrate's declared distance metric and boundary, taking the shortest path around a `wrap` axis and measuring in world units on a continuous substrate. A metric argument fails at compile time. Each agent reads its own world's layout from the first observation at `reset()`. Effect ticks read positions after movement.
+
+Use these functions in agent variables, agent reductions in global variables, drive terms, effect durations and hooks, item and custom action commands, and an affordance's commands, `available_when` and `requires`. Transition writes and rules, action `when` conditions, terminals and spawn predicates have no direct access to positions. Where their scope permits, read a stored agent expression variable by name.
+
+**Sharing a read across levels.** Suppose only the second level deploys `EAT` in `level.enabled_affordances`. The shared expression `distance_to_affordance("EAT", -1.0)` returns `-1.0` on the first level and the measured distance on the second. For a two-axis substrate, declare a `vec2f` variable `idle_heading` and write `gather(direction_to_affordance("EAT", idle_heading), 0)` to read its first component on the first level and the measured direction's first component on the second. The fallback vector keeps its values without normalization. Integer fallbacks convert to float32. When the agent stands on the target, both measurements are zero. `in_range("EAT", 2.0)` reads false without a deployment.
+
+Without a fallback, the compiler reports every level missing the position at the authored expression. It checks shared variables, effects, item commands and custom action commands against every level, even if a level cannot run the command. It checks a level's own expressions against that level. An outer `if` or `where` cannot supply a missing position. The fallback is checked and evaluated even when the target exists, so draws still run. Only a selected fallback propagates its domain errors. An unknown name or an aspatial substrate always fails a geometry read at compile time.
+
+`completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. `interaction_progress` reads the [unfinished fraction](variables.md#observe-an-unfinished-interaction) for the selected slot. All three work in an agent expression, a transition rule and a drive term (not a potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at `resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an earlier phase they are unavailable, so the rule refuses at compile, naming the first phase where they can be read. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false there. Use a literal name declared by the pack. When a level omits the affordance, both interaction predicates read false and progress reads zero. The three interaction functions also work on an aspatial substrate.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `acted("NAME")` | bool | True in a world that acted with the named action this step: the action was chosen, the world was live on entry, and the action was legal at entry. False at reset. | this step's actions on the context |
 | `acted_movement()` | bool | True in a world that acted with one of the substrate's movement actions this step (as `acted`: chosen, live on entry and legal at entry), even where the move changed nothing. False at reset, and on a substrate with no movement. | this step's actions on the context |
 | `completed("NAME")` | bool | True in a world whose interaction with the named affordance completed this step: an instant success, or the final tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
-| `direction_to_affordance("NAME")` | vecNf of the substrate's position width | Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by `distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. Refused at compile in a level that does not deploy the affordance. | agent and affordance positions on the context |
-| `distance_to_affordance("NAME")` | float | Each agent's distance to the named affordance, measured with the substrate's declared distance metric and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). Refused at compile in a level that does not deploy the affordance: it has no position there. | agent and affordance positions on the context |
+| `direction_to_affordance("NAME"[, fallback])` | vecNf of the substrate's position width | Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by `distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. An undeployed affordance requires a fallback vector of the substrate's position width. | agent and affordance positions on the context |
+| `distance_to_affordance("NAME"[, fallback])` | float | Each agent's distance to the named affordance, measured with the substrate's declared distance metric and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). An undeployed affordance requires a numeric scalar fallback. | agent and affordance positions on the context |
 | `in_range("NAME", radius)` | bool | True for each agent whose `distance_to_affordance(NAME)` is at most `radius`; false in a level that does not deploy the affordance. | agent and affordance positions on the context |
 | `interacted("NAME")` | bool | True in a world that interacted successfully with the named affordance this step: an instant success or any tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
+| `interaction_progress("NAME")` | float | Fraction of an unfinished interaction with this affordance after the current step. A three-tick interaction reads 1/3, 2/3, then zero on completion. Also zero at reset, after interruption, on instant actions and when undeployed. Use completed() for the final tick. | this step's interactions on the context |
 <!-- END GENERATED: expression-functions -->
 
 ## Type System

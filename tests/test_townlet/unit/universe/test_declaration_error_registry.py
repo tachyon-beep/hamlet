@@ -29,6 +29,7 @@ def registered_families() -> dict[str, set[ErrorCode]]:
         if member is None:
             continue
         code = ErrorCode[member[1]]
+        assert stage is not None, f"Unstaged code: {code}"
         family = {0: "preflight", 1: "load-error", 2: "limits"}.get(stage)
         if family is not None:
             families[family].add(code)
@@ -43,6 +44,7 @@ WITNESSES = {
     ErrorCode.CONFIG_PATH_INVALID: "absent_pack",
     ErrorCode.SCOPING_LEVEL_DIRECTORY: "direct_level",
     ErrorCode.YAML_SYNTAX_ERROR: "malformed_yaml",
+    ErrorCode.DECLARATION_READ_ERROR: "invalid_encoding",
     ErrorCode.DECLARATION_UNKNOWN: "unknown_document",
     ErrorCode.DECLARATION_SCOPE: "misplaced_stratum",
     ErrorCode.DECLARATION_COLLISION: "duplicate_drive",
@@ -93,6 +95,8 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         target = level
     elif case == "malformed_yaml":
         (root / "mistake.yml").write_text("broken: [yaml: syntax")
+    elif case == "invalid_encoding":
+        (root / "brain.yaml").write_bytes(b"# encoder\nbrain: \xff\n")
     elif case == "unknown_document":
         (root / "mistake.yml").write_text("unrecognised_mechanic: true\n")
     elif case == "misplaced_stratum":
@@ -134,6 +138,9 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
             UniverseCompiler().compile(target, use_cache=False)
 
     assert code in {issue.code for issue in caught.value.issues}, str(caught.value)
+    if case == "invalid_encoding":
+        (issue,) = caught.value.issues
+        assert issue.location == f"{root / 'brain.yaml'}:2"
     for issue in caught.value.issues:
         assert issue.code in ErrorCode, f"Unregistered code: {issue.code}"
         assert issue.location is not None, str(caught.value)
@@ -146,4 +153,4 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         else:
             assert origin.exists() and origin.is_relative_to(root), str(caught.value)
             if origin.is_file():
-                assert int(line) <= max(1, len(origin.read_text().splitlines())), str(caught.value)
+                assert int(line) <= max(1, len(origin.read_bytes().splitlines())), str(caught.value)

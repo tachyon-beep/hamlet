@@ -160,6 +160,7 @@ def _capture_args(step, done):
     return dict(
         step=step,
         positions=torch.tensor([step, 0]),
+        position_dtype=torch.long,
         state=torch.tensor([0.5] * 8),
         action=0,
         reward=1.0,

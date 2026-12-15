@@ -23,6 +23,7 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.expressions import resolve_expressions
 from townlet.universe.dto import LevelSummary
 from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.stages import CompilationStage
 
 PACK = Path("configs/default_curriculum")
 LEVELS = (
@@ -100,12 +101,11 @@ def test_compile_keeps_one_artifact_and_removes_stale_ones(tmp_path: Path, monke
     assert artifact.name == f"universe-{first.metadata.provenance_id[:16]}.msgpack"
     assert list(cache_dir.glob("universe-*.msgpack")) == [artifact]
 
-    def refuse_recompile(*args):
-        raise AssertionError("a fresh artifact must be served from the cache")
-
+    stages = []
     with monkeypatch.context() as patch:
-        patch.setattr(UniverseCompiler, "_log_stage", refuse_recompile)
+        patch.setattr(UniverseCompiler, "_log_stage", lambda self, stage: stages.append(stage))
         second = UniverseCompiler().compile(pack, use_cache=True)
+    assert stages == [CompilationStage.PREFLIGHT]
     assert second.to_dict() == first.to_dict()
 
 

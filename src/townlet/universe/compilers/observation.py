@@ -155,11 +155,18 @@ def _twin_refusal(first: TokenIdentity, second: TokenIdentity, *, sums_only: boo
             f"Either declare `encoder.slot_identity: learned`: {learned}. Or give one of them a trait the other lacks, if "
             "they play different roles."
         )
-    message = (
-        f"{first.display} and {second.display} are identical as this brain sees them. A token_set encoder reads tokens as "
-        f"a set, and {carries}. Every one of those is equal here, so the brain cannot know which of the two holds which "
-        f"value. {way_out} {unchanged}"
-    )
+    if first.has_duration_expression or second.has_duration_expression:
+        message = (
+            f"{first.display} and {second.display} can produce indistinguishable tokens. Their scope, reapply policy "
+            "and traits match. This brain reads the evaluated tick count, so a duration expression cannot guarantee "
+            f"a distinct identity. {way_out} {unchanged}"
+        )
+    else:
+        message = (
+            f"{first.display} and {second.display} are identical as this brain sees them. A token_set encoder reads tokens as "
+            f"a set, and {carries}. Every one of those is equal here, so the brain cannot know which of the two holds which "
+            f"value. {way_out} {unchanged}"
+        )
     return TokenSpecRefusalError(ErrorCode.TOKEN_IDENTITY, second.subject, message, related=first.subject)
 
 
@@ -272,7 +279,8 @@ def binding_findings(
                 refusals.append(_twin_refusal(group[0], group[1], sums_only=True))
         elif recurrent and encoder.slot_identity == "none":
             members = tuple(sorted(_identity_label(member) for member in group))
-            degradations.append(BindingDegradation("history_only", group[0].token_type, members))
+            dynamic = any(member.has_duration_expression for member in group)
+            degradations.append(BindingDegradation("history_only", group[0].token_type, members, has_duration_expression=dynamic))
         else:
             refusals.append(_twin_refusal(group[0], group[1], sums_only=False))
     if not binds:
@@ -372,9 +380,15 @@ class HistoryOnlyReport:
     """Twins a recurrent set encoder under ``slot_identity: none`` can separate only over time."""
 
     members: tuple[str, ...]
+    has_duration_expression: bool = False
 
     @property
     def text(self) -> str:
+        if self.has_duration_expression:
+            return (
+                f"Effects {', '.join(self.members)} can look identical when their timers match. A recurrent brain "
+                "can then use history to distinguish them. Use slot_identity: learned for distinct effect identities."
+            )
         return (
             f"Twins under slot_identity none: {', '.join(self.members)} are identical in every frame. A recurrent brain can "
             "tell them apart only from how they change over time, if your rules treat them differently. Declare "
@@ -616,8 +630,10 @@ def _compared_rows(
     if effects is not None:
         effect_keys = keys["effect"]
         effect_traits = _key_traits(spec, "effect", len(effect_keys))
+        duration = effects.payload_features.index("duration")
         for key, context, traits in zip(effect_keys, effects.effect_catalog_contexts, effect_traits, strict=True):
-            if key.name in observable_effects:
+            # An expression has no fixed timer for a static distance comparison.
+            if key.name in observable_effects and context.fixed_payload[duration] > 0.0:
                 rows["effect"].append((key, context.fixed_payload, traits))
     return rows
 

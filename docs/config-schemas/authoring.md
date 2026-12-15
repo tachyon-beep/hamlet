@@ -1,0 +1,86 @@
+# Query the compiler from Python
+
+Use `townlet.universe.authoring` from an editor or a pack builder. Run this
+example from the repository root.
+
+```python
+from dataclasses import asdict
+import json
+from pathlib import Path
+
+from townlet.universe.authoring import compile_result, expression_symbols, family_schema
+
+pack = Path("configs/test/items_smoke")
+items = family_schema("items")
+assert items["wrapper"] == "items"
+assert items["catalog"]["lists"] == ["item_types"]
+
+reads = expression_symbols(pack, level="L0_smoke", context="item_hook", owner="apple")
+assert reads["item.freshness"] == "float"
+assert "item.durability" not in reads
+
+result = compile_result(pack, cache="off")
+print(json.dumps([asdict(d) for d in result.diagnostics], indent=2))
+if result.universe is not None:
+    print(result.universe.available_levels)
+```
+
+## Check a whole pack
+
+`compile_result` returns a `CompileResult` with the compiled universe on success
+or `None` on a source refusal. Its ordered `diagnostics` tuple can contain
+warnings on success. Each diagnostic has a stage, severity, message and,
+where available, code, location, suggested edit and help reference.
+See [compiler diagnostics](../compiler-diagnostics.md) for interpretation.
+Unexpected errors in the compiler and invalid API arguments still raise.
+Use the separate `check` command to sample behaviour.
+
+| `cache` | Read a current artifact | Write after compiling |
+| --- | --- | --- |
+| `"off"` | No | No |
+| `"read"` | Yes | No |
+| `"read_write"` | Yes | Yes |
+
+Read-only mode compiles in memory on a cache miss and leaves stale entries
+untouched. Neither of the other two queries uses the artifact cache.
+
+## Inspect an authored declaration
+
+Pass a [declaration family](declarations.md) such as `"experiment"`, `"arena"`
+or `"items"` to `family_schema`. It returns a fresh JSON-compatible mapping.
+`wrapper` is the YAML key. `payload` is a JSON Schema for the value **under**
+that key, with local references resolved relative to `payload`. Wrap the
+value once. `scope` gives placement and `required` records the family
+registration. For catalogs, `catalog` lists the headers, lists and mappings
+involved in merging. For a singleton it is `None`. Run a full compile to
+check cross-field conditions, references and level-specific constraints.
+
+## Complete an expression
+
+`expression_symbols` maps legal direct reads to type names at the start of
+the requested site. It loads and validates declarations for the pack and
+selected level. You can query a site while editing its expression. For
+commands, rules, writes, spawns and effect durations, the variable profiles must compile.
+These consumers inline computed reads and cannot use a tick value that has
+already reset. Affordance predicates run at a different time from commands,
+so choose the context for the specific field.
+It excludes local names introduced later in the expression, nested reduction
+contexts and write permissions.
+
+| Context | `owner` |
+| --- | --- |
+| `global_expression`, `agent_expression`, `rule` | `None` |
+| `action_write`, `action_predicate`, `action_command` | `None` |
+| `affordance_predicate` (available_when or requires), `affordance_command` | `None` |
+| `spawn_predicate`, `terminal` | `None` |
+| `reward_term`, `reward_potential` | `None` |
+| `item_hook` | Declared item type ID |
+| `effect_hook`, `effect_duration` | Declared effect ID |
+
+Choose `effect_duration` for the incoming `intensity` at spawn or renewal.
+Only a running hook can read `elapsed_ticks` and `duration_remaining`.
+
+Pass `owner=None` for sites without a bound owner. Use `EXPRESSION_CONTEXTS` to enumerate the context names. Unknown families,
+levels, contexts and missing or extraneous owners raise `ValueError`.
+Declaration errors raise `CompilationError`. For structured refusals use
+`compile_result` first.

@@ -1,0 +1,45 @@
+items:
+  version: "1.0"
+  max_items_per_agent: 1
+  max_items_in_world: 1
+  item_types:
+  - id: lunchbox
+    name: Lunchbox
+    icon: L
+    exclusive: true
+    item_profile: meal
+    duration: null
+    cooldown: null
+    interactions:
+      on_pickup: []
+      on_use: []
+      on_drop: []
+      local_commands: []
+      inventory_commands:
+      - name: EAT
+        description: Eat the serving and keep the empty box
+        effects:
+        - if: "item.servings > 0.0"
+          then:
+          - {modify: item.servings, value: "item.servings - 1.0"}
+          - {spawn_effect: nourished, target: target, intensity: 1.0}
+          else: []
+
+effects:
+  version: "1.0"
+  traits: {}
+  max_active_effects: {global: 0, agent: 1, item: 0, affordance: 0}
+  effect_definitions:
+  - id: nourished
+    scope: agent
+    duration: 3
+    reapply_policy: renew
+    observable: true
+    on_spawn:
+    - {modify: boost, value: "1.0"}
+    on_tick:
+    - {modify: energy, value: "energy + boost"}
+    on_despawn:
+    - {modify: boost, value: "0.0"}
+    on_interrupt:
+    - {modify: boost, value: "0.0"}

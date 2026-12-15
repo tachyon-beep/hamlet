@@ -21,6 +21,7 @@ from townlet.effects.sites import CommandSite
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.source_map import SourceMap, locate
+from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import (
     AFFORDANCE_PIPELINE,
     INTERACTION_PIPELINE,
@@ -139,6 +140,13 @@ class EffectsCompiler:
             compiler = CommandCompiler.for_effect_scope(
                 symbols.namespace, scope=EffectScope(effect.scope), time_enabled=symbols.time_enabled, expressions=symbols.expressions
             ).using_checked(checked)
+            duration_program = None
+            if isinstance(effect.duration, str):
+                origin = effect_key(position, "duration")
+                try:
+                    duration_program = compiler.compile_duration(effect.duration, origin, effect.id)
+                except (TypeCheckError, ValueError) as exc:
+                    raise EffectCompileError(effect.id, origin, f"Effect {effect.id!r} duration: {exc}") from exc
             programs: dict[str, list[CommandNode]] = {}
             for hook in EFFECT_HOOKS:
                 lowered: list[CommandNode] = []
@@ -158,6 +166,7 @@ class EffectsCompiler:
                     lowered.append(program)
             effects[effect.id] = replace(
                 effect,
+                duration_program=duration_program,
                 on_spawn=programs["on_spawn"],
                 on_tick=programs["on_tick"],
                 on_despawn=programs["on_despawn"],
@@ -208,7 +217,7 @@ class EffectsCompiler:
                     )
                 )
         if issues:
-            raise CompilationError("Interaction pipelines", issues)
+            raise CompilationError(CompilationStage.LEVELS.label, issues)
 
         def affordance_hook(position: int, hook: str) -> list[CommandNode]:
             key = affordance_key(level_name, position, hook)

@@ -44,7 +44,13 @@ FAMILY_NOTES: dict[str, str] = {
         "Write a reduction in a global expression variable or a transition rule with a global or affordance target. "
         "Other consumers can read a stored global by name. See [variables.md](variables.md#agent-reductions)."
     ),
-    "Logic and masks": "Boolean combination and masked selection; `gather`/`scatter` index rows of a per-agent value.",
+    "Logic and masks": (
+        "Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. "
+        "`gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie "
+        "between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because "
+        "the last index is 2. Use [`type: int`](variables.md#integer-indices) for a changing index. "
+        "The evaluator checks dynamic indices in the rows that use their results."
+    ),
     "Sampling": (
         "`uniform` and `normal_dist` draw once per element of the context they run in, every element its own world's "
         "(S1): per world in a global expression or on a global rule target, per agent in an agent expression, an action "
@@ -67,42 +73,53 @@ FAMILY_NOTES: dict[str, str] = {
         "resolved `day_length`. Every level using the expression must have an active clock."
     ),
     "Spatial": (
-        "Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); the distance between two scalars is `abs(a - b)`. "
-        "Both vectors must share a width: `vec2*` against `vec3*`, and two declared variables of different `dims` or `shape`, "
-        "are refused at compile time, as is a literal `gather`/`scatter` index outside a declared width; a width only an "
-        "expression produces is checked at run time, and a mismatch there raises an error naming the function. "
-        "Vector equality (`v == w`) is refused: compare an element or a distance. Int and float vectors mix freely and are "
-        "measured in float. A scalar- or bool-returning vector function (`distance`, `manhattan_distance`, `within_radius`, "
-        "`nearest`, `gather`) runs in every context, a variable expression included: its result has its arguments' row axis, "
-        "and that is how a declared vector variable is read into a scalar or bool expression variable. A vector-returning "
-        "function (`normalize`, `scatter`, `one_hot`, `direction_to_affordance`) fits no scalar or bool target."
+        "Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, "
+        "as must the point and each candidate in `nearest`. The compiler reads widths from fixed vector types, `dims` and "
+        "the last axis of `shape`. `one_hot` supplies its class count, `normalize` and `scatter` preserve the input width, "
+        "and `direction_to_affordance` uses the substrate's position width. `if`, `where` and `masked_set` preserve a "
+        "shared branch width. A `modify` value must have the width of its destination. "
+        "The compiler reports known mismatches at the expression. The evaluator checks any remaining "
+        "unknown widths. Integer and float vectors mix freely and distances are measured in float. "
+        "For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. "
+        "Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to read a vector in an "
+        "expression variable of type `scalar`, `int` or `bool`."
     ),
     "Affordance": (
-        "The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and "
-        "affordance positions and the level substrate the engine threads into the context, and measure with the "
-        "substrate's declared distance metric and boundary: the shortest path around a `wrap` axis, world units on a "
-        "continuous substrate. They take no metric argument; a call that passes one refuses at compile. They are one value "
-        "per agent, so use them in an `agent` variable or inside a global variable's agent reduction. "
-        "The environment lays out affordances and positions before the instant-0 "
-        'evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in '
-        "global and agent variable expressions, drive terms, an affordance's commands, `available_when` and `requires`, item "
-        "commands (`on_pickup`, `on_use`, `on_drop` and custom verbs) and effect pipelines, each in its own world, with the "
-        "positions after this step's movement; a transition write or rule, an action's `when`, a terminal and a spawn "
-        "predicate are "
-        "handed no positions and refuse, naming the expression-variable route (declare the distance as an agent "
-        "expression variable and read it by name). `completed` and `interacted` read this step's interactions, one "
+        "`distance_to_affordance`, `direction_to_affordance` and `in_range` return one value per agent. They use the "
+        "substrate's declared distance metric and boundary, taking the shortest path around a `wrap` axis and measuring "
+        "in world units on a continuous substrate. A metric argument fails at compile time. Each agent reads its own "
+        "world's layout from the first observation at `reset()`. Effect ticks read positions after movement.\n\n"
+        "Use these functions in agent variables, agent reductions in global variables, drive terms, effect durations and hooks, "
+        "item and custom action commands, and an affordance's commands, `available_when` and `requires`. Transition writes "
+        "and rules, action `when` conditions, terminals and spawn predicates have no direct access to positions. Where "
+        "their scope permits, read a stored agent expression variable by name.\n\n"
+        "**Sharing a read across levels.** Suppose only the second level deploys `EAT` in `level.enabled_affordances`. "
+        'The shared expression `distance_to_affordance("EAT", -1.0)` returns `-1.0` on the first level and the measured '
+        "distance on the second. For a two-axis substrate, declare a `vec2f` variable `idle_heading` and write "
+        '`gather(direction_to_affordance("EAT", idle_heading), 0)` to read its first component on the first level '
+        "and the measured direction's first component on the second. The fallback vector keeps its values without "
+        "normalization. Integer fallbacks convert to float32. When the agent stands on the target, both measurements "
+        "are zero. "
+        '`in_range("EAT", 2.0)` reads false without a deployment.\n\n'
+        "Without a fallback, the compiler reports every level missing the position at the authored expression. "
+        "It checks shared variables, effects, item commands and custom action commands against every level, even if a "
+        "level cannot run the command. It checks a level's own expressions against that level. An outer `if` or `where` "
+        "cannot supply a missing position. The fallback is checked and evaluated even when the target exists, so draws "
+        "still run. Only a selected fallback propagates its domain errors. An unknown name or an aspatial substrate "
+        "always fails a geometry read at compile time.\n\n"
+        "`completed` and `interacted` read this step's interactions, one "
         "deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read "
-        "false at instant 0. They are served in an agent variable expression, a transition rule and a drive term (not a "
+        "false at instant 0. `interaction_progress` reads the [unfinished fraction](variables.md#observe-an-unfinished-interaction) "
+        "for the selected slot. All three work in an agent expression, a transition rule and a drive term (not a "
         "potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts "
         "consecutive interaction ticks: "
         '`streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at '
         "`resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an "
-        "earlier phase they would read false, so the rule refuses at compile, naming the first phase where they can be "
-        "true. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the "
+        "earlier phase they are unavailable, so the rule refuses at compile, naming the first phase where they can be "
+        "read. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the "
         "level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false "
-        "there. The name is a literal: an affordance the pack does "
-        "not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an "
-        "aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there."
+        "there. Use a literal name declared by the pack. When a level omits the affordance, both interaction predicates "
+        "read false and progress reads zero. The three interaction functions also work on an aspatial substrate."
     ),
 }
 

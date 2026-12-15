@@ -91,14 +91,15 @@ markers and diagnostics cite it. `UniverseCompiler.compile` (`universe/compiler.
 | 7 | Levels | Per level: action space, legality, token spec, VFS hashes, transition schedule (rules included), family hashes, interaction programs, terminals, item spawn program, reward program | `compiler.py:397-638` |
 | 8 | Emit | Refuse if the pack changed during compilation; build the `CompiledUniverse`; write the cache atomically | `compiler.py:259-297`, `640-692` |
 
-Stages 1 to 8 log an INFO marker (`Stage N: …`); stage 0 does not log one. Two ordering details
-the table hides:
+The compiler logs an INFO marker (`Stage N: …`) when each stage starts, including preflight.
+Two ordering details affect what appears in the log.
 
 - The effect catalog is lowered to programs **after** the level stage (`compiler.py:234-257`),
   though its errors carry the Shared stage label. (At 07b865072 this was because it was bound to
   the primary level's variable roster; see the note below.)
-- A cache hit at stage 0 returns before stage 1, so `compile` on an unchanged pack runs none of
-  the checks; `validate` and `check` always compile without the cache (`__main__.py:321-339`).
+- A cache hit at stage 0 returns before stage 1. Discovery still parses the YAML, and the
+  compiler checks the loaded artifact against the current declarations (§8.2).
+  `validate` and `check` always compile without the cache.
 
 *Landed since (#121, #124, #125; 00f971ec):* the pipeline is `universe/compiler.py:143-304`. Stage 0
 no longer sees a primary level: the cache file is named by the provenance id (`compiler.py:811`).
@@ -206,28 +207,31 @@ Stage 7 lowers each level's declarations into executable, hashable programs
 
 ## 6. Diagnostics
 
-Every refusal is a `CompilationMessage` with a code, a message and a location
-(`universe/errors.py:10`). Collectors accumulate problems and raise once
-(`CompilationErrorCollector.check_and_raise`, `errors.py:90`), so an author sees all of a stage's
-failures in one run. Locations come from discovery's source map, keyed by family, scope and
-entity rather than filename, so they stay right after a file is moved or split. The CLI prints
-`[CODE] file:line - message` and exits 1, never a traceback; a refusal raised below the CLI
-without its own code is reported as `UNCLASSIFIED_REFUSAL` (`__main__.py:382-394`).
+The [diagnostic registry](../../src/townlet/universe/error_codes.py) gives each code a stable
+severity and links selected codes to [repair guidance](../compiler-diagnostics.md).
+`CompilationMessage` carries the authored location and, when a correction is unambiguous, a
+suggested edit. Discovery indexes locations by family, scope and field so moving a declaration
+or splitting a catalog preserves the link to the authored line.
 
-The code catalog is the `ErrorCode` enum (`universe/error_codes.py`); read it rather than a copy.
-The numbered `UAC-RES-001`/`UAC-VAL-*`/`DAC-REF-*` vocabulary of older documents is gone.
-
-Run `python -m townlet.universe check` for token census advisories alongside
-behavioral findings. The compiler records the census on the level. The JSON
-inspection record retains `token_advisories` for tools. Only `check` prints
-the advice. The `degraded` lines in level inspection report facts about the
-compiled bindings.
+`CompilationError.stage` names the first failing stage. Discovery can include independent
+schema failures in the same preflight refusal. If a document cannot be attributed to a
+family, a missing declaration it could have supplied becomes a hint. A missing shared
+declaration names the affected levels together. The CLI prints `[CODE] file:line - message`
+and exits 1 on refusal. The [authoring API](../../src/townlet/universe/authoring.py) returns
+the structured messages, including hints, without parsing terminal text.
 
 > **Open question for John:** Should "looks wrong but may be intended" findings that are cheap to
 > find statically (an effect scope with budget 0, an item `tags` list, a `for_each … as:` name)
 > become a compile-time advisory channel, or stay out of `compile` entirely and move to `check`?
 
 > **John's ruling (12 Dec 2026, CHANGES.md q25):** Everything advisory goes in `check`; `compile` only accepts or refuses.
+
+Run `python -m townlet.universe check` for token census advisories alongside
+behavioral findings. The compiler records the census on the level. JSON
+inspection retains `token_advisories` for tools. The `degraded` lines in level
+inspection report binding degradations (`history_only` and `sums_only`, §12.2).
+The authoring API exposes both kinds of warning after a fresh compile or a
+cache hit. Neither changes whether a pack compiles.
 
 ---
 
@@ -274,32 +278,43 @@ and explicitly selected world IDs. Training always uses the compiled roster.
 
 ### 8.2 Cache
 
-- **Path:** `<pack>/.compiled/universe-<primary_level>.msgpack`, one file per requested primary
-  level (`compiler.py:808-817`). Each file still holds every level; the primary level selects the
-  file name, the pack-level brain hashes and the namespace for pack-scope checks.
-  *Landed since (#124, 00f971ec):* one file per pack,
-  `<pack>/.compiled/universe-<provenance_id[:16]>.msgpack` (`compiler.py:811`); writing it removes
-  every other `universe-*.msgpack` in the directory (`compiler.py:701`), and an old artifact copied
-  to the current address is not served. There is no primary level.
-- **Fingerprint:** `config_hash` is SHA-256 over each consumed document's pack-relative path and
-  its YAML normalized with sorted keys (`compiler.py:833-840`): it is a transport fingerprint and
-  moves when a file moves. `provenance_id` folds in `config_hash`, the resolved pack path, the
-  compiler version, a SHA-256 over every `.py` file of the installed `townlet` package, and the
-  Python, torch and pydantic versions (`compiler.py:694-717`, `842-892`). The git SHA is recorded
-  as `metadata.compiler_git_sha`, not a cache input.
-- **Freshness:** a cached artifact is used only if it was compiled from this pack path, with equal
-  `config_hash` and `provenance_id`, and no pack file is newer than it (`compiler.py:719-750`,
-  shared by `compile` and `inspect`). A pack copied with its `.compiled/` recompiles.
-- **Write:** the compiler re-discovers the pack before emitting and refuses a concurrent edit
-  (`CONFIG_CHANGED`, `compiler.py:261-273`); the file is written to a temporary directory beside
-  the target and replaced atomically (`compiled.py:963-977`). A failed write fails the compile
-  (`CACHE_WRITE_FAILED`).
-- **Reload:** loading recomputes family hashes and rebuilds the VFS profiles, effect catalog,
-  action products, reward program, token spec and transition schedule from the stored
-  declarations, and refuses any stored product or digest that disagrees, by field name
-  (`compiled.py:641-960`). On the compile fast path an artifact that fails to load is logged and
-  recompiled (`compiler.py:786-806`); a mislabelled primary level is refused
-  (`ARTIFACT_LOAD_REFUSED`, `compiler.py:123-142`). (The primary-level check went with #124.)
+Each pack has one artifact at `<pack>/.compiled/universe-<provenance_id[:16]>.msgpack`.
+The compiler checks the full provenance ID before serving a cache hit and removes superseded
+`universe-*.msgpack` files after a successful write.
+
+**Pack fingerprint.** `DeclarationStore.config_hash` computes SHA-256 over the source captured
+during discovery. For each file in discovery order it hashes the pack-relative POSIX path
+followed by the complete YAML text, including any document separators. Each part is encoded
+as UTF-8 and prefixed with its byte length as an eight-byte big-endian integer. Text-mode
+reading normalizes CRLF and CR to LF. Fingerprinting requires no second YAML parse.
+
+Moving a file within the pack, reordering keys, or changing comments or spacing changes
+`config_hash`, even at the same modification time. This preserves the order used by
+presentation and captures changes to declaration origins such as a shifted line or column.
+A copy under a different root keeps the same `config_hash`. Family hashes still describe
+resolved values (§9).
+
+**Compiler provenance.** `UniverseCompiler._build_cache_fingerprint` computes `provenance_id`
+from `config_hash`, the resolved pack root, the compiler version, the digest of all installed
+`townlet` Python sources and the versions of Python and its dependencies. Alongside PyTorch,
+the compiler tracks PyYAML for declaration parsing, Pydantic and Pydantic Core for validation,
+pyparsing for expression trees, NumPy for float32 bounds and storage checks, and MessagePack
+for serialization. The artifact records the Git SHA separately in `metadata.compiler_git_sha`.
+
+**Freshness.** `compile` and `inspect` share `UniverseCompiler._snapshot_staleness`. The pack
+root, `config_hash` and `provenance_id` must match, and the newest YAML modification time
+must be no later than the recorded maximum. The artifact's pack and effective level
+declarations must agree with the discovered pack, including mapping order, level replacements
+and fields outside the family hashes. Copying a pack with its `.compiled/` to another root
+triggers a rebuild.
+
+**Reload and publication.** `CompiledUniverse.load_from_cache` rechecks family hashes
+and rebuilds the VFS profiles, effect catalog, action products, reward program, token spec
+and transition schedule from the stored declarations. A load failure or stale artifact
+causes `compile` to rebuild. With caching enabled, the compiler discovers the pack again
+before emission and refuses a change to the captured texts, paths or maximum modification
+time (`CONFIG_CHANGED`). It stages the artifact beside the destination and replaces it
+atomically. A write failure stops the compile (`CACHE_WRITE_FAILED`).
 
 ### 8.3 Per-level artifacts and issue #19 (built, #124)
 
@@ -555,10 +570,10 @@ are "value add" (`PRIMITIVES.md` §1). The compiler side of that:
 John (11 Dec 2026): "we might find that yaml isn't a good fit anyway as we add more complexity".
 Nothing in the design depends on YAML as such. The contract is the **compiled, hashed artifact**:
 declaration hashes are taken over resolved values, not text or source locations (§9), so the same
-world written in another format would compile to the same identity. Only three things touch the
-format today: the parser and its strict DTOs (stage 1, §2), `config_hash`, which fingerprints the
-normalised YAML for the cache and is not an identity (§8.2), and diagnostics, which locate errors by
-file and line (§6). A different authoring format, or several, could sit behind the parser as long
+world written in another format would compile to the same identity. The parser and its strict
+DTOs handle the authoring format in stages 0 and 1 (§2). The cache fingerprints source paths and
+captured YAML text (§8.2), and diagnostics locate errors by file and line (§6).
+A different authoring format, or several, could sit behind the parser as long
 as each lowers to the same DTOs and keeps located diagnostics.
 
 The planned front end that writes configs (HLD.md §1.1) also lowers the pressure on the format:

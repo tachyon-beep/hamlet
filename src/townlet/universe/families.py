@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.arena_config import ArenaConfig
+from townlet.config.arena_config import ArenaConfig, GridArena
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
@@ -128,13 +128,24 @@ Identity = Callable[[Any], str | tuple[str, str] | None]
 
 
 @dataclass(frozen=True)
+class MemberIdentity:
+    """Resolve one member and identify the field to mark on a collision (None for a scalar)."""
+
+    field: str | None
+    identify: Identity
+
+    def __call__(self, value: Any) -> str | tuple[str, str] | None:
+        return self.identify(value)
+
+
+@dataclass(frozen=True)
 class Catalog:
     """Declare how each list independently identifies and merges its members.
 
     ``keyed`` names mappings that every fragment writes and that merge by key: a key in two
     fragments is refused, naming both."""
 
-    identity: Mapping[str, Identity]
+    identity: Mapping[str, MemberIdentity]
     headers: frozenset[str]
     keyed: frozenset[str]
 
@@ -172,7 +183,7 @@ class Family[M: BaseModel]:
     ) = None
     validate_input: Callable[[Decl[Mapping[str, Any]], DeclarationStore], None] | None = None
     entity_key: Callable[[str | tuple[str, str]], str] | None = None
-    aliases: Mapping[str, Identity] | None = None
+    aliases: Mapping[str, MemberIdentity] | None = None
     stamp_checkpoint: bool = True
 
     def __post_init__(self) -> None:
@@ -223,7 +234,7 @@ class Family[M: BaseModel]:
         return {self.key: payload} if self.dto_wrapper else dict(payload)
 
     @property
-    def member_identities(self) -> Mapping[str, Identity]:
+    def member_identities(self) -> Mapping[str, MemberIdentity]:
         if self.merge is not None:
             return self.merge.identity
         return self.aliases if self.aliases is not None else {}
@@ -234,20 +245,21 @@ class CustomActionLabels(BaseModel):
     custom: dict[StrictInt, str]
 
 
-def _field(name: str) -> Callable[[Any], str | None]:
-    def identify(value: Any) -> str | None:
-        if isinstance(value, Mapping):
-            field = value.get(name)
-            if isinstance(field, str) and field:
-                return field
-        return None
+def _field_value(value: Any, name: str) -> str | None:
+    if isinstance(value, Mapping):
+        field = value.get(name)
+        if isinstance(field, str) and field:
+            return field
+    return None
 
-    return identify
+
+def _field(name: str) -> MemberIdentity:
+    return MemberIdentity(name, lambda value: _field_value(value, name))
 
 
 def _rule_id(value: Any) -> str | None:
     # TransitionRuleConfig strips whitespace before binding the rule to its writes.
-    name = _field("id")(value)
+    name = _field_value(value, "id")
     return name.strip() if name else None
 
 
@@ -258,7 +270,7 @@ def _resolved_rule_identity(value: RulesConfig, ctx: HashContext) -> ResolvedVal
 
 
 def _variable(value: Any) -> str | tuple[str, str] | None:
-    identity = _field("id")(value)
+    identity = _field_value(value, "id")
     if isinstance(identity, str) and value.get("scope") == "item":
         profile = value.get("item_profile")
         if not is_item_profile_name(profile):
@@ -449,7 +461,11 @@ FAMILIES: tuple[Family[Any], ...] = (
         VariablesConfig,
         Scope.PACK,
         True,
-        Catalog({"declarations": _variable, "item_profiles": _profile}, frozenset({"version"}), frozenset({"traits"})),
+        Catalog(
+            {"declarations": MemberIdentity("id", _variable), "item_profiles": MemberIdentity(None, _profile)},
+            frozenset({"version"}),
+            frozenset({"traits"}),
+        ),
         Role.GATES_RESUME,
         entity_key=_variable_key,
         validate_input=_check_traits,
@@ -480,7 +496,7 @@ FAMILIES: tuple[Family[Any], ...] = (
         RulesConfig,
         Scope.LEVEL_WITH_PACK_DEFAULT,
         False,
-        Catalog({"rules": _rule_id}, frozenset({"version"}), frozenset()),
+        Catalog({"rules": MemberIdentity("id", _rule_id)}, frozenset({"version"}), frozenset()),
         Role.GATES_RESUME,
         project_identity=_resolved_rule_identity,
     ),
@@ -567,6 +583,7 @@ def typed_decl[M: BaseModel](declaration: Decl[BaseModel], model: type[M]) -> De
 
 
 def effective_values(pack: FamilyValues, level: FamilyValues) -> tuple[FamilyValues, frozenset[str]]:
+    """Project validated declarations to the level representation carried by the artifact."""
     result = dict(level)
     replacements = set()
     for family in scoped_families(True):
@@ -575,6 +592,9 @@ def effective_values(pack: FamilyValues, level: FamilyValues) -> tuple[FamilyVal
                 result[family.key] = pack[family.key]
             else:
                 replacements.add(family.key)
+    arena = result["arena"]
+    if isinstance(arena, ArenaConfig) and isinstance(arena.arena, GridArena):
+        result["arena"] = ArenaConfig(arena=arena.arena.lower_zones())
     return result, frozenset(replacements)
 
 
@@ -635,9 +655,8 @@ def _cache_value(value: Any) -> Any:
     return value
 
 
-def encode_families(
+def encode_declarations(
     values: FamilyValues,
-    hashes: FamilyHashes,
     replacements: frozenset[str],
     *,
     level: bool,
@@ -653,6 +672,17 @@ def encode_families(
             encoded[family.field(level)] = _cache_value(value.model_dump(by_alias=True, exclude_unset=True))
         if level and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
             encoded[replacement_field(family)] = family.key in replacements
+    return encoded
+
+
+def encode_families(
+    values: FamilyValues,
+    hashes: FamilyHashes,
+    replacements: frozenset[str],
+    *,
+    level: bool,
+) -> dict[str, Any]:
+    encoded = encode_declarations(values, replacements, level=level)
     return {**encoded, **{key: hashes[key] for key, _ in artifact_hash_fields(level)}}
 
 
@@ -675,7 +705,7 @@ def decode_families(
             except ValidationError as exc:
                 errors = []
                 for issue in exc.errors(include_url=False):
-                    pointer = validation_pointer(data, issue["loc"])
+                    pointer = validation_pointer(data, issue["loc"], issue)
                     location = f"{field_name}.{field}"
                     if pointer:
                         location += f":{pointer}"

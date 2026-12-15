@@ -166,13 +166,17 @@ A rule reads what an action write reads (variables, meters included, by their de
   world was live on entry and `NAME` was legal at entry (the step-entry action mask). An
   action chosen while illegal does not count. `NAME` must be an action of the level's
   action space; any other name is refused at compile, listing the actions.
-- `interacted("NAME")` and `completed("NAME")` read this step's interaction with the named
-  affordance; on a level that does not deploy it (`level.enabled_affordances`) they compile
-  and read false. Interactions resolve at `resolve_affordance_access_and_occupancy`, so a rule at
-  an earlier phase reads none of this step's.
+- `interacted("NAME")` and `completed("NAME")` report a successful interaction
+  and its completion. [`interaction_progress("NAME")`](variables.md#observe-an-unfinished-interaction)
+  gives the fraction already spent on an unfinished interaction. An undeployed
+  affordance gives false for both predicates and zero for progress. Call these
+  functions at `resolve_affordance_access_and_occupancy` or later. The compiler
+  refuses a direct call in an earlier phase.
 
-These functions are agent-shaped, one value per world's agent: a rule writing a `global` or
-`affordance`-scope variable cannot read them (the shape check refuses it at compile).
+Each function returns one result per agent. A rule writing an agent variable
+can use it directly. For a global variable use an [agent reduction](variables.md#agent-reductions)
+such as `sum_over(interaction_progress("SLEEP"), where: true, empty: 0.0)`.
+An affordance target cannot read these functions.
 
 ## Failure modes (by design)
 

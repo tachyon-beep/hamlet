@@ -1,0 +1,115 @@
+"""Static proofs shared by expression checking and transition writes."""
+
+from collections.abc import Iterator, Mapping
+from dataclasses import fields
+
+import torch
+
+from townlet.world.expression.ast_nodes import ASTNode, FunctionCall, IfThenElse, PathAccess, Variable, read_paths
+from townlet.world.expression.context import ExecutionContext
+from townlet.world.expression.domain import ExpressionDomainError
+from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.frame import Frame
+from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_DAY_LENGTH, FunctionSpec
+from townlet.world.expression.references import ENGINE_AGENT_ID
+from townlet.world.expression.types import TypeCheckError
+
+
+def _calls(ast: ASTNode) -> Iterator[FunctionSpec]:
+    """Yield each registered call in syntax order, including repeated calls to the same function."""
+    if isinstance(ast, FunctionCall):
+        spec = FUNCTION_SPECS.get(ast.function_name)
+        if spec is not None:
+            yield spec
+    for field in fields(ast):
+        value = getattr(ast, field.name)
+        if isinstance(value, ASTNode):
+            yield from _calls(value)
+        elif isinstance(value, list | tuple):
+            for child in value:
+                if isinstance(child, ASTNode):
+                    yield from _calls(child)
+
+
+def calls_requiring(ast: ASTNode, requirement: str) -> int:
+    """How many calls in ``ast`` are to a function that declares ``requirement``."""
+    return sum(requirement in spec.requires for spec in _calls(ast))
+
+
+def runtime_state_calls(ast: ASTNode) -> tuple[str, ...]:
+    """Calls needing runtime state, excluding facts fixed for the whole level."""
+    names = (spec.name for spec in _calls(ast) if any(req != REQUIRES_DAY_LENGTH for req in spec.requires))
+    return tuple(dict.fromkeys(names))
+
+
+def is_constant(ast: ASTNode) -> bool:
+    """A constant reads no state and calls nothing that needs runtime state: the same value in
+    every world, every tick.
+
+    "Reads nothing" alone is not constancy: ``uniform()`` draws, and ``acted()``,
+    ``interacted()`` and ``completed()`` read this step's actions and interactions, without
+    naming a variable. The level clock's period is shared by every row and tick.
+    A window that reads the current tick still has that variable in its read paths.
+    """
+    return not read_paths(ast) and not runtime_state_calls(ast)
+
+
+def constant_value(ast: ASTNode, day_length: int | None) -> int | None:
+    """A constant integer, or no proof if a standalone caller has no clock or the value is undefined."""
+    assert is_constant(ast), "only a constant folds at compile time"
+    if day_length is None and calls_requiring(ast, REQUIRES_DAY_LENGTH):
+        return None
+    frame = Frame(1, ())
+    context = ExecutionContext(
+        frame,
+        {},
+        torch.device("cpu"),
+        None,
+        None,
+        None,
+        None,
+        None,
+        substrate=None,
+        variable_bounds=None,
+        interactions=None,
+        day_length=day_length,
+    )
+    evaluator = Evaluator(frame, context)
+    try:
+        value = evaluator.settled_live(ast, site="constant fold", live=None)
+    except ExpressionDomainError:
+        return None  # An undefined value cannot prove the reference is null.
+    except ValueError as error:
+        # The checker collects literal-rule diagnostics alongside the type proof.
+        # An invalid literal inside this branch must retain the expression's source location.
+        raise TypeCheckError(str(error)) from error
+    return int(value[0])
+
+
+def world_local_reference(ast: ASTNode, target_type: str, schema: Mapping[str, str], day_length: int | None) -> bool:
+    """Whether ``ast`` provably names an entity of its own world or null for a ``target_type`` reference.
+
+    A syntactic rule, since the type system cannot prove row membership: null (a
+    read-free expression equal to -1), ``agent_id`` for an ``agent_ref`` (the acting
+    agent's own row, its world under S1), a read of a ``target_type`` reference (the
+    registry refuses any stored reference outside its row's world), or ``where`` /
+    if-then-else whose two value branches are themselves such. Anything else, such as
+    ``agent_id * 0``, can name another world's row and is refused.
+    """
+    if is_constant(ast):
+        return constant_value(ast, day_length) == -1
+    if not read_paths(ast):
+        return False  # a draw reads nothing and is no world's entity
+    if isinstance(ast, Variable | PathAccess):
+        if isinstance(ast, Variable):
+            path = ast.name
+        else:
+            path = ".".join(ast.segments)
+        return (target_type == "agent_ref" and path == ENGINE_AGENT_ID) or schema.get(path) == target_type
+    if isinstance(ast, IfThenElse):
+        branches = [ast.true_branch, ast.false_branch]
+    elif isinstance(ast, FunctionCall) and ast.function_name == "where" and len(ast.arguments) == 3:
+        branches = list(ast.arguments[1:])
+    else:
+        return False
+    return all(world_local_reference(branch, target_type, schema, day_length) for branch in branches)

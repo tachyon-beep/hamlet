@@ -288,6 +288,7 @@ def evaluate_policy(
             "source_run_id": ref.run_id,
             "config_root": str(launch.root),
             "level": launch.level_name,
+            "family_hashes": launch.compiled.resume_family_hashes_for_level(launch.level_name),
             "world_ids": list(launch.compiled.evaluation_worlds.world_ids),
             "training_world_ids": list(roster.world_ids),
             "world_identity": view.world_identity,

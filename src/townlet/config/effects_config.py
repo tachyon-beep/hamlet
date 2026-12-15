@@ -16,6 +16,7 @@ from pydantic import (
     model_validator,
 )
 
+from townlet.config.errors import DuplicateIdentifierError
 from townlet.config.trait_roles import TraitRoles
 from townlet.numeric import require_float32
 from townlet.world.expression.references import is_identifier
@@ -278,7 +279,9 @@ class EffectDefinitionConfig(BaseModel):
     scope: EffectScope = Field(..., description="Where effect can attach")
 
     # Lifecycle parameters (REQUIRED - no defaults to prevent surprises)
-    duration: int = Field(..., description="Ticks until auto-despawn", gt=0)
+    duration: Annotated[int, Field(strict=True, gt=0, lt=1 << 63)] | str = Field(
+        description="Positive integer ticks or an expression evaluated at spawn and renewal"
+    )
 
     # Stacking policy (REQUIRED - must be explicit)
     reapply_policy: ReapplyPolicy = Field(..., description="Policy for multiple spawns")
@@ -341,7 +344,7 @@ class EffectsConfig(BaseModel):
 
         if duplicates:
             msg = f"Duplicate effect IDs: {duplicates}"
-            raise ValueError(msg)
+            raise DuplicateIdentifierError(msg)
 
         return definitions
 
