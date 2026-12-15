@@ -132,6 +132,7 @@ def _die_early(root: Path) -> None:
 def _die_on_second_tick(root: Path) -> None:
     rule = {
         "id": "end_at_tick_two",
+        "priority": None,
         "phase": "after_effects",
         "condition": "tick >= 1",  # Transition rules read the tick before it advances.
         "writes": [
@@ -141,7 +142,9 @@ def _die_on_second_tick(root: Path) -> None:
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

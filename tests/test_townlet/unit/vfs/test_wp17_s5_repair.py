@@ -53,6 +53,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", **extra: o
         "scope": scope,
         "type": type,
         "lifetime": "episode",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -78,8 +79,8 @@ def _write(variable_id: str, expression: str, *, composition: str = "overwrite")
 
 def _rule(variable_id: str, expression: str, *, composition: str = "overwrite") -> dict:
     write = {"variable_id": variable_id, "expression": expression, "composition": composition}
-    write.update({"condition": None, "clamp": None, "effect": None})
-    return {"id": "r", "phase": "after_effects", "condition": None, "writes": [write]}
+    write.update({"condition": None, "clamp": None, "phase": None, "priority": None, "telemetry_label": None})
+    return {"id": "r", "priority": None, "phase": "after_effects", "condition": None, "writes": [write]}
 
 
 def _effect(on_tick: list[dict], *, scope: str = "agent") -> dict:

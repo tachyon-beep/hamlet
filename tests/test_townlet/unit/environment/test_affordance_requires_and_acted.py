@@ -65,6 +65,7 @@ def _variable(variable_id: str, scope: str, initial: Any = 0.0) -> dict[str, Any
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -76,6 +77,7 @@ def _variable(variable_id: str, scope: str, initial: Any = 0.0) -> dict[str, Any
 def _rule(rule_id: str, phase: str, variable_id: str, expression: str) -> dict[str, Any]:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": phase,
         "condition": None,
         "writes": [
@@ -85,7 +87,9 @@ def _rule(rule_id: str, phase: str, variable_id: str, expression: str) -> dict[s
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -198,7 +202,14 @@ def test_a_requirement_reads_its_own_affordance_row(tmp_path: Path, threshold: f
 def _acted_pack(tmp_path: Path) -> Path:
     """WAIT always legal; PROBE legal only with money >= 1 (never, from 0.5); END_LANE ends."""
     pack = _copy(tmp_path, COLOCATED, "acted")
-    probe = {"name": "PROBE", "when": "money >= 1.0", "description": "Legal only when rich", "commands": []}
+    probe = {
+        "name": "PROBE",
+        "when": "money >= 1.0",
+        "description": "Legal only when rich",
+        "source_affordance": None,
+        "writes": [],
+        "commands": [],
+    }
     _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(probe))
     _edit(pack / "levels" / LEVEL / "level.yaml", lambda doc: doc["level"]["enabled_actions"]["custom"].append("PROBE"))
     include_end_lane_action(pack, LEVEL)
@@ -309,7 +320,7 @@ def test_acted_on_an_unknown_action_refuses_naming_the_actions(tmp_path: Path) -
 def test_acted_on_a_declared_but_disabled_action_compiles_and_reads_false(tmp_path: Path) -> None:
     """The pack declares NAP but the level does not enable it, so no world can act with it there."""
     pack = _copy(tmp_path, COLOCATED, "disabled_action")
-    nap = {"name": "NAP", "when": "true", "description": "Declared, never enabled", "commands": []}
+    nap = {"name": "NAP", "when": "true", "description": "Declared, never enabled", "source_affordance": None, "writes": [], "commands": []}
     _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(nap))
     _declare(pack, _variable("napped", "agent"), _variable("waited", "agent"))
     _rules(
@@ -478,7 +489,14 @@ def test_acted_on_an_action_the_level_does_not_enable_compiles_and_reads_false(t
     """A pack rule serves every level; at a level that does not enable the action, acted() on it
     compiles and is false: the action is masked, never legal at entry, even when chosen."""
     pack = _copy(tmp_path, COLOCATED, "disabled")
-    probe = {"name": "PROBE", "when": "true", "description": "Declared, not enabled", "commands": []}
+    probe = {
+        "name": "PROBE",
+        "when": "true",
+        "description": "Declared, not enabled",
+        "source_affordance": None,
+        "writes": [],
+        "commands": [],
+    }
     _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(probe))
     _declare(pack, _variable("count", "agent"))
     _rules(pack, _rule("count", "after_effects", "count", 'count + where(acted("PROBE"), 1.0, 0.0)'))

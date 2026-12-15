@@ -119,7 +119,7 @@ _STRATUM_SUBJECT: Final = TokenSubject("stratum", None, None)
 VALUE_BLOCK_WIDTH: Final[int] = 2
 
 #: Compiling ``{type: mean}`` against a census where any one type exceeds this many tokens
-#: emits a loud compile-time advisory (spec §2, "token census").
+#: records a census advisory for ``check`` (spec §2, "token census").
 MEAN_CENSUS_ADVISORY: Final[int] = 64
 
 TokenType = Literal["self", "affordance", "agent", "item", "effect", "variable_element", "structure"]

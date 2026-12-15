@@ -156,7 +156,7 @@ identity checks, the limits fall into three bands:
 
 Two softer limits are known from the code:
 
-- **Mean pooling dilutes as counts grow.** The compiler already prints an advisory when a `mean`
+- **Mean pooling dilutes as counts grow.** `check` prints an advisory when a `mean`
   pooled type can exceed 64 tokens (`MEAN_CENSUS_ADVISORY`, `token_spec.py:132-134`; `:120` and
   `:2068-2077` at 00f971ec). A plan that grows a group past that should get the same advisory at
   compile; attention pooling is the usual answer. *Landed since (#121, 00f971ec):* a linear row

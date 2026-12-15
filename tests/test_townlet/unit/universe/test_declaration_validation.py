@@ -51,6 +51,7 @@ def test_affordance_scope_variable_refuses_in_a_drive_term(tmp_path):
             scope="affordance",
             type="scalar",
             lifetime="episode",
+            expression=None,
             exposed_to=[],
             bounds=None,
             initial_value=1.0,
@@ -121,7 +122,6 @@ def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypat
                 "id": "tool",
                 "name": "Tool",
                 "icon": "t",
-                "tags": ["tool"],
                 "exclusive": True,
                 "item_profile": "tool",
                 "duration": None,
@@ -178,7 +178,11 @@ def test_item_appearance_reference_uses_relocated_family_origin(tmp_path: Path) 
             **raw.levels[LEVEL].family_values,
             "items_appearance": ItemsAppearanceConfig(
                 version="1.0",
-                items=[ItemAppearanceRuleConfig(item_type="missing_tool", spawn_count=1, placement={"mode": "random"}, schedule=None)],
+                items=[
+                    ItemAppearanceRuleConfig(
+                        item_type="missing_tool", spawn_count=1, placement={"mode": "random"}, max_total=None, when=None, schedule=None
+                    )
+                ],
             ),
         },
     )
@@ -206,6 +210,7 @@ def test_profile_registration_error_uses_qualified_profile_origin(tmp_path: Path
             "bounds": None,
             "initial_value": 0.0,
             "lifetime": "episode",
+            "expression": None,
             "exposed_to": [],
             **({"item_profile": profile} if profile is not None else {}),
         }

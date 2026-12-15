@@ -11,13 +11,14 @@ items:
     - id: coat
       name: Coat
       icon: "C"
-      tags: [garment]
       exclusive: true
       item_profile: garment_stats
       duration: null
       cooldown: null
       description: "A garment carrying an item-scoped insulation value; wearing it reduces how much cold lands"
       interactions:
+        local_commands: []
+        inventory_commands: []
         on_pickup: []
         on_use:
           # Publish the ITEM's declared insulation onto the wearer, so the

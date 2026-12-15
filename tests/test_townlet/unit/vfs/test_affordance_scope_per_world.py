@@ -55,6 +55,7 @@ def _declaration(var_id: str, scope: str, initial: float) -> dict[str, Any]:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -112,6 +113,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
     # affordance state) and by one where its world's bed is claimed.
     rule = {
         "id": "wear_from_pressure",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -121,7 +123,9 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
                 "composition": "additive_delta",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -216,9 +220,21 @@ _RULE_TARGETS = {
 def _wear_rule(expression: str, condition: str | None = None, target: str = "wear") -> dict:
     return {
         "id": "wear_from_pressure",
+        "priority": None,
         "phase": "after_effects",
         "condition": condition,
-        "writes": [{"variable_id": target, "expression": expression, "composition": "additive_delta"}],
+        "writes": [
+            {
+                "variable_id": target,
+                "expression": expression,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
+                "clamp": None,
+                "condition": None,
+                "composition": "additive_delta",
+            }
+        ],
     }
 
 

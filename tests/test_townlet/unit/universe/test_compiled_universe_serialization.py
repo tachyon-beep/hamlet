@@ -276,10 +276,10 @@ def test_cache_served_compile_preserves_spawn_predicates(tmp_path: Path, monkeyp
     pack = tmp_path / "items_smoke"
     shutil.copytree(ITEMS_SMOKE, pack, ignore=shutil.ignore_patterns(".compiled"))
     appearance_path = pack / "levels" / ITEMS_SMOKE_LEVEL / "items.yaml"
-    text = appearance_path.read_text()
-    gated = text.replace("    - item_type: apple\n", '    - item_type: apple\n      when: "1.0 < 0.0"\n', 1)
-    assert gated != text
-    appearance_path.write_text(gated)
+    appearance = yaml.safe_load(appearance_path.read_text())
+    apple = next(rule for rule in appearance["items_appearance"]["items"] if rule["item_type"] == "apple")
+    apple["when"] = "1.0 < 0.0"
+    appearance_path.write_text(yaml.safe_dump(appearance, sort_keys=False))
 
     fresh, cached = _compile_fresh_and_cache_served(pack, monkeypatch)
 

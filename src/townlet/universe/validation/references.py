@@ -96,18 +96,8 @@ def validate_measure_sources(raw: RawConfigsV21, source_map: SourceMap | None, e
             )
 
 
-def resolve_references(
-    raw: RawConfigsV21,
-    symbol_table: UniverseSymbolTable,
-    experiment_dir: Path,
-    source_map: SourceMap | None = None,
-) -> None:
-    """Resolve and validate symbolic references between loaded config DTOs."""
-    errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
-
-    validate_measure_sources(raw, source_map, errors)
-    item_ids = set(symbol_table.items.keys())
-
+def validate_item_profiles(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """Resolve catalog profiles before expression binding, including on cache decode."""
     if raw.items is not None:
         # An item type binds one declared item profile; the binding is a reference, resolved
         # here at the item type's `item_profile` line, not when stage 6 compiles the profiles.
@@ -121,9 +111,26 @@ def resolve_references(
                             f"Item type '{item.id}' binds item_profile '{item.item_profile}', which the pack's variables "
                             f"declaration does not declare (declared item profiles: {sorted(item_profiles)})."
                         ),
-                        location=locate(source_map, f"items:item_types[{position}].item_profile", str(experiment_dir / "items")),
+                        location=locate(
+                            source_map, f"items:item_types[{position}].item_profile", f"items_catalog:item_types[{position}].item_profile"
+                        ),
                     )
                 )
+
+
+def resolve_references(
+    raw: RawConfigsV21,
+    symbol_table: UniverseSymbolTable,
+    experiment_dir: Path,
+    source_map: SourceMap | None = None,
+) -> None:
+    """Resolve and validate symbolic references between loaded config DTOs."""
+    errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
+
+    validate_measure_sources(raw, source_map, errors)
+    item_ids = set(symbol_table.items.keys())
+
+    validate_item_profiles(raw, source_map, errors)
 
     for level_name, level in raw.levels.items():
         level_dir = experiment_dir / "levels" / level_name

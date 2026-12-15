@@ -11,6 +11,7 @@ def variable(**changes):
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "exposed_to": [],
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],

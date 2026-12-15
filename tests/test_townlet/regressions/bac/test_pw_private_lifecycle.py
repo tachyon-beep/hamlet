@@ -66,12 +66,11 @@ def _add_marker_item(pack: Path, level: Path) -> None:
         "  - id: marker\n"
         "    name: Marker\n"
         "    icon: M\n"
-        "    tags: [marker]\n"
         "    exclusive: true\n"
         "    item_profile: default_item\n"
         "    duration: null\n"
         "    cooldown: null\n"
-        "    interactions: {on_pickup: [], on_use: [], on_drop: []}\n"
+        "    interactions: {on_pickup: [], on_use: [], on_drop: [], local_commands: [], inventory_commands: []}\n"
     )
     (level / "items.yaml").write_text(
         "items_appearance:\n"
@@ -80,7 +79,7 @@ def _add_marker_item(pack: Path, level: Path) -> None:
         "  - item_type: marker\n"
         "    spawn_count: 1\n"
         "    placement: {mode: fixed, fixed_positions: [[0, 0]]}\n"
-        "    schedule: null\n"
+        "    schedule: null\n    max_total: null\n    when: null\n"
     )
 
 

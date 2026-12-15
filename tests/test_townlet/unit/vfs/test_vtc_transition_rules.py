@@ -31,13 +31,17 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
         [
             {
                 "id": "seen_stealing_damages_reputation",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": "was_observed and chosen_action == 7",
                 "writes": [
                     {
                         "variable_id": "public_reputation",
-                        "effect": "seen_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "seen_delta",
                         "expression": "-0.15",
+                        "condition": None,
                         "composition": "additive_delta",
                         "clamp": (0.0, 1.0),
                     }
@@ -45,12 +49,15 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
             },
             {
                 "id": "working_wears_affordances",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": None,
                 "writes": [
                     {
                         "variable_id": "wear",
-                        "effect": "wear_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "wear_delta",
                         "condition": None,
                         "expression": "0.20",
                         "composition": "additive_delta",
@@ -60,13 +67,17 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
             },
             {
                 "id": "ambulance_abuse_social_penalty",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": "chosen_action == 9",
                 "writes": [
                     {
                         "variable_id": "public_reputation",
-                        "effect": "reputation_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "reputation_delta",
                         "expression": "-0.10",
+                        "condition": None,
                         "composition": "additive_delta",
                         "clamp": (0.0, 1.0),
                     }
@@ -75,7 +86,7 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
         ]
     )
 
-    assert [rule.effect for rule in program.rules] == ["seen_delta", "wear_delta", "reputation_delta"]
+    assert [rule.telemetry_label for rule in program.rules] == ["seen_delta", "wear_delta", "reputation_delta"]
     assert {rule.phase for rule in program.rules} == {"after_effects"}
     # Derived from the condition AST (the expression is a literal), sorted.
     assert program.rules[0].reads == ("chosen_action", "was_observed")
@@ -89,12 +100,15 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
         [
             {
                 "id": "observed_help_raises_reputation",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": "chosen_action == 4",
                 "writes": [
                     {
                         "variable_id": "public_reputation",
-                        "effect": "reputation_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "reputation_delta",
                         "condition": "was_observed",
                         "expression": "0.05",
                         "composition": "additive_delta",
@@ -104,13 +118,17 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
             },
             {
                 "id": "ambulance_abuse_social_penalty",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": "chosen_action == 9",
                 "writes": [
                     {
                         "variable_id": "public_reputation",
-                        "effect": "reputation_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "reputation_delta",
                         "expression": "-0.10",
+                        "condition": None,
                         "composition": "additive_delta",
                         "clamp": None,
                     }
@@ -140,9 +158,21 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
 def _rule(variable_id: str, *, expression: str = "1.0", composition: str = "additive_delta") -> dict:
     return {
         "id": f"bump_{variable_id}",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
-        "writes": [{"variable_id": variable_id, "expression": expression, "composition": composition}],
+        "writes": [
+            {
+                "variable_id": variable_id,
+                "expression": expression,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
+                "clamp": None,
+                "condition": None,
+                "composition": composition,
+            }
+        ],
     }
 
 

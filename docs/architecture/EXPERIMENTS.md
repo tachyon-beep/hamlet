@@ -214,21 +214,11 @@ can see and name.
 
 Training and evaluation record all declared measures. Only the one selected for
 progress gates resume (§3). The broader settings tier mechanism is pending.
-Every setting is a pack declaration, layered only as pack
-default versus level replacement. Enforcement is partial (COMPILER.md §11.1): unknown keys are
-refused, required fields have no default, and a source lint counts defaults across the whole
-package (`.defaults-ratchet`, 353 at 07b865072; 324 at 00f971ec). The lint cannot see annotated
-Pydantic field defaults, and it blanket-waives the config DTO files authors write against. Hidden
-defaults an author can reach today include affordance `costs` and `costs_per_tick` (empty), a
-custom action's `source_affordance` and `writes`, and a rule write's `phase`, `priority` and
-`telemetry_label` (REFERENCE_EXPERIMENTS.md, "Hidden defaults met along the way";
-COMPILER.md §11.1). The 0.2.1 schema also addresses the fixed Q head identified in BAC.md §2.2.
-*Landed since (#121, 00f971ec):* affordance `costs`,
-`costs_per_tick` and `opening_hours` are deleted and refused with the authored spelling that
-replaces each (`config/affordances_v2_config.py:36-40`), so those defaults are gone. Still
-reachable at 00f971ec: a custom action's `source_affordance=None` and `writes=[]`
-(`config/actions_config.py:37,44`), item and rule defaults, and the Q head's fixed activation,
-layer norm and dropout. [Q heads now declare all three](../config-schemas/brain.md) (q57).
+The pack and its level replacements supply the settings. In 0.2.1 action
+bindings, writes, item behavior, priorities and rule write overrides must
+be explicit. [Q heads](../config-schemas/brain.md) specify activation,
+layer normalization and dropout (q57). The [source check](../../scripts/README-no-defaults-lint.md)
+names exceptions by field or function. It cannot detect every implicit value.
 
 > **John's ruling (12 Dec 2026, CHANGES.md q18):** the compiler, not a lint, enforces no hidden
 > defaults. *Not built yet: at 00f971ec it is still the source lint

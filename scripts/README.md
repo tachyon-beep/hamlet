@@ -34,6 +34,34 @@ replace null action lists with `{custom: []}`, declare the former Q-head setting
 and set each grid's structure limit to its existing connected region count.
 Review that limit if you plan to add walls.
 
+For actions and items, the tool spells out empty lists and nullable fields.
+A stored variable gains `expression: null`. A rule or write gets `priority: null`
+where it used declaration order. For rules and action writes, the tool emits
+the integer the old parser assigned to a quoted number, integral float or
+boolean priority. Check these choices before training. A priority, including
+one derived from a rule, must fit a nonnegative signed 64-bit integer.
+A null write phase inherits the rule phase.
+A null write label uses the rule and variable IDs. The migration preserves a
+custom `telemetry_label` or, for a legacy `effect`, writes the old diagnostic
+label. It drops item `tags` and converts the former `clamp` and `last_write_wins`
+compositions to `overwrite`, preserving any independent `clamp` bounds.
+Give each custom item command at least one effect. Expand shared YAML aliases
+if a change would alter an unrelated field. Remove any non-null `when_ast`
+and supply the predicate as `when` before migration. An empty `when_ast`
+is discarded.
+
+The tool renames `profile` on item variables and `vfs_profile` on item types
+to `item_profile`. Keep the list of names in `variables.item_profiles`.
+If both the old and new fields occur on one row, choose one before migration.
+The tool drops `semantic_type` where `exposed_to: []`. It preserves the
+labels used by exposed variables and clocks.
+
+The tool removes `recording.enabled: true` and replaces a disabled recording
+block with `recording: null`. Each run envelope needs either that explicit
+null or a [recording block](../docs/config-schemas/run.md#checkpoints-and-recordings).
+Start a new run in an empty directory. The tool migrates declarations only.
+Renaming a checkpoint cannot convert its saved state.
+
 For each effective drive and learner pair the migrator moves `intrinsic` to
 the learner and sets `reward_transform: {type: none}`. It creates a local
 learner when inherited settings differ. With `adaptive_rnd` it adds an

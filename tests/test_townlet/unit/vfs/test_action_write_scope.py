@@ -68,6 +68,7 @@ def _declaration(variable_id: str, scope: str, **extra: Any) -> dict[str, Any]:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -194,6 +195,7 @@ def _rule_pack(tmp_path: Path, phase: str) -> Path:
     pack = _pack(tmp_path, f"rule_{phase}")
     rule = {
         "id": "inc",
+        "priority": None,
         "phase": phase,
         "condition": None,
         "writes": [
@@ -203,7 +205,9 @@ def _rule_pack(tmp_path: Path, phase: str) -> Path:
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
