@@ -72,22 +72,24 @@ Renders the function table in `docs/config-schemas/expressions.md` from the regi
 
 **Unified demo server** for training, inference, and live visualization.
 
-Single-command interface for running Townlet training with a live inference server.
+Training derives the world IDs from the selected level's `run.identity.worlds`.
+Use [the compiler's inspect command](../docs/config-schemas/run.md) to view them.
+The run saves the IDs beside the metrics database and checks them on resume.
 
 ```bash
 # Start training + inference (then run frontend separately)
 python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
-    --episodes 10000 --inference-port 8766 --world-roster /path/to/world-roster.json
+    --episodes 10000 --inference-port 8766
 
 # In another terminal: cd frontend && npm run dev
 
 # Resume from checkpoint
 python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
-    --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints --inference-port 8766 --world-roster /path/to/world-roster.json
+    --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints --inference-port 8766
 
 # Custom inference port
 python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
-    --episodes 5000 --inference-port 8800 --world-roster /path/to/world-roster.json
+    --episodes 5000 --inference-port 8800
 ```
 
 The metrics database selects a persistent training run. By default it is the

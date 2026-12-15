@@ -37,14 +37,12 @@ viewer shows a connection error and retries every 3 seconds, up to 10 times.
 There are two ways to start a backend on port 8766. Run either from the repository root.
 
 **While training.** `scripts/run_demo.py` trains and serves the latest checkpoint to the viewer.
-`--inference-port` is required; use 8766 to match the viewer:
+The level's `run.identity.worlds` sets the number of training worlds. Pass
+`--inference-port 8766` to match the viewer.
 
 ```bash
-cat > world-roster.json <<'EOF'
-{"schema": "world-roster-v1", "world_ids": ["w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7"]}
-EOF
 uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
-    --world-roster world-roster.json --episodes 200 --inference-port 8766
+    --episodes 200 --inference-port 8766
 ```
 
 **Replaying a saved run.** `townlet.demo.live_inference` serves a finished run's checkpoints
