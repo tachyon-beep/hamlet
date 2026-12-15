@@ -20,6 +20,7 @@ are reported as “not observed” for that sample and do not affect the exit co
 
 The other reports are advisory too. From every sampled step, branches included, `check` reports:
 
+- a scalar near a [terminal threshold susceptible to float32 rounding](terminals.md#reads-and-timing),
 - a rule whose condition never held (rules without a condition are not listed);
 - a stored variable whose value never changed, and a bounded variable that sat on one bound
   throughout (the comparison is by value: a write of the same value is not a change);
