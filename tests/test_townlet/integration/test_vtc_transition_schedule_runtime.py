@@ -29,7 +29,6 @@ def _copy_l5_pack(tmp_path: Path, name: str) -> Path:
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],

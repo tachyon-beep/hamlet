@@ -44,7 +44,7 @@ class CompiledVariable:
     initial_value_mode: str | None = None
     initial_value_params: dict | None = None
     dims: int | None = None
-    # The author's declared observation group, retained for every compiled scope.
+    # Only exposed variables carry a semantic type in their observation descriptor.
     semantic_type: str | None = None
     # The declared normalization — REQUIRED at exposure, absent when unexposed
     # (token-obs spec §2, normalization authority).

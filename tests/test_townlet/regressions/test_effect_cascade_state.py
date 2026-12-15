@@ -127,7 +127,7 @@ def _services(
                 name=name,
                 icon="x",
                 tags=["tool"],
-                vfs_profile=name,
+                item_profile=name,
                 duration=None,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),

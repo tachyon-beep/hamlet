@@ -77,7 +77,6 @@ def _pack(
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],

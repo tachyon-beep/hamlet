@@ -227,7 +227,7 @@ class EffectsCompiler:
             item_programs.append(
                 CompiledItemType(
                     id=item.id,
-                    vfs_profile=item.vfs_profile,
+                    item_profile=item.item_profile,
                     duration=item.duration,
                     cooldown=item.cooldown,
                     name=item.name,
@@ -301,7 +301,7 @@ def interaction_pipelines(
             )
     if items is not None:
         for position, item in enumerate(items.item_types):
-            context = INTERACTION_PIPELINE.with_item(ItemBinding.of_profile(item.vfs_profile))
+            context = INTERACTION_PIPELINE.with_item(ItemBinding.of_profile(item.item_profile))
             for stage in ITEM_HOOKS:
                 pipelines.append(
                     InteractionPipeline(

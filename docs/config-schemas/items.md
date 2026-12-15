@@ -1,25 +1,11 @@
 # Items Configuration
 
-> ⚠️ **Restored to the live tree 2026-08-26 — stale in several load-bearing places.**
->
-> Verified 2026-08-26: **no YAML snippet in this document parses as written**, and the required
-> fields **`name`**, **`icon`** and **`tags`** are absent from the document's own field table.
->
-> The filed ticket names three further defects:
-> 1. Every `if` example uses a nested `{condition: ..., then: ...}` mapping. The real
->    `CommandConfig` DTO (`effects_config.py:100`) takes the expression as the **value of the
->    `if` key itself** and refuses the nested form.
-> 2. The `item_profiles` examples show `{id, scope, type, initial_value, normalization}` at
->    *profile* level. The real `ItemVFSProfileConfig` is `{profile_name, variables: [...]}` with
->    per-variable `{name, type, initial_value, exposed_to}`.
-> 3. Contrary to "Migration from Legacy", exposed item state appears in `variable_element`
->    tokens. Read the [variables schema](variables.md) for the current authoring contract.
->
-> An author following this document hits a parse error that looks like a blocked capability
-> rather than a doc bug.
->
-> ✅ **The catalog-vs-appearance split documented here is REAL** (`raw_configs_v21.py:274-280`) —
-> do not treat that part as suspect.
+> Declare profile names in `variables.item_profiles`. Set `item_profile` to one
+> of those names on each item type and each item-scoped variable. The
+> [variables guide](variables.md#required-variable-meaning) explains which
+> fields an exposed or hidden variable needs. For a complete pack, see
+> [items_smoke](../../configs/test/items_smoke/). The examples below include
+> individual fields and list entries for insertion into existing declarations.
 >
 > **Rulings, 12–13 Dec 2026.** Item `tags` remain required but unused. Ruling q25 calls for
 > their removal. In 0.2.1 the `item` token carries its own `item_slot` beside its holder's
@@ -107,8 +93,11 @@ items:
 
   item_types:
     - id: string                    # Unique item type identifier
+      name: string                  # Display name
+      icon: string                  # Display icon
+      tags: [string]                # Category names
       exclusive: bool               # Required: true = a pickup lifts the item off the ground
-      vfs_profile: string           # VFS profile ID (item scope)
+      item_profile: string          # Name from variables.item_profiles
       description: string           # Human-readable description (optional)
       duration: int | null          # Lifetime in ticks (null = permanent)
       cooldown: int | null          # Ticks before can respawn (null = no cooldown)
@@ -201,7 +190,7 @@ items:
       icon: "🍎"
       tags: [food]
       exclusive: true
-      vfs_profile: "food"
+      item_profile: "food"
       description: "Restores energy when consumed"
       duration: null        # Permanent (doesn't expire)
       cooldown: null        # No cooldown
@@ -217,7 +206,7 @@ items:
       icon: "💊"
       tags: [medical]
       exclusive: true
-      vfs_profile: "medical"
+      item_profile: "medical"
       description: "Restores health, degrades with use"
       duration: 100         # Despawns after 100 ticks
       cooldown: 50          # Can't respawn for 50 ticks
@@ -242,7 +231,10 @@ items:
 |-------|------|-------------|
 | `id` | string | Unique item type identifier (lowercase, alphanumeric + underscores) |
 | `exclusive` | bool | `true`: single holder — `GET` lifts the item off the ground into the holder's inventory, `DROP` puts it back. `false`: shared — the item stays on the ground while held. No default (No-Defaults Principle); a catalog without it fails to parse |
-| `vfs_profile` | string | Named item profile from the canonical variables catalog |
+| `name` | string | Display name |
+| `icon` | string | Display icon of up to 16 characters |
+| `tags` | list of strings | At least one nonempty category name |
+| `item_profile` | string | Name from `variables.item_profiles` |
 | `interactions` | object | Item interaction commands (on_pickup, on_use, on_drop) |
 
 #### Optional Fields
@@ -266,7 +258,7 @@ Both may not be 0 while `item_types` is non-empty (see "Item arena" above).
 
 1. **Unique IDs**: Item type IDs must be unique within catalog
 2. **Lowercase IDs**: Item IDs must be lowercase alphanumeric + underscores
-3. **VFS Profile Exists**: `vfs_profile` must reference existing item-scoped profile
+3. Both `item_profile` references must name a profile in `variables.item_profiles`.
 4. **Duration Positive**: `duration` must be >= 1 if specified
 5. **Cooldown Non-Negative**: `cooldown` must be >= 0 if specified
 
@@ -485,7 +477,7 @@ items:
       icon: "🍎"
       tags: [food]
       exclusive: true
-      vfs_profile: "food"
+      item_profile: "food"
       interactions:
         on_pickup: []
         on_use:
@@ -548,7 +540,7 @@ All item interactions use Effects command language. Commands are compiled at Uni
 An item interaction has two entities: the world's agent (per-world isolation: one per world) and the item.
 
 - The agent: agent and global variables (meters included) by bare id
-- The item: its state as `item.<name>`, from its item type's `vfs_profile` only (a name another
+- The item: its state as `item.<name>`, from its item type's `item_profile` only (a name another
   profile declares refuses at compile, naming the profiles that declare it)
 - `target.`/`self.` qualifiers and `vfs.` prefixes are refused at compile, naming the spelling to write
 
@@ -622,7 +614,7 @@ variables:
   declarations:
   - id: durability
     scope: item
-    profile: durable
+    item_profile: durable
     type: scalar
     lifetime: episode
     semantic_type: custom
@@ -634,10 +626,10 @@ variables:
     normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
 ```
 
-Item state currently supports scalar/bool/reference literal values and episode lifetime.
-Expressions, tensor/vector storage and other lifetimes are refused. Item catalog
-`vfs_profile: durable` selects the named schema group; its state definitions use the same
-variable model as registry state.
+Each item with `item_profile: durable` has its own `durability` value. Its interactions
+can read that value as `item.durability`. Item state accepts scalar, boolean and
+reference literals with episode lifetime. To hide the value from observations, set
+`exposed_to: []` and remove `normalization` and `semantic_type`.
 
 ### Accessing Item State
 
@@ -670,24 +662,16 @@ variable model as registry state.
 
 ### VFS Profile Mapping
 
-Each item type specifies a `vfs_profile` field:
+Set `item_profile: durable` on a torch and a hammer to give each instance its
+own `durability` value. To give apples a different set of state variables,
+add `consumable` to `variables.item_profiles` and set `item_profile: consumable`
+on the apple type and each of its state variables.
 
-```yaml
-item_types:
-  - id: "torch"
-    vfs_profile: "durable"    # References variables.item_profiles
-```
-
-**Multiple items can share profiles**:
-```yaml
-item_types:
-  - id: "torch"
-    vfs_profile: "durable"    # Uses durability profile
-  - id: "hammer"
-    vfs_profile: "durable"    # Uses same profile (different instances)
-  - id: "apple"
-    vfs_profile: "consumable" # Uses different profile
-```
+| Item type | `item_profile` | Example variable read |
+| --- | --- | --- |
+| `torch` | `durable` | `item.durability` |
+| `hammer` | `durable` | `item.durability` |
+| `apple` | `consumable` | `item.freshness` |
 
 ---
 
@@ -846,7 +830,7 @@ When inventory full, GET action fails:
   icon: "🍎"
   tags: [food]
   exclusive: true
-  vfs_profile: "food"
+  item_profile: "food"
   description: "Fresh apple, restores energy"
   duration: null        # Permanent until consumed
   cooldown: null
@@ -873,11 +857,10 @@ When inventory full, GET action fails:
 item_profiles: [food]
 declarations:
   - id: freshness
-    profile: food
+    item_profile: food
     scope: item
     type: scalar
     lifetime: episode
-    semantic_type: custom
     readable_by: [engine, agent]
     writable_by: [engine]
     initial_value: 1.0
@@ -898,7 +881,7 @@ declarations:
   icon: "🔥"
   tags: [tool]
   exclusive: true
-  vfs_profile: "durable"
+  item_profile: "durable"
   description: "Light source, degrades with use"
   duration: 200         # Burns out after 200 ticks
   cooldown: 50
@@ -927,18 +910,23 @@ declarations:
   schedule: null        # Don't respawn (limited resource)
 ```
 
-**VFS Profile**:
+Add the following state to the `variables` declaration.
+
 ```yaml
-item_profiles:
-  - id: "durable"
+item_profiles: [durable]
+declarations:
+  - id: durability
+    item_profile: durable
     scope: item
     type: scalar
+    lifetime: episode
+    readable_by: [engine, agent]
+    writable_by: [engine]
     initial_value: 100.0
-    description: "Item durability"
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 100.0
+    bounds: [0.0, 100.0]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
 ```
 
 ---
@@ -953,14 +941,14 @@ item_profiles:
   icon: "🪙"
   tags: [currency]
   exclusive: true
-  vfs_profile: "currency"
+  item_profile: "currency"
   description: "Gold coin, adds money on pickup"
   duration: null        # Permanent
   cooldown: null
   interactions:
     on_pickup:
       - modify: "money"
-        value: "money + 0.1"  # Add 10 currency units
+        value: "money + 0.1 * item.multiplier"
     on_use: []          # No use action (consumed on pickup)
     on_drop: []
 ```
@@ -973,14 +961,21 @@ item_profiles:
   schedule: {type: periodic, period: 50}    # Respawn 50 ticks after a despawn
 ```
 
-**VFS Profile**:
+Add the following state to the `variables` declaration.
+
 ```yaml
-item_profiles:
-  - id: "currency"
+item_profiles: [currency]
+declarations:
+  - id: multiplier
+    item_profile: currency
     scope: item
     type: scalar
+    lifetime: episode
+    readable_by: [engine, agent]
+    writable_by: [engine]
     initial_value: 1.0
-    description: "Coin value multiplier (for different denominations)"
+    bounds: null
+    exposed_to: []
 ```
 
 ---
@@ -995,7 +990,7 @@ item_profiles:
   icon: "💊"
   tags: [medical]
   exclusive: true
-  vfs_profile: "medical"
+  item_profile: "medical"
   description: "Medical kit with limited charges"
   duration: 100         # Expires after 100 ticks
   cooldown: 50
@@ -1024,18 +1019,23 @@ item_profiles:
   schedule: {type: periodic, period: 200}
 ```
 
-**VFS Profile**:
+Add the following state to the `variables` declaration.
+
 ```yaml
-item_profiles:
-  - id: "medical"
+item_profiles: [medical]
+declarations:
+  - id: charges
+    item_profile: medical
     scope: item
     type: scalar
+    lifetime: episode
+    readable_by: [engine, agent]
+    writable_by: [engine]
     initial_value: 3.0
-    description: "Number of charges (uses) remaining"
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 5.0
+    bounds: [0.0, 5.0]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, min: 0.0, max: 5.0, clip: true}
 ```
 
 ---
@@ -1050,7 +1050,7 @@ item_profiles:
   icon: "🍞"
   tags: [food]
   exclusive: true
-  vfs_profile: "perishable"
+  item_profile: "perishable"
   description: "Fresh bread, spoils over time"
   duration: 50          # Spoils after 50 ticks
   cooldown: null
@@ -1081,18 +1081,23 @@ item_profiles:
   schedule: {type: periodic, period: 75}
 ```
 
-**VFS Profile**:
+Add the following state to the `variables` declaration.
+
 ```yaml
-item_profiles:
-  - id: "perishable"
+item_profiles: [perishable]
+declarations:
+  - id: freshness
+    item_profile: perishable
     scope: item
     type: scalar
+    lifetime: episode
+    readable_by: [engine, agent]
+    writable_by: [engine]
     initial_value: 1.0
-    description: "Freshness level (1.0 = fresh, 0.0 = spoiled)"
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 1.0
+    bounds: [0.0, 1.0]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
 ```
 
 ---
@@ -1225,13 +1230,13 @@ interactions:
 
 **Universe Compiler validates**:
 1. Item type IDs unique
-2. VFS profiles exist (item scope)
+2. Every `item_profile` names an entry in `variables.item_profiles`
 3. Effects commands well-formed
 4. Appearance references existing item types
 
 **Validation failures**:
 - Duplicate item IDs → Error
-- Missing VFS profile → Error
+- Missing or unknown `item_profile` → Error at the declaration
 - Invalid Effects command → Error
 - Appearance references unknown item type → Warning (skipped at runtime)
 

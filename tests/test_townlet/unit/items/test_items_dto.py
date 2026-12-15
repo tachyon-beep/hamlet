@@ -15,14 +15,14 @@ from townlet.config.items_config import (
 
 
 def test_item_type_minimal():
-    """ItemTypeConfig requires id, vfs_profile, interactions."""
+    """ItemTypeConfig requires id, item_profile, interactions."""
     item = ItemTypeConfig(
         exclusive=True,
         id="apple",
         name="Apple",
         icon="🍎",
         tags=["food"],
-        vfs_profile="food",
+        item_profile="food",
         interactions=ItemInteractionsConfig(
             on_pickup=[],
             on_use=[],
@@ -31,7 +31,7 @@ def test_item_type_minimal():
     )
 
     assert item.id == "apple"
-    assert item.vfs_profile == "food"
+    assert item.item_profile == "food"
     assert item.interactions.on_pickup == []
 
 
@@ -43,7 +43,7 @@ def test_item_type_with_lifecycle():
         name="Mushroom",
         icon="🍄",
         tags=["food"],
-        vfs_profile="food",
+        item_profile="food",
         interactions=ItemInteractionsConfig(
             on_pickup=[],
             on_use=[{"modify": "health", "value": "0.5"}],
@@ -80,7 +80,7 @@ def test_item_type_rejects_custom_commands():
         name="Umbrella",
         icon="☂️",
         tags=["tool"],
-        vfs_profile="tool",
+        item_profile="tool",
         interactions=ItemInteractionsConfig(
             on_pickup=[],
             on_use=[],
@@ -102,7 +102,7 @@ def test_items_catalog_minimal():
                 name="Apple",
                 icon="🍎",
                 tags=["food"],
-                vfs_profile="food",
+                item_profile="food",
                 interactions=ItemInteractionsConfig(
                     on_pickup=[],
                     on_use=[{"modify": "energy", "value": "0.3"}],
@@ -131,7 +131,7 @@ def test_items_catalog_rejects_duplicate_ids():
                     name="Apple",
                     icon="🍎",
                     tags=["food"],
-                    vfs_profile="food",
+                    item_profile="food",
                     interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
                 ),
                 ItemTypeConfig(
@@ -140,7 +140,7 @@ def test_items_catalog_rejects_duplicate_ids():
                     name="Apple2",
                     icon="🍏",
                     tags=["food"],
-                    vfs_profile="food",
+                    item_profile="food",
                     interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
                 ),  # Duplicate
             ],
@@ -245,7 +245,7 @@ def test_items_catalog_requires_version_and_limits():
                     name="Apple",
                     icon="🍎",
                     tags=["food"],
-                    vfs_profile="food",
+                    item_profile="food",
                     interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
                 )
             ],
@@ -261,7 +261,7 @@ def test_items_catalog_requires_version_and_limits():
                     name="Apple",
                     icon="🍎",
                     tags=["food"],
-                    vfs_profile="food",
+                    item_profile="food",
                     interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
                 )
             ],

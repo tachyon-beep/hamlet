@@ -35,7 +35,15 @@ persistent run ID and ordered world roster. Resume checks those worlds against t
 run. When moving a run, keep the declaration, database, checkpoints and SHA-256 sidecars
 together. If recording is enabled, keep the recording index beside the database for replay.
 
-The checkpoint filename contains a positive publication sequence. The payload records the next training episode and the save reason. A periodic save and a final save can share an episode boundary while having distinct sequences. The runner selects the greatest numeric sequence inside the selected run, checks its digest and validates its source and boundary before restoring the learner for a fresh episode. To go back to an earlier publication instead, add `--rewind-to-sequence N`: the runner resumes from sequence N and discards every later checkpoint, metrics row, recording and TensorBoard event. `training.log` keeps every launch.
+A checkpoint filename records a positive save sequence and the next zero-based
+batch episode. For example, `checkpoint_save00001_next05000.pt` is save 1
+after 5,000 completed episodes. The runner selects the greatest numeric save
+sequence in the run and verifies the digest, source and both numbers against
+the payload. A periodic save and a final save can share an episode boundary.
+
+Use `--rewind-to-sequence N` to resume from save N. Rewinding discards every
+later checkpoint, metrics row, recording and TensorBoard event. `training.log`
+keeps every launch.
 
 ## Find the artifacts
 
@@ -49,14 +57,14 @@ runs/l1-demo/
 ├── config_snapshot/
 ├── checkpoints/
 │   └── run-<digest>/
-│       ├── checkpoint_ep00001.pt
-│       └── checkpoint_ep00001.pt.sha256
+│       ├── checkpoint_save00001_next05000.pt
+│       └── checkpoint_save00001_next05000.pt.sha256
 └── tensorboard/
     └── run-<digest>/
         └── events.out.tfevents...
 ```
 
-When recording is enabled, the recorder writes to `checkpoints/run-<digest>/<output_dir>/run-<digest>/lane-0/`, where `<output_dir>` is the run’s `recording.output_dir`, and indexes the recordings in `metrics.db.recordings.sqlite3` beside the database. Each writer lock sits at its normal path when its directory already exists. Otherwise it is a hidden `.townlet-<hash>.lock` in the nearest existing parent directory, and it stays there for the run. Locks hold only the writer’s PID. If the viewer reports no checkpoints, check the selected metrics database and checkpoint root and confirm that training has published a file with its sidecar. If the WebSocket port is occupied, choose an available port with `--inference-port` and point the frontend at that port. Press Ctrl+C in the supervisor terminal to request shutdown.
+With a [recording block](../config-schemas/run.md#checkpoints-and-recordings), the recorder writes to `checkpoints/run-<digest>/<output_dir>/run-<digest>/lane-0/`, where `<output_dir>` is the run’s `recording.output_dir`, and indexes the recordings in `metrics.db.recordings.sqlite3` beside the database. Each writer lock sits at its normal path when its directory already exists. Otherwise it is a hidden `.townlet-<hash>.lock` in the nearest existing parent directory, and it stays there for the run. Locks hold only the writer’s PID. If the viewer reports no checkpoints, check the selected metrics database and checkpoint root and confirm that training has published a file with its sidecar. If the WebSocket port is occupied, choose an available port with `--inference-port` and point the frontend at that port. Press Ctrl+C in the supervisor terminal to request shutdown.
 
 ## Security
 

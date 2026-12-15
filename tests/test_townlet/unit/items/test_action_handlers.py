@@ -58,7 +58,7 @@ def test_get_action_picks_up_item():
                 name="Apple",
                 icon="🍎",
                 tags=["food"],
-                vfs_profile="food",
+                item_profile="food",
                 interactions=ItemInteractionsConfig(
                     on_pickup=[{"modify": "has_food", "value": "true"}],
                     on_use=[],
@@ -112,7 +112,7 @@ def test_get_action_fails_when_inventory_full():
                 name="Apple",
                 icon="🍎",
                 tags=["food"],
-                vfs_profile="food",
+                item_profile="food",
                 interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
             )
         ]
@@ -191,7 +191,7 @@ def test_use_slot_action_succeeds_when_slot_occupied():
                 name="Medkit",
                 icon="💊",
                 tags=["medical"],
-                vfs_profile="medical",
+                item_profile="medical",
                 interactions=ItemInteractionsConfig(
                     on_use=[{"modify": "health", "value": "0.5"}],
                     on_pickup=[],
@@ -265,7 +265,7 @@ def test_drop_slot_action_removes_from_inventory():
                 name="Apple",
                 icon="🍎",
                 tags=["food"],
-                vfs_profile="food",
+                item_profile="food",
                 interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
             )
         ]

@@ -110,7 +110,6 @@ def test_affordance_scope_read_is_refused_at_its_term(tmp_path):
             "scope": "affordance",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],

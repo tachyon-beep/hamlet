@@ -148,7 +148,6 @@ def test_compiler_surfaces_variable_schema_hash(tmp_path: Path) -> None:
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "persistent",
-                    "semantic_type": "custom",
                     "bounds": None,
                     "initial_value": 0,
                     "exposed_to": [],

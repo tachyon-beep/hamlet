@@ -35,6 +35,7 @@ from townlet.device import process_device
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.identity import identity
 from townlet.training.load_modes import (
+    CHECKPOINT_GLOBS,
     MODE_GUARANTEES,
     CheckpointBoundary,
     CheckpointRef,
@@ -43,7 +44,7 @@ from townlet.training.load_modes import (
     check_run_id,
     checkpoint_path,
     digest_identity,
-    filename_sequence,
+    filename_boundary,
     load_mode,
     publications,
     recording_root_locator,
@@ -250,10 +251,11 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
     if type(output_subdir) is not str or not output_subdir or output_subdir != output_subdir.strip():
         raise ValueError("checkpoint sink_envelope.output_subdir must be a nonempty trimmed string")
     recording = sinks["recording"]
-    if recording is not None and RecordingConfig.model_validate(recording, strict=True).enabled:
+    if recording is not None:
+        RecordingConfig.model_validate(recording, strict=True)
         recording_root_locator(sinks["recording_root"], context="checkpoint sink_envelope.recording_root")
     elif sinks["recording_root"] is not None:
-        raise ValueError("checkpoint sink_envelope.recording_root requires enabled recording")
+        raise ValueError("checkpoint sink_envelope.recording_root requires a recording declaration")
     degradations = checkpoint["binding_degradations"]
     if type(degradations) is not list or any(type(line) is not str or not line.startswith("degraded: ") for line in degradations):
         raise ValueError("Demo checkpoint binding_degradations must be a list of `degraded:` lines.")
@@ -1160,9 +1162,8 @@ def _demo_checkpoint_lock(directory: Path, *, operation: int) -> Iterator[None]:
 
 def load_verified_demo_checkpoint(checkpoint_path: Path) -> Any:
     """Keep the verified generation pinned while loading trusted training state."""
-    with _demo_checkpoint_lock(checkpoint_path.parent, operation=fcntl.LOCK_SH):
-        verify_checkpoint_digest(checkpoint_path, required=True)
-        return safe_torch_load(checkpoint_path, allow_unsafe_pickle=True)
+    _, checkpoint = load_checkpoint_publication(checkpoint_path, source_run_id=None, requested_mode="learned_fresh_episode")
+    return checkpoint
 
 
 def _validate_native_replay_header(population: Mapping[str, Any]) -> None:
@@ -1289,6 +1290,7 @@ def _restore_onto(device: torch.device) -> Callable[[Any, str], Any]:
 
 def _load_publication(path: Path, *, source_run_id: str | None) -> tuple[CheckpointRef, dict[str, Any]]:
     try:
+        sequence, next_episode = filename_boundary(path)
         digest = read_publication_digest(path)
         if _compute_sha256(path) != digest:
             raise ValueError("checkpoint digest mismatch")
@@ -1296,8 +1298,10 @@ def _load_publication(path: Path, *, source_run_id: str | None) -> tuple[Checkpo
         if source_run_id is None:
             source_run_id = check_run_id(checkpoint["run_id"])
         boundary = _validate_source(checkpoint, run_id=source_run_id)
-        if boundary.checkpoint_sequence != filename_sequence(path):
+        if boundary.checkpoint_sequence != sequence:
             raise ValueError("checkpoint filename sequence disagrees with publication boundary")
+        if boundary.next_episode != next_episode:
+            raise ValueError("checkpoint filename next episode disagrees with publication boundary")
         device = recorded_device(checkpoint)
     except (OSError, ValueError, EOFError, RuntimeError, pickle.UnpicklingError, AttributeError, ImportError, KeyError, TypeError) as error:
         raise ValueError(f"Invalid checkpoint {path}: {error}") from error
@@ -1367,8 +1371,7 @@ def authorize_checkpoint_scope(
         raise ValueError("malformed checkpoint curiosity ownership") from error
 
 
-def _latest_in_directory(folder: Path, run_id: str) -> CheckpointRef | None:
-    found = publications(folder)
+def _latest_publication(found: Mapping[int, Path], run_id: str) -> CheckpointRef | None:
     if not found:
         return None
     ref, _ = _load_publication(found[max(found)], source_run_id=run_id)
@@ -1397,20 +1400,25 @@ def _inherit_publication_access(previous: Path, staged: Path) -> None:
         os.removexattr(staged, acl)
 
 
-def plan_checkpoint_cleanup(folder: Path, *, sequence: int, rewind: bool) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
-    """Inspect publication members under the run writer lock without changing the store."""
+def _publication_members(folder: Path) -> tuple[dict[int, Path], dict[int, Path]]:
+    """Validate names and pair each sequence with at most one digest under the writer lock."""
     found = publications(folder)
     sidecars = {}
-    for sidecar in folder.glob("checkpoint_ep*.pt.sha256"):
-        number = filename_sequence(sidecar.with_suffix(""))
-        if number in sidecars:
-            raise ValueError(f"Ambiguous checkpoint digest sidecar: {sidecar}")
-        sidecars[number] = sidecar
-    for number, path in (*found.items(), *sidecars.items()):
-        if path.name not in (f"checkpoint_ep{number:05d}.pt", f"checkpoint_ep{number:05d}.pt.sha256") or not stat.S_ISREG(
-            path.lstat().st_mode
-        ):
+    for pattern in CHECKPOINT_GLOBS:
+        for sidecar in folder.glob(pattern + ".sha256"):
+            number, _ = filename_boundary(sidecar.with_suffix(""))
+            if number in sidecars or (number in found and sidecar != _digest_path(found[number])):
+                raise ValueError(f"Ambiguous checkpoint digest sidecar: {sidecar}")
+            sidecars[number] = sidecar
+    for path in (*found.values(), *sidecars.values()):
+        if not stat.S_ISREG(path.lstat().st_mode):
             raise ValueError(f"Invalid checkpoint publication member: {path}")
+    return found, sidecars
+
+
+def plan_checkpoint_cleanup(folder: Path, *, sequence: int, rewind: bool) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
+    """Inspect publication members under the run writer lock without changing the store."""
+    found, sidecars = _publication_members(folder)
     cut = []
     for number in sorted(found.keys() | sidecars.keys(), reverse=True):
         if number > sequence:
@@ -1451,12 +1459,21 @@ def publish_next_checkpoint(directory: Path, capture: dict[str, Any], *, run_id:
     folder.mkdir(parents=True, exist_ok=True)
     _fsync(directory)
     with _demo_checkpoint_lock(folder, operation=fcntl.LOCK_EX):
-        latest = _latest_in_directory(folder, run_id)
+        found, sidecars = _publication_members(folder)
+        latest = _latest_publication(found, run_id)
         sequence = 1
         if latest is not None:
             if captured.next_episode < latest.next_episode:
                 raise ValueError("checkpoint publication would regress the run boundary")
             sequence = latest.sequence + 1
+        dest = checkpoint_path(directory, run_id=run_id, sequence=sequence, next_episode=captured.next_episode)
+        # A crash between sidecar replacement and payload linking leaves this
+        # sequence free only for a retry at the same boundary.
+        if sequence in sidecars and sidecars[sequence] != _digest_path(dest):
+            raise ValueError(
+                f"Conflicting checkpoint digest {sidecars[sequence]} for save {sequence}. "
+                "Retry the same episode boundary or resume training to clean up the interrupted save."
+            )
         payload = dict(capture)
         stamp_checkpoint_boundary(
             payload,
@@ -1464,7 +1481,6 @@ def publish_next_checkpoint(directory: Path, capture: dict[str, Any], *, run_id:
             checkpoint_sequence=sequence,
             save_reason=save_reason,
         )
-        dest = checkpoint_path(directory, run_id=run_id, sequence=sequence)
         with TemporaryDirectory(dir=folder, prefix=".checkpoint-") as staging:
             staged = Path(staging) / dest.name
             torch.save(payload, staged)

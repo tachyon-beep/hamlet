@@ -51,7 +51,6 @@ def _pack(tmp_path: Path, yields: dict[str, float] = YIELDS, name: str = "pack")
                 "scope": "affordance",
                 "type": "scalar",
                 "lifetime": "episode",
-                "semantic_type": "custom",
                 "readable_by": ["engine", "agent"],
                 "writable_by": ["engine"],
                 "exposed_to": [],

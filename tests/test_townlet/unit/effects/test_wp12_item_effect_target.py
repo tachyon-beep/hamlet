@@ -42,7 +42,6 @@ def _pack(tmp_path: Path, command: dict[str, Any]) -> Path:
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],

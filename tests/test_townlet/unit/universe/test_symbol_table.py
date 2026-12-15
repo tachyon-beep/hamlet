@@ -28,7 +28,6 @@ def test_duplicate_variable_registration_raises():
         scope="agent",
         type="scalar",
         lifetime="episode",
-        semantic_type="custom",
         exposed_to=[],
         initial_value=1.0,
         bounds=(0.0, 1.0),

@@ -68,7 +68,9 @@ The cap otherwise comes from `level.episode.time_limit`.
 ## Pairing and isolation
 
 The evaluator validates the publication against its original training roster,
-then starts fresh worlds at episode sequence 1. Persistent variables start at
+then starts fresh worlds at episode sequence 1. The `next` number in a
+[checkpoint name](run.md#checkpoints-and-recordings) belongs to training.
+It never selects an evaluation episode. Persistent variables start at
 their declared initial values and carry across episodes within this invocation.
 The evaluation seed controls world draws, independently of training seed, width
 and episode history. Match world ID and episode sequence across policies with

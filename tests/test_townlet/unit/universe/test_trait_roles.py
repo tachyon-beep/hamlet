@@ -119,7 +119,6 @@ def _add_unpublished(pack: Path, *, unexposed: bool) -> None:
                 "scope": "agent",
                 "type": "scalar",
                 "lifetime": "episode",
-                "semantic_type": "custom",
                 "exposed_to": [],
                 "initial_value": 0.0,
                 "normalization": None,

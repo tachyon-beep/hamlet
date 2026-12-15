@@ -83,3 +83,61 @@ def extract_mapping(
         elif end < len(text):
             end -= fields.end_mark.column
     return text[start:end], text[:start] + text[end:]
+
+
+def remove_scalar_field(text: str, row: yaml.MappingNode, key: yaml.ScalarNode, value: yaml.ScalarNode) -> str:
+    """Remove one scalar entry from a mapping with other entries, retaining comments and list markers."""
+    mark = key_token(text, key).start_mark
+    start, end = mark.index, value.end_mark.index
+    if row.flow_style:
+        # Remove one separator, keeping intervening comments and the other fields.
+        separators = [token.start_mark.index for token in yaml.scan(text, Loader=yaml.SafeLoader) if isinstance(token, yaml.FlowEntryToken)]
+        if key is row.value[0][0]:
+            separator = next(index for index in separators if index >= end)
+            return text[:start] + text[end:separator] + text[separator + 1 :]
+        separator = max(index for index in separators if index < start)
+        return text[:separator] + text[separator + 1 : start].rstrip(" \t") + text[end:]
+
+    # A folded or literal scalar can consume the newline before the next field.
+    if value.style in ("|", ">"):
+        end = start + len(text[start:end].rstrip())
+    # Preserve the list dash if this is the first entry and any inline comment.
+    line = start - mark.column
+    newline = LINE_BREAK.search(text, end)
+    if not text[line:start].strip() and not text[end : newline.start() if newline else None].strip():
+        return text[:line] + (text[newline.end() :] if newline else "")
+    return text[:start] + text[end:]
+
+
+class _AliasLoader(yaml.SafeLoader):
+    """Keep the source extent of each alias, which composition normally discards."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.aliases: list[tuple[int, int, int, object]] = []
+
+    def compose_node(self, parent, index):
+        event = self.peek_event()
+        node = super().compose_node(parent, index)
+        if isinstance(event, yaml.AliasEvent):
+            self.aliases.append(
+                (event.start_mark.index, event.end_mark.index, node.start_mark.index, self.construct_object(node, deep=True))
+            )
+        return node
+
+
+def expand_aliases(text: str, changed: list[tuple[int, int]]) -> str:
+    """Detach aliases that refer to or occur within edited spans, leaving surrounding YAML in place."""
+    loader = _AliasLoader(text)
+    try:
+        while loader.check_data():
+            loader.get_data()
+        for start, end, anchor, value in reversed(loader.aliases):
+            if any(a <= start < b or a <= anchor < b for a, b in changed):
+                # A standalone scalar may contain bare commas or brackets. Render as
+                # a flow entry so the emitter quotes it for the enclosing mapping.
+                sequence = yaml.safe_dump([value], default_flow_style=True, sort_keys=False, width=2**31 - 1)
+                text = text[:start] + sequence.rstrip("\n")[1:-1] + text[end:]
+    finally:
+        loader.dispose()
+    return text

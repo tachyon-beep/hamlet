@@ -46,10 +46,20 @@ refer to this period. Redeclaring the same period as a numeric day length is an 
 
 ## Required variable meaning
 
-Every variable declares its `id`, `scope`, `type`, `lifetime`, `semantic_type`, `bounds` and
-`readable_by`, `writable_by` and `exposed_to`. IDs identify registry state globally. Item state additionally declares
-`profile`, identifying a name in the explicit `item_profiles` catalog. An empty catalog
-entry remains a valid schema group for item types with no state variables.
+Every variable declares its `id`, `scope`, `type`, `lifetime`, `bounds`, `readable_by`,
+`writable_by` and `exposed_to`. IDs identify registry state globally. An item variable
+also names its `item_profile`. Both the variable and its [item type](items.md#vfs-profile-mapping)
+select a name from `variables.item_profiles`. A profile can have no state variables.
+
+With `exposed_to: [agent]`, supply a `normalization` and a `semantic_type`. Use
+`temporal` for time-derived state and `custom` for other variables. The type selects
+a feature in the observation token and contributes to checkpoint identity. An
+exposed global scalar with `expression: tick`, `semantic_type: temporal` and
+`cyclical_sin_cos` normalization can supply a level's `day_length.period_of`.
+
+With `exposed_to: []`, omit `semantic_type` entirely. Even an explicit `null` is an
+error. A hidden variable can still be readable by agents, carry state between
+episodes or contribute to a reward. It has no observation token or clock period.
 
 - **Scope:** `global`, `agent`, `item` or `affordance` — four scopes. Storage scope and
   observation support are separate contracts. No scope takes an authored extent, so the
@@ -266,8 +276,8 @@ declared parameters that cannot enter a token (`[TOKEN-SPEC]`) — is a stage-7
 
 ## Item state and supported consumers
 
-Item declarations use the same model, with `scope: item`, a declared `profile`,
-`lifetime: episode`, scalar/bool/reference literal state and an explicit semantic type.
+Item declarations use `scope: item`, an `item_profile`, `lifetime: episode` and
+a scalar, boolean or reference literal. Only exposed rows declare `semantic_type`.
 The item arena stores every profile's state in one float32 tensor; a pipeline reads each
 item variable in its declared type's dtype (a `bool` as a bool, a reference as an integer
 row), so `not item.flag` and `item.owner == r` mean what the type checker proved.
@@ -542,7 +552,6 @@ the function registry (every function whose `requires` names temporal history).
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     readable_by: [engine]
     writable_by: [engine]
     exposed_to: []
@@ -616,7 +625,6 @@ variable uses each agent's stored energy.
   scope: global
   type: scalar
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine, agent]
   writable_by: [engine]
   exposed_to: []
@@ -642,10 +650,30 @@ the pack names none.
 variables:
   version: '1.0'
   traits:
-    burned_by_moving: [fuel, reserve_fuel]
-    lost_to_hazards: [hull]
+    burned_by_moving: [fuel, "cell:charge"]
   item_profiles: [cell]
-  declarations: [...]
+  declarations:
+  - id: fuel
+    scope: agent
+    type: scalar
+    lifetime: episode
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+  - id: charge
+    scope: item
+    item_profile: cell
+    type: scalar
+    lifetime: episode
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    readable_by: [engine]
+    writable_by: [engine]
+    exposed_to: []
 ```
 
 - A trait name follows the identifier grammar (`[A-Za-z_][A-Za-z0-9_]*`). Each family has its
@@ -735,9 +763,8 @@ against Python code holding internal tensors. Deliberately public outputs or rew
 can reveal hidden inputs. There is no information-theoretic noninterference claim.
 
 Registry and qualified item policies, including hidden ones, contribute to variable/VFS
-semantic identity. Permission order is irrelevant. Artifacts require the current compiled schema (`COMPILED_SCHEMA_VERSION`, 1.93 at main
-00f971ec, `src/townlet/universe/compiled.py:257`) and
-coherent declaration/profile/hash metadata. Exact checkpoint resume and serving reject
+semantic identity. Permission order is irrelevant. Artifacts require the current
+`COMPILED_SCHEMA_VERSION` and matching declarations, profiles and hashes. Exact checkpoint resume and serving reject
 a changed policy before applying weights; deliberate transfer remains separate.
 
 Compiled variable token bindings carry required typed scope. Publisher dispatch uses that

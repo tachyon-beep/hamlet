@@ -20,7 +20,7 @@ def test_item_instance_initialization():
         instance_id=42,
         position=(3, 5),  # Grid position
         vfs_index=7,  # Index into item_vfs tensor
-        vfs_profile="food_stats",
+        item_profile="food_stats",
         spawn_tick=1000,
         duration_total=200,
         duration_remaining=200,
@@ -44,7 +44,7 @@ def test_item_instance_tracks_age():
         instance_id=1,
         position=(0, 0),
         vfs_index=0,
-        vfs_profile="consumable_stats",
+        item_profile="consumable_stats",
         spawn_tick=500,
         duration_total=None,  # Permanent
         duration_remaining=None,
@@ -71,7 +71,7 @@ def items_catalog():
                 icon="🍎",
                 tags=["food"],
                 id="apple",
-                vfs_profile="food",
+                item_profile="food",
                 duration=200,
                 cooldown=50,
                 interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
@@ -82,7 +82,7 @@ def items_catalog():
                 icon="💊",
                 tags=["medical"],
                 id="medkit",
-                vfs_profile="medical",
+                item_profile="medical",
                 duration=None,  # Permanent
                 cooldown=None,
                 interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),

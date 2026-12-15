@@ -50,8 +50,10 @@ def make_run(root, *, worlds, seed, episodes, guarded=False, training_cap=None, 
         write(pack / "actions.yaml", actions)
     variables = yaml.safe_load((pack / "variables.yaml").read_text())
     declarations = variables["variables"]["declarations"]
-    carry = dict(declarations[1], id="counter", exposed_to=[], normalization=None, lifetime="persistent")
-    noise = dict(declarations[1], id="noise", exposed_to=[], normalization=None, expression="uniform(0.0, 1.0)")
+    hidden = dict(declarations[1], exposed_to=[])
+    del hidden["normalization"], hidden["semantic_type"]
+    carry = dict(hidden, id="counter", lifetime="persistent")
+    noise = dict(hidden, id="noise", expression="uniform(0.0, 1.0)")
     declarations.extend((carry, noise))
     write(pack / "variables.yaml", variables)
     rules = yaml.safe_load((level / "rules.yaml").read_text())
@@ -191,7 +193,7 @@ def test_cli_preserves_source_publications_and_rewrites_reports(tmp_path, capsys
     run = make_run(tmp_path, worlds=1, seed=42, episodes=2, checkpoint_interval=1)
     args = [item for name, value in run.items() for item in (f"--{name}", str(value))]
     folder = run["checkpoint"].parent
-    publications = sorted(folder.glob("checkpoint_ep*.pt"))
+    publications = sorted(folder.glob("checkpoint_save*.pt"))
     assert len(publications) >= 2
     members = publications + [file.with_suffix(".pt.sha256") for file in publications]
     before = {file: hashlib.sha256(file.read_bytes()).hexdigest() for file in members}

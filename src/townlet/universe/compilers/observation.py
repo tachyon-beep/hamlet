@@ -190,8 +190,8 @@ def _identity_label(identity: TokenIdentity) -> str:
     subject = identity.subject
     assert subject.name is not None
     name = subject.name
-    if subject.profile is not None:
-        name = f"{subject.profile}:{name}"
+    if subject.item_profile is not None:
+        name = f"{subject.item_profile}:{name}"
     if identity.affordance is not None:
         name = f"{name}@{identity.affordance}"
     return name
@@ -203,8 +203,8 @@ def _identity_key(identity: TokenIdentity) -> IdentityKey:
     assert subject.name is not None
     label = _identity_label(identity)
     if subject.kind == "variable":
-        if subject.profile is not None:
-            return IdentityKey("variable", subject.name, 0, "item_profile", subject.profile, label)
+        if subject.item_profile is not None:
+            return IdentityKey("variable", subject.name, 0, "item_profile", subject.item_profile, label)
         if identity.affordance is not None:
             return IdentityKey("variable", subject.name, 0, "affordance", identity.affordance, label)
         return IdentityKey("variable", subject.name, 0, "none", "", label)
@@ -906,7 +906,7 @@ def _subject_location_keys(subject: TokenSubject, *, level_name: str) -> tuple[s
     """
     if subject.kind == "variable":
         assert subject.name is not None
-        return (variable_location_key(subject.profile, subject.name), "variables")
+        return (variable_location_key(subject.item_profile, subject.name), "variables")
     if subject.kind == "affordance":
         return (
             f"levels/{level_name}/affordances:{subject.name}",

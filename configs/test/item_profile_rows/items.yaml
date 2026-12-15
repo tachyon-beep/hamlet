@@ -3,7 +3,7 @@ items:
   item_types:
   - id: battery
     exclusive: true
-    vfs_profile: cell
+    item_profile: cell
     description: Restores energy when used
     duration: null
     cooldown: null

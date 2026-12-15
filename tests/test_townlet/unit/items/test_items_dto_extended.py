@@ -33,7 +33,7 @@ class TestItemTypeConfigValidation:
             name="Apple",
             icon="🍎",
             tags=["food"],
-            vfs_profile="food",
+            item_profile="food",
             interactions=self._base_interactions(),
         )
         assert item.id == "apple"
@@ -57,7 +57,7 @@ class TestItemTypeConfigValidation:
                 name="Bad",
                 icon="❌",
                 tags=["bad"],
-                vfs_profile="food",
+                item_profile="food",
                 interactions=self._base_interactions(),
             )
 
@@ -188,7 +188,7 @@ class TestItemsCatalogConfigValidation:
             name=id_.capitalize(),
             icon="🧰",
             tags=["tag"],
-            vfs_profile="food",
+            item_profile="food",
             interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
         )
 

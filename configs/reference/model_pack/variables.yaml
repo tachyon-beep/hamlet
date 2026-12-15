@@ -46,7 +46,6 @@ variables:
     scope: global
     type: scalar
     lifetime: persistent
-    semantic_type: temporal
     exposed_to: []
     expression: "0.0"
     initial_value: 0.0
@@ -57,7 +56,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     initial_value: 0.0
     bounds: null
@@ -67,7 +65,6 @@ variables:
     scope: agent
     type: bool
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     expression: inventory_weight > 1.0
     initial_value: false
@@ -78,7 +75,6 @@ variables:
     scope: agent
     type: bool
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     initial_value: false
     bounds: null
@@ -88,9 +84,8 @@ variables:
     scope: item
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
-    profile: default_item
+    item_profile: default_item
     initial_value: 1.0
     bounds: null
   - id: calories
@@ -99,8 +94,7 @@ variables:
     scope: item
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
-    profile: default_item
+    item_profile: default_item
     initial_value: 10.0
     bounds: null

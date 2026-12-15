@@ -95,7 +95,6 @@ def test_canonical_vector_type_is_preserved_before_command_compilation(tmp_path)
                 scope="global",
                 type=var_type,
                 lifetime="episode",
-                semantic_type="custom",
                 exposed_to=[],
                 bounds=None,
                 initial_value=initial,

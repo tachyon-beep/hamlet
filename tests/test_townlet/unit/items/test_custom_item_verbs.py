@@ -67,7 +67,7 @@ def _catalog_with_custom() -> ItemsCatalogConfig:
                 name="Tool",
                 icon="🧰",
                 tags=["tool"],
-                vfs_profile="tool_vfs",
+                item_profile="tool_vfs",
                 interactions=ItemInteractionsConfig(
                     on_pickup=[],
                     on_use=[],

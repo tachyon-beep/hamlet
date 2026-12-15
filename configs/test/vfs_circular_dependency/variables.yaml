@@ -21,7 +21,6 @@ variables:
     scope: global
     type: scalar
     lifetime: persistent
-    semantic_type: custom
     exposed_to: []
     expression: b + 1
     initial_value: 0.0
@@ -32,7 +31,6 @@ variables:
     scope: global
     type: scalar
     lifetime: persistent
-    semantic_type: custom
     exposed_to: []
     expression: a + 1
     initial_value: 0.0
@@ -43,7 +41,6 @@ variables:
     scope: agent
     type: vec2f
     lifetime: tick
-    semantic_type: custom
     exposed_to: []
     initial_value: [0.0, 0.0]
     description: Normalized agent position in [0, 1]^2 range

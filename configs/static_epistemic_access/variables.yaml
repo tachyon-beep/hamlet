@@ -66,7 +66,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     readable_by: [engine]
     writable_by: [engine]
     exposed_to: []
@@ -76,7 +75,6 @@ variables:
     scope: global
     type: scalar
     lifetime: persistent
-    semantic_type: custom
     readable_by: [engine]
     writable_by: []
     exposed_to: []
@@ -86,7 +84,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     readable_by: [engine, agent]
     writable_by: []
     exposed_to: []
@@ -96,7 +93,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     readable_by: [engine, agent]
     writable_by: [engine]
     exposed_to: []

@@ -6,7 +6,7 @@ items:
     icon: P
     tags: [pebble]
     exclusive: true
-    vfs_profile: default_item
+    item_profile: default_item
     duration: null
     cooldown: null
     interactions: {on_pickup: [], on_use: [], on_drop: []}

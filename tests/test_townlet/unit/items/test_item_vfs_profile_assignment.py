@@ -23,8 +23,8 @@ def _catalog(item_types):
 
 
 def test_item_manager_assigns_vfs_profile_on_spawn():
-    """ItemManager should assign vfs_profile from item type on spawn."""
-    # Setup: Catalog with item types that have vfs_profile
+    """ItemManager should assign item_profile from item type on spawn."""
+    # Setup: Catalog with item types that have item_profile
     catalog = _catalog(
         [
             ItemTypeConfig(
@@ -33,7 +33,7 @@ def test_item_manager_assigns_vfs_profile_on_spawn():
                 name="Apple",
                 icon="🍎",
                 tags=["food"],
-                vfs_profile="food_stats",
+                item_profile="food_stats",
                 interactions=ItemInteractionsConfig(
                     on_pickup=[],
                     on_use=[],
@@ -46,7 +46,7 @@ def test_item_manager_assigns_vfs_profile_on_spawn():
                 name="Sword",
                 icon="🗡️",
                 tags=["weapon"],
-                vfs_profile="weapon_stats",
+                item_profile="weapon_stats",
                 interactions=ItemInteractionsConfig(
                     on_pickup=[],
                     on_use=[],
@@ -146,10 +146,10 @@ def test_item_manager_assigns_vfs_profile_on_spawn():
         current_tick=0,
     )
 
-    # Verify: Instance has vfs_profile assigned
+    # Verify: Instance has item_profile assigned
     assert apple_instance is not None
-    assert hasattr(apple_instance, "vfs_profile")
-    assert apple_instance.vfs_profile == "food_stats"
+    assert hasattr(apple_instance, "item_profile")
+    assert apple_instance.item_profile == "food_stats"
 
     # Exercise: Spawn a sword
     sword_instance = manager.spawn_item(
@@ -161,8 +161,8 @@ def test_item_manager_assigns_vfs_profile_on_spawn():
 
     # Verify: Different profile assigned
     assert sword_instance is not None
-    assert hasattr(sword_instance, "vfs_profile")
-    assert sword_instance.vfs_profile == "weapon_stats"
+    assert hasattr(sword_instance, "item_profile")
+    assert sword_instance.item_profile == "weapon_stats"
 
 
 def test_item_manager_preserves_vfs_profile_across_operations():
@@ -176,7 +176,7 @@ def test_item_manager_preserves_vfs_profile_across_operations():
                 name="Potion",
                 icon="🧪",
                 tags=["consumable"],
-                vfs_profile="consumable_stats",
+                item_profile="consumable_stats",
                 interactions=ItemInteractionsConfig(
                     on_pickup=[],
                     on_use=[],
@@ -246,15 +246,15 @@ def test_item_manager_preserves_vfs_profile_across_operations():
     )
 
     assert item is not None
-    original_profile = item.vfs_profile
+    original_profile = item.item_profile
     assert original_profile == "consumable_stats"
 
     # Lift item (pickup)
     lifted = manager.lift_item(item.instance_id)
     assert lifted is not None
-    assert lifted.vfs_profile == original_profile
+    assert lifted.item_profile == original_profile
 
     # Place item (drop)
     placed = manager.place_item(item.instance_id, position=(4, 5))
     assert placed is not None
-    assert placed.vfs_profile == original_profile
+    assert placed.item_profile == original_profile

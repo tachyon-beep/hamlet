@@ -83,7 +83,6 @@ variables:
     scope: agent
     type: vecNf
     lifetime: tick
-    semantic_type: custom
     exposed_to: []
     initial_value: [0.0, 0.0]
     bounds: null

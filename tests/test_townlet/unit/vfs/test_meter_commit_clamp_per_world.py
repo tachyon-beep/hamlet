@@ -90,7 +90,6 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],

@@ -353,7 +353,7 @@ def test_verify_checkpoint_digest_explicit_optional(tmp_path: Path) -> None:
 
 def test_checkpoint_digest_roundtrip(tmp_path: Path) -> None:
     """A persisted digest is accepted on default verification."""
-    checkpoint_path = tmp_path / "checkpoint_ep00010.pt"
+    checkpoint_path = tmp_path / "checkpoint_save00010_next00014.pt"
     checkpoint_path.write_bytes(b"demo-checkpoint")
 
     digest = persist_checkpoint_digest(checkpoint_path)
@@ -364,7 +364,7 @@ def test_checkpoint_digest_roundtrip(tmp_path: Path) -> None:
 def test_checkpoint_digest_detects_tampering(tmp_path: Path) -> None:
     """A digest mismatch raises whether or not the digest is 'required' (the
     digest file exists; what's wrong is its contents)."""
-    checkpoint_path = tmp_path / "checkpoint_ep00011.pt"
+    checkpoint_path = tmp_path / "checkpoint_save00011_next00014.pt"
     checkpoint_path.write_bytes(b"demo-checkpoint")
     persist_checkpoint_digest(checkpoint_path)
 

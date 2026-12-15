@@ -65,7 +65,6 @@ def _variable(variable_id: str, scope: str, initial: Any = 0.0) -> dict[str, Any
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],

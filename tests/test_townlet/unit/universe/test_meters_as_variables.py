@@ -76,6 +76,8 @@ def _edit_variable(pack: Path, var_id: str, **fields: Any) -> None:
     payload = _variables(pack)
     (declaration,) = [d for d in payload["variables"]["declarations"] if d["id"] == var_id]
     declaration.update(fields)
+    if fields.get("exposed_to") == []:
+        del declaration["semantic_type"]
     _dump(pack / "variables.yaml", payload)
 
 
@@ -92,7 +94,6 @@ def _decl(var_id: str, *, type_: str = "scalar", scope: str = "agent", bounds: A
         "scope": scope,
         "type": type_,
         "lifetime": "episode",
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -341,7 +342,7 @@ def test_a_bounded_exposed_variable_adds_one_variable_row(tmp_path: Path) -> Non
     pack = _copy(tmp_path, TIE)
     before = _compile(pack).get_level(TIE_LEVEL)
     normalization = {"kind": "minmax", "clip": True, "min": 0.0, "max": 4.0}
-    _add_variables(pack, _decl("stamina", bounds=[0.0, 4.0], exposed_to=["agent"], normalization=normalization))
+    _add_variables(pack, _decl("stamina", bounds=[0.0, 4.0], semantic_type="custom", exposed_to=["agent"], normalization=normalization))
     level = _compile(pack).get_level(TIE_LEVEL)
     refs = [b.filler_ref for b in level.token_spec.get_type("variable_element").slot_bindings]
     assert refs == [b.filler_ref for b in before.token_spec.get_type("variable_element").slot_bindings] + ["stamina"]
@@ -422,7 +423,6 @@ def test_the_runtime_definition_holds_the_declarations_bounds_contract() -> None
         "writable_by": ["engine"],
         "exposed_to": [],
         "default": 0.0,
-        "semantic_type": "custom",
     }
     for bounds, needle in (((0.0, 0.0), "ordered"), ((-3e38, 3e38), "overflows float32")):
         with pytest.raises(ValidationError, match=needle):
@@ -867,7 +867,7 @@ def _item_pack(tmp_path: Path, bounded_profiles: tuple[str, ...]) -> Path:
     pack = _copy(tmp_path, ITEMS)
     payload = _variables(pack)
     for declaration in payload["variables"]["declarations"]:
-        if declaration["id"] == "condition" and declaration["profile"] in bounded_profiles:
+        if declaration["id"] == "condition" and declaration["item_profile"] in bounded_profiles:
             declaration["bounds"] = [90.0, 110.0]
     payload["variables"]["declarations"].append(_decl("worn", initial_value=0.0))
     _dump(pack / "variables.yaml", payload)

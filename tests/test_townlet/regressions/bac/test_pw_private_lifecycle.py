@@ -68,7 +68,7 @@ def _add_marker_item(pack: Path, level: Path) -> None:
         "    icon: M\n"
         "    tags: [marker]\n"
         "    exclusive: true\n"
-        "    vfs_profile: default_item\n"
+        "    item_profile: default_item\n"
         "    duration: null\n"
         "    cooldown: null\n"
         "    interactions: {on_pickup: [], on_use: [], on_drop: []}\n"

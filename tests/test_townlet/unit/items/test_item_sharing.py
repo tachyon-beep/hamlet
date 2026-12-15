@@ -23,7 +23,7 @@ def _make_catalog(*, exclusive: bool) -> ItemsCatalogConfig:
         icon="*",
         tags=["test"],
         id="test_item",
-        vfs_profile="test_profile",
+        item_profile="test_profile",
         interactions=interactions,
         exclusive=exclusive,
     )

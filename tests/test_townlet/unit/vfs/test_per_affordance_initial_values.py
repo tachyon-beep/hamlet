@@ -42,7 +42,6 @@ def _pack(tmp_path: Path, initial: dict[str, float], *, deployed: list[str]) -> 
                 "scope": "affordance",
                 "type": "scalar",
                 "lifetime": "episode",
-                "semantic_type": "custom",
                 "readable_by": ["engine", "agent"],
                 "writable_by": ["engine"],
                 "exposed_to": [],

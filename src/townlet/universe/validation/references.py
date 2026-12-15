@@ -33,7 +33,7 @@ def build_symbol_table(raw: RawConfigsV21, source_map: SourceMap | None = None) 
         _register(table.register_affordance, affordance, f"environment:{affordance.name}")
 
     for variable in raw.variables.declarations:
-        _register(table.register_variable, variable, variable_location_key(variable.profile, variable.id))
+        _register(table.register_variable, variable, variable_location_key(variable.item_profile, variable.id))
 
     for action in raw.actions.actions.custom_actions:
         _register(table.register_action, action, f"actions:{action.name}")
@@ -110,18 +110,18 @@ def resolve_references(
 
     if raw.items is not None:
         # An item type binds one declared item profile; the binding is a reference, resolved
-        # here at the item type's `vfs_profile` line, not when stage 6 compiles the profiles.
+        # here at the item type's `item_profile` line, not when stage 6 compiles the profiles.
         item_profiles = set(raw.variables.item_profiles)
         for position, item in enumerate(raw.items.item_types):
-            if item.vfs_profile not in item_profiles:
+            if item.item_profile not in item_profiles:
                 errors.add(
                     CompilationMessage(
                         code=ErrorCode.UAC_RES_ITEM,
                         message=(
-                            f"Item type '{item.id}' binds vfs_profile '{item.vfs_profile}', which the pack's variables "
+                            f"Item type '{item.id}' binds item_profile '{item.item_profile}', which the pack's variables "
                             f"declaration does not declare (declared item profiles: {sorted(item_profiles)})."
                         ),
-                        location=locate(source_map, f"items:item_types[{position}].vfs_profile", str(experiment_dir / "items")),
+                        location=locate(source_map, f"items:item_types[{position}].item_profile", str(experiment_dir / "items")),
                     )
                 )
 

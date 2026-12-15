@@ -63,7 +63,6 @@ def _add_variable(pack: Path, expression: str, **extra: Any) -> None:
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],

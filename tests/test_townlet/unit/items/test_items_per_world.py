@@ -65,7 +65,7 @@ def _catalog(*, exclusive: bool = True, max_items_in_world: int = 3, max_items_p
                 icon="g",
                 tags=["gem"],
                 exclusive=exclusive,
-                vfs_profile="gem",
+                item_profile="gem",
                 interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
             )
         ],

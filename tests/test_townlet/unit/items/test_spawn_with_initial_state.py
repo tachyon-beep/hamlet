@@ -77,7 +77,7 @@ def test_spawn_item_with_initial_state():
                 name="Sword",
                 icon="🗡️",
                 tags=["weapon"],
-                vfs_profile="weapon",
+                item_profile="weapon",
                 duration=None,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(
@@ -109,7 +109,7 @@ def test_spawn_item_with_initial_state():
     )
 
     assert item is not None
-    assert item.vfs_profile == "weapon"  # Profile assigned from config
+    assert item.item_profile == "weapon"  # Profile assigned from config
     assert item.vfs_index == 0  # First VFS slot allocated
 
     # Verify profile mapping was created during initialization
@@ -160,7 +160,7 @@ def test_spawn_item_without_initial_state_uses_defaults():
                 name="Sword",
                 icon="🗡️",
                 tags=["weapon"],
-                vfs_profile="weapon",
+                item_profile="weapon",
                 duration=None,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(
@@ -191,7 +191,7 @@ def test_spawn_item_without_initial_state_uses_defaults():
     )
 
     assert item is not None
-    assert item.vfs_profile == "weapon"  # Profile assigned
+    assert item.item_profile == "weapon"  # Profile assigned
     assert item.vfs_index == 0  # First VFS slot
 
     # Verify profile mapping exists

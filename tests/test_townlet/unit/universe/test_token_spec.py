@@ -422,7 +422,7 @@ class TestIndistinguishability:
             var.shape,
             var.normalization,
             var.bounds,
-            profile="medical",
+            item_profile="medical",
         )
         assert qualified.subject == TokenSubject("variable", "durability", "medical")
         assert qualified.subject.display == "Item variable 'medical:durability'"
@@ -437,7 +437,7 @@ class TestIndistinguishability:
                 var.shape,
                 var.normalization,
                 var.bounds,
-                profile="medical",
+                item_profile="medical",
             )
 
 

@@ -68,7 +68,6 @@ def _declaration(variable_id: str, scope: str, **extra: Any) -> dict[str, Any]:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],

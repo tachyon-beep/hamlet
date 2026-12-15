@@ -46,7 +46,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     expression: 0.5 * fraction(money)
     initial_value: 0.0
@@ -57,7 +56,6 @@ variables:
     scope: agent
     type: bool
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     expression: energy >= 0.5
     initial_value: false
@@ -68,7 +66,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     expression: where(interacted("SLEEP"), lag(sleep_streak, 1) + 1, 0)
     initial_value: 0.0
@@ -79,7 +76,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     expression: max(lag(used_eat, 1), where(interacted("EAT"), 1.0, 0.0))
     initial_value: 0.0
@@ -90,7 +86,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     expression: max(lag(used_sleep, 1), where(interacted("SLEEP"), 1.0, 0.0))
     initial_value: 0.0
@@ -101,7 +96,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     expression: max(lag(used_work, 1), where(interacted("WORK"), 1.0, 0.0))
     initial_value: 0.0
@@ -112,7 +106,6 @@ variables:
     scope: global
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     expression: tick % 24
     initial_value: 0.0
@@ -123,7 +116,6 @@ variables:
     scope: global
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     expression: lag(hour, 1)
     initial_value: 0.0

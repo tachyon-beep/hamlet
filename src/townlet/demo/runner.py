@@ -76,10 +76,12 @@ from townlet.training.episode import (
 from townlet.training.load_modes import (
     CheckpointRef,
     SaveReason,
+    check_checkpoint_sequence,
     checkpoint_path,
     recording_root_locator,
     run_directory,
     select_latest_checkpoint,
+    select_rewind_checkpoint,
 )
 from townlet.training.native_rng import NativeRNGState
 from townlet.training.telemetry import DriveTelemetry, EpisodeScalars, EpisodeTelemetry, episode_scalars
@@ -299,8 +301,8 @@ class DemoRunner:
         self.checkpoint_dir = Path(checkpoint_dir)
         self._resume_checkpoint: CheckpointRef | None = None
         self._run_lock_held = False
-        if rewind_to_sequence is not None and (type(rewind_to_sequence) is not int or rewind_to_sequence <= 0):
-            raise ValueError("rewind_to_sequence must be a positive checkpoint sequence")
+        if rewind_to_sequence is not None:
+            check_checkpoint_sequence(rewind_to_sequence)
         self.rewind_to_sequence = rewind_to_sequence
         if max_environment_steps is not None and (
             not isinstance(max_environment_steps, int) or isinstance(max_environment_steps, bool) or max_environment_steps <= 0
@@ -375,6 +377,8 @@ class DemoRunner:
         root = output.resolve()
         if not root.is_relative_to(owner):
             raise ValueError(f"Recording output_dir escapes the run checkpoint namespace: {output}")
+        # A plain alias can resolve into checkpoint staging or a reserved publication name.
+        RecordingConfig.validate_output_dir(root.relative_to(owner).as_posix())
         scoped = run_directory(root, self.training_run.run_id)
         # Resolve the authored output alias, but keep the run and lane names
         # physical so the writer, replay index and recovery all use one path.
@@ -413,22 +417,11 @@ class DemoRunner:
         """Read the frontier and select the checkpoint under both writer locks."""
         self._metrics_identity = read_metrics_identity(self.db_path)
         self._frontier: CheckpointFrontier = read_checkpoint_frontier(self.db_path)
-        folder = self._checkpoint_namespace
-        if not folder.is_dir():
-            if self._frontier.sequence:
-                self._refuse_missing_publication()
-            if self.rewind_to_sequence is not None:
-                expected = checkpoint_path(
-                    self.checkpoint_dir.absolute(), run_id=self.training_run.run_id, sequence=self.rewind_to_sequence
-                )
-                raise ValueError(f"Missing checkpoint for rewind: {expected}")
-            if next(self.checkpoint_dir.glob("checkpoint_ep*.pt"), None) is not None:
-                raise ValueError("unscoped checkpoint files require offline inspection")
+        if not self._checkpoint_namespace.is_dir() and self._frontier.sequence:
+            self._refuse_missing_publication()
         run_id = self.training_run.run_id
         if self.rewind_to_sequence is not None:
-            # The target, not the tail being explicitly discarded, must be loadable.
-            target = checkpoint_path(self.checkpoint_dir.absolute(), run_id=run_id, sequence=self.rewind_to_sequence)
-            verified, _ = load_checkpoint_publication(target, source_run_id=run_id, requested_mode="learned_fresh_episode")
+            verified = select_rewind_checkpoint(self.checkpoint_dir.absolute(), run_id=run_id, sequence=self.rewind_to_sequence)
             require_device_profile(verified.device, process_device())
             return verified
         latest = select_latest_checkpoint(self.checkpoint_dir.absolute(), run_id=run_id)
@@ -464,7 +457,9 @@ class DemoRunner:
 
     def _refuse_missing_publication(self) -> NoReturn:
         fact = self._frontier
-        expected = checkpoint_path(self.checkpoint_dir.absolute(), run_id=self.training_run.run_id, sequence=fact.sequence)
+        expected = checkpoint_path(
+            self.checkpoint_dir.absolute(), run_id=self.training_run.run_id, sequence=fact.sequence, next_episode=fact.next_episode
+        )
         raise ValueError(
             f"Missing expected checkpoint {expected} for episode {fact.next_episode}. Restore that file and its digest; "
             "use rewind_to_sequence (or --rewind-to-sequence) to rewind a complete store. To start over, use a new output directory."
@@ -1638,7 +1633,7 @@ class DemoRunner:
             self._last_owned_batch_episode = max(0, self.current_episode - 1)
             return
         recording_cfg = run.envelope.recording
-        if recording_cfg is not None and recording_cfg.enabled:
+        if recording_cfg is not None:
             self._prepare_recording_binding(recording_cfg)
         if loaded_episode is None:
             # Receiving checkpoint controllers must remain fresh-bound during

@@ -46,7 +46,7 @@ def _manager() -> ItemManager:
                 name="Object",
                 icon="o",
                 tags=["object"],
-                vfs_profile="object",
+                item_profile="object",
                 duration=None,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),

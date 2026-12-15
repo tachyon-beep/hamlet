@@ -23,21 +23,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from townlet.demo.policy_evaluation import evaluate_policy  # noqa: E402
+from townlet.training.load_modes import is_checkpoint_member  # noqa: E402
 from townlet.universe.errors import CompilationError  # noqa: E402
 
 OVERRIDES = ("episode_cap", "seed", "epsilon", "policy_mode", "reward_metric", "curiosity_source_world_ids")
-
-
-def _publication_member(path: Path) -> bool:
-    return path.match("checkpoint_ep*.pt") or path.match("checkpoint_ep*.pt.sha256")
 
 
 def _write_report(output: Path, checkpoint: Path, text: str) -> None:
     """Keep checkpoint publications intact, including aliases of other generations."""
     target = output.resolve()
     source_dir = checkpoint.resolve().parent
-    if _publication_member(target) or (
-        target.exists() and any(target.samefile(member) for member in source_dir.iterdir() if _publication_member(member))
+    if is_checkpoint_member(target.name) or (
+        target.exists() and any(target.samefile(member) for member in source_dir.iterdir() if is_checkpoint_member(member.name))
     ):
         raise ValueError(f"--output {output} would overwrite a checkpoint or its digest. Choose a separate report path.")
     if target.exists() and not target.is_file():

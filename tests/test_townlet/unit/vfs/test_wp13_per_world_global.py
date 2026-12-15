@@ -43,7 +43,6 @@ def _declaration(var_id: str, *, scope: str = "global", exposed: bool = False, *
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": ["agent"] if exposed else [],
@@ -51,6 +50,7 @@ def _declaration(var_id: str, *, scope: str = "global", exposed: bool = False, *
         "initial_value": 0.0,
     }
     if exposed:
+        declaration["semantic_type"] = "custom"
         declaration["normalization"] = MINMAX
     declaration.update(extra)
     return declaration

@@ -240,7 +240,7 @@ def test_green_call_custom_action_type_comes_from_its_declaration_not_its_name(t
 def test_n6_unreferenceable_variable_ids_refuse_at_the_declaration_line(tmp_path: Path, identifier: str) -> None:
     pack = _pack(tmp_path, SEA[0])
     declaration = (
-        f"  - id: '{identifier}'\n    scope: agent\n    type: scalar\n    lifetime: episode\n    semantic_type: custom\n"
+        f"  - id: '{identifier}'\n    scope: agent\n    type: scalar\n    lifetime: episode\n"
         "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: 0.0\n    bounds: null\n"
         "  - id: hidden_score"
     )

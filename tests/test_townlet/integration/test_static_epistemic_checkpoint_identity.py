@@ -30,11 +30,10 @@ def _policy_pack(tmp_path: Path, name: str, architecture: str) -> Path:
     variables["variables"]["declarations"].append(
         {
             "id": "policy_charge",
-            "profile": "policy_item",
+            "item_profile": "policy_item",
             "scope": "item",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "bounds": None,
             "initial_value": 2.0,
             "exposed_to": [],
@@ -45,7 +44,7 @@ def _policy_pack(tmp_path: Path, name: str, architecture: str) -> Path:
     variables["variables"]["declarations"].append(
         {
             "id": "public_charge",
-            "profile": "policy_item",
+            "item_profile": "policy_item",
             "scope": "item",
             "type": "scalar",
             "lifetime": "episode",
@@ -69,7 +68,7 @@ def _policy_pack(tmp_path: Path, name: str, architecture: str) -> Path:
             "icon": "P",
             "tags": ["policy"],
             "exclusive": True,
-            "vfs_profile": "policy_item",
+            "item_profile": "policy_item",
             "description": "Permission identity fixture",
             "duration": None,
             "cooldown": None,

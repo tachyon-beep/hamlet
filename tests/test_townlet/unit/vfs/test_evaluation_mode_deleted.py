@@ -50,7 +50,6 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None) 
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
