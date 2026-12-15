@@ -36,7 +36,7 @@ def _record(recorder, **frame):
     """Capture one frame of the bound episode; unspecified optional telemetry is absent."""
     for name in ("q_values", "epsilon", "action_masks", "time_of_day", "interaction_progress"):
         frame.setdefault(name, None)
-    return recorder.record_bound_step(**frame)
+    return recorder.record_bound_step(position_dtype=torch.long, **frame)
 
 
 def _take_queue_item(recorder):

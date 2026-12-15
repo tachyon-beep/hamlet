@@ -38,6 +38,7 @@ def test_continuous_recording_round_trips_float32_coordinates(tmp_path, with_aff
                 recorder.record_bound_step(
                     **{key: value for key, value in row.items() if key not in {"position", "state"}},
                     positions=positions,
+                    position_dtype=substrate.position_dtype,
                     state=torch.tensor(row["state"]),
                 )
             recorder.finish_episode(metadata)

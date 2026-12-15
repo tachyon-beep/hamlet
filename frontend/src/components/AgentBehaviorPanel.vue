@@ -52,11 +52,11 @@
       </div>
     </section>
 
-    <!-- SECTION 3: TRAINING (Learning Progress) -->
-    <section class="section learning-section">
+    <!-- Keep the live checkpoint bar and the recording's frame count distinct. -->
+    <section :key="progress.kind" class="section learning-section">
       <h4 class="section-header">
-        <span class="section-icon">📈</span>
-        TRAINING
+        <span class="section-icon">{{ progress.kind === 'replay' ? '▶' : '📈' }}</span>
+        {{ progress.kind === 'replay' ? 'REPLAY' : 'TRAINING' }}
       </h4>
       <div class="context-info">
         <div class="progress-display">
@@ -67,7 +67,10 @@
               </div>
             </div>
           </div>
-          <div class="progress-labels">
+          <div v-if="progress.kind === 'replay'" class="progress-labels">
+            <span>Frame {{ progress.current ?? '…' }} of {{ progress.total ?? '…' }}</span>
+          </div>
+          <div v-else class="progress-labels">
             <span class="label-start">Early Training</span>
             <span class="label-mid">Learning</span>
             <span class="label-end">Converged</span>
@@ -168,14 +171,9 @@ const props = defineProps({
     default: 1.0
   },
 
-  // Training progress
-  checkpointEpisode: {
-    type: Number,
-    default: 0
-  },
-  totalEpisodes: {
-    type: Number,
-    default: 0
+  progress: {
+    type: Object,
+    required: true
   },
 
   // Q-values and affordance stats (from backend)
@@ -279,12 +277,10 @@ const formattedEpsilon = computed(() => {
 // Bar shows exploitation progress (1 - ε): starts at 0 when ε=1, trends to 100 when ε→0
 const epsilonPercent = computed(() => (1 - props.epsilon) * 100)
 
-// Training progress
 const progressPercent = computed(() => {
-  if (props.totalEpisodes === 0) return 0
-  // Prevent showing progress > 100% if checkpoint > total (data error)
-  if (props.checkpointEpisode > props.totalEpisodes) return 100
-  return Math.min((props.checkpointEpisode / props.totalEpisodes) * 100, 100)
+  const { current, total } = props.progress
+  if (current == null || !total) return 0
+  return Math.min((current / total) * 100, 100)
 })
 
 const progressGradient = computed(() => {
