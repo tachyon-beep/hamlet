@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from townlet.config.measures_config import FinalVariable, TerminalRate
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationErrorCollector, CompilationMessage
 from townlet.universe.raw_configs_v21 import RawConfigsV21
@@ -45,6 +46,41 @@ def build_symbol_table(raw: RawConfigsV21, source_map: SourceMap | None = None) 
     return table
 
 
+def validate_measure_sources(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """Check each effective declaration against the terminals and per-world values it will actually read."""
+    scalars = {
+        variable.id for variable in raw.variables.declarations if variable.scope in ("agent", "global") and variable.type == "scalar"
+    }
+    for level in raw.levels.values():
+        if level.measures is None:
+            continue
+        terminals = {}
+        if level.terminals is not None:
+            terminals = {condition.id: condition.outcome for condition in level.terminals.terminals.conditions}
+        for name, measure in level.measures.measures.items():
+            source = measure.source
+            if isinstance(source, FinalVariable):
+                if source.variable in scalars:
+                    continue
+                field = "variable"
+                problem = f"'{source.variable}' must name a declared global or agent scalar"
+            elif isinstance(source, TerminalRate):
+                if source.terminal in terminals:
+                    continue
+                field = "terminal"
+                problem = f"unknown terminal '{source.terminal}' (declared: {sorted(terminals)})"
+            else:
+                if source.outcome in terminals.values():
+                    continue
+                field = "outcome"
+                problem = f"no terminal declares outcome '{source.outcome}'"
+            errors.add(
+                f"Level '{level.name}', measure '{name}': {problem}.",
+                code=ErrorCode.UAC_RES_MEASURE,
+                location=locate(source_map, f"levels/{level.name}/measures:{name}.source.{field}"),
+            )
+
+
 def resolve_references(
     raw: RawConfigsV21,
     symbol_table: UniverseSymbolTable,
@@ -54,6 +90,7 @@ def resolve_references(
     """Resolve and validate symbolic references between loaded config DTOs."""
     errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
 
+    validate_measure_sources(raw, source_map, errors)
     item_ids = set(symbol_table.items.keys())
 
     if raw.items is not None:

@@ -253,7 +253,7 @@ holder's inventory slot (q53a, [VFS §9.2](VFS.md)).
 **Target, not built.** Several agents per world; several brains with scoping and pairings;
 named groups for cross-agent reductions (q27); held-out evaluation world sets (q56; evaluation
 today takes the checkpoint's training roster, `demo/policy_evaluation.py:109-114`, 00f971ec);
-declared measures and experiment comparison; settings tiers and starters; templates; CAC; the
+experiment comparison on [declared measures](../config-schemas/measures.md); settings tiers and starters; templates; CAC; the
 brain's filter pipeline (perceive, remember, evaluate, filter, act); model export; evolutionary primitives (an evolution set after per-brain learners, q21; outside
 CAC, q50).
 

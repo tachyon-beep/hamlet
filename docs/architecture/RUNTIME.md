@@ -346,9 +346,9 @@ plots it (`training/tensorboard_logger.py:327-330`), but no learning schedule re
 > renamed `live_transitions` everywhere it is stored.
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q19):** The completion clock and curiosity annealing read a declared measure, not survival time.
-> *Not built yet: at 00f971ec there is no measures family, the clock still counts
+> In 0.2.1 [episode measures](../config-schemas/measures.md) are recorded, but the clock still counts
 > `survival_time / planned_horizon` (`curriculum/completion.py:177`) and `adaptive_rnd` still
-> anneals on survival (`exploration/adaptive_intrinsic.py:211-225`).*
+> anneals on survival (`exploration/adaptive_intrinsic.py:211-225`).
 
 **The learning check.** *Landed since (#125, 00f971ec):* `scripts/learning_check/` trains each
 of three levels on CPU (three seeds, 500,000 world steps per run) and evaluates the policy

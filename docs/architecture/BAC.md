@@ -264,8 +264,9 @@ than the author's declared outcomes, which `docs/vision.md` names as a gap.
   `source_snapshot`, and a curiosity update policy). `scripts/evaluate_policy.py` loads a
   checkpoint in `inference` mode (`demo/policy_evaluation.py:107`), runs the declared protocol
   and writes a JSON report with per-term reward breakdown. `evaluation_hash` is stamped on
-  reports and does not gate resume. In 0.2.1, `policy-evaluation-v8`
-  names the winning terminal and outcome for each world. Capped episodes count as zero
+  reports and does not gate resume. In 0.2.1, `policy-evaluation-v9`
+  names the winning terminal and outcome for each world, with optional
+  [declared measures](../config-schemas/measures.md) per world and batch episode. Capped episodes count as zero
   on the success curve ([episode results](../config-schemas/evaluation.md#episode-results)).
 - **Not held out yet.** Evaluation runs on the checkpoint's own training roster.
   Ruling q56 calls for each experiment to declare a held-out world set disjoint from training.

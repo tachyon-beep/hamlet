@@ -31,22 +31,24 @@ from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.determinism import seed_all
 from townlet.environment.reward_ledger import accumulate, derive_composition
+from townlet.measures import EpisodeMeasures, WorldEnding, measure_episode
 from townlet.training.checkpoint_utils import load_checkpoint_publication
 from townlet.training.episode import completion_success
 from townlet.universe.dto.token_spec import degraded_lines
 
-# v8 records the first terminal per world and includes capped samples in the outcome rates.
-EVALUATION_SCHEMA = "policy-evaluation-v8"
+# v9 records declared measures for each world and each completed batch episode.
+EVALUATION_SCHEMA = "policy-evaluation-v9"
 QUALIFICATION = "measurement of one checkpoint under one declared view; not a learning-quality claim"
 
 
-def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
+def _run_episode(server: LiveInferenceServer) -> tuple[list[dict[str, Any]], EpisodeMeasures | None]:
     """One evaluation episode; one record per world."""
     start = server._begin_served_episode()
     env = server.env
     assert env is not None and server.compiled_universe is not None
     # The reward program the server is serving: its terms name the per-step term rows.
-    program = server.compiled_universe.get_level(server.level_name).reward_program
+    level = server.compiled_universe.get_level(server.level_name)
+    program = level.reward_program
     worlds = env.num_agents
     alive = torch.ones(worlds, dtype=torch.bool)
     survival = torch.zeros(worlds, dtype=torch.long)
@@ -77,13 +79,17 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
             for lane in (alive & done).nonzero().flatten().tolist():
                 terminals[lane] = env.terminal_for_lane(lane)
             alive &= ~done
+        endings = tuple(
+            WorldEnding(world_id, "cap" if alive[index] else "authored_terminal", *terminals[index])
+            for index, world_id in enumerate(env.world_ids)
+        )
+        measurements = measure_episode(level, env, endings)
     finally:
         server._abandon_served_episode()
     metric = server.evaluation_view.reward_metric
     records = []
-    for index, world_id in enumerate(env.world_ids):
-        terminal_id, outcome = terminals[index]
-        success = completion_success("cap" if alive[index] else "authored_terminal", terminal_id, outcome)
+    for index, ending in enumerate(endings):
+        success = completion_success(ending.reason, ending.terminal_id, ending.terminal_outcome)
         total = accumulate(reward_rows[index])
         components = {name: accumulate(values) for name, values in component_rows[index].items()}
         components["composition"] = derive_composition(total, components["extrinsic"], components["intrinsic"], components["shaping"])
@@ -94,12 +100,12 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
         records.append(
             {
                 "episode": start["episode"],
-                "world_id": world_id,
+                "world_id": ending.world_id,
                 "world_episode_seq": start["world_episode_seqs"][index],
                 "survival_steps": int(survival[index]),
-                "end_reason": "max_steps" if alive[index] else "done",
-                "terminal_id": terminal_id,
-                "terminal_outcome": outcome,
+                "end_reason": "max_steps" if ending.reason == "cap" else "done",
+                "terminal_id": ending.terminal_id,
+                "terminal_outcome": ending.terminal_outcome,
                 "success": success,
                 "total_reward": total,
                 "reward_components": components,
@@ -108,7 +114,9 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
                 "curriculum_stage": start["telemetry"]["agents"][index]["curriculum_stage"],
             }
         )
-    return records
+    if measurements is not None:
+        measurements.attach_worlds(records)
+    return records, measurements
 
 
 def evaluate_policy(*, config: Path, level: str, checkpoint: Path, episodes: int, overrides: Mapping[str, object]) -> dict[str, Any]:
@@ -134,11 +142,17 @@ def evaluate_policy(*, config: Path, level: str, checkpoint: Path, episodes: int
         # Viewer world resets draw from this process's RNG; the declared seed owns it from here.
         seed_all(view.seed)
         server._install_checkpoint(ref, checkpoint=payload)
-        results = [record for _ in range(episodes) for record in _run_episode(server)]
+        results = []
+        episode_measures = []
+        for _ in range(episodes):
+            worlds, measurements = _run_episode(server)
+            results.extend(worlds)
+            if measurements is not None:
+                episode_measures.append({"episode": worlds[0]["episode"], "measures": measurements.aggregates()})
     finally:
         asyncio.run(server.shutdown())
     survival = [record["survival_steps"] for record in results]
-    return {
+    report: dict[str, Any] = {
         "schema": EVALUATION_SCHEMA,
         "qualification": QUALIFICATION,
         "evaluation_hash": view.evaluation_hash,
@@ -182,3 +196,7 @@ def evaluate_policy(*, config: Path, level: str, checkpoint: Path, episodes: int
             "mean_total_reward": accumulate(record["total_reward"] for record in results) / len(results),
         },
     }
+    if measurements is not None:
+        report.update(measurements.metadata())
+        report["episode_measures"] = episode_measures
+    return report

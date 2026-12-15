@@ -356,8 +356,9 @@ Do not count hash fields in a document; they are generated. The sources are:
   `vfs_hash`; `token_type_schema_hash` (the transfer contract) and `layout_hash` (the flat-network
   contract) (`compiler.py:530-574`).
 - **Which gate resume:** `checkpoint_fields` and `resume_gate_hash` project the registry's roles
-  onto checkpoint stamps (`families.py:607-627`). `experiment` and `evaluation` are recorded, not
-  gates; `presentation` and `action_labels` have no identity. Checkpoint admission itself is
+  onto checkpoint stamps (`families.py:607-627`). `experiment`, `evaluation` and
+  `measures` have recorded identities independent of resume. Measurement declarations
+  are stamped in episode results. `presentation` and `action_labels` have no identity. Checkpoint admission itself is
   `HLD.md`'s and `RUNTIME.md`'s subject.
 
 `config_hash` is a cache fingerprint, not an identity: two packs with identical semantics in

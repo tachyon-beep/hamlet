@@ -24,6 +24,7 @@ from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import AuthoredLevelConfig, LevelConfig
+from townlet.config.measures_config import MeasuresConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
@@ -420,6 +421,7 @@ class CompiledUniverse:
         learner = RequiredConfig("learner", LearnerConfig)
         run = RequiredConfig("run", RunConfig)
         evaluation = RequiredConfig("evaluation", EvaluationConfig)
+        measures = OptionalConfig("measures", MeasuresConfig)
         items_appearance = OptionalConfig("items_appearance", ItemsAppearanceConfig)
 
         @property
@@ -446,6 +448,7 @@ class CompiledUniverse:
         learner_hash = FamilyHash("learner_hash")
         run_hash = FamilyHash("run_hash")
         evaluation_hash = FamilyHash("evaluation_hash")
+        measures_hash = FamilyHash("measures_hash")
         items_appearance_hash = FamilyHash("items_appearance_hash")
         brain_hash = FamilyHash("brain_hash")
         token_advisories: tuple[str, ...]

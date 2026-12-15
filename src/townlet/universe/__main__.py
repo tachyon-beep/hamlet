@@ -414,6 +414,11 @@ def _cmd_check(args: argparse.Namespace) -> int:
         print(f"Never legal: {name} (not observed {sample})")
     for name in findings.never_fired:
         print(f"Terminal never fired: {name} (not observed {sample})")
+    for name, value in findings.last_measures:
+        if value is None:
+            print(f"Measure {name} validated (no complete episode {sample})")
+        else:
+            print(f"Measure {name}={value} (last complete episode {sample})")
     for warning in findings.terminal_rounding:
         print(
             f"Float32 rounding may shift terminal '{warning.terminal_id}' by a tick. "

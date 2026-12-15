@@ -16,9 +16,9 @@ John's words, Hamlet is "a system that lets you build any DRL experiment you can
 primitives and compare it against another one of a similar design", and on a 0-D stratum with one
 meter called `zyjkl` an experiment is just "what are you measuring and what are you calling done".
 
-The reference experiments found that the three gaps touching every experiment are all in this
-layer, not in world physics: no declared measure, no way to compare two experiments, and no
-starter tier for the training setup (REFERENCE_EXPERIMENTS.md, "What the three say about the
+The reference experiments identified three gaps in the experiment layer. In 0.2.1
+authors can declare episode measures. Comparing experiments and a starter tier for
+training settings remain open (REFERENCE_EXPERIMENTS.md, "What the three say about the
 gaps").
 
 ---
@@ -35,7 +35,7 @@ gaps").
 | Learning check (#8): trained policy against random and wait-only | Built (#125) | 00f971ec: `scripts/learning_check/`, README.md:43-56; scored on the training roster and extrinsic return, so not held out (q56) and not a declared measure (q19) |
 | Evaluation reports which terminal fired | Built in 0.2.1, including the declared outcome and success rate | [Episode results](../config-schemas/evaluation.md#episode-results) |
 | Curriculum clock and curiosity annealing read a declared measure (q19) | Ruled, not built: they read survival time | `curriculum/completion.py:172-177`; `curriculum/static.py:20`; `exploration/adaptive_intrinsic.py:211-244` |
-| Declared measures (read outside the simulation; user tier, q16) | Target, not built | none in `src/` |
+| Declared episode measures (user tier, q16) | Built for training, evaluation and `check` | [Measure declarations](../config-schemas/measures.md) |
 | Comparing two experiments of similar design | Target, not built | `policy_evaluation.py` "makes no learning-quality claim; that needs a declared cohort" (`:15-16`) |
 | Settings tiers (define / operator config / user settings) | Target, not built: every setting is a pack declaration | COMPILER.md §11.2 |
 | Starter tier for brain, learner, evaluation and run | Target, not built | REFERENCE_EXPERIMENTS.md §1 ("The honest count") |
@@ -108,11 +108,11 @@ terminal or a cut.
 
 > **John's ruling (12 Dec 2026, CHANGES.md q7):** What happens to an agent instance that finishes mid-episode is a required setting per agent group, with no default. The first option built is "leaves": presence goes false until the episode ends, and capacity stays fixed. Staying brainless and waiting stay on the list as later options.
 
-## 3. Measures (target, not built)
+## 3. Measures
 
-A **measure** is a declared quantity read **outside** the simulation: by evaluation, comparison,
-selection and curriculum. It is not visible to agents and never enters a reward unless the pack
-writes it into the drive itself.
+A **measure** records what the experimenter wants to assess. The simulation does not
+read the score, so measurement never changes an observation or the agent's reward.
+Only the drive defines rewards. The learner's progress clock still tracks survival time.
 
 VFS.md §10.1 draws the line this rests on:
 
@@ -123,49 +123,48 @@ VFS.md §10.1 draws the line this rests on:
 | Lives in | VFS expressions (`mean_over(...)`, VFS.md §10.2; q27) | this document |
 | May cross worlds | never (S1 isolation holds) | yes, by design |
 
-John's example, "average health of every living agent in the box", is both: inside one world it
-is an in-world reduction (`mean_over(villager, health, where: alive, empty: 0.0)`); across the
-batch it is a measure. Under S1 each box holds one agent, so the in-world form is just that
-agent's health and the batch-wide mean is a measure.
+Consider the average health of the living agents in a world. Under S1 each box holds
+one agent. A global expression variable can hold a per-world result, including an
+explicit value for the case where that agent is absent from the selection (§10 of
+[VFS](VFS.md)). A measure can then average the final value of that variable across
+completed worlds. The two empty cases are different. A world whose filter selects
+no agent still contributes its chosen value. A batch containing only external cuts
+has no eligible world and uses the measure's own `empty`.
 
-*Not built yet: q27 rules general filtered `*_over` reductions (`where:`, `empty:`) first. Main
-00f971ec instead has `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and
-`all_agents` (landed 13 Dec against q27; `world/expression/functions.py:1602-1638, 2092-2151`),
-admitted only in global expressions and global- or affordance-target rules, with no `where:` or
-`empty:`. They are to be replaced by the filtered `*_over` reductions. Under S1 each equals its
-argument.*
+### Declaring an episode measure
 
-> **Proposal (not decided):** a `measures:` declaration, each entry with
->
-> - a **source**: a terminal outcome (which fired, success rate), an episode statistic of a
->   variable or expression (final value, mean over ticks, ticks to a terminal), a drive term's
->   episode sum, or an in-world reduction;
-> - an **aggregation** across worlds and episodes (mean, median, IQM, rate) with an explicit
->   window;
-> - an explicit **empty value** where the aggregation over nothing is undefined (no hidden
->   default);
-> - a **direction** (higher or lower is better) when the measure is used to rank.
->
-> Measures are computed at each batch commit from lane outcomes and final world state (RUNTIME.md
-> §13.3), published beside the per-world outcomes, written to the metrics database, and stamped
-> into evaluation reports. They are hashed as user settings (§5): changing a measure changes what
-> you look at, not the world.
+An author can name a winning terminal, a terminal outcome, or the final value of
+a global or agent scalar. Each [measure](../config-schemas/measures.md) declares its
+source, aggregation over worlds, empty value and direction. For example, the
+[terminal goal pack](../../configs/test/terminal_goal) can use this declaration.
 
-```text
+```yaml
 measures:
-  money_rate:       {source: {terminal: rich, stat: rate}, aggregate: {over: last_100_episodes, by: mean}, better: higher}
-  ticks_to_rich:    {source: {terminal: rich, stat: ticks}, aggregate: {over: last_100_episodes, by: median}, empty: null, better: lower}
-  group_health:     {source: {expression: "mean_over(villager, health, where: alive, empty: 0.0)", stat: final}, aggregate: {by: mean}, better: higher}
+  goal_rate:
+    source: {terminal: goal, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    empty: null
+    better: higher
 ```
+
+Training takes one reading per world at batch completion. A world that ended
+early retains its last live values. An authored terminal or a cap contributes a
+sample. A budget, checkpoint or shutdown cut contributes none. Training publishes
+the readings, aggregate and sample count with the committed episode, alongside
+the exact declarations and their hash. Evaluation applies the same rules.
+`check` validates the declaration and samples one seeded trajectory.
+
+Rolling windows over episodes, time to terminal, medians and comparisons across
+runs are possible extensions. None are part of this declaration.
 
 > **Open question for John:** are measures part of the experiment (user settings) or of the
 > world (define)? COMPILER.md §11.2 asks the same of `terminals` and `drive`.
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q16):** Drive and terminals are define tier; measures are user settings. With q15 and q55, the drive's term list is define and its weights are user-tier fields that a CAC step may drift.
 
-The rulings on q16, q19, q20 and q55 all read declared measures, so a measures declaration is
-decided in principle; the shape sketched above (source, aggregation, empty value, direction) is
-not itself ruled. *(target, not built: no measures family at 00f971ec)*
+In 0.2.1 the declaration is an optional user setting with its own recorded identity.
+A level can replace the pack mapping, including with `measures: {}`. An edit does
+not gate checkpoint resume. Compare hashes before combining measurements.
 
 ## 4. Comparing experiments (target, not built)
 
@@ -217,7 +216,7 @@ can see and name.
 
 ### 5.2 Where it stands
 
-There is no tier mechanism in code. Every setting is a pack declaration, layered only as pack
+Measures use a recorded family with no effect on resume (§3). The broader settings tier mechanism is pending. Every setting is a pack declaration, layered only as pack
 default versus level replacement. Enforcement is partial (COMPILER.md §11.1): unknown keys are
 refused, required fields have no default, and a source lint counts defaults across the whole
 package (`.defaults-ratchet`, 353 at 07b865072; 324 at 00f971ec). The lint cannot see annotated
