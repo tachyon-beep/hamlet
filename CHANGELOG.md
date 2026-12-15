@@ -149,6 +149,18 @@ Validate each converted pack, recompile it and start a new training run.
   before combining results. [The protocol](scripts/learning_check/PROTOCOL.md)
   explains the training budgets, paired decision rules and recovery checks.
 
+#### Transfer, checking and observations
+
+- [Transfer a published policy](README.md#transfer-a-policy) into a new training run.
+  The command checks the source checkpoint, action meanings and transfer policies
+  before opening the receiver's training outputs. Keep the `.transfer.json` report
+  alongside the receiving metrics database.
+- `check` explores alternatives from a snapshot and checks its chosen steps against
+  independent replay. Observation publishers reuse visibility masks for each entity
+  and its state within one publication.
+- Remove the unused checkpoint ending. Recovery validates each committed world's
+  recorded ending and can still discard an incomplete suffix.
+
 ### 0.2.0 pre-release
 
 - Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.
