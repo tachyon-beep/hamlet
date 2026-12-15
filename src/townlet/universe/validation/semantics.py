@@ -146,7 +146,7 @@ def _fixed_position_error(arena: GridArena | ContinuousArena, placement: FixedPl
     return None
 
 
-def _grid_zone_error(arena: GridArena, box: GridBox) -> str | None:
+def grid_zone_error(arena: GridArena, box: GridBox) -> str | None:
     low, high = box
     sizes = arena.sizes
     if len(low) != len(sizes) or len(high) != len(sizes):
@@ -231,7 +231,7 @@ def validate_arena_placement(level: RawLevel, location: str, errors: Compilation
             grid_valid = False
         for zone, declaration in arena.zones.items():
             if isinstance(declaration, BoxZone):
-                if message := _grid_zone_error(arena, declaration.box):
+                if message := grid_zone_error(arena, declaration.box):
                     errors.add(f"Grid zone {zone} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
                     grid_valid = False
             else:
@@ -425,6 +425,8 @@ def validate_level_actions(
     # Random items can use any free cell; grid items can only use their spacing lattice.
     pocket = free_set - reachable
     for rule in rules:
+        if rule.spawn_count == 0:
+            continue
         placement = rule.placement
         if placement.mode == "random":
             eligible = pocket

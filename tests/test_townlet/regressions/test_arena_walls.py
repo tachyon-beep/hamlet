@@ -434,7 +434,8 @@ def test_an_unused_pocket_is_allowed_without_scattered_items(effects):
     _compile(pack)
 
 
-def test_an_enclosed_pocket_refuses_when_random_items_may_land_there(tmp_path):
+@pytest.mark.parametrize("placement", [{"mode": "random"}, {"mode": "grid", "grid_spacing": 2}], ids=["random", "grid"])
+def test_an_enclosed_pocket_only_refuses_when_scattered_items_can_spawn(tmp_path, placement):
     from tests.test_townlet.regressions.test_arena_placement import _walled_items_pack
 
     pack, level = _walled_items_pack(tmp_path)
@@ -442,6 +443,13 @@ def test_an_enclosed_pocket_refuses_when_random_items_may_land_there(tmp_path):
     with edit(arena) as doc:
         doc["arena"]["blocked"] = [cell for cell in doc["arena"]["blocked"] if cell != [4, 4]]
         doc["arena"]["spawn"] = {"type": "fixed", "at": [0, 0]}
+    items = next(level.glob("items*.yaml"))
+    with edit(items) as doc:
+        for rule in doc["items_appearance"]["items"]:
+            rule.update(placement=placement, spawn_count=0)
+    CompiledUniverse.from_dict(_compile(pack).to_dict())
+    with edit(items) as doc:
+        doc["items_appearance"]["items"][-1]["spawn_count"] = 1
     _refuses_at(pack, "L0_smoke", arena, "Free cell [4, 4] is unreachable from spawn cell", ErrorCode.ARENA_INVALID)
 
 

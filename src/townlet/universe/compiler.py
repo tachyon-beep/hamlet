@@ -10,7 +10,7 @@ from pathlib import Path
 
 import torch
 
-from townlet.config.arena_config import ArenaConfig, GridArena
+from townlet.config.arena_config import ArenaConfig, BoxZone, GridArena
 from townlet.config.rules_config import effective_rule_sources
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.schema import CommandNode
@@ -26,8 +26,10 @@ from townlet.universe.families import (
     FamilyHashes,
     HashContext,
     effective_values,
+    encode_declarations,
     level_hashes,
     pack_hashes,
+    scope_values,
 )
 from townlet.universe.raw_configs_v21 import RawConfigsV21, RawLevel
 from townlet.universe.token_hashes import (
@@ -52,7 +54,7 @@ from townlet.world.expression.type_checker import TypeCheckError
 
 from .compiled import CompiledVFSProfiles
 from .compilers.actions import ActionCompiler
-from .compilers.artifact import pack_registry_variables
+from .compilers.artifact import pack_registry_variables, require_product
 from .compilers.effects import EffectCompileError, EffectsCompiler, level_command_prefixes
 from .compilers.expressions import CheckedExpressions, resolve_expressions
 from .compilers.legality import lower_legality
@@ -71,7 +73,7 @@ from .validation.limits import (
     validate_v21_limits,
 )
 from .validation.references import build_symbol_table, resolve_references
-from .validation.semantics import validate_level_actions, validate_v21_semantics
+from .validation.semantics import grid_zone_error, validate_level_actions, validate_v21_semantics
 
 logger = logging.getLogger(__name__)
 
@@ -501,8 +503,6 @@ class UniverseCompiler:
         affordance_metadata = self._metadata_compiler.build_affordance_metadata(level.affordances)
 
         level_values, replacements = effective_values(raw.family_values, level.family_values)
-        if level.arena is not None and isinstance(level.arena.arena, GridArena):
-            level_values["arena"] = ArenaConfig(arena=level.arena.arena.lower_zones())
         brain = raw.brain_for_level(level)
         vfs_variables = self._vfs_compiler.build_runtime_variables(
             raw.variables,
@@ -745,17 +745,18 @@ class UniverseCompiler:
 
         The single freshness rule, shared by the compile cache fast-path and ``inspect``:
         the artifact must have been compiled from this pack path, with this pack content
-        and executable provenance, and no pack file may be newer than the compile.
+        and executable provenance, its declarations must agree with the pack, and
+        no pack file may be newer than the compile.
         """
         config_dir = Path(config_dir).resolve()
         if not config_dir.is_dir():
             return [f"source pack {config_dir} does not exist"]
         try:
             declarations = DeclarationStore.discover(config_dir)
+            config_hash, provenance_id = self._build_cache_fingerprint(declarations)
+            return self._snapshot_staleness(compiled, declarations, config_hash, provenance_id)
         except CompilationError as exc:
             return [str(exc)]
-        config_hash, provenance_id = self._build_cache_fingerprint(declarations)
-        return self._snapshot_staleness(compiled, declarations, config_hash, provenance_id)
 
     def _snapshot_staleness(
         self, compiled: CompiledUniverse, declarations: DeclarationStore, config_hash: str, provenance_id: str
@@ -771,7 +772,43 @@ class UniverseCompiler:
             reasons.append("compiler provenance changed (pack path, townlet source, or python/torch/pydantic version)")
         if meta.config_mtime < declarations.config_mtime:
             reasons.append("a pack file was modified after compile")
+        if not reasons:
+            try:
+                self._check_cached_declarations(compiled, declarations)
+            except ValueError as exc:
+                reasons.append(str(exc))
         return reasons
+
+    @staticmethod
+    def _check_cached_declarations(compiled: CompiledUniverse, declarations: DeclarationStore) -> None:
+        """Compare the declarations themselves, including fields outside the runtime hashes."""
+        if compiled.all_levels.keys() != set(declarations.level_names):
+            raise ValueError("Compiled universe cache levels disagree with the pack")
+        parsed, _ = declarations.load()
+        pack = scope_values(parsed, None)
+        require_product(
+            encode_declarations(compiled.family_values, frozenset(), level=False),
+            encode_declarations(pack, frozenset(), level=False),
+            field_name="pack",
+            ordered_maps=True,
+        )
+        for name, cached in compiled.all_levels.items():
+            level = scope_values(parsed, name)
+            arena = level["arena"]
+            if isinstance(arena, ArenaConfig) and isinstance(grid := arena.arena, GridArena):
+                # Only expand source boxes inside the already validated artifact's grid.
+                if cached.arena is None or not isinstance(cached.arena.arena, GridArena) or grid.sizes != cached.arena.arena.sizes:
+                    raise ValueError(f"Compiled universe cache grid for {name!r} disagrees with the pack")
+                for zone in grid.zones.values():
+                    if isinstance(zone, BoxZone) and (error := grid_zone_error(grid, zone.box)):
+                        raise ValueError(f"Grid zone for {name!r} {error}")
+            values, replacements = effective_values(pack, level)
+            require_product(
+                encode_declarations(cached.family_values, cached.replacements, level=True),
+                encode_declarations(values, replacements, level=True),
+                field_name=f"all_levels.{name}",
+                ordered_maps=True,
+            )
 
     def _cache_directory_for(self, config_dir: Path) -> Path:
         """Return the cache directory path for a config pack."""

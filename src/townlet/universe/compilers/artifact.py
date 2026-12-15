@@ -135,7 +135,7 @@ def pack_registry_variables(raw: RawConfigsV21) -> tuple[VariableDeclaration, ..
     return tuple(variable for variable in raw.variables.declarations if variable.scope != VariableScope.ITEM)
 
 
-def require_product(stored: Any, expected: Any, *, field_name: str) -> None:
+def require_product(stored: Any, expected: Any, *, field_name: str, ordered_maps: bool = False) -> None:
     """Compare a wire product with fresh lowering, locating the first difference."""
     if type(stored) is type(expected):
         if isinstance(expected, dict):
@@ -145,12 +145,16 @@ def require_product(stored: Any, expected: Any, *, field_name: str) -> None:
             for key in stored:
                 if key not in expected:
                     raise ValueError(f"Compiled universe cache field '{field_name}.{key}' has no declared site")
+            # Pydantic preserves the order of authored maps such as presentation.meters.
+            # A product map may instead be a lookup table with no ordering contract.
+            if ordered_maps and not _same_value(tuple(stored), tuple(expected)):
+                raise ValueError(f"Compiled universe cache field '{field_name}' has different keys or key order")
             for key, value in expected.items():
-                require_product(stored[key], value, field_name=f"{field_name}.{key}")
+                require_product(stored[key], value, field_name=f"{field_name}.{key}", ordered_maps=ordered_maps)
             return
         if isinstance(expected, list) and len(stored) == len(expected):
             for index, (actual, want) in enumerate(zip(stored, expected, strict=True)):
-                require_product(actual, want, field_name=f"{field_name}[{index}]")
+                require_product(actual, want, field_name=f"{field_name}[{index}]", ordered_maps=ordered_maps)
             return
     if not _same_value(stored, expected):
         raise ValueError(f"Compiled universe cache field '{field_name}' disagrees with its declaration (rebuilt product)")

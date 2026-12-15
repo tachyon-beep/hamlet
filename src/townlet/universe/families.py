@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, StrictInt
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.arena_config import ArenaConfig
+from townlet.config.arena_config import ArenaConfig, GridArena
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
@@ -561,6 +561,7 @@ def typed_decl[M: BaseModel](declaration: Decl[BaseModel], model: type[M]) -> De
 
 
 def effective_values(pack: FamilyValues, level: FamilyValues) -> tuple[FamilyValues, frozenset[str]]:
+    """Project validated declarations to the level representation carried by the artifact."""
     result = dict(level)
     replacements = set()
     for family in scoped_families(True):
@@ -569,6 +570,9 @@ def effective_values(pack: FamilyValues, level: FamilyValues) -> tuple[FamilyVal
                 result[family.key] = pack[family.key]
             else:
                 replacements.add(family.key)
+    arena = result["arena"]
+    if isinstance(arena, ArenaConfig) and isinstance(arena.arena, GridArena):
+        result["arena"] = ArenaConfig(arena=arena.arena.lower_zones())
     return result, frozenset(replacements)
 
 
@@ -629,9 +633,8 @@ def _cache_value(value: Any) -> Any:
     return value
 
 
-def encode_families(
+def encode_declarations(
     values: FamilyValues,
-    hashes: FamilyHashes,
     replacements: frozenset[str],
     *,
     level: bool,
@@ -647,6 +650,17 @@ def encode_families(
             encoded[family.field(level)] = _cache_value(value.model_dump(by_alias=True, exclude_unset=True))
         if level and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
             encoded[replacement_field(family)] = family.key in replacements
+    return encoded
+
+
+def encode_families(
+    values: FamilyValues,
+    hashes: FamilyHashes,
+    replacements: frozenset[str],
+    *,
+    level: bool,
+) -> dict[str, Any]:
+    encoded = encode_declarations(values, replacements, level=level)
     return {**encoded, **{key: hashes[key] for key, _ in artifact_hash_fields(level)}}
 
 

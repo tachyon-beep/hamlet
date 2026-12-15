@@ -305,9 +305,9 @@ A missing field, another mode's field, or an unknown mode is refused at parse.
 
 | Placement `mode` | Fields | Meaning |
 |------------------|--------|---------|
-| `random` | (none) | The substrate's own position initialization |
+| `random` | (none) | The substrate draws each position independently. Multiple items can share a cell |
 | `fixed` | `fixed_positions`: non-empty list of cells | The listed cells, in order, skipping occupied ones |
-| `grid` | `grid_spacing`: int >= 1 | Every free cell whose coordinates are all multiples of `grid_spacing` (1 = every cell) |
+| `grid` | `grid_spacing`: int >= 1 | Unoccupied free cells whose coordinates are all multiples of `grid_spacing` (1 = every cell) |
 | `scripted` | `script`: non-empty list of `{tick: int >= 0, position: cell}` | One item at each event's cell on its tick. The rule declares `spawn_count: 0` and `schedule: null` |
 
 | Schedule `type` | Fields | Meaning |
@@ -327,12 +327,16 @@ Each world places its own items.
 
 - `random` asks the substrate's own position initialization (`initialize_positions`), so it works
   on every substrate: 2-D/3-D grids, N-D grids, continuous spaces of any rank, and aspatial
-  (position `()`).
+  (position `()`). On a grid it samples unblocked cells **with replacement**. Two items in
+  the same batch can land together, and a draw can land on an item already there. For
+  example, a batch of two apples can share the only free cell with an existing coin if
+  the world has capacity for all three items. The same overlap rule applies on respawn.
 - `fixed`, `grid` and `scripted` name grid **cells**, so they need a discrete grid substrate
   (`grid`, square or cubic, or `gridnd`). A cell has the grid's rank (`[x, y]` on a square grid,
   `[x, y, z]` on a cubic one, one coordinate per axis on `gridnd`) and must lie inside it. `grid`
-  mode places on every cell whose coordinates are all multiples of `grid_spacing`, in the
-  substrate's own cell order. Any other combination is refused at compile with
+  mode visits cells whose coordinates are all multiples of `grid_spacing`, in the
+  substrate's own cell order. Both `fixed` and `grid` skip cells already occupied by items
+  and can place fewer than `spawn_count` items. Any other combination is refused at compile with
   `ITEM-PLACEMENT-SUBSTRATE` and the appearance declaration's `file:line`: a `fixed`/`grid`/
   `scripted` placement on a continuous or aspatial substrate, or a cell of the wrong rank or out
   of bounds.

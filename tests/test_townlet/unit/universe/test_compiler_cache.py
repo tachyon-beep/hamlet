@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 import yaml
 
 import townlet.universe.compiler as compiler_module
+from townlet.demo.presentation import build_bar_roster
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.declarations import DeclarationStore
@@ -66,6 +68,11 @@ def test_compile_writes_the_artifact_at_its_provenance_path(tmp_path: Path) -> N
 
 def test_compile_uses_cache_when_hash_matches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_dir = _copy_experiment(tmp_path)
+    arena = config_dir / "levels" / "L0_test" / "arena.yaml"
+    source = yaml.safe_load(arena.read_text())
+    # The artifact carries the resulting free cells, not the authored box.
+    source["arena"]["zones"] = {"corner": {"box": [[0, 0], [2, 2]]}}
+    arena.write_text(yaml.safe_dump(source))
 
     builder = UniverseCompiler()
     builder.compile(config_dir, use_cache=True)
@@ -83,6 +90,73 @@ def test_compile_uses_cache_when_hash_matches(tmp_path: Path, monkeypatch: pytes
 
     assert not flag["lowering_called"]
     assert compiled.metadata.universe_name == "Model Config (Test)"
+
+
+@pytest.mark.parametrize("edit", ["pack", "envelope", "priority", "replacement"])
+def test_cache_rebuilds_if_embedded_declarations_disagree_with_the_pack(tmp_path: Path, edit: str) -> None:
+    config_dir = _copy_experiment(tmp_path)
+    compiler = UniverseCompiler()
+    if edit == "priority":
+        rules = config_dir / "levels" / "L0_test" / "rules.yaml"
+        source = yaml.safe_load(rules.read_text())
+        source["rules"]["rules"][0]["priority"] = 0
+        rules.write_text(yaml.safe_dump(source, sort_keys=False))
+    original = compiler.compile(config_dir)
+    path = compiler.cache_artifact_path(config_dir, original.metadata.provenance_id)
+    payload = original.to_dict()
+    level = payload["all_levels"]["L0_test"]
+    if edit == "pack":
+        # A disabled item catalog and an absent one have the same runtime identity.
+        assert payload["items_catalog"] is not None
+        payload["items_catalog"] = None
+    elif edit == "envelope":
+        level["run"]["envelope"]["output_subdir"] = "another-output"
+    elif edit == "priority":
+        # Null resolves to the same zero-based priority as the explicit zero.
+        level["rules"]["rules"][0]["priority"] = None
+    else:
+        assert level["brain_replaced"] is False
+        level["brain_replaced"] = True
+    path.write_bytes(msgpack.packb(payload, use_bin_type=True))
+
+    # Internally consistent products and matching provenance alone cannot prove freshness.
+    altered = CompiledUniverse.load_from_cache(path)
+    assert altered.metadata == original.metadata
+    assert compiler.cache_staleness(altered, config_dir)
+    rebuilt = compiler.compile(config_dir)
+    for restored in (rebuilt, CompiledUniverse.load_from_cache(path)):
+        assert restored.family_values == original.family_values
+        assert restored.get_level("L0_test").family_values == original.get_level("L0_test").family_values
+        assert restored.get_level("L0_test").replacements == original.get_level("L0_test").replacements
+
+
+@pytest.mark.parametrize("reorder", ["artifact", "source"])
+def test_cache_preserves_authored_meter_order_even_when_mtime_is_unchanged(tmp_path: Path, reorder: str) -> None:
+    config_dir = _copy_experiment(tmp_path, Path("configs/default_curriculum"))
+    compiler = UniverseCompiler()
+    original = compiler.compile(config_dir)
+    path = compiler.cache_artifact_path(config_dir, original.metadata.provenance_id)
+    if reorder == "artifact":
+        payload = original.to_dict()
+        meters = payload["presentation"]["meters"]
+        payload["presentation"]["meters"] = dict(reversed(meters.items()))
+        path.write_bytes(msgpack.packb(payload, use_bin_type=True))
+    else:
+        source = config_dir / "presentation.yaml"
+        stat = source.stat()
+        document = yaml.safe_load(source.read_text())
+        meters = document["presentation"]["meters"]
+        document["presentation"]["meters"] = dict(reversed(meters.items()))
+        source.write_text(yaml.safe_dump(document, sort_keys=False))
+        os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+
+    stale = CompiledUniverse.load_from_cache(path)
+    expected = build_bar_roster(compiler.compile(config_dir, use_cache=False), "L0_0_minimal")
+    assert build_bar_roster(stale, "L0_0_minimal") != expected
+    assert compiler.cache_staleness(stale, config_dir)
+    rebuilt = compiler.compile(config_dir)
+    assert build_bar_roster(rebuilt, "L0_0_minimal") == expected
+    assert compiler.cache_staleness(rebuilt, config_dir) == []
 
 
 def test_compile_rebuilds_cache_when_hash_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -114,7 +188,8 @@ def test_compile_rebuilds_cache_when_hash_changes(tmp_path: Path, monkeypatch: p
     assert refreshed.get_level("L0_test").run.identity.episodes == 10001
 
 
-def test_an_old_artifact_at_the_current_address_is_not_served(tmp_path: Path) -> None:
+@pytest.mark.parametrize("copy_fingerprint", [False, True], ids=["old-address-only", "current-fingerprint"])
+def test_an_old_artifact_at_the_current_address_is_not_served(tmp_path: Path, copy_fingerprint: bool) -> None:
     """The address is derived from provenance, but the bytes found there are still checked against it."""
     config_dir = _copy_experiment(tmp_path)
     compiler = UniverseCompiler()
@@ -126,7 +201,17 @@ def test_an_old_artifact_at_the_current_address_is_not_served(tmp_path: Path) ->
     fresh = compiler.compile(config_dir, use_cache=False)
     new_path = compiler.cache_artifact_path(config_dir, fresh.metadata.provenance_id)
     assert new_path != old_path
-    shutil.copyfile(old_path, new_path)  # the mislabel: the old bytes under the new name
+    if copy_fingerprint:
+        # The artifact's run hash and derived products still agree with the old episode count.
+        payload = old.to_dict()
+        for key in ("config_hash", "config_mtime", "provenance_id"):
+            payload["metadata"][key] = getattr(fresh.metadata, key)
+        new_path.write_bytes(msgpack.packb(payload, use_bin_type=True))
+        misplaced = CompiledUniverse.load_from_cache(new_path)
+        assert misplaced.get_level("L0_test").run.identity.episodes == 10000
+        assert compiler.cache_staleness(misplaced, config_dir)
+    else:
+        shutil.copyfile(old_path, new_path)  # the mislabel: the old bytes under the new name
 
     served = UniverseCompiler().compile(config_dir, use_cache=True)
 
