@@ -12,6 +12,7 @@ from townlet.config.brain_config import BrainConfig
 from townlet.identity import identity
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.stages import CompilationStage
 
 SECONDARY = "secondary"
 
@@ -168,12 +169,11 @@ def test_cache_reuses_coherent_artifact_and_recompiles_stale_schema_or_stamp(pac
     original = compile_pack(pack, use_cache=True)
     path = UniverseCompiler().cache_artifact_path(pack, original.metadata.provenance_id)
 
-    def reject_recompile(*args):
-        pytest.fail("matching cache should avoid the compilation stages")
-
+    stages = []
     with monkeypatch.context() as patch:
-        patch.setattr(UniverseCompiler, "_log_stage", reject_recompile)
+        patch.setattr(UniverseCompiler, "_log_stage", lambda self, stage: stages.append(stage))
         assert compile_pack(pack, use_cache=True).to_dict() == original.to_dict()
+    assert stages == [CompilationStage.PREFLIGHT]
     for field, value, expected in (
         ("compiled_schema_version", "1.48", "schema mismatch"),
         ("pack_brain_hash", "f" * 64, "pack_brain_hash"),
