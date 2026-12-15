@@ -197,7 +197,7 @@ def test_interaction_progress_matches_the_viewer_rule_observation_and_reward(tmp
     (observed,) = yaml.safe_load(example)
     assert observed["expression"] == expression
     record = _decl("by_rule", "scalar", expression)
-    del record["expression"]
+    record["expression"] = None
     variables["variables"]["declarations"] += [observed, record]
     (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
     rules = yaml.safe_load((folder / "rules.yaml").read_text())
