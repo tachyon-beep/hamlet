@@ -1,0 +1,45 @@
+# INTERACT mines the planet in the current cell. Each planet reads its own output.
+affordances:
+  version: "1.0"
+  traits: {}
+  affordances:
+  - name: CERES
+    interaction_type: instant
+    available_when: "true"
+    requires: "minerals + output <= 12.0"
+    interactions:
+      on_start:
+      - {modify: minerals, value: "minerals + output"}
+      per_tick: []
+      on_completion: []
+  - name: PALLAS
+    interaction_type: instant
+    available_when: "true"
+    requires: "minerals + output <= 12.0"
+    interactions:
+      on_start:
+      - {modify: minerals, value: "minerals + output"}
+      per_tick: []
+      on_completion: []
+
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+  - {name: WAIT, description: Let one tick pass, when: "true", source_affordance: null, commands: [], writes: []}
+  - name: SMELT
+    description: Refine two minerals into one alloy
+    when: "minerals >= 2.0 and alloys < 6.0"
+    source_affordance: null
+    commands:
+    - {modify: minerals, value: "minerals - 2.0"}
+    - {modify: alloys, value: "alloys + 1.0"}
+    writes: []
+  - name: BUILD
+    description: Use two alloys to build the first station
+    when: "alloys >= 2.0"
+    source_affordance: null
+    commands:
+    - {modify: alloys, value: "alloys - 2.0"}
+    - {modify: influence, value: "influence + 1.0"}
+    writes: []

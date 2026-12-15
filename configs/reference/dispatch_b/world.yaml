@@ -1,0 +1,75 @@
+experiment:
+  version: "1.0"
+  experiment_name: dispatch_b
+  metadata: {name: Last pickup, description: Ship one parcel or sort four before pickup.}
+
+stratum:
+  substrate: {type: aspatial, aspatial: {}}
+  temporal_support: disabled
+environment: {version: "1.0", affordances: []}
+affordances: {version: "1.0", traits: {}, affordances: []}
+
+variables:
+  version: "1.0"
+  traits: {}
+  item_profiles: []
+  declarations:
+  - id: dispatched
+    scope: agent
+    type: scalar
+    lifetime: episode
+    expression: null
+    initial_value: 0.0
+    bounds: [0.0, 1.0]
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+  - id: handled
+    scope: agent
+    type: scalar
+    lifetime: episode
+    expression: null
+    initial_value: 0.0
+    bounds: [0.0, 4.0]
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 4.0}
+
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+  - name: SHIP
+    description: Dispatch one parcel
+    when: "true"
+    source_affordance: null
+    commands: []
+    writes:
+    - {variable_id: dispatched, expression: "1.0", condition: null, composition: overwrite,
+       phase: after_interactions, priority: 0, clamp: null, telemetry_label: ship}
+    - {variable_id: handled, expression: "1.0", condition: null, composition: overwrite,
+       phase: after_interactions, priority: 0, clamp: null, telemetry_label: one_parcel}
+  - name: SORT
+    description: Sort four parcels without dispatching any
+    when: "true"
+    source_affordance: null
+    commands: []
+    writes:
+    - {variable_id: handled, expression: "4.0", condition: null, composition: overwrite,
+       phase: after_interactions, priority: 0, clamp: null, telemetry_label: four_parcels}
+
+terminals:
+  conditions:
+  - {id: shipped, when: "dispatched >= 1.0", outcome: success}
+  - {id: missed_pickup, when: "handled >= 4.0", outcome: failure}
+
+measures:
+  dispatch_rate:
+    source: {terminal: shipped, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    better: higher
+    empty: null

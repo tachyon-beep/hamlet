@@ -6,7 +6,7 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-### 0.2.1 integration
+### 0.2.1
 
 Use the [migration tool](scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
 to copy 0.2.0 configurations to a new directory. The loader does not upgrade old files.
@@ -104,6 +104,14 @@ Validate each converted pack, recompile it and start a new training run.
 - `python -m townlet.universe check` warns when a sampled scalar change leaves a value
   close to a literal terminal threshold. The advisory leaves float32 comparisons, episode
   timing and the command's exit status unchanged.
+
+#### Comparisons and examples
+
+- [Compare two checkpoints](docs/config-schemas/comparison.md) on the same declared
+  measure, evaluation seed and held-out worlds. The report includes paired scores,
+  terminal outcomes and the configuration families that differ.
+- Try the [reference packs](configs/reference/README.md) for a one-meter experiment,
+  two dispatch rewards, a solitaire economy and eight mechanics written in YAML.
 
 ### 0.2.0 pre-release
 

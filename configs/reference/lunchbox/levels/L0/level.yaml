@@ -1,0 +1,30 @@
+level:
+  progress_measure: final_energy
+  active_vision: global
+  vision_range: null
+  active_temporal: false
+  day_length: null
+  episode: {time_limit: 10}
+  enabled_affordances: []
+  enabled_actions: {custom: [LEFT, RIGHT, WAIT, GET, ITEM_INVENTORY_LUNCHBOX_EAT, DROP_SLOT_0]}
+
+run:
+  identity: {seed: 42, worlds: 1, episodes: 2}
+  envelope: {checkpoint_interval: 2, recording: null, output_subdir: L0}
+
+arena:
+  axes: [{size: 2, boundary: clamp}, {size: 1, boundary: clamp}]
+  blocked: []
+  max_structure_regions: 0
+  zones: {}
+  placement: {resample: never, affordances: {}}
+  spawn: {type: fixed, at: [0, 0]}
+items_appearance:
+  version: "1.0"
+  items:
+  - item_type: lunchbox
+    spawn_count: 1
+    placement: {mode: fixed, fixed_positions: [[0, 0]]}
+    max_total: 1
+    when: null
+    schedule: null
