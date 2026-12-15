@@ -26,7 +26,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.helpers.manual_episode import start_manual_episode, walk_to_positions
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.environment.env_factory import (
@@ -849,24 +849,22 @@ class TestGetActionMasks:
 
     def test_get_action_masks_temporal_mechanics_masks_closed_affordances(self, custom_env_builder):
         env = custom_env_builder(
-            overrides={"level": {"active_temporal": True, "day_length": 24}},
+            source_pack=Path("configs/test/meters_fixtures/wrapping_hours"),
+            level_name="L0",
+            num_agents=3,
         )
-        start_manual_episode(env)
+        _, step = start_manual_episode(env)
+        targets = torch.stack([env.affordance_layout[name][lane] for lane, name in enumerate(("NIGHT", "LATE", "DAY"))])
+        walk_to_positions(env, step, targets)
 
-        bar_pos = env.affordance_layout.get("Bar")
-        if bar_pos is None:
-            pytest.skip("Test config missing 'Bar' affordance")
-
-        env.positions[0] = bar_pos[0].clone()
-
-        env.time_of_day = 10  # Bar closed mid-morning
-        closed_masks = env.get_action_masks()
-        interact_idx = env.action_ids["INTERACT"]
-        assert not closed_masks[0, interact_idx]
-
-        env.time_of_day = 20  # Bar open in evening
-        open_masks = env.get_action_masks()
-        assert open_masks[0, interact_idx]
+        # The linked day_phase clock drives a wrapping window (22 to 6),
+        # an end beyond midnight (20 to 28) and a daytime window (9 to 17).
+        wait = torch.full((3,), env.action_ids["WAIT"], device=env.device)
+        for tick in range(env.global_tick, env.global_tick + 31):
+            hour = tick % 24
+            expected = [hour >= 22 or hour < 6, hour >= 20 or hour < 4, 9 <= hour < 17]
+            assert env.get_action_masks()[:, env.action_ids["INTERACT"]].tolist() == expected, tick
+            assert not step(wait).dones.any()
 
     def test_get_action_masks_respect_training_enabled_actions(self, custom_env_builder):
         env = custom_env_builder(
