@@ -19,7 +19,7 @@ class RunIdentityConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     seed: int = Field(ge=0)
-    worlds: int = Field(gt=0)
+    worlds: StrictInt = Field(gt=0)
     episodes: int = Field(gt=0)
 
     @property

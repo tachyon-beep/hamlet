@@ -46,11 +46,13 @@ The tool removes the fourth argument of `time_in_window` only when its literal
 period agrees with the `day_length` of every level using that declaration.
 Resolve a different or computed period before migrating. If a pack declaration
 needs different expressions per level, override the family on those levels.
-The compiler requires an active clock for every window.
+The compiler requires an active clock for every window, including
+`stratum.temporal_support: enabled` and `level.active_temporal: true`.
 
 Remove `--world-roster` from scripts that launch training. The [run](../docs/config-schemas/run.md)
-supplies the ordered IDs from its world count. Existing files with custom IDs
-cannot choose the new training streams.
+supplies the ordered IDs from its world count. Write `run.identity.worlds` as a
+positive YAML integer. Existing files with custom IDs cannot choose the new
+training streams.
 
 A second pass keeps explicit choices. Recompile packs and start fresh checkpoints.
 The tool only converts configuration files. Further 0.2.1 changes will join these steps before release.

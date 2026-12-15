@@ -89,12 +89,9 @@ declaration is missing the compiler refuses before the runtime starts. The runti
 constants are limited to logging cadence (`HEARTBEAT_INTERVAL`, `SUMMARY_INTERVAL`,
 `demo/runner.py:247-248`) and one unused constant (section 12).
 
-> **Open question for John:** which settings tier does each runtime family belong to? A first
-> guess: `run.identity` (seed, worlds, episodes) and `learner.yaml` are user-level settings;
-> `run.envelope` (checkpoint interval, recording), the world roster, step budgets and rewind are
-> operator config; nothing in the runtime is a define. The world roster is the odd one: it is
-> required, lives outside the pack, and must match `run.identity.worlds`
-> (`demo/runner.py:295-296`), so the world count is stated twice.
+The level declares the seed, count and episode horizon in `run.identity`. Its
+envelope carries recording and checkpoint settings. The run has one source for
+the world count.
 
 > **John's ruling (12 Dec 2026, RUNTIME.md §14 q1):** The world roster is kept in the run (`run.identity.worlds`), not in a separate file, so the world count is stated once.
 > Implemented in 0.2.1 (q58).

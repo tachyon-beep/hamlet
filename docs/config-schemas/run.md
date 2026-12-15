@@ -12,7 +12,8 @@ run:
     recording: null
 ```
 
-`seed` is nonnegative. `worlds` and `episodes` are positive. The declared
+`seed` is nonnegative. `episodes` is positive. Write `worlds` as a positive YAML
+integer. Booleans, quoted counts and floating-point numbers are refused. The declared
 episode horizon controls PER beta annealing and the end-of-horizon learner
 verdict. An explicit `--episodes` changes the launch stop bound only.
 

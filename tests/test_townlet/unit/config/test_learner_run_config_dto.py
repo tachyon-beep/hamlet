@@ -35,6 +35,13 @@ class TestSplitConfigLoading:
         with pytest.raises(ValidationError, match=f"identity.{key}"):
             RunConfig.model_validate(data)
 
+    @pytest.mark.parametrize("worlds", [True, 1.0, "2", 0, -1])
+    def test_roster_count_requires_a_positive_yaml_integer(self, worlds):
+        data = run_dto(LEVEL).model_dump()
+        data["identity"]["worlds"] = worlds
+        with pytest.raises(ValidationError, match=r"identity.worlds"):
+            RunConfig.model_validate(data)
+
     def test_copied_identity_rebinds_its_roster_when_the_count_changes(self):
         identity = run_dto(LEVEL).identity
         original = identity.world_roster
