@@ -9,7 +9,7 @@ brain:
   description: Flat Q-network
   encoder: {type: flat_mlp, hidden: [256, 128], activation: relu, dropout: 0.0, layer_norm: false}
   memory: {type: none}
-  head: {type: q, hidden: []}
+  head: {type: q, hidden: [], activation: relu, layer_norm: true, dropout: 0.0}
 ```
 
 ## Encoder
@@ -170,9 +170,27 @@ memory reads the sequence of encoded frames and resets at episode boundaries.
 
 ## Head
 
-`q` takes a list of positive `hidden` widths. Each hidden layer is a linear
-projection followed by LayerNorm and ReLU. An empty list gives a single
-output projection. Both forms emit one value per compiled action.
+```yaml
+head:
+  type: q
+  hidden: [128, 64]
+  activation: gelu
+  layer_norm: false
+  dropout: 0.1
+```
+
+A `q` head declares a list of positive `hidden` widths and three settings for
+every hidden layer. Each layer applies a linear projection, then LayerNorm if
+`layer_norm` is true, then `activation` (`relu`, `gelu`, `swish`, `tanh` or
+`elu`), then `dropout` in `[0, 1)`. These settings are independent of the
+encoder. Dropout runs during training and `mc_dropout` evaluation.
+
+The final linear projection emits one value per compiled action. With
+`hidden: []`, it is the only layer. All three settings are still required and
+contribute to `brain_hash`. To preserve the behaviour of a pre-0.2.1 pack,
+declare `activation: relu`, `layer_norm: true` and `dropout: 0.0`. Retrain
+after migration. Resume and transfer check the declared brain even when the
+weight shapes match.
 
 ```yaml
 head:

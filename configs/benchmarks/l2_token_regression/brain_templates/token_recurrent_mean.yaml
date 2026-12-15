@@ -16,6 +16,9 @@ brain:
     num_layers: 1
     dropout: 0.0
   head:
+    activation: relu
+    layer_norm: true
+    dropout: 0.0
     type: q
     hidden:
     - 128

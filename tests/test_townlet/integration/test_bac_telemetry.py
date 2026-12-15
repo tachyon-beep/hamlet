@@ -46,7 +46,7 @@ _TOKEN = {
         "slot_identity": "learned",
     },
     "memory": {"type": "none"},
-    "head": {"type": "q", "hidden": [16]},
+    "head": {"type": "q", "hidden": [16], "activation": "relu", "layer_norm": True, "dropout": 0.0},
 }
 
 

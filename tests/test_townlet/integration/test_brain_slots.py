@@ -54,7 +54,7 @@ def _pack(root, *, encoder, memory, head, sequential, slot_identity="none", aggr
         ),
         "memory": {"type": "lstm", "hidden_size": 8, "num_layers": 1, "dropout": 0.0} if memory == "lstm" else {"type": "none"},
         "head": (
-            {"type": "q", "hidden": [4]}
+            {"type": "q", "hidden": [4], "activation": "tanh", "layer_norm": False, "dropout": 0.25}
             if head == "q"
             else {
                 "type": "dueling_q",
@@ -249,3 +249,17 @@ def test_checkpoint_observation_and_transfer_require_the_right_encoder(tmp_path,
             TransferIdentity.from_universe(universe, _LEVEL)
     else:
         TransferIdentity.from_universe(universe, _LEVEL)
+
+
+def test_compiler_names_missing_q_head_fields_on_old_pack(tmp_path):
+    pack = _pack(tmp_path, encoder="flat_mlp", memory="none", head="q", sequential=False)
+    path = pack / "brain.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["brain"]["head"] = {"type": "q", "hidden": []}
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(CompilationError) as exc:
+        _compile(pack)
+    message = str(exc.value)
+    assert "brain.yaml:" in message
+    for field in ("activation", "layer_norm", "dropout"):
+        assert f"head.{field}" in message

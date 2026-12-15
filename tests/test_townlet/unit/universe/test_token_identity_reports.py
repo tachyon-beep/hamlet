@@ -57,7 +57,7 @@ def _brain(*, row_encoder: str, aggregator: str, slot_identity: str = "none") ->
                 "slot_identity": slot_identity,
             },
             "memory": {"type": "none"},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     )
 
