@@ -222,8 +222,8 @@ DESCRIPTOR_BLOCK_WIDTH: Final[int] = len(DESCRIPTOR_BLOCK_FEATURES)
 # --------------------------------------------------------------------------- payload schemas
 
 #: Effect static payload (declared identity of an `EffectDefinitionConfig`): scope one-hot,
-#: declared duration (saturated log), and reapply-policy one-hot. Spawn intensity is live
-#: instance state and therefore belongs in the dynamic effect-token payload.
+#: literal duration (saturated log, zero for a duration expression), and reapply-policy one-hot.
+#: A variable duration is filled from the active instance when projecting the compact row.
 EFFECT_STATIC_FEATURES: Final[tuple[str, ...]] = (
     tuple(f"scope_{s}" for s in EFFECT_SCOPE_VOCABULARY) + ("duration",) + tuple(f"reapply_{p}" for p in REAPPLY_POLICY_VOCABULARY)
 )
@@ -444,7 +444,7 @@ class EffectDeclaration:
 
     id: str
     scope: str
-    duration: int
+    duration: int | str
     reapply_policy: str
 
     def __post_init__(self) -> None:
@@ -452,7 +452,7 @@ class EffectDeclaration:
             raise ValueError(f"Effect '{self.id}': scope {self.scope!r} is not an EffectScope member {EFFECT_SCOPE_VOCABULARY}")
         if self.reapply_policy not in REAPPLY_POLICY_VOCABULARY:
             raise ValueError(f"Effect '{self.id}': reapply_policy {self.reapply_policy!r} is not in {REAPPLY_POLICY_VOCABULARY}")
-        if self.duration <= 0:
+        if isinstance(self.duration, int) and self.duration <= 0:
             raise ValueError(f"Effect '{self.id}': duration must be > 0 ticks")
 
 
@@ -521,6 +521,12 @@ class TokenTypeSchema:
     slot_bindings: tuple[SlotBinding, ...]
     slot_context_payloads: tuple[tuple[float, ...], ...]
     effect_catalog_contexts: tuple[TokenContext, ...]
+
+    @property
+    def has_dynamic_effect_duration(self) -> bool:
+        """Only an expression lacks a positive fixed duration feature."""
+        duration = EFFECT_STATIC_FEATURES.index("duration")
+        return any(context.fixed_payload[duration] == 0.0 for context in self.effect_catalog_contexts)
 
     def __post_init__(self) -> None:
         if self.type_name in RESERVED_TOKEN_TYPE_NAMES:
@@ -917,6 +923,10 @@ class TokenSpec:
         for token_type in self.types:
             type_name = token_type.type_name
             features = dynamic_features[type_name]
+            if type_name == "effect" and token_type.has_dynamic_effect_duration:
+                # Cover mixed catalogs with one lane for every live instance, scattering
+                # over the existing fixed duration feature. Literal-only packs keep their layout.
+                features += ("duration",)
             indices: list[int | None] = []
             for feature in features:
                 if feature == "presence":
@@ -1250,13 +1260,18 @@ def static_payload_signature(var: ExposedVariable, *, owner_capacity: int | None
 
 @dataclass(frozen=True)
 class TokenIdentity:
-    """One declaration's static token identity: the subject and everything the encoder sees of
-    it before the first step. Two equal signatures of the same kind are one token identity."""
+    """One declaration's fixed features. A literal timer can further distinguish effects."""
 
     subject: TokenSubject
     signature: tuple[object, ...]
     #: The affordance whose row this is, for one row of an affordance-scope variable.
     affordance: str | None = None
+    #: The projected float32 duration, absent for expressions and non-effect tokens.
+    literal_duration: float | None = None
+
+    @property
+    def has_duration_expression(self) -> bool:
+        return self.subject.kind == "effect" and self.literal_duration is None
 
     @property
     def display(self) -> str:
@@ -1324,9 +1339,13 @@ def token_identities(
                 id=effect.id, scope=effect.scope, duration=effect.duration, reapply_policy=effect.reapply_policy
             )
             carried = _trait_signature(traits.of("effects", effect.id))
-            identities.append(
-                TokenIdentity(TokenSubject("effect", effect.id, None), ("effect", effect_static_payload(declaration), carried))
-            )
+            payload = effect_static_payload(declaration)
+            lane = EFFECT_STATIC_FEATURES.index("duration")
+            signature = ("effect", payload[:lane] + payload[lane + 1 :], carried)
+            duration = None
+            if isinstance(effect.duration, int):
+                duration = payload[lane]
+            identities.append(TokenIdentity(TokenSubject("effect", effect.id, None), signature, literal_duration=duration))
     return tuple(identities)
 
 
@@ -1335,16 +1354,30 @@ def _trait_signature(traits: frozenset[str]) -> tuple[str, ...]:
 
 
 def twin_groups(identities: Iterable[TokenIdentity]) -> tuple[tuple[TokenIdentity, ...], ...]:
-    """Declarations of one kind whose static identities are equal, in authored order.
+    """Witnesses of indistinguishable tokens, in authored order.
 
-    A set encoder with nothing per slot pools two such tokens as the same token for every
-    weight setting. Which brains that matters for, and how, is the observation compiler's
-    decision (``binding_findings``)."""
-    groups: dict[tuple[object, ...], list[TokenIdentity]] = {}
-    for identity in identities:
-        if identity.signature not in groups:
-            groups[identity.signature] = []
-        groups[identity.signature].append(identity)
+    A duration expression can produce any literal's projected value. Within one fixed
+    signature, group the expressions together and include the first as a witness in each
+    literal group. This covers every ambiguous declaration in linear space and time,
+    without pairing every expression with every literal or conflating distinct literals.
+    """
+    roster = tuple(identities)
+    literals: dict[tuple[object, ...], dict[float, None]] = {}
+    for identity in roster:
+        if identity.literal_duration is not None:
+            if identity.signature not in literals:
+                literals[identity.signature] = {}
+            literals[identity.signature][identity.literal_duration] = None
+    groups: dict[tuple[tuple[object, ...], float | None], list[TokenIdentity]] = {}
+    for identity in roster:
+        durations = [identity.literal_duration]
+        if identity.has_duration_expression and identity.signature in literals:
+            durations.extend(literals.pop(identity.signature))
+        for duration in durations:
+            key = (identity.signature, duration)
+            if key not in groups:
+                groups[key] = []
+            groups[key].append(identity)
     return tuple(tuple(group) for group in groups.values() if len(group) > 1)
 
 
@@ -1373,13 +1406,18 @@ def affordance_signature(affordance: AffordanceParamConfig) -> tuple[float, ...]
     return _float32_tuple(signature, field=f"Affordance {name!r} static signature")
 
 
+def encode_effect_duration(ticks: int) -> float:
+    """The same projection for a literal and a runtime tick count."""
+    return saturate(math.log1p(ticks))
+
+
 def effect_static_payload(effect: EffectDeclaration) -> tuple[float, ...]:
     """An effect's declared-identity features (len(EFFECT_STATIC_FEATURES) wide, all bounded):
     scope one-hot, saturated log1p(duration), and reapply-policy one-hot. The runtime
     appends remaining fraction, live spawn intensity, and owner coordinates."""
     return _float32_tuple(
         _one_hot(EFFECT_SCOPE_VOCABULARY, effect.scope)
-        + (saturate(math.log1p(effect.duration)),)
+        + (encode_effect_duration(effect.duration) if isinstance(effect.duration, int) else 0.0,)
         + _one_hot(REAPPLY_POLICY_VOCABULARY, effect.reapply_policy),
         field=f"Effect '{effect.id}' static payload",
     )
@@ -2037,13 +2075,14 @@ class BindingDegradation:
 
     ``sums_only``: a linear row encoder under mean averages every present token, so it cannot
     tell which token of ``token_type`` holds which value. ``history_only``: a recurrent set
-    encoder under ``slot_identity: none`` sees ``members`` identical in every frame and can tell
-    them apart only from how they change over time. ``members`` are rendered declaration names,
-    sorted."""
+    encoder under ``slot_identity: none`` needs history when the visible features of these
+    declarations coincide. ``members`` are rendered declaration names, sorted."""
 
     kind: DegradationKind
     token_type: str
     members: tuple[str, ...]
+    # Derived again from the catalog on reload. Only the diagnostic depends on it.
+    has_duration_expression: bool = False
 
     def __post_init__(self) -> None:
         if self.kind not in get_args(DegradationKind):
@@ -2061,6 +2100,11 @@ class BindingDegradation:
             return (
                 "degraded: a linear row encoder under aggregator mean reads sums: it cannot tell which "
                 f"{self.token_type} token holds which value"
+            )
+        if self.has_duration_expression:
+            return (
+                f"degraded: a recurrent set encoder under slot_identity none needs history to distinguish effects "
+                f"{', '.join(self.members)} when their timers match"
             )
         return (
             f"degraded: a recurrent set encoder under slot_identity none can tell {self.token_type} "
@@ -2146,6 +2190,7 @@ __all__ = [
     "effect_capacity",
     "effect_slot_refs",
     "effect_static_payload",
+    "encode_effect_duration",
     "element_coordinate_block",
     "encode_bound",
     "exposed_variable_declarations",

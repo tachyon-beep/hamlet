@@ -58,7 +58,7 @@ from townlet.environment.token_publishers import (
 from townlet.items import InventoryState, ItemActionHandler, ItemManager
 from townlet.universe.compilers.legality import Gate
 from townlet.universe.dto import RuntimeActionSpace
-from townlet.universe.dto.token_spec import item_capacity
+from townlet.universe.dto.token_spec import encode_effect_duration, item_capacity
 from townlet.vfs.evaluator import VFSEvaluator
 from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace
 from townlet.vfs.profiles import CompiledGlobalProfile
@@ -1252,11 +1252,11 @@ class VectorizedHamletEnv:
             scope = binding.filler_ref.split(":")[1]
             block_slots.setdefault(scope, []).append(binding.slot_index)
 
-        # per world: scope -> list of (slot, catalog index, remaining fraction, intensity)
-        occupied: dict[int, list[tuple[int, int, float, float]]] = {}
+        # Per world: slot, catalog index, remaining fraction, intensity and latest total ticks.
+        occupied: dict[int, list[tuple[int, int, float, float, int]]] = {}
         for world in range(self.num_agents):
             cursor = dict.fromkeys(block_slots, 0)
-            rows: list[tuple[int, int, float, float]] = []
+            rows: list[tuple[int, int, float, float, int]] = []
             for effect in self._observable_effects_for_world(world):
                 scope = effect.scope.value if hasattr(effect.scope, "value") else str(effect.scope)
                 slots = block_slots.get(scope)
@@ -1271,29 +1271,35 @@ class VectorizedHamletEnv:
                     raise ValueError(f"Active effect {effect.effect_id!r} is not in the compiled effect catalog")
                 total = max(1, int(effect.duration_total))
                 remaining = max(0, int(effect.duration_remaining))
-                rows.append((slots[index], catalog_index, remaining / total, float(effect.intensity)))
+                rows.append((slots[index], catalog_index, remaining / total, float(effect.intensity), total))
             occupied[world] = rows
 
-        used = sorted({slot for rows in occupied.values() for slot, _, _, _ in rows})
+        used = sorted({slot for rows in occupied.values() for slot, _, _, _, _ in rows})
         if not used:
             return None
         column_of = {slot: column for column, slot in enumerate(used)}
         k = len(used)
         effect_indices = torch.zeros((self.num_agents, k), dtype=torch.long, device=self.device)
         remaining_fraction = torch.zeros((self.num_agents, k), dtype=torch.float32, device=self.device)
+        encoded_duration = None
+        if effect_type.has_dynamic_effect_duration:
+            encoded_duration = torch.zeros_like(remaining_fraction)
         intensity = torch.zeros((self.num_agents, k), dtype=torch.float32, device=self.device)
         active = torch.zeros((self.num_agents, k), dtype=torch.bool, device=self.device)
         for world, rows in occupied.items():
-            for slot, catalog_index, fraction, live_intensity in rows:
+            for slot, catalog_index, fraction, live_intensity, ticks in rows:
                 column = column_of[slot]
                 effect_indices[world, column] = catalog_index
                 remaining_fraction[world, column] = fraction
+                if encoded_duration is not None:
+                    encoded_duration[world, column] = encode_effect_duration(ticks)
                 intensity[world, column] = live_intensity
                 active[world, column] = True
         return EffectSlotBatch(
             slot_indices=torch.tensor(used, dtype=torch.long, device=self.device),
             effect_indices=effect_indices,
             remaining_fraction=remaining_fraction,
+            encoded_duration=encoded_duration,
             intensity=intensity,
             active=active,
             owner_slot=torch.full((k,), -1, dtype=torch.long, device=self.device),

@@ -1,18 +1,5 @@
 # effects.yaml Configuration
 
-> ⚠️ **Restored to the live tree 2026-08-26. The body does not document `max_active_effects`, and two commands have no section.**
->
-> **⚠️ `max_active_effects` is conditionally REQUIRED whenever effects are declared, and this
-> 1700-line document mentions it zero times.** Omit it and the pack is refused. Its value per
-> scope is the number of instances one scope entity (a world's agent, an item row, a world's
-> affordance, the world itself) may carry at once; a spawn that would add one beyond it is not
-> admitted in that world and is recorded in the step's `info["effect_spawn_refusals"]`. Other
-> worlds are untouched; the publisher never sees an overflow. Each value is at most 64, a
-> compile-time limit (`CONFIG_LIMIT_EXCEEDED`): every scope entity reserves that many effect
-> tokens in every observation. A scope with no authored spawn can have zero capacity.
-> If a command spawns an effect into that scope, the compiler reports
-> `EFFECT-SPAWN-CAPACITY` at the zero budget and names the effect and spawn site.
->
 > **⚠️ `delay` and `sample` have no command section.** The `for_each` collections
 > (`all_agents`, `inventory_items`, an expression) are in the `for_each` command section below;
 > `for_each: all_agents` is the surface for a declarative step over every agent of a world.
@@ -39,8 +26,8 @@
 >   raise at runtime: the affordance engine passes no positions, and the item handler passes
 >   only agent positions (so `spawn_item position: self` from a carried item is its holder's).
 
-> Note `sqrt` / `sin` / `cos` fail at **type-check**, not parse — they are absent from
-> `FUNCTION_SPECS`. See `expressions.md`, which carries a banner of its own.
+> The [expression reference](expressions.md) lists the supported math functions.
+> `sqrt` requires a nonnegative argument. `sin` and `cos` take radians.
 
 
 ---
@@ -126,38 +113,41 @@ Effects is the **bedrock** of the World Compiler (T0 Pillar 3):
 
 ## File Structure
 
+This complete declaration gives each agent room for two simultaneous instances of
+`focus`. Each instance lasts 20 ticks and is observable while active.
+
 ```yaml
 effects:
   version: "1.0"
-  traits: {}                         # role -> [effect ids]; {} when none (see variables.md#traits)
-
+  traits: {}
+  max_active_effects:
+    global: 0
+    agent: 2
+    item: 0
+    affordance: 0
   effect_definitions:
-    - id: string                     # Unique effect identifier
-      description: string            # Human-readable description (optional)
-      scope: global|agent|item|affordance  # Where effect attaches
-      duration: int                  # Ticks until auto-despawn (REQUIRED)
-      intensity: float               # Default intensity multiplier (default: 1.0)
-      reapply_policy: stack|renew|merge|replace  # Reapply behavior (REQUIRED)
-      observable: bool               # Whether agents can observe this effect (default: true)
-
-      # Lifecycle command pipelines
-      on_spawn: CommandConfig[]      # Execute when effect spawned
-      on_tick: CommandConfig[]       # Execute each step while active
-      on_despawn: CommandConfig[]    # Execute on natural expiration, before removal
-      on_interrupt: CommandConfig[]  # Execute when a replace/merge reapplication interrupts it
+    - id: focus
+      description: "Show a focus marker on the agent."
+      scope: agent
+      duration: 20
+      reapply_policy: stack
+      observable: true
+      on_spawn: []
+      on_tick: []
+      on_despawn: []
+      on_interrupt: []
 ```
 
-**Required Fields**:
+**Required fields on each effect**
 - `id`: Unique identifier for referencing this effect
 - `scope`: Determines attachment point and available context
 - `duration`: Lifecycle length (auto-despawn when reaches 0)
+- `observable`: Whether the agent receives a token for a live instance
 - `reapply_policy`: Behavior when same effect spawned on same target
 - All command pipeline fields (`on_spawn`, `on_tick`, `on_despawn`, `on_interrupt`) must be present (can be empty lists)
 
-**Optional Fields**:
+**Optional fields on each effect**
 - `description`: Documentation string
-- `intensity`: Default 1.0 (can be overridden at spawn time)
-- `observable`: Default true (visible in agent observations)
 
 ---
 
@@ -188,6 +178,37 @@ so a trait is how two effects alike in those parameters but different in role re
 token's `context_index`, and carried to another pack by its name. The rules (identifier names,
 non-empty lists, entities of this family, fragments merging by trait name) are those of
 [variables traits](variables.md#traits).
+
+---
+
+#### `max_active_effects` (mapping, required for a nonempty catalog)
+
+When `effect_definitions` contains at least one effect, supply all four keys below.
+Omit the map for `effect_definitions: []`. Each value is an integer from **0 through 64**
+and limits how many instances can be active at once on **one target**. All effect ids
+on the target share its limit, including hidden effects.
+
+| Key | Target in one world | Effect slots reserved per observation |
+| --- | --- | --- |
+| `global` | The world itself | `global` |
+| `agent` | One agent | `agent` × agents per world |
+| `item` | One item row | `item` × item capacity |
+| `affordance` | One affordance | `affordance` × affordance capacity |
+
+Add the four contributions to get the observation's effect slot count. The
+[example above](#file-structure) reserves two slots in a single-agent world, even
+before anything spawns. Only observable instances populate those slots.
+
+Use zero for a scope with no spawns. An authored `spawn_effect` into a zero-capacity
+scope fails compilation with `EFFECT-SPAWN-CAPACITY` at that budget, naming the
+effect and spawn site. A value above 64 fails with `CONFIG_LIMIT_EXCEEDED`.
+
+At runtime a full target refuses any spawn that would add an instance, including
+`stack`. In the example, a third `focus` spawn before either instance expires leaves
+both existing timers counting down as usual. The step records the refusal in `info["effect_spawn_refusals"]`
+with the world, effect id, scope, target key, budget, live count and step. Other worlds
+continue independently. Reapplying an existing effect with `renew`, `merge` or
+`replace` needs no additional slot.
 
 ---
 
@@ -318,19 +339,39 @@ global carries no posthumous advance into the next episode.
 
 ---
 
-#### `duration` (int, REQUIRED)
+#### `duration`
 
-**Type**: `int` (positive)
-**Required**: Yes
-**Example**: `duration: 20`
+Every effect declares its duration in ticks. Write a positive YAML integer such as
+`duration: 20` or quote an [expression](expressions.md) such as
+`duration: "where(intensity >= 2.0, 12, 6)"`. The latter lasts 12 ticks when the
+incoming intensity is at least 2 and 6 ticks otherwise. There is no seconds unit.
 
-Number of ticks before effect auto-despawns. Counts down each time `effect_manager.tick()` is called.
+The runtime evaluates an expression **once per admitted spawn**, before any hook runs.
+It reads the target's world, including that world's agent variables and the incoming
+`intensity`. An item effect can also read the bound item's shared state, for example
+`duration: "where(item.condition > 50.0, 8, 4)"`. The counters `elapsed_ticks` and
+`duration_remaining` are unavailable here. A masked or over-budget spawn never
+evaluates the duration expression.
 
-**Lifecycle**:
-1. Spawn at tick N: `duration_remaining = duration`, `elapsed_ticks = 0`
-2. Each tick: `duration_remaining -= 1`, `elapsed_ticks += 1`
-3. Execute `on_tick` commands while `duration_remaining > 0`
-4. When `duration_remaining == 0`: Execute `on_despawn`, remove from active effects
+The count must fit a positive signed 64-bit integer. A YAML literal must be an integer.
+An expression may yield an exactly integral float such as `2.0`. Float expressions use
+the usual float32 precision. The timer never rounds or truncates the evaluated result.
+A zero, negative, fractional, nonfinite, out-of-range or nonnumeric
+result on a live spawn raises `ExpressionDomainError` with the effect id, source line
+and world. Syntax errors and unavailable names fail at compile time.
+
+On spawn, both total and remaining ticks take this count and `elapsed_ticks` starts at zero.
+Each effects tick runs `on_tick`, reduces the remaining count by one, and increases
+`elapsed_ticks` by one. When the count reaches zero, `on_despawn` runs and the instance
+leaves. A duration of one therefore allows one `on_tick` execution.
+
+- `stack` gives each instance its own count.
+- `renew` evaluates the duration again with the incoming intensity. It replaces both
+  counts and preserves the instance, its original intensity and its elapsed ticks.
+  It runs no lifecycle hooks.
+- `merge` adds intensity to the live instance and keeps its timer without evaluating duration.
+- `replace` evaluates the new duration before interrupting the old instance. An invalid
+  count leaves the old instance intact.
 
 **Episode boundary**: effects are episode-scoped. `env.reset()` discards them before anything
 in the new episode can spawn: every global, agent, item and affordance effect is discarded,
@@ -341,9 +382,6 @@ the new episode. An instance never carries over. A legitimately re-spawned effec
 spawn path re-creates after the reset (an interaction, a cascade, or a `delay` block scheduled in
 the new episode); it starts fresh, with full `duration` and `elapsed_ticks = 0`. There is no
 `on_reset` hook, so an effect cannot be declared live at tick 0.
-
-**Special Values**:
-- `duration: 1` - Instant effect (only on_spawn executes, then immediate despawn)
 
 #### Delayed work
 
@@ -374,21 +412,12 @@ in every list.
 
 **Validation**: a non-negative integer, at most 1000 ticks
 
-**Interaction with Reapply Policies**:
-- `renew` policy resets `duration_remaining` to `duration`
-- `merge` policy does NOT affect duration (only intensity)
-- `stack` creates new instance with own duration
-- `replace` interrupts the old instance (its `on_interrupt` runs, not `on_despawn`) and spawns a new one with full duration
-
 ---
 
-#### `intensity` (float, OPTIONAL)
+#### `intensity` on the spawn command
 
-**Type**: `float`
-**Required**: No (default: 1.0)
-**Example**: `intensity: 1.0`
-
-Default intensity multiplier for effect strength. Can be overridden when spawning via `spawn_effect(..., intensity=2.5)`.
+Each `spawn_effect` command must supply a finite float32 intensity, such as
+`intensity: 1.0`. The effect definition can read that value in its duration expression.
 
 **Usage in Commands**:
 ```yaml
@@ -405,11 +434,9 @@ on_tick:
 
 **Interaction with Reapply Policies**:
 - `stack`: Each instance has own intensity (can differ)
-- `renew`: Keeps existing intensity (or uses new if higher)
+- `renew`: Keeps the existing intensity for lifecycle commands
 - `merge`: `intensity += new_intensity` (cumulative stacking)
 - `replace`: Old intensity discarded, new intensity used
-
-**Validation**: Must be non-negative float
 
 ---
 
@@ -431,8 +458,8 @@ Determines behavior when `spawn_effect(effect_id)` is called on entity that alre
 reapply_policy: stack
 
 # Timeline:
-# Tick 1: spawn_effect("health_boost", duration=5) → Instance A (expires tick 6)
-# Tick 3: spawn_effect("health_boost", duration=5) → Instance B (expires tick 8)
+# A five-tick health_boost spawns on tick 1 and again on tick 3.
+# Each instance runs for five effects ticks.
 # Result: Both instances tick independently, both execute commands
 ```
 
@@ -449,14 +476,14 @@ reapply_policy: stack
 
 ##### `renew` - Refresh Duration
 
-**Behavior**: Reset `duration_remaining` to `duration`, keep single instance
+Renewal refreshes the total and remaining tick counts on the same instance.
 
 ```yaml
 reapply_policy: renew
 
 # Timeline:
-# Tick 1: spawn_effect("energy_regen", duration=20) → Instance A (expires tick 21)
-# Tick 15: spawn_effect("energy_regen", duration=20) → Instance A refreshed (now expires tick 35)
+# A 20-tick energy_regen spawns on tick 1 and renews on tick 15.
+# The same instance receives a fresh 20 ticks.
 # Result: Single instance, timer extended
 ```
 
@@ -469,7 +496,8 @@ reapply_policy: renew
 
 **Command Execution**: Single execution per tick (no compounding)
 
-**Implementation Detail**: Intensity can optionally be updated to max(old, new)
+The duration expression reads the incoming intensity. Later hooks keep reading the
+instance's original intensity.
 
 ---
 
@@ -481,8 +509,8 @@ reapply_policy: renew
 reapply_policy: merge
 
 # Timeline:
-# Tick 1: spawn_effect("poison", intensity=1.0, duration=20) → Instance A (intensity=1.0)
-# Tick 5: spawn_effect("poison", intensity=0.5, duration=20) → Instance A (intensity=1.5)
+# A 20-tick poison starts at intensity 1.0.
+# Another 0.5 brings the intensity to 1.5 and leaves the timer running.
 # Result: Single instance, stronger effect
 ```
 
@@ -513,8 +541,8 @@ on_tick:
 reapply_policy: replace
 
 # Timeline:
-# Tick 1: spawn_effect("currently_eating", duration=10) → Instance A
-# Tick 5: spawn_effect("currently_eating", duration=10) → Instance A interrupted and removed, Instance B spawned
+# A ten-tick currently_eating starts on tick 1.
+# Reapplying on tick 5 interrupts it and creates a fresh ten-tick instance.
 # Result: Only newest instance exists
 ```
 
@@ -530,10 +558,10 @@ effect's `on_despawn` does not run: put cleanup that must also run on replacemen
 
 ---
 
-#### `observable` (bool, OPTIONAL)
+#### `observable` (bool, REQUIRED)
 
 **Type**: `bool`
-**Required**: No (default: `true`)
+**Required**: Yes
 **Example**: `observable: true`
 
 Whether agents can observe this effect in their observations.
@@ -552,7 +580,18 @@ observable: false
 # Agent cannot directly observe, but may infer from consequences
 ```
 
-**Future Integration**: Observable effects will be added to observation spec by VFS observation builder.
+The token carries the current instance's total duration and remaining fraction. A
+renewal updates both. The compiler uses zero for the static duration feature of an
+expression, since the value is unknown until spawn. A catalog containing an expression
+adds one field to each compact effect row so replay retains the evaluated total.
+The network's duration feature keeps its usual bounded log encoding.
+
+With a `token_set` encoder and `slot_identity: none`, two observable effects can
+be distinguished by duration alone only when both declare integer literals with
+different encoded values. The compiler treats any duration expression, even
+`"10"`, as potentially matching another timer. Scope, reapply policy and traits
+also distinguish effects. If the effects have different identities but play the
+same role, `slot_identity: learned` gives each catalog entry its own embedding.
 
 **Pedagogical Value**: Hidden effects teach agents to infer latent state from consequences (e.g., "Why is my boss mad? Oh, I must be in trouble")
 
@@ -676,8 +715,7 @@ Command pipeline executed when a reapplication interrupts an active instance.
 - `reapply_policy: merge` — the existing instance is interrupted and kept, with the summed intensity
 
 There is no cancel command, and entity death or removal does not run it (the episode reset and an
-item leaving its row are hard clears). Ending an effect early by writing its remaining duration
-(writing 0 removes it at the end of the tick) is planned with #90; it is not declarable today.
+item leaving its row are hard clears). The remaining duration is read-only.
 
 **Difference from on_despawn**:
 - `on_despawn`: Executes ONLY on natural expiration
@@ -1295,7 +1333,7 @@ Real examples demonstrating common patterns and use cases:
 
 **Behavior**:
 - Instant +20% health when spawned
-- Duration 1 means immediate despawn after spawn (no ticks)
+- The first effects tick expires the instance. Its `on_tick` list is empty.
 - Each application stacks (multiple boosts possible)
 - All logic in on_spawn (instant effect pattern)
 
@@ -1441,7 +1479,6 @@ Real examples demonstrating common patterns and use cases:
   description: "Updates global day/night state based on time"
   scope: global
   duration: 10000
-  intensity: 1.0
   reapply_policy: stack
   observable: false
 
@@ -1479,7 +1516,6 @@ with a declared clock variable (`expression: "tick % 24"`) can read that instead
   description: "Food items spoil over time, become inedible"
   scope: item
   duration: 200
-  intensity: 1.0
   reapply_policy: stack
   observable: false
 
@@ -1898,7 +1934,7 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 **Q: Intensity not scaling properly**
 - Verify expressions multiply by `intensity` variable
 - Check merge policy used if expecting intensity stacking
-- Ensure intensity passed at spawn time (defaults to 1.0)
+- Check the required intensity on the `spawn_effect` command.
 
 **Q: Effects despawning too early/late**
 - Check `duration` field matches intended tick count

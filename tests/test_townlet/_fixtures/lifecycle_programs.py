@@ -11,7 +11,7 @@ from townlet.effects.sites import CommandSite
 from townlet.environment.affordance_engine import AffordanceEngine
 from townlet.items.manager import ItemManager
 from townlet.universe.compilers.effects import EFFECT_HOOKS, EffectsCompiler, effect_key, interaction_pipelines
-from townlet.vfs.namespace import ANY_ITEM, EFFECT_PIPELINE, expression_sources
+from townlet.vfs.namespace import ANY_ITEM, EFFECT_DURATION, EFFECT_PIPELINE, expression_sources
 from townlet.world.expression.checked import Origin, check_expr
 
 
@@ -36,6 +36,11 @@ def compile_effect_catalog(config, symbols=None):
     trees, checked = {}, {}
     for index, effect in enumerate(config.effect_definitions):
         context = EFFECT_PIPELINE.with_item(ANY_ITEM if effect.scope == EffectScope.ITEM else None)
+        if isinstance(effect.duration, str):
+            key = effect_key(index, "duration")
+            checked[key] = check_expr(
+                effect.duration, Origin.synthetic("<test>", key), EFFECT_DURATION.with_item(context.item), symbols.namespace
+            )
         for hook in EFFECT_HOOKS:
             key = effect_key(index, hook)
             trees[key] = tuple(parser.parse_commands(getattr(effect, hook)))

@@ -7,11 +7,13 @@ from dataclasses import replace
 from typing import Any
 
 from townlet.config.effects_config import EffectScope
+from townlet.effects.catalog import DurationProgram
 from townlet.effects.command_context import LET_TYPES, delay_body_context, let_names, loop_body_context, with_let
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.effects.sites import CommandSite, admits
 from townlet.vfs.namespace import (
     ANY_ITEM,
+    EFFECT_DURATION,
     EFFECT_PIPELINE,
     ExpressionSource,
     Namespace,
@@ -125,6 +127,12 @@ class CommandCompiler:
             return ast, TypeChecker(self.namespace.schema(expr.context)).check(ast)
         except (SpellingError, TypeCheckError) as exc:
             raise TypeCheckError(f"Expression {expr.origin.pointer} {exc}") from exc
+
+    def compile_duration(self, text: str, origin: str, effect_id: str) -> DurationProgram:
+        """Apply the same variable inlining as the effect's command operands."""
+        expr = self._checked(text, EFFECT_DURATION.with_item(self.context.item), origin)
+        ast, _ = self._lower(expr)
+        return DurationProgram(ast, f"{expr.origin.location} effect {effect_id!r} duration (positive integer ticks)")
 
     def compile_command(self, node: CommandNode) -> CommandNode:
         """Compile and validate command.

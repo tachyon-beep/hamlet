@@ -416,6 +416,14 @@ A spawn beyond the budget is not admitted, in that world only, and is recorded i
 `effect` tokens. The runtime (scheduling, admission, per-world RNG custody) is described in
 `RUNTIME.md`.
 
+In 0.2.1, [effect duration](../config-schemas/effects.md#duration) accepts a positive
+integer tick count or an expression. An admitted spawn evaluates the expression once in
+the target's world, using the incoming intensity, before any hook runs. A renewal samples
+again and resets both total and remaining ticks. A merge keeps the running timer.
+When a catalog contains an expression, each compact effect row carries the instance's
+encoded total. The layout hash includes this extra field. The network reads the same
+duration feature as for a literal, and catalogs of literals retain their compact layout.
+
 ### 5.2 Parses but inert
 
 - ~~**`for_each … as:`** is accepted and never bound.~~ The parser copies the name onto the command
