@@ -17,9 +17,10 @@ from townlet.effects.sites import CommandSite
 from townlet.identity import identity
 from townlet.universe.compilers.effects import EFFECT_HOOKS, interaction_pipelines
 from townlet.universe.error_codes import ErrorCode
-from townlet.universe.errors import CompilationError, CompilationErrorCollector
+from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.universe.source_map import SourceMap
+from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import (
     ACTION_PREDICATE,
     AFFORDANCE_PIPELINE,
@@ -136,7 +137,7 @@ def _pack_operands(levels: Mapping[str, Mapping[str, Expr]]) -> dict[str, Expr]:
 
 def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> CheckedExpressions:
     """Check every authored operand in the namespace that will supply its reads."""
-    errors = CompilationErrorCollector(stage="Expression resolution")
+    errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
     roster = raw.variables.declarations
     registry = _registry_roster(raw)
     agent_expressions = frozenset(v.id for v in roster if v.scope == VariableScope.AGENT and v.expression is not None)
@@ -363,9 +364,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
         levels[name] = MappingProxyType(checked)
 
     pack_operands = _pack_operands(levels)
-    # Several levels can surface the same pack-scoped refusal at the same origin.
-    if errors.issues:
-        raise CompilationError(errors.stage, dict.fromkeys(errors.issues))
+    errors.check_and_raise()
     return CheckedExpressions(
         MappingProxyType(sites), MappingProxyType(levels), MappingProxyType(command_trees), MappingProxyType(pack_operands)
     )

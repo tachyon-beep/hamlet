@@ -91,8 +91,8 @@ markers and diagnostics cite it. `UniverseCompiler.compile` (`universe/compiler.
 | 7 | Levels | Per level: action space, legality, token spec, VFS hashes, transition schedule (rules included), family hashes, interaction programs, terminals, item spawn program, reward program | `compiler.py:397-638` |
 | 8 | Emit | Refuse if the pack changed during compilation; build the `CompiledUniverse`; write the cache atomically | `compiler.py:259-297`, `640-692` |
 
-Stages 1 to 8 log an INFO marker (`Stage N: …`); stage 0 does not log one. Two ordering details
-the table hides:
+The compiler logs an INFO marker (`Stage N: …`) when each stage starts, including preflight.
+Two ordering details affect what appears in the log.
 
 - The effect catalog is lowered to programs **after** the level stage (`compiler.py:234-257`),
   though its errors carry the Shared stage label. (At 07b865072 this was because it was bound to
@@ -207,21 +207,18 @@ Stage 7 lowers each level's declarations into executable, hashable programs
 
 ## 6. Diagnostics
 
-Every refusal is a `CompilationMessage` with a code, a message and a location
-(`universe/errors.py:10`). Collectors accumulate problems and raise once
-(`CompilationErrorCollector.check_and_raise`, `errors.py:90`), so an author sees all of a stage's
-failures in one run. Locations come from discovery's source map, keyed by family, scope and
-entity rather than filename, so they stay right after a file is moved or split. The CLI prints
-`[CODE] file:line - message` and exits 1, never a traceback; a refusal raised below the CLI
-without its own code is reported as `UNCLASSIFIED_REFUSAL` (`__main__.py:382-394`).
+The [diagnostic registry](../../src/townlet/universe/error_codes.py) gives each code a stable
+severity and links selected codes to [repair guidance](../compiler-diagnostics.md).
+`CompilationMessage` carries the authored location and, when a correction is unambiguous, a
+suggested edit. Discovery indexes locations by family, scope and field so moving a declaration
+or splitting a catalog preserves the link to the authored line.
 
-The code catalog is the `ErrorCode` enum (`universe/error_codes.py`); read it rather than a copy.
-The numbered `UAC-RES-001`/`UAC-VAL-*`/`DAC-REF-*` vocabulary of older documents is gone.
-
-**There is almost no warning channel.** The only non-refusal output from compilation is the token
-census advisory for a `mean` aggregator, logged with `logger.warning`
-(`compilers/observation.py:153-158`; `compiler.py:532-533`), stored on the level and shown only
-in `inspect --format json` as `token_advisories` (`__main__.py:301`). Everything an author should see and might intend belongs to `check`.
+`CompilationError.stage` names the first failing stage. Discovery can include independent
+schema failures in the same preflight refusal. If a document cannot be attributed to a
+family, a missing declaration it could have supplied becomes a hint. A missing shared
+declaration names the affected levels together. The CLI prints `[CODE] file:line - message`
+and exits 1 on refusal. The [authoring API](../../src/townlet/universe/authoring.py) returns
+the structured messages, including hints, without parsing terminal text.
 
 > **Open question for John:** Should "looks wrong but may be intended" findings that are cheap to
 > find statically (an effect scope with budget 0, an item `tags` list, a `for_each … as:` name)
@@ -229,11 +226,11 @@ in `inspect --format json` as `token_advisories` (`__main__.py:301`). Everything
 
 > **John's ruling (12 Dec 2026, CHANGES.md q25):** Everything advisory goes in `check`; `compile` only accepts or refuses.
 
-*Landed since (#121, 00f971ec):* the census advisory is still logged during compile
-(`universe/compiler.py:538-539`), and `inspect --level` prints it as `ADVISORY:` lines beside the
-level's `degraded:` stamp lines (`universe/__main__.py:198-201`). The stamps (`history_only`,
-`sums_only`, §12.2) are recorded facts, not refusals or advisories. *Not built yet:* q25's move of
-the advisory out of `compile` into `check`.
+The compiler still logs the census advisory during a fresh compile. Moving it into `check`
+remains open under q25. The level also records binding degradations (`history_only` and
+`sums_only`, §12.2). Both the census advisory and those recorded facts appear in
+`inspect --level`. The authoring API presents them with warning severity on a successful
+compile or cache hit. Neither changes whether a pack compiles.
 
 ---
 

@@ -4,6 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+from townlet.universe.error_codes import DiagnosticSeverity, ErrorCode
+
+if TYPE_CHECKING:
+    from townlet.universe.compiled import CompiledUniverse
+    from townlet.universe.source_map import SourceMap
 
 
 @dataclass(frozen=True)
@@ -13,6 +20,19 @@ class CompilationMessage:
     code: str | None
     message: str
     location: str | None = None
+    suggested_edit: str | None = None
+    severity: DiagnosticSeverity = field(init=False)
+    help_ref: str | None = field(init=False)
+
+    def __post_init__(self) -> None:
+        # Expression checkers may supply the serialized spelling of a code.
+        if self.code is not None and self.code in ErrorCode:
+            registered = ErrorCode(self.code)
+            object.__setattr__(self, "severity", registered.severity)
+            object.__setattr__(self, "help_ref", registered.help_ref)
+        else:
+            object.__setattr__(self, "severity", DiagnosticSeverity.ERROR)
+            object.__setattr__(self, "help_ref", None)
 
     def format(self) -> str:
         parts: list[str] = []
@@ -33,14 +53,17 @@ class CompilationError(Exception):
         self,
         stage: str,
         errors: Iterable[CompilationMessage | str],
-        hints: Iterable[str] | None = None,
-        warnings: Iterable[str] | None = None,
+        hints: Iterable[CompilationMessage | str] | None = None,
+        warnings: Iterable[CompilationMessage | str] | None = None,
     ):
         self.stage = stage
-        self.issues: list[CompilationMessage] = [_coerce_issue(issue) for issue in errors]
+        self.issues = [_coerce_issue(issue, None) for issue in errors]
         self.errors = [issue.format() for issue in self.issues]
-        self.hints = list(hints or [])
-        self.warnings = list(warnings or [])
+        advice = tuple(dict.fromkeys(_coerce_issue(hint, ErrorCode.COMPILER_HINT) for hint in hints or ()))
+        notices = tuple(dict.fromkeys(_coerce_issue(warning, ErrorCode.COMPILER_WARNING) for warning in warnings or ()))
+        self.diagnostics = (*self.issues, *advice, *notices)
+        self.hints = [hint.message for hint in advice]
+        self.warnings = [warning.message for warning in notices]
         message_lines = [f"{stage} failed:"] + [f"  - {msg}" for msg in self.errors]
         if self.hints:
             message_lines.append("Hints:")
@@ -51,10 +74,37 @@ class CompilationError(Exception):
         super().__init__("\n".join(message_lines))
 
 
-def _coerce_issue(issue: CompilationMessage | str) -> CompilationMessage:
+def _coerce_issue(issue: CompilationMessage | str, code: ErrorCode | None) -> CompilationMessage:
     if isinstance(issue, CompilationMessage):
         return issue
-    return CompilationMessage(code=None, message=str(issue), location=None)
+    return CompilationMessage(code=code, message=str(issue), location=None)
+
+
+def compilation_advisories(compiled: CompiledUniverse, source_map: SourceMap | None) -> tuple[CompilationMessage, ...]:
+    """Locate the artifact's level advisories against this compile's source snapshot, even on cache hits."""
+    messages: list[CompilationMessage] = []
+    for name, level in compiled.all_levels.items():
+        encoder = f"levels/{name}/brain:encoder"
+        for note in level.token_advisories:
+            messages.append(
+                CompilationMessage(
+                    ErrorCode.TOKEN_CENSUS,
+                    f"[{name}] {note}",
+                    source_map.lookup(f"{encoder}.aggregator.type") if source_map is not None else None,
+                )
+            )
+        for degradation in level.binding_degradations:
+            field_name = "slot_identity"
+            if degradation.kind == "sums_only":
+                field_name = "row_encoder.mode"
+            messages.append(
+                CompilationMessage(
+                    ErrorCode.TOKEN_BINDING_DEGRADED,
+                    f"[{name}] {degradation.line}",
+                    source_map.lookup(f"{encoder}.{field_name}") if source_map is not None else None,
+                )
+            )
+    return tuple(messages)
 
 
 @dataclass
@@ -63,8 +113,8 @@ class CompilationErrorCollector:
 
     stage: str = ""
     _issues: list[CompilationMessage] = field(default_factory=list)
-    hints: list[str] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
+    hints: list[CompilationMessage | str] = field(default_factory=list)
+    warnings: list[CompilationMessage | str] = field(default_factory=list)
 
     @property
     def errors(self) -> list[str]:
@@ -80,7 +130,7 @@ class CompilationErrorCollector:
         else:
             self._issues.append(CompilationMessage(code=code, message=message, location=location))
 
-    def add_hint(self, hint: str) -> None:
+    def add_hint(self, hint: CompilationMessage | str) -> None:
         self.hints.append(hint)
 
     def extend(self, messages: Iterable[CompilationMessage | str]) -> None:
@@ -91,7 +141,8 @@ class CompilationErrorCollector:
         if self._issues:
             raise CompilationError(
                 stage_label or self.stage or "Compiler",
-                self._issues,
+                # The same pack declaration can be checked once per inheriting level.
+                dict.fromkeys(self._issues),
                 self.hints,
                 self.warnings,
             )

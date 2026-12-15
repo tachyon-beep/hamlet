@@ -8,6 +8,7 @@ from typing import Annotated, Any, Literal, TypeGuard
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError, ValidationInfo, field_validator, model_validator
 
+from townlet.config.errors import DuplicateIdentifierError
 from townlet.config.trait_roles import TraitRoles
 from townlet.vfs.access_policy import validate_static_access
 from townlet.vfs.schema import Bounds, NormalizationSpec, VariableScope, check_bounds
@@ -351,14 +352,14 @@ class VariablesConfig(BaseModel):
     @model_validator(mode="after")
     def validate_roster(self) -> VariablesConfig:
         if len(set(self.item_profiles)) != len(self.item_profiles):
-            raise ValueError("Duplicate item profile identifiers")
+            raise DuplicateIdentifierError("Duplicate item profile identifiers")
         if any(not is_item_profile_name(name) for name in self.item_profiles):
             raise ValueError("Item profile identifiers must be nonempty and contain no element separators")
         seen: set[tuple[str | None, str]] = set()
         for index, variable in enumerate(self.declarations):
             identity = (variable.item_profile if variable.scope == VariableScope.ITEM else None, variable.id)
             if identity in seen:
-                raise ValueError(f"Duplicate variable identifier {identity}")
+                raise DuplicateIdentifierError(f"Duplicate variable identifier {identity}")
             seen.add(identity)
             if variable.scope == VariableScope.ITEM and variable.item_profile not in self.item_profiles:
                 raise _item_profile_error(

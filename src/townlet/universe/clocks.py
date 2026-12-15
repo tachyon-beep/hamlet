@@ -31,6 +31,7 @@ class ClockPeriods:
 
     periods: dict[str, int | None]
     global_locations: dict[str, str]
+    invalid_expressions: frozenset[str]
 
     def resolve(self, authored: AuthoredLevelConfig) -> LevelConfig:
         day_length = authored.day_length
@@ -69,6 +70,7 @@ def collect_clock_periods(
     )
     periods: dict[str, int | None] = {}
     global_locations: dict[str, str] = {}
+    invalid_expressions: set[str] = set()
     for index, (variable, raw_variable) in enumerate(zip(variables.declarations, raw_declarations, strict=True)):
         if variable.scope != VariableScope.GLOBAL:
             continue
@@ -84,6 +86,7 @@ def collect_clock_periods(
         try:
             ast = check_expr(variable.expression, at(f"{prefix}.expression"), GLOBAL_EXPRESSION, namespace).ast
         except ExpressionCheckError as exc:
+            invalid_expressions.add(variable.id)
             for kind, message in exc.problems:
                 errors.add(message, code=ErrorCode.VFS_PROFILE_COMPILE if kind is None else kind, location=exc.origin.location)
             continue
@@ -102,7 +105,7 @@ def collect_clock_periods(
             periods[variable.id] = int(period)
         else:
             periods[variable.id] = None
-    return ClockPeriods(periods, global_locations)
+    return ClockPeriods(periods, global_locations, frozenset(invalid_expressions))
 
 
 def lower_level(
@@ -111,22 +114,24 @@ def lower_level(
     """Produce resolved level settings without replacing its authored declaration."""
     profiles = store.raw_decl("variables", None)
     variables = parsed.get((None, "variables"))
-    if profiles is not None and variables is not None:
-        clocks = collect_clock_periods(
-            typed_decl(variables, VariablesConfig).value,
-            profiles.value["declarations"],
-            at=profiles.at,
-            errors=store.errors,
-        )
-    else:
-        clocks = ClockPeriods({}, {})
+    if profiles is None or variables is None:
+        return {}  # Missing or invalid variables cannot establish a clock roster.
+    clocks = collect_clock_periods(
+        typed_decl(variables, VariablesConfig).value,
+        profiles.value["declarations"],
+        at=profiles.at,
+        errors=store.errors,
+    )
     adjusted: dict[tuple[str | None, str], Decl[BaseModel]] = {}
     for scope in store.level_names:
         declaration = parsed.get((scope, "level"))
         if declaration is None:
             continue
+        authored = typed_decl(declaration, AuthoredLevelConfig).value
+        if isinstance(authored.day_length, ClockReference) and authored.day_length.period_of in clocks.invalid_expressions:
+            continue  # The expression failure already identifies the offending variable.
         try:
-            value = clocks.resolve(typed_decl(declaration, AuthoredLevelConfig).value)
+            value = clocks.resolve(authored)
         except ValueError as exc:
             store.errors.add(str(exc), code=ErrorCode.CLOCK_REFERENCE, location=declaration.at("day_length.period_of").location)
             continue

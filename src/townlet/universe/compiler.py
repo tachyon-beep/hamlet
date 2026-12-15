@@ -133,6 +133,7 @@ class UniverseCompiler:
     """Entry point for compiling config packs into CompiledUniverse artifacts."""
 
     def __init__(self) -> None:
+        self.source_map: SourceMap | None = None
         self._observation_compiler = ObservationCompiler()
         self._action_compiler = ActionCompiler()
         self._effects_compiler = EffectsCompiler()
@@ -149,6 +150,8 @@ class UniverseCompiler:
 
     def compile(self, experiment_dir: Path, *, use_cache: bool = True, write_cache: bool = True) -> CompiledUniverse:
         """Compile every level of a pack, optionally reading but never writing when write_cache is false."""
+        self.source_map = None
+        self._log_stage(CompilationStage.PREFLIGHT)
         experiment_dir = Path(experiment_dir).resolve()
         self.config_pack_path = experiment_dir
 
@@ -157,6 +160,7 @@ class UniverseCompiler:
         # Discover and parse the YAML before checking the cache. The fingerprint
         # and the declaration comparison both use this same snapshot.
         declarations = DeclarationStore.discover(experiment_dir)
+        self.source_map = declarations.source_map
 
         # Optional cache fast-path. The artifact is content-addressed: its file name is
         # derived from the provenance of everything it depends on, one file per pack.
@@ -706,7 +710,7 @@ class UniverseCompiler:
                         superseded.unlink()
             except Exception as exc:
                 raise CompilationError(
-                    stage="Cache Write",
+                    stage=CompilationStage.EMIT.label,
                     errors=[
                         CompilationMessage(
                             code=ErrorCode.CACHE_WRITE_FAILED,

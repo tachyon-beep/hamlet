@@ -79,7 +79,8 @@ def test_missing_drive_names_declaration_instead_of_filename(pack: Path) -> None
         UniverseCompiler().compile(pack, use_cache=False)
     assert any(
         issue.code == ErrorCode.DECLARATION_MISSING
-        and issue.location == f"{pack / 'levels' / LEVEL}:1"
+        and issue.location == f"{pack}:1"
+        and LEVEL in issue.message
         and "drive declaration" in issue.message
         for issue in caught.value.issues
     )

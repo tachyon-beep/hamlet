@@ -24,7 +24,7 @@ from townlet.substrate.base import SpatialSubstrate
 from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 from townlet.training.per_sampling import SUCCESSIVE
 from townlet.universe.error_codes import ErrorCode
-from townlet.universe.errors import CompilationErrorCollector
+from townlet.universe.errors import CompilationErrorCollector, CompilationMessage
 from townlet.universe.raw_configs_v21 import RawConfigsV21, RawLevel
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
@@ -207,13 +207,25 @@ def validate_arena_placement(level: RawLevel, location: str, errors: Compilation
     entries = arena.placement.affordances
     enabled = set(level.settings.enabled_affordances)
     declared = {affordance.name for affordance in level.affordances.affordances}
-    for names, description in (
-        (enabled - entries.keys(), "missing enabled affordances"),
-        (entries.keys() - declared, "undeclared affordances"),
-        ((entries.keys() & declared) - enabled, "affordances not enabled"),
-    ):
-        if names:
-            errors.add(f"Arena placement {description}: {sorted(names)}.", code=ErrorCode.ARENA_PLACEMENT_ROSTER, location=location)
+    roster = f"levels/{level.name}/arena:placement.affordances"
+    if missing := (enabled & declared) - entries.keys():
+        errors.add(
+            f"Arena placement missing enabled affordances: {sorted(missing)}.",
+            code=ErrorCode.ARENA_PLACEMENT_ROSTER,
+            location=locate(source_map, roster, location),
+        )
+    for name in entries:
+        if name not in declared:
+            description = "undeclared affordances"
+        elif name not in enabled:
+            description = "affordances not enabled"
+        else:
+            continue
+        errors.add(
+            f"Arena placement {description}: {[name]}.",
+            code=ErrorCode.ARENA_PLACEMENT_ROSTER,
+            location=locate(source_map, f"{roster}.{name}", location),
+        )
 
     grid_valid = True
     if isinstance(arena, GridArena):
@@ -679,10 +691,15 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
         for level_name, level in raw.levels.items():
             if level.settings.active_vision == "partial":
                 errors.add(
-                    "level.active_vision 'partial' has nothing to filter on an aspatial substrate; "
-                    "declare active_vision: global with vision_range: null.",
-                    code=ErrorCode.VISION_INCOMPATIBLE,
-                    location=locate(source_map, f"levels/{level_name}/level", str(experiment_dir / "levels" / level_name / "level")),
+                    CompilationMessage(
+                        ErrorCode.VISION_INCOMPATIBLE,
+                        "level.active_vision 'partial' has nothing to filter on an aspatial substrate. "
+                        "Declare active_vision: global with vision_range: null.",
+                        locate(
+                            source_map, f"levels/{level_name}/level:active_vision", str(experiment_dir / "levels" / level_name / "level")
+                        ),
+                        suggested_edit="active_vision: global\nvision_range: null",
+                    )
                 )
 
     for level in raw.levels.values():
@@ -709,15 +726,16 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
         if level_affordance_names != env_affordance_names:
             missing = env_affordance_names - level_affordance_names
             extra = level_affordance_names - env_affordance_names
+            location = locate(source_map, f"levels/{level_name}/affordances:affordances", str(level_dir / "affordances"))
             errors.add(
                 f"Affordance vocabulary mismatch with environment declaration at {environment_location}.",
                 code=ErrorCode.AFFORDANCE_VOCAB_MISMATCH,
-                location=locate(source_map, f"levels/{level_name}/affordances", str(level_dir / "affordances")),
+                location=location,
             )
             if missing:
-                errors.add_hint(f"Missing affordances: {sorted(missing)}")
+                errors.add_hint(CompilationMessage(ErrorCode.AFFORDANCE_HINT, f"Missing affordances: {sorted(missing)}", location))
             if extra:
-                errors.add_hint(f"Unexpected affordances: {sorted(extra)}")
+                errors.add_hint(CompilationMessage(ErrorCode.AFFORDANCE_HINT, f"Unexpected affordances: {sorted(extra)}", location))
 
         normalized_enabled = set(level.settings.enabled_affordances)
         invalid_enabled = normalized_enabled - env_affordance_names

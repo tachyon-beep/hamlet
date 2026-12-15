@@ -128,13 +128,24 @@ Identity = Callable[[Any], str | tuple[str, str] | None]
 
 
 @dataclass(frozen=True)
+class MemberIdentity:
+    """Resolve one member and identify the field to mark on a collision (None for a scalar)."""
+
+    field: str | None
+    identify: Identity
+
+    def __call__(self, value: Any) -> str | tuple[str, str] | None:
+        return self.identify(value)
+
+
+@dataclass(frozen=True)
 class Catalog:
     """Declare how each list independently identifies and merges its members.
 
     ``keyed`` names mappings that every fragment writes and that merge by key: a key in two
     fragments is refused, naming both."""
 
-    identity: Mapping[str, Identity]
+    identity: Mapping[str, MemberIdentity]
     headers: frozenset[str]
     keyed: frozenset[str]
 
@@ -172,7 +183,7 @@ class Family[M: BaseModel]:
     ) = None
     validate_input: Callable[[Decl[Mapping[str, Any]], DeclarationStore], None] | None = None
     entity_key: Callable[[str | tuple[str, str]], str] | None = None
-    aliases: Mapping[str, Identity] | None = None
+    aliases: Mapping[str, MemberIdentity] | None = None
     stamp_checkpoint: bool = True
 
     def __post_init__(self) -> None:
@@ -223,7 +234,7 @@ class Family[M: BaseModel]:
         return {self.key: payload} if self.dto_wrapper else dict(payload)
 
     @property
-    def member_identities(self) -> Mapping[str, Identity]:
+    def member_identities(self) -> Mapping[str, MemberIdentity]:
         if self.merge is not None:
             return self.merge.identity
         return self.aliases if self.aliases is not None else {}
@@ -234,7 +245,7 @@ class CustomActionLabels(BaseModel):
     custom: dict[StrictInt, str]
 
 
-def _field(name: str) -> Identity:
+def _field(name: str) -> MemberIdentity:
     def identify(value: Any) -> str | None:
         if isinstance(value, Mapping):
             field = value.get(name)
@@ -242,7 +253,7 @@ def _field(name: str) -> Identity:
                 return field
         return None
 
-    return identify
+    return MemberIdentity(name, identify)
 
 
 def _resolved_rule_identity(value: RulesConfig, ctx: HashContext) -> ResolvedValue:
@@ -443,7 +454,11 @@ FAMILIES: tuple[Family[Any], ...] = (
         VariablesConfig,
         Scope.PACK,
         True,
-        Catalog({"declarations": _variable, "item_profiles": _profile}, frozenset({"version"}), frozenset({"traits"})),
+        Catalog(
+            {"declarations": MemberIdentity("id", _variable), "item_profiles": MemberIdentity(None, _profile)},
+            frozenset({"version"}),
+            frozenset({"traits"}),
+        ),
         Role.GATES_RESUME,
         entity_key=_variable_key,
         validate_input=_check_traits,

@@ -17,9 +17,11 @@ a rule by its id.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from townlet.config.errors import DuplicateIdentifierError
 
 __all__ = [
     "TransitionRuleConfig",
@@ -27,6 +29,15 @@ __all__ = [
     "RulesConfig",
     "effective_rule_sources",
 ]
+
+
+def _nonblank_condition(value: str) -> str:
+    if not value.strip():
+        raise ValueError("condition must be null or a non-empty expression")
+    return value
+
+
+_Condition = Annotated[str, AfterValidator(_nonblank_condition)] | None
 
 
 class TransitionRuleWriteConfig(BaseModel):
@@ -72,7 +83,7 @@ class TransitionRuleWriteConfig(BaseModel):
         ),
     )
 
-    condition: str | None = Field(
+    condition: _Condition = Field(
         description="Optional predicate gating this write, combined with the rule-level condition. Pass null for unconditional writes.",
     )
 
@@ -103,15 +114,12 @@ class TransitionRuleWriteConfig(BaseModel):
         description="Audit label override; derived as rule_id:effect (or rule_id:variable_id) when omitted (computed)",
     )
 
-    @model_validator(mode="after")
-    def validate_write(self) -> TransitionRuleWriteConfig:
-        if self.condition is not None and not self.condition.strip():
-            raise ValueError("condition must be null or a non-empty expression")
-        if self.clamp is not None:
-            low, high = self.clamp
-            if low > high:
-                raise ValueError("clamp lower bound must be <= upper bound")
-        return self
+    @field_validator("clamp")
+    @classmethod
+    def validate_clamp(cls, value: tuple[float, float] | None) -> tuple[float, float] | None:
+        if value is not None and value[0] > value[1]:
+            raise ValueError("clamp lower bound must be <= upper bound")
+        return value
 
 
 class TransitionRuleConfig(BaseModel):
@@ -129,7 +137,7 @@ class TransitionRuleConfig(BaseModel):
         description="Transition phase the rule's writes default to (canonically after_effects)",
     )
 
-    condition: str | None = Field(
+    condition: _Condition = Field(
         description="Optional rule-level predicate combined with each write's condition. Pass null for unconditional rules.",
     )
 
@@ -143,12 +151,6 @@ class TransitionRuleConfig(BaseModel):
         ge=0,
         description="Ordering key within the phase; derived from declaration order when omitted (computed)",
     )
-
-    @model_validator(mode="after")
-    def validate_rule(self) -> TransitionRuleConfig:
-        if self.condition is not None and not self.condition.strip():
-            raise ValueError("condition must be null or a non-empty expression")
-        return self
 
 
 class RulesConfig(BaseModel):
@@ -174,7 +176,7 @@ class RulesConfig(BaseModel):
         seen: set[str] = set()
         for rule in self.rules:
             if rule.id in seen:
-                raise ValueError(f"Duplicate transition rule id '{rule.id}'")
+                raise DuplicateIdentifierError(f"Duplicate transition rule id '{rule.id}'")
             seen.add(rule.id)
         return self
 

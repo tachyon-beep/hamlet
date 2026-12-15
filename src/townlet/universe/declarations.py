@@ -13,10 +13,11 @@ from typing import Any, Final
 import yaml
 from pydantic import BaseModel, ValidationError
 
+from townlet.config.errors import DuplicateIdentifierError
 from townlet.universe import families
 from townlet.universe.error_codes import ErrorCode
-from townlet.universe.errors import CompilationErrorCollector
-from townlet.universe.families import Family, Identity, Scope
+from townlet.universe.errors import CompilationErrorCollector, CompilationMessage
+from townlet.universe.families import Family, MemberIdentity, Scope
 from townlet.universe.source_map import SourceMap
 from townlet.universe.stages import CompilationStage
 from townlet.world.expression.checked import Origin
@@ -60,15 +61,23 @@ class DeclarationLoader(yaml.SafeLoader):
     """Safe YAML loader that refuses duplicate keys before they disappear."""
 
 
+class _DeclarationKeyError(ValueError):
+    """Carry the offending key's mark just as PyYAML does for syntax errors."""
+
+    def __init__(self, message: str, node: yaml.Node) -> None:
+        super().__init__(message)
+        self.problem_mark = node.start_mark
+
+
 def _construct_mapping(loader: DeclarationLoader, node: yaml.MappingNode) -> MarkedMapping:
     result = MarkedMapping(node.start_mark.line + 1, node.start_mark.column + 1)
     for key_node, value_node in node.value:
         key = loader.construct_object(key_node, deep=True)
         line = key_node.start_mark.line + 1
         if not isinstance(key, (str, int)):
-            raise ValueError(f"Declaration keys must be strings or integer identifiers (line {line})")
+            raise _DeclarationKeyError(f"Declaration keys must be strings or integer identifiers (line {line})", key_node)
         if key in result:
-            raise ValueError(f"Duplicate declaration key '{key}' at lines {result.key_lines[key]} and {line}")
+            raise _DeclarationKeyError(f"Duplicate declaration key '{key}' at lines {result.key_lines[key]} and {line}", key_node)
         result.key_lines[key] = line
         result.key_columns[key] = key_node.start_mark.column + 1
         result[key] = loader.construct_object(value_node, deep=True)
@@ -167,13 +176,16 @@ class DeclarationStore:
         self.document_text: dict[Path, str] = {}
         self.config_mtime = 0.0
         self.declarations: dict[tuple[str | None, str], Decl[Mapping[str, Any]]] = {}
+        self._unattributed: set[str | None] = set()
+        self._malformed: set[tuple[str | None, str]] = set()
+        self._duplicate_members: set[str] = set()
         self.source_map = SourceMap()
         levels_dir = experiment_dir / "levels"
         if levels_dir.is_dir() and levels_dir.resolve().is_relative_to(experiment_dir):
             self.level_names = tuple(sorted(path.name for path in levels_dir.iterdir() if path.is_dir() and not path.name.startswith(".")))
         else:
             self.level_names = ()
-        self.errors = CompilationErrorCollector(stage=CompilationStage.PARSE.label)
+        self.errors = CompilationErrorCollector(stage=CompilationStage.PREFLIGHT.label)
 
     def config_hash(self) -> str:
         """Hash the captured UTF-8 text and pack-relative path in discovery order.
@@ -209,7 +221,8 @@ class DeclarationStore:
                 if effective is not None and effective.scope is None:
                     store._index_origins(effective, f"levels/{scope}/{family.key}")
         if store.errors.issues:
-            store.load()  # Include DTO errors in the same refusal as transport errors.
+            store.load()  # Keep independent DTO errors under the first failing stage.
+        store.errors.stage = CompilationStage.PARSE.label
         return store
 
     @staticmethod
@@ -261,7 +274,16 @@ class DeclarationStore:
                     store.config_mtime = max(store.config_mtime, os.fstat(handle.fileno()).st_mtime)
                 store.document_text[path] = source
                 documents = list(yaml.load_all(source, Loader=DeclarationLoader))
+            except (OSError, UnicodeDecodeError) as exc:
+                store._unattributed.add(scope)
+                line = 1
+                if isinstance(exc, UnicodeDecodeError):
+                    # Include the offending byte so a failure just after a newline counts as a new line.
+                    line = len(exc.object[: exc.start + 1].splitlines())
+                store.errors.add(f"Cannot read declaration: {exc}", code=ErrorCode.DECLARATION_READ_ERROR, location=f"{path}:{line}")
+                continue
             except (yaml.YAMLError, ValueError) as exc:
+                store._unattributed.add(scope)
                 mark = getattr(exc, "problem_mark", None)
                 if mark is not None:
                     line = mark.line + 1
@@ -294,6 +316,7 @@ class DeclarationStore:
             line = document.line
         keys = ", ".join(f"'{family.key}:'" for family in families.FAMILIES if family.scope.admits(scope is not None))
         if not isinstance(document, MarkedMapping) or not document or any(not isinstance(key, str) for key in document):
+            self._unattributed.add(scope)
             self.errors.add(
                 f"Expected a nonempty mapping of declaration wrappers. Use a wrapper key: {keys}",
                 code=ErrorCode.DECLARATION_UNKNOWN,
@@ -319,6 +342,7 @@ class DeclarationStore:
                     location=root.location,
                 )
             elif not isinstance(payload, MarkedMapping):
+                self._malformed.add((scope, family.key))
                 self.errors.add(
                     f"{family.key} declaration must be a mapping under '{family.key}:'. Use one wrapper key: {keys}",
                     code=ErrorCode.LOAD_ERROR if scope is None else ErrorCode.LEVEL_LOAD_ERROR,
@@ -327,6 +351,7 @@ class DeclarationStore:
             else:
                 self._add(Decl(family, scope, MappingProxyType(payload), _origins(payload, root)))
         if remaining:
+            self._unattributed.add(scope)
             first = min(remaining, key=lambda key: document.key_lines[key])
             origins = ", ".join(f"{key} at {path}:{document.key_lines[key]}" for key in sorted(remaining))
             moved = "".join(f" {_MOVED_FAMILIES[key]}" for key in sorted(remaining) if key in _MOVED_FAMILIES)
@@ -367,23 +392,28 @@ class DeclarationStore:
 
     def _duplicates(
         self,
-        identity: Identity,
+        identity: MemberIdentity,
         field: str,
         previous: Decl[Mapping[str, Any]] | None,
         incoming: Decl[Mapping[str, Any]],
         values: list[Any],
     ) -> None:
+        def identifier_path(index: int) -> str:
+            member = f"{field}[{index}]"
+            return member if identity.field is None else _member(member, identity.field)
+
         seen: dict[str | tuple[str, str], Origin] = {}
         if previous is not None and isinstance(prior := previous.value.get(field), list):
             for index, item in enumerate(prior):
                 if (key := identity(item)) is not None and key not in seen:
-                    seen[key] = previous.at(f"{field}[{index}]")
+                    seen[key] = previous.at(identifier_path(index))
         for index, item in enumerate(values):
             key = identity(item)
             if key is None:
                 continue  # The schema reports malformed identities.
-            origin = incoming.at(f"{field}[{index}]")
+            origin = incoming.at(identifier_path(index))
             if key in seen:
+                self._duplicate_members.add(incoming.key)
                 if isinstance(key, tuple):
                     label = ":".join(key)
                 else:
@@ -471,15 +501,50 @@ class DeclarationStore:
     def _require_families(self) -> None:
         if not self.level_names:
             self.errors.add("No level declarations found", code=ErrorCode.NO_LEVELS, location=f"{self.experiment_dir}:1")
-        for scope in (None, *self.level_names):
-            for family in families.FAMILIES:
-                if family.required_at(scope is not None) and family.effective_decl(self.declarations, scope) is None:
-                    directory = self.experiment_dir
-                    if scope is not None:
-                        directory = directory / "levels" / scope
-                    self.errors.add(
-                        f"Missing required {family.key} declaration", code=ErrorCode.DECLARATION_MISSING, location=f"{directory}:1"
-                    )
+        for family in families.FAMILIES:
+            if not family.required:
+                continue
+            # A known wrapper with an invalid payload already has a located refusal.
+            # An unreadable document could supply any missing wrapper in its own scope.
+            if family.scope.admits(False) and ((None, family.key) in self._malformed or (None, family.key) in self.declarations):
+                continue
+            if family.required_at(False):
+                self._report_missing(family.key, [], None in self._unattributed)
+                continue
+            missing: list[str] = []
+            uncertain: list[str] = []
+            for level in self.level_names:
+                if (level, family.key) in self._malformed or (level, family.key) in self.declarations:
+                    continue
+                if family.scope is Scope.LEVEL:
+                    self._report_missing(family.key, [level], level in self._unattributed)
+                elif level in self._unattributed or None in self._unattributed:
+                    uncertain.append(level)
+                else:
+                    missing.append(level)
+            # One missing pack default may leave many levels without a declaration.
+            if missing:
+                self._report_missing(family.key, missing, False)
+            if uncertain:
+                self._report_missing(family.key, uncertain, True)
+
+    def _report_missing(self, family: str, levels: list[str], tentative: bool) -> None:
+        directory = self.experiment_dir
+        if len(levels) == 1:
+            directory = directory / "levels" / levels[0]
+        subject = f"required {family} declaration"
+        if levels:
+            subject += f" for levels {', '.join(levels)}"
+        if tentative:
+            self.errors.add_hint(
+                CompilationMessage(
+                    ErrorCode.DECLARATION_UNRESOLVED,
+                    f"Could not confirm the {subject}. Check again after repairing the unreadable declaration.",
+                    f"{directory}:1",
+                )
+            )
+        else:
+            self.errors.add(f"Missing {subject}", code=ErrorCode.DECLARATION_MISSING, location=f"{directory}:1")
 
     def raw_decl(self, family: str, scope: str | None) -> Decl[Mapping[str, Any]] | None:
         return self.declarations.get((scope, family))
@@ -518,8 +583,21 @@ class DeclarationStore:
         try:
             value = family.schema.model_validate(family.input_value(payload))
         except ValidationError as exc:
-            for issue in exc.errors(include_url=False):
+            issues = exc.errors(include_url=False)
+            for issue in issues:
                 segments = issue["loc"]
+                context = issue.get("ctx")
+                if declaration.key in self._duplicate_members and context and isinstance(context.get("error"), DuplicateIdentifierError):
+                    continue  # Discovery already located both members. Preserve all other DTO errors.
+                if (
+                    issue["type"] == "too_short"
+                    and isinstance(issue["input"], list)
+                    and len(issue["input"]) >= issue["ctx"]["min_length"]
+                    and any(len(child["loc"]) > len(segments) and child["loc"][: len(segments)] == segments for child in issues)
+                ):
+                    # Pydantic counts only valid elements. The authored list was
+                    # long enough and each rejected element has its own error.
+                    continue
                 if family.dto_wrapper and segments and segments[0] == family.key:
                     segments = segments[1:]
                 if issue["type"] == "missing" and len(segments) == 1 and family.merge is not None and segments[0] in family.merge.keyed:
@@ -530,7 +608,7 @@ class DeclarationStore:
                     if isinstance(node, Mapping):
                         # Tagged union errors name the chosen tag as a synthetic path
                         # segment. It is not a YAML key and has no origin of its own.
-                        if segment not in node and any(node.get(key) == segment for key in ("type", "strategy", "mode")):
+                        if segment not in node and any(node.get(key) == segment for key in ("type", "strategy", "mode", "kind")):
                             continue
                         node = node.get(segment)
                     elif isinstance(node, list) and isinstance(segment, int) and segment < len(node):
@@ -538,13 +616,27 @@ class DeclarationStore:
                     else:
                         node = None
                     pointer = _member(pointer, segment)
+                if issue["type"] == "union_tag_invalid" and isinstance(node, Mapping) and context:
+                    # Pydantic stringifies the tag even for numbers and null.
+                    # The quoted discriminator tells us which YAML key it read.
+                    for key in node:
+                        if repr(key) == context.get("discriminator"):
+                            pointer = _member(pointer, key)
+                            break
+                display = pointer
+                if family.key == "arena":
+                    # Keep the selected placement tag in the message. The YAML
+                    # pointer skips it because it is a value, not a field name.
+                    display = "arena"
+                    for segment in segments:
+                        display = _member(display, segment)
                 message = issue["msg"]
                 if issue["type"] == "extra_forbidden":
                     match (family.key, *segments):
                         case ("variables", "declarations", int(), "profile") | ("items", "item_types", int(), "vfs_profile"):
                             message += f". Replace {segments[-1]} with item_profile from variables.item_profiles"
                 self.errors.add(
-                    f"Invalid {family.key} declaration ({pointer or family.key}): {message}",
+                    f"Invalid {family.key} declaration ({display or family.key}): {message}",
                     code=code,
                     location=declaration.at(pointer).location,
                 )

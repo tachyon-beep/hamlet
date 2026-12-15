@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from pydantic_core import PydanticCustomError
 
 from townlet.config.effects_config import CommandConfig
+from townlet.config.errors import DuplicateIdentifierError
 from townlet.config.interaction_type import AFFORDANCE_LIFECYCLE_STAGES, PROGRESS_INTERACTION_TYPES, InteractionType
 from townlet.config.trait_roles import TraitRoles
 
@@ -187,5 +188,7 @@ class AffordancesV2Config(BaseModel):
         names = [a.name for a in affordances]
         duplicates = [name for name in names if names.count(name) > 1]
         if duplicates:
-            raise ValueError(f"Duplicate affordance names found: {list(set(duplicates))}. Each affordance must have a unique name.")
+            raise DuplicateIdentifierError(
+                f"Duplicate affordance names found: {sorted(set(duplicates))}. Each affordance must have a unique name."
+            )
         return affordances

@@ -41,6 +41,7 @@ from townlet.items.manager import SpawnPredicateReads
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
+from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import (
     AGENT_EXPRESSION,
     ANY_ITEM,
@@ -593,7 +594,7 @@ def test_spawn_predicate_reading_a_context_bound_tick_lifetime_expression_refuse
         spawn_when="trend > 0.0",
         declarations=[_decl("trend", scope="global", lifetime="tick", expression="delta(tick)")],
     )
-    _refused(pack, "tick-lifetime expression variable 'trend'", level=ITEMS_LEVEL)
+    _refused(pack, CompilationStage.LEVELS.label, "tick-lifetime expression variable 'trend'", level=ITEMS_LEVEL)
 
 
 def test_command_pipeline_inlines_pure_expressions_and_refuses_context_bound_tick_lifetime_ones(tmp_path: Path) -> None:
@@ -612,7 +613,7 @@ def test_command_pipeline_inlines_pure_expressions_and_refuses_context_bound_tic
         [{"modify": "health", "value": "trend"}],
         declarations=[_decl("trend", lifetime="tick", expression="delta(energy)")],
     )
-    _refused(pack, "tick-lifetime expression variable 'trend'", level=ITEMS_LEVEL)
+    _refused(pack, CompilationStage.LEVELS.label, "tick-lifetime expression variable 'trend'", level=ITEMS_LEVEL)
 
 
 def test_cached_artifact_inlines_exactly_as_the_fresh_compile(tmp_path: Path) -> None:

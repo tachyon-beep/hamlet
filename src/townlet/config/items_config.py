@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from townlet.config.effects_config import CommandConfig
+from townlet.config.errors import DuplicateIdentifierError
 
 __all__ = [
     "ItemTypeConfig",
@@ -246,7 +248,7 @@ class ItemsCatalogConfig(BaseModel):
         ids = [item.id for item in v]
         if len(ids) != len(set(ids)):
             duplicates = [id for id in ids if ids.count(id) > 1]
-            raise ValueError(f"Duplicate item type IDs: {duplicates}")
+            raise DuplicateIdentifierError(f"Duplicate item type IDs: {duplicates}")
         return v
 
     @model_validator(mode="after")
@@ -423,7 +425,7 @@ class ItemAppearanceRuleConfig(BaseModel):
     )
 
     # Stored compiled expression AST (set by UniverseCompiler)
-    when_ast: Any | None = Field(default=None, exclude=True, repr=False, json_schema_extra={"identity": False})
+    when_ast: SkipJsonSchema[Any | None] = Field(default=None, exclude=True, repr=False, json_schema_extra={"identity": False})
 
     @model_validator(mode="after")
     def validate_scripted_rule(self) -> ItemAppearanceRuleConfig:
