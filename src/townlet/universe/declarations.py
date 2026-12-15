@@ -176,12 +176,17 @@ class DeclarationStore:
         self.errors = CompilationErrorCollector(stage=CompilationStage.PARSE.label)
 
     def config_hash(self) -> str:
-        """Hash the normalized documents actually consumed by this compilation."""
+        """Hash the captured UTF-8 text and pack-relative path in discovery order.
+
+        Reading in text mode normalizes newlines. Keep mapping order, comments and
+        spacing because they can affect presentation or shift declaration origins.
+        """
         digest = hashlib.sha256()
         for path, source in self.document_text.items():
-            normalized = yaml.safe_dump_all(yaml.safe_load_all(source), sort_keys=True)
-            digest.update(str(path.relative_to(self.experiment_dir)).encode("utf-8"))
-            digest.update(normalized.encode("utf-8"))
+            for part in (path.relative_to(self.experiment_dir).as_posix(), source):
+                encoded = part.encode("utf-8")
+                digest.update(len(encoded).to_bytes(8, "big"))
+                digest.update(encoded)
         return digest.hexdigest()
 
     @classmethod

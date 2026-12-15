@@ -25,9 +25,11 @@ In a second terminal, run `npm run dev` from `frontend/` and open the URL printe
 Before training, the server copies the pack's YAML declarations into `config_snapshot/`
 and verifies their content against the compiled pack. It excludes the compiler cache.
 If a permitted edit changes the configuration on resume, the server keeps the original
-and writes `config_snapshot-<config_hash>/` beside it. A repeated configuration reuses its
-verified copy. The training log names the active snapshot. A failed copy or verification
-stops launch before a rewind can remove earlier output.
+and writes `config_snapshot-<config_hash>/` beside it. This fingerprint covers relative
+file paths and YAML text, including key order, spacing and comments. Line endings are
+normalized. A repeated configuration reuses its verified copy. The training log names
+the active snapshot. A failed copy or verification stops launch before a rewind can
+remove earlier output.
 
 Repeat the launch command with the same metrics database, checkpoint root and configuration
 to continue from the latest publication. The run declaration beside the database records the

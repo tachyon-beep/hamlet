@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+from importlib import import_module
 from pathlib import Path
 
 import msgpack  # type: ignore[import]
@@ -15,6 +16,7 @@ from townlet.demo.presentation import build_bar_roster
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.declarations import DeclarationStore
+from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 
@@ -23,7 +25,7 @@ def _copy_experiment(tmp_path: Path, source: Path | None = None) -> Path:
     """Copy a v2.1 experiment directory into tmp_path."""
     experiment_src = source or Path("configs/test/model_config")
     dest = tmp_path / experiment_src.name
-    shutil.copytree(experiment_src, dest)
+    shutil.copytree(experiment_src, dest, ignore=shutil.ignore_patterns(".compiled"))
     return dest
 
 
@@ -155,6 +157,8 @@ def test_cache_preserves_authored_meter_order_even_when_mtime_is_unchanged(tmp_p
     assert build_bar_roster(stale, "L0_0_minimal") != expected
     assert compiler.cache_staleness(stale, config_dir)
     rebuilt = compiler.compile(config_dir)
+    if reorder == "source":
+        assert rebuilt.metadata.config_hash != original.metadata.config_hash
     assert build_bar_roster(rebuilt, "L0_0_minimal") == expected
     assert compiler.cache_staleness(rebuilt, config_dir) == []
 
@@ -226,6 +230,106 @@ def test_config_hash_includes_relative_yaml_paths(tmp_path: Path) -> None:
     (config_dir / "levels" / "L0_test").rename(config_dir / "levels" / "L1_test")
 
     assert DeclarationStore.discover(config_dir).config_hash() != original_hash
+
+
+def test_config_hash_reuses_discovery_snapshot_across_roots_and_line_endings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = Path("configs/test/model_config")
+    expected = DeclarationStore.discover(source).config_hash()
+    config_dir = _copy_experiment(tmp_path, source)
+    run = config_dir / "levels" / "L0_test" / "run.yaml"
+    run.write_text(run.read_text(), newline="\r\n")
+    snapshot = DeclarationStore.discover(config_dir)
+    run.write_text("run: [")
+
+    def forbid_reparse(*args, **kwargs):
+        pytest.fail("Fingerprinting must reuse the captured source without another YAML parse")
+
+    monkeypatch.setattr(yaml, "load_all", forbid_reparse)
+    assert snapshot.config_hash() == expected
+
+
+def test_config_hash_separates_paths_from_source_text(tmp_path: Path) -> None:
+    config_dir = _copy_experiment(tmp_path)
+    run = config_dir / "levels" / "L0_test" / "run.yaml"
+    body = "\n" + run.read_text()
+    # Both spellings yield the same bytes if a hash simply concatenates path and text.
+    run.write_text("#notes.yaml" + body)
+    before = DeclarationStore.discover(config_dir).config_hash()
+    run.rename(run.with_name("run.yaml#notes.yaml")).write_text(body)
+    assert DeclarationStore.discover(config_dir).config_hash() != before
+
+
+def test_origin_shift_invalidates_cache_at_unchanged_mtime_without_changing_identity(tmp_path: Path) -> None:
+    config_dir = _copy_experiment(tmp_path)
+    compiler = UniverseCompiler()
+    original = compiler.compile(config_dir)
+    run = config_dir / "levels" / "L0_test" / "run.yaml"
+    stat = run.stat()
+    run.write_text("# Launch settings\n" + run.read_text())
+    os.utime(run, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+
+    assert DeclarationStore.discover(config_dir).source_map.exact("levels/L0_test/run") == f"{run}:2"
+    assert compiler.cache_staleness(original, config_dir)
+    rebuilt = compiler.compile(config_dir)
+    assert rebuilt.metadata.config_hash != original.metadata.config_hash
+    assert rebuilt.metadata.config_mtime == original.metadata.config_mtime
+    assert rebuilt.get_level("L0_test").family_hashes == original.get_level("L0_test").family_hashes
+
+
+@pytest.mark.parametrize("invalid", ["run: [", "run: {}\nrun: {}\n"], ids=["syntax", "duplicate"])
+def test_invalid_yaml_is_refused_before_cache_lookup(tmp_path: Path, invalid: str) -> None:
+    config_dir = _copy_experiment(tmp_path)
+    compiler = UniverseCompiler()
+    compiler.compile(config_dir)
+    run = config_dir / "levels" / "L0_test" / "run.yaml"
+    run.write_text(invalid)
+
+    with pytest.raises(CompilationError) as refused:
+        compiler.compile(config_dir)
+    assert any(
+        issue.code == ErrorCode.YAML_SYNTAX_ERROR and issue.location and issue.location.startswith(f"{run}:")
+        for issue in refused.value.issues
+    )
+
+
+def test_cache_write_refuses_source_changed_after_discovery(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config_dir = _copy_experiment(tmp_path)
+    run = config_dir / "levels" / "L0_test" / "run.yaml"
+    lower = RawConfigsV21.from_declarations
+
+    def edit_during_compile(cls: type[RawConfigsV21], store: DeclarationStore) -> RawConfigsV21:
+        raw = lower(store)
+        stat = run.stat()
+        run.write_text("# Changed while compiling\n" + run.read_text())
+        os.utime(run, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        return raw
+
+    monkeypatch.setattr(RawConfigsV21, "from_declarations", classmethod(edit_during_compile))
+    with pytest.raises(CompilationError) as refused:
+        UniverseCompiler().compile(config_dir)
+    assert [issue.code for issue in refused.value.issues] == [ErrorCode.CONFIG_CHANGED]
+    assert not list((config_dir / ".compiled").glob("*.msgpack"))
+
+
+@pytest.mark.parametrize("dependency", ["sys", "torch", "pydantic", "pydantic_core", "yaml", "msgpack", "numpy", "pyparsing"])
+def test_dependency_upgrade_invalidates_warm_cache_without_changing_pack_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dependency: str
+) -> None:
+    config_dir = _copy_experiment(tmp_path)
+    compiler = UniverseCompiler()
+    original = compiler.compile(config_dir)
+    old_path = compiler.cache_artifact_path(config_dir, original.metadata.provenance_id)
+    assert compiler.cache_staleness(original, config_dir) == []
+    monkeypatch.setattr(import_module(dependency), "version" if dependency == "sys" else "__version__", "99.0.0")
+
+    assert any("provenance" in reason for reason in compiler.cache_staleness(original, config_dir))
+    rebuilt = compiler.compile(config_dir)
+    new_path = compiler.cache_artifact_path(config_dir, rebuilt.metadata.provenance_id)
+    assert new_path != old_path and new_path.is_file() and not old_path.exists()
+    assert rebuilt.metadata.config_hash == original.metadata.config_hash
+    assert rebuilt.family_hashes == original.family_hashes
+    assert rebuilt.get_level("L0_test").family_hashes == original.get_level("L0_test").family_hashes
+    assert compiler.cache_staleness(rebuilt, config_dir) == []
 
 
 def test_compile_rebuilds_cache_when_compiler_provenance_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

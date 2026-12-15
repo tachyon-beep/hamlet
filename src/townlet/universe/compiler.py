@@ -8,7 +8,13 @@ import os
 import sys
 from pathlib import Path
 
+import msgpack  # type: ignore[import]
+import numpy
+import pydantic
+import pydantic_core
+import pyparsing
 import torch
+import yaml
 
 from townlet.config.arena_config import ArenaConfig, BoxZone, GridArena
 from townlet.config.rules_config import effective_rule_sources
@@ -148,7 +154,8 @@ class UniverseCompiler:
 
         validate_config_dir(experiment_dir)
 
-        # Stage 0 preflight: scoping (no YAML parsing yet)
+        # Discover and parse the YAML before checking the cache. The fingerprint
+        # and the declaration comparison both use this same snapshot.
         declarations = DeclarationStore.discover(experiment_dir)
 
         # Optional cache fast-path. The artifact is content-addressed: its file name is
@@ -164,8 +171,6 @@ class UniverseCompiler:
                     logger.info("Loading compiled universe from cache: %s", cache_path)
                     return cached
                 logger.info("Cache stale for %s (%s); recompiling.", cache_path, "; ".join(staleness))
-
-        # Stage 0 preflight: YAML syntax validation (lightweight)
 
         self._log_stage(CompilationStage.PARSE)
         raw = RawConfigsV21.from_declarations(declarations)
@@ -716,7 +721,7 @@ class UniverseCompiler:
         return compiled
 
     def _build_cache_fingerprint(self, declarations: DeclarationStore) -> tuple[str, str]:
-        """Return ``(config_hash, provenance_id)`` for the pack at ``config_dir``.
+        """Return ``(config_hash, provenance_id)`` for the discovered pack.
 
         ``config_hash`` is the pack's content (two identical packs share it). The
         provenance carries everything else an artifact depends on: the resolved pack
@@ -725,18 +730,21 @@ class UniverseCompiler:
         that touches no source does not), and the interpreter/dependency versions.
         """
         config_hash = declarations.config_hash()
-        config_dir = declarations.experiment_dir
-        python_version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-        from pydantic import __version__ as pydantic_version  # lazy import to avoid startup penalty
-
-        provenance = self._compute_provenance_id(
-            config_hash=config_hash,
-            experiment_dir=str(Path(config_dir).resolve()),
-            compiler_version=COMPILER_VERSION,
-            source_digest=self._compute_package_source_digest(),
-            python_version=python_version,
-            torch_version=torch.__version__,
-            pydantic_version=pydantic_version,
+        provenance = identity(
+            {
+                "config_hash": config_hash,
+                "experiment_dir": str(declarations.experiment_dir.resolve()),
+                "compiler_version": COMPILER_VERSION,
+                "source_digest": self._compute_package_source_digest(),
+                "python": sys.version.split()[0],
+                "torch": torch.__version__,
+                "pydantic": pydantic.__version__,
+                "pydantic_core": pydantic_core.__version__,
+                "pyyaml": yaml.__version__,
+                "pyparsing": pyparsing.__version__,
+                "numpy": numpy.__version__,
+                "msgpack": msgpack.__version__,
+            }
         )
         return config_hash, provenance
 
@@ -769,7 +777,7 @@ class UniverseCompiler:
             reasons.append("pack content changed since compile (config_hash differs)")
         elif meta.provenance_id != provenance_id:
             # provenance_id folds in config_hash, so it is only informative when the content matches.
-            reasons.append("compiler provenance changed (pack path, townlet source, or python/torch/pydantic version)")
+            reasons.append("compiler provenance changed (pack path, townlet source, compiler, Python or dependency version)")
         if meta.config_mtime < declarations.config_mtime:
             reasons.append("a pack file was modified after compile")
         if not reasons:
@@ -858,35 +866,6 @@ class UniverseCompiler:
 
         if not os.access(cache_dir, os.W_OK):
             raise RuntimeError(f"Cache directory {cache_dir} is not writable")
-
-    def _compute_provenance_id(
-        self,
-        *,
-        config_hash: str,
-        experiment_dir: str,
-        compiler_version: str,
-        source_digest: str,
-        python_version: str,
-        torch_version: str,
-        pydantic_version: str,
-    ) -> str:
-        """Compute full provenance ID including all dependencies.
-
-        Cache validity includes this ID so compiler and dependency changes cannot
-        reuse an artifact compiled under different executable provenance.
-        """
-        payload = "|".join(
-            [
-                config_hash,
-                experiment_dir,
-                compiler_version,
-                source_digest,
-                python_version,
-                torch_version,
-                pydantic_version,
-            ]
-        )
-        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @staticmethod
     def _package_root() -> Path:
