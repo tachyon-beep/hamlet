@@ -153,7 +153,13 @@ def compile_population(tmp_path, size, *, aspatial=False, items=False, delayed=F
         authored = yaml.safe_load(variables.read_text())
         if items:
             catalog = yaml.safe_load(Path("configs/reference/model_pack/items.yaml").read_text())
-            catalog["items"]["item_types"][0]["interactions"] = {"on_pickup": [], "on_drop": [], "on_use": []}
+            catalog["items"]["item_types"][0]["interactions"] = {
+                "local_commands": [],
+                "inventory_commands": [],
+                "on_pickup": [],
+                "on_drop": [],
+                "on_use": [],
+            }
             (root / "items.yaml").write_text(yaml.safe_dump(catalog))
             appearance = yaml.safe_load(Path("configs/reference/model_pack/levels/L0_demo/items.yaml").read_text())["items_appearance"]
             appearance["items"][0]["spawn_count"] = 1

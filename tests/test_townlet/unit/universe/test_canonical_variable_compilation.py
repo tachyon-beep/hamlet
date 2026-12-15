@@ -32,6 +32,7 @@ def _variable(identifier: str, scope: str, lifetime: str, dtype: str, **fields) 
         "scope": scope,
         "type": dtype,
         "lifetime": lifetime,
+        "expression": None,
         "exposed_to": [],
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],

@@ -204,7 +204,7 @@ def test_terminal_expression_site_refusals_are_located(tmp_path, family, express
         variables.write_text(yaml.safe_dump(document))
         actions = pack / "actions.yaml"
         document = yaml.safe_load(actions.read_text())
-        del document["actions"]["custom_actions"][1]["writes"]
+        document["actions"]["custom_actions"][1]["writes"] = []
         actions.write_text(yaml.safe_dump(document))
     if family == "terminals":
         predicate = expression if expression == "matrix" else f"{expression} {'>= 1.0' if expression == 'progress[0]' else '> 0.0'}"
@@ -361,6 +361,7 @@ def _add_variable(pack, fields):
             "writable_by": ["engine"],
             "type": "scalar",
             "lifetime": "episode",
+            "expression": None,
             "bounds": None,
             **fields,
         }

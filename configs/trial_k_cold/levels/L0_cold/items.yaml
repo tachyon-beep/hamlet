@@ -7,6 +7,8 @@ items_appearance:
   version: '1.0'
   items:
     - item_type: coat
+      max_total: null
+      when: null
       spawn_count: 1
       placement:
         mode: fixed

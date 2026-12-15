@@ -50,6 +50,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "scope": scope,
         "type": type_,
         "lifetime": lifetime,
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],

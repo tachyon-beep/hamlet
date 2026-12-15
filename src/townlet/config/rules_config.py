@@ -1,13 +1,8 @@
 """Configuration DTOs for the ``rules`` declaration (a level family with a pack default).
 
-This is the parse-time gate in front of the VTC transition-rule compiler
-(townlet.vfs.vtc.compile_vtc_transition_rules). The compiler validates rule
-semantics; this layer enforces the authoring contract: extra="forbid" so a stray
-or typo'd key fails at parse instead of silently changing behaviour, and
-nullable behavioural fields (condition, clamp, effect) that must be set
-explicitly per the No-Defaults Principle. Fields the compiler derives when
-absent (write-level phase/priority/telemetry_label, rule-level priority) are
-computed values and may be omitted.
+Every behavior is explicit. A nullable priority, write phase, or audit label
+uses null to request a documented derivation. The compiler consumes these
+models directly, including the distinction between null and a numeric priority.
 
 A rule declares no ``reads``: what it reads is derived from its expression and
 condition ASTs at compile time. A rule has no ``kind``: the
@@ -17,11 +12,12 @@ a rule by its id.
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from townlet.config.errors import DuplicateIdentifierError
+from townlet.vfs.schema import MAX_WRITE_PRIORITY, WritePriority
 
 __all__ = [
     "TransitionRuleConfig",
@@ -43,9 +39,8 @@ _Condition = Annotated[str, AfterValidator(_nonblank_condition)] | None
 class TransitionRuleWriteConfig(BaseModel):
     """One variable write carried by a transition rule.
 
-    Mirrors townlet.vfs.schema.WriteSpec's grammar, with two differences the
-    transition-rule compiler defines: phase/priority/telemetry_label are derived
-    from the owning rule when omitted, and effect labels the write for telemetry.
+    A null phase inherits the rule phase. A null priority adds the write index
+    to the rule's effective priority. A null label selects rule_id:variable_id.
     Masking follows the target variable's declared scope: an agent target on each
     active agent's row, a global or affordance target in each world while that world's
     agent is active (the batch is independent single-agent worlds, S1).
@@ -55,7 +50,7 @@ class TransitionRuleWriteConfig(BaseModel):
     values, an affordance target scalar or affordance-shaped ones.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, revalidate_instances="always")
 
     variable_id: str = Field(
         min_length=1,
@@ -73,9 +68,7 @@ class TransitionRuleWriteConfig(BaseModel):
         "multiplicative_modifier",
         "min",
         "max",
-        "clamp",
         "priority_write",
-        "last_write_wins",
     ] = Field(
         description=(
             "How to compose this write with other writes targeting the same variable in the same phase. "
@@ -91,27 +84,19 @@ class TransitionRuleWriteConfig(BaseModel):
         description="Optional inclusive post-write bounds. Pass null when no clamp applies.",
     )
 
-    effect: str | None = Field(
-        json_schema_extra={"identity": False},
-        description="Effect label (e.g. trust_delta), used in derived telemetry labels. Pass null when unlabelled.",
-    )
-
     phase: str | None = Field(
-        default=None,
-        description="Transition phase override; inherits the rule's phase when omitted (computed)",
+        min_length=1,
+        description="Transition phase override, or null to inherit the rule phase.",
     )
 
-    priority: int | None = Field(
-        default=None,
-        ge=0,
-        description="Ordering key override within the phase; derived from the rule when omitted (computed)",
+    priority: WritePriority | None = Field(
+        description="Ordering key, or null for the rule priority plus this write's zero-based index.",
     )
 
     telemetry_label: str | None = Field(
         json_schema_extra={"identity": False},
-        default=None,
         min_length=1,
-        description="Audit label override; derived as rule_id:effect (or rule_id:variable_id) when omitted (computed)",
+        description="Diagnostic label, or null to derive rule_id:variable_id.",
     )
 
     @field_validator("clamp")
@@ -125,7 +110,7 @@ class TransitionRuleWriteConfig(BaseModel):
 class TransitionRuleConfig(BaseModel):
     """One declarative per-tick transition rule: condition-gated writes to VFS variables."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, revalidate_instances="always")
 
     id: str = Field(
         min_length=1,
@@ -134,7 +119,7 @@ class TransitionRuleConfig(BaseModel):
 
     phase: str = Field(
         min_length=1,
-        description="Transition phase the rule's writes default to (canonically after_effects)",
+        description="Transition phase inherited by writes whose phase is null.",
     )
 
     condition: _Condition = Field(
@@ -146,11 +131,17 @@ class TransitionRuleConfig(BaseModel):
         description="Variable writes this rule performs",
     )
 
-    priority: int | None = Field(
-        default=None,
-        ge=0,
-        description="Ordering key within the phase; derived from declaration order when omitted (computed)",
+    priority: WritePriority | None = Field(
+        description="Ordering key, or null for this rule's zero-based declaration index.",
     )
+
+    @model_validator(mode="after")
+    def validate_rule(self) -> TransitionRuleConfig:
+        if self.priority is not None:
+            for index, write in enumerate(self.writes):
+                if write.priority is None and self.priority + index > MAX_WRITE_PRIORITY:
+                    raise ValueError(f"Rule {self.id!r} write {index} derives a priority above {MAX_WRITE_PRIORITY}")
+        return self
 
 
 class RulesConfig(BaseModel):
@@ -180,18 +171,9 @@ class RulesConfig(BaseModel):
             seen.add(rule.id)
         return self
 
-    def rule_sources(self) -> tuple[dict[str, Any], ...]:
-        """Compiler-facing dump for compile_vtc_transition_rules.
 
-        Computed fields are omitted rather than passed as None: the compiler
-        stringifies a present-but-None phase, so absence is the only correct
-        encoding for "derive this".
-        """
-        return tuple(rule.model_dump(exclude_none=True) for rule in self.rules)
-
-
-def effective_rule_sources(rules: RulesConfig | None) -> tuple[dict[str, Any], ...]:
-    """A level's effective rules (its own declaration, or the pack's) as the compiler takes them; none when undeclared."""
+def effective_rule_sources(rules: RulesConfig | None) -> tuple[TransitionRuleConfig, ...]:
+    """The level's own rules, the inherited pack declaration, or none when undeclared."""
     if rules is None:
         return ()
-    return rules.rule_sources()
+    return rules.rules

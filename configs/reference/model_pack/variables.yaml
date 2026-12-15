@@ -5,6 +5,7 @@ variables:
   - default_item
   declarations:
   - id: energy
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -17,6 +18,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Energy for actions
   - id: health
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -29,6 +31,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Health state
   - id: mood
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -51,6 +54,7 @@ variables:
     initial_value: 0.0
     bounds: null
   - id: inventory_weight
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -70,6 +74,7 @@ variables:
     initial_value: false
     bounds: null
   - id: is_digesting
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -79,6 +84,7 @@ variables:
     initial_value: false
     bounds: null
   - id: freshness
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: item
@@ -89,6 +95,7 @@ variables:
     initial_value: 1.0
     bounds: null
   - id: calories
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: item

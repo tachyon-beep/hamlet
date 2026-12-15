@@ -42,7 +42,6 @@ class ItemCustomCommand(BaseModel):
         default=None, description="Human readable description of the custom verb", json_schema_extra={"identity": False}
     )
     effects: list[dict[str, Any]] = Field(
-        default_factory=list,
         description="Effects command list executed when this verb is invoked",
     )
 
@@ -77,36 +76,27 @@ def build_item_command_action_name(item_id: str, command_name: str, scope: Liter
 
 
 class ItemInteractionsConfig(BaseModel):
-    """Item interaction commands (using Effects syntax).
+    """Hooks and custom verbs. Each list must explicitly declare its commands or be empty."""
 
-    All interactions are Effects commands (modify, spawn_effect, etc.).
-    Phase 1-3 does NOT support custom item commands.
-    """
-
-    model_config = ConfigDict(extra="forbid")  # Reject unknown fields (like local_commands, inventory_commands)
+    model_config = ConfigDict(extra="forbid")
 
     on_pickup: list[dict[str, Any]] = Field(
-        default_factory=list,
         description="Commands executed when item picked up into inventory",
     )
 
     on_use: list[dict[str, Any]] = Field(
-        default_factory=list,
         description="Commands executed when USE_SLOT_N action used",
     )
 
     on_drop: list[dict[str, Any]] = Field(
-        default_factory=list,
         description="Commands executed when item dropped from inventory",
     )
 
     # Custom verbs
     local_commands: list[ItemCustomCommand] = Field(
-        default_factory=list,
         description="Custom commands usable when agent is co-located with the item",
     )
     inventory_commands: list[ItemCustomCommand] = Field(
-        default_factory=list,
         description="Custom commands usable only when the item is held in inventory",
     )
 
@@ -139,11 +129,6 @@ class ItemTypeConfig(BaseModel):
         max_length=16,
     )
 
-    tags: list[str] = Field(
-        ...,
-        min_length=1,
-        description="Categorization tags for expressions/UI",
-    )
     exclusive: bool = Field(
         ...,
         description="True for single-holder items (a pickup lifts the item off the ground), False for shared items",
@@ -162,14 +147,12 @@ class ItemTypeConfig(BaseModel):
     )
 
     duration: int | None = Field(
-        default=None,
-        description="Item lifetime in ticks (None = permanent)",
+        description="Item lifetime in ticks, or null for a permanent item",
         ge=1,
     )
 
     cooldown: int | None = Field(
-        default=None,
-        description="Ticks before item can spawn again after despawn",
+        description="Ticks before the item can spawn again after despawn, or null for no cooldown",
         ge=0,
     )
 
@@ -187,15 +170,6 @@ class ItemTypeConfig(BaseModel):
             raise ValueError(f"Item ID must be lowercase: {v}")
         if not v.replace("_", "").isalnum():
             raise ValueError(f"Item ID must be alphanumeric with underscores: {v}")
-        return v
-
-    @field_validator("tags")
-    @classmethod
-    def validate_tags(cls, v: list[str]) -> list[str]:
-        """Ensure tags are strings without whitespace."""
-        for tag in v:
-            if not tag or not tag.strip():
-                raise ValueError("Tags must be non-empty strings")
         return v
 
     @field_validator("name", "icon")
@@ -413,19 +387,22 @@ class ItemAppearanceRuleConfig(BaseModel):
     )
 
     max_total: int | None = Field(
-        default=None,
-        description="Maximum total spawns for this rule (cumulative)",
+        description="Maximum total spawns for this rule, or null for no cumulative limit",
         ge=1,
     )
 
     # Optional spawn predicate (compiled to when_ast at compile time)
     when: str | None = Field(
-        default=None,
-        description="Condition expression (bool) gating the spawn rule",
+        description="Boolean expression gating the spawn rule, or null for no condition",
     )
 
     # Stored compiled expression AST (set by UniverseCompiler)
     when_ast: SkipJsonSchema[Any | None] = Field(default=None, exclude=True, repr=False, json_schema_extra={"identity": False})
+
+    @field_validator("when_ast", mode="before")
+    @classmethod
+    def refuse_authored_predicate_ast(cls, value: Any) -> Any:
+        raise ValueError("when_ast is compiler-owned. Declare the spawn predicate in when")
 
     @model_validator(mode="after")
     def validate_scripted_rule(self) -> ItemAppearanceRuleConfig:
@@ -446,13 +423,12 @@ class ItemAppearanceRuleConfig(BaseModel):
 
 
 class ItemsAppearanceConfig(BaseModel):
-    """Level-specific item spawn rules (levels/*/items.yaml)."""
+    """Level-specific item spawn rules for an authored appearance declaration."""
 
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["1.0"] = Field(..., description="Config schema version")
 
     items: list[ItemAppearanceRuleConfig] = Field(
-        default_factory=list,
         description="Item spawn rules for this level",
     )

@@ -154,8 +154,11 @@ def test_run_is_level_only(config_dir: Path) -> None:
 def test_pack_default_semantic_error_points_to_pack_file(config_dir: Path) -> None:
     pack_rules = (config_dir / "levels/L0_test/rules.yaml").rename(config_dir / "shared.yml")
     source = pack_rules.read_text()
-    source += "  - id: stray\n    phase: tick\n    condition: null\n    writes:\n"
-    source += "    - {variable_id: unknown_meter, expression: '0.0', composition: overwrite, condition: null, clamp: null, effect: null}\n"
+    source += "  - id: stray\n    phase: tick\n    priority: null\n    condition: null\n    writes:\n"
+    source += (
+        "    - {variable_id: unknown_meter, expression: '0.0', composition: overwrite, "
+        "condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}\n"
+    )
     pack_rules.write_text(source)
     line = next(number for number, text in enumerate(source.splitlines(), 1) if "id: stray" in text)
 

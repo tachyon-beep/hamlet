@@ -2,10 +2,13 @@ actions:
   version: '1.0'
   custom_actions:
   - name: WAIT
+    source_affordance: null
+    writes: []
     when: "true"
     description: Wait
     commands: []
   - name: ADVANCE
+    source_affordance: null
     when: "true"
     description: One step toward the goal
     writes:

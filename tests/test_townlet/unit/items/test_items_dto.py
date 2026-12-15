@@ -21,9 +21,12 @@ def test_item_type_minimal():
         id="apple",
         name="Apple",
         icon="🍎",
-        tags=["food"],
         item_profile="food",
+        duration=None,
+        cooldown=None,
         interactions=ItemInteractionsConfig(
+            local_commands=[],
+            inventory_commands=[],
             on_pickup=[],
             on_use=[],
             on_drop=[],
@@ -42,9 +45,10 @@ def test_item_type_with_lifecycle():
         id="mushroom",
         name="Mushroom",
         icon="🍄",
-        tags=["food"],
         item_profile="food",
         interactions=ItemInteractionsConfig(
+            local_commands=[],
+            inventory_commands=[],
             on_pickup=[],
             on_use=[{"modify": "health", "value": "0.5"}],
             on_drop=[],
@@ -60,6 +64,8 @@ def test_item_type_with_lifecycle():
 def test_item_interactions_use_effects_syntax():
     """Item interactions use Effects command syntax."""
     interactions = ItemInteractionsConfig(
+        local_commands=[],
+        inventory_commands=[],
         on_pickup=[{"modify": "has_food", "value": "true"}],
         on_use=[
             {"modify": "energy", "value": "energy + 0.3"},
@@ -79,9 +85,11 @@ def test_item_type_rejects_custom_commands():
         id="umbrella",
         name="Umbrella",
         icon="☂️",
-        tags=["tool"],
         item_profile="tool",
+        duration=None,
+        cooldown=None,
         interactions=ItemInteractionsConfig(
+            inventory_commands=[],
             on_pickup=[],
             on_use=[],
             on_drop=[],
@@ -101,9 +109,12 @@ def test_items_catalog_minimal():
                 id="apple",
                 name="Apple",
                 icon="🍎",
-                tags=["food"],
                 item_profile="food",
+                duration=None,
+                cooldown=None,
                 interactions=ItemInteractionsConfig(
+                    local_commands=[],
+                    inventory_commands=[],
                     on_pickup=[],
                     on_use=[{"modify": "energy", "value": "0.3"}],
                     on_drop=[],
@@ -130,18 +141,20 @@ def test_items_catalog_rejects_duplicate_ids():
                     id="apple",
                     name="Apple",
                     icon="🍎",
-                    tags=["food"],
                     item_profile="food",
-                    interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                    duration=None,
+                    cooldown=None,
+                    interactions=ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[]),
                 ),
                 ItemTypeConfig(
                     exclusive=True,
                     id="apple",
                     name="Apple2",
                     icon="🍏",
-                    tags=["food"],
                     item_profile="food",
-                    interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                    duration=None,
+                    cooldown=None,
+                    interactions=ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[]),
                 ),  # Duplicate
             ],
             max_items_per_agent=3,
@@ -158,6 +171,7 @@ def test_items_appearance_minimal():
                 item_type="apple",
                 spawn_count=3,
                 placement={"mode": "random"},
+                max_total=None,
                 schedule={"type": "periodic", "period": 100},
                 when=None,
             ),
@@ -177,6 +191,7 @@ def test_items_appearance_accepts_when():
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
+                max_total=None,
                 schedule=None,
                 when="energy > 0.5",
                 placement={"mode": "random"},
@@ -244,9 +259,10 @@ def test_items_catalog_requires_version_and_limits():
                     id="apple",
                     name="Apple",
                     icon="🍎",
-                    tags=["food"],
                     item_profile="food",
-                    interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                    duration=None,
+                    cooldown=None,
+                    interactions=ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[]),
                 )
             ],
             max_items_in_world=10,
@@ -260,9 +276,10 @@ def test_items_catalog_requires_version_and_limits():
                     id="apple",
                     name="Apple",
                     icon="🍎",
-                    tags=["food"],
                     item_profile="food",
-                    interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                    duration=None,
+                    cooldown=None,
+                    interactions=ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[]),
                 )
             ],
             max_items_per_agent=3,
@@ -301,7 +318,7 @@ def test_item_custom_commands_schema_and_naming():
 
 def test_item_interactions_reject_distribution_alias():
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
-        ItemInteractionsConfig(on_pickup=[{"distribution": "uniform"}], on_use=[], on_drop=[])
+        ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[{"distribution": "uniform"}], on_use=[], on_drop=[])
 
 
 def test_item_custom_commands_reject_distribution_alias():

@@ -18,7 +18,7 @@ from townlet.universe import families
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector, CompilationMessage
 from townlet.universe.families import Family, MemberIdentity, Scope
-from townlet.universe.source_map import SourceMap
+from townlet.universe.source_map import SourceMap, member_pointer, validation_pointer
 from townlet.universe.stages import CompilationStage
 from townlet.world.expression.checked import Origin
 
@@ -142,19 +142,13 @@ class Decl[T]:
         return self.origins[pointer]
 
 
-def _member(pointer: str, key: Any) -> str:
-    if isinstance(key, int):
-        return f"{pointer}[{key}]"
-    return f"{pointer}.{key}" if pointer else str(key)
-
-
 def _origins(value: MarkedMapping, root: Origin) -> dict[str, Origin]:
     origins = {"": root}
 
     def walk(node: Any, pointer: str) -> None:
         if isinstance(node, MarkedMapping):
             for key, child in node.items():
-                child_pointer = _member(pointer, key)
+                child_pointer = member_pointer(pointer, key)
                 origins[child_pointer] = Origin(node.key_paths[key], node.key_lines[key], node.key_columns[key], child_pointer)
                 walk(child, child_pointer)
         elif isinstance(node, MarkedSequence):
@@ -400,7 +394,7 @@ class DeclarationStore:
     ) -> None:
         def identifier_path(index: int) -> str:
             member = f"{field}[{index}]"
-            return member if identity.field is None else _member(member, identity.field)
+            return member if identity.field is None else member_pointer(member, identity.field)
 
         seen: dict[str | tuple[str, str], Origin] = {}
         if previous is not None and isinstance(prior := previous.value.get(field), list):
@@ -443,9 +437,9 @@ class DeclarationStore:
                     if key in merged:
                         self.errors.add(
                             f"Trait '{key}' is declared in two {family.key} fragments; first declared at "
-                            f"{previous.at(_member(field, key)).location}. Declare each trait in one fragment.",
+                            f"{previous.at(member_pointer(field, key)).location}. Declare each trait in one fragment.",
                             code=ErrorCode.DECLARATION_COLLISION,
-                            location=incoming.at(_member(field, key)).location,
+                            location=incoming.at(member_pointer(field, key)).location,
                         )
                     else:
                         merged[key] = entry
@@ -602,43 +596,14 @@ class DeclarationStore:
                     segments = segments[1:]
                 if issue["type"] == "missing" and len(segments) == 1 and family.merge is not None and segments[0] in family.merge.keyed:
                     continue  # Refused per fragment at discovery, naming the fragment.
-                pointer = ""
-                node: Any = payload
-                tagged_node = None
-                for index, segment in enumerate(segments):
-                    if isinstance(node, Mapping):
-                        # Consume a union tag once, even when it also names an
-                        # authored field (a terminal term has a terminal key).
-                        if (
-                            node is not tagged_node
-                            and (
-                                segment not in node
-                                or (index + 1 < len(segments) and (segments[index + 1] in node or issue["type"] == "missing"))
-                            )
-                            and any(node.get(key) == segment for key in ("type", "strategy", "mode", "kind"))
-                        ):
-                            tagged_node = node
-                            continue
-                        node = node.get(segment)
-                    elif isinstance(node, list) and isinstance(segment, int) and segment < len(node):
-                        node = node[segment]
-                    else:
-                        node = None
-                    pointer = _member(pointer, segment)
-                if issue["type"] == "union_tag_invalid" and isinstance(node, Mapping) and context:
-                    # Pydantic stringifies the tag even for numbers and null.
-                    # The quoted discriminator tells us which YAML key it read.
-                    for key in node:
-                        if repr(key) == context.get("discriminator"):
-                            pointer = _member(pointer, key)
-                            break
+                pointer = validation_pointer(payload, segments, issue)
                 display = pointer
                 if family.key == "arena":
                     # Keep the selected placement tag in the message. The YAML
                     # pointer skips it because it is a value, not a field name.
                     display = "arena"
                     for segment in segments:
-                        display = _member(display, segment)
+                        display = member_pointer(display, segment)
                 message = issue["msg"]
                 if issue["type"] == "extra_forbidden":
                     match (family.key, *segments):

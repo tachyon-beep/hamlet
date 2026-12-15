@@ -204,12 +204,11 @@ episodes end on authored terminals (`terminals.yaml`), and `L3_temporal_mechanic
 through `available_when`. Bitwise-equal traces across landings still prove nothing about effects
 and items, which no shipped demonstration level touches.
 
-**Parses but inert.** Five normalisation kinds that never compile, `clamp` and
-`last_write_wins` behaving as `overwrite`, item `tags`, a zero effect budget, and labels with no
-emitter (COMPILER.md §12.2; VFS.md §1). The rule (q25) is that an accepted option nothing
-consumes is refused or cut. *Landed since (#125):* `for_each … as:` is deleted,
-`for_each: active_effects` is refused at compile, and `max_active_effects` is capped at 64 per
-scope (`universe/validation/limits.py:27`).
+**Unused settings (q25).** The compiler rejects obsolete command binders,
+unused item tags and obsolete write modes. A scope with declared effects
+requires a budget from 1 to 64. Write labels identify a failure in diagnostics.
+See [compiler checks](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built)
+for the remaining limits on normalization.
 
 **Embodied assumptions still in code.** Position is substrate state, not an agent variable;
 access control knows only `engine` and `agent`; a multi-tick affordance needs the day clock

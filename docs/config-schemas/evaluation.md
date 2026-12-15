@@ -45,7 +45,9 @@ evaluate=(uv run scripts/evaluate_policy.py --config configs/default_curriculum
 ```
 
 The CLI can replace an existing report. It refuses checkpoint or digest paths
-and aliases of any publication in the source checkpoint directory.
+and aliases of any publication in the source checkpoint directory. In that
+directory it also protects `writer.lock` and the `.checkpoint-*` staging
+directories, including files within them.
 
 - Without `--baseline` the evaluator uses the checkpoint network in
   `greedy_eval` (inference mode) or `mc_dropout` (dropout active), with

@@ -11,6 +11,7 @@ from typing import Any, Protocol, cast
 import torch
 
 from townlet.config.interaction_type import INTERACTION_TYPES, PROGRESS_INTERACTION_TYPES
+from townlet.config.rules_config import TransitionRuleConfig
 from townlet.vfs import vtc_kernels
 from townlet.vfs.namespace import (
     ENGINE_AGENT_ID,
@@ -87,20 +88,9 @@ class VTCInteractionProgressSource(Protocol):
     def duration_ticks(self) -> int | None: ...
 
 
-class VTCTransitionRuleSource(Protocol):
-    """Minimal rule shape needed by the VTC transition-rule compiler."""
-
-    @property
-    def id(self) -> str: ...
-
-    @property
-    def phase(self) -> str: ...
-
-    @property
-    def condition(self) -> str | None: ...
-
-    @property
-    def writes(self) -> Sequence[Mapping[str, Any] | WriteSpec]: ...
+# Only declared fields on a validated rule or a mapping are visible to the
+# compiler. Reading arbitrary attributes would silently ignore retired keys.
+type VTCTransitionRuleSource = TransitionRuleConfig | Mapping[str, Any]
 
 
 @dataclass(frozen=True)
@@ -202,7 +192,6 @@ class CompiledVTCTransitionRule:
     """A parsed VTC transition rule: one condition-gated write to a VFS variable."""
 
     rule_id: str
-    effect: str | None = field(metadata={"identity": False})
     variable_id: str
     expression: str = field(metadata={"identity": False})
     expression_ast: ASTNode = field(metadata={"identity": False})
@@ -644,7 +633,7 @@ def _element_payload_refusal(
     )
 
 
-STORING_COMPOSITIONS = frozenset({"overwrite", "last_write_wins", "priority_write", "clamp"})
+STORING_COMPOSITIONS = frozenset({"overwrite", "priority_write"})
 _ARITHMETIC_COMPOSITIONS = MappingProxyType({"additive_delta": OperatorType.ADD, "multiplicative_modifier": OperatorType.MUL})
 
 
@@ -1615,8 +1604,7 @@ class VTCInteractionProgressProgram:
             raise ValueError(f"interaction_progress must be rank-1, got shape {tuple(interaction_progress.shape)}")
         if active_mask.shape != interaction_progress.shape:
             raise ValueError(
-                f"active_mask shape {tuple(active_mask.shape)} must match interaction_progress shape "
-                f"{tuple(interaction_progress.shape)}"
+                f"active_mask shape {tuple(active_mask.shape)} must match interaction_progress shape {tuple(interaction_progress.shape)}"
             )
         if positions.shape[0] != interaction_progress.shape[0]:
             raise ValueError(
@@ -2044,22 +2032,8 @@ class VTCTransitionRuleProgram:
         )
 
 
-#: Transition-rule write compositions. The occupancy claims (``claim_if_free``,
-#: ``capacity_claim``) are action-write only: a rule has no claimant and no source affordance.
-RULE_WRITE_COMPOSITIONS: tuple[str, ...] = (
-    "overwrite",
-    "additive_delta",
-    "multiplicative_modifier",
-    "min",
-    "max",
-    "clamp",
-    "priority_write",
-    "last_write_wins",
-)
-
-
 def compile_vtc_transition_rules(
-    rules: Sequence[VTCTransitionRuleSource | Mapping[str, Any]],
+    rules: Sequence[VTCTransitionRuleSource],
     targets: Mapping[str, VTCWriteTarget],
 ) -> VTCTransitionRuleProgram:
     """Compile declarative transition rules into VTC writes."""
@@ -2067,7 +2041,7 @@ def compile_vtc_transition_rules(
 
 
 def compile_vtc_transition_rules_with_phase_graph(
-    rules: Sequence[VTCTransitionRuleSource | Mapping[str, Any]],
+    rules: Sequence[VTCTransitionRuleSource],
     targets: Mapping[str, VTCWriteTarget],
     phase_graph: TransitionPhaseGraph,
 ) -> VTCTransitionRuleProgram:
@@ -2075,7 +2049,7 @@ def compile_vtc_transition_rules_with_phase_graph(
 
 
 def lower_vtc_transition_rules(
-    rules: Sequence[VTCTransitionRuleSource | Mapping[str, Any]],
+    rules: Sequence[VTCTransitionRuleSource],
     targets: Mapping[str, VTCWriteTarget],
     phase_graph: TransitionPhaseGraph,
     checked: Mapping[str, Expr] | None,
@@ -2100,45 +2074,50 @@ def lower_vtc_transition_rules(
     refusals: list[VTCWriteRefusal] = []
 
     for rule_index, raw_rule in enumerate(rules):
-        rule = _coerce_transition_rule(raw_rule, rule_index)
-        if rule["phase"] not in phase_graph.ordered_phases:
+        # Direct callers pass mappings or typed sources. Use the same declaration
+        # gate as the pack loader so deleted and missing keys cannot bypass it.
+        rule = TransitionRuleConfig.model_validate(raw_rule)
+        rule_priority = rule_index if rule.priority is None else rule.priority
+        if rule.phase not in phase_graph.ordered_phases:
             refusals.append(
                 VTCWriteRefusal(
-                    origin_key=f"{scope_key}:{rule['rule_id']}",
+                    origin_key=f"{scope_key}:{rule.id}",
                     kind="phase",
-                    message=f"Transition rule '{rule['rule_id']}' names {_unknown_phase_reason(rule['phase'])}.",
+                    message=f"Transition rule '{rule.id}' names {_unknown_phase_reason(rule.phase)}.",
                 )
             )
             continue
-        for write_index, raw_write in enumerate(rule["writes"]):
-            write = _coerce_transition_rule_write(raw_write, rule, write_index)
-            if write["phase"] not in phase_graph.ordered_phases:
+        for write_index, write in enumerate(rule.writes):
+            phase = rule.phase if write.phase is None else write.phase
+            priority = rule_priority + write_index if write.priority is None else write.priority
+            label = f"{rule.id}:{write.variable_id}" if write.telemetry_label is None else write.telemetry_label
+            prefix = f"Transition rule '{rule.id}' write '{label}'"
+            if phase not in phase_graph.ordered_phases:
                 refusals.append(
                     VTCWriteRefusal(
-                        origin_key=f"{scope_key}:{rule['rule_id']}",
+                        origin_key=f"{scope_key}:{rule.id}",
                         kind="phase",
                         message=(
-                            f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}' is scheduled at "
-                            f"{_unknown_phase_reason(write['phase'])}. "
+                            f"{prefix} is scheduled at "
+                            f"{_unknown_phase_reason(phase)}. "
                             f"Transition phases: {', '.join(phase_graph.ordered_phases)}"
                         ),
                     )
                 )
                 continue
-            prefix = f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}'"
-            target_name, target_refusal = _resolve_write_target(write["variable_id"], namespace, prefix)
+            target_name, target_refusal = _resolve_write_target(write.variable_id, namespace, prefix)
             if target_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="scope", message=target_refusal))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule.id}", kind="scope", message=target_refusal))
                 continue
             assert target_name is not None
             target = targets[target_name]
-            if target.bounds is not None and phase_graph.sort_key(write["phase"]) > phase_graph.sort_key(BOUNDS_PHASE):
+            if target.bounds is not None and phase_graph.sort_key(phase) > phase_graph.sort_key(BOUNDS_PHASE):
                 refusals.append(
                     VTCWriteRefusal(
-                        origin_key=f"{scope_key}:{rule['rule_id']}",
+                        origin_key=f"{scope_key}:{rule.id}",
                         kind="phase",
                         message=(
-                            f"{prefix} writes the bounded variable '{write['variable_id']}' at phase '{write['phase']}', after "
+                            f"{prefix} writes the bounded variable '{write.variable_id}' at phase '{phase}', after "
                             f"'{BOUNDS_PHASE}', where every bounded variable is clamped to its declared bounds, so the write "
                             f"could leave it outside them. Schedule the write at '{BOUNDS_PHASE}' or earlier; "
                             "a terminal sees the resulting value after the transition phases."
@@ -2149,31 +2128,27 @@ def lower_vtc_transition_rules(
             if target.scope not in _RULE_ADMITTED_SHAPES:
                 refusals.append(
                     VTCWriteRefusal(
-                        origin_key=f"{scope_key}:{rule['rule_id']}",
+                        origin_key=f"{scope_key}:{rule.id}",
                         kind="scope",
                         message=f"{prefix} targets {target.scope.value}-scope variable '{target_name}', which has no registry row",
                     )
                 )
                 continue
-            condition = _combined_condition(rule["condition"], write["condition"])
+            condition = _combined_condition(rule.condition, write.condition)
             rule_key = f"{scope_key}:rules[{rule_index}]"
             write_key = f"{rule_key}.writes[{write_index}]"
             try:
-                expression_expr = _check_write_expression(
-                    write["expression"], f"{write_key}.expression", namespace, checked, TRANSITION_RULE
-                )
+                expression_expr = _check_write_expression(write.expression, f"{write_key}.expression", namespace, checked, TRANSITION_RULE)
                 rule_predicate = None
-                if rule["condition"] is not None:
-                    rule_predicate = _check_write_expression(
-                        rule["condition"], f"{rule_key}.condition", namespace, checked, TRANSITION_RULE
-                    )
+                if rule.condition is not None:
+                    rule_predicate = _check_write_expression(rule.condition, f"{rule_key}.condition", namespace, checked, TRANSITION_RULE)
                 write_predicate = None
-                if write["condition"] is not None:
+                if write.condition is not None:
                     write_predicate = _check_write_expression(
-                        write["condition"], f"{write_key}.condition", namespace, checked, TRANSITION_RULE
+                        write.condition, f"{write_key}.condition", namespace, checked, TRANSITION_RULE
                     )
             except TypeCheckError as exc:
-                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=f"{prefix}: {exc}"))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule.id}", kind="type", message=f"{prefix}: {exc}"))
                 continue
             authored_condition_ast = _combine_checked_predicates(rule_predicate, write_predicate)
             predicates = tuple(operand for operand in (rule_predicate, write_predicate) if operand is not None)
@@ -2181,23 +2156,23 @@ def lower_vtc_transition_rules(
                 schema,
                 checked_expression=expression_expr,
                 day_length=day_length,
-                expression=write["expression"],
+                expression=write.expression,
                 condition_type=next((operand.type for operand in predicates if operand.type != "bool"), None),
                 condition=condition,
-                target_id=write["variable_id"],
+                target_id=write.variable_id,
                 target_type=target.type,
-                composition=write["composition"],
-                clamp=write["clamp"],
-                prefix=f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}'",
+                composition=write.composition,
+                clamp=write.clamp,
+                prefix=prefix,
             )
             if type_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=type_refusal))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule.id}", kind="type", message=type_refusal))
                 continue
             # From here on the ASTs are the inlined ones: what the rule evaluates (S4).
             inlined = _inline_write_reads(
                 sources,
                 expression=expression_expr,
-                expression_text=write["expression"],
+                expression_text=write.expression,
                 predicates=predicates,
                 condition_text=condition,
                 origin_key=write_key,
@@ -2209,74 +2184,73 @@ def lower_vtc_transition_rules(
             expression_ast, condition_ast = inlined
             payload_refusal = _element_payload_refusal(
                 expression_ast=expression_ast,
-                expression=write["expression"],
-                target_id=write["variable_id"],
+                expression=write.expression,
+                target_id=write.variable_id,
                 target_type=target.type,
-                composition=write["composition"],
+                composition=write.composition,
                 prefix=prefix,
             )
             if payload_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=payload_refusal))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule.id}", kind="type", message=payload_refusal))
                 continue
             early_refusal = _interaction_read_before_interactions_refusal(
-                phase_graph, phase=write["phase"], asts=(expression_ast, condition_ast), prefix=prefix
+                phase_graph, phase=phase, asts=(expression_ast, condition_ast), prefix=prefix
             )
             if early_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="phase", message=early_refusal))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule.id}", kind="phase", message=early_refusal))
                 continue
             step_state_refusal = _row_axis_step_state_refusal(
-                asts=[("expression", expression_ast, write["expression"]), ("condition", condition_ast, condition or "")],
-                target_id=write["variable_id"],
+                asts=[("expression", expression_ast, write.expression), ("condition", condition_ast, condition or "")],
+                target_id=write.variable_id,
                 target_scope=target.scope,
-                prefix=f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}'",
+                prefix=prefix,
             )
             if step_state_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=step_state_refusal))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule.id}", kind="type", message=step_state_refusal))
                 continue
             reduction_refusal = _agent_target_reduction_refusal(
                 asts=[
-                    ("expression", expression_expr, write["expression"]),
+                    ("expression", expression_expr, write.expression),
                     *(("condition", predicate, condition or "") for predicate in predicates),
                 ],
-                target_id=write["variable_id"],
+                target_id=write.variable_id,
                 target_scope=target.scope,
-                prefix=f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}'",
+                prefix=prefix,
             )
             if reduction_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=reduction_refusal))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule.id}", kind="type", message=reduction_refusal))
                 continue
             admitted_shapes = _RULE_ADMITTED_SHAPES[target.scope]
             shape_refusal = _write_shape_refusal(
                 expression_expr=expression_expr,
-                expression=write["expression"],
+                expression=write.expression,
                 predicates=predicates,
                 condition=condition,
                 admitted_expression=admitted_shapes,
                 admitted_condition=admitted_shapes,
-                target_id=write["variable_id"],
+                target_id=write.variable_id,
                 target_scope=target.scope,
-                prefix=f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}'",
+                prefix=prefix,
             )
             if shape_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=shape_refusal))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule.id}", kind="type", message=shape_refusal))
                 continue
             compiled_rules.append(
                 CompiledVTCTransitionRule(
-                    rule_id=rule["rule_id"],
-                    effect=write["effect"],
+                    rule_id=rule.id,
                     variable_id=target_name,
-                    expression=write["expression"],
+                    expression=write.expression,
                     expression_ast=expression_ast,
                     condition=condition,
                     condition_ast=condition_ast,
-                    composition=write["composition"],
-                    phase=write["phase"],
-                    priority=write["priority"],
-                    clamp=write["clamp"],
-                    telemetry_label=write["telemetry_label"],
+                    composition=write.composition,
+                    phase=phase,
+                    priority=priority,
+                    clamp=write.clamp,
+                    telemetry_label=label,
                     source_index=(rule_index, write_index),
                     target_scope=target.scope,
-                    draw_site=_draw_site(f"rule:{rule['rule_id']}:{write_index}", expression_ast, condition_ast),
+                    draw_site=_draw_site(f"rule:{rule.id}:{write_index}", expression_ast, condition_ast),
                     rule_condition_draws=0 if rule_predicate is None else _draw_count(rule_predicate.ast),
                     authored_expression=expression_expr,
                     authored_condition_ast=authored_condition_ast,
@@ -2291,138 +2265,6 @@ def lower_vtc_transition_rules(
         tuple(sorted(compiled_rules, key=lambda item: (phase_graph.sort_key(item.phase), item.priority))),
         namespace.entries(TRANSITION_WRITE),
     )
-
-
-#: Rule fields the compiler used to accept and now refuses: ``reads`` is derived from
-#: the ASTs and ``kind`` was a label with no behaviour. The authored
-#: DTO refuses them as unknown keys; this catches a mapping source that bypasses it.
-_DELETED_RULE_FIELDS = ("reads", "kind")
-
-
-def _coerce_transition_rule(rule: VTCTransitionRuleSource | Mapping[str, Any], rule_index: int) -> dict[str, Any]:
-    rule_id = str(_config_field(rule, "id", "")).strip()
-    if not rule_id:
-        raise ValueError("VTC transition rule requires non-empty id")
-
-    for deleted in _DELETED_RULE_FIELDS:
-        if _config_field(rule, deleted, None) is not None:
-            raise ValueError(
-                f"VTC transition rule '{rule_id}' declares '{deleted}', which no longer exists: "
-                "a rule's reads are derived from its expression and condition, and a rule has no kind"
-            )
-
-    phase = _config_field(rule, "phase", None)
-    if phase is None or not str(phase).strip():
-        raise ValueError(f"VTC transition rule '{rule_id}' requires explicit phase")
-
-    raw_condition = _config_field(rule, "condition", None)
-    condition = None if raw_condition is None else str(raw_condition).strip()
-    if condition == "":
-        raise ValueError(f"VTC transition rule '{rule_id}' condition must be non-empty when provided")
-
-    raw_writes = _config_field(rule, "writes", None)
-    writes = _iter_config_items(raw_writes)
-    if not writes:
-        raise ValueError(f"VTC transition rule '{rule_id}' requires at least one write")
-
-    raw_priority = _config_field(rule, "priority", None)
-    priority = rule_index if raw_priority is None else int(raw_priority)
-    if priority < 0:
-        raise ValueError(f"VTC transition rule '{rule_id}' priority must be non-negative")
-
-    return {
-        "rule_id": rule_id,
-        "phase": str(phase),
-        "condition": condition,
-        "writes": writes,
-        "priority": priority,
-    }
-
-
-def _coerce_transition_rule_write(raw_write: Mapping[str, Any] | WriteSpec, rule: Mapping[str, Any], write_index: int) -> dict[str, Any]:
-    rule_id = str(rule["rule_id"])
-    condition: str | None
-    composition: str
-    effect: str | None
-
-    if isinstance(raw_write, WriteSpec):
-        variable_id = raw_write.variable_id
-        expression = raw_write.expression
-        condition = raw_write.condition
-        composition = raw_write.composition
-        phase = raw_write.phase
-        priority = raw_write.priority
-        clamp = raw_write.clamp
-        telemetry_label = raw_write.telemetry_label
-        effect = None
-    elif isinstance(raw_write, Mapping):
-        variable_id = str(raw_write.get("variable_id", "")).strip()
-        expression = str(raw_write.get("expression", "")).strip()
-        condition_raw = raw_write.get("condition")
-        condition = None if condition_raw is None else str(condition_raw).strip()
-        composition = str(raw_write.get("composition", "")).strip()
-        phase = str(raw_write.get("phase", rule["phase"])).strip()
-        raw_priority = raw_write.get("priority")
-        priority = int(rule["priority"]) + write_index if raw_priority is None else int(raw_priority)
-        clamp = _coerce_optional_clamp(raw_write.get("clamp"))
-        telemetry_label = str(raw_write.get("telemetry_label") or _transition_rule_telemetry_label(rule_id, raw_write)).strip()
-        effect_raw = raw_write.get("effect")
-        effect = None if effect_raw is None else str(effect_raw).strip()
-    else:
-        raise TypeError(f"VTC transition rule '{rule_id}' write entry must be a WriteSpec or mapping")
-
-    if not variable_id:
-        raise ValueError(f"VTC transition rule '{rule_id}' write requires variable_id")
-    if not expression:
-        raise ValueError(f"VTC transition rule '{rule_id}' write to '{variable_id}' requires expression")
-    if condition == "":
-        raise ValueError(f"VTC transition rule '{rule_id}' write to '{variable_id}' condition must be non-empty when provided")
-    if composition not in RULE_WRITE_COMPOSITIONS:
-        raise ValueError(
-            f"VTC transition rule '{rule_id}' write to '{variable_id}' composition '{composition}' is not one of "
-            f"{', '.join(RULE_WRITE_COMPOSITIONS)}"
-        )
-    if not phase:
-        raise ValueError(f"VTC transition rule '{rule_id}' write to '{variable_id}' requires phase")
-    if priority < 0:
-        raise ValueError(f"VTC transition rule '{rule_id}' write to '{variable_id}' priority must be non-negative")
-    if not telemetry_label:
-        raise ValueError(f"VTC transition rule '{rule_id}' write to '{variable_id}' requires telemetry_label")
-    if effect == "":
-        raise ValueError(f"VTC transition rule '{rule_id}' write to '{variable_id}' effect must be non-empty when provided")
-
-    return {
-        "variable_id": variable_id,
-        "expression": expression,
-        "condition": condition,
-        "composition": composition,
-        "phase": phase,
-        "priority": priority,
-        "clamp": clamp,
-        "telemetry_label": telemetry_label,
-        "effect": effect,
-    }
-
-
-def _coerce_optional_clamp(raw_clamp: Any) -> tuple[float, float] | None:
-    if raw_clamp is None:
-        return None
-    clamp_values = list(raw_clamp)
-    if len(clamp_values) != 2:
-        raise ValueError("VTC transition rule clamp must contain exactly two values")
-    low = float(clamp_values[0])
-    high = float(clamp_values[1])
-    if low > high:
-        raise ValueError("VTC transition rule clamp lower bound must be <= upper bound")
-    return (low, high)
-
-
-def _transition_rule_telemetry_label(rule_id: str, write: Mapping[str, Any]) -> str:
-    """``rule_id:effect``, or ``rule_id:variable_id`` for an unlabelled write. The id names the rule."""
-    effect = write.get("effect")
-    variable_id = write.get("variable_id", "unknown")
-    suffix = effect if effect is not None else variable_id
-    return f"{rule_id}:{suffix}"
 
 
 def _combine_checked_predicates(rule: Expr | None, write: Expr | None) -> ASTNode | None:
@@ -2772,10 +2614,8 @@ def _action_affordance_index(
 
 
 def _coerce_write_spec(write: WriteSpec | Mapping[str, Any], action_name: str) -> WriteSpec:
-    if isinstance(write, WriteSpec):
-        return write
-    if isinstance(write, Mapping):
-        return WriteSpec.model_validate(dict(write))
+    if isinstance(write, WriteSpec | Mapping):
+        return WriteSpec.model_validate(write)
     raise TypeError(f"Action '{action_name}' write entry must be a WriteSpec or mapping")
 
 
@@ -2949,18 +2789,6 @@ def _coerce_interaction_progress_affordance(
         "interaction_type": interaction_type,
         "duration_ticks": duration,
     }
-
-
-def _config_field(config: Any, field: str, default: Any = None) -> Any:
-    if isinstance(config, Mapping):
-        return config.get(field, default)
-    return getattr(config, field, default)
-
-
-def _iter_config_items(value: Any) -> list[Any]:
-    if value is None:
-        return []
-    return list(value)
 
 
 def _rule_slug(name: str) -> str:

@@ -6,7 +6,7 @@ from shutil import copytree, ignore_patterns
 import pytest
 import yaml
 
-from scripts.migration_0_2_1 import profiles
+from scripts.migration_0_2_1 import migrate, profiles
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -127,6 +127,8 @@ def test_co_located_legacy_pack_migrates_to_the_same_resume_and_observation_iden
     variables_path = pack / "variables.yaml"
     variables = yaml.safe_load(variables_path.read_text())
     for row in variables["variables"]["declarations"]:
+        if row["expression"] is None:
+            del row["expression"]
         if not row["exposed_to"]:
             row["semantic_type"] = "temporal"
         if row["scope"] == "item":
@@ -135,13 +137,25 @@ def test_co_located_legacy_pack_migrates_to_the_same_resume_and_observation_iden
     items = yaml.safe_load(items_path.read_text())
     for item in items["items"]["item_types"]:
         item["vfs_profile"] = item.pop("item_profile")
+        item["tags"] = [item["id"]]
+        for field in ("duration", "cooldown"):
+            if item[field] is None:
+                del item[field]
+        item["interactions"] = {key: commands for key, commands in item["interactions"].items() if commands}
+    settings = pack / "levels/L0_smoke/run.yaml"
+    settings.write_text(settings.read_text().replace("recording: null", "recording: {enabled: false, criteria: null}"))
     variables_path.write_text(yaml.safe_dump({**variables, **items}, sort_keys=False))
     items_path.unlink()
     with pytest.raises(CompilationError, match="item_profile"):
         compiler.compile(pack, use_cache=False)
 
-    profiles.migrate(pack)
-    migrated = compiler.compile(pack, use_cache=False)
+    converted = tmp_path / "converted"
+    migrate(pack, converted)
+    migrate(converted, tmp_path / "twice")
+    for path in converted.rglob("*.yaml"):
+        assert path.read_bytes() == (tmp_path / "twice" / path.relative_to(converted)).read_bytes()
+    migrated = compiler.compile(converted, use_cache=False)
+    assert migrated.get_level("L0_smoke").run.envelope.recording is None
     artifact = tmp_path / "world.msgpack"
     migrated.save_to_cache(artifact)
     for universe in (migrated, CompiledUniverse.load_from_cache(artifact)):
@@ -179,3 +193,11 @@ def test_flow_alias_used_as_a_string_key_keeps_its_type(tmp_path: Path) -> None:
     expected = yaml.safe_load(path.read_text())["other"]
     profiles.migrate(tmp_path)
     assert yaml.safe_load(path.read_text())["other"] == expected
+
+
+@pytest.mark.parametrize("key_style", ["|-", ">-"])
+def test_profile_migration_keeps_explicit_key_line_break(tmp_path: Path, key_style: str) -> None:
+    path = tmp_path / "items.yaml"
+    path.write_text(f"items:\n  item_types:\n  - id: apple\n    ? {key_style}\n      vfs_profile\n    : food\n")
+    profiles.migrate(tmp_path)
+    assert yaml.safe_load(path.read_text()) == {"items": {"item_types": [{"id": "apple", "item_profile": "food"}]}}

@@ -228,3 +228,14 @@ def test_migrated_nested_reductions_execute_per_world(tmp_path: Path) -> None:
     for frame in frames:
         assert frame["var:deviation"].count_nonzero().item() == 0
         assert frame["var:terrain"].isfinite().all()
+
+
+def test_rewriting_a_quoted_expression_preserves_escaped_unicode(tmp_path: Path) -> None:
+    src = _copy("action_masking", tmp_path)
+    path = src / "combined.yaml"
+    path.write_text(r"""actions: {custom_actions: [{when: "simplex_noise(1.0) > 0 and completed('x\Ny🍎')"}]}""" + "\n")
+    expected = yaml.safe_load(path.read_text())["actions"]["custom_actions"][0]["when"].replace("simplex_noise", "perlin_noise")
+    dest = tmp_path / "converted"
+    migrate(src, dest)
+    converted = yaml.safe_load((dest / path.name).read_text())["actions"]["custom_actions"][0]
+    assert converted["when"] == expected

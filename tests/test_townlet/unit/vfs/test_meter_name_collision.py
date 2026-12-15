@@ -49,6 +49,7 @@ def _declaration(variable_id: str, scope: str = "agent", **extra: Any) -> dict[s
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],

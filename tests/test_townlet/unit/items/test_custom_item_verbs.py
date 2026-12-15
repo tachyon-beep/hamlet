@@ -66,8 +66,9 @@ def _catalog_with_custom() -> ItemsCatalogConfig:
                 id="tool",
                 name="Tool",
                 icon="🧰",
-                tags=["tool"],
                 item_profile="tool_vfs",
+                duration=None,
+                cooldown=None,
                 interactions=ItemInteractionsConfig(
                     on_pickup=[],
                     on_use=[],

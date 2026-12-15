@@ -44,10 +44,10 @@ _EPISODE_ROW_REFERENCES: dict[str, str] = {
         "so it would name whatever item the next episode puts there"
     ),
     "effect_ref": (
-        "effect rows are episode-lifetime: reset() clears every active effect and the next episode's spawns " "reuse the same rows"
+        "effect rows are episode-lifetime: reset() clears every active effect and the next episode's spawns reuse the same rows"
     ),
     "affordance_ref": (
-        "what an affordance row holds is episode state: reset() re-places the affordances and clears every " "occupancy claim on them"
+        "what an affordance row holds is episode state: reset() re-places the affordances and clears every occupancy claim on them"
     ),
 }
 _TENSOR_TYPES = frozenset({"tensor1d", "tensor2d", "tensor3d", "tensorNd"})
@@ -88,7 +88,7 @@ class VariableDeclaration(BaseModel):
     initial_value: Any = None
     initial_value_mode: Literal["zeros", "ones", "eye", "random_normal", "random_uniform"] | None = None
     initial_value_params: dict[str, Any] | None = None
-    expression: str | None = None
+    expression: str | None = Field(description="Expression to recompute, or null for stored state.")
     normalization: NormalizationSpec | None = None
     bounds: Bounds | None = Field(
         description=(

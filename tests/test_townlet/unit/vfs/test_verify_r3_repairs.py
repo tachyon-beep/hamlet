@@ -59,6 +59,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "scope": scope,
         "type": type_,
         "lifetime": lifetime,
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -76,12 +77,14 @@ def _write(variable_id: str, expression: str, *, condition: str | None = None) -
         "composition": "overwrite",
         "condition": condition,
         "clamp": None,
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
     }
 
 
 def _rule(rule_id: str, writes: list[dict], *, condition: str | None = None) -> dict:
-    return {"id": rule_id, "phase": "after_effects", "condition": condition, "writes": writes}
+    return {"id": rule_id, "priority": None, "phase": "after_effects", "condition": condition, "writes": writes}
 
 
 def _pack(tmp_path: Path, declarations: list[dict], *, rules: list[dict] | None = None, name: str = "pack") -> Path:

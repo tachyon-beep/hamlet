@@ -63,10 +63,11 @@ def _catalog(*, exclusive: bool = True, max_items_in_world: int = 3, max_items_p
                 id="gem",
                 name="Gem",
                 icon="g",
-                tags=["gem"],
                 exclusive=exclusive,
                 item_profile="gem",
-                interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                duration=None,
+                cooldown=None,
+                interactions=ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[]),
             )
         ],
         max_items_per_agent=max_items_per_agent,
@@ -138,7 +139,9 @@ def _handler(manager: ItemManager) -> tuple[ItemActionHandler, InventoryState]:
 
 
 def _appearance(**rule) -> ItemsAppearanceConfig:
-    return ItemsAppearanceConfig(version="1.0", items=[ItemAppearanceRuleConfig(item_type="gem", **{"schedule": None, **rule})])
+    return ItemsAppearanceConfig(
+        version="1.0", items=[ItemAppearanceRuleConfig(item_type="gem", **{"schedule": None, "max_total": None, "when": None, **rule})]
+    )
 
 
 def _row_of(env, obs: torch.Tensor, type_name: str, slot_index: int, world: int) -> list[float]:

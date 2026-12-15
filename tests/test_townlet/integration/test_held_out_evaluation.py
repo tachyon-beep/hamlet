@@ -13,6 +13,7 @@ import pytest
 import torch
 import yaml
 
+from scripts.evaluate_policy import _write_report
 from scripts.evaluate_policy import main as evaluate_main
 from townlet.demo.policy_evaluation import evaluate_policy
 from townlet.demo.runner import DemoRunner
@@ -187,6 +188,26 @@ def test_random_draws_match_exploratory_checkpoint_and_are_keyed_by_world(tmp_pa
 
     write(run["config"] / "evaluation.yaml", {"evaluation_worlds": {"world_ids": list(reversed(ids))}})
     assert counts(evaluate_policy(**run, baseline="random", overrides={"episode_cap": 1})) == counts(sampled)
+
+
+@pytest.mark.parametrize("reserved", ["writer.lock", ".checkpoint-report.json", ".checkpoint-stage/report.json"])
+def test_evaluation_cannot_write_in_the_selected_store_control_paths(tmp_path, reserved):
+    folder = tmp_path / "store"
+    folder.mkdir()
+    checkpoint = folder / "checkpoint_save00001_next00002.pt"
+    checkpoint.touch()
+    path = folder / reserved
+    path.parent.mkdir(exist_ok=True)
+    alias = tmp_path / "alias.json"
+    alias.symlink_to(path)
+    for output in (path, alias):
+        with pytest.raises(ValueError, match="--output.*checkpoint"):
+            _write_report(output, checkpoint, "{}")
+        assert not path.exists()
+    unrelated = tmp_path / reserved
+    unrelated.parent.mkdir(exist_ok=True)
+    _write_report(unrelated, checkpoint, "{}")
+    assert json.loads(unrelated.read_text()) == {}
 
 
 def test_cli_preserves_source_publications_and_rewrites_reports(tmp_path, capsys):

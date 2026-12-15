@@ -2,6 +2,7 @@ actions:
   version: '1.0'
   custom_actions:
   - name: BUY
+    source_affordance: null
     description: Buy one unit at the current price
     when: "gold >= price"
     writes:
@@ -9,6 +10,7 @@ actions:
     - {variable_id: stock, expression: "stock + 1", condition: null, composition: overwrite, phase: after_interactions, priority: 0, clamp: null, telemetry_label: buy_stock}
     commands: []
   - name: SELL
+    source_affordance: null
     description: Sell one unit at the current price
     when: "stock >= 1"
     writes:
@@ -16,6 +18,8 @@ actions:
     - {variable_id: stock, expression: "stock - 1", condition: null, composition: overwrite, phase: after_interactions, priority: 0, clamp: null, telemetry_label: sell_stock}
     commands: []
   - name: HOLD
+    source_affordance: null
+    writes: []
     description: Wait without trading
     when: "true"
     commands: []

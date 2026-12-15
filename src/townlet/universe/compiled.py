@@ -25,7 +25,7 @@ from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import LevelConfig
 from townlet.config.measures_config import MeasureConfig
 from townlet.config.presentation_config import PresentationConfig
-from townlet.config.rules_config import RulesConfig
+from townlet.config.rules_config import RulesConfig, effective_rule_sources
 from townlet.config.run_config import RunConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.effects.catalog import EffectCatalog
@@ -111,6 +111,7 @@ from townlet.vfs.schema_hashes import (
 from townlet.vfs.transition_schedule import (
     VTCTransitionSchedule,
     lower_transition_schedule,
+    write_order_refusals,
 )
 from townlet.world.expression.checked import Expr, Origin
 
@@ -642,6 +643,7 @@ class CompiledUniverse:
         from townlet.universe.compilers.metadata import SCHEMA_VERSION, MetadataCompiler
         from townlet.universe.compilers.observation import ObservationCompiler, declared_traits
         from townlet.universe.compilers.vfs import VFSCompiler, compile_item_spawn_conditions
+        from townlet.universe.error_codes import ErrorCode
         from townlet.universe.errors import CompilationError, CompilationErrorCollector
 
         _validate_compiled_schema_version(payload, source="dictionary")
@@ -791,6 +793,15 @@ class CompiledUniverse:
                 expression_profiles=expression_profiles,
                 checked=level_expressions,
             )
+            # The resolved hash cannot distinguish deliberate ordering from a
+            # declaration that only happens to derive those same priorities.
+            refusals = write_order_refusals(level_schedule, rule_sources=effective_rule_sources(level.rules))
+            if refusals:
+                conflict = refusals[0]
+                raise ValueError(
+                    f"{level_field}: {ErrorCode.VTC_WRITE_ORDER.value} on {conflict.target!r} in {conflict.phase!r}: "
+                    f"{conflict.first} conflicts with {conflict.second}"
+                )
             terminal_program = lower_terminals(level, level_expressions)
             require_product(meta["terminal_program"], terminal_program.to_plain(), field_name=f"{level_field}.terminal_program")
             legality_program = lower_legality(level, level_runtime_action_space, level_expressions, source_map=None, substrate=substrate)

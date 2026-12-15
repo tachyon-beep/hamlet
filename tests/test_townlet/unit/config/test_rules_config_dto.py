@@ -26,7 +26,9 @@ def _write_payload(**overrides) -> dict:
         "composition": "additive_delta",
         "condition": None,
         "clamp": (0.0, 1.0),
-        "effect": "reputation_delta",
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
     }
     payload.update(overrides)
     return payload
@@ -36,6 +38,7 @@ def _rule_payload(**overrides) -> dict:
     payload = {
         "id": "seen_stealing_damages_reputation",
         "phase": "after_effects",
+        "priority": None,
         "condition": "was_observed and chosen_action == 7",
         "writes": [_write_payload()],
     }
@@ -58,7 +61,7 @@ class TestTransitionRuleWriteConfig:
         assert write.variable_id == "reputation"
         assert write.composition == "additive_delta"
         assert write.clamp == (0.0, 1.0)
-        # Computed-at-compile fields may be omitted and default to None.
+        # Explicit nulls request derivation at compile time.
         assert write.phase is None
         assert write.priority is None
         assert write.telemetry_label is None
@@ -71,7 +74,7 @@ class TestTransitionRuleWriteConfig:
         with pytest.raises(ValidationError, match="condtion"):
             TransitionRuleWriteConfig(**{**_write_payload(), "condtion": "was_observed"})
 
-    @pytest.mark.parametrize("field", ["condition", "clamp", "effect"])
+    @pytest.mark.parametrize("field", ["condition", "clamp", "phase", "priority", "telemetry_label"])
     def test_nullable_behavioural_fields_must_be_explicit(self, field):
         payload = _write_payload()
         del payload[field]
@@ -165,27 +168,20 @@ class TestRulesConfig:
             RulesConfig(**payload)
 
     def test_sources_compile_through_vtc_transition_rule_compiler(self):
-        """The DTO's compiler-facing dump must be accepted verbatim by the VTC compiler."""
+        """The compiler must consume the same validated model as the pack loader."""
         config = RulesConfig(**_config_payload())
         targets = {
             "reputation": VTCWriteTarget(VariableScope.AGENT, "scalar", (), bounds=None, expression=None),
             "chosen_action": VTCWriteTarget(VariableScope.AGENT, "scalar", (), bounds=None, expression=None),
             "was_observed": VTCWriteTarget(VariableScope.AGENT, "bool", (), bounds=None, expression=None),
         }
-        program = compile_vtc_transition_rules(config.rule_sources(), targets)
+        program = compile_vtc_transition_rules(config.rules, targets)
         assert len(program.rules) == 1
         assert program.rules[0].rule_id == "seen_stealing_damages_reputation"
         assert program.rules[0].target_scope == VariableScope.AGENT
         assert program.rules[0].clamp == (0.0, 1.0)
         assert program.rules[0].reads == ("chosen_action", "was_observed")
 
-    def test_sources_omit_computed_fields_rather_than_passing_none(self):
-        """A literal None phase would reach the compiler as the string 'None';
-        computed fields must be absent from the dump instead."""
-        config = RulesConfig(**_config_payload())
-        (rule_source,) = config.rule_sources()
-        (write_source,) = rule_source["writes"]
-        assert "phase" not in write_source
-        assert "priority" not in write_source
-        assert "telemetry_label" not in write_source
-        assert "priority" not in rule_source
+        assert program.rules[0].phase == "after_effects"
+        assert program.rules[0].priority == 0
+        assert program.rules[0].telemetry_label == "seen_stealing_damages_reputation:reputation"
