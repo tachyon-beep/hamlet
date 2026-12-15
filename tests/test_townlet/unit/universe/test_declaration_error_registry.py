@@ -50,8 +50,8 @@ WITNESSES = {
     ErrorCode.CLOCK_REFERENCE: "unknown_clock",
     ErrorCode.LEVEL_UNKNOWN: "unknown_level",
     ErrorCode.LOAD_ERROR: "invalid_experiment",
-    ErrorCode.LEVEL_LOAD_ERROR: "invalid_curriculum",
-    ErrorCode.NO_CURRICULUM_LEVELS: "absent_levels",
+    ErrorCode.LEVEL_LOAD_ERROR: "invalid_level",
+    ErrorCode.NO_LEVELS: "absent_levels",
     ErrorCode.TRAIT_DECLARATION: "unknown_trait_entity",
     ErrorCode.CONFIG_LIMIT_EXCEEDED: "variable_budget",
     ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED: "item_budget",
@@ -105,12 +105,12 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         (root / "levels" / "README.md").write_text("a stray file is not a level\n")
     elif case == "unknown_clock":
         change_document(
-            level / "curriculum.yaml", lambda doc: doc["curriculum"].update(active_temporal=True, day_length={"period_of": "missing_clock"})
+            level / "level.yaml", lambda doc: doc["level"].update(active_temporal=True, day_length={"period_of": "missing_clock"})
         )
     elif case == "invalid_experiment":
         change_document(root / "experiment.yaml", lambda doc: doc["experiment"].pop("experiment_name"))
-    elif case == "invalid_curriculum":
-        change_document(level / "curriculum.yaml", lambda doc: doc["curriculum"].update(active_vision="unknown_mode"))
+    elif case == "invalid_level":
+        change_document(level / "level.yaml", lambda doc: doc["level"].update(active_vision="unknown_mode"))
     elif case == "unknown_trait_entity":
         change_document(root / "variables.yaml", lambda doc: doc["variables"].update(traits={"vital": ["no_such_variable"]}))
     elif case == "absent_levels":

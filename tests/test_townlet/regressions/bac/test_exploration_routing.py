@@ -52,7 +52,7 @@ def _pack(tmp_path: Path, architecture: str, family: str, weight: float, base: f
     batch = 2 if adaptive_pressure else 5
     document["learner"]["replay"].update(capacity=64, batch_size=batch, min_size=batch)
     document["run"]["identity"]["episodes"] = episodes
-    document["curriculum"]["episode"]["time_limit"] = 3
+    document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1
     drive["drive"]["intrinsic"] = declare_intrinsic(

@@ -163,10 +163,10 @@ def test_clock_diagnostic_distinguishes_ordinary_variable_from_item_identity(pac
     )
     source.write_text(yaml.safe_dump(data, sort_keys=False))
     clock_line = next(index for index, line in enumerate(source.read_text().splitlines(), 1) if line == "  - id: tool:charge")
-    curriculum_path = pack / "levels" / "L3_temporal_mechanics" / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["day_length"] = 25
-    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_path = pack / "levels" / "L3_temporal_mechanics" / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["day_length"] = 25
+    level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
 
     with pytest.raises(CompilationError) as caught:
         RawConfigsV21.from_experiment_dir(pack)
@@ -273,10 +273,10 @@ def test_clock_reference_refusals_have_the_authored_origin(pack: Path, failure: 
     profile_path = pack / "variables.yaml"
     profiles = yaml.safe_load(profile_path.read_text())
     variable = next(var for var in profiles["variables"]["declarations"] if var["id"] == "day_phase")
-    curriculum_path = pack / "levels" / "L3_temporal_mechanics" / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
+    level_path = pack / "levels" / "L3_temporal_mechanics" / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
     if failure == "unknown":
-        curriculum["curriculum"]["day_length"] = {"period_of": "missing_clock"}
+        level_doc["level"]["day_length"] = {"period_of": "missing_clock"}
     elif failure == "noncyclical":
         variable["normalization"] = {"kind": "minmax", "min": 0.0, "max": 24.0, "clip": False}
     elif failure == "fractional":
@@ -292,15 +292,15 @@ def test_clock_reference_refusals_have_the_authored_origin(pack: Path, failure: 
     elif failure == "boolean_period":
         variable["normalization"]["period"] = True
     elif failure in {"equal_literal", "unequal_literal"}:
-        curriculum["curriculum"]["day_length"] = 24 if failure == "equal_literal" else 25
+        level_doc["level"]["day_length"] = 24 if failure == "equal_literal" else 25
     else:
-        curriculum["curriculum"]["active_temporal"] = False
+        level_doc["level"]["active_temporal"] = False
     profile_path.write_text(yaml.safe_dump(profiles, sort_keys=False))
-    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     with pytest.raises(CompilationError) as caught:
         RawConfigsV21.from_experiment_dir(pack)
     message = str(caught.value)
-    assert str(curriculum_path) in message
+    assert str(level_path) in message
     if failure in {"noncyclical", "fractional", "boolean", "boolean_period", "equal_literal", "unequal_literal"}:
         assert str(profile_path) in message
 
@@ -326,12 +326,12 @@ def test_clock_reference_selects_global_identity_among_profiles_and_clocks(pack:
         }
     )
     path.write_text(yaml.safe_dump(profiles, sort_keys=False))
-    curriculum_path = pack / "levels" / "L3_temporal_mechanics" / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["day_length"] = {"period_of": "other_clock"}
-    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_path = pack / "levels" / "L3_temporal_mechanics" / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["day_length"] = {"period_of": "other_clock"}
+    level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     raw = RawConfigsV21.from_experiment_dir(pack)
-    assert raw.levels["L3_temporal_mechanics"].curriculum.curriculum.day_length == 30
+    assert raw.levels["L3_temporal_mechanics"].settings.day_length == 30
 
 
 def test_shared_document_preserves_each_wrapper_line(pack: Path) -> None:
@@ -359,15 +359,15 @@ def test_clock_authority_mutation_changes_both_resolved_consumers(pack: Path) ->
     after = compiler.compile(pack, use_cache=False)
     level = after.get_level("L3_temporal_mechanics")
     clock = next(variable for variable in level.vfs_variables if variable.id == "day_phase")
-    assert level.curriculum.curriculum.day_length == 30
+    assert level.settings.day_length == 30
     assert clock.normalization.period == 30
-    assert level.curriculum_hash == before.get_level("L3_temporal_mechanics").curriculum_hash
+    assert level.level_hash == before.get_level("L3_temporal_mechanics").level_hash
     assert level.observation_schema_hash != before.get_level("L3_temporal_mechanics").observation_schema_hash
-    assert after.get_level("L0_0_minimal").curriculum.curriculum.day_length is None
+    assert after.get_level("L0_0_minimal").settings.day_length is None
 
     payload = after.to_dict()
-    assert payload["all_levels"]["L3_temporal_mechanics"]["curriculum"]["curriculum"]["day_length"] == {"period_of": "day_phase"}
+    assert payload["all_levels"]["L3_temporal_mechanics"]["level"]["day_length"] == {"period_of": "day_phase"}
     shutil.rmtree(pack)
     restored = CompiledUniverse.from_dict(payload)
-    assert restored.get_level("L3_temporal_mechanics").curriculum.curriculum.day_length == 30
+    assert restored.get_level("L3_temporal_mechanics").settings.day_length == 30
     assert restored.level_summary("L3_temporal_mechanics").ticks_per_day == 30

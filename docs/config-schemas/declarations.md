@@ -86,7 +86,7 @@ declarations, not required filenames.
 | `action_labels` | Pack | No | Singleton | None |
 | `presentation` | Pack | No | Singleton | None |
 | `arena` | Level or pack | Spatial levels only (refused on aspatial) | Singleton | Resume |
-| `curriculum` | Level or pack | Yes | Singleton | Resume |
+| [`level`](#level-settings) | Level | Yes | Singleton | Resume |
 | `affordances` | Level or pack | Yes | Catalog at level, singleton at pack | Resume |
 | [`rules`](rules.md) | Level or pack | No | Catalog at level, singleton at pack | Resume |
 | `drive` | Level or pack | Yes | Singleton | Resume |
@@ -96,9 +96,8 @@ declarations, not required filenames.
 | `evaluation` | Level or pack | Yes | Singleton | Recorded for evaluation, not resume |
 | `items_appearance` | Level or pack | No | Singleton | Resume |
 
-`run` is level-only because it declares a level's training launch identity and output
-destination. Arena geometry, placement and spawn rules can be shared, as can curriculum
-settings such as enabled actions, vision and timing. Use `items:` at pack scope for the item
+Each level supplies its own `level` settings and `run` identity and output destination.
+Levels can share an arena, including its geometry, placement and spawn rules. Use `items:` at pack scope for the item
 catalog and `items_appearance:` for spawn rules, with its `items` list inside that mapping.
 Recording and output naming live in `run.envelope`. Bare shapes and overloaded wrappers are refused.
 
@@ -195,7 +194,7 @@ axis) and one `boundary` mode. It requires `zones: {}` and refuses `blocked`,
 `map` and random spawn with `avoid_affordances: true`.
 
 - The keys under `placement.affordances` must match the level's
-  `curriculum.enabled_affordances` exactly. Use `{}` when none are enabled.
+  `level.enabled_affordances` exactly. Use `{}` when none are enabled.
 - Fixed and random entries can be mixed. A fixed `at` must be a free grid cell or a
   coordinate within the continuous bounds. Fixed entries may share a position.
   The first entry in affordance declaration order whose `available_when` and `requires`
@@ -225,7 +224,7 @@ that passes has room at every step for any ranking. Fixed and non-avoiding
 spawns require no reserved cell, but random spawn always needs an unblocked candidate.
 
 Reachability is checked over the level's enabled moves, which a
-`curriculum.enabled_actions` complete set can make one-way. Every possible
+`level.enabled_actions` complete set can make one-way. Every possible
 spawn cell, every fixed affordance cell and every free cell of a zone used for
 random placement must lie in the spawn's two-way component: reachable from
 spawn and able to return. So any world reaches every affordance from any spawn
@@ -275,29 +274,51 @@ profile and static-overlay shapes are refused. See [the variable reference](vari
 
 Array ordering is part of the existing semantics and ABI. Do not alphabetize entity arrays to
 make discovery appear deterministic. Moving fragments so their relative order changes can
-change semantics. Level family hashes use the selected declaration, so moving equivalent content
-to pack scope preserves those hashes. The transport `metadata.config_hash` includes document paths
+change semantics. For a family that allows a pack default, moving identical content to pack scope
+preserves the selected declaration hash. The transport `metadata.config_hash` includes document paths
 and can change when files are moved or consolidated. Source locations continue to identify the
 real document after relocation or combination.
 
-## Clock period reference
+## Level settings
 
-An active level can use a single authored clock period:
+Each level declares exactly one `level:` mapping. Shipped packs put it in
+`levels/<id>/level.yaml`. Discovery uses the wrapper and directory scope, so a renamed file or
+a document alongside other declarations works too. A pack-scope `level:` is refused.
+
+A complete level declaration can look like this.
 
 ```yaml
-curriculum:
-  version: "1.0"
+level:
+  episode: {time_limit: 1000}
+  enabled_affordances: [SLEEP]
+  enabled_actions: {custom: [WAIT]}
   active_vision: global
   vision_range: null
   active_temporal: true
-  day_length:
-    period_of: day_phase
+  day_length: {period_of: day_phase}
 ```
 
+All seven fields are required. `episode.time_limit` is a positive number of ticks.
+`enabled_affordances` lists deployed names and may be empty. See
+[enabled actions](enabled_actions.md) for how the action list filters the pack vocabulary.
+
+The four vision and clock fields are defines (q62). They describe the world the agent
+experiences. The compiler hashes the authored declaration as `level_hash`, which gates resume.
+The compiled level exposes the resolved values as `level.settings`.
+
+To migrate an older pack, move each `curriculum:` mapping to `level:` in that level's
+`level.yaml`. Copy a pack default into each level that inherited it, keeping any complete local
+replacement. Remove the old declaration. Change `enabled_actions: null` to
+`enabled_actions: {custom: []}`. Neither the former wrapper nor the null spelling is accepted.
+
+## Clock period reference
+
 `day_phase` must identify a declared global temporal variable derived from ambient engine
-`tick`, with cyclical normalization. The curriculum family resolves its normalization `period` after every family has parsed. The period must be finite, positive and integral;
-missing, ambiguous or wrong-kind targets refuse. The resulting runtime `day_length` is the same
-integer value the DTO consumed before this front-end reference existed.
+`tick`, with cyclical normalization. After all families parse, the compiler resolves the
+normalization `period` into an integer `day_length`. The period must be finite, positive and
+integral. Missing and wrong-kind targets are refused. The artifact keeps the authored
+`period_of` link and resolves it again on load. Changing the period on the variable moves
+`variables_hash`, which also gates resume.
 
 If a pack declares the coupled ambient-tick clock, an active literal day length supplies a
 second authority for its period. Author the reference instead: equal or conflicting duplicated
@@ -310,7 +331,7 @@ because a pack-level clock variable exists.
 normalized radius in `[0, 1]`; a `global` level states `vision_range: null`, because global
 vision sees every entity and has no radius. The other combinations are refused at load, and
 omitting the key is refused. A global level therefore cannot carry an inert radius that would
-still move `curriculum_hash`.
+still move `level_hash`.
 
 The reference changes authoring authority only. It does not redesign time units, clock runtime,
 normalization, observation or reward semantics.

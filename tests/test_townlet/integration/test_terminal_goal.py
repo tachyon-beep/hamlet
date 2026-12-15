@@ -249,7 +249,7 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
         mutate(pack, "terminals", lambda terminals: terminals["conditions"].pop())
         mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
         author_lethal_bounds(pack, ("fuel_lethal_min", "fuel <= 0.0"))
-    mutate(pack, "curriculum", lambda curriculum: curriculum["episode"].update(time_limit=steps))
+    mutate(pack, "level", lambda settings: settings["episode"].update(time_limit=steps))
     mutate(
         pack,
         "run",

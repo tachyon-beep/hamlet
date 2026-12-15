@@ -141,7 +141,7 @@ def _assert_outer_checkpoint_roundtrip(case: _SubstrateCase, tmp_path: Path) -> 
     level_dir = copied_pack / "levels" / case.level_name
     payload = read_level_documents(level_dir)
     payload["run"]["identity"]["worlds"] = 2
-    payload["curriculum"]["episode"]["time_limit"] = 4
+    payload["level"]["episode"]["time_limit"] = 4
     write_level_documents(level_dir, payload)
     checkpoint_dir = tmp_path / f"{case.key}-checkpoints"
 

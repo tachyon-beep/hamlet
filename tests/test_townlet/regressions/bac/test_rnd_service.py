@@ -276,7 +276,7 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
     doc["run"]["identity"]["worlds"] = 2
     doc["learner"]["replay"].update(capacity=64, batch_size=5, min_size=5)
     doc["run"]["identity"]["episodes"] = 3
-    doc["curriculum"]["episode"]["time_limit"] = 3
+    doc["level"]["episode"]["time_limit"] = 3
     doc["learner"]["update"]["train_frequency"] = 1
     doc["run"]["envelope"]["checkpoint_interval"] = 1
     write_level_documents(level_dir, doc)

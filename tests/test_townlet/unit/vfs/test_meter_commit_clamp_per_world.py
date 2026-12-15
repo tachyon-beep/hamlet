@@ -105,9 +105,9 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
     # priority, or the pair refuses as order-dependent.
     rule = {"id": "flagged_energy", "phase": "after_interactions", "condition": "flag > 0.5", "priority": 0, "writes": [rule_write]}
     append_rules(pack, [rule])
-    curriculum = _yaml(pack / "levels" / LEVEL / "curriculum.yaml")
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "PING", "FLAG"]}
-    _dump(pack / "levels" / LEVEL / "curriculum.yaml", curriculum)
+    level_doc = _yaml(pack / "levels" / LEVEL / "level.yaml")
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "PING", "FLAG"]}
+    _dump(pack / "levels" / LEVEL / "level.yaml", level_doc)
     return UniverseCompiler().compile(pack, use_cache=False)
 
 

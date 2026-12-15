@@ -61,7 +61,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "check", exit_on_error=False, help="Sample a world and compare the successors of its legal actions."
     )
     check_parser.add_argument("config_dir", help="Path to config pack")
-    check_parser.add_argument("--level", required=True, help="Curriculum level to sample.")
+    check_parser.add_argument("--level", required=True, help="Level to sample.")
     check_parser.add_argument("--ticks", required=True, type=int, help="Positive number of ticks to sample.")
     check_parser.add_argument("--seed", required=True, type=int, help="Nonnegative seed for the world and action sampling.")
 

@@ -27,7 +27,7 @@ def _run(tmp_path: Path, monkeypatch) -> tuple[DemoRunner, EventAccumulator, lis
     level = pack / "levels" / LEVEL
     config = read_level_documents(level)
     config["run"]["identity"]["worlds"] = 2
-    config["curriculum"]["episode"]["time_limit"] = 12
+    config["level"]["episode"]["time_limit"] = 12
     config["learner"]["replay"].update(min_size=8, batch_size=8)
     config["learner"]["update"]["train_frequency"] = 1
     config["learner"]["algorithm"]["target_sync_updates"] = 5

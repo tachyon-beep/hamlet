@@ -23,11 +23,11 @@ TOP_LEVEL_FILES = [
     "items.yaml",
 ]
 
-# Level-local files (curriculum-level configs).
+# Level-local files.
 LEVEL_FILES = [
     "arena.yaml",
     "affordances.yaml",
-    "curriculum.yaml",
+    "level.yaml",
     "drive.yaml",
     "learner.yaml",
     "run.yaml",
@@ -35,7 +35,7 @@ LEVEL_FILES = [
     "rules.yaml",
     "terminals.yaml",
 ]
-LEVEL_CONTROL_FAMILIES = ("learner", "run", "evaluation", "curriculum")
+LEVEL_CONTROL_FAMILIES = ("learner", "run", "evaluation", "level")
 
 # Source skeletons: v2.1 test experiment + level template.
 EXPERIMENT_SRC = CONFIGS_DIR / "test" / "model_config"
@@ -134,13 +134,13 @@ def mutate_stratum_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> No
         yaml.safe_dump(data, handle, sort_keys=False)
 
 
-def mutate_curriculum_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> None:
-    """Load the test level's curriculum.yaml, apply mutator, and write back."""
+def mutate_level_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> None:
+    """Load the test level's level.yaml, apply mutator, and write back."""
     level_dir = _get_level_dir(config_dir)
-    curriculum_yaml = level_dir / "curriculum.yaml"
-    data = yaml.safe_load(curriculum_yaml.read_text())
+    level_yaml = level_dir / "level.yaml"
+    data = yaml.safe_load(level_yaml.read_text())
     mutator(data)
-    with open(curriculum_yaml, "w") as handle:
+    with open(level_yaml, "w") as handle:
         yaml.safe_dump(data, handle, sort_keys=False)
 
 

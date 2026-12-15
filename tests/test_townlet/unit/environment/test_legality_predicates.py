@@ -94,11 +94,11 @@ def test_executor_uses_pre_action_availability_and_existing_closed_path(universe
 def test_opening_hours_and_predicate_both_gate_availability(tmp_path):
     pack = tmp_path / "trade"
     shutil.copytree(PACK, pack)
-    curriculum = pack / "levels" / LEVEL / "curriculum.yaml"
-    curriculum.write_text(
-        curriculum.read_text().replace("active_temporal: false\n  day_length: null", "active_temporal: true\n  day_length: 24")
+    settings_path = pack / "levels" / LEVEL / "level.yaml"
+    settings_path.write_text(
+        settings_path.read_text().replace("active_temporal: false\n  day_length: null", "active_temporal: true\n  day_length: 24")
     )
-    affordances = curriculum.with_name("affordances.yaml")
+    affordances = settings_path.with_name("affordances.yaml")
     gate = "stock >= 1 and fuel >= 4"
     assert affordances.read_text().count(gate) == 1
     affordances.write_text(affordances.read_text().replace(gate, f"time_in_window(tick, 0, 1, 24) and {gate}"))

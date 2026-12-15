@@ -82,7 +82,7 @@ markers and diagnostics cite it. `UniverseCompiler.compile` (`universe/compiler.
 | # | Stage | What it does | Where |
 | --- | --- | --- | --- |
 | 0 | Preflight | The pack directory exists; discover and classify every declaration (wrapper, scope, duplicates, symlinks); derive the content-addressed cache name; return a fresh cached artifact if there is one | `loaders/preflight.py:15`; `declarations.py:166`; `compiler.py:111-148`, `757-784` |
-| 1 | Parse | Validate every declaration against its strict DTO, reporting the whole roster before raising; resolve the curriculum clock-period reference | `raw_configs_v21.py:96` (`from_declarations`); `families.py` lowering hooks; `clocks.py` |
+| 1 | Parse | Validate every declaration against its strict DTO, reporting the whole roster before raising; resolve the level clock-period reference | `raw_configs_v21.py:96` (`from_declarations`); `families.py` lowering hooks; `clocks.py` |
 | 2 | Limits | Safety caps: affordances, actions, variables, item types, item profiles, grid cells, cache size, `max_active_effects` per scope | `validation/limits.py:18-26, 29` |
 | 3 | Semantics | Build each level's substrate from stratum and arena; cross-family checks (vocabularies, multi-tick affordances against the clock, enabled affordances, item and arena placement, brain/learner/run compatibility); arena reachability | `compiler.py:161-169`; `validation/semantics.py:674` (`validate_v21_semantics`), `325` (`validate_arena_reachability`) |
 | 4 | Symbols | Register variables, actions, affordances and items; refuse duplicates | `validation/references.py:15`; `symbol_table.py` |
@@ -468,24 +468,22 @@ level replacement. `EXPERIMENTS.md` owns the tier design. As a starting point:
 >
 > | Tier | Families today | Unclear |
 > | --- | --- | --- |
-> | Define (physics) | `stratum`, `arena`, `variables`, `affordances`, `environment`, `actions`, `rules`, `effects`, `items`, `items_appearance` | `terminals` and `drive` ("what you call done", "what you measure": physics or experiment?); `curriculum` mixes physics (enabled actions and affordances, clock) with experiment settings (vision, step cap); by John's rulings of 11 Dec 2026 its fields move to one `level.yaml` per level (CAC.md §1.1), and each field still needs a tier |
+> | Define (physics) | `stratum`, `arena`, `variables`, `affordances`, `environment`, `actions`, `rules`, `effects`, `items`, `items_appearance` and the vision and clock fields in `level` (q62) | `terminals`, `drive` and the remaining level settings |
 > | Operator config | `brain`, `learner` | whether a beginner ever edits these; the many waived Python defaults (§11.1), which belong here or nowhere |
 > | User settings | `run` (seed, worlds, episodes, envelope), `evaluation`, `experiment` | `presentation` and `action_labels` (display only, no identity) |
 >
 > (`bars` was a Define here until #121 deleted the family; meters are `variables` and their dynamics
 > are `rules` and `terminals`.)
 
-> **Pack family list change (John's rulings, 11 Dec 2026; not built):** the level-scoped
-> `curriculum` family becomes a level-scoped `level` family (`levels/<level>/level.yaml`) with the
-> same fields, and the name `curriculum` is kept for the proposed pack-level plan of Curriculum as
-> Code (CAC.md). The registry entry, its DTOs, the
-> parse-time clock-period reference (§2, stage 1) and the family hash all change, and the 72
-> existing `curriculum.yaml` files in `configs/` migrate (CAC.md §1.1). *Not built yet (q46): at
-> 00f971ec there are 80 `curriculum.yaml` files under `configs/` and no `level.yaml`; the
-> `curriculum` family is still registered (`universe/families.py:458-467`).*
+**Built in 0.2.1 (q46, q62).** The compiler requires one `level:` declaration per level.
+Its `active_vision`, `vision_range`, `active_temporal` and `day_length` are defines. The
+registry hashes the authored payload as `level_hash` for resume. An authored clock link
+stays in the artifact and `universe/clocks.py` resolves it against the variable declaration
+both at parse and on load. The resolved `LevelConfig` is available through
+`CompiledUniverse.get_level(name).settings`. See [level settings](../config-schemas/declarations.md#level-settings).
 
 > **Open question for John:** Is a tier a property of a family (as above), of a field (so
-> `curriculum.enabled_actions` can be physics while `curriculum.episode.time_limit` is a user
+> `level.enabled_actions` can be physics while `level.episode.time_limit` is a user
 > setting), or of a file the user is given? And must every tier live in the pack, or may operator
 > config live outside it and still be hashed?
 

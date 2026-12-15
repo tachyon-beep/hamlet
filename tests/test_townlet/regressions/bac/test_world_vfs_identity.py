@@ -84,7 +84,7 @@ class LocalProducerOwners:
             drive_intrinsic=declare_intrinsic("none", scope="shared"),
             behaviour=learner.behaviour,
             worlds=env.num_agents,
-            max_episode_length=level.curriculum.curriculum.episode.time_limit,
+            max_episode_length=level.settings.episode.time_limit,
         )
         descriptor = WorldCuriosityDescriptor.from_policy(
             self.policy, world_ids=env.world_ids, observation_dim=env.observation_dim, action_dim=env.action_dim, training_seed=seed

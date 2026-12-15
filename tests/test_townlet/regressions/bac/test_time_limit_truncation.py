@@ -36,7 +36,7 @@ def _pack(root: Path, mode: str) -> Path:
     level_dir = pack / "levels" / LEVEL
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = len(WORLDS)
-    document["curriculum"]["episode"]["time_limit"] = CAP
+    document["level"]["episode"]["time_limit"] = CAP
     if mode == "per":
         with_priority(document["learner"], alpha=0.6, beta=0.4, annealing=False, sampling_mode="successive_without_replacement")
     elif mode == "recurrent":

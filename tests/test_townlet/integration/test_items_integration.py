@@ -29,7 +29,7 @@ def test_items_smoke_pack_compiles_required_declarations():
     declarations = DeclarationStore.discover(config_dir)
     for family in ("experiment", "stratum", "environment", "actions", "brain", "variables", "items"):
         assert declarations.raw_decl(family, None) is not None, f"Missing pack-scope {family} declaration"
-    for family in ("curriculum", "affordances", "learner", "run", "evaluation", "drive", "items_appearance", "rules", "terminals"):
+    for family in ("level", "affordances", "learner", "run", "evaluation", "drive", "items_appearance", "rules", "terminals"):
         assert declarations.raw_decl(family, "L0_smoke") is not None, f"Missing L0_smoke {family} declaration"
 
     universe = UniverseCompiler().compile(config_dir, use_cache=False)
@@ -243,9 +243,9 @@ def test_periodic_item_respawning(tmp_path):
     pack = tmp_path / "long-lived-world"
     shutil.copytree(Path("configs/test/items_smoke"), pack)
     level = pack / "levels/L0_smoke"
-    training = yaml.safe_load((level / "curriculum.yaml").read_text())
-    training["curriculum"]["episode"]["time_limit"] = 400
-    (level / "curriculum.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
+    training = yaml.safe_load((level / "level.yaml").read_text())
+    training["level"]["episode"]["time_limit"] = 400
+    (level / "level.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
     for meter in declared_meters(pack):
         drop_meter_tick_drain(level, meter)
     universe = UniverseCompiler().compile(pack, use_cache=False)

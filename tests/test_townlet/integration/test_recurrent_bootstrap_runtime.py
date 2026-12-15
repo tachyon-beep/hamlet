@@ -78,10 +78,10 @@ def _make_pack(
 
     level = dest / "levels" / LEVEL
 
-    curriculum = yaml.safe_load((level / "curriculum.yaml").read_text())
-    curriculum["curriculum"]["active_vision"] = "partial" if recurrent else "global"
-    curriculum["curriculum"]["vision_range"] = 0.5 if recurrent else None
-    (level / "curriculum.yaml").write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_doc = yaml.safe_load((level / "level.yaml").read_text())
+    level_doc["level"]["active_vision"] = "partial" if recurrent else "global"
+    level_doc["level"]["vision_range"] = 0.5 if recurrent else None
+    (level / "level.yaml").write_text(yaml.safe_dump(level_doc, sort_keys=False))
 
     if recurrent:
         author_recurrent_pack(dest, length=seq_len, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
@@ -93,7 +93,7 @@ def _make_pack(
     learner["update"]["train_frequency"] = 4
     documents["run"]["identity"].update(worlds=4, episodes=12)
     documents["run"]["envelope"]["checkpoint_interval"] = 1_000_000
-    documents["curriculum"]["episode"]["time_limit"] = 30
+    documents["level"]["episode"]["time_limit"] = 30
     write_level_documents(level, documents)
     return dest
 

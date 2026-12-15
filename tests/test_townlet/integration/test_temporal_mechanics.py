@@ -619,7 +619,7 @@ class TestTemporalIntegrations:
         level_dir = pack / "levels" / TEMPORAL_LEVEL
         data = read_level_documents(level_dir)
         data["run"]["identity"]["worlds"] = 1
-        data["curriculum"]["episode"]["time_limit"] = 100
+        data["level"]["episode"]["time_limit"] = 100
         write_level_documents(level_dir, data)
 
         parent = build_authored_parent(pack, ("temporal-world",), level_name=TEMPORAL_LEVEL)

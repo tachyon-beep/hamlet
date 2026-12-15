@@ -37,7 +37,7 @@ def _trained(tmp_path: Path, family: str):
     level_dir = pack / "levels" / LEVEL
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 2
-    config["curriculum"]["episode"]["time_limit"] = 3
+    config["level"]["episode"]["time_limit"] = 3
     config["evaluation"].update(seed=137, epsilon=0.0, reward_metric="total", policy_mode="greedy_eval")
     write_level_documents(level_dir, config)
     with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL, world_roster=ROSTER) as runner:
@@ -188,7 +188,7 @@ def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
     level_dir = pack / "levels" / LEVEL
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 2
-    config["curriculum"]["episode"]["time_limit"] = 3
+    config["level"]["episode"]["time_limit"] = 3
     config["evaluation"].update(seed=137, epsilon=0.0, reward_metric="total", policy_mode="greedy_eval")
     write_level_documents(level_dir, config)
     with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL, world_roster=ROSTER) as runner:

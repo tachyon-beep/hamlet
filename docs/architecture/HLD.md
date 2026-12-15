@@ -129,8 +129,10 @@ default; both must exist, and self-play is the case for shared.
 levels, emit (COMPILER.md §2). There is no optimization stage. **Nothing reads YAML past compile
 time**: the runtime is built from the artifact through `CompiledUniverse.create_environment(...)`.
 
-Declarations are discovered by their wrapper and scope, not by filename
-(`docs/config-schemas/declarations.md`).
+The compiler discovers declarations by wrapper and scope. In 0.2.1 each level supplies one
+`level:` declaration, conventionally in `levels/<id>/level.yaml`. It defines the level's
+vision and clock, names the enabled actions and affordances, and sets the episode cap.
+The [level settings](../config-schemas/declarations.md#level-settings) gate resume.
 
 `compile` compiles the whole pack. *Landed since (#124, 00f971ec):* one artifact per pack (#19).
 `UniverseCompiler().compile(pack, *, use_cache, write_cache)` (`universe/compiler.py:143`)

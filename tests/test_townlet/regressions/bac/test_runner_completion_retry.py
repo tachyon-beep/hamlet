@@ -150,9 +150,9 @@ def test_later_completion_sink_refusal_leaves_all_owners_unchanged(tmp_path, mon
 
 def run_ten_step_curriculum(tmp_path, monkeypatch, episodes):
     pack = pack_for(tmp_path, episodes)
-    file = Path(pack) / "levels/L0_0_minimal/curriculum.yaml"
+    file = Path(pack) / "levels/L0_0_minimal/level.yaml"
     config = yaml.safe_load(file.read_text())
-    config["curriculum"]["episode"]["time_limit"] = 10
+    config["level"]["episode"]["time_limit"] = 10
     file.write_text(yaml.safe_dump(config, sort_keys=False))
     native = DemoRunner._complete_training_episode
     batches = []

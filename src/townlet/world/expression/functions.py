@@ -302,7 +302,7 @@ def _affordance_reference(*, positional: bool, consequence: str | None) -> Liter
             (
                 "EXPRESSION-AFFORDANCE-UNDEPLOYED",
                 f"calls {name}({target.value!r}), but level '{level}' does not deploy '{target.value}' "
-                f"(curriculum.enabled_affordances), {consequence}. {remedy}, or read a deployed one.",
+                f"(level.enabled_affordances), {consequence}. {remedy}, or read a deployed one.",
             )
             for level, deployed in sorted(facts.deployed.items())
             if target.value not in deployed

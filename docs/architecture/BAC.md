@@ -87,7 +87,7 @@ only; see [declarations](../config-schemas/declarations.md)):
 | `evaluation` | measurement: seed, epsilon, policy mode, reward metric, curiosity handling. Ruled held out (q56): *not built yet*, it scores the training roster | [evaluation](../config-schemas/evaluation.md) |
 
 Two other families feed the brain but belong to UAC: the level `drive` declares the reward terms
-*and* the intrinsic (curiosity) strategy, and the level `curriculum` declares the time limit,
+*and* the intrinsic (curiosity) strategy, and the `level` declaration supplies the time limit,
 enabled affordances and actions, vision and clock. The compiler registry
 (`universe/families.py`) holds each family's schema, scope and identity rules; discovery is by
 wrapper key, not file name. A level declaration replaces the pack brain whole.
@@ -318,7 +318,7 @@ sink; tags and step axes are in
 replaces the pack brain (*landed since (#124):* `brain_hash` is per level, and the pack-scope
 stamps `brain_hash` and `authored_brain_hash` are deleted, `universe/compiled.py:256`, 00f971ec;
 `pack_brain_hash` stays, `:369`); `learner_hash` covers how it learns; `run_hash` covers `run.identity`
-only; `curriculum_hash` covers the world settings (`universe/compiled.py:351-352, 443-448`). The
+only; `level_hash` covers the authored level settings (`universe/families.py`). The
 resume gates are the families marked as gating resume in `universe/families.py`, enforced by
 `assert_checkpoint_identity` (`training/checkpoint_utils.py:598`); ask the code for the list
 rather than a count. `evaluation_hash` is recorded, not a gate.

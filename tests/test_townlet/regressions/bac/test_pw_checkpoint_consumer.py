@@ -51,7 +51,7 @@ def test_staged_consumer_preserves_current_shared_native_roundtrip(tmp_path: Pat
     document["run"]["identity"]["worlds"] = 2
     document["learner"]["replay"].update(capacity=64, batch_size=5, min_size=5)
     document["run"]["identity"]["episodes"] = 3
-    document["curriculum"]["episode"]["time_limit"] = 3
+    document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1
     write_level_documents(level_dir, document)
@@ -140,7 +140,7 @@ def test_staged_consumer_refuses_malformed_last_world_atomically(compiled: Any, 
         drive,
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+        max_episode_length=selected.settings.episode.time_limit,
     )
     rig = make_parent(temporal_compiled, "icm", "per_world", selected_policy=paced, level_name="L0_demo")
     rig.enter()

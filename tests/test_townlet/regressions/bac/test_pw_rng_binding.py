@@ -40,7 +40,7 @@ def _policy() -> ResolvedExplorationPolicy:
         declare_intrinsic("count_based", scope="per_world"),
         behaviour=learner_dto(level).behaviour,
         worlds=run_dto(level).identity.worlds,
-        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+        max_episode_length=yaml_document(level / "level.yaml")["level"]["episode"]["time_limit"],
     )
 
 

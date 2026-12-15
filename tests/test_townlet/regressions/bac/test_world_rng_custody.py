@@ -210,7 +210,7 @@ def _resolved_rnd(selected: Any, scope: str) -> ResolvedExplorationPolicy:
         declare_intrinsic("rnd", scope=scope),
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+        max_episode_length=selected.settings.episode.time_limit,
     )
 
 

@@ -450,7 +450,7 @@ def test_v6_an_unknown_affordance_name_refuses_at_the_expression(tmp_path: Path)
 
 
 def _without_cook(pack: Path) -> Path:
-    training = pack / f"levels/{LEVEL}/curriculum.yaml"
+    training = pack / f"levels/{LEVEL}/level.yaml"
     training.write_text(training.read_text().replace("    - COOK\n", ""))
     mutate_arena_yaml(training.parent, lambda arena: arena["placement"]["affordances"].pop("COOK"))
     return pack

@@ -2,16 +2,16 @@
 
 
 def _set_partial_with_vision(vision_range: float):
-    """Create curriculum mutator for partial observability with specific vision range."""
+    """Create level mutator for partial observability with specific vision range."""
 
-    def mutate(curriculum):
-        curriculum["curriculum"]["active_vision"] = "partial"
-        curriculum["curriculum"]["vision_range"] = vision_range
+    def mutate(document):
+        document["level"]["active_vision"] = "partial"
+        document["level"]["vision_range"] = vision_range
 
     return mutate
 
     # Note: test_vision_radius_exceeds_max_raises_error was removed because:
-    # - vision_range is validated to be <= 1.0 by CurriculumConfig
+    # - vision_range is validated to be <= 1.0 by LevelConfig
     # - grid size is validated to be <= 10000 cells (100x100)
     # - With these constraints, max radius = ceil(1.0 * 50) = 50, which is exactly
     #   at MAX_VISION_RADIUS, so we can never exceed it through valid configs.

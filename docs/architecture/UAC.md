@@ -93,7 +93,7 @@ The engine has no notion of survival, death, health or money. Survival is the co
 demonstration pack `configs/default_curriculum`, written through the same door as any other pack
 (README; `docs/vision.md`, "The judge of success"). On a zero-dimensional stratum with one meter
 called `zyjkl`, an experiment is only two declarations: what it measures (the `drive`) and what
-it calls done (the `terminals`, plus the curriculum's step cap as a truncation).
+it calls done (the `terminals`, plus the level's step cap as a truncation).
 
 What still leans on survival in code, so this is not yet fully true:
 
@@ -147,7 +147,7 @@ How the example maps onto today's surfaces:
 
 The required families make the minimum pack large for a beginner: six pack families
 (`experiment`, `stratum`, `environment`, `actions`, `brain`, `variables`) and six per level
-(`curriculum`, `affordances`, `drive`, `learner`, `run`, `evaluation`), plus `arena` on a
+(`level`, `affordances`, `drive`, `learner`, `run`, `evaluation`), plus `arena` on a
 spatial level (`universe/families.py:394-521`, 00f971ec; `bars` was the seventh until #121).
 `configs/test/terminal_goal` is the smallest compiled example: an aspatial pack in fifteen files.
 
@@ -183,12 +183,11 @@ family schema must forbid extra fields, or the registry refuses to load
 - **Pack only:** `experiment`, `stratum`, `environment` (the affordance roster), `actions`,
   `variables`, `items`, `effects`, `action_labels`, `presentation`. Declared under a level, these
   are refused (`DECLARATION_SCOPE`).
-- **Level, with an optional pack default:** `curriculum` (to become `level`, see below),
-  `affordances`, `rules`,
+- **Level, with an optional pack default:** `affordances`, `rules`,
   `terminals`, `drive`, `arena`, `learner`, `evaluation`, `items_appearance`. A level that
   declares the family replaces the pack's declaration whole; nothing merges across scopes.
 - **Pack, replaceable per level:** `brain`. The artifact records the pack baseline as well.
-- **Level only:** `run`.
+- **Level only:** `level` and `run`.
 
 Required families are checked after discovery and merge: a required declaration, not a required
 file. The conventional layout, as `configs/default_curriculum` uses it:
@@ -207,24 +206,20 @@ configs/<pack>/
 ├── arena.yaml, affordances.yaml, rules.yaml, terminals.yaml, drive.yaml, learner.yaml, evaluation.yaml
 │                       # pack defaults for level families
 └── levels/<level>/
-    ├── curriculum.yaml # enabled actions and affordances, vision, clock, step cap
+    ├── level.yaml      # enabled actions and affordances, vision, clock, step cap
     ├── run.yaml        # seed, world count, episodes, checkpoint interval, recording
     └── ...             # any level family this level replaces (arena, drive, rules, terminals, ...)
 ```
 
-> **John's ruling (11 Dec 2026), not yet built:** the level-scoped `curriculum` family is folded
-> into the level, so that `curriculum` means only the pack-level plan of Curriculum as Code
-> (CAC.md). Its fields (step cap, enabled actions and affordances, vision, temporal mechanics,
-> day length) move unchanged into **one `level.yaml` per level**, a level-scoped `level` family
-> (John, 11 Dec 2026; CAC.md §1.1; q46). Every existing pack migrates in one step, with no
-> backward compatibility. *Not built yet:* main 00f971ec has 80 `curriculum.yaml` files in
-> `configs/` and no `level.yaml`.
+**Built in 0.2.1 (q46, q62).** Each level supplies its own [`level:` declaration](../config-schemas/declarations.md#level-settings).
+Its vision and clock fields are defines. The compiler refuses the old `curriculum:` wrapper.
+The proposed pack-level curriculum plan remains separate (CAC.md §1.1).
 
 `learner` is a family of its own (`learner:`), not part of `brain`. Schema pages:
 `docs/config-schemas/` has one page per family that has a reference (affordances, brain,
 declarations, drive, effects, enabled_actions, evaluation, expressions, items, learner,
 presentation, rules, run, terminals, variables; `bars.md` went with the family in #121).
-`effects.md`, `enabled_actions.md` and `items.md` open with staleness banners (`affordances.md`
+`effects.md` and `items.md` open with staleness banners (`affordances.md`
 now describes the DTO, 00f971ec); for those, the DTOs in
 `src/townlet/config/` and the packs `configs/test/effects_smoke` and `configs/test/items_smoke`
 are the working reference (README).
@@ -324,7 +319,7 @@ and `requires` (checked when the interaction resolves). Illegal actions are mask
 writes never run. The compiler refuses a level on which no enabled action can ever be legal
 (`NO_LEGAL_ACTION`, `universe/compilers/legality.py:164-173`); `check` reports states with no
 legal action that only sampling can find (§10). Reference: README "World content";
-`docs/config-schemas/enabled_actions.md` (banner).
+`docs/config-schemas/enabled_actions.md`.
 
 ### 4.5 Rules and named phases
 
@@ -375,7 +370,7 @@ list (`universe/compilers/terminals.py:123-139`). *Landed since (#121):* `bars` 
 every terminal is authored; the demonstration pack writes its lethal bounds as
 `energy_lethal_min` and `health_lethal_min` (`configs/default_curriculum/terminals.yaml`). Terminals run after every transition phase and
 expression evaluation, before rewards and observations (`environment/vectorized_env.py:1532-1536`).
-When several hold, all are reported and the first is recorded and paid. The curriculum's step cap
+When several hold, all are reported and the first is recorded and paid. The level's step cap
 is a truncation, not a terminal: the learner bootstraps through it. Every authored terminal must
 be paid by at least one `kind: terminal` drive term (`value: '0.0'` to pay nothing). Reference:
 `docs/config-schemas/terminals.md`.
@@ -719,7 +714,7 @@ tokens with per-token presence are its natural carrier. README lists it as "Inte
 
 ## 13. Reference index
 
-- Schemas: `docs/config-schemas/` (see §3 for the list and the three bannered pages).
+- Schemas: `docs/config-schemas/` (see §3 for the list and the two pages with staleness warnings).
 - Old mechanic names and where they went: `docs/concepts-index.md`.
 - Compiler and CLI (`validate`, `compile`, `inspect`, `check`): `COMPILER.md`.
 - VFS (the ABI): `VFS.md`. Strata: `STRATA.md`. Brain and learner: `BAC.md`.

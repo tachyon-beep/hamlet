@@ -27,7 +27,7 @@ STOP_EPISODE, STOP_STEP = 2, 5
 
 def _configure(data):
     data["run"]["identity"]["worlds"] = LANES
-    data["curriculum"]["episode"]["time_limit"] = HORIZON
+    data["level"]["episode"]["time_limit"] = HORIZON
     data["learner"]["update"]["train_frequency"] = 2
     data["run"]["envelope"]["checkpoint_interval"] = 100
     data["learner"]["replay"]["batch_size"] = 4

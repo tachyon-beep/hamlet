@@ -57,7 +57,7 @@ def _policy(strategy: str, scope: str, *, feature_dim: int = 5) -> ResolvedExplo
         drive,
         behaviour=learner_dto(level).behaviour,
         worlds=2,
-        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+        max_episode_length=yaml_document(level / "level.yaml")["level"]["episode"]["time_limit"],
     )
 
 

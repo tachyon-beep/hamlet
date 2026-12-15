@@ -24,7 +24,7 @@ def _handlers():
 def _make_runner(tmp_path, config_pack_factory):
     def configure(data):
         data["run"]["identity"]["worlds"] = 1
-        data["curriculum"]["episode"]["time_limit"] = 3
+        data["level"]["episode"]["time_limit"] = 3
 
     return DemoRunner(
         config_dir=config_pack_factory(modifier=configure),
@@ -128,7 +128,7 @@ print("RESTORED", after == before, flush=True)
 def test_real_sigint_stops_a_running_runner_as_interrupted(tmp_path, config_pack_factory):
     def configure(data):
         data["run"]["identity"]["worlds"] = 1
-        data["curriculum"]["episode"]["time_limit"] = 3
+        data["level"]["episode"]["time_limit"] = 3
 
     repository = Path(__file__).resolve().parents[4]
     child = subprocess.Popen(

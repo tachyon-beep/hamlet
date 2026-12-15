@@ -12,7 +12,7 @@ from townlet.universe.ast_codec import encode_ast
 from townlet.universe.dto.action_metadata import RuntimeActionSpace
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
-from townlet.universe.raw_configs_v21 import CurriculumLevel
+from townlet.universe.raw_configs_v21 import RawLevel
 from townlet.universe.source_map import SourceMap, locate
 from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import Symbol
@@ -102,7 +102,7 @@ class CompiledLegality:
 
 
 def lower_legality(
-    level: CurriculumLevel,
+    level: RawLevel,
     runtime_actions: RuntimeActionSpace,
     checked: Mapping[str, Expr],
     *,
@@ -138,7 +138,7 @@ def lower_legality(
 
     affordances: dict[str, Gate] = {}
     requirements: dict[str, Gate] = {}
-    deployed = set(level.curriculum.curriculum.enabled_affordances)
+    deployed = set(level.settings.enabled_affordances)
     for index, affordance in enumerate(level.affordances.affordances):
         if affordance.name in deployed:
             for field, gates in (("available_when", affordances), ("requires", requirements)):
@@ -168,7 +168,7 @@ def lower_legality(
                 CompilationMessage(
                     code=ErrorCode.NO_LEGAL_ACTION,
                     message="No enabled action can be legal on this level. Enable a usable action or change its predicate.",
-                    location=locate(source_map, f"levels/{level.name}/curriculum:enabled_actions"),
+                    location=locate(source_map, f"levels/{level.name}/level:enabled_actions"),
                 )
             ],
         )

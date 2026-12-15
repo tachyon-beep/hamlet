@@ -18,8 +18,8 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
-from townlet.config.curriculum_config import EnabledActionsConfig
 from townlet.config.effects_config import CommandConfig
+from townlet.config.level_config import EnabledActionsConfig
 from townlet.effects.parser import CommandParser
 from townlet.universe.compiled import CompiledUniverse, compiled_level_fields, compiled_universe_fields
 from townlet.universe.compiler import UniverseCompiler
@@ -83,9 +83,9 @@ def _edit(path: Path, old: str, new: str) -> None:
 
 
 def _undeploy(pack: Path, level: str, affordance: str) -> None:
-    path = pack / "levels" / level / "curriculum.yaml"
+    path = pack / "levels" / level / "level.yaml"
     doc = yaml.safe_load(path.read_text())
-    doc["curriculum"]["enabled_affordances"].remove(affordance)
+    doc["level"]["enabled_affordances"].remove(affordance)
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
     arena_path = path.with_name("arena.yaml")
     arena = yaml.safe_load(arena_path.read_text())

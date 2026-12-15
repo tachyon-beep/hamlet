@@ -41,7 +41,7 @@ def test_failed_cache_refresh_preserves_previous_artifact(tmp_path, monkeypatch)
     pack, artifact = cached_pack(tmp_path)
     artifact.chmod(0o640)
     original = artifact.read_bytes()
-    training = pack / "levels" / LEVEL / "curriculum.yaml"
+    training = pack / "levels" / LEVEL / "level.yaml"
     training.write_text(training.read_text().replace("time_limit: 1000", "time_limit: 200"))
     write = Path.write_bytes
 
@@ -55,16 +55,16 @@ def test_failed_cache_refresh_preserves_previous_artifact(tmp_path, monkeypatch)
             UniverseCompiler().compile(pack, use_cache=True)
     assert artifact.read_bytes() == original
     assert list(artifact.parent.iterdir()) == [artifact]
-    assert CompiledUniverse.load_from_cache(artifact).get_level(LEVEL).curriculum.curriculum.episode.time_limit == 1000
+    assert CompiledUniverse.load_from_cache(artifact).get_level(LEVEL).settings.episode.time_limit == 1000
     UniverseCompiler().compile(pack, use_cache=True)
     # The edited pack has a new address; the superseded artifact is removed.
     (refreshed,) = artifact.parent.iterdir()
     assert refreshed != artifact
-    assert CompiledUniverse.load_from_cache(refreshed).get_level(LEVEL).curriculum.curriculum.episode.time_limit == 200
+    assert CompiledUniverse.load_from_cache(refreshed).get_level(LEVEL).settings.episode.time_limit == 200
     # Republishing at the same address keeps the operator's file mode.
     refreshed.chmod(0o640)
     refreshed.write_bytes(b"an unreadable artifact")
     UniverseCompiler().compile(pack, use_cache=True)
     assert list(artifact.parent.iterdir()) == [refreshed]
     assert refreshed.stat().st_mode & 0o777 == 0o640
-    assert CompiledUniverse.load_from_cache(refreshed).get_level(LEVEL).curriculum.curriculum.episode.time_limit == 200
+    assert CompiledUniverse.load_from_cache(refreshed).get_level(LEVEL).settings.episode.time_limit == 200

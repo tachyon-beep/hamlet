@@ -53,7 +53,7 @@ def _make_pack(tmp_path: Path, name: str, *, sequence_length: int) -> Path:
     training["learner"]["replay"]["batch_size"] = 12
     training["learner"]["replay"]["min_size"] = 16
     training["run"]["identity"]["episodes"] = MAX_EPISODES
-    training["curriculum"]["episode"]["time_limit"] = 40
+    training["level"]["episode"]["time_limit"] = 40
     training["learner"]["update"].update(train_frequency=4, sequence_length=sequence_length)
     write_level_documents(level_dir, training)
     return target

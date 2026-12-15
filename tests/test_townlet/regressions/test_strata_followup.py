@@ -112,8 +112,8 @@ def test_custom_passive_actions_keep_their_authored_names(tmp_path, rank, name):
     pack = pack_at(tmp_path, spec, rank, preset="math")
     with edit(pack / "actions.yaml") as doc:
         doc["actions"]["custom_actions"].append({"name": name, "description": "Read a page", "when": "true", "commands": []})
-    with edit(pack / f"levels/{LEVEL}/curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"]["custom"].append(name)
+    with edit(pack / f"levels/{LEVEL}/level.yaml") as doc:
+        doc["level"]["enabled_actions"]["custom"].append(name)
     env, step = session(pack)
     action = env.action_space.get_action_by_name(name)
     assert action.source == "custom" and action.type == "passive"

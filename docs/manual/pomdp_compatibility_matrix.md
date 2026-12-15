@@ -31,7 +31,10 @@ partial level with `null`, is refused at load with a message naming the fix.
 The level selects partial visibility and supplies the required normalized range:
 
 ```yaml
-curriculum:
+level:
+  episode: {time_limit: 1000}
+  enabled_affordances: []
+  enabled_actions: {custom: []}
   active_vision: partial
   vision_range: 0.5
   active_temporal: false

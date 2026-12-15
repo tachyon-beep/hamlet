@@ -23,6 +23,10 @@ from townlet.world.expression.checked import Origin
 
 #: Wrapper keys that are no longer declaration families, with where their content now lives.
 _MOVED_FAMILIES: Final[Mapping[str, str]] = {
+    "curriculum": (
+        "The 'curriculum:' declaration moved to 'level:'. Declare it once per level in levels/<id>/level.yaml. "
+        "For no custom actions, write enabled_actions: {custom: []}."
+    ),
     "bars": (
         "'bars' is not a declaration family: a meter is a bounded variable in 'variables', and its rates and "
         "cascades are 'rules' and its lethal bounds are 'terminals'."
@@ -461,9 +465,7 @@ class DeclarationStore:
 
     def _require_families(self) -> None:
         if not self.level_names:
-            self.errors.add(
-                "No curriculum level declarations found", code=ErrorCode.NO_CURRICULUM_LEVELS, location=f"{self.experiment_dir}:1"
-            )
+            self.errors.add("No level declarations found", code=ErrorCode.NO_LEVELS, location=f"{self.experiment_dir}:1")
         for scope in (None, *self.level_names):
             for family in families.FAMILIES:
                 if family.required_at(scope is not None) and family.effective_decl(self.declarations, scope) is None:

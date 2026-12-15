@@ -18,7 +18,7 @@ def _policy(scope, strategy, population, batch):
         declare_intrinsic(strategy, scope=scope, predictor_batch_size=batch),
         behaviour=learner_dto(level).behaviour,
         worlds=population,
-        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+        max_episode_length=yaml_document(level / "level.yaml")["level"]["episode"]["time_limit"],
     )
 
 

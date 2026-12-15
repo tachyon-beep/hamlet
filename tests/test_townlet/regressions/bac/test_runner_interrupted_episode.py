@@ -33,7 +33,7 @@ from townlet.training.tensorboard_logger import TensorBoardLogger
 def _make_runner(tmp_path, config_pack_factory, *, lanes, horizon=3, learner=False, recorded_lane=0):
     def configure(data):
         data["run"]["identity"]["worlds"] = lanes
-        data["curriculum"]["episode"]["time_limit"] = horizon
+        data["level"]["episode"]["time_limit"] = horizon
         if learner:
             data["learner"]["update"]["train_frequency"] = 2
             data["learner"]["replay"]["batch_size"] = 1

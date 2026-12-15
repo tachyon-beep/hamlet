@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
-from townlet.config.curriculum_config import AuthoredCurriculumConfig
+from townlet.config.level_config import AuthoredLevelConfig
 from townlet.identity import identity
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -195,11 +195,11 @@ def test_artifact_rejects_clock_period_overwrite_with_matching_hash() -> None:
     original = UniverseCompiler().compile(Path("configs/default_curriculum"), use_cache=False)
     payload = original.to_dict()
     stored_level = payload["all_levels"][level]
-    curriculum = original.get_level(level).curriculum.curriculum
-    assert curriculum.day_length == original.level_summary(level).ticks_per_day == 24
+    settings = original.get_level(level).settings
+    assert settings.day_length == original.level_summary(level).ticks_per_day == 24
 
-    stored_level["curriculum"]["curriculum"]["day_length"] = 25
-    stored_level["curriculum_hash"] = identity(AuthoredCurriculumConfig.model_validate(stored_level["curriculum"]).curriculum)
+    stored_level["level"]["day_length"] = 25
+    stored_level["level_hash"] = identity(AuthoredLevelConfig.model_validate(stored_level["level"]))
 
     with pytest.raises(ValueError, match=r"day_length.*period_of"):
         CompiledUniverse.from_dict(payload)

@@ -257,7 +257,7 @@ death (`vectorized_env.py:1550-1552`).
 ## 6. One batch episode and lane outcomes
 
 A **batch episode** is one reset of all N worlds followed by ticks until every world is done or
-the curriculum's `episode.time_limit` is reached (`demo/runner.py:1670-1990`).
+`level.episode.time_limit` is reached (`demo/runner.py:1670-1990`).
 
 1. **Reserve.** The environment issues a reservation: the world IDs in lane order and each
    world's next episode sequence (`demo/runner.py:1696`, `vectorized_env.py:2132`).

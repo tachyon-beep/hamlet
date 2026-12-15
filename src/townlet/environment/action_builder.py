@@ -8,7 +8,7 @@ from townlet.environment.action_config import ActionConfig
 class ComposedActionSpace:
     """Composed action space with metadata about sources.
 
-    CRITICAL: All curriculum levels use the SAME action space (same action_dim).
+    CRITICAL: All levels use the SAME action space (same action_dim).
     Disabled actions are masked out but still occupy action IDs.
 
     Attributes:
@@ -37,7 +37,7 @@ class ComposedActionSpace:
     def action_dim(self) -> int:
         """Total number of actions (including disabled ones).
 
-        CRITICAL: This is the SAME across all curriculum levels.
+        CRITICAL: This is the SAME across all levels.
         """
         return len(self.actions)
 

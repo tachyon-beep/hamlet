@@ -81,7 +81,7 @@ def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
     return FunctionFacts(
         aspatial=raw.stratum.stratum.substrate.type == "aspatial",
         affordances=frozenset(a.name for level in raw.levels.values() for a in level.affordances.affordances),
-        deployed={name: frozenset(level.curriculum.curriculum.enabled_affordances) for name, level in raw.levels.items()},
+        deployed={name: frozenset(level.settings.enabled_affordances) for name, level in raw.levels.items()},
         widths=widths,
         bounds={v.id: v.bounds for v in raw.variables.declarations if v.profile is None and v.bounds is not None},
         item_bounds={

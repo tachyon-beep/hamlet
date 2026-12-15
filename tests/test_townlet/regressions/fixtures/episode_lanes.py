@@ -43,10 +43,10 @@ def include_end_lane_action(pack: Path, level: str, *other_levels: str) -> None:
     )
     path.write_text(yaml.safe_dump(actions, sort_keys=False))
     for name in (level, *other_levels):
-        curriculum_path = pack / "levels" / name / "curriculum.yaml"
-        curriculum = yaml.safe_load(curriculum_path.read_text())
-        curriculum["curriculum"]["enabled_actions"]["custom"].append("END_LANE")
-        curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+        level_path = pack / "levels" / name / "level.yaml"
+        level_doc = yaml.safe_load(level_path.read_text())
+        level_doc["level"]["enabled_actions"]["custom"].append("END_LANE")
+        level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
 
 
 def copy_authored_config(destination: Path, *, lifespan: int, num_agents: int) -> Path:
@@ -55,7 +55,7 @@ def copy_authored_config(destination: Path, *, lifespan: int, num_agents: int) -
     level = destination / "levels" / LEVEL_NAME
     documents = read_level_documents(level)
     documents["run"]["identity"]["worlds"] = num_agents
-    documents["curriculum"]["episode"]["time_limit"] = lifespan
+    documents["level"]["episode"]["time_limit"] = lifespan
     write_level_documents(level, documents)
     return destination
 
@@ -97,7 +97,7 @@ def build_compiled_parent(
         sequence_length=learner.update.sequence_length or 1,
         max_grad_norm=learner.update.max_grad_norm,
         max_episodes=level.run.identity.episodes,
-        horizon=level.curriculum.curriculum.episode.time_limit,
+        horizon=level.settings.episode.time_limit,
         min_transitions=learner.replay.min_size,
         level_name=name,
         world_roster=world_roster,

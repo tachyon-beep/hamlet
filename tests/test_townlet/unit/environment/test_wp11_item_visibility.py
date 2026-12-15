@@ -195,10 +195,10 @@ def _item_row(env, obs: torch.Tensor, slot_index: int, world: int) -> list[float
 
 def _partial_items_pack(tmp_path: Path) -> Path:
     pack = copy_config_pack(ITEMS_SMOKE, tmp_path, name="items_partial")
-    curriculum_yaml = pack / "levels" / LEVEL / "curriculum.yaml"
-    data = yaml.safe_load(curriculum_yaml.read_text())
-    data["curriculum"].update({"active_vision": "partial", "vision_range": VISION_RANGE})
-    curriculum_yaml.write_text(yaml.safe_dump(data, sort_keys=False))
+    level_yaml = pack / "levels" / LEVEL / "level.yaml"
+    data = yaml.safe_load(level_yaml.read_text())
+    data["level"].update({"active_vision": "partial", "vision_range": VISION_RANGE})
+    level_yaml.write_text(yaml.safe_dump(data, sort_keys=False))
     return pack
 
 

@@ -154,7 +154,7 @@ def _policy(kind: str, overflow: str, unit: str) -> ResolvedExplorationPolicy:
         drive,
         behaviour=learner_dto(level).behaviour,
         worlds=2,
-        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+        max_episode_length=yaml_document(level / "level.yaml")["level"]["episode"]["time_limit"],
     )
 
 
@@ -475,7 +475,7 @@ def test_shared_runner_checkpoint_still_roundtrips(
     document["run"]["identity"]["worlds"] = 2
     document["learner"]["replay"].update(capacity=64, batch_size=5, min_size=5)
     document["run"]["identity"]["episodes"] = 3
-    document["curriculum"]["episode"]["time_limit"] = 3
+    document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1
     if prioritized:

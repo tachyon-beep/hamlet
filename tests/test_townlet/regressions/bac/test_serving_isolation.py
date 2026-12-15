@@ -73,7 +73,7 @@ def _pack(tmp_path: Path, family: str) -> Path:
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 2
     config["run"]["identity"]["episodes"] = EPISODES
-    config["curriculum"]["episode"]["time_limit"] = CAP
+    config["level"]["episode"]["time_limit"] = CAP
     config["learner"]["update"]["train_frequency"] = 1
     config["run"]["envelope"]["checkpoint_interval"] = 1
     config["learner"]["replay"].update(capacity=128, min_size=4, batch_size=4)

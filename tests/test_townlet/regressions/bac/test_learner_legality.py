@@ -123,8 +123,8 @@ def _make(
     def training_edit(data):
         learner = data["learner"]
         data["run"]["identity"].update(seed=42, worlds=n, episodes=20)
-        data["curriculum"]["episode"]["time_limit"] = 100
-        data["curriculum"]["enabled_actions"]["custom"] = ["WAIT"] if global_illegal else ["WAIT", "REST", "MEDITATE"]
+        data["level"]["episode"]["time_limit"] = 100
+        data["level"]["enabled_actions"]["custom"] = ["WAIT"] if global_illegal else ["WAIT", "REST", "MEDITATE"]
         learner["loss"] = {"type": "huber", "huber_delta": 0.25}
         learner["algorithm"].update(gamma=gamma, double=double, target_sync_updates=1000)
         learner["replay"].update(capacity=capacity, batch_size=batch, min_size=minimum)

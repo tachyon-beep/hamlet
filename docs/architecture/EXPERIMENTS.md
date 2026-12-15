@@ -240,8 +240,8 @@ layer norm and dropout (q57, not built).
 COMPILER.md §11.2 has a first mapping of families onto tiers; it is a proposal.
 
 > **Open question for John:** is a tier a property of a family, of a field, or of a file the
-> user is given? `curriculum` mixes physics (enabled actions, clock) with user settings (vision,
-> step cap), which suggests per field.
+> user is given? a `level` declaration includes both the vision and clock defines (q62)
+> and the episode cap, which suggests per field.
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q15):** A tier is a property of each field. Operator config may live outside the pack (decided 12 Dec 2026): it describes the machine rather than the experiment, and every value is recorded in the run record.
 

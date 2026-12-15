@@ -47,7 +47,7 @@ def make_parent(
                 drive,
                 behaviour=selected.learner.behaviour,
                 worlds=selected.run.identity.worlds,
-                max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+                max_episode_length=selected.settings.episode.time_limit,
             )
     return make_configured_parent(
         compiled,

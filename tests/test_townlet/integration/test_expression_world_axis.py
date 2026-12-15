@@ -96,7 +96,7 @@ def declare_action(pack, expression, condition):
         ),
     )
 
-    edit(pack, f"levels/{LEVEL}/curriculum.yaml", "curriculum", lambda body: body["enabled_actions"]["custom"].append("PROBE"))
+    edit(pack, f"levels/{LEVEL}/level.yaml", "level", lambda body: body["enabled_actions"]["custom"].append("PROBE"))
 
 
 def declare_rule(pack, target, expression, condition):

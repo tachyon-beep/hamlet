@@ -89,20 +89,20 @@ class MetadataCompiler:
                     f"Compiled TokenSpec position_rank {level.token_spec.position_rank} disagrees with "
                     f"substrate position_dim {position_dim} for level {level_name!r}"
                 )
-            curriculum = level.curriculum.curriculum
-            if temporal_supported and curriculum.active_temporal and (curriculum.day_length is None or curriculum.day_length <= 0):
+            settings = level.settings
+            if temporal_supported and settings.active_temporal and (settings.day_length is None or settings.day_length <= 0):
                 raise CompilationError(
                     CompilationStage.LEVELS.label,
                     [
                         CompilationMessage(
                             code=ErrorCode.UAC_META_DAY_LENGTH,
                             message=(
-                                "Missing curriculum.day_length for temporal-enabled stratum.\n"
+                                "Missing level.day_length for temporal-enabled stratum.\n"
                                 f"  Experiment: {experiment_dir}\n"
                                 f"  Level: {level_name}\n"
                                 "Provide an explicit positive day_length; no defaults are applied."
                             ),
-                            location=locate(raw.source_map, f"levels/{level_name}/curriculum:day_length"),
+                            location=locate(raw.source_map, f"levels/{level_name}/level:day_length"),
                         )
                     ],
                 )

@@ -58,7 +58,7 @@ def _pack(tmp_path: Path, source: str, level: str) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(REPO / source, pack, ignore=shutil.ignore_patterns(".compiled"))
     documents = read_level_documents(pack / "levels" / level)
-    documents["curriculum"]["episode"]["time_limit"] = 3
+    documents["level"]["episode"]["time_limit"] = 3
     write_level_documents(pack / "levels" / level, documents)
     return pack
 
@@ -174,7 +174,7 @@ def _without_food(pack: Path, level: str) -> None:
     text = affordances.read_text()
     affordances.write_text(text[: text.index("  - name: FOOD")])
     documents = read_level_documents(level_dir)
-    documents["curriculum"]["enabled_affordances"].remove("FOOD")
+    documents["level"]["enabled_affordances"].remove("FOOD")
     write_level_documents(level_dir, documents)
     arena = level_dir / "arena.yaml"
     arena.write_text("".join(line for line in arena.read_text().splitlines(keepends=True) if "FOOD:" not in line))
