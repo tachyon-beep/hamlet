@@ -3,8 +3,8 @@
 Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
 Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
 [OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
-New document. §2 and parts of §3 describe what is built; the rest is **target design** and is
-marked as such.
+The status table includes the 0.2.1 implementation. The dated rulings and sketches
+preserve the original design decisions.
 
 File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since*
 notes mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree,
@@ -16,10 +16,9 @@ John's words, Hamlet is "a system that lets you build any DRL experiment you can
 primitives and compare it against another one of a similar design", and on a 0-D stratum with one
 meter called `zyjkl` an experiment is just "what are you measuring and what are you calling done".
 
-The reference experiments identified three gaps in the experiment layer. In 0.2.1
-authors can declare episode measures. Comparing experiments and a starter tier for
-training settings remain open (REFERENCE_EXPERIMENTS.md, "What the three say about the
-gaps").
+The reference experiments identified three gaps. In 0.2.1 authors can declare episode
+measures and compare two published policies on one of them. A starter tier for training
+settings remains open. See the [reference experiment audit](REFERENCE_EXPERIMENTS.md).
 
 ---
 
@@ -36,7 +35,7 @@ gaps").
 | Evaluation reports which terminal fired | Built in 0.2.1, including the declared outcome and success rate | [Episode results](../config-schemas/evaluation.md#episode-results) |
 | Curriculum clock and curiosity annealing read a declared measure (q19) | Built | [Clock](../config-schemas/measures.md#measure-progress), [annealing](../config-schemas/learner.md#annealing) |
 | Declared episode measures (user tier, q16) | Built for training, evaluation and `check` | [Measure declarations](../config-schemas/measures.md) |
-| Comparing two experiments of similar design | Target, not built | `policy_evaluation.py` measures one policy per invocation |
+| Comparing two experiments of similar design | Built for two runs and one declared measure | [Comparison command](../config-schemas/comparison.md) |
 | Settings tiers (define / operator config / user settings) | Target, not built: every setting is a pack declaration | COMPILER.md §11.2 |
 | Starter tier for brain, learner, evaluation and run | Target, not built | REFERENCE_EXPERIMENTS.md §1 ("The honest count") |
 | Changing the experiment during a run (CAC, a sixth pillar, q45) | Target, not built | none in `src/`; `StaticCurriculum` never leaves stage 0 (RUNTIME.md §7); CAC.md |
@@ -291,6 +290,10 @@ comparable and resumable. Its triggers read the declared measures of §3, and ev
 generation boundary (§6) is one of its triggers.
 
 ## 8. Reference experiments as the yardstick
+
+The [0.2.1 packs](../../configs/reference/README.md) include Zyjkl, the Dispatch pair,
+a solitaire economy and a catalogue of eight mechanics. Schoolyard and competing empires
+need several agents per world. The original decision below refers to the earlier audit.
 
 > **Decided (q22, 12 Dec 2026):** three small experiments, each writable in 20 minutes once
 > templates and starters exist, serve as the audit yardstick for every landing:

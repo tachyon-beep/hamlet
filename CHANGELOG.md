@@ -105,6 +105,14 @@ Validate each converted pack, recompile it and start a new training run.
   close to a literal terminal threshold. The advisory leaves float32 comparisons, episode
   timing and the command's exit status unchanged.
 
+#### Comparisons and examples
+
+- [Compare two checkpoints](docs/config-schemas/comparison.md) on the same declared
+  measure, evaluation seed and held-out worlds. The report includes paired scores,
+  terminal outcomes and the configuration families that differ.
+- Try the [reference packs](configs/reference/README.md) for a one-meter experiment,
+  two dispatch rewards, a solitaire economy and eight mechanics written in YAML.
+
 ### 0.2.0 pre-release
 
 - Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.

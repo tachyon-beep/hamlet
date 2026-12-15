@@ -801,7 +801,7 @@ cannot be written as intended; "friction" means it can, at a cost to the author.
 | Opening hours | 1 (Schoolyard variation) | Resolved | The level clock supplies the period in 0.2.1. | `STRATA.md`, `UAC.md` |
 
 All three experiments benefit from separate measurements, comparisons and a starter
-tier. Episode measures are built in 0.2.1. The world half of the kit is
+tier. Episode measures and two-run comparisons are built in 0.2.1. The world half of the kit is
 broadly able to say what a student or a zyjkl author means. The Stellaris case is
 dominated by one ruling, S1, so `AGENTS.md` is the critical path for the motivating example.
 
