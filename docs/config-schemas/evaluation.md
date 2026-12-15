@@ -35,7 +35,7 @@ and `scripts/evaluate_policy.py` repeats each line on stderr.
 
 ## Episode results
 
-In `policy-evaluation-v8`, each entry in `worlds` covers one episode for one
+In `policy-evaluation-v9`, each entry in `worlds` covers one episode for one
 world. `survival_steps` counts the steps it took, including the final step.
 The first terminal to win in that world determines its result, even if other
 worlds keep running or the terminal fires on the last permitted step.
@@ -61,3 +61,19 @@ TensorBoard's `Episode/Success` includes a zero for a cap and skips external
 cuts. The duration fields `survival_rate`, `survival_baseline` and
 `learning_progress` still describe counted episodes. Use `success` to
 distinguish a win from a loss at the same step.
+
+## Declared measures
+
+When the selected level has a [measures declaration](measures.md), evaluation
+records its `measures_hash` and `measure_declarations` alongside the evaluation
+settings. Changing a measure moves its own hash independently of the evaluation
+protocol and the policy's checkpoint identity.
+
+Each `worlds[]` entry includes `measures` keyed by name. The matching
+`episode_measures[]` entry has the same `episode` number and a `measures` mapping
+of `{value, samples}` results across those worlds. Evaluation numbers episodes
+from one. A cap contributes a sample even when no terminal fired.
+
+The built-in `summary` fields describe evaluation outcomes and rewards. They
+do not create a measure for the pack. With no declaration, the measure fields
+are absent. An explicit `measures: {}` produces empty mappings and its own hash.

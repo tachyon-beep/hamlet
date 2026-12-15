@@ -333,6 +333,10 @@ class TensorBoardLogger:
                 batch.batch_episode,
                 {"Batch/Vector_Ticks": batch.clocks.vector_ticks, "Batch/Live_Agent_Transitions": batch.clocks.eligible_transitions},
             )
+        if batch.measurements is not None:
+            values = {f"Measures/{row.name}": row.value for row in batch.measurements.readings if row.value is not None}
+            if values:
+                self._write_exact_scalars(batch.batch_episode, values)
         self.writer.add_text("Owned/Batch", receipt, batch.batch_episode)
         counts = {**payload["clocks"], "native_completions": payload["native_completions"]}
         self._write_exact_scalars(batch.batch_episode, {f"Owned/{unit}": count for unit, count in counts.items()})

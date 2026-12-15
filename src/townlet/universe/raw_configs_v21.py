@@ -17,6 +17,7 @@ from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import LevelConfig
+from townlet.config.measures_config import MeasuresConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
@@ -43,6 +44,7 @@ class RawLevel:
     learner = RequiredConfig("learner", LearnerConfig)
     run = RequiredConfig("run", RunConfig)
     evaluation = RequiredConfig("evaluation", EvaluationConfig)
+    measures = OptionalConfig("measures", MeasuresConfig)
     brain = OptionalConfig("brain", BrainConfig)
     items_appearance = OptionalConfig("items_appearance", ItemsAppearanceConfig)
 

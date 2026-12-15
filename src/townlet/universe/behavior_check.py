@@ -17,6 +17,7 @@ from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.environment.action_mask_builder import NoLegalActionError
 from townlet.environment.viewer_world import ViewerWorld
+from townlet.measures import WorldEnding, measure_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.observation import (
     AnonymousAffordancesReport,
@@ -155,6 +156,7 @@ class CheckFindings:
     terminal_rounding: tuple[CheckTerminalRounding, ...]
     dead_ends: tuple[CheckDeadEnd, ...]
     sampled_ticks: int
+    last_measures: tuple[tuple[str, float | None], ...]
     # Sampled on every branch of the rollout:
     rule_conditions_never_held: tuple[str, ...]
     never_changed: tuple[str, ...]
@@ -369,6 +371,9 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
     different: set[tuple[int, int]] = set()
     dead_ends: list[CheckDeadEnd] = []
     sampled_ticks = 0
+    last_measures: tuple[tuple[str, float | None], ...] = ()
+    if level.measures is not None:
+        last_measures = tuple((name, None) for name in level.measures.measures)
     for sampled_tick in range(ticks):
         legal = env.get_action_masks()[0].nonzero().flatten().tolist()
         if not legal:
@@ -438,6 +443,12 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         prefix.append((selected, terminated, truncated))
         uncertainty = selected_uncertainty
         if terminated or truncated:
+            if level.measures is not None:
+                terminal, outcome = env.terminal_for_lane(0)
+                ending = WorldEnding(world_ids[0], "authored_terminal" if terminated else "cap", terminal, outcome)
+                measures = measure_episode(level, env.vfs_registry, (ending,))
+                assert measures is not None
+                last_measures = tuple((row.name, row.value) for row in measures.readings)
             env.end_viewer_episode()
             env.begin_viewer_episode()
             for name in thresholds:
@@ -451,6 +462,7 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         terminal_rounding=tuple(rounding.values()),
         dead_ends=tuple(dead_ends),
         sampled_ticks=sampled_ticks,
+        last_measures=last_measures,
         rule_conditions_never_held=tuple(rule for rule in conditioned_rules if rule not in rules_held),
         never_changed=tuple(name for name in stored if name not in changed),
         sat_on_bound=tuple(
