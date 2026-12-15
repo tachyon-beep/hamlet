@@ -168,3 +168,63 @@ def test_missing_custom_verb_effects_cannot_be_guessed(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="combined.yml.*FLIP"):
         migrate(tmp_path / "source", tmp_path / "out")
     assert file.exists() and not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize(("raw", "number"), [('"7"', 7), ("2.0", 2), ("true", 1), ("false", 0)])
+def test_migrate_old_priority_coercion_even_when_it_is_the_only_change(tmp_path: Path, raw: str, number: int) -> None:
+    file = _pack(
+        tmp_path,
+        f"""\
+rules:
+  rules:
+  - id: heat
+    priority: {raw}  # authored order
+    writes: [{{priority: {raw}, telemetry_label: null, phase: null}}]
+actions:
+  custom_actions:
+  - name: REST
+    source_affordance: null
+    writes: [{{priority: {raw}}}]
+other: {{priority: {raw}}}
+""",
+    )
+    output = tmp_path / "out"
+    migrate(tmp_path / "source", output)
+    converted = output / file.relative_to(tmp_path / "source")
+    data = yaml.safe_load(converted.read_bytes())
+    rule = data["rules"]["rules"][0]
+    action = data["actions"]["custom_actions"][0]
+    for row in (rule, rule["writes"][0], action["writes"][0]):
+        assert type(row["priority"]) is int
+        assert row["priority"] == number
+    assert type(data["other"]["priority"]) is type(yaml.safe_load(raw))
+    assert b"# authored order" in converted.read_bytes()
+    migrate(output, tmp_path / "again")
+    assert converted.read_bytes() == (tmp_path / "again" / converted.relative_to(output)).read_bytes()
+
+
+@pytest.mark.parametrize("raw", ["-1", "1.25", "unknown"])
+def test_invalid_priority_is_not_rounded_or_replaced(tmp_path: Path, raw: str) -> None:
+    _pack(tmp_path, f"rules: {{rules: [{{id: heat, priority: {raw}}}]}}\n")
+    with pytest.raises(ValueError, match=r"combined\.yml.*priority"):
+        migrate(tmp_path / "source", tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+def test_converting_a_priority_alias_cannot_retype_an_unrelated_field(tmp_path: Path) -> None:
+    _pack(tmp_path, "rules: {rules: [{id: heat, priority: &value false}]}\nother: *value\n")
+    with pytest.raises(ValueError, match=r"combined\.yml.*alias"):
+        migrate(tmp_path / "source", tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+def test_drop_empty_compiler_products_but_never_guess_an_authored_predicate(tmp_path: Path) -> None:
+    path = _pack(tmp_path, "items_appearance: {items: [{when_ast: null, when: 'true'}]}\n")
+    source = tmp_path / "source"
+    migrate(source, tmp_path / "one")
+    actual = yaml.safe_load((tmp_path / "one" / path.relative_to(source)).read_text())
+    assert actual == {"items_appearance": {"items": [{"max_total": None, "when": "true"}]}}
+    path.write_text("items_appearance: {items: [{when_ast: [true]}]}\n")
+    with pytest.raises(ValueError, match=r"combined\.yml.*when_ast"):
+        migrate(source, tmp_path / "two")
+    assert not (tmp_path / "two").exists()

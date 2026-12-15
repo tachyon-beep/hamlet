@@ -99,7 +99,7 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 | `phase` | yes | A transition phase such as `after_effects`. Writes to bounded variables must run by `clamp_and_validate`. |
 | `condition` | yes, nullable | A boolean gate. Use `null` for an unconditional rule. |
 | `writes` | yes | At least one write. |
-| `priority` | yes, nullable | A nonnegative integer. `null` uses the rule's zero-based index in declaration order. |
+| `priority` | yes, nullable | A nonnegative signed 64-bit integer. `null` uses the rule's zero-based index in declaration order. |
 
 ### Write (`writes[]`)
 
@@ -111,7 +111,7 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 | `condition` | yes, nullable | An extra gate combined with the rule condition using `and`. Use `null` for no extra gate. |
 | `clamp` | yes, nullable | Inclusive post-write bounds `[low, high]` or `null` for no clamp. Refused on boolean and reference targets, and on a shared additive write. |
 | `phase` | yes, nullable | Override the rule phase or write `null` to inherit it. |
-| `priority` | yes, nullable | A nonnegative integer or `null` for the rule's effective priority plus this write's zero-based index. |
+| `priority` | yes, nullable | A nonnegative signed 64-bit integer or `null` for the rule's effective priority plus this write's zero-based index. The sum must fit the same range. |
 | `telemetry_label` | yes, nullable | A nonempty name for diagnostics. `null` derives `rule_id:variable_id`. |
 
 Booleans, strings and floating-point values cannot declare a priority.

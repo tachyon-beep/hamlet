@@ -16,6 +16,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from townlet.vfs.schema import MAX_WRITE_PRIORITY, WritePriority
+
 __all__ = [
     "TransitionRuleConfig",
     "TransitionRuleWriteConfig",
@@ -77,9 +79,7 @@ class TransitionRuleWriteConfig(BaseModel):
         description="Transition phase override, or null to inherit the rule phase.",
     )
 
-    priority: int | None = Field(
-        strict=True,
-        ge=0,
+    priority: WritePriority | None = Field(
         description="Ordering key, or null for the rule priority plus this write's zero-based index.",
     )
 
@@ -124,14 +124,16 @@ class TransitionRuleConfig(BaseModel):
         description="Variable writes this rule performs",
     )
 
-    priority: int | None = Field(
-        strict=True,
-        ge=0,
+    priority: WritePriority | None = Field(
         description="Ordering key, or null for this rule's zero-based declaration index.",
     )
 
     @model_validator(mode="after")
     def validate_rule(self) -> TransitionRuleConfig:
+        if self.priority is not None:
+            for index, write in enumerate(self.writes):
+                if write.priority is None and self.priority + index > MAX_WRITE_PRIORITY:
+                    raise ValueError(f"Rule {self.id!r} write {index} derives a priority above {MAX_WRITE_PRIORITY}")
         if self.condition is not None and not self.condition.strip():
             raise ValueError("condition must be null or a non-empty expression")
         return self

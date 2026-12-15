@@ -29,7 +29,7 @@ Every custom action declares `source_affordance` and `writes`. Use `source_affor
 when no affordance is bound and `writes: []` when no state updates are scheduled. For a
 plain store use `composition: overwrite`. The separate `clamp` field sets post-write bounds
 or takes `null`. See [rule writes](rules.md#writes-that-share-a-target) for how writes combine.
-Action writes always declare a concrete phase, nonnegative integer priority and nonempty `telemetry_label`.
+Action writes always declare a concrete phase, nonnegative signed 64-bit integer priority and nonempty `telemetry_label`.
 The label identifies the write in diagnostics and does not affect checkpoint compatibility.
 
 Every custom action also declares `commands`, a command list (`[]` for none) in the grammar of

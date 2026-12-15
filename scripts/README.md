@@ -36,13 +36,19 @@ Review that limit if you plan to add walls.
 
 For actions and items, the tool spells out empty lists and nullable fields.
 A stored variable gains `expression: null`. A rule or write gets `priority: null`
-where it used declaration order. A null write phase inherits the rule phase.
+where it used declaration order. For rules and action writes, the tool emits
+the integer the old parser assigned to a quoted number, integral float or
+boolean priority. Check these choices before training. A priority, including
+one derived from a rule, must fit a nonnegative signed 64-bit integer.
+A null write phase inherits the rule phase.
 A null write label uses the rule and variable IDs. The migration preserves a
 custom `telemetry_label` or, for a legacy `effect`, writes the old diagnostic
 label. It drops item `tags` and converts the former `clamp` and `last_write_wins`
 compositions to `overwrite`, preserving any independent `clamp` bounds.
 Give each custom item command at least one effect. Expand shared YAML aliases
-if a change would alter an unrelated field.
+if a change would alter an unrelated field. Remove any non-null `when_ast`
+and supply the predicate as `when` before migration. An empty `when_ast`
+is discarded.
 
 For each effective drive and learner pair the migrator moves `intrinsic` to
 the learner and sets `reward_transform: {type: none}`. It creates a local

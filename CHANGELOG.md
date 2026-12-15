@@ -64,13 +64,15 @@ Validate each converted pack, recompile it and start a new training run.
 - Declare `source_affordance` and `writes` on actions, `expression` on
   variables, and `priority` on rules. Rule writes require `phase`,
   `priority` and `telemetry_label`. Use `null` to select the documented
-  derivation. Remove the old `effect` label. Replace `composition: clamp`
+  derivation. Priorities, including derived ones, must be nonnegative signed
+  64-bit integers. Remove the old `effect` label. Replace `composition: clamp`
   and `composition: last_write_wins` with `overwrite` and keep any `clamp`
   bounds. Changing a diagnostic label preserves exact resume.
 - Remove `tags` from item types. Declare `duration`, `cooldown` and all five
   interaction lists. Each custom verb needs a nonempty command list.
   `items_appearance` requires `items` and each spawn needs `max_total` and
   `when`. Use `[]` for no entries and `null` for no limit or predicate.
+  The compiler owns `when_ast` and rejects it in YAML.
 
 #### Episode measures
 

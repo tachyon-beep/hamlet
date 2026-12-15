@@ -19,6 +19,8 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_valida
 __all__ = [
     "NormalizationSpec",
     "WriteSpec",
+    "WritePriority",
+    "MAX_WRITE_PRIORITY",
     "VariableDef",
     "VariableScope",
     "Bounds",
@@ -296,6 +298,11 @@ class NormalizationSpec(BaseModel):
         return any(item == 0 for item in values)
 
 
+# priority_write stores the ordering key in a signed torch.long tensor.
+MAX_WRITE_PRIORITY = 2**63 - 1
+WritePriority = Annotated[int, Field(strict=True, ge=0, le=MAX_WRITE_PRIORITY)]
+
+
 class WriteSpec(BaseModel):
     """Action write specification (variable update).
 
@@ -365,11 +372,7 @@ class WriteSpec(BaseModel):
         description="Transition phase where this write is scheduled",
     )
 
-    priority: int = Field(
-        strict=True,
-        ge=0,
-        description="Non-negative ordering key within the transition phase",
-    )
+    priority: WritePriority = Field(description="Non-negative ordering key within the transition phase")
 
     clamp: tuple[float, float] | None = Field(
         description="Optional inclusive post-write bounds. Pass None when no clamp applies.",

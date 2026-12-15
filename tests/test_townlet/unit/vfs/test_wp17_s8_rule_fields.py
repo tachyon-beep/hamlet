@@ -304,6 +304,31 @@ def test_two_storing_rules_with_null_priorities_refuse_naming_both(tmp_path: Pat
     assert "if both fire, `second` replaces `first` and `first`'s change is lost" in message
 
 
+def test_decode_refuses_implicit_write_order_even_with_the_same_resolved_priorities(tmp_path: Path) -> None:
+    rules = [
+        {**_overwrite_rule("first", _overwrite(1.0, "a")), "priority": 0},
+        {**_overwrite_rule("second", _overwrite(2.0, "b")), "priority": 1},
+    ]
+    payload = _compile_rules(tmp_path, "explicit", rules).to_dict()
+    CompiledUniverse.from_dict(payload)
+    for rule in payload["all_levels"][LEVEL]["rules"]["rules"]:
+        rule["priority"] = None
+    with pytest.raises(ValueError, match=rf"{LEVEL}.*{ErrorCode.VTC_WRITE_ORDER.value}.*public_state"):
+        CompiledUniverse.from_dict(payload)
+
+
+def test_derived_priority_must_fit_the_runtime_integer(tmp_path: Path) -> None:
+    second = {**_overwrite(2.0, "b"), "composition": "priority_write"}
+    rule = _overwrite_rule("order", _overwrite(1.0, "a"), second)
+    maximum = 2**63 - 1
+    with pytest.raises(CompilationError, match="priority"):
+        _compile_rules(tmp_path, "overflow", [{**rule, "priority": maximum}])
+    valid = _compile_rules(tmp_path, "upper", [{**rule, "priority": maximum - 1}])
+    assert _value_after_step(CompiledUniverse.from_dict(valid.to_dict()), "WAIT") == 2.0
+    second["priority"] = 0
+    TransitionRuleConfig.model_validate({**rule, "priority": maximum})
+
+
 def test_authored_rule_priorities_bind_declaration_order(tmp_path: Path) -> None:
     rules = [
         {**_overwrite_rule("first", _overwrite(1.0, "a")), "priority": 0},
@@ -437,7 +462,7 @@ def test_attribute_objects_cannot_bypass_deleted_field_checks(field: str) -> Non
         compile_vtc_transition_rules([candidate], TARGETS)
 
 
-@pytest.mark.parametrize("value", [False, True, "0", 1.0])
+@pytest.mark.parametrize("value", [False, True, "0", 1.0, 2**63])
 def test_only_integer_priorities_can_order_overlapping_writes(value: object) -> None:
     rule = _rule("1.0")
     with pytest.raises(ValueError, match="priority"):
@@ -457,3 +482,12 @@ def test_rule_compiler_revalidates_typed_writes(typed):
     source = rule if typed else {**_rule("1.0"), "writes": rule.writes}
     with pytest.raises(ValueError, match="composition"):
         compile_vtc_transition_rules([source], TARGETS)
+
+
+def test_padded_rule_identifier_keeps_its_source_location(tmp_path: Path) -> None:
+    rule = _overwrite_rule(" heat1 ", _overwrite(1.0, "a"))
+    rule["writes"][0]["phase"] = "unknown_phase"
+    with pytest.raises(CompilationError) as error:
+        _compile_rules(tmp_path, "padded", [rule])
+    (issue,) = error.value.issues
+    assert issue.location == f"{tmp_path / 'padded' / 'rules.yaml'}:4"

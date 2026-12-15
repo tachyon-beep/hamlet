@@ -7,12 +7,15 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pydantic import NonNegativeInt, TypeAdapter
 
 from townlet.universe.declarations import config_documents
+from townlet.vfs.schema import MAX_WRITE_PRIORITY
 
 from .yaml_edit import insert_fields, remove_field, value_end
 
 Row = dict[str, Any]
+_OLD_PRIORITY = TypeAdapter(NonNegativeInt)
 _INTERACTIONS = ("on_pickup", "on_use", "on_drop", "local_commands", "inventory_commands")
 
 
@@ -25,6 +28,30 @@ def _rows(parent: Row, key: str) -> Iterator[Row]:
             if isinstance(value, dict):
                 parent[key][index] = value.copy()
                 yield parent[key][index]
+
+
+def _normalize_priority(row: Row) -> None:
+    """Write the integer the legacy rule and action DTOs actually used."""
+    if row.get("priority") is not None:
+        try:
+            row["priority"] = _OLD_PRIORITY.validate_python(row["priority"])
+        except ValueError as exc:
+            raise ValueError(f"Expected a nonnegative integer priority, got {row['priority']!r}") from exc
+        if row["priority"] > MAX_WRITE_PRIORITY:
+            raise ValueError(f"Write priority exceeds {MAX_WRITE_PRIORITY}")
+
+
+def _same(left: Any, right: Any) -> bool:
+    """YAML edits must distinguish booleans and integral floats from integers."""
+    if left is right:
+        return True
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(_same(left[key], right[key]) for key in left)
+    if isinstance(left, list):
+        return len(left) == len(right) and all(_same(a, b) for a, b in zip(left, right, strict=True))
+    return bool(left == right)
 
 
 def _upgrade(family: str, fields: Row) -> None:
@@ -46,6 +73,8 @@ def _upgrade(family: str, fields: Row) -> None:
     elif family == "items_appearance":
         fields.setdefault("items", [])
         for appearance in _rows(fields, "items"):
+            if appearance.pop("when_ast", None) is not None:
+                raise ValueError("Remove the compiler-owned when_ast and supply its predicate in when before migration")
             appearance.setdefault("max_total", None)
             appearance.setdefault("when", None)
     elif family in ("rules", "actions"):
@@ -53,10 +82,12 @@ def _upgrade(family: str, fields: Row) -> None:
         for row in _rows(fields, "rules" if rules else "custom_actions"):
             if rules:
                 row.setdefault("priority", None)
+                _normalize_priority(row)
             else:
                 row.setdefault("source_affordance", None)
                 row.setdefault("writes", [])
             for write in _rows(row, "writes"):
+                _normalize_priority(write)
                 if write.get("composition") in ("clamp", "last_write_wins"):
                     write["composition"] = "overwrite"
                 if rules:
@@ -78,7 +109,7 @@ def _replace(text: str, node: yaml.ScalarNode, value: object) -> str:
 
 def _edits(node: yaml.Node, before: Any, after: Any) -> Iterator[tuple[tuple[int, int], Callable[[str], str]]]:
     """Apply all fields right to left, including siblings after a changed child."""
-    if before == after:
+    if _same(before, after):
         return
     if isinstance(node, yaml.SequenceNode):
         for child, old, new in zip(node.value, before, after, strict=True):
@@ -91,7 +122,7 @@ def _edits(node: yaml.Node, before: Any, after: Any) -> Iterator[tuple[tuple[int
             name = key.value
             if name not in after:
                 yield (key.start_mark.index, 1), partial(remove_field, row=node, key=key, value=child)
-            elif isinstance(child, yaml.ScalarNode) and before[name] != after[name]:
+            elif isinstance(child, yaml.ScalarNode) and not _same(before[name], after[name]):
                 if child.start_mark.index < key.end_mark.index:
                     raise ValueError(f"Expand the alias for {name} before migration")
                 yield (child.start_mark.index, 1), partial(_replace, node=child, value=after[name])
@@ -108,14 +139,14 @@ def _convert(text: str) -> str:
                 if isinstance(fields, dict):
                     doc[family] = fields.copy()
                     _upgrade(family, doc[family])
-    if documents == before:
+    if _same(documents, before):
         return text
     changes: dict[tuple[int, int], Callable[[str], str]] = {}
     for node, old, new in zip(yaml.compose_all(text, Loader=yaml.SafeLoader), before, documents, strict=True):
         changes.update(_edits(node, old, new))
     for _, apply in sorted(changes.items(), reverse=True):
         text = apply(text)
-    if list(yaml.safe_load_all(text)) != documents:
+    if not _same(list(yaml.safe_load_all(text)), documents):
         raise ValueError("An edit affected another field. Expand shared YAML aliases before migration")
     return text
 

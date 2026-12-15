@@ -234,7 +234,7 @@ class CustomActionLabels(BaseModel):
     custom: dict[StrictInt, str]
 
 
-def _field(name: str) -> Identity:
+def _field(name: str) -> Callable[[Any], str | None]:
     def identify(value: Any) -> str | None:
         if isinstance(value, Mapping):
             field = value.get(name)
@@ -243,6 +243,12 @@ def _field(name: str) -> Identity:
         return None
 
     return identify
+
+
+def _rule_id(value: Any) -> str | None:
+    # TransitionRuleConfig strips whitespace before binding the rule to its writes.
+    name = _field("id")(value)
+    return name.strip() if name else None
 
 
 def _resolved_rule_identity(value: RulesConfig, ctx: HashContext) -> ResolvedValue:
@@ -471,7 +477,7 @@ FAMILIES: tuple[Family[Any], ...] = (
         RulesConfig,
         Scope.LEVEL_WITH_PACK_DEFAULT,
         False,
-        Catalog({"rules": _field("id")}, frozenset({"version"}), frozenset()),
+        Catalog({"rules": _rule_id}, frozenset({"version"}), frozenset()),
         Role.GATES_RESUME,
         project_identity=_resolved_rule_identity,
     ),
