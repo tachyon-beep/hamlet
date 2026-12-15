@@ -17,10 +17,13 @@ The compiler lowers each level's drive to its reward program
 No field has a default.
 """
 
-from typing import Annotated, Any, Literal
+from collections.abc import Mapping
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ModelWrapValidatorHandler, ValidationError, model_validator
+from pydantic_core import InitErrorDetails
 
+from townlet.config.errors import located_error
 from townlet.config.terminals_config import TERMINAL_ID_PATTERN
 
 TERM_ID_PATTERN = r"^[A-Za-z_][A-Za-z0-9_]*$"
@@ -62,15 +65,22 @@ class PotentialTerm(_Drive):
     id: str = Field(pattern=TERM_ID_PATTERN)
     value: Expression
 
-    @model_validator(mode="before")
+    @model_validator(mode="wrap")
     @classmethod
-    def _no_gate(cls, data: Any) -> Any:
-        if isinstance(data, dict) and "when" in data:
-            raise ValueError(
-                "a potential term has no `when`: Phi must be a function of state, paid on every transition. "
-                "Put the gate inside Phi, for example value: 'where(<condition>, <phi>, 0.0)'."
-            )
-        return data
+    def _no_gate(cls, data: Any, validate: ModelWrapValidatorHandler[Self]) -> Self:
+        if not isinstance(data, Mapping) or "when" not in data:
+            return validate(data)
+        error = ValueError(
+            "a potential term has no `when`: Phi must be a function of state, paid on every transition. "
+            "Put the gate inside Phi, for example value: 'where(<condition>, <phi>, 0.0)'."
+        )
+        issues: list[InitErrorDetails] = [{"type": "value_error", "loc": ("when",), "input": data["when"], "ctx": {"error": error}}]
+        # Validate the other fields too, without a second generic extra-key error for the gate.
+        try:
+            validate({key: value for key, value in data.items() if key != "when"})
+        except ValidationError as exc:
+            issues.extend(located_error(issue, issue["loc"]) for issue in exc.errors(include_url=False))
+        raise ValidationError.from_exception_data(cls.__name__, issues)
 
 
 # A potential is shaping only: in ``extrinsic`` its kind is not one of this union's tags.

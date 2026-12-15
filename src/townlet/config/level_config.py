@@ -1,9 +1,21 @@
 """Authored and resolved level configuration schemas."""
 
-from typing import Literal
+from collections.abc import Mapping
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PositiveInt,
+    ValidationError,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+    field_validator,
+)
 
+from townlet.config.errors import located_error
 from townlet.config.measures_config import Identifier
 
 
@@ -54,6 +66,19 @@ class ClockReference(BaseModel):
     period_of: str
 
 
+def _authored_day_length(value: object, validate: ValidatorFunctionWrapHandler) -> Any:
+    """Keep the authored shape's errors without exposing either union label."""
+    try:
+        return validate(value)
+    except ValidationError as exc:
+        if isinstance(value, Mapping):
+            # Only the reference branch has fields. Keep every offending key.
+            fields = [located_error(issue, issue["loc"][1:]) for issue in exc.errors(include_url=False) if len(issue["loc"]) > 1]
+            if fields:
+                raise ValidationError.from_exception_data(ClockReference.__name__, fields) from exc
+        raise ValueError("day_length must be a positive integer or a clock reference such as {period_of: day_phase}") from exc
+
+
 class AuthoredLevelConfig(BaseModel):
     """The level declaration as written, including any link to a clock variable."""
 
@@ -69,7 +94,7 @@ class AuthoredLevelConfig(BaseModel):
         le=1.0,
     )
     active_temporal: bool = Field(..., description="Whether temporal mechanics are active")
-    day_length: PositiveInt | ClockReference | None
+    day_length: Annotated[PositiveInt | ClockReference, WrapValidator(_authored_day_length)] | None
     model_config = ConfigDict(extra="forbid")
 
     @field_validator("enabled_actions", mode="before")
@@ -79,23 +104,27 @@ class AuthoredLevelConfig(BaseModel):
             raise ValueError("enabled_actions cannot be null. Declare enabled_actions: {custom: []} to enable no custom actions.")
         return value
 
-    @model_validator(mode="after")
-    def validate_vision_range(self):
-        if self.active_vision == "partial" and self.vision_range is None:
+    @field_validator("vision_range")
+    @classmethod
+    def validate_vision_range(cls, value: float | None, info: ValidationInfo) -> float | None:
+        vision = info.data.get("active_vision")
+        if vision == "partial" and value is None:
             raise ValueError("vision_range is required when active_vision=partial; declare a normalized radius in [0, 1]")
-        if self.active_vision == "global" and self.vision_range is not None:
+        if vision == "global" and value is not None:
             raise ValueError("vision_range must be null when active_vision=global (every entity is visible); declare vision_range: null")
-        return self
+        return value
 
-    @model_validator(mode="after")
-    def validate_day_length(self):
-        if self.active_temporal and self.day_length is None:
+    @field_validator("day_length")
+    @classmethod
+    def validate_day_length(cls, value: int | ClockReference | None, info: ValidationInfo) -> int | ClockReference | None:
+        temporal = info.data.get("active_temporal")
+        if temporal is True and value is None:
             raise ValueError("day_length is required when active_temporal=true")
-        if isinstance(self.day_length, int) and self.day_length >= 1 << 63:
+        if isinstance(value, int) and value >= 1 << 63:
             raise ValueError("day_length must fit the signed int64 tick range (at most 9223372036854775807)")
-        if not self.active_temporal and self.day_length is not None:
+        if temporal is False and value is not None:
             raise ValueError("day_length must be null when active_temporal=false")
-        return self
+        return value
 
 
 class LevelConfig(AuthoredLevelConfig):

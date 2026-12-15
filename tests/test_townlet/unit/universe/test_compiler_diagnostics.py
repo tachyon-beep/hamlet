@@ -140,6 +140,63 @@ def test_one_unusable_clock_preserves_an_unrelated_bad_reference(tmp_path: Path)
     ]
 
 
+@pytest.mark.parametrize(
+    ("active", "length", "reason"),
+    [
+        ("true", "null", "required"),
+        ("true", "0", "positive"),
+        ("true", "[]", "positive"),
+        ("true", "9223372036854775808", "int64"),
+        ("false", "24", "must be null"),
+    ],
+)
+def test_invalid_day_length_is_reported_once_at_the_field(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], active: str, length: str, reason: str
+) -> None:
+    pack = _pack(tmp_path)
+    path = pack / "levels/L0_test/level.yaml"
+    _change(path, "active_temporal: false", f"active_temporal: {active}")
+    location = _change(path, "day_length: null", f"day_length: {length}")
+    failure = _refusal(pack)
+    assert failure.stage == CompilationStage.PARSE.label
+    (issue,) = failure.issues
+    assert (issue.code, issue.location) == (ErrorCode.LEVEL_LOAD_ERROR, location)
+    assert "(day_length)" in issue.message and reason in issue.message
+    assert main(["validate", str(pack)]) == 1
+    output = capsys.readouterr().err
+    assert issue.format() in output and output.count("[LEVEL_LOAD_ERROR]") == 1
+
+
+def test_malformed_clock_reference_preserves_each_authored_error(tmp_path: Path) -> None:
+    pack = _pack(tmp_path)
+    path = pack / "levels/L0_test/level.yaml"
+    _change(path, "active_temporal: false", "active_temporal: true")
+    _change(path, "day_length: null", "day_length:\n    period_of: []\n    extra: 1")
+    reference, unknown = _refusal(pack).issues
+    assert reference.location == f"{path}:12" and "(day_length.period_of)" in reference.message
+    assert unknown.location == f"{path}:13" and "(day_length.extra)" in unknown.message
+
+
+def test_independent_level_checks_each_use_their_own_field(tmp_path: Path) -> None:
+    pack = _pack(tmp_path)
+    path = pack / "levels/L0_test/level.yaml"
+    vision = _change(path, "vision_range: null", "vision_range: 0.5")
+    day = _change(path, "day_length: null", "day_length: 10")
+    radius, length = _refusal(pack).issues
+    assert radius.location == vision and "declare vision_range: null" in radius.message
+    assert length.location == day and "active_temporal=false" in length.message
+
+
+def test_invalid_variable_type_cannot_hide_an_authored_field_of_the_same_name(tmp_path: Path) -> None:
+    pack = _pack(tmp_path)
+    path = pack / "variables.yaml"
+    kind = _change(path, "type: scalar", "type: readable_by")
+    readers = _change(path, "readable_by: [engine, agent]", "readable_by: [engine, bad]")
+    wrong_type, wrong_reader = _refusal(pack).issues
+    assert wrong_type.location == kind
+    assert wrong_reader.location == readers and "(declarations[0].readable_by[1])" in wrong_reader.message
+
+
 def test_rule_write_load_error_is_reported_once_without_losing_a_sibling(tmp_path: Path) -> None:
     pack = _pack(tmp_path)
     path = pack / "levels/L0_test/rules.yaml"

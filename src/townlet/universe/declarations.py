@@ -604,11 +604,20 @@ class DeclarationStore:
                     continue  # Refused per fragment at discovery, naming the fragment.
                 pointer = ""
                 node: Any = payload
-                for segment in segments:
+                tagged_node = None
+                for index, segment in enumerate(segments):
                     if isinstance(node, Mapping):
-                        # Tagged union errors name the chosen tag as a synthetic path
-                        # segment. It is not a YAML key and has no origin of its own.
-                        if segment not in node and any(node.get(key) == segment for key in ("type", "strategy", "mode", "kind")):
+                        # Consume a union tag once, even when it also names an
+                        # authored field (a terminal term has a terminal key).
+                        if (
+                            node is not tagged_node
+                            and (
+                                segment not in node
+                                or (index + 1 < len(segments) and (segments[index + 1] in node or issue["type"] == "missing"))
+                            )
+                            and any(node.get(key) == segment for key in ("type", "strategy", "mode", "kind"))
+                        ):
+                            tagged_node = node
                             continue
                         node = node.get(segment)
                     elif isinstance(node, list) and isinstance(segment, int) and segment < len(node):
