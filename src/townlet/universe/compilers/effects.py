@@ -21,6 +21,7 @@ from townlet.effects.sites import CommandSite
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.source_map import SourceMap, locate
+from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import (
     AFFORDANCE_PIPELINE,
     INTERACTION_PIPELINE,
@@ -208,7 +209,7 @@ class EffectsCompiler:
                     )
                 )
         if issues:
-            raise CompilationError("Interaction pipelines", issues)
+            raise CompilationError(CompilationStage.LEVELS.label, issues)
 
         def affordance_hook(position: int, hook: str) -> list[CommandNode]:
             key = affordance_key(level_name, position, hook)

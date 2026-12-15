@@ -424,7 +424,7 @@ def _history_read(
             (
                 None,
                 f"Function '{name}' reads the history of a named value, but its first argument is a computed expression. "
-                "Declare that expression as its own variable.",
+                "If a global or agent variable can compute it, use that variable's name here.",
             )
         ]
     return []

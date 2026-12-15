@@ -251,6 +251,7 @@ include the vision and clock defines (q46, q62). To enable no custom actions, wr
 | Capability | Status | What it does |
 | --- | --- | --- |
 | `validate`, `compile`, `inspect` | Shipped | Discover, check and compile a pack; cache and summarize the artifact. CI runs `validate` over every shipped pack. |
+| [Authoring queries](docs/config-schemas/authoring.md) | Shipped | Retrieve structured diagnostics, look up declarations by family and list legal expression symbols for a level and context. |
 | One artifact per pack | Shipped | A pack compiles once, to one artifact that serves every level; the cache is `.compiled/universe-<provenance>.msgpack`. Consumers name the level they run. |
 | `check` | Shipped | Sample worlds and report never-legal actions, indistinguishable actions, never-fired terminals and dead ends. Sampling only. |
 

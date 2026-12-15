@@ -98,7 +98,6 @@ src/townlet/universe/dto/action_metadata.py::RuntimeAction::::writes:CALL003
 # catalogs and conditional reward gates folded at compile time.
 src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_catalog::suffix:ASG002
 src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_interactions::item_catalog:ASG002
-src/townlet/universe/compilers/expressions.py::::bind::origin:ASG002
 src/townlet/universe/compilers/rewards.py::_Lowering::refuse:DEF001
 src/townlet/universe/compilers/rewards.py::_Lowering::term::gate:ASG002
 

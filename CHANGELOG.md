@@ -113,6 +113,21 @@ Validate each converted pack, recompile it and start a new training run.
 - Try the [reference packs](configs/reference/README.md) for a one-meter experiment,
   two dispatch rewards, a solitaire economy and eight mechanics written in YAML.
 
+#### Compiler and recording fixes
+
+- [Query the compiler](docs/config-schemas/authoring.md) for structured diagnostics,
+  authored schemas and the legal names in an expression. Diagnostics identify the
+  reporting stage and the YAML field. Some include suggested edits.
+- A cache hit checks the stored declarations against the current pack, including
+  order and level overrides. The fingerprint uses the same source snapshot as
+  parsing and tracks the versions of libraries that affect compiled values.
+- Zero-count grid and random item rules no longer cause unreachable-cell errors.
+  [Random placement](docs/config-schemas/items.md) permits overlap with existing
+  items and other items from the same batch.
+- Frame capture rejects incorrect coordinate types before queueing. The viewer
+  shows recording progress during replay and restores checkpoint progress on return
+  to live inference.
+
 ### 0.2.0 pre-release
 
 - Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.

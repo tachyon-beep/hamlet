@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import msgpack  # type: ignore[import-untyped]
+import torch
 
 from townlet.config.run_config import RecordingConfig
 from townlet.recording.codec import RecordingCodec
@@ -123,6 +124,8 @@ class EpisodeRecorder:
         action_masks,
         time_of_day,
         interaction_progress,
+        *,
+        position_dtype: torch.dtype,
     ):
         """Capture one frame of the bound episode and return its ticket."""
         return self._capture(
@@ -141,6 +144,7 @@ class EpisodeRecorder:
             action_masks,
             time_of_day,
             interaction_progress,
+            position_dtype=position_dtype,
         )
 
     def _capture(
@@ -160,11 +164,18 @@ class EpisodeRecorder:
         action_masks,
         time_of_day,
         interaction_progress,
+        *,
+        position_dtype: torch.dtype,
     ):
         with self._admission:
             self._ensure_accepting()
             if self._active_episode is None:
                 raise ValueError("Capture requires begin_episode")
+            # tolist() erases tensor precision, even for an empty aspatial position.
+            if not isinstance(positions, torch.Tensor):
+                raise TypeError("Recording positions must be a tensor")
+            if positions.dtype != position_dtype:
+                raise ValueError(f"Recording position tensor has dtype {positions.dtype}, expected {position_dtype} for the substrate")
             q_tuple = None
             if q_values is not None:
                 if hasattr(q_values, "tolist"):

@@ -11,6 +11,14 @@ from __future__ import annotations
 from enum import StrEnum
 
 
+class DiagnosticSeverity(StrEnum):
+    """Stable machine-readable classifications for compiler messages."""
+
+    ERROR = "error"
+    WARNING = "warning"
+    HINT = "hint"
+
+
 class ErrorCode(StrEnum):
     """Closed vocabulary of compiler diagnostic codes."""
 
@@ -18,17 +26,18 @@ class ErrorCode(StrEnum):
     SCOPING_LEVEL_DIRECTORY = "SCOPING_LEVEL_DIRECTORY"
     CONFIG_PATH_INVALID = "CONFIG_PATH_INVALID"
     YAML_SYNTAX_ERROR = "YAML_SYNTAX_ERROR"
+    DECLARATION_READ_ERROR = "DECLARATION_READ_ERROR"
     DECLARATION_UNKNOWN = "DECLARATION_UNKNOWN"
     DECLARATION_SCOPE = "DECLARATION_SCOPE"
     DECLARATION_COLLISION = "DECLARATION_COLLISION"
     DECLARATION_MISSING = "DECLARATION_MISSING"
-    CLOCK_REFERENCE = "CLOCK_REFERENCE"
+    NO_LEVELS = "NO_LEVELS"
     LEVEL_UNKNOWN = "LEVEL_UNKNOWN"
 
     # --- Stage 1: parse ---
     LOAD_ERROR = "LOAD_ERROR"
     LEVEL_LOAD_ERROR = "LEVEL_LOAD_ERROR"
-    NO_LEVELS = "NO_LEVELS"
+    CLOCK_REFERENCE = "CLOCK_REFERENCE"
     TRAIT_DECLARATION = "TRAIT-DECLARATION"
 
     # --- Stage 2: safety limits ---
@@ -81,6 +90,7 @@ class ErrorCode(StrEnum):
 
     # --- Stage 5: resolve references ---
     UAC_RES_ITEM = "UAC-RES-ITEM"
+    UAC_RES_AFFORDANCE = "UAC-RES-AFFORDANCE"
     UAC_RES_MEASURE = "UAC-RES-MEASURE"
     UAC_RES_PRESENTATION = "UAC-RES-PRESENTATION"
     UAC_STATIC_WRITE = "UAC-STATIC-WRITE"
@@ -118,3 +128,43 @@ class ErrorCode(StrEnum):
     CONFIG_CHANGED = "CONFIG_CHANGED"
     CACHE_WRITE_FAILED = "CACHE_WRITE_FAILED"
     UNCLASSIFIED_REFUSAL = "UNCLASSIFIED_REFUSAL"
+
+    # --- Non-fatal diagnostics ---
+    DECLARATION_UNRESOLVED = "DECLARATION_UNRESOLVED"
+    AFFORDANCE_HINT = "AFFORDANCE_HINT"
+    COMPILER_HINT = "COMPILER_HINT"
+    COMPILER_WARNING = "COMPILER_WARNING"
+    TOKEN_CENSUS = "TOKEN_CENSUS"
+    TOKEN_BINDING_DEGRADED = "TOKEN_BINDING_DEGRADED"
+
+    @property
+    def severity(self) -> DiagnosticSeverity:
+        if self in {self.DECLARATION_UNRESOLVED, self.AFFORDANCE_HINT, self.COMPILER_HINT}:
+            return DiagnosticSeverity.HINT
+        if self in {self.TOKEN_CENSUS, self.TOKEN_BINDING_DEGRADED, self.COMPILER_WARNING}:
+            return DiagnosticSeverity.WARNING
+        return DiagnosticSeverity.ERROR
+
+    @property
+    def help_ref(self) -> str | None:
+        """Repository-relative documentation reference, when there is specific guidance."""
+        anchor = _HELP.get(self)
+        return f"docs/compiler-diagnostics.md#{anchor}" if anchor else None
+
+
+_HELP = {
+    ErrorCode.YAML_SYNTAX_ERROR: "declarations",
+    ErrorCode.DECLARATION_READ_ERROR: "declarations",
+    ErrorCode.DECLARATION_UNKNOWN: "declarations",
+    ErrorCode.DECLARATION_MISSING: "declarations",
+    ErrorCode.DECLARATION_UNRESOLVED: "declarations",
+    ErrorCode.DECLARATION_COLLISION: "declarations",
+    ErrorCode.VISION_INCOMPATIBLE: "vision",
+    ErrorCode.UAC_RES_ITEM: "items",
+    ErrorCode.UAC_RES_AFFORDANCE: "affordances",
+    ErrorCode.ARENA_PLACEMENT_ROSTER: "affordances",
+    ErrorCode.AFFORDANCE_VOCAB_MISMATCH: "affordances",
+    ErrorCode.AFFORDANCE_HINT: "affordances",
+    ErrorCode.TOKEN_CENSUS: "token-encoding",
+    ErrorCode.TOKEN_BINDING_DEGRADED: "token-encoding",
+}

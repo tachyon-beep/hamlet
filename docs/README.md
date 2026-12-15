@@ -20,6 +20,7 @@ says where everything else is and how far to rely on it.
 | --- | --- |
 | Run training and the live viewer | [manual/UNIFIED_SERVER_USAGE.md](manual/UNIFIED_SERVER_USAGE.md) |
 | Write or change a config pack | [config-schemas/](config-schemas/), starting with [declarations.md](config-schemas/declarations.md) and [variables.md](config-schemas/variables.md); the packs under `configs/` are working examples |
+| Build an editor or explain a validation error | [Python authoring queries](config-schemas/authoring.md) and [compiler diagnostics](compiler-diagnostics.md) |
 | Understand how the system fits together | [architecture/HLD.md](architecture/HLD.md) |
 | Understand where the project is going | [vision.md](vision.md) |
 | Find a design decision and why it was made | [architecture/OPEN_QUESTIONS.md](architecture/OPEN_QUESTIONS.md) (every ruling, q1 to q66) and [architecture/CHANGES.md](architecture/CHANGES.md) |
