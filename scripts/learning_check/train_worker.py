@@ -1,14 +1,10 @@
-"""Train one (pack copy, level) with the repo's DemoRunner. Run with the repo's python and PYTHONPATH=<repo>/src.
-
-Writes <out>/metrics.db, <out>/checkpoints/, <out>/training.log and <out>/train_summary.json.
-"""
+"""Train one seed and bind the completion receipt to the last published learner state."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import logging
-import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -23,9 +19,10 @@ def main() -> int:
     p.add_argument("--max-world-steps", type=int, help="DemoRunner max_environment_steps: summed live-world transition budget")
     a = p.parse_args()
 
-    import torch
-
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from scripts.learning_check import evidence
     from townlet.demo.runner import DemoRunner
+    from townlet.training.checkpoint_utils import load_checkpoint_publication
     from townlet.training.load_modes import publications, run_directory
 
     a.out.mkdir(parents=True, exist_ok=True)
@@ -45,54 +42,55 @@ def main() -> int:
     ) as runner:
         runner.run()
         episodes_done = runner.current_episode
-        worlds = runner.level.run.identity.worlds
-        folder = run_directory(runner.checkpoint_dir, runner.training_run.run_id)
+        run_id = runner.training_run.run_id
+        identity = runner.level.run.identity
+        folder = run_directory(runner.checkpoint_dir, run_id)
     wall = time.monotonic() - t0
-
-    checkpoints = [path for _, path in sorted(publications(folder).items())]
+    checkpoints = [path.resolve() for _, path in sorted(publications(folder).items())]
+    if not checkpoints:
+        raise RuntimeError("Training produced no checkpoint")
+    ref, payload = load_checkpoint_publication(checkpoints[-1], source_run_id=run_id, requested_mode="inference")
+    training = evidence.training_view(a.out / "metrics.db", identity.worlds)
+    if not (
+        ref.next_episode == episodes_done == training["rows"]
+        and training["world_steps"] == payload["completed_live_agent_steps"]
+        and training["optimizer_updates"] == payload["population_state"]["clock_ledger"]["optimizer_updates"]
+        and training["checkpoint_frontier"] == {"sequence": ref.sequence, "next_episode": ref.next_episode}
+    ):
+        raise RuntimeError("Training counters, metrics database and final checkpoint disagree")
     summary = {
         "level": a.level,
+        "seed": identity.seed,
+        "training_world_ids": list(identity.world_roster.world_ids),
         "pack": str(a.pack),
+        "status": training["status"],
+        "source_run_id": run_id,
         "episodes_requested": a.episodes,
         "episodes_done": episodes_done,
         "max_world_steps": a.max_world_steps,
         "wall_seconds": wall,
-        "device": torch.cuda.get_device_name(torch.cuda.current_device()) if torch.cuda.is_available() else "cpu",
+        "execution": evidence.worker_execution(),
+        "training_epsilon": payload["epsilon"],
         "checkpoints": [str(c) for c in checkpoints],
-        "final_checkpoint": str(checkpoints[-1]) if checkpoints else None,
-        "training_view": training_view(a.out / "metrics.db", worlds),
+        "final_checkpoint": str(ref.path),
+        "checkpoint_sha256": ref.sha256,
+        "checkpoint_sequence": ref.sequence,
+        "optimizer_updates": payload["population_state"]["clock_ledger"]["optimizer_updates"],
+        "training_view": training,
+        "world_steps": training["world_steps"],
+        "world_steps_per_second": training["world_steps"] / wall,
     }
-    summary["world_steps"] = summary["training_view"].get("world_steps")
-    if summary["world_steps"]:
-        summary["world_steps_per_second"] = summary["world_steps"] / wall
-    if not checkpoints:
-        print("NO CHECKPOINT WRITTEN", file=sys.stderr)
+    # On a graceful stop the runner discards the open batch and publishes its predecessor.
+    # Preserve that evidence without admitting the interrupted run into the comparison.
+    completed = training["status"] == "completed" and episodes_done > 0
+    receipt = a.out / ("train_summary.json" if completed else "interrupted.json")
+    staged = receipt.with_suffix(".tmp")
+    staged.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
+    staged.replace(receipt)
+    if not completed:
+        print(f"Training stopped without completing the study budget. See {receipt}", file=sys.stderr)
         return 2
-    # Written last and only on success: run.py treats its presence as "training finished".
-    (a.out / "train_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return 0
-
-
-def training_view(db: Path, worlds: int) -> dict:
-    """Training-time mean world survival (live transitions / worlds per batch episode) from the run's metrics DB."""
-    try:
-        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-        cols = [r[1] for r in con.execute("PRAGMA table_info(episodes)")]
-        if not {"live_agent_transitions"} <= set(cols):
-            return {"columns": cols}
-        rows = con.execute("SELECT episode_id, live_agent_transitions FROM episodes ORDER BY episode_id").fetchall()
-        con.close()
-    except sqlite3.Error as error:
-        return {"error": str(error)}
-    if not rows:
-        return {}
-    n = max(1, len(rows) // 10)
-    return {
-        "rows": len(rows),
-        "world_steps": int(sum(r[1] for r in rows)),
-        "mean_world_survival_first_10pct": sum(r[1] for r in rows[:n]) / n / worlds,
-        "mean_world_survival_last_10pct": sum(r[1] for r in rows[-n:]) / n / worlds,
-    }
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@ import asyncio
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import torch
 
@@ -69,7 +69,17 @@ def _baseline_actions(env: ViewerWorld, policy: Baseline) -> torch.Tensor:
     )
 
 
-def _run_episode(server: LiveInferenceServer, baseline: Baseline | None) -> tuple[list[dict[str, Any]], EpisodeMeasures | None]:
+class StepObserver(Protocol):
+    """Receive scalar copies for each live decision, without access to the world or policy."""
+
+    variable: str
+
+    def record(self, *, episode: int, world_id: str, before: float, legal: bool, interaction: str | None) -> None: ...
+
+
+def _run_episode(
+    server: LiveInferenceServer, baseline: Baseline | None, observer: StepObserver | None = None
+) -> tuple[list[dict[str, Any]], EpisodeMeasures | None]:
     """One evaluation episode; one record per world."""
     start = server._begin_served_episode()
     env = server.env
@@ -88,6 +98,12 @@ def _run_episode(server: LiveInferenceServer, baseline: Baseline | None) -> tupl
     term_rows: list[list[list[float]]] = [[[] for _ in program.terms] for _ in range(worlds)]
     try:
         while alive.any() and int(survival.max()) < server.evaluation_view.episode_cap:
+            if observer is not None:
+                variable = env.vfs_registry.get(observer.variable, reader="engine")
+                if variable.shape != (worlds,):
+                    raise ValueError(f"Expected a scalar per world for {observer.variable!r}")
+                before = variable.tolist()
+                legal = env.get_action_masks().tolist()
             if baseline is None:
                 actions, _, rewards, dones, info = server._served_decision()
             else:
@@ -101,6 +117,14 @@ def _run_episode(server: LiveInferenceServer, baseline: Baseline | None) -> tupl
             for lane in entries:
                 action_counts[lane][names[chosen[lane]]] += 1
                 reward_rows[lane].append(delivered[lane])
+                if observer is not None:
+                    observer.record(
+                        episode=start["episode"],
+                        world_id=env.world_ids[lane],
+                        before=before[lane],
+                        legal=legal[lane][chosen[lane]],
+                        interaction=info["successful_interactions"].get(lane),
+                    )
             for name, values in info["reward_components"].items():
                 if name == "composition":
                     continue
@@ -159,7 +183,14 @@ def _run_episode(server: LiveInferenceServer, baseline: Baseline | None) -> tupl
 
 @preserve_evaluation_rng()
 def evaluate_policy(
-    *, config: Path, level: str, checkpoint: Path, episodes: int, overrides: Mapping[str, object], baseline: str | None = None
+    *,
+    config: Path,
+    level: str,
+    checkpoint: Path,
+    episodes: int,
+    overrides: Mapping[str, object],
+    baseline: str | None = None,
+    observer: StepObserver | None = None,
 ) -> dict[str, Any]:
     """Evaluate the checkpoint or a named baseline under the same held-out protocol."""
     if type(episodes) is not int or episodes < 1:
@@ -195,7 +226,7 @@ def evaluate_policy(
         results = []
         episode_measures = []
         for _ in range(episodes):
-            worlds, measurements = _run_episode(server, policy)
+            worlds, measurements = _run_episode(server, policy, observer)
             results.extend(worlds)
             if measurements is not None:
                 episode_measures.append({"episode": worlds[0]["episode"], "measures": measurements.aggregates()})
