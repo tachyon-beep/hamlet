@@ -161,6 +161,14 @@ Validate each converted pack, recompile it and start a new training run.
 - Remove the unused checkpoint ending. Recovery validates each committed world's
   recorded ending and can still discard an incomplete suffix.
 
+#### Python API cleanup
+
+- The parser now returns `ParsedPack` and `ParsedLevel`. Use `AffordancesConfig`
+  for the current declaration type. Typed family accessors preserve the effective
+  per-level overrides and the on-disk identity of existing 0.2.1 artifacts.
+- Remove obsolete action-label helpers, unused effect cancellation and unreachable
+  validation paths.
+
 ### 0.2.0 pre-release
 
 - Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.

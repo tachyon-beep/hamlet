@@ -248,3 +248,31 @@ Rounding may shift a terminal by a tick. Have `check` warn about sampled thresho
 to the rounding error. The warning is advisory. It does not change a predicate, the
 winning terminal or the tick when an episode ends. No tolerance field is needed in packs.
 
+## 16 Dec 2026
+
+### Step B and teaching quality
+
+> Allow step B and track teaching-level quality separately
+
+The [held-out study](../experiments/learning-0.2.1.md) completes the evaluation
+requirement for release question Q1. Work on multiple agents per world may begin.
+The single-agent levels still need investigation. With exploration off, the trained
+L0_5 and L1 checkpoints chose WAIT throughout evaluation.
+
+### Item identity
+
+> Flag item identity for design review now
+
+[Issue #135](https://github.com/tachyon-beep/hamlet/issues/135) is up for review
+under release question Q3. The [v3 observation rule](VFS.md#92-proposed-shape)
+remains in force. A slot links an instance to its exposed state. It does not
+identify the authored type. The review must consider what a policy can distinguish
+and what survives transfer to a pack with different types or capacity.
+
+### Public issue scope
+
+> Open one teaching-quality issue only
+
+For this round of release question Q4, track the teaching-level investigation in
+[#213](https://github.com/tachyon-beep/hamlet/issues/213). Keep the rest of the
+unfiled work in the [activity catalogue](../../planning/release-0.2.1/ACTIVITIES.md).

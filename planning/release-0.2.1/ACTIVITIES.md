@@ -69,7 +69,7 @@ It also covers the 16 older open issues (#87-#117) and the 7 open PRs (#179-#185
 **A09. Re-run the learning check on the new evaluator.** *Track 1d; q53 (#8 check).*
 - Do: the learning check uses held-out worlds, a declared measure and the declared baselines. Report L0_0, L0_5, L1 and the Delirium A/B contrast.
 - Depends on: A06, A07, A08.
-- Done when: results table in the README; **then the owner decides question 1 below** (does this gate step B).
+- Results are in the [README](../../README.md#held-out-learning-check). [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Step B may start. Track [teaching-level quality](https://github.com/tachyon-beep/hamlet/issues/213) separately.
 
 ## Phase 3. The one schema break (6 activities, one release)
 
@@ -144,7 +144,7 @@ Each is a small task with a regression test. None depends on the schema break un
 - **A35.** Effect duration accepts an expression (closes #90).
 - **A36.** Readable multi-tick interaction progress (closes #136). This is the primitive q13 needs, so A48's affordance template builds on it.
 
-## Phase 9. Tooling, diagnostics, performance (5 activities, after Phase 3)
+## Phase 9. Tooling, diagnostics, performance (6 activities, after Phase 3)
 
 - **A37.** Compiler diagnostics: right locations, no follow-on errors, labelled stages (updates/closes #102), with severity and help metadata (closes #155).
 - **A38.** Structured compile result, schema lookup by family, legal symbols per context (closes #156, #157, #158). #157 is most of q23 (front-end schema from DTOs); build it from the DTOs so q23 is met.
@@ -159,11 +159,11 @@ Each is a small task with a regression test. None depends on the schema break un
 
 ## Phase 11. Step B: several agents per world (3 tracks, after the gate)
 
-Starts when A09 is done and the owner has answered question 1.
+A09 is complete. [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Step B may start. Track [teaching-level quality](https://github.com/tachyon-beep/hamlet/issues/213) separately.
 
 - **A44. Groups and capacity.** *Track 7; q5, q6, q11.* One group mechanism for agents, items and affordances; compile-time capacity; `bag` as a group member; agent key within the four v3 bans. Fold in the collection variable type (updates #115) and held-item reads and item removal (updates #108).
 - **A45. The world axis.** *Track 8; q31, q7, q3, q42, q54.* Agent axis inside every world (the 77 S1 sites); location keyed by instance as a read-only variable; presence and "leaves"; per-agent reward and declared team terms; `per_agent: shared` only. Add the `group` argument to A05's `*_over`.
-- **A46. Space and contention.** *Track 9; q33, q38, q8, q39, q66.* Cell capacity in the stratum; blocking and spawn on the group (completes #137); declared, seeded, recorded tie-break; exposure to other agents filtered by vision; richer actor set. Decide the typed self reference here (#145; see conflicts).
+- **A46. Space and contention.** *Track 9; q33, q38, q8, q39, q66.* Cell capacity in the stratum; blocking and spawn on the group (extends the overlap rule documented for #137); declared, seeded, recorded tie-break; exposure to other agents filtered by vision; richer actor set. Decide the typed self reference here (#145; see conflicts).
 
 ## Phase 12. Tiers, templates, CAC (3 tracks; can start beside step B once Phase 3 lands)
 
@@ -199,7 +199,7 @@ q4, q2, q40, q41, q43, q44, then q21 evolution, q64; later q36 export, `rank_sca
 ## Issues that conflict with a ruling
 
 1. **#117 asks for `sum_agents` and family.** q27 replaced it. A04 rewrites it; A05 undoes the landing.
-2. **#135 asks for an item identity signal in item observations.** The 12 Dec v3 ruling (VFS.md §9.2) says an item token carries no profile, item instances are interchangeable to the brain, and item traits stay out for now. Not scheduled; parked pending question 3.
+2. **#135 asks for an item identity signal in item observations.** [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Review [item identity](https://github.com/tachyon-beep/hamlet/issues/135) now. The v3 observation rule still applies. The review covers distinguishing types and transferring between packs.
 3. **#145 asks for a typed self reference in agent expressions.** Not a direct conflict, but it puts agent identity into expressions before step B designs the agent key, which v3 ban 4 protects. Moved into A46.
 4. **Triage drop of the `clamp`/`last_write_wins` part of one triaged item** disagrees with q25 and the reconcile's evidence. A14 verifies before cutting.
 5. **#131, #132 (and #159)** improve the source lint that q18 replaces with a compiler check. Kept only as far as A13's default removal needs; #159 moves into the compiler check (A48).
@@ -231,11 +231,11 @@ Bugs and hygiene that no ruling covers: #87, #90, #99, #101, #102, #103, #110, #
 | 12. Tiers, templates, CAC | 3 |
 | 13. Step A and later | not scheduled |
 
-Phases 0-10 (43 activities) are this round. Phases 11-12 start after the gate.
+Phases 0–10 (43 activities) cover this round. The [16 December decision](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026) allows work after the gate to start.
 
 ## Questions only the owner can answer
 
-1. **Does the learning check gate step B?** After A09, if L0_5 and L1 still only tie a waiting policy: count the gate as passed because the check exists and runs, or hold step B until those levels learn (or are reworked as teaching levels). I suggest the first and logging L0_5/L1 as a teaching-level problem, since step B doesn't depend on those two levels.
+1. **Q1.** [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Step B may start. Track [teaching-level quality](https://github.com/tachyon-beep/hamlet/issues/213) separately.
 2. **Float32 terminal timing.** [Decided 15 Dec](../../docs/architecture/OPEN_QUESTIONS.md#15-dec-2026). Keep float32 and add an advisory to `check`.
-3. **[OBVIOUS] Park #135 (item identity in observations) because the v3 ruling says items are interchangeable to the brain.** Default: park it, the ruling stands. Policy it hides: whether a brain may tell item types apart without a pack exposing it, which changes what transfers between packs, and whether a filed issue can reopen a ruling without coming back to you.
-4. **[OBVIOUS] File one GitHub issue per uncovered track activity, so the tracker holds all the work.** Default: yes, in public-safe wording. Policy it hides: the roadmap, not just defects, becomes public in the issue tracker. PR #185 already makes the rulings public, so the extra exposure is small.
+3. **Q3.** [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Review [item identity](https://github.com/tachyon-beep/hamlet/issues/135) now. The v3 observation rule still applies.
+4. **Q4.** [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Open only the [teaching-quality issue](https://github.com/tachyon-beep/hamlet/issues/213). Other unfiled activities stay in this plan.

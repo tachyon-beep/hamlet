@@ -1,12 +1,15 @@
 # 0.2.1 release integration
 
-The integration branch is `codex/0.2.1-schema`, based on `release-0.2.1` at
-`1fda9994b73`. This includes the urgent fixes and the terminal outcome report (#196).
-The eight tracks share one migration. The [changelog](../../CHANGELOG.md) lists the breaks.
+The schema migration started from `release-0.2.1` at `1fda9994b73`, including
+the urgent fixes and the terminal outcome report (#196). The eight tracks on
+`codex/0.2.1-schema` landed together in #207. The [changelog](../../CHANGELOG.md)
+lists the breaks. See [work after the freeze](#work-after-the-schema-freeze)
+for the learning results and release checks, and the [issue review](ISSUE-REVIEW.md)
+for the remaining work.
 
 ## Tracks in this integration
 
-| Track | Change | Evidence required before integration |
+| Track | Change | What we checked |
 | --- | --- | --- |
 | T7 — Level settings | Replace the level-scoped curriculum declaration with one required `level` declaration per level. Keep the curriculum clock separate. Move clock and vision settings with their resume checks. Resolve #150 with `enabled_actions: {custom: []}`. | Migrate all 80 level files. Check action IDs, item and substrate masks, typo diagnostics, clock references, vision, declaration scope, telemetry and resume. Reject the old wrapper and null actions. |
 | T4 — Network and tokens | Require Q-head activation, layer normalization and dropout. Publish one structure token per blocked region with an explicit grid cap. Give items their own slot alongside the holder slot. | Verify the actual forward path, invalid configurations, hash changes and transfer. Exercise connected walls, cap refusal, partial vision, ground and held item joins on CPU and CUDA. Check all packs share the token schema. |
@@ -73,8 +76,8 @@ replay and running reward scaling. On CPU and CUDA separately, resuming after
 episode two reproduced the uninterrupted networks, replay, optimizer, scale and
 clock. Each checkpoint and the random and WAIT baselines then ran on the same
 three held-out worlds for two episodes. The checkpoint and training receipts
-were unchanged. This tests the comparison machinery. The learning check will
-measure policy quality after the schema freezes.
+were unchanged. This tested the comparison machinery. The held-out study
+below measures policy quality on the frozen schema.
 
 For T5 and T6, one test puts legacy variables and item types in the same file.
 It removes hidden labels, renames both profile references, supplies omitted
@@ -105,7 +108,7 @@ The combined migration review covered all eight tracks and Q2. A local CUDA
 run passed 14,697 tests. Four failures identified two stale declarations in
 the explicit-field fixtures. With those corrected, the 92 affected tests
 passed. Seven process-isolation checks and one video export check passed
-separately. The remaining skip concerns integer indices, covered by A33.
+separately. A33 later removed the remaining skip for integer indices.
 On the corrected commit, PR #206 passed the CPU workflow (14,429 passed,
 281 skipped), lint and configuration validation.
 
@@ -115,7 +118,81 @@ are preserved here. The obsolete triage branch was retired after comparison.
 Authored JSON under planning, documentation, tests and packs is visible to Git.
 Generated database sidecars and example reports stay ignored.
 
-The schema reaches `release-0.2.1` in a single merge. Track the 18 issues
-above against that merge. The [release order](NEXT-STEPS.md#c-capability-gaps-in-the-order-that-unblocks-the-most)
-allows the held-out learning study and reference comparisons to run in parallel
-afterward. Q1 follows the learning results.
+The schema reached `release-0.2.1` in [one merge, #207](https://github.com/tachyon-beep/hamlet/pull/207).
+The combined PR and its release commit both passed the CPU workflow with 14,429
+tests and 281 skips. We closed the 18 linked issues on the release branch.
+The [issue review](ISSUE-REVIEW.md) records the disposition of all 54 issues that
+were open before T5 and T6. We close issues by hand after verifying the release
+merge, since this branch is separate from `main`.
+
+## Work after the schema freeze
+
+The [release order](NEXT-STEPS.md#c-capability-gaps-in-the-order-that-unblocks-the-most)
+let reference packs and the learning study use the same frozen schema. These
+checks cover the rest of the 0.2.1 plan through A43.
+
+- **R, A17 and A20.** [#208](https://github.com/tachyon-beep/hamlet/pull/208)
+  added six [reference packs](../../configs/reference). Two real training runs
+  and the comparison command reproduced the dispatch contrast. The primary
+  scores were 1.0 and 0.0 on the same four world episodes with seed 1042.
+- **U6 and A37–A39.** [#209](https://github.com/tachyon-beep/hamlet/pull/209)
+  fixed recording, replay, reachability and cache validation. The compiler reports
+  locations and stages, allows explicit cache control and answers schema and symbol
+  queries. We checked 22 family schemas against 1,301 declarations.
+- **A32–A36.** [#210](https://github.com/tachyon-beep/hamlet/pull/210)
+  covered typed nulls, vector widths, exact integer indices, spatial fallbacks,
+  expression-valued durations and multi-tick progress. We checked the integer
+  operations on CPU and CUDA. The lunchbox example exercises a buff whose
+  lifetime depends on state.
+- **L, A09.** [#211](https://github.com/tachyon-beep/hamlet/pull/211)
+  records the [study and follow-up checks](../../docs/experiments/learning-0.2.1.md).
+  Twelve checkpoints and two baselines per checkpoint produced 36 reports across
+  720 world episodes. L0_0 reached the cap on familiar layouts. L0_5 beat WAIT
+  by 1.18 steps on average, with the same one win in 20 cases per training seed.
+  L1 fell short by 2.15 steps. Without exploration, both L0_5 and L1 always chose
+  WAIT. Neither trained Delirium arm encountered a low-energy decision.
+- **A40–A42 and part of A43.** [#212](https://github.com/tachyon-beep/hamlet/pull/212)
+  added [training-time transfer](../../README.md#transfer-a-policy), checked
+  all 214 action heads across 25 token-based levels and covered rejection before
+  launch. We verified bitwise replay of sampled checker branches and compared
+  tokens before and after sharing visibility masks. The retired checkpoint ending
+  is refused in every committed world.
+- **A43, local compiler cleanup.** Typed family access now covers parsing, cache reads, behavior checks
+  and arena replacement. We compared pre-rename artifacts and fresh builds for
+  all 83 levels in 58 valid packs. The three negative packs still failed as
+  expected. Re-evaluating copies of the 12 study checkpoints with the combined
+  code reproduced all 36 reports after allowing for the added family hashes
+  and local file paths. This used the original training runs.
+
+## Handoff
+
+At the 16 December stop, [#212](https://github.com/tachyon-beep/hamlet/pull/212)
+was the last merge. Its PR passed 14,940 tests with 286 skips, plus lint and
+configuration validation. The remaining compiler cleanup and this record are committed
+locally on `codex/0.2.1-compiler-cleanup`. The changes include the reviewed
+implementation at `d6141723ed4b`. No PR has been opened for this final part of A43.
+
+To resume, compare that branch with `release-0.2.1`. Verify the combined tree
+with the compiler CLI across the 61 shipped packs, lint and type checks, one
+full local CUDA run and the seven process-isolated cases. Review the PR and
+resolve any findings. After CI passes and the branch is merged, close #101,
+#160 and #162 and update the [issue review](ISSUE-REVIEW.md).
+The 12 study checkpoints have already been evaluated with this source and
+configuration. No further training is needed for that check.
+
+## Decisions after the learning study
+
+The [16 December decisions](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026)
+allow step B to start. A44–A46 cover groups, the agent axis inside each world
+and contention. The 0.2.1 work through A43 still runs one agent per world.
+
+**Teaching-level quality is a separate open investigation, [#213](https://github.com/tachyon-beep/hamlet/issues/213).**
+Start with a hand-authored strategy on matched starts to see whether legal,
+purposeful actions can beat waiting. Check action availability and state changes
+before adjusting rewards or the training budget. Keep the original levels and
+results as controls. Report variation across episodes and cohorts, including
+decisions with exploration off. This work can proceed alongside step B.
+
+[Item identity](https://github.com/tachyon-beep/hamlet/issues/135) is ready for
+design review. The existing observation and transfer contracts still apply. See
+[the issue review](ISSUE-REVIEW.md#fix-now) for the other priorities.

@@ -60,7 +60,7 @@ on this branch. The capability descriptions below also flag gaps.
 | One `level.yaml` per level, with vision and clock facts as defines (q46, q62) | Built. Each level declares its own [settings](docs/config-schemas/declarations.md#level-settings), which gate resume. |
 | The compiler enforces no hidden defaults (q18) | Action writes and bindings, item behavior, rule overrides and variable expressions are explicit. The [source lint](scripts/README-no-defaults-lint.md) checks common patterns. Reporting the source of every value is still planned. |
 | Config that parses but never runs is refused or cut (q25) | The loader rejects item tags, redundant write modes and separate rule effect labels. Write bounds and diagnostic labels remain. Use `check` for token advisories. |
-| Several agents per world (step B, q1) | Not started: every world holds one agent. |
+| Several agents per world (step B, q1) | [Approved to start](docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Each world still holds one agent. |
 
 ### Held-out learning check
 
@@ -92,6 +92,7 @@ together. Both trained arms reached the 1,000-step cap throughout. Neither encou
 energy below 0.2 before choosing an action in 60,000 live decisions per arm. The predicted
 response to low energy remains untested.
 
+We track [teaching-level quality](https://github.com/tachyon-beep/hamlet/issues/213) separately from step B.
 See the [study report](docs/experiments/learning-0.2.1.md) and
 [per-seed results](docs/experiments/learning-0.2.1.json). The earlier check used
 the training roster and extrinsic return. It cannot isolate the effect of changing
