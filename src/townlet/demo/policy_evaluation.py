@@ -83,7 +83,7 @@ def _run_episode(server: LiveInferenceServer) -> tuple[list[dict[str, Any]], Epi
             WorldEnding(world_id, "cap" if alive[index] else "authored_terminal", *terminals[index])
             for index, world_id in enumerate(env.world_ids)
         )
-        measurements = measure_episode(level, env.vfs_registry, endings)
+        measurements = measure_episode(level, env, endings)
     finally:
         server._abandon_served_episode()
     metric = server.evaluation_view.reward_metric

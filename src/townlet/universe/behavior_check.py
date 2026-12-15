@@ -17,7 +17,7 @@ from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.environment.action_mask_builder import NoLegalActionError
 from townlet.environment.viewer_world import ViewerWorld
-from townlet.measures import WorldEnding, measure_episode
+from townlet.measures import WorldEnding, checked_measures, measure_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.observation import (
     AnonymousAffordancesReport,
@@ -372,8 +372,10 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
     dead_ends: list[CheckDeadEnd] = []
     sampled_ticks = 0
     last_measures: tuple[tuple[str, float | None], ...] = ()
-    if level.measures is not None:
-        last_measures = tuple((name, None) for name in level.measures.measures)
+    selection = checked_measures(level)
+    if selection is not None:
+        _, declarations = selection
+        last_measures = tuple((name, None) for name in declarations)
     for sampled_tick in range(ticks):
         legal = env.get_action_masks()[0].nonzero().flatten().tolist()
         if not legal:
@@ -443,10 +445,10 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         prefix.append((selected, terminated, truncated))
         uncertainty = selected_uncertainty
         if terminated or truncated:
-            if level.measures is not None:
+            if selection is not None:
                 terminal, outcome = env.terminal_for_lane(0)
                 ending = WorldEnding(world_ids[0], "authored_terminal" if terminated else "cap", terminal, outcome)
-                measures = measure_episode(level, env.vfs_registry, (ending,))
+                measures = measure_episode(level, env, (ending,))
                 assert measures is not None
                 last_measures = tuple((row.name, row.value) for row in measures.readings)
             env.end_viewer_episode()

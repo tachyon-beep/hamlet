@@ -725,13 +725,11 @@ class DemoRunner:
             population.validate_episode_outcomes(events)
             # Snapshot final rows once, while every world's outcome and the VFS still refer to this episode.
             # A retry reuses this reading. Only a committed batch publishes it.
-            measurements = None
-            if self.level.measures is not None:
-                endings = tuple(
-                    WorldEnding(event.world_id, event.outcome.reason, event.outcome.terminal, event.outcome.terminal_outcome)
-                    for event in events
-                )
-                measurements = measure_episode(self.level, env.vfs_registry, endings)
+            endings = (
+                WorldEnding(event.world_id, event.outcome.reason, event.outcome.terminal, event.outcome.terminal_outcome)
+                for event in events
+            )
+            measurements = measure_episode(self.level, env, endings)
             curriculum_prepared = curriculum.prepare_episode_outcomes(events)
             with env.episode_close_preflight(), runtime.completion_preflight():
                 bank_prepared = runtime.prepare_completion(

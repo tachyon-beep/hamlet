@@ -408,7 +408,7 @@ def _cmd_check(args: argparse.Namespace) -> int:
         if value is None:
             print(f"Measure {name} validated (no complete episode {sample})")
         else:
-            print(f"Measure {name}={value:g} (last complete episode {sample})")
+            print(f"Measure {name}={value} (last complete episode {sample})")
     for warning in findings.terminal_rounding:
         print(
             f"Float32 rounding may shift terminal '{warning.terminal_id}' by a tick. "

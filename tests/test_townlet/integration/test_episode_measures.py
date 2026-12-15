@@ -202,6 +202,18 @@ def test_cuts_have_null_samples_and_never_count_in_rates_or_final_values(pack, b
     assert batch["measures"]["fastest"] == {"value": 6.0 if finished else -1.0, "samples": int(finished)}
 
 
+def test_missing_declaration_cannot_silently_disable_committed_measurements(pack, monkeypatch):
+    complete = DemoRunner._complete_training_episode
+
+    def lose_declaration(runner):
+        runner.level.family_values["measures"] = None
+        complete(runner)
+
+    monkeypatch.setattr(DemoRunner, "_complete_training_episode", lose_declaration)
+    with pytest.raises(ValueError, match="measures_hash"):
+        train(pack)
+
+
 def test_uncommitted_prefix_including_a_terminal_does_not_publish_measures(pack, monkeypatch):
     def refuse(population, events):
         raise RuntimeError("before commitment")

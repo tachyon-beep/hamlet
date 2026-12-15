@@ -10,6 +10,7 @@ import yaml
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.measures import WorldEnding, measure_episode
 from townlet.universe.__main__ import main
+from townlet.universe.behavior_check import check
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -182,7 +183,7 @@ def test_measurement_refuses_a_damaged_final_scalar(pack, monkeypatch, corrupt):
     step("WAIT")
     monkeypatch.setitem(env.vfs_registry._storage, "fuel", corrupt)
     with pytest.raises(ValueError, match="fuel_left"):
-        measure_episode(compiled.get_level(LEVEL), env.vfs_registry, (WorldEnding("test", "cap", None, None),))
+        measure_episode(compiled.get_level(LEVEL), env, (WorldEnding("test", "cap", None, None),))
 
 
 def test_measurement_refuses_a_different_declaration_under_the_same_stamp(pack):
@@ -193,7 +194,39 @@ def test_measurement_refuses_a_different_declaration_under_the_same_stamp(pack):
     level = compiled.get_level(LEVEL)
     del level.measures.measures["goal_rate"]
     with pytest.raises(ValueError, match="measures_hash"):
-        measure_episode(level, env.vfs_registry, (WorldEnding("test", "cap", None, None),))
+        measure_episode(level, env, (WorldEnding("test", "cap", None, None),))
+
+
+@pytest.mark.parametrize("worlds", [("b", "a"), ("a",)])
+def test_scores_require_the_original_world_order_and_membership(pack, worlds):
+    copy(EXAMPLE, pack)
+    compiled = compile_pack(pack)
+    env, step = start_named_action_episode(compiled, level=LEVEL, worlds=("a", "b"))
+    step("WAIT")
+    endings = tuple(WorldEnding(name, "cap", None, None) for name in worlds)
+    with pytest.raises(ValueError, match="world order"):
+        measure_episode(compiled.get_level(LEVEL), env, endings)
+
+
+def test_check_rejects_a_missing_stamped_declaration_before_an_episode_finishes(pack):
+    copy(EXAMPLE, pack)
+    compiled = compile_pack(pack)
+    compiled.get_level(LEVEL).family_values["measures"] = None
+    with pytest.raises(ValueError, match="measures_hash"):
+        check(compiled, level_name=LEVEL, ticks=1, seed=7)
+
+
+def test_check_keeps_the_final_float32_reading_below_one(pack, capsys):
+    variables = pack / "variables.yaml"
+    doc = yaml.safe_load(variables.read_text())
+    near_one = torch.nextafter(torch.tensor(1.0), torch.tensor(0.0)).item()
+    doc["variables"]["declarations"].append(
+        dict(doc["variables"]["declarations"][0], id="threshold", initial_value=near_one, exposed_to=[], normalization=None)
+    )
+    variables.write_text(yaml.safe_dump(doc))
+    (pack / "scores.yaml").write_text(EXAMPLE.read_text().replace("variable: fuel", "variable: threshold"))
+    assert main(["check", str(pack), "--level", LEVEL, "--seed", "7", "--ticks", "5"]) == 0
+    assert f"Measure fuel_left={near_one} " in capsys.readouterr().out
 
 
 def test_check_scores_only_complete_sampled_episodes(pack, capsys):

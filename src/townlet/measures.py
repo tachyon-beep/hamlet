@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -14,8 +15,8 @@ from townlet.identity import identity
 from townlet.training.episode import CompletionReason, completion_success
 
 if TYPE_CHECKING:
+    from townlet.environment.vectorized_env import VectorizedHamletEnv
     from townlet.universe.compiled import CompiledUniverse
-    from townlet.vfs.registry import VariableRegistry
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,22 +72,35 @@ def _aggregate(declaration: MeasureConfig, samples: list[float]) -> float | None
             return max(samples)
 
 
-def measure_episode(
-    level: CompiledUniverse.LevelMetadata, registry: VariableRegistry, endings: tuple[WorldEnding, ...]
-) -> EpisodeMeasures | None:
-    """Read each requested scalar once, including frozen rows of worlds that ended early.
-
-    An authored terminal or a cap contributes one sample. External cuts have no
-    sample, including for variable sources. No variable expression is re-evaluated.
-    """
-    if level.measures is None:
+def checked_measures(level: CompiledUniverse.LevelMetadata) -> tuple[str, dict[str, MeasureConfig]] | None:
+    """Snapshot the declared map and verify its stamp, including an absent declaration."""
+    selected = level.measures
+    if selected is None:
+        if level.measures_hash is not None:
+            raise ValueError("Missing measurement declarations for the compiled measures_hash")
         return None
-    # The declaration models are frozen, but the enclosing name map can still be edited.
-    # Bind the exact entries sampled here to the compiler's wrapper identity.
-    declarations = dict(level.measures.measures)
+    declarations = dict(selected.measures)
     digest = identity(declarations)
     if digest != level.measures_hash:
         raise ValueError("Measurement declarations disagree with the compiled measures_hash")
+    return digest, declarations
+
+
+def measure_episode(
+    level: CompiledUniverse.LevelMetadata, env: VectorizedHamletEnv, outcomes: Iterable[WorldEnding]
+) -> EpisodeMeasures | None:
+    """Read the physical rows in order, including worlds that ended early.
+
+    An authored terminal or a cap contributes one sample. External cuts have no
+    sample, including for variable sources. No expression is re-evaluated.
+    """
+    selected = checked_measures(level)
+    if selected is None:
+        return None
+    digest, declarations = selected
+    endings = tuple(outcomes)
+    if tuple(end.world_id for end in endings) != env.world_ids:
+        raise ValueError("Measure outcomes must match the environment's world order")
     counted = tuple(completion_success(end.reason, end.terminal_id, end.terminal_outcome) is not None for end in endings)
     variables: dict[str, list[float]] = {}
     readings = []
@@ -94,7 +108,7 @@ def measure_episode(
         source = declaration.source
         if isinstance(source, FinalVariable):
             if source.variable not in variables:
-                tensor = registry.get(source.variable, reader="engine")
+                tensor = env.vfs_registry.get(source.variable, reader="engine")
                 if tensor.shape != (len(endings),) or tensor.dtype != torch.float32:
                     raise ValueError(f"Measure '{name}' requires one float32 scalar per world from '{source.variable}'")
                 variables[source.variable] = tensor.detach().tolist()
@@ -108,4 +122,4 @@ def measure_episode(
         if not all(map(math.isfinite, samples)):
             raise ValueError(f"Measure '{name}' requires finite samples")
         readings.append(MeasureReading(name, declaration, by_lane, _aggregate(declaration, samples), len(samples)))
-    return EpisodeMeasures(digest, tuple(end.world_id for end in endings), tuple(readings))
+    return EpisodeMeasures(digest, env.world_ids, tuple(readings))
