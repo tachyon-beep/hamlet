@@ -30,6 +30,8 @@ def test_stage3_resolves_invalid_affordance_reference(tmp_path: Path) -> None:
                 "item_type": "ghost_item",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
                 "schedule": None,
             }
         ],

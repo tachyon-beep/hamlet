@@ -73,8 +73,9 @@ def test_singleton_member_collision_and_other_family_error_are_collected(pack: P
 def test_unknown_rule_target_points_to_its_rule_in_second_fragment(pack: Path) -> None:
     fragment = pack / "levels/L0_test/z_rules.yaml"
     fragment.write_text(
-        "rules:\n  rules:\n    - id: stray\n      phase: tick\n      condition: null\n      writes:\n"
-        "        - {variable_id: unknown_meter, expression: '0.0', composition: overwrite, condition: null, clamp: null, effect: null}\n"
+        "rules:\n  rules:\n    - id: stray\n      phase: tick\n      priority: null\n      condition: null\n      writes:\n"
+        "        - {variable_id: unknown_meter, expression: '0.0', composition: overwrite, "
+        "condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}\n"
     )
     with pytest.raises(CompilationError) as raised:
         _compile(pack)

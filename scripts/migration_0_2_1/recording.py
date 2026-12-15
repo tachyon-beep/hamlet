@@ -7,7 +7,7 @@ from pydantic import TypeAdapter
 
 from townlet.universe.declarations import config_documents
 
-from .yaml_edit import expand_aliases, remove_scalar_field
+from .yaml_edit import expand_aliases, remove_field
 
 _OLD_SWITCH = TypeAdapter(bool)
 
@@ -53,7 +53,7 @@ def _convert(path: Path, text: str) -> str:
         settings["recording"] = fields if enabled else None
 
         if enabled and fields:
-            text = remove_scalar_field(text, sink, key, value)
+            text = remove_field(text, sink, key, value)
         else:
             start, end = sink.start_mark.index, sink.end_mark.index
             replacement = "{}" if enabled else "null"

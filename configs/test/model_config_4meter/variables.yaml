@@ -5,6 +5,7 @@ variables:
   - default_item
   declarations:
   - id: energy
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -17,6 +18,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Physical energy for movement and actions
   - id: health
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -29,6 +31,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Physical health, death at 0
   - id: money
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -41,6 +44,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 999999.0}
     description: Economic resource for purchasing
   - id: mood
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -53,6 +57,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Mental state, affects energy cascade
   - id: deficit_energy
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -65,6 +70,7 @@ variables:
     description: How far below target energy (0.0 = at/above target)
     bounds: null
   - id: time_since_last_sleep
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent

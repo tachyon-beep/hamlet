@@ -29,6 +29,7 @@ def _declaration(variable_id: str, variable_type: str, initial_value: Any, **ext
         "scope": "agent",
         "type": variable_type,
         "lifetime": "episode",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],

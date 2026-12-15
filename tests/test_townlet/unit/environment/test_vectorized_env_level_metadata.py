@@ -47,6 +47,8 @@ def _build_two_level_pack(tmp_path: Path, config_pack_factory) -> Path:
                 "name": name,
                 "description": description,
                 "when": "true",
+                "source_affordance": None,
+                "writes": [],
                 "commands": [],
             }
         )

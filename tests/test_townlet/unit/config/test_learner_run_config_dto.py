@@ -87,6 +87,8 @@ class TestRecordingConfigValidation:
     @pytest.mark.parametrize(
         "output_dir",
         [
+            "writer.lock",
+            "writer.lock/episodes",
             "checkpoint_saves.pt",
             "checkpoint_save00001_next00014.pt/subtree",
             "checkpoint_saves.pt.sha256",
@@ -100,7 +102,8 @@ class TestRecordingConfigValidation:
             RecordingConfig.model_validate({**self.SETTINGS, "output_dir": output_dir, "criteria": self.PERIODIC})
 
     @pytest.mark.parametrize(
-        "output_dir", ["recordings/checkpoint_saves.pt", "archive/checkpoint_ep00001.pt.sha256", "checkpoint_saves.pt.bak"]
+        "output_dir",
+        ["archive/writer.lock", "recordings/checkpoint_saves.pt", "archive/checkpoint_ep00001.pt.sha256", "checkpoint_saves.pt.bak"],
     )
     def test_publication_names_are_reserved_only_in_the_run_directory(self, output_dir):
         config = RecordingConfig.model_validate({**self.SETTINGS, "output_dir": output_dir, "criteria": self.PERIODIC})

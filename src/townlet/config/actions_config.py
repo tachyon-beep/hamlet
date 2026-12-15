@@ -34,15 +34,13 @@ class CustomActionConfig(StrictBaseModel):
     description: str = Field(..., description="Human-readable description", json_schema_extra={"identity": False})
     when: str = Field(min_length=1, description="Boolean legality expression in the acting agent's world. Use 'true' to always allow.")
     source_affordance: str | None = Field(
-        default=None,
         description=(
             "Affordance this action's occupancy writes target. Claim writes resolve to that "
-            "affordance's registry row. None means the action binds no affordance."
+            "affordance's registry row. Use null when the action binds no affordance."
         ),
     )
     writes: list[WriteSpec] = Field(
-        default_factory=list,
-        description="VFS transition writes this action performs, scheduled by each write's phase.",
+        description="VFS transition writes this action performs, scheduled by each write's phase. Use [] for none.",
     )
     commands: list[CommandConfig] = Field(
         ...,

@@ -4,11 +4,38 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from townlet.world.expression.checked import Origin
 
 _TRAILING_SEGMENT = re.compile(r"(\.[A-Za-z_0-9]+|\[\d+\])$")
+
+
+def member_pointer(pointer: str, key: Any) -> str:
+    if isinstance(key, int):
+        return f"{pointer}[{key}]"
+    return f"{pointer}.{key}" if pointer else str(key)
+
+
+def validation_pointer(payload: Any, segments: tuple[str | int, ...]) -> str:
+    """Locate a validation failure in either a source declaration or a cached family."""
+    pointer = ""
+    node: Any = payload
+    for segment in segments:
+        if isinstance(node, Mapping):
+            # Tagged union errors name the chosen tag as a synthetic path
+            # segment. It is not a YAML key and has no origin of its own.
+            if segment not in node and any(node.get(key) == segment for key in ("type", "strategy", "mode")):
+                continue
+            node = node.get(segment)
+        elif isinstance(node, list) and isinstance(segment, int) and segment < len(node):
+            node = node[segment]
+        else:
+            node = None
+        pointer = member_pointer(pointer, segment)
+    return pointer
 
 
 def variable_location_key(profile: str | None, identifier: str) -> str:

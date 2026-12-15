@@ -5,6 +5,7 @@ variables:
   - default_item
   declarations:
   - id: fuel
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -17,6 +18,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 10.0}
     description: Fuel
   - id: progress
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent

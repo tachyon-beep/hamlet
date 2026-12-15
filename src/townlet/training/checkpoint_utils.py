@@ -36,6 +36,7 @@ from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.identity import identity
 from townlet.training.load_modes import (
     CHECKPOINT_GLOBS,
+    CHECKPOINT_STAGING_PREFIX,
     MODE_GUARANTEES,
     CheckpointBoundary,
     CheckpointRef,
@@ -252,7 +253,7 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
         raise ValueError("checkpoint sink_envelope.output_subdir must be a nonempty trimmed string")
     recording = sinks["recording"]
     if recording is not None:
-        RecordingConfig.model_validate(recording, strict=True)
+        RecordingConfig.model_validate(recording, strict=True).validate_lane(run_identity.worlds)
         recording_root_locator(sinks["recording_root"], context="checkpoint sink_envelope.recording_root")
     elif sinks["recording_root"] is not None:
         raise ValueError("checkpoint sink_envelope.recording_root requires a recording declaration")
@@ -1428,7 +1429,7 @@ def plan_checkpoint_cleanup(folder: Path, *, sequence: int, rewind: bool) -> tup
                 cut.append(found[number])
             if number in sidecars:
                 cut.append(sidecars[number])
-    staging = tuple(folder.glob(".checkpoint-*"))
+    staging = tuple(folder.glob(CHECKPOINT_STAGING_PREFIX + "*"))
     for path in staging:
         if not stat.S_ISDIR(path.lstat().st_mode):
             raise ValueError(f"Invalid checkpoint staging directory: {path}")
@@ -1481,7 +1482,7 @@ def publish_next_checkpoint(directory: Path, capture: dict[str, Any], *, run_id:
             checkpoint_sequence=sequence,
             save_reason=save_reason,
         )
-        with TemporaryDirectory(dir=folder, prefix=".checkpoint-") as staging:
+        with TemporaryDirectory(dir=folder, prefix=CHECKPOINT_STAGING_PREFIX) as staging:
             staged = Path(staging) / dest.name
             torch.save(payload, staged)
             digest = persist_checkpoint_digest(staged)

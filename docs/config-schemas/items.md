@@ -6,11 +6,14 @@
 > fields an exposed or hidden variable needs. For a complete pack, see
 > [items_smoke](../../configs/test/items_smoke/). The examples below include
 > individual fields and list entries for insertion into existing declarations.
->
-> **Rulings, 12–13 Dec 2026.** Item `tags` remain required but unused. Ruling q25 calls for
-> their removal. In 0.2.1 the `item` token carries its own `item_slot` beside its holder's
-> inventory slot (q53a). See [Actions](#actions) for the join to item state.
 
+In 0.2.1 every item type declares its lifetime, cooldown and all five interaction lists.
+Use `null` for permanent items or no cooldown, and `[]` for an unused interaction.
+Remove `tags` from item types. Each appearance rule declares its spawn limit and predicate,
+using `null` for no limit or no condition.
+
+The `item` token carries its own `item_slot` beside its holder's inventory slot. See
+[Actions](#actions) for the join to item state.
 
 ---
 ## AI-Friendly Frontmatter
@@ -92,22 +95,22 @@ items:
   version: "1.0"
 
   item_types:
-    - id: string                    # Unique item type identifier
-      name: string                  # Display name
-      icon: string                  # Display icon
-      tags: [string]                # Category names
-      exclusive: bool               # Required: true = a pickup lifts the item off the ground
-      item_profile: string          # Name from variables.item_profiles
-      description: string           # Human-readable description (optional)
-      duration: int | null          # Lifetime in ticks (null = permanent)
-      cooldown: int | null          # Ticks before can respawn (null = no cooldown)
+    - id: token
+      name: Token
+      icon: "💎"
+      exclusive: true
+      item_profile: currency
+      duration: null
+      cooldown: null
       interactions:
-        on_pickup: CommandConfig[]  # Effects when picked up
-        on_use: CommandConfig[]     # Effects when used (USE_SLOT_N)
-        on_drop: CommandConfig[]    # Effects when dropped
+        on_pickup: []
+        on_use: []
+        on_drop: []
+        local_commands: []
+        inventory_commands: []
 
-  max_items_per_agent: int          # Inventory capacity (0-10)
-  max_items_in_world: int           # Max concurrent items on the ground (0-1000)
+  max_items_per_agent: 1
+  max_items_in_world: 2
 ```
 
 **Item arena.** The number of item slots a universe can hold is
@@ -155,8 +158,8 @@ for `spawn_item position: self` as for its observation token, is its holder's.
 ### 2. Items Appearance (Level-Specific)
 
 **Scope**: Optional level-scope appearance declaration, conventionally
-`<config_pack>/levels/<level_name>/items.yaml`. Its existing bare shape has `version` and an
-`items` list. Appearance is a singleton per level, so splitting it into multiple appearance
+`<config_pack>/levels/<level_name>/items.yaml`. The `items_appearance` mapping requires `version` and
+`items`. Write `items: []` for an empty list. Appearance is a singleton per level, so splitting it into multiple appearance
 declarations is refused. A rule is identified by its `item_type`: one rule per item type (see
 below).
 
@@ -168,6 +171,8 @@ items_appearance:
 
   items:
     - item_type: apple                # Item type ID from catalog; one rule per item type
+      max_total: null
+      when: null
       spawn_count: 1                  # Number to spawn at level start
       placement: {mode: random}       # Required: {mode: random | fixed | grid | scripted, <its fields>}
       schedule: null                  # Required: {type: periodic | time_window | poisson | normal, <its fields>} or null
@@ -188,7 +193,6 @@ items:
     - id: "apple"
       name: "Apple"
       icon: "🍎"
-      tags: [food]
       exclusive: true
       item_profile: "food"
       description: "Restores energy when consumed"
@@ -200,11 +204,12 @@ items:
           - modify: "energy"
             value: "energy + 0.3"
         on_drop: []
+        local_commands: []
+        inventory_commands: []
 
     - id: "medkit"
       name: "Medkit"
       icon: "💊"
-      tags: [medical]
       exclusive: true
       item_profile: "medical"
       description: "Restores health, degrades with use"
@@ -218,6 +223,8 @@ items:
           - modify: "item.durability"
             value: "item.durability - 10"
         on_drop: []
+        local_commands: []
+        inventory_commands: []
 
   max_items_per_agent: 3
   max_items_in_world: 10
@@ -230,20 +237,19 @@ items:
 | Field | Type | Description |
 |-------|------|-------------|
 | `id` | string | Unique item type identifier (lowercase, alphanumeric + underscores) |
-| `exclusive` | bool | `true`: single holder — `GET` lifts the item off the ground into the holder's inventory, `DROP` puts it back. `false`: shared — the item stays on the ground while held. No default (No-Defaults Principle); a catalog without it fails to parse |
 | `name` | string | Display name |
-| `icon` | string | Display icon of up to 16 characters |
-| `tags` | list of strings | At least one nonempty category name |
+| `icon` | string | Display icon, up to 16 characters |
+| `exclusive` | bool | `true`: single holder — `GET` lifts the item off the ground into the holder's inventory, `DROP` puts it back. `false`: shared — the item stays on the ground while held. No default (No-Defaults Principle); a catalog without it fails to parse |
 | `item_profile` | string | Name from `variables.item_profiles` |
-| `interactions` | object | Item interaction commands (on_pickup, on_use, on_drop) |
+| `interactions` | object | Five lists, one for each [interaction](#interactions) |
+| `duration` | int \| null | Lifetime in ticks, at least 1, or `null` for a permanent item |
+| `cooldown` | int \| null | Ticks before respawn after despawn, at least 0, or `null` for no cooldown |
 
 #### Optional Fields
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `description` | string | null | Human-readable description (metadata only) |
-| `duration` | int \| null | null | Item lifetime in ticks (null = permanent) |
-| `cooldown` | int \| null | null | Ticks before can respawn after despawn (null = no cooldown) |
 
 ### Field Reference: Catalog Global
 
@@ -259,8 +265,8 @@ Both may not be 0 while `item_types` is non-empty (see "Item arena" above).
 1. **Unique IDs**: Item type IDs must be unique within catalog
 2. **Lowercase IDs**: Item IDs must be lowercase alphanumeric + underscores
 3. Both `item_profile` references must name a profile in `variables.item_profiles`.
-4. **Duration Positive**: `duration` must be >= 1 if specified
-5. **Cooldown Non-Negative**: `cooldown` must be >= 0 if specified
+4. **Duration Positive**: `duration` must be >= 1 when non-null
+5. **Cooldown Non-Negative**: `cooldown` must be >= 0 when non-null
 
 ---
 
@@ -274,16 +280,22 @@ items_appearance:
 
   items:
     - item_type: "apple"
+      max_total: null
+      when: null
       spawn_count: 3          # Spawn 3 apples at level start
       placement: {mode: random}
       schedule: {type: periodic, period: 100}   # Respawn 100 ticks after an apple despawns
 
     - item_type: "medkit"
+      max_total: null
+      when: null
       spawn_count: 1
       placement: {mode: random}
       schedule: {type: periodic, period: 200}
 
     - item_type: "coin"
+      max_total: null
+      when: null
       spawn_count: 5
       placement: {mode: random}
       schedule: null          # Only the level-start batch, no respawn
@@ -297,8 +309,8 @@ items_appearance:
 | `spawn_count` | int | yes | Number to spawn at level start (0 = don't spawn). A `scripted` rule must declare `0`: its script places its items |
 | `placement` | object | yes | Where items go; one of the placement modes below |
 | `schedule` | object \| null | yes | When items respawn; one of the schedule modes below, or `null` for the level-start batch only. A `scripted` rule must declare `null`: its script is its timing |
-| `when` | string \| null | no (null) | Boolean expression gating spawn (e.g., `energy > 0.5`) |
-| `max_total` | int \| null | no (null) | Maximum total spawns for this rule (caps all attempts) |
+| `when` | string \| null | yes | Boolean expression gating spawn (e.g., `energy > 0.5`) or `null` for no condition |
+| `max_total` | int \| null | yes | Maximum successful spawns including initial spawns, at least 1, or `null` for no cumulative limit |
 
 Each placement `mode` and schedule `type` carries **exactly** its own fields, all required.
 A missing field, another mode's field, or an unknown mode is refused at parse.
@@ -358,6 +370,7 @@ items_appearance:
   items:
   # Weather-dependent spawn
   - item_type: "rain_boots"
+    max_total: null
     spawn_count: 2
     placement: {mode: random}
     schedule: {type: periodic, period: 50}
@@ -365,6 +378,7 @@ items_appearance:
 
   # Time-gated spawn: the engine clock is `tick`
   - item_type: "night_flower"
+    max_total: null
     spawn_count: 1
     placement: {mode: random}
     schedule: null
@@ -372,6 +386,7 @@ items_appearance:
 
   # State-based gate with boolean logic
   - item_type: "health_potion"
+    max_total: null
     spawn_count: 3
     placement: {mode: random}
     schedule: {type: periodic, period: 25}
@@ -387,6 +402,7 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 ```yaml
 # Fixed placement with max_total
 - item_type: "apple"
+  when: null
   spawn_count: 2
   placement:
     mode: fixed
@@ -396,6 +412,8 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 
 # Grid placement every 3 cells
 - item_type: "coin"
+  max_total: null
+  when: null
   spawn_count: 4
   placement:
     mode: grid
@@ -404,6 +422,8 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 
 # Scripted spawns at specific ticks: one medkit per event
 - item_type: "medkit"
+  max_total: null
+  when: null
   spawn_count: 0          # required: the script places the items
   placement:
     mode: scripted
@@ -414,6 +434,8 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 
 # Spawns only between ticks 100 and 300
 - item_type: "enemy"
+  max_total: null
+  when: null
   spawn_count: 1
   placement: {mode: random}
   schedule:
@@ -423,18 +445,24 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 
 # Spawns from tick 50 on: an open-ended window
 - item_type: "lantern"
+  max_total: null
+  when: null
   spawn_count: 1
   placement: {mode: random}
   schedule: {type: time_window, start_tick: 50, end_tick: null}
 
 # Poisson respawn
 - item_type: "berry"
+  max_total: null
+  when: null
   spawn_count: 2
   placement: {mode: random}
   schedule: {type: poisson, rate: 0.05}
 
 # Normal-distributed respawn timing
 - item_type: "rare_drop"
+  max_total: null
+  when: null
   spawn_count: 1
   placement: {mode: random}
   schedule:
@@ -475,15 +503,18 @@ items:
     - id: "apple"
       name: "Apple"
       icon: "🍎"
-      tags: [food]
       exclusive: true
       item_profile: "food"
+      duration: null
+      cooldown: null
       interactions:
         on_pickup: []
         on_use:
           - modify: "energy"
             value: "energy + 0.3"
         on_drop: []
+        local_commands: []
+        inventory_commands: []
   max_items_per_agent: 3
   max_items_in_world: 10
 ```
@@ -494,6 +525,8 @@ items_appearance:
   version: "1.0"
   items:
     - item_type: "apple"
+      max_total: null
+      when: null
       spawn_count: 1          # Sparse resources (hard)
       placement: {mode: random}
       schedule: null          # No respawn
@@ -505,6 +538,8 @@ items_appearance:
   version: "1.0"
   items:
     - item_type: "apple"
+      max_total: null
+      when: null
       spawn_count: 10         # Abundant resources (easy)
       placement: {mode: random}
       schedule: {type: periodic, period: 50}   # Frequent respawns
@@ -516,7 +551,12 @@ Same item type, different difficulty tuning per level.
 
 ## Interactions
 
-All item interactions use Effects command language. Commands are compiled at Universe Compiler stage and executed by CommandExecutor.
+The universe compiler compiles item interactions as Effects commands. Declare all five lists,
+even if empty. The three event lists (`on_pickup`, `on_use`, `on_drop`) contain commands.
+The `local_commands` and `inventory_commands` lists contain custom verbs. A local verb
+requires co-location with the item. An inventory verb requires the agent to hold it.
+Each verb needs a unique action `name` and a non-empty `effects` list. Its `description`
+is optional.
 
 ### Interaction Types
 
@@ -577,6 +617,7 @@ at the command's `file:line`, naming the one to write. `for_each: inventory_item
 **spawn_item**: Spawn new item instance (e.g., broken tool drops scrap)
 ```yaml
 - spawn_item: scrap_metal        # Item type ID, not a nested mapping.
+  quantity: 1
   position: "self"      # the item's cell (its holder's, when carried)
 ```
 
@@ -614,6 +655,7 @@ variables:
   declarations:
   - id: durability
     scope: item
+    expression: null
     item_profile: durable
     type: scalar
     lifetime: episode
@@ -828,7 +870,6 @@ When inventory full, GET action fails:
 - id: "apple"
   name: "Apple"
   icon: "🍎"
-  tags: [food]
   exclusive: true
   item_profile: "food"
   description: "Fresh apple, restores energy"
@@ -841,11 +882,15 @@ When inventory full, GET action fails:
         value: "energy + 0.3"
       # The item stays in the inventory after use; no command removes it
     on_drop: []
+    local_commands: []
+    inventory_commands: []
 ```
 
 **Appearance**:
 ```yaml
 - item_type: "apple"
+  max_total: null
+  when: null
   spawn_count: 5
   placement: {mode: random}
   schedule: {type: periodic, period: 100}   # Respawn 100 ticks after a despawn
@@ -859,6 +904,7 @@ declarations:
   - id: freshness
     item_profile: food
     scope: item
+    expression: null
     type: scalar
     lifetime: episode
     readable_by: [engine, agent]
@@ -879,7 +925,6 @@ declarations:
 - id: "torch"
   name: "Torch"
   icon: "🔥"
-  tags: [tool]
   exclusive: true
   item_profile: "durable"
   description: "Light source, degrades with use"
@@ -900,11 +945,15 @@ declarations:
             intensity: 1.0
         else: []
     on_drop: []
+    local_commands: []
+    inventory_commands: []
 ```
 
 **Appearance**:
 ```yaml
 - item_type: "torch"
+  max_total: null
+  when: null
   spawn_count: 2
   placement: {mode: random}
   schedule: null        # Don't respawn (limited resource)
@@ -920,6 +969,7 @@ declarations:
     scope: item
     type: scalar
     lifetime: episode
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     initial_value: 100.0
@@ -939,7 +989,6 @@ declarations:
 - id: "coin"
   name: "Coin"
   icon: "🪙"
-  tags: [currency]
   exclusive: true
   item_profile: "currency"
   description: "Gold coin, adds money on pickup"
@@ -951,11 +1000,15 @@ declarations:
         value: "money + 0.1 * item.multiplier"
     on_use: []          # No use action (consumed on pickup)
     on_drop: []
+    local_commands: []
+    inventory_commands: []
 ```
 
 **Appearance**:
 ```yaml
 - item_type: "coin"
+  max_total: null
+  when: null
   spawn_count: 10
   placement: {mode: random}
   schedule: {type: periodic, period: 50}    # Respawn 50 ticks after a despawn
@@ -971,6 +1024,7 @@ declarations:
     scope: item
     type: scalar
     lifetime: episode
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     initial_value: 1.0
@@ -988,7 +1042,6 @@ declarations:
 - id: "medkit"
   name: "Medkit"
   icon: "💊"
-  tags: [medical]
   exclusive: true
   item_profile: "medical"
   description: "Medical kit with limited charges"
@@ -1009,11 +1062,15 @@ declarations:
             target: "target"   # the acting agent
             intensity: 1.0
     on_drop: []
+    local_commands: []
+    inventory_commands: []
 ```
 
 **Appearance**:
 ```yaml
 - item_type: "medkit"
+  max_total: null
+  when: null
   spawn_count: 1
   placement: {mode: random}
   schedule: {type: periodic, period: 200}
@@ -1029,6 +1086,7 @@ declarations:
     scope: item
     type: scalar
     lifetime: episode
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     initial_value: 3.0
@@ -1048,7 +1106,6 @@ declarations:
 - id: "fresh_bread"
   name: "Fresh bread"
   icon: "🍞"
-  tags: [food]
   exclusive: true
   item_profile: "perishable"
   description: "Fresh bread, spoils over time"
@@ -1071,11 +1128,15 @@ declarations:
       - modify: "item.freshness"
         value: "item.freshness - 0.2"  # Degrades with each use
     on_drop: []
+    local_commands: []
+    inventory_commands: []
 ```
 
 **Appearance**:
 ```yaml
 - item_type: "fresh_bread"
+  max_total: null
+  when: null
   spawn_count: 3
   placement: {mode: random}
   schedule: {type: periodic, period: 75}
@@ -1091,6 +1152,7 @@ declarations:
     scope: item
     type: scalar
     lifetime: episode
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     initial_value: 1.0
@@ -1123,17 +1185,17 @@ declarations:
 - `on_use`: Effects executed when USE_SLOT_N succeeds
 - `on_drop`: Effects executed when DROP_SLOT_N succeeds
 
-**Compilation**: ItemManager compiles Effects at initialization using CommandCompiler
+The universe compiler compiles each interaction once.
 **Execution**: ItemActionHandler executes via CommandExecutor with ExecutionContext
 
 ### Action Space Integration
 
-**Items add 3 action types**:
+The three built-in item action types are
 - `GET`: Pickup item at position (global action)
 - `USE_SLOT_N`: Use item in slot N (per-slot action)
 - `DROP_SLOT_N`: Drop item from slot N (per-slot action)
 
-**Example**: With `max_items_per_agent: 3`:
+With `max_items_per_agent: 3` and no custom verbs, the inventory contributes seven actions.
 - Action space adds: `GET`, `USE_SLOT_0`, `USE_SLOT_1`, `USE_SLOT_2`, `DROP_SLOT_0`, `DROP_SLOT_1`, `DROP_SLOT_2`
 - Total: 7 item-related actions
 
@@ -1153,6 +1215,8 @@ interactions:
       value: "money + 0.1"
   on_use: []    # No use action needed
   on_drop: []
+  local_commands: []
+  inventory_commands: []
 ```
 
 ### Pattern: Durability Degradation
@@ -1172,6 +1236,8 @@ interactions:
           value: "resources + 0.1"
       else: []
   on_drop: []
+  local_commands: []
+  inventory_commands: []
 ```
 
 ### Pattern: Charge Consumption
@@ -1194,6 +1260,8 @@ interactions:
           value: "item.charges - 1"
       else: []
   on_drop: []
+  local_commands: []
+  inventory_commands: []
 ```
 
 ### Pattern: Quality-Based Effects
@@ -1209,6 +1277,8 @@ interactions:
       value: "health + (0.3 * item.quality)"
     # Quality 1.0 = +0.3, Quality 0.5 = +0.15
   on_drop: []
+  local_commands: []
+  inventory_commands: []
 ```
 
 ### Pattern: Temporary Spawn with No Respawn
@@ -1217,6 +1287,8 @@ interactions:
 ```yaml
 # Appearance config
 - item_type: "quest_key"
+  max_total: null
+  when: null
   spawn_count: 1
   placement: {mode: random}
   schedule: null          # Never respawns
@@ -1286,18 +1358,13 @@ interactions:
 
 ## Migration from Legacy
 
-**Phase 1-3 Limitations**:
-- No custom item commands (only Effects: modify, spawn_effect, spawn_item, if)
-- Items don't auto-consume on use (require explicit Effects to remove)
-- No item-to-item interactions
-- No item observations (agents can't see what's in inventory via obs)
-
-**Future Phases**:
-- Item observations (inventory composition visible)
-- Crafting system (combine items)
-- Item-to-item effects (poison apple damages nearby food)
-- Item wear/repair system
-- Item rarity/quality on spawn
+For a 0.2.0 catalog, remove `tags`, declare `duration` and `cooldown` (use `null` where
+omitted), and supply `[]` for each unused interaction list. Keep existing verbs and all their
+effects. In a level appearance declaration, add `items: []` if the list was omitted. Add
+`max_total: null` and `when: null` to rules that previously omitted those keys. Preserve
+existing limits and conditions. For each item state variable, declare `expression: null`.
+Replace `vfs_profile` on item types and `profile` on item variables with `item_profile`.
+Keep the names in `variables.item_profiles`. Omit `semantic_type` on hidden variables.
 
 ---
 

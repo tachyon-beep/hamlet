@@ -41,6 +41,7 @@ def _variable(variable_id: str) -> dict:
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -70,7 +71,14 @@ def pack(tmp_path_factory: pytest.TempPathFactory) -> Path:
     _dump(pack / "variables.yaml", variables)
     actions = _yaml(pack / "actions.yaml")
     actions["actions"]["custom_actions"].append(
-        {"name": "ROLL", "when": "true", "description": "Draw", "writes": [], "commands": _draws("rolled", "rolled_fn")}
+        {
+            "name": "ROLL",
+            "when": "true",
+            "description": "Draw",
+            "writes": [],
+            "source_affordance": None,
+            "commands": _draws("rolled", "rolled_fn"),
+        }
     )
     _dump(pack / "actions.yaml", actions)
     level = pack / "levels" / LEVEL
@@ -204,6 +212,7 @@ def test_an_item_command_draws_from_its_worlds_stream(tmp_path: Path) -> None:
             "when": "true",
             "description": "Drop a coin here",
             "writes": [],
+            "source_affordance": None,
             "commands": [{"spawn_item": "coin", "position": "target", "quantity": 1}],
         }
     )

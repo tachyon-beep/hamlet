@@ -107,6 +107,7 @@ variable, and read it in both places:
   lifetime: episode
   semantic_type: custom
   exposed_to: [agent]
+  expression: null
   initial_value: 5.0
   bounds: [0.0, 100.0]
   normalization: {kind: minmax, clip: true, min: 0.0, max: 100.0}
@@ -207,15 +208,17 @@ rules:
   version: "1.0"
   rules:
   - id: move_cost
+    priority: null
     phase: after_movement
     condition: "acted_movement()"
     writes:
-    - {variable_id: energy, expression: "-0.005", composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {variable_id: energy, expression: "-0.005", composition: additive_delta, condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
   - id: interact_cost
+    priority: null
     phase: after_movement
     condition: 'acted("INTERACT")'
     writes:
-    - {variable_id: energy, expression: "-0.001", composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {variable_id: energy, expression: "-0.001", composition: additive_delta, condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
 ```
 
 `acted_movement()` is true where the world acted with any of the substrate's movement actions,

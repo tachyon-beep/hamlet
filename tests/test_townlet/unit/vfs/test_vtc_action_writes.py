@@ -228,7 +228,7 @@ def test_vtc_action_writes_composes_additive_and_multiplicative_writes() -> None
     assert torch.allclose(updated["fatigue"], torch.tensor([0.8, 2.0]))
 
 
-def test_vtc_action_writes_composes_min_max_and_clamp_writes() -> None:
+def test_vtc_action_writes_composes_min_max_and_clamped_overwrite() -> None:
     action = _action(
         action_id=5,
         name="BOUNDS",
@@ -251,7 +251,7 @@ def test_vtc_action_writes_composes_min_max_and_clamp_writes() -> None:
                 variable_id="energy",
                 expression="energy + 0.5",
                 condition=None,
-                composition="clamp",
+                composition="overwrite",
                 clamp=(0.0, 1.0),
             ),
         ],
@@ -305,7 +305,7 @@ def test_a_claim_on_an_agent_row_refuses_at_compile(composition: str) -> None:
         compile_vtc_action_writes([action], _agent_scopes(action))
 
 
-def test_vtc_action_writes_resolves_priority_and_last_write_wins() -> None:
+def test_vtc_action_writes_resolves_priority_and_ordered_overwrites() -> None:
     action = _action(
         action_id=6,
         name="CONFLICT",
@@ -334,7 +334,7 @@ def test_vtc_action_writes_resolves_priority_and_last_write_wins() -> None:
                 variable_id="status",
                 expression="0.2",
                 condition=None,
-                composition="last_write_wins",
+                composition="overwrite",
                 phase="after_interactions",
                 priority=0,
                 clamp=None,
@@ -344,7 +344,7 @@ def test_vtc_action_writes_resolves_priority_and_last_write_wins() -> None:
                 variable_id="status",
                 expression="0.7",
                 condition=None,
-                composition="last_write_wins",
+                composition="overwrite",
                 phase="after_interactions",
                 priority=10,
                 clamp=None,
@@ -606,4 +606,12 @@ def test_vtc_action_write_at_a_renamed_phase_refuses_naming_the_new_name(old: st
     )
 
     with pytest.raises(VTCWriteRefusalError, match=f"unknown phase '{old}', which is not a transition phase; write '{new}'"):
+        compile_vtc_action_writes([action], _agent_scopes(action))
+
+
+def test_action_compiler_revalidates_typed_writes() -> None:
+    write = _write(variable_id="energy", expression="0.25", condition=None, composition="overwrite", clamp=None)
+    action = _action(action_id=2, name="REST", writes=[write])
+    action.writes[0].composition = "clamp"
+    with pytest.raises(ValueError, match="composition"):
         compile_vtc_action_writes([action], _agent_scopes(action))

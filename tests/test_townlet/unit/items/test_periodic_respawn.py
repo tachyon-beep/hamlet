@@ -23,6 +23,8 @@ def test_respawn_timer_initialized_on_despawn():
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
                 "schedule": {"type": "periodic", "period": 100},
             }
         ],
@@ -63,6 +65,8 @@ def test_respawn_timer_not_set_without_periodic_schedule():
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
                 "schedule": None,  # No periodic respawn
             }
         ],
@@ -98,6 +102,8 @@ def test_process_respawns_spawns_item_when_timer_expires():
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
                 "schedule": {"type": "periodic", "period": 100},
             }
         ],
@@ -148,6 +154,8 @@ def test_process_respawns_respects_max_items_capacity():
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
                 "schedule": {"type": "periodic", "period": 10},
             }
         ],

@@ -1,11 +1,11 @@
-"""Edit only new YAML entries, preserving the source text of existing declarations."""
+"""Edit YAML fields while preserving the surrounding source text."""
 
 import re
 
 import yaml
 
 
-def insert_fields(text: str, node: yaml.MappingNode, fields: dict[str, object]) -> str:
+def insert_fields(text: str, node: yaml.MappingNode, fields: dict[str, object], *, keep_id: bool = False) -> str:
     """Prepend missing entries. Apply edits to the same source from last mapping to first."""
     present = {key.value for key, _ in node.value}
     missing = {key: value for key, value in fields.items() if key not in present}
@@ -14,7 +14,7 @@ def insert_fields(text: str, node: yaml.MappingNode, fields: dict[str, object]) 
 
     # Render just the new mapping. Splice it before the first key, retaining any
     # leading comments, anchors, original line endings and trailing comma.
-    rendered = yaml.safe_dump(missing, default_flow_style=node.flow_style, sort_keys=False, width=2**31 - 1).rstrip("\n")
+    rendered: str = yaml.safe_dump(missing, default_flow_style=node.flow_style, sort_keys=False, width=2**31 - 1).rstrip("\n")
     # A composed alias points back to its anchor. A composed explicit key starts
     # after the '?'. Only the token stream locates the entry in this mapping.
     mark = next(
@@ -29,7 +29,16 @@ def insert_fields(text: str, node: yaml.MappingNode, fields: dict[str, object]) 
     else:
         line_break = re.search(r"\r\n?|[\n\x85\u2028\u2029]", text)
         newline = line_break.group() if line_break else "\n"
-        addition = (rendered + "\n").replace("\n", newline + " " * mark.column)
+        indent: str = " " * mark.column
+        if keep_id and node.value:
+            first, value = node.value[0]
+            if first.value in ("id", "name", "variable_id", "item_type") and value.end_mark.line == mark.line:
+                # Keep the declaration name on the list marker used for diagnostics.
+                end = LINE_BREAK.search(text, value.end_mark.index)
+                index = end.start() if end else len(text)
+                addition = (newline + indent) + rendered.replace("\n", newline + indent)
+                return text[:index] + addition + text[index:]
+        addition = (rendered + "\n").replace("\n", newline + indent)
     return text[:index] + addition + text[index:]
 
 
@@ -85,10 +94,26 @@ def extract_mapping(
     return text[start:end], text[:start] + text[end:]
 
 
-def remove_scalar_field(text: str, row: yaml.MappingNode, key: yaml.ScalarNode, value: yaml.ScalarNode) -> str:
-    """Remove one scalar entry from a mapping with other entries, retaining comments and list markers."""
+def value_end(text: str, value: yaml.Node) -> int:
+    """Keep the line break that separates a block scalar from the next sibling."""
+    end = value.end_mark.index
+    if isinstance(value, yaml.ScalarNode) and value.style in ("|", ">"):
+        start = value.start_mark.index
+        end = start + len(text[start:end].rstrip())
+    return end
+
+
+def remove_field(text: str, row: yaml.MappingNode, key: yaml.ScalarNode, value: yaml.Node) -> str:
+    """Remove one entry from a mapping with other entries, retaining comments and list markers."""
     mark = key_token(text, key).start_mark
-    start, end = mark.index, value.end_mark.index
+    if value.start_mark.index < key.end_mark.index:
+        raise ValueError(f"Expand the alias for {key.value} before migration")
+    if isinstance(value, yaml.SequenceNode) and not value.flow_style:
+        # A block list ends at the following key, including its indentation.
+        value = value.value[-1]
+    start, end = mark.index, value_end(text, value)
+    if len(row.value) == 1:
+        return text[:start] + ("" if row.flow_style else "{}") + text[end:]
     if row.flow_style:
         # Remove one separator, keeping intervening comments and the other fields.
         separators = [token.start_mark.index for token in yaml.scan(text, Loader=yaml.SafeLoader) if isinstance(token, yaml.FlowEntryToken)]
@@ -98,15 +123,21 @@ def remove_scalar_field(text: str, row: yaml.MappingNode, key: yaml.ScalarNode, 
         separator = max(index for index in separators if index < start)
         return text[:separator] + text[separator + 1 : start].rstrip(" \t") + text[end:]
 
-    # A folded or literal scalar can consume the newline before the next field.
-    if value.style in ("|", ">"):
-        end = start + len(text[start:end].rstrip())
     # Preserve the list dash if this is the first entry and any inline comment.
     line = start - mark.column
     newline = LINE_BREAK.search(text, end)
     if not text[line:start].strip() and not text[end : newline.start() if newline else None].strip():
         return text[:line] + (text[newline.end() :] if newline else "")
-    return text[:start] + text[end:]
+    return text[:start].rstrip(" \t") + text[end:] if text[line:start].strip() else text[:start] + text[end:]
+
+
+def render_flow_value(value: object) -> str:
+    """Quote for a flow position and escape YAML line separators without losing Unicode."""
+    # Rendering inside [] also quotes commas and brackets for an enclosing flow mapping.
+    sequence = yaml.safe_dump(
+        [value], default_flow_style=True, default_style='"' if isinstance(value, str) else None, sort_keys=False, width=2**31 - 1
+    )
+    return sequence.rstrip("\n")[1:-1]
 
 
 class _AliasLoader(yaml.SafeLoader):
@@ -134,10 +165,7 @@ def expand_aliases(text: str, changed: list[tuple[int, int]]) -> str:
             loader.get_data()
         for start, end, anchor, value in reversed(loader.aliases):
             if any(a <= start < b or a <= anchor < b for a, b in changed):
-                # A standalone scalar may contain bare commas or brackets. Render as
-                # a flow entry so the emitter quotes it for the enclosing mapping.
-                sequence = yaml.safe_dump([value], default_flow_style=True, sort_keys=False, width=2**31 - 1)
-                text = text[:start] + sequence.rstrip("\n")[1:-1] + text[end:]
+                text = text[:start] + render_flow_value(value) + text[end:]
     finally:
         loader.dispose()
     return text
