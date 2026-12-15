@@ -549,6 +549,9 @@ class VectorizedHamletEnv:
         self._terminal_literals = level.terminal_program.bind_literals(self.device)
         self.vtc_action_write_program: VTCActionWriteProgram = self.vtc_transition_schedule.action_write_program
         self.vtc_interaction_progress_program: VTCInteractionProgressProgram = self.vtc_transition_schedule.interaction_progress_program
+        self._interaction_durations = {
+            rule.target_affordance_id: rule.duration_ticks for rule in self.vtc_interaction_progress_program.progress_rules
+        }
         self._action_predicates = dict(level.legality_program.actions)
         self._availability_predicates = dict(level.legality_program.affordances)
         self._requirement_predicates = dict(level.legality_program.requirements)
@@ -789,14 +792,16 @@ class VectorizedHamletEnv:
         legal = self._build_action_masks().gather(1, actions.clamp(min=0).unsqueeze(1)).squeeze(1)
         return torch.where(legal & (actions >= 0), actions, torch.full_like(actions, -1))
 
-    def _step_interactions(self) -> InteractionSlots:
+    def _step_interactions(self, *, include_actions: bool) -> InteractionSlots:
         """This step's interactions and actions, as an expression context carries them."""
         executor = self._action_executor
         return InteractionSlots(
             executor.completed_slot,
             executor.interacted_slot,
             self.affordance_slots,
-            ActionsTaken(executor.acted_action, self.action_ids, executor.moved),
+            ActionsTaken(executor.acted_action, self.action_ids, executor.moved) if include_actions else None,
+            ticks=self.interaction_progress,
+            durations=self._interaction_durations,
         )
 
     def _pre_action_availability(self, actions: torch.Tensor) -> dict[str, torch.Tensor] | None:
@@ -1692,9 +1697,7 @@ class VectorizedHamletEnv:
                     substrate=self.substrate,
                     variable_bounds=self._variable_bounds_by_name,
                     day_length=self.vfs_registry.day_length,
-                    interactions=InteractionSlots(
-                        self._action_executor.completed_slot, self._action_executor.interacted_slot, self.affordance_slots, None
-                    ),
+                    interactions=self._step_interactions(include_actions=False),
                     live=live,
                 )
                 self._write_back_profile_expressions("Agent-profile", "agent_profile", agent_profile, updated_agent_vfs)
@@ -1802,7 +1805,7 @@ class VectorizedHamletEnv:
             phases,
             VTCTransitionContext(
                 actions=actions,
-                interactions=self._step_interactions(),
+                interactions=self._step_interactions(include_actions=True),
                 vfs_state=self._current_vfs_state(),
                 active_mask=active_mask,
                 device=self.device,

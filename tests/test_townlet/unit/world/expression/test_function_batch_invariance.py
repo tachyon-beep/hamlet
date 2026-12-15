@@ -123,6 +123,8 @@ def _evaluator(expression: str, device: torch.device, *, marks: bool = False):
                 columns["interacted"],
                 {"WORK": 0},
                 ActionsTaken(columns["acted"], {"WAIT": 0, "WORK": 1}, columns["acted"] == 0),
+                ticks=columns["i"],
+                durations={"WORK": 4},
             ),
         )
         result = Evaluator(context.frame, context).evaluate(ast)

@@ -1553,6 +1553,17 @@ def _eval_interacted(operands: list[Typed], context: ExecutionContext, arg_nodes
     return _slot_hits(context, _interactions(context).interacted, _string_arg(operands[0].value))
 
 
+def _eval_interaction_progress(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    interactions = _interactions(context)
+    name = _string_arg(operands[0].value)
+    duration = interactions.durations.get(name)
+    if duration is None:
+        # Instant and undeployed affordances cannot have an unfinished interaction.
+        return torch.zeros_like(interactions.ticks, dtype=torch.float32)
+    ongoing = _slot_hits(context, interactions.interacted, name)
+    return torch.where(ongoing, interactions.ticks, 0).to(torch.float32) / duration
+
+
 def _eval_acted(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     actions = _interactions(context).actions
     if actions is None:
@@ -2791,6 +2802,31 @@ _register(
             lambda: _ensure_string_arg("interacted", args[0], 1),
         ),
         eval_fn=_eval_interacted,
+        literal_rules=(_interacted_affordance,),
+    )
+)
+_register(
+    FunctionSpec(
+        name="interaction_progress",
+        signature='interaction_progress("NAME")',
+        summary=(
+            "Fraction of an unfinished interaction with this affordance after the current step. "
+            "A three-tick interaction reads 1/3, 2/3, then zero on completion. "
+            "Also zero at reset, after interruption, on instant actions and when undeployed. "
+            "Use completed() for the final tick."
+        ),
+        returns="float",
+        family=FAMILY_AFFORDANCE,
+        requires=(REQUIRES_INTERACTIONS,),
+        shape=SHAPE_AGENT_ROWS,
+        min_args=1,
+        max_args=1,
+        return_type=_return_float,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("interaction_progress", args, 1, 1),
+            lambda: _ensure_string_arg("interaction_progress", args[0], 1),
+        ),
+        eval_fn=_eval_interaction_progress,
         literal_rules=(_interacted_affordance,),
     )
 )

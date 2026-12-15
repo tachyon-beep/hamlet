@@ -8,7 +8,7 @@ import torch
 
 from townlet.vfs.namespace import Symbol
 from townlet.world.affordance_layout import AffordanceLayout
-from townlet.world.expression.context import ExecutionContext, InteractionSlots
+from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.frame import Frame
 
 if TYPE_CHECKING:
@@ -66,11 +66,7 @@ class RewardCalculator:
             substrate=env.substrate,
             variable_bounds=env._variable_bounds_by_name,
             day_length=env.vfs_registry.day_length,
-            interactions=(
-                InteractionSlots(env._action_executor.completed_slot, env._action_executor.interacted_slot, env.affordance_slots, None)
-                if interactions
-                else None
-            ),
+            interactions=env._step_interactions(include_actions=False) if interactions else None,
         )
 
     def _calculate_shaped_rewards(

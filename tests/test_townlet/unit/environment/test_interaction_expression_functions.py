@@ -100,6 +100,9 @@ def _random_step(env, rngs: list[random.Random], *, prefer: int | None = None) -
 
 
 INTERACTION_VARIABLES = [
+    _decl("sleep_progress", "scalar", 'interaction_progress("SLEEP")'),
+    _decl("work_progress", "scalar", 'interaction_progress("WORK")'),
+    _decl("eat_progress", "scalar", 'interaction_progress("EAT")'),
     _decl("sleep_done", "bool", 'completed("SLEEP")'),
     _decl("sleep_on", "bool", 'interacted("SLEEP")'),
     _decl("eat_done", "bool", 'completed("EAT")'),
@@ -117,7 +120,8 @@ def interaction_universe(tmp_path_factory: pytest.TempPathFactory):
 class _Driver:
     """World 0 walks to an affordance and interacts while its peers WAIT; a control driver WAITs in every world."""
 
-    def __init__(self, env: ViewerWorld, *, world0_acts: bool) -> None:
+    def __init__(self, env: ViewerWorld, *, world0_acts: bool, watched=WATCHED) -> None:
+        self.watched = watched
         self.env = env
         self.world0_acts = world0_acts
         self.wait = env.action_ids["WAIT"]
@@ -129,7 +133,7 @@ class _Driver:
         if self.world0_acts:
             actions[0] = world0_action
         self.env.step_viewer_episode(actions)
-        values = {name: _reg(self.env, name) for name in WATCHED}
+        values = {name: _reg(self.env, name) for name in self.watched}
         self.trace.append(values)
         return values
 
@@ -161,6 +165,8 @@ def test_interacted_is_every_progress_tick_and_completed_only_the_final_tick(int
     world0 = [{name: values[name][0].item() for name in WATCHED} for values in trace]
     assert [row["sleep_on"] for row in world0] == [True, True, True, True, False, True]
     assert [row["sleep_done"] for row in world0] == [False, False, True, False, False, False]
+    assert [row["sleep_progress"] for row in world0] == pytest.approx([1 / 3, 2 / 3, 0.0, 1 / 3, 0.0, 1 / 3])
+    assert not any(row["eat_progress"] or row["work_progress"] for row in world0)
     assert [row["sleep_streak"] for row in world0] == [1.0, 2.0, 3.0, 4.0, 0.0, 1.0]
     assert not any(row["eat_on"] or row["eat_done"] for row in world0)
     for values in trace:  # the peers WAIT: nothing of world 0's reaches them
@@ -174,9 +180,72 @@ def test_an_instant_success_is_both_interacted_and_completed(interaction_univers
     driver.walk_to("EAT")
     values = driver.step(driver.interact)
     assert values["eat_on"].tolist() == [True, False, False]
+    assert not values["eat_progress"].any()
     assert values["eat_done"].tolist() == [True, False, False]
     values = driver.step(driver.wait)
     assert not values["eat_on"].any() and not values["eat_done"].any()
+
+
+def test_interaction_progress_matches_the_viewer_rule_observation_and_reward(tmp_path):
+    pack = tmp_path / "sleep"
+    shutil.copytree(MODEL_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
+    folder = pack / "levels" / MODEL_LEVEL
+    expression = 'interaction_progress("SLEEP")'
+    variables = yaml.safe_load((pack / "variables.yaml").read_text())
+    guide = (REPO / "docs/config-schemas/variables.md").read_text()
+    example = guide.split("## Observe an unfinished interaction", 1)[1].split("```yaml", 1)[1].split("```", 1)[0]
+    (observed,) = yaml.safe_load(example)
+    assert observed["expression"] == expression
+    record = _decl("by_rule", "scalar", expression)
+    del record["expression"]
+    variables["variables"]["declarations"] += [observed, record]
+    (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
+    rules = yaml.safe_load((folder / "rules.yaml").read_text())
+    template = rules["rules"]["rules"][0]
+    write = dict(template["writes"][0], variable_id="by_rule", expression=expression, composition="overwrite")
+    rules["rules"]["rules"].append(
+        dict(template, id="read_fraction", phase="resolve_affordance_access_and_occupancy", condition=None, writes=[write])
+    )
+    (folder / "rules.yaml").write_text(yaml.safe_dump(rules, sort_keys=False))
+    drive = yaml.safe_load((folder / "drive.yaml").read_text())
+    drive["drive"]["extrinsic"][0]["value"] = expression
+    drive["drive"]["shaping"] = []
+    (folder / "drive.yaml").write_text(yaml.safe_dump(drive, sort_keys=False))
+
+    compiler = UniverseCompiler()
+    compiler.compile(pack)
+    env = _world(compiler.compile(pack, write_cache=False), MODEL_LEVEL)
+    spec = env.token_spec
+    schema = spec.get_type("variable_element")
+    layout = spec.compact_layout().get_type("variable_element")
+    (slot,) = [b.slot_index for b in schema.slot_bindings if b.filler_ref == "sleep_fraction"]
+    (column,) = [
+        start + layout.dynamic_features.index("value_0")
+        for key, index, start, _ in spec.row_layout()
+        if key == "variable_element" and index == slot
+    ]
+    assert not _reg(env, "sleep_fraction").any()
+    driver = _Driver(env, world0_acts=True, watched=())
+    driver.walk_to("SLEEP")
+    for action, fraction in [
+        (driver.interact, 1 / 3),
+        (driver.interact, 2 / 3),
+        (driver.interact, 0.0),
+        (driver.interact, 1 / 3),
+        (driver.wait, 0.0),
+        (driver.interact, 1 / 3),
+    ]:
+        observation, reward, _, _ = env.step_viewer_episode(torch.tensor([action, driver.wait, driver.wait]))
+        expected = torch.tensor([fraction, 0.0, 0.0])
+        assert env.interaction_progress_fraction(lane=0) == fraction
+        assert torch.equal(_reg(env, "sleep_fraction"), expected)
+        assert torch.equal(_reg(env, "by_rule"), expected)
+        assert torch.equal(observation[:, column], expected)
+        assert torch.equal(reward, expected)
+    env.end_viewer_episode()
+    env.begin_viewer_episode()
+    assert not _reg(env, "sleep_fraction").any()
+    assert not _reg(env, "by_rule").any()
 
 
 def test_the_next_episode_starts_with_no_interaction(interaction_universe) -> None:

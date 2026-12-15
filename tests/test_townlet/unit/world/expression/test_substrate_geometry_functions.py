@@ -152,7 +152,9 @@ def test_a_predicate_affordance_function_accepts_an_undeployed_affordance(source
     assert check_expr(source, Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace()).type == "bool"
 
 
-@pytest.mark.parametrize("source", ['in_range("Z", 1.0)', 'completed("Z")', 'interacted("Z")', 'distance_to_affordance("Z")'])
+@pytest.mark.parametrize(
+    "source", ['in_range("Z", 1.0)', 'completed("Z")', 'interacted("Z")', 'interaction_progress("Z")', 'distance_to_affordance("Z")']
+)
 def test_each_affordance_function_refuses_an_affordance_the_pack_never_declares(source: str) -> None:
     error = _refusal(source)
     assert "EXPRESSION-AFFORDANCE-UNKNOWN" in {code for code, _ in error.problems}, error
@@ -171,6 +173,7 @@ def test_interaction_functions_accept_an_undeployed_affordance_on_an_aspatial_su
     )
     assert check_expr(source, Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial)).type == "bool"
     check_expr('completed("A")', Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial))
+    assert check_expr('interaction_progress("B")', Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial)).type == "float"
 
 
 @pytest.mark.parametrize("context", [GLOBAL_EXPRESSION, TERMINAL_PREDICATE])

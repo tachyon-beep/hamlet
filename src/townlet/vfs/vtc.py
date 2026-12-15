@@ -799,8 +799,7 @@ def _interaction_read_before_interactions_refusal(
     """Why a rule write reads this step's interactions at a phase before they resolve, or None.
 
     The engine resolves a step's interactions as ``INTERACTION_PHASE`` opens. At any earlier phase a
-    function that declares it reads them (``interacted()``, ``completed()``) reads the cleared slots,
-    false in every world, every step.
+    function reading this step's interactions would see cleared slots in every world.
     """
     if INTERACTION_PHASE not in phase_graph.ordered_phases or phase_graph.sort_key(phase) >= phase_graph.sort_key(INTERACTION_PHASE):
         return None
@@ -817,8 +816,8 @@ def _interaction_read_before_interactions_refusal(
         return None
     calls = ", ".join(f"{name}()" for name in names)
     return (
-        f"{prefix} calls {calls} at phase '{phase}', before this step's interactions resolve, so it would read "
-        f"false in every world. Schedule it at '{INTERACTION_PHASE}' or later."
+        f"{prefix} calls {calls} at phase '{phase}', before this step's interactions resolve. "
+        f"Schedule it at '{INTERACTION_PHASE}' or later."
     )
 
 

@@ -168,5 +168,5 @@ def synthetic_context(
         substrate=substrate,
         day_length=None,
         variable_bounds=bounds,
-        interactions=InteractionSlots(hits, hits.clone(), slots, None),
+        interactions=InteractionSlots(hits, hits.clone(), slots, None, ticks=torch.zeros_like(hits), durations={}),
     )

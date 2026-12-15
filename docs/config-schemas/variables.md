@@ -336,8 +336,9 @@ exactly the schedule `step()` executes, in this order:
      same phase-entry snapshot.
 
    A rule at `after_movement` therefore runs after movement and before interactions
-   resolve; a rule at `before_movement` runs before movement. `interacted()` and
-   `completed()` read false before interactions resolve, so a rule that calls them at
+   resolve. A rule at `before_movement` runs before movement.
+   `interacted()`, `completed()` and `interaction_progress()` require the interaction
+   result, so a rule that calls them at
    `before_movement` or `after_movement` refuses at compile.
 2. `tick`, then `after_tick`; then scheduled effects tick.
 3. `after_effects`, `clamp_and_validate`.
@@ -451,6 +452,44 @@ A variable that carries an `expression` is owned by it: an action write, transit
 write or command-pipeline write (effect, affordance interaction, item hook) that targets it
 would be overwritten by evaluation, so it refuses at compile (`UAC-STATIC-WRITE`) at the
 write's `file:line`, naming the expression variable's declaration `file:line`.
+
+## Observe an unfinished interaction
+
+`interaction_progress("SLEEP")` reads the fraction of a multi-tick
+interaction that is still in progress. The engine divides ticks already
+spent by the declared duration in ticks. This is the same value the viewer
+and recordings show. A different, instant or undeployed affordance reads
+zero. The pack must declare the name.
+
+For a three-tick sleep the first two successful steps read `1/3` and
+`2/3`. The third completes the interaction and clears the counter.
+On that step `completed("SLEEP")` is true and progress is zero. Waiting,
+moving away or failing a requirement interrupts the interaction. Progress
+returns to zero with no completion. The next success starts at `1/3`.
+A reset clears both the counter and completion.
+
+Add this entry to `variables.declarations` to give the agent a normalized
+scalar in the next observation.
+
+```yaml
+- id: sleep_fraction
+  scope: agent
+  type: scalar
+  lifetime: episode
+  readable_by: [engine, agent]
+  writable_by: [engine]
+  exposed_to: [agent]
+  semantic_type: custom
+  bounds: null
+  initial_value: 0.0
+  normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+  expression: 'interaction_progress("SLEEP")'
+```
+
+A transition rule can call the function directly from
+`resolve_affordance_access_and_occupancy` onwards. An agent expression and
+a drive term see the result after interactions resolve. A potential cannot
+read this step's interactions.
 
 ## Random draws
 
@@ -610,7 +649,7 @@ A reduction can appear in a global expression variable or a transition rule with
 a `global` or `affordance` target. For any other consumer, including a drive term,
 terminal condition, spawn predicate or action, declare a global expression variable
 and read it by name. A rule with an `affordance` target cannot call `completed()`,
-`interacted()` or `acted()`, even inside a reduction. Use a global-target rule to
+`interacted()`, `interaction_progress()` or `acted()`, even inside a reduction. Use a global-target rule to
 store a count of interactions for a drive.
 
 Reduction expressions cannot read item or affordance state, use `agent_id`, draw

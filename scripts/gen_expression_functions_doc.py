@@ -92,17 +92,17 @@ FAMILY_NOTES: dict[str, str] = {
         "handed no positions and refuse, naming the expression-variable route (declare the distance as an agent "
         "expression variable and read it by name). `completed` and `interacted` read this step's interactions, one "
         "deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read "
-        "false at instant 0. They are served in an agent variable expression, a transition rule and a drive term (not a "
+        "false at instant 0. `interaction_progress` reads the [unfinished fraction](variables.md#observe-an-unfinished-interaction) "
+        "for the selected slot. All three work in an agent expression, a transition rule and a drive term (not a "
         "potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts "
         "consecutive interaction ticks: "
         '`streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at '
         "`resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an "
-        "earlier phase they would read false, so the rule refuses at compile, naming the first phase where they can be "
-        "true. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the "
+        "earlier phase they are unavailable, so the rule refuses at compile, naming the first phase where they can be "
+        "read. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the "
         "level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false "
-        "there. The name is a literal: an affordance the pack does "
-        "not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an "
-        "aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there."
+        "there. Use a literal name declared by the pack. When a level omits the affordance, both interaction predicates "
+        "read false and progress reads zero. The three interaction functions also work on an aspatial substrate."
     ),
 }
 
