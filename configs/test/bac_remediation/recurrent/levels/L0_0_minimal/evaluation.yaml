@@ -1,4 +1,10 @@
 evaluation:
+  baselines:
+    random:
+      kind: uniform_legal
+    wait:
+      kind: constant
+      action: WAIT
   seed: 7
   epsilon: 0.1
   policy_mode: mc_dropout

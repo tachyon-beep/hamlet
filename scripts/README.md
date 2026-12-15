@@ -54,6 +54,13 @@ supplies the ordered IDs from its world count. Write `run.identity.worlds` as a
 positive YAML integer. Existing files with custom IDs cannot choose the new
 training streams.
 
+Migration adds [held-out worlds](../docs/config-schemas/evaluation.md) `eval0`
+and `eval1` at pack scope. Size this list for your experiment before comparing
+runs. Each evaluation protocol gains `random` for uniform legal decisions and
+`wait` where all levels using that protocol enable WAIT. Existing explicit
+rosters and baseline declarations are preserved. For per-world curiosity
+snapshots, select one training source ID per held-out world when evaluating.
+
 A second pass keeps explicit choices. Recompile packs and start fresh checkpoints.
 The tool only converts configuration files. Further 0.2.1 changes will join these steps before release.
 
@@ -124,5 +131,7 @@ inference takes the same database path through `--source-db`.
 
 ## Evaluation and benchmarks
 
-- `evaluate_policy.py` — evaluate one published checkpoint under a declared evaluation view.
+- `evaluate_policy.py` — score a checkpoint or `--baseline NAME` on the pack's
+  [held-out worlds](../docs/config-schemas/evaluation.md). Use
+  `--curiosity-source-world-ids` for per-world snapshots.
 - `benchmark_compact_token_observation.py` — CPU benchmark for token observation encoding.

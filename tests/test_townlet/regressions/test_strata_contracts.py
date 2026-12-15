@@ -62,6 +62,8 @@ def substrate(spec):
 def pack_at(tmp_path, spec, dim=2, preset="gaming"):
     pack = tmp_path / "pack"
     shutil.copytree("configs/test/items_smoke", pack, ignore=shutil.ignore_patterns(".compiled"))
+    with edit(pack / f"levels/{LEVEL}/evaluation.yaml") as doc:
+        del doc["evaluation"]["baselines"]["wait"]  # Geometry cases can remove WAIT from the action set.
     with edit(pack / "stratum.yaml") as doc:
         doc["stratum"]["substrate"] = {k: v for k, v in spec.items() if k != "arena"}
     with edit(pack / f"levels/{LEVEL}/arena.yaml") as doc:

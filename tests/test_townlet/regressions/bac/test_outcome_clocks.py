@@ -505,6 +505,10 @@ def _singleton_population(tmp_path):
     level_doc = yaml.safe_load(level_path.read_text())
     level_doc["level"]["enabled_actions"] = {"custom": []}
     level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
+    evaluation = level_path.with_name("evaluation.yaml")
+    protocol = yaml.safe_load(evaluation.read_text())
+    del protocol["evaluation"]["baselines"]["wait"]
+    evaluation.write_text(yaml.safe_dump(protocol, sort_keys=False))
     parent = build_authored_parent(config, ("world-singleton-orchid",), level_name="L0")
     parent.enter(0)
     pop = parent.population

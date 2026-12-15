@@ -94,6 +94,8 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
     documents["run"]["identity"]["worlds"] = 2
     documents["level"]["episode"]["time_limit"] = lifespan
     documents["level"]["enabled_actions"] = {"custom": ["GET" if only_get else "WAIT"]}
+    if only_get:
+        del documents["evaluation"]["baselines"]["wait"]
     write_level_documents(level, documents)
     if terminal:
         _write(

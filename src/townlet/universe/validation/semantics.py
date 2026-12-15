@@ -608,6 +608,21 @@ def _learner_cross_checks(
         )
 
 
+def validate_evaluation_worlds(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """The experiment's evaluation set is held out from every training run in the pack."""
+    for level in raw.levels.values():
+        training = set(level.run.identity.world_roster.world_ids)
+        for index, world in enumerate(raw.evaluation_worlds.world_ids):
+            if world in training:
+                location_run = locate(source_map, f"levels/{level.name}/run:identity.worlds")
+                errors.add(
+                    f"Evaluation world {world!r} overlaps the training roster for level {level.name!r} "
+                    f"at {location_run}. Declare IDs disjoint from every training level.",
+                    code=ErrorCode.EVALUATION_WORLD_OVERLAP,
+                    location=locate(source_map, f"evaluation_worlds:world_ids[{index}]"),
+                )
+
+
 def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map: SourceMap | None) -> None:
     """Validate v2.1 semantic constraints after typed config loading.
 
@@ -616,6 +631,7 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
     """
     errors = CompilationErrorCollector(stage=CompilationStage.SEMANTICS.label)
 
+    validate_evaluation_worlds(raw, source_map, errors)
     temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
     for level_name, level in raw.levels.items():
         day_length = level.settings.day_length

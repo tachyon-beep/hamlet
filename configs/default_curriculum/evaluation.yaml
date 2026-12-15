@@ -1,4 +1,14 @@
+evaluation_worlds:
+  world_ids:
+  - eval0
+  - eval1
 evaluation:
+  baselines:
+    random:
+      kind: uniform_legal
+    wait:
+      kind: constant
+      action: WAIT
   seed: 1042
   epsilon: 0.01
   policy_mode: greedy_eval

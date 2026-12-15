@@ -153,8 +153,5 @@ the gate has not been re-run since its templates changed.
   measure the experiment declares, and annealing that names no measure is refused at compile
   *(pending for the learner, with [episode measures](config-schemas/measures.md) already
   recorded during training and evaluation)*.
-- **Held-out evaluation.** Each experiment is to declare one held-out world set, disjoint from
-  training, that scores every run in it (q56) *(not built yet: evaluation reuses the training
-  roster)*.
 - **A measured authoring rate:** a fixed corpus of mechanic ideas, each attempted in config
   only, with `git diff --stat src/townlet/` checked afterwards.

@@ -3,7 +3,7 @@
 import random
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from types import MappingProxyType
 from typing import Any
@@ -79,7 +79,7 @@ def resolve_evaluation_view(
 ) -> EvaluationRunView:
     """Select the declared evaluation protocol and validate session overrides."""
     fields = evaluation.model_dump()
-    unknown = overrides.keys() - (fields.keys() | {"episode_cap", SOURCE_WORLD_IDS})
+    unknown = overrides.keys() - ((fields.keys() - {"baselines"}) | {"episode_cap", SOURCE_WORLD_IDS})
     if unknown:
         raise ValueError(f"Unknown viewer overrides: {sorted(unknown)}")
     fields.update({name: value for name, value in overrides.items() if name in fields})
@@ -93,7 +93,7 @@ def resolve_evaluation_view(
         if not isinstance(selected, (list, tuple)) or not selected or any(type(world) is not str or not world for world in selected):
             raise ValueError(
                 "per_world source_snapshot serving requires explicit curiosity_source_world_ids, one per viewer world: "
-                "launch the viewer with --viewer-curiosity-source-world-ids (the unified server cannot supply them)"
+                "use --curiosity-source-world-ids for evaluation, --viewer-curiosity-source-world-ids for the viewer, or fresh curiosity"
             )
         sources = tuple(selected)
     elif selected is not None:
@@ -182,6 +182,16 @@ def _install_stream(state: dict[str, Any]) -> None:
     np.random.set_state(state["numpy"])
 
 
+@contextmanager
+def preserve_evaluation_rng() -> Iterator[None]:
+    """Restore the caller's streams even after a failed checkpoint load or policy decision."""
+    saved = _capture_stream(tuple(range(torch.cuda.device_count())) if torch.cuda.is_available() else ())
+    try:
+        yield
+    finally:
+        _install_stream(saved)
+
+
 def _seeded_stream(seed: int, devices: tuple[int, ...]) -> dict[str, Any]:
     return {
         "torch": torch.Generator().manual_seed(seed).get_state(),
@@ -232,6 +242,8 @@ class ServingCuriosity:
         self.scope = self.policy.curiosity_scope
         self.world_ids = tuple(world_ids)
         self.initialization = view.curiosity_initialization
+        if self.initialization == "fresh" and self.scope == "shared" and self.policy.predictor_cardinality is not None:
+            self.policy = replace(self.policy, predictor_cardinality=len(self.world_ids))
         self.update_policy = view.curiosity_update_policy
         if self.update_policy not in ("reward_statistics_only", "read_only", "local_learning"):
             raise ValueError(f"unknown serving curiosity update policy {self.update_policy!r}")

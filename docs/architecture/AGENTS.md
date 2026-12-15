@@ -285,7 +285,8 @@ constraints in v3 still hold. Whether the learning check counts as passed while 
 only tie a wait-only policy is an open question for John.
 
 *Landed since (#176).* The [0.2.1 evaluator](../config-schemas/evaluation.md#episode-results)
-identifies the terminal that fired and its outcome. The held-out roster remains open (#88).
+identifies the terminal that fired and its outcome. Checkpoints and named baselines now
+use one held-out world set per experiment (#88).
 
 > **John's ruling (11 Dec 2026, after the Gemini review triage):** step B's first cut ships the
 > **shared network only**. `per_agent` stays a required setting with no default, and

@@ -10,6 +10,7 @@ from townlet.demo.evaluation_view import resolve_evaluation_view
 
 DECLARED = {
     "seed": 7,
+    "baselines": {"random": {"kind": "uniform_legal"}, "stay": {"kind": "constant", "action": "STAY"}},
     "epsilon": 0.0,
     "policy_mode": "greedy_eval",
     "reward_metric": "extrinsic",
@@ -37,5 +38,33 @@ def test_reward_metric_override_cannot_select_composition() -> None:
             exploration_policy=None,  # type: ignore[arg-type]  # refused before the policy is read
             time_limit=10,
             overrides={"reward_metric": "composition"},
+            world_identity="w",
+        )
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"": {"kind": "uniform_legal"}},
+        {"a": {"kind": "constant"}},
+        {"a": {"kind": "constant", "action": ""}},
+        {"a": {"kind": "uniform_legal", "action": "WAIT"}},
+        {"a": {"kind": "other"}},
+    ],
+)
+def test_invalid_baseline_declarations_refused(bad):
+    with pytest.raises(ValidationError, match="baselines"):
+        EvaluationConfig.model_validate({**DECLARED, "baselines": bad})
+
+
+def test_viewer_cannot_override_the_authored_baselines():
+    with pytest.raises(ValueError, match="Unknown viewer overrides"):
+        resolve_evaluation_view(
+            EvaluationConfig.model_validate(DECLARED),
+            evaluation_hash="e",
+            policy_identity="p",
+            exploration_policy=None,  # type: ignore[arg-type]  # refused before the policy is read
+            time_limit=10,
+            overrides={"baselines": {}},
             world_identity="w",
         )
