@@ -235,6 +235,14 @@ def _same_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], 
     common_width(name, widths[0], widths[1])
 
 
+def _direction_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> int | None:
+    if facts is None or facts.aspatial:
+        return None
+    if len(args) == 2:
+        common_width(name, facts.position_rank, widths[1])
+    return facts.position_rank
+
+
 def _uniform_bounds(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
@@ -264,15 +272,10 @@ def _std(name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symb
     return []
 
 
-def _affordance_reference(*, positional: bool, consequence: str | None) -> LiteralRule:
-    """Declare that a call names a declared affordance by a string literal.
-
-    With a ``consequence``, the call has no value where a level does not deploy the
-    affordance, and each such level refuses, naming the level and the affordance (the
-    reading site is the refusal's location). Without one, the call has a value there
-    (it reads false) and only an unknown name refuses. A ``positional`` function is
-    refused outright on an aspatial substrate (``EXPRESSION-POSITION-ASPATIAL``), so
-    nothing more is checked there.
+def _affordance_reference(*, positional: bool, measurement: bool = False) -> LiteralRule:
+    """Every call names a declared affordance. Predicates read false without a deployment.
+    A measurement needs a position in every applicable level unless it has a fallback.
+    An aspatial substrate already refuses every positional call.
     """
 
     def check(
@@ -296,7 +299,7 @@ def _affordance_reference(*, positional: bool, consequence: str | None) -> Liter
                     f"Declared affordances: {sorted(facts.affordances)}.",
                 )
             ]
-        if consequence is None:
+        if not measurement or len(args) == 2:
             return []
         remedy = "Deploy it in every level"
         if len(facts.deployed) == 1:
@@ -305,7 +308,8 @@ def _affordance_reference(*, positional: bool, consequence: str | None) -> Liter
             (
                 "EXPRESSION-AFFORDANCE-UNDEPLOYED",
                 f"calls {name}({target.value!r}), but level '{level}' does not deploy '{target.value}' "
-                f"(level.enabled_affordances), {consequence}. {remedy}, or read a deployed one.",
+                f"(level.enabled_affordances), so it has no position there and the call has no value. "
+                f"{remedy} or supply a fallback as the second argument.",
             )
             for level, deployed in sorted(facts.deployed.items())
             if target.value not in deployed
@@ -314,30 +318,9 @@ def _affordance_reference(*, positional: bool, consequence: str | None) -> Liter
     return check
 
 
-_affordance_id = _affordance_reference(positional=True, consequence="so it has no position there and the call has no value")
-# A level that does not deploy the affordance reads false: nothing there is in range of it, and
-# no interaction with it happens (as acted() of a disabled action reads false).
-_in_range_affordance = _affordance_reference(positional=True, consequence=None)
-_interacted_affordance = _affordance_reference(positional=False, consequence=None)
-
-
-def _substrate_metric(index: int) -> LiteralRule:
-    """Refuse a metric argument: the affordance geometry is the substrate's."""
-
-    def check(
-        name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
-    ) -> list[tuple[str | None, str]]:
-        if len(args) > index:
-            return [
-                (
-                    None,
-                    f"calls {name}() with a metric argument, but '{name}' measures with the substrate's declared distance "
-                    "metric and boundary (arena.yaml / stratum.yaml), so it takes none. Delete the argument.",
-                )
-            ]
-        return []
-
-    return check
+_measured_affordance = _affordance_reference(positional=True, measurement=True)
+_in_range_affordance = _affordance_reference(positional=True)
+_interacted_affordance = _affordance_reference(positional=False)
 
 
 def _read_spelling(node: ASTNode) -> str | None:
@@ -486,6 +469,23 @@ def _ensure_all_bool(name: str, args: list[str]) -> None:
 def _ensure_string_arg(name: str, arg: str, position: int) -> None:
     if arg != "str":
         raise ValueError(f"Function '{name}' argument {position} must be a string literal, got {arg}")
+
+
+def _reject_metric(name: str, args: list[str], index: int) -> None:
+    if len(args) > index and args[index] == "str":
+        raise ValueError(
+            f"Function '{name}' measures with the substrate's declared distance metric and boundary "
+            "(arena.yaml / stratum.yaml). Delete the metric argument."
+        )
+
+
+def _ensure_measurement_args(name: str, args: list[str], *, vector: bool) -> None:
+    _reject_metric(name, args, 1)
+    _ensure_arg_count(name, args, 1, 2)
+    _ensure_string_arg(name, args[0], 1)
+    if len(args) == 2 and args[1] not in (VectorTypes if vector else Numeric):
+        expected = "a vector of the substrate's position width" if vector else "a numeric scalar"
+        raise ValueError(f"Function '{name}' fallback must be {expected}, got {args[1]}")
 
 
 def _ensure_int(name: str, arg: str) -> None:
@@ -725,17 +725,22 @@ class _Spatial:
     substrate: SpatialSubstrate
 
 
-def _spatial(function: str, operands: list[Typed], context: ExecutionContext) -> _Spatial:
+def _spatial(operands: list[Typed], context: ExecutionContext) -> _Spatial | None:
     positions, layout, substrate = context.agent_positions, context.affordance_layout, context.substrate
     assert positions is not None and layout is not None and substrate is not None, "require_context runs first"
-    name = _string_arg(operands[0].value)
-    target = layout.get(name)
-    if target is None:
-        raise RuntimeError(
-            f"Engine defect: '{function}' names affordance '{name}', which is not in the level's affordance layout "
-            "(the compiler refuses an affordance the level does not deploy)"
-        )
-    return _Spatial(positions, target, substrate)
+    target = layout.get(_string_arg(operands[0].value))
+    return None if target is None else _Spatial(positions, target, substrate)
+
+
+def _missing_position(function: str, operands: list[Typed]) -> KernelResult:
+    """Deployment is level-wide. Only an undeployed target selects the already evaluated fallback."""
+    if len(operands) == 2:
+        fallback = operands[1]
+        return KernelResult(cast(torch.Tensor, fallback.value).to(dtype=torch.float32), fallback.poison)
+    raise RuntimeError(
+        f"Engine defect: '{function}' names affordance '{operands[0].value}', which is not in the level's affordance layout "
+        "(the compiler refuses this read without a fallback)"
+    )
 
 
 def _string_arg(value: Any) -> str:
@@ -1464,30 +1469,37 @@ def _eval_nearest(operands: list[Typed], context: ExecutionContext, arg_nodes: t
     return torch.argmin(distances, dim=-1)
 
 
-def _eval_distance_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    spatial = _spatial("distance_to_affordance", operands, context)
-    return spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
+def _eval_distance_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    spatial = _spatial(operands, context)
+    if spatial is None:
+        return _missing_position("distance_to_affordance", operands)
+    # Grid Manhattan and Chebyshev distances can be integral. Both branches return float32.
+    distance = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
+    return KernelResult(distance.to(dtype=torch.float32), None)
 
 
 def _eval_in_range(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     radius = cast(torch.Tensor, operands[1].value)
     invalid = radius < 0
-    layout, positions = context.affordance_layout, context.agent_positions
-    assert layout is not None and positions is not None, "require_context runs first"
-    if layout.get(_string_arg(operands[0].value)) is None:
+    spatial = _spatial(operands, context)
+    if spatial is None:
         # The compiler admits only declared names, so this level does not deploy it: nothing is in range.
-        undeployed = torch.zeros(positions.shape[:-1], dtype=torch.bool, device=positions.device)
+        undeployed = torch.zeros(context.frame.shape, dtype=torch.bool, device=context.device)
         return _domain(undeployed, operands, invalid)
-    spatial = _spatial("in_range", operands, context)
     distance = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
     return _domain(distance <= torch.where(invalid, 0.0, radius), operands, invalid)
 
 
-def _eval_direction_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    spatial = _spatial("direction_to_affordance", operands, context)
+def _eval_direction_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    if len(operands) == 2:
+        assert context.agent_positions is not None, "require_context runs first"
+        _check_vector_widths("direction_to_affordance", context.agent_positions, cast(torch.Tensor, operands[1].value))
+    spatial = _spatial(operands, context)
+    if spatial is None:
+        return _missing_position("direction_to_affordance", operands)
     vector = spatial.substrate.displacement(spatial.agent_positions, spatial.target)
     norm = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target).unsqueeze(-1)
-    return torch.where(norm > 0, vector / norm, torch.zeros_like(vector))
+    return KernelResult(torch.where(norm > 0, vector / norm, torch.zeros_like(vector)), None)
 
 
 def _interactions(context: ExecutionContext) -> InteractionSlots:
@@ -2661,25 +2673,22 @@ _register(
 _register(
     FunctionSpec(
         name="distance_to_affordance",
-        signature='distance_to_affordance("NAME")',
+        signature='distance_to_affordance("NAME"[, fallback])',
         summary=(
             "Each agent's distance to the named affordance, measured with the substrate's declared distance metric "
             "and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). "
-            "Refused at compile in a level that does not deploy the affordance: it has no position there."
+            "An undeployed affordance requires a numeric scalar fallback."
         ),
         returns="float",
         family=FAMILY_AFFORDANCE,
         requires=(REQUIRES_POSITIONS,),
         shape=SHAPE_AGENT_ROWS,
         min_args=1,
-        max_args=1,
+        max_args=2,
         return_type=_return_float,
-        validate_args=lambda args: _run_validators(
-            lambda: _ensure_arg_count("distance_to_affordance", args, 1, 1),
-            lambda: _ensure_string_arg("distance_to_affordance", args[0], 1),
-        ),
+        validate_args=lambda args: _ensure_measurement_args("distance_to_affordance", args, vector=False),
         eval_fn=_eval_distance_to_affordance,
-        literal_rules=(_affordance_id, _substrate_metric(1)),
+        literal_rules=(_measured_affordance,),
     )
 )
 _register(
@@ -2698,37 +2707,35 @@ _register(
         max_args=2,
         return_type=_return_bool,
         validate_args=lambda args: _run_validators(
+            lambda: _reject_metric("in_range", args, 2),
             lambda: _ensure_arg_count("in_range", args, 2, 2),
             lambda: _ensure_string_arg("in_range", args[0], 1),
             lambda: _ensure_all_numeric("in_range", [args[1]]),
         ),
         eval_fn=_eval_in_range,
-        literal_rules=(_in_range_affordance, _substrate_metric(2)),
+        literal_rules=(_in_range_affordance,),
     )
 )
 _register(
     FunctionSpec(
         name="direction_to_affordance",
-        signature='direction_to_affordance("NAME")',
+        signature='direction_to_affordance("NAME"[, fallback])',
         summary=(
             "Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by "
             "`distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. "
-            "Refused at compile in a level that does not deploy the affordance."
+            "An undeployed affordance requires a fallback vector of the substrate's position width."
         ),
         returns="vecNf of the substrate's position width",
         family=FAMILY_AFFORDANCE,
         requires=(REQUIRES_POSITIONS,),
         shape=SHAPE_AGENT_ROWS,
         min_args=1,
-        max_args=1,
+        max_args=2,
         return_type=_return_vecnf,
-        validate_args=lambda args: _run_validators(
-            lambda: _ensure_arg_count("direction_to_affordance", args, 1, 1),
-            lambda: _ensure_string_arg("direction_to_affordance", args[0], 1),
-        ),
+        validate_args=lambda args: _ensure_measurement_args("direction_to_affordance", args, vector=True),
         eval_fn=_eval_direction_to_affordance,
-        literal_rules=(_affordance_id, _substrate_metric(1)),
-        width_rule=lambda name, args, widths, facts: facts.position_rank if facts is not None and not facts.aspatial else None,
+        literal_rules=(_measured_affordance,),
+        width_rule=_direction_width,
     )
 )
 _register(

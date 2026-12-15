@@ -4,7 +4,7 @@
 substrate's declared metric and boundary (toroidal on `wrap`, world units on a continuous
 substrate) and no metric argument. `completed`, `interacted` and `fraction` are checked at
 compile like every other function. An affordance the level does not deploy has no position,
-so `distance_to_affordance` and `direction_to_affordance` refuse it, while `in_range`,
+so `distance_to_affordance` and `direction_to_affordance` need a fallback there, while `in_range`,
 `completed` and `interacted` read it as never true; `fraction` of an unbounded value refuses.
 """
 
@@ -15,13 +15,16 @@ from dataclasses import replace
 import pytest
 import torch
 
+from tests.test_townlet.helpers.expression import expression_context
 from townlet.substrate.base import combine_metric
 from townlet.substrate.continuous import Continuous2DSubstrate
 from townlet.substrate.grid2d import Grid2DSubstrate
+from townlet.substrate.gridnd import GridNDSubstrate
 from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, TERMINAL_PREDICATE, Namespace
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.checked import ExpressionCheckError, Origin, check_expr
 from townlet.world.expression.context import ExecutionContext
+from townlet.world.expression.domain import ExpressionDomainError
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import REQUIRES_INTERACTIONS, FunctionFacts
@@ -41,7 +44,7 @@ def _continuous(boundary: str) -> Continuous2DSubstrate:
 def _evaluate(source: str, substrate, agents: list[list[float]], target: list[float]) -> torch.Tensor:
     positions = torch.tensor(agents, dtype=torch.float32)
     frame = Frame(positions.shape[0], ())
-    layout = AffordanceLayout(torch.tensor([target], dtype=torch.float32).expand(positions.shape[0], 1, 2).clone(), {"A": 0})
+    layout = AffordanceLayout(torch.tensor([target], dtype=torch.float32).expand(positions.shape[0], 1, len(target)).clone(), {"A": 0})
     context = ExecutionContext(
         frame,
         {},
@@ -90,6 +93,70 @@ def test_in_range_and_direction_wrap() -> None:
     assert _evaluate('direction_to_affordance("A")', wrap, agents, target).tolist() == [[-1.0, 0.0], [1.0, 0.0]]
     assert _evaluate('direction_to_affordance("A")', clamp, agents, target).tolist() == [[1.0, 0.0], [1.0, 0.0]]
     assert _evaluate('direction_to_affordance("A")', wrap, [[7, 0]], target).tolist() == [[0.0, 0.0]]
+
+
+def test_direction_preserves_every_axis_on_a_hypercube() -> None:
+    substrate = GridNDSubstrate([8] * 4, ("clamp",) * 4, "manhattan", "hypercube", blocked=())
+    agents, target = [[0, 0, 0, 0], [0, 0, 0, 2]], [0, 0, 0, 1]
+    measured = _evaluate('direction_to_affordance("A", one_hot(1, 4))', substrate, agents, target)
+    fallback = _evaluate('direction_to_affordance("B", one_hot(1, 4))', substrate, agents, target)
+    assert measured.tolist() == [[0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, -1.0]]
+    assert fallback.tolist() == [[0.0, 1.0, 0.0, 0.0]] * 2
+
+
+def _measurements() -> Evaluator:
+    # Deliberately as many worlds as axes. A world scalar must never double as a vector.
+    frame = Frame(2, ())
+    context = expression_context(
+        frame,
+        bars={},
+        temporal={},
+        vfs={"cost": torch.tensor([16777217, -9]), "heading": torch.tensor([[2, 3], [-4, 16777217]]), "i": torch.tensor([0, 2])},
+        agent_positions=torch.tensor([[0, 0], [1, 1]]),
+        affordance_layout=AffordanceLayout(torch.tensor([[[7, 0]], [[1, 1]]]), {"A": 0}),
+        substrate=_grid("wrap", "manhattan"),
+        rng=torch.Generator().manual_seed(47),
+    )
+    return Evaluator(frame, context)
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ('distance_to_affordance("B", -5)', [-5.0, -5.0]),
+        ('distance_to_affordance("B", cost)', [16777216.0, -9.0]),
+        ('direction_to_affordance("B", heading)', [[2.0, 3.0], [-4.0, 16777216.0]]),
+        ('direction_to_affordance("B", one_hot(1, 2))', [[0.0, 1.0], [0.0, 1.0]]),
+        ('distance_to_affordance("A", gather(heading, i))', [1.0, 0.0]),
+        ('direction_to_affordance("A", one_hot(i, 2))', [[-1.0, 0.0], [0.0, 0.0]]),
+    ],
+)
+def test_measurements_select_float32_values_per_world_and_discard_unused_domain_errors(source: str, expected: list) -> None:
+    result = _measurements().settled(PARSER.parse(source))
+    assert result.dtype == torch.float32
+    assert result.tolist() == expected
+
+
+@pytest.mark.parametrize("source", ['distance_to_affordance("B", gather(heading, i))', 'direction_to_affordance("B", one_hot(i, 2))'])
+def test_missing_position_selects_only_its_fallbacks_bad_world(source: str) -> None:
+    with pytest.raises(ExpressionDomainError) as exc:
+        _measurements().settled(PARSER.parse(source))
+    assert exc.value.worlds == (1,)
+
+
+def test_unselected_fallback_still_draws_once_per_world() -> None:
+    evaluator = _measurements()
+    reference = torch.Generator().manual_seed(47)
+    assert evaluator.settled(PARSER.parse('distance_to_affordance("A", uniform(0.0, 1.0))')).tolist() == [1.0, 0.0]
+    torch.rand(2, generator=reference)
+    result = evaluator.settled(PARSER.parse('distance_to_affordance("B", uniform(0.0, 1.0))'))
+    assert torch.equal(result, torch.rand(2, generator=reference))
+
+
+@pytest.mark.parametrize("name", ["A", "B"])
+def test_dynamic_direction_fallback_width_is_checked_even_when_unselected(name: str) -> None:
+    with pytest.raises(ValueError, match="width"):
+        _measurements().settled(PARSER.parse(f'direction_to_affordance("{name}", one_hot(0, 3))'))
 
 
 # --- compile refusals ---------------------------------------------------------------------------
@@ -147,6 +214,34 @@ def test_a_measuring_affordance_function_refuses_an_undeployed_affordance(source
     assert "EXPRESSION-AFFORDANCE-UNDEPLOYED" in {code for code, _ in error.problems}, error
 
 
+@pytest.mark.parametrize(
+    "source",
+    [
+        'distance_to_affordance("B", true)',
+        'distance_to_affordance("A", one_hot(0, 2))',
+        'direction_to_affordance("A", energy)',
+        'direction_to_affordance("B", 0)',
+    ],
+)
+def test_a_fallback_has_to_match_the_measured_quantity(source: str) -> None:
+    error = _refusal(source)
+    assert any("fallback" in message for _, message in error.problems), error
+
+
+@pytest.mark.parametrize("name", ["A", "B"])
+def test_fallback_width_is_checked_against_the_substrate_and_passed_to_consumers(name: str) -> None:
+    facts = replace(FACTS, position_rank=3)
+    source = f'direction_to_affordance("{name}", one_hot(0, 3))'
+    expr = check_expr(f"gather({source}, 2)", Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(facts))
+    assert expr.type == "float"
+    error = _refusal(f"gather({source}, 3)", facts=facts)
+    assert {code for code, _ in error.problems} == {"EXPRESSION-INDEX-RANGE"}
+    error = _refusal(source)
+    assert {code for code, _ in error.problems} == {"EXPRESSION-VECTOR-WIDTH"}
+    error = _refusal(source, facts=replace(facts, position_rank=0))
+    assert {code for code, _ in error.problems} == {"EXPRESSION-POSITION-ASPATIAL"}
+
+
 def test_direction_width_uses_all_position_axes_and_aspatial_has_no_width() -> None:
     facts = replace(FACTS, position_rank=3)
     source = 'gather(normalize(direction_to_affordance("A")), 2)'
@@ -163,7 +258,17 @@ def test_a_predicate_affordance_function_accepts_an_undeployed_affordance(source
     assert check_expr(source, Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace()).type == "bool"
 
 
-@pytest.mark.parametrize("source", ['in_range("Z", 1.0)', 'completed("Z")', 'interacted("Z")', 'distance_to_affordance("Z")'])
+@pytest.mark.parametrize(
+    "source",
+    [
+        'in_range("Z", 1.0)',
+        'completed("Z")',
+        'interacted("Z")',
+        'distance_to_affordance("Z")',
+        'distance_to_affordance("Z", -1)',
+        'direction_to_affordance("Z", one_hot(1, 2))',
+    ],
+)
 def test_each_affordance_function_refuses_an_affordance_the_pack_never_declares(source: str) -> None:
     error = _refusal(source)
     assert "EXPRESSION-AFFORDANCE-UNKNOWN" in {code for code, _ in error.problems}, error

@@ -177,6 +177,10 @@ FLOAT_CASES = {
     "normalize": "normalize(goal)",
     "distance_to_affordance": 'distance_to_affordance("WORK")',
     "direction_to_affordance": 'direction_to_affordance("WORK")',
+    "distance_draw": 'distance_to_affordance("REST", uniform(-3.0, -1.0))',
+    "distance_unused": 'distance_to_affordance("WORK", sqrt(f))',
+    "direction_fallback": 'direction_to_affordance("REST", ipos)',
+    "direction_unused": 'direction_to_affordance("WORK", one_hot(i, 2))',
 }
 
 OPERATOR_CASES = [
