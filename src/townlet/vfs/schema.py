@@ -14,7 +14,7 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal
 
 import numpy as np
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 __all__ = [
     "NormalizationSpec",
@@ -173,7 +173,7 @@ class NormalizationSpec(BaseModel):
         description="Standard deviation(s) for zscore normalization",
     )
 
-    period: float | None = Field(
+    period: float | int | None = Field(
         default=None,
         description="Positive period for cyclical_sin_cos normalization",
     )
@@ -206,6 +206,19 @@ class NormalizationSpec(BaseModel):
             "the validator rejects it wherever the parameter applies (No-Defaults Principle)."
         ),
     )
+
+    @field_validator("period")
+    @classmethod
+    def _canonical_period(cls, period: float | int | None) -> float | int | None:
+        """Keep the float identity of ordinary periods without rounding a linked clock."""
+        if isinstance(period, int):
+            try:
+                as_float = float(period)
+            except OverflowError as exc:
+                raise ValueError("cyclical period exceeds the numeric range") from exc
+            if as_float == period:
+                return as_float
+        return period
 
     @model_validator(mode="after")
     def validate_normalization_params(self) -> NormalizationSpec:

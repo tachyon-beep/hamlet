@@ -194,6 +194,35 @@ def test_clock_period_must_fit_the_tick_dtype(tmp_path: Path, linked: bool) -> N
         UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
+@pytest.mark.parametrize("period", [2**53 + 1, 2**63 - 1])
+def test_linked_integer_clock_survives_cache_and_changes_identity(tmp_path: Path, period: int) -> None:
+    pack = _clocks(tmp_path)
+    clock = ar.var("phase", "global", "scalar", 0.0, expression="tick")
+    clock.update(semantic_type="temporal", exposed_to=["agent"], normalization={"kind": "cyclical_sin_cos", "period": period})
+    result = ar.var(
+        "gated", "global", "scalar", 0.0, expression=f"mean_over(energy, where: time_in_window({period - 1}, 0, 1), empty: -7.0)"
+    )
+    ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].extend([result, clock]))
+    for level in (SHORT, LONG):
+        ar.edit(pack / "levels" / level / "level.yaml", lambda d: d["level"].update(day_length={"period_of": "phase"}))
+    compiler = UniverseCompiler()
+    fresh = compiler.compile(pack, use_cache=False)
+    artifact = tmp_path / "long-day.msgpack"
+    fresh.save_to_cache(artifact)
+    for universe in (fresh, CompiledUniverse.load_from_cache(artifact)):
+        env, step = start_named_action_episode(universe, level=SHORT, worlds=("a", "b"))
+        assert env.vfs_registry.day_length == period
+        step("WAIT")
+        assert env.vfs_registry.get("gated", reader="engine").tolist() == [-7.0, -7.0]
+
+    ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"][-1]["normalization"].update(period=period - 1))
+    shorter = compiler.compile(pack, use_cache=False)
+    assert shorter.get_level(SHORT).variable_schema_hash != fresh.get_level(SHORT).variable_schema_hash
+    env, step = start_named_action_episode(shorter, level=SHORT, worlds=("a", "b"))
+    step("WAIT")
+    assert env.vfs_registry.get("gated", reader="engine").tolist() == [0.5, 0.5]
+
+
 def test_tick_lifetime_window_can_still_expand_into_a_rule(tmp_path: Path) -> None:
     pack = _clocks(tmp_path)
     gate = {**ar.var("moment", "global", "bool", False, expression=OPEN), "lifetime": "tick"}

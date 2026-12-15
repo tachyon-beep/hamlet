@@ -33,6 +33,7 @@ import operator
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from dataclasses import fields as dataclass_fields
+from fractions import Fraction
 from functools import reduce
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -1364,41 +1365,51 @@ def _wrap_float_ticks(whole: torch.Tensor, period: int) -> torch.Tensor:
 
 
 def _clock_point(value: torch.Tensor, period: int) -> tuple[torch.Tensor, torch.Tensor | None]:
-    """Wrap whole ticks exactly, keeping the fractional part separate on long days."""
-    # Ordinary days fit in float32, and integer operands always wrap in int64.
-    if not value.is_floating_point() or period <= 2**24:
+    """Order points around the day by their nearest tick and a signed offset."""
+    if not value.is_floating_point():
         return torch.remainder(value, period), None
-    whole = torch.floor(value)
-    return _wrap_float_ticks(whole, period), value - whole
+    # Adding a day to a small negative time can erase its fraction. Split first,
+    # using offsets in [-0.5, 0.5) so equivalent half ticks always sort together.
+    whole = torch.round(value)
+    offset = value - whole
+    carry = (offset == 0.5).to(value.dtype)
+    whole = whole + carry
+    offset = offset - carry
+    if period <= 2**24:
+        return torch.remainder(whole, period).long(), offset
+    return _wrap_float_ticks(whole, period), offset
 
 
 def _clock_before(left: tuple[torch.Tensor, torch.Tensor | None], right: tuple[torch.Tensor, torch.Tensor | None]) -> torch.Tensor:
-    first, first_fraction = left
-    second, second_fraction = right
+    first, first_offset = left
+    second, second_offset = right
     before = first < second
-    if second_fraction is None:
-        return before
-    if first_fraction is None:
-        return before | ((first == second) & (second_fraction > 0))
-    return before | ((first == second) & (first_fraction < second_fraction))
+    if first_offset is None:
+        if second_offset is None:
+            return before
+        return before | ((first == second) & (second_offset > 0))
+    if second_offset is None:
+        return before | ((first == second) & (first_offset < 0))
+    return before | ((first == second) & (first_offset < second_offset))
 
 
 def _eval_time_in_window(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     period = context.day_length
     assert period is not None  # require_context checks the resolved period before evaluation.
     time, start_raw, end_raw = (cast(torch.Tensor, operand.value) for operand in operands)
+    # An authored pair such as 0.1 and 24.1 describes a whole day even though
+    # storing each in float32 shifts them apart. Computed times use their actual
+    # values. Subtracting them to detect complete turns could erase a tick.
+    if len(arg_nodes) == 3 and start_raw.is_floating_point() and end_raw.is_floating_point():
+        a, b = number_literal(arg_nodes[1]), number_literal(arg_nodes[2])
+        if isinstance(a, float) and isinstance(b, float) and not a.is_integer() and not b.is_integer():
+            if (Fraction(str(b)) - Fraction(str(a))) % period == 0:
+                return torch.ones_like(time, dtype=torch.bool)
     hour, start, end = (_clock_point(arg, period) for arg in (time, start_raw, end_raw))
     after_start = ~_clock_before(hour, start)
     before_end = _clock_before(hour, end)
     # Equal endpoints use the wrapping case, which covers the whole day.
-    inside = torch.where(_clock_before(start, end), after_start & before_end, after_start | before_end)
-    if start_raw.is_floating_point() and end_raw.is_floating_point():
-        # 24.1 - 0.1 is exactly 24 in float32, though their individual remainders differ.
-        span, fraction = _clock_point(end_raw - start_raw, period)
-        if fraction is None:
-            return inside | (span == 0)
-        return inside | ((span == 0) & (fraction == 0))
-    return inside
+    return torch.where(_clock_before(start, end), after_start & before_end, after_start | before_end)
 
 
 def _phase_radians(value: torch.Tensor, period: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -2369,7 +2380,8 @@ _register(
         signature="time_in_window(time, start, end)",
         summary=(
             "True when the time is in `[start, end)` on the level's clock. "
-            "The window can wrap across midnight. Equal endpoints modulo the day length cover the whole day."
+            "The window can wrap across midnight. Equal endpoints modulo the day length cover the whole day. "
+            "Decimal literals a whole number of days apart also cover the day. Computed bounds use their stored values."
         ),
         returns="bool",
         family=FAMILY_TEMPORAL,

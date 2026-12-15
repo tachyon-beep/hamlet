@@ -254,9 +254,39 @@ def test_mixed_clock_endpoints_keep_distinct_ticks_over_a_long_day(device, text,
     assert Evaluator(context.frame, context).settled(ExpressionParser().parse(text)).tolist() == [expected]
 
 
-def test_fractional_endpoints_separated_by_a_float32_day_cover_the_whole_day():
+@pytest.mark.parametrize(
+    "device", ["cpu", pytest.param("cuda", marks=pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not available"))]
+)
+@pytest.mark.parametrize(
+    "period, start, end, times, expected",
+    [
+        (24, 1.0, 33554448.0, [0, 1, 3, 23], [False, True, True, True]),
+        (24, 33554448.0, 1.0, [0, 1, 3, 23], [True, False, False, False]),
+        (86400, -0.002, -0.001, [0, 1, 86399], [False, False, False]),
+        (2**24, -0.25, -0.125, [-0.25, -0.2, -0.125, 0.0], [True, True, False, False]),
+        (24, -2e-20, -1e-20, [-2e-20, -1e-20, 0.0, 1.0], [True, False, False, False]),
+        (24, -0.5, 0.5, [-0.5, 0.0, 0.5, 23.5], [True, True, False, True]),
+        (24, 0.5, -0.5, [0, 1, 23, 24], [False, True, True, False]),
+        (24, 0.125, 33554448.0, [0, 1, 23, 24], [False, True, True, False]),
+        (1, 0.5 - 2**-25, -0.5, [0, 1, 2], [False, False, False]),
+        (3, 0.5 - 2**-25, 7504131.5, [0, 1, 2], [False, False, False]),
+    ],
+)
+def test_wrapping_float_clock_does_not_collapse_distinct_endpoints(device, period, start, end, times, expected):
+    inputs = {
+        key: torch.tensor(value, device=device) for key, value in {"t": times, "a": [start] * len(times), "b": [end] * len(times)}.items()
+    }
+    context = expression_context(Frame(len(times), ()), bars={}, vfs=inputs, temporal={}, device=torch.device(device), day_length=period)
+    result = Evaluator(context.frame, context).settled(ExpressionParser().parse("time_in_window(t, a, b)"))
+    assert result.tolist() == expected
+
+
+def test_decimal_literals_a_whole_day_apart_cover_the_whole_day():
     times = {"t": torch.tensor([0, 1, 9, 23, 24])}
     assert _eval_expr("time_in_window(t, 0.1, 24.1)", times, day_length=24).tolist() == [True] * 5
+    assert _eval_expr("time_in_window(t, -0.1, 23.9)", times, day_length=24).tolist() == [True] * 5
+    assert _eval_expr("time_in_window(t, 24.1, -23.9)", times, day_length=24).tolist() == [True] * 5
+    assert _eval_expr("time_in_window(t, 0.4999999701976776, -0.5)", times, day_length=1).tolist() == [False] * 5
 
 
 def test_very_long_integer_clock_keeps_distinct_ticks_at_a_floating_lower_bound():

@@ -575,7 +575,7 @@ History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `r
 | `phase_sin(time, period)` | float | `sin(2π · time / period)`. | — |
 | `rate_of_change(x, window)` | float | `(x - lag(x, window)) / window` (`window` a literal, 1 to 256). | temporal history on the context |
 | `rising_edge(flag)` | bool | `flag and not lag(flag, 1)`: true on the tick `flag` turns from false to true. | temporal history on the context |
-| `time_in_window(time, start, end)` | bool | True when the time is in `[start, end)` on the level's clock. The window can wrap across midnight. Equal endpoints modulo the day length cover the whole day. | the level's resolved day_length |
+| `time_in_window(time, start, end)` | bool | True when the time is in `[start, end)` on the level's clock. The window can wrap across midnight. Equal endpoints modulo the day length cover the whole day. Decimal literals a whole number of days apart also cover the day. Computed bounds use their stored values. | the level's resolved day_length |
 
 ### Spatial
 
