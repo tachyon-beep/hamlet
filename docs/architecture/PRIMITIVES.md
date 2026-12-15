@@ -93,7 +93,7 @@ code is a compiler optimisation problem, unless the slowness changes what can be
 | State | **object** (an instance of a group) and **object array** (a bounded collection of objects held as state) | Items are objects today (`items/instance.py`); there is no general object array | **Primitive (John's ruling)** |
 | State | item as an entity type (`items` catalog) | Built | Core (John: "items is fine"); proposal: an item type becomes a brainless group |
 | Expressions | operators, functions, domain errors (VFS.md §7) | Built | Primitive |
-| Expressions | reductions over group instances and object arrays, with `where:` and `empty:` (VFS.md §10) | Target (q27). *Not built yet:* main 00f971ec has unfiltered `sum_agents` and family (`world/expression/functions.py:2092-2150`, #123, against q27), to be replaced | Primitive |
+| Expressions | reductions with `where:` and `empty:` (VFS.md §10) | Built in 0.2.1 for the world's one agent. Named groups and object arrays remain pending (q27). | Primitive |
 | Change | action writes, legality (`available_when`), named rule phases (UAC.md §4.4-4.5) | Built | Primitive |
 | Change | timed effects with scope and budget (UAC.md §5) | Built | Primitive (timing and budget need runtime support) |
 | Change | affordance: a brainless group an agent acts on, with multi-tick progress (UAC.md §4.6; its costs became `requires` conjuncts and commands in #121) | Built | Template, with multi-tick progress the primitive part (q13) |
@@ -110,7 +110,7 @@ Value-add that sits in core today and, by the ruling in §1, belongs in the temp
 | --- | --- | --- |
 | **Inventory**: an agent holding a collection of items; GET, USE_SLOT_N, DROP_SLOT_N; `max_items_per_agent`; DENY_PICKUP when full; carried items in the item token | `items/inventory.py` (`InventoryState`, 162 lines), `items/action_handlers.py:1, 153, 178, 323`, `config/items_config.py:242-253` | an object array member on the agent group, custom actions whose writes move an object between the world's array and the agent's, and legality from a reduction (`count_over(...) < cap`) |
 | **Needs with decay** (the bars vocabulary: per-move and per-interact rates, `recovery`, `lethal_*` bounds, cascades that fire below a threshold) | `config/bars_v2_config.py`; cascades and modulations lowered in `vfs/vtc.py`. *Landed since (#121):* the `bars` family is deleted from core (`universe/declarations.py:23-29`, 00f971ec); packs write the rates and cascades as `rules` and the lethal bounds as `terminals` by hand (`configs/default_curriculum/rules.yaml`) | bounded variables, per-tick and per-action rule writes, and terminals. The `std/needs` template that gives the vocabulary back (q12) is *not built* |
-| **Opening hours** (24-lane schedule; 24-tick day) | `universe/validation/semantics.py:497-505`; `world/expression/functions.py:1290`. *Landed since (#121):* `opening_hours` is deleted from core; hours are an `available_when` conjunct, `time_in_window(time, start, end, period)` (`world/expression/functions.py:2408-2420`, 00f971ec) | `available_when` over a clock variable. q32 rules that the period comes from `day_length`; main takes it as an argument (against the ruling; *not built yet* as ruled) |
+| **Opening hours** | An `available_when` conjunct such as `time_in_window(tick, 9, 17)` | The active level's `day_length` supplies the period (q32). |
 
 Weight, splitting stacks and similar inventory features are not built today; by the ruling they
 would arrive only as template content.
