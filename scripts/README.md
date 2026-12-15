@@ -9,7 +9,7 @@ script's module docstring is its reference.
 
 ### Migrate 0.2.0 packs to the 0.2.1 integration schema
 
-Follow the [quick start](../README.md#quick-start) on the integration branch.
+Follow the [quick start](../README.md#quick-start) on `release-0.2.1`.
 Run the command from the repository root. Give it one pack root or a directory
 containing packs. Choose a new destination outside the source tree. Its parent
 directory must exist.
@@ -108,7 +108,7 @@ rosters and baseline declarations are preserved. For per-world curiosity
 snapshots, select one training source ID per held-out world when evaluating.
 
 A second pass keeps explicit choices. Recompile packs and start fresh checkpoints.
-The tool only converts configuration files. Further 0.2.1 changes will join these steps before release.
+The tool converts configuration files only. It cannot convert a checkpoint or a compiled artifact.
 
 ### `validate_compiler_cli.py`
 
