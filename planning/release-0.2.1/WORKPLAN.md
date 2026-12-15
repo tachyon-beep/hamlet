@@ -1,8 +1,8 @@
-# 0.2.1 schema integration
+# 0.2.1 release integration
 
 The integration branch is `codex/0.2.1-schema`, based on `release-0.2.1` at
 `1fda9994b73`. This includes the urgent fixes and the terminal outcome report (#196).
-Keep the release branch usable while the schema changes are reviewed together.
+The eight tracks share one migration. The [changelog](../../CHANGELOG.md) lists the breaks.
 
 ## Tracks in this integration
 
@@ -19,8 +19,7 @@ Keep the release branch usable while the schema changes are reviewed together.
 
 ## Integration record
 
-- **T7 (#199)** moved 80 declarations to `level.yaml`. Issue #150 stays open until
-  the complete schema reaches the release branch.
+- **T7 (#199)** moved 80 declarations to `level.yaml`. This covers #150.
 - **T4 (#198)** migrated 56 Q heads and 67 grid arenas. The new token encoding is
   `token-2.1` across all 77 compilable levels. A 900-cell wall produced one token.
   Tests covered visible geometry at wrapped boundaries, cap refusal and ground
@@ -39,7 +38,7 @@ Keep the release branch usable while the schema changes are reviewed together.
   `perlin_noise` is the sole gradient noise name. Training derives the ordered
   [roster](../../docs/config-schemas/run.md) from `run.identity.worlds`.
   `inspect`, the run record and checkpoints carry the same IDs.
-  Issues #117 and #139 stay open until the release merge.
+  This covers #117 and #139.
 - **T3 (#203)** scores a checkpoint or [named baseline](../../docs/config-schemas/evaluation.md)
   on the same ordered, held-out worlds. Each report identifies the selected policy, action
   counts, worlds, seed and source checkpoint. The live viewer retains its own roster.
@@ -47,20 +46,20 @@ Keep the release branch usable while the schema changes are reviewed together.
   to the learner. The static clock and adaptive RND take each world's selected
   [progress measure](../../docs/config-schemas/measures.md#measure-progress).
   The migration gives the 46 adaptive levels an explicit duration measure.
-  Keep #88, #175, #134, #164, #177 and #128 open until the release merge.
+  Together T3 and T8 cover #88, #175, #134, #164, #177 and #128.
 - **T5 (#205)** makes [rule inheritance](../../docs/config-schemas/rules.md) explicit
   and removes item tags and the redundant write compositions. Action writes,
   writes in one rule and writes across rules produced the same results with
   either old composition as with `overwrite`. The separate `clamp` bounds
   still affect execution and resume. The source check uses named field and
   function exceptions. The more general tier check belongs to A48.
-  Keep #126, #131, #132, #133 and #152 open until the release merge.
-- **T6** gives item types and item variables the same [profile reference](../../docs/config-schemas/items.md#vfs-profile-mapping).
+  This covers #126, #131, #132, #133 and #152.
+- **T6 (#206)** gives item types and item variables the same [profile reference](../../docs/config-schemas/items.md#vfs-profile-mapping).
   Only exposed variables declare a semantic type. Run envelopes require an
   explicit recording block or null. The [checkpoint name](../../docs/config-schemas/run.md#checkpoints-and-recordings)
   identifies both the save number and the next batch episode. Discovery, rewind,
   transfer and evaluation check both numbers against the saved state.
-  Keep #151, #147, #113 and #87 open until the release merge.
+  This covers #151, #147, #113 and #87.
 
 In the T1 and T2 joint test, one world finished before dawn on a four-tick day and kept its
 declared empty value of −5. The other reached dawn with 0. Training and evaluation
@@ -96,20 +95,27 @@ checkpoint loading modes refused the old filename and, separately, the saved
 format 35 payload with a current filename and matching digest. Each refusal
 directed the caller to retrain.
 
-The integration branch uses declaration schema `4.0.0`, compiled schema `1.94`,
+The release uses declaration schema `4.0.0`, compiled schema `1.94`,
 checkpoint format `36`, effective telemetry v6, TensorBoard HParams v6 and
 [`policy-evaluation-v9`](../../docs/config-schemas/evaluation.md#declared-measures).
-Keep one version change for each format
-and extend the [changelog](../../CHANGELOG.md) and shared migration as each track lands.
 
-## Remaining dependencies
+## Verification and follow-up
 
-Follow [the release order](NEXT-STEPS.md#c-capability-gaps-in-the-order-that-unblocks-the-most)
-and the [activity checks](ACTIVITIES.md). All eight tracks share the integration
-schema and the same migration. Q2 keeps float32 terminal timing with a warning.
+The combined migration review covered all eight tracks and Q2. A local CUDA
+run passed 14,697 tests. Four failures identified two stale declarations in
+the explicit-field fixtures. With those corrected, the 92 affected tests
+passed. Seven process-isolation checks and one video export check passed
+separately. The remaining skip concerns integer indices, covered by A33.
+On the corrected commit, PR #206 passed the CPU workflow (14,429 passed,
+281 skipped), lint and configuration validation.
 
-Before the single merge into `release-0.2.1`, rerun the migration from the release
-inputs, validate shipped packs, check the changelog, verify old-format refusals and
-run the complete tests, lint and config workflows. Close linked issues when the work
-reaches the release branch. A track merge alone leaves those issues open.
-Run the learning check and reference comparisons only on the final schema.
+The [13 December rulings](../../docs/architecture/OPEN_QUESTIONS.md#release-021-decisions)
+now live in the decision register. The five [triage records](issue-triage/)
+are preserved here. The obsolete triage branch was retired after comparison.
+Authored JSON under planning, documentation, tests and packs is visible to Git.
+Generated database sidecars and example reports stay ignored.
+
+The schema reaches `release-0.2.1` in a single merge. Track the 18 issues
+above against that merge. The [release order](NEXT-STEPS.md#c-capability-gaps-in-the-order-that-unblocks-the-most)
+allows the held-out learning study and reference comparisons to run in parallel
+afterward. Q1 follows the learning results.

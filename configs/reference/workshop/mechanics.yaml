@@ -1,0 +1,58 @@
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+  - {name: WAIT, description: Let one tick pass, when: "true", source_affordance: null, commands: [], writes: []}
+  - name: HARVEST
+    description: Cut a branch and wait two more decisions before cutting again
+    when: "branches >= 1.0 and wood < 3.0 and tick >= next_harvest"
+    source_affordance: null
+    commands:
+    - {modify: branches, value: "branches - 1.0"}
+    - {modify: wood, value: "wood + 1.0"}
+    - {modify: next_harvest, value: "tick + 3.0"}
+    writes: []
+  - name: BUY_BLANK
+    description: Buy a metal blank for two coins
+    when: "coins >= 2.0 and blank < 1.0"
+    source_affordance: null
+    commands:
+    - {modify: coins, value: "coins - 2.0"}
+    - {modify: blank, value: "1.0"}
+    writes: []
+  - name: CRAFT_KEY
+    description: Combine a wooden handle with one metal blank
+    when: "wood >= 1.0 and blank >= 1.0 and key < 1.0"
+    source_affordance: null
+    commands:
+    - {modify: wood, value: "wood - 1.0"}
+    - {modify: blank, value: "blank - 1.0"}
+    - {modify: key, value: "1.0"}
+    writes: []
+  - name: OPEN_DOOR
+    description: Spend a key to unlock the exit
+    when: "key >= 1.0"
+    source_affordance: null
+    commands:
+    - {modify: key, value: "0.0"}
+    - {modify: door_open, value: "1.0"}
+    writes: []
+
+# Rules read the clock before it advances. The first step starts at tick zero.
+rules:
+  version: "1.0"
+  rules:
+  - id: regrow
+    phase: tick
+    priority: null
+    condition: "(tick + 1) % 2 == 0"
+    writes:
+    - {variable_id: branches, expression: "1.0", composition: additive_delta, condition: null,
+       phase: null, priority: null, clamp: null, telemetry_label: null}
+  - id: wage
+    phase: tick
+    priority: null
+    condition: "(tick + 1) % 3 == 0"
+    writes:
+    - {variable_id: coins, expression: "2.0", composition: additive_delta, condition: null,
+       phase: null, priority: null, clamp: null, telemetry_label: null}

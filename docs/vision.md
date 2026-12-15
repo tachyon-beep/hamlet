@@ -145,9 +145,9 @@ the gate has not been re-run since its templates changed.
 - **Model export** for the prototyping modeller.
 - **A second, genuinely different world** authored entirely in config, to test the generality
   claim along the domain axis as well as the spatial one.
-- **The curriculum's lesson, measured.** L0_0 and L0_5 are now authored as the "Low Energy
-  Delirium" pair. The learning check of 13 Dec 2026 trained both, but its agents kept energy
-  above the crisis threshold for the whole evaluation, so the predicted contrast had no room to
-  appear: it is untested, not refuted (see the README's learning check).
+- **The curriculum's lesson, measured.** The [held-out study](experiments/learning-0.2.1.md)
+  varied the reward settings in the same L0_0 world. No trained checkpoint in either arm
+  encountered a choice below 0.2 energy. Testing the predicted Low Energy Delirium response still
+  requires a setting in which the agents reach that state.
 - **A measured authoring rate:** a fixed corpus of mechanic ideas, each attempted in config
   only, with `git diff --stat src/townlet/` checked afterwards.

@@ -221,12 +221,10 @@ switched on. The clock and adaptive curiosity now use a [declared measure](../co
 (#8).~~ *Landed since:* the token-schema hash move in #121 (meter token into `variable_element`,
 lethal lanes deleted, a `structure` token, opening hours into `available_when`, the affordance
 command summary cut, token identity v3; UAC.md §9), one artifact per pack in #124, and the
-learning check in #125 (`scripts/learning_check/`; results in README "Learning check"):
-`L0_0_minimal` beats a uniform-random and a wait-only policy, `L0_5_dual_resource` and
-`L1_full_observability` tie the wait-only policy, and the Low Energy Delirium contrast is
-untested. These results measured extrinsic return on training worlds. The 0.2.1
-[evaluator](../config-schemas/evaluation.md) reports each held-out world's winning
-terminal and outcome for a checkpoint or named baseline. In 0.2.1
+learning check in #125. That first check measured extrinsic return on training worlds.
+The [0.2.1 study](../experiments/learning-0.2.1.md) compares final checkpoints with
+declared baselines using episode length on two held-out worlds. The [evaluator](../config-schemas/evaluation.md)
+also reports each world's winning terminal and outcome. In 0.2.1
 each blocked region publishes one `structure` token under the declared grid cap
 (q30, [STRATA §7.4](STRATA.md#74-walls-and-the-structure-token)). The item token's
 `item_slot` joins to `owner_slot` on its exposed state rows, separately from the

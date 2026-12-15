@@ -1,0 +1,61 @@
+experiment:
+  version: "1.0"
+  experiment_name: zyjkl
+  metadata: {name: Zyjkl, description: Push the only meter to ten.}
+
+stratum:
+  substrate: {type: aspatial, aspatial: {}}
+  temporal_support: disabled
+environment: {version: "1.0", affordances: []}
+affordances: {version: "1.0", traits: {}, affordances: []}
+
+variables:
+  version: "1.0"
+  traits: {}
+  item_profiles: []
+  declarations:
+  - id: zyjkl
+    scope: agent
+    type: scalar
+    lifetime: episode
+    expression: null
+    initial_value: 0.0
+    bounds: [0.0, 10.0]
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 10.0}
+
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+  - name: PUSH
+    description: Add one to zyjkl
+    when: "true"
+    source_affordance: null
+    commands: []
+    writes:
+    - {variable_id: zyjkl, expression: "zyjkl + 1.0", condition: null, composition: overwrite,
+       phase: after_interactions, priority: 0, clamp: null, telemetry_label: push}
+
+terminals:
+  conditions:
+  - {id: reached_ten, when: "zyjkl >= 10.0", outcome: success}
+drive:
+  extrinsic:
+  - {id: goal, kind: terminal, terminal: reached_ten, when: "true", value: "1.0"}
+  shaping: []
+
+measures:
+  reached:
+    source: {terminal: reached_ten, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    better: higher
+    empty: null
+  ticks:
+    source: {episode: live_transitions, stat: final}
+    aggregate: {over: worlds, by: mean}
+    better: lower
+    empty: null

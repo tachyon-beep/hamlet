@@ -1,0 +1,103 @@
+experiment:
+  version: "1.0"
+  experiment_name: orbital_foundry
+  metadata: {name: Orbital foundry, description: Mine planets and build an orbital station.}
+
+stratum:
+  substrate:
+    type: grid
+    grid: {topology: square, distance_metric: manhattan, diagonals: false}
+  temporal_support: disabled
+environment:
+  version: "1.0"
+  affordances: [{name: CERES}, {name: PALLAS}]
+
+variables:
+  version: "1.0"
+  traits: {}
+  item_profiles: []
+  declarations:
+  - id: minerals
+    scope: agent
+    type: scalar
+    lifetime: episode
+    expression: null
+    initial_value: 0.0
+    bounds: [0.0, 12.0]
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 12.0}
+  - id: alloys
+    scope: agent
+    type: scalar
+    lifetime: episode
+    expression: null
+    initial_value: 0.0
+    bounds: [0.0, 6.0]
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 6.0}
+  - id: influence
+    scope: agent
+    type: scalar
+    lifetime: episode
+    expression: null
+    initial_value: 0.0
+    bounds: [0.0, 1.0]
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+  - id: output
+    scope: affordance
+    type: scalar
+    lifetime: episode
+    expression: null
+    initial_value: {CERES: 2.0, PALLAS: 4.0}
+    bounds: [0.0, 4.0]
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 4.0}
+  - id: galaxy_alloys
+    scope: global
+    type: scalar
+    lifetime: episode
+    expression: "sum_over(alloys, where: true, empty: 0.0)"
+    initial_value: 0.0
+    bounds: null
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 6.0}
+
+terminals:
+  conditions:
+  - {id: dominance, when: "influence >= 1.0", outcome: success}
+drive:
+  extrinsic:
+  - {id: station, kind: terminal, terminal: dominance, when: "true", value: "1.0"}
+  shaping: []
+measures:
+  dominance_rate:
+    source: {terminal: dominance, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    better: higher
+    empty: null
+  minerals_left:
+    source: {variable: minerals, stat: final}
+    aggregate: {over: worlds, by: mean}
+    better: higher
+    empty: null
+  alloys_left:
+    source: {variable: galaxy_alloys, stat: final}
+    aggregate: {over: worlds, by: mean}
+    better: higher
+    empty: null

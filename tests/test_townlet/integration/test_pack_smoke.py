@@ -11,29 +11,23 @@ from pathlib import Path
 import pytest
 import torch
 
+from scripts.validate_compiler_cli import CONFIGS_ROOT, EXPECTED_FAIL_DIRS, iter_config_dirs
 from tests.test_townlet.helpers.manual_episode import reset_manual_episode
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import TokenSpec
 
-CONFIGS = Path(__file__).parents[3] / "configs"
-NEGATIVE_FIXTURES = {
-    CONFIGS / "test" / "vfs_circular_dependency",
-    CONFIGS / "test" / "vfs_type_mismatch",
-    CONFIGS / "test" / "vfs_undefined_var",
-}
 STEPS = 4
 NUM_AGENTS = 2
 
 
 def _cases() -> list[tuple[Path, str]]:
     cases = []
-    for stratum in sorted(CONFIGS.rglob("stratum.yaml")):
-        pack = stratum.parent
-        if pack in NEGATIVE_FIXTURES or not (pack / "levels").is_dir():
+    for pack in iter_config_dirs(CONFIGS_ROOT):
+        if pack.name in EXPECTED_FAIL_DIRS:
             continue
-        for level in sorted(p.name for p in (pack / "levels").iterdir() if p.is_dir()):
+        for level in sorted(p.name for p in (pack / "levels").iterdir() if p.is_dir() and not p.name.startswith(".")):
             cases.append((pack, level))
     assert cases, "no packs discovered under configs/"
     return cases

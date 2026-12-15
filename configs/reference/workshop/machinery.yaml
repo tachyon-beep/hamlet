@@ -1,0 +1,33 @@
+brain:
+  description: Small feedforward policy for a single decision maker
+  encoder: {type: flat_mlp, hidden: [16], activation: relu, dropout: 0.0, layer_norm: false}
+  memory: {type: none}
+  head: {type: q, hidden: [], activation: relu, layer_norm: false, dropout: 0.0}
+learner:
+  intrinsic: {strategy: none}
+  reward_transform: {type: none}
+  algorithm: {type: dqn, gamma: 0.95, double: true, target_sync_updates: 10}
+  optimizer:
+    type: adam
+    learning_rate: 0.02
+    weight_decay: 0.0
+    schedule: {type: constant}
+    adam_beta1: 0.9
+    adam_beta2: 0.999
+    adam_eps: 1.0e-08
+  loss: {type: smooth_l1}
+  replay: {type: uniform, capacity: 256, batch_size: 8, min_size: 8}
+  update: {train_frequency: 1, max_grad_norm: 5.0, sequence_length: null}
+  behaviour: {type: epsilon_greedy, start: 1.0, end: 0.2, decay: 0.95}
+
+evaluation_worlds:
+  world_ids: [eval0, eval1]
+evaluation:
+  baselines:
+    random: {kind: uniform_legal}
+  seed: 1042
+  epsilon: 0.0
+  policy_mode: greedy_eval
+  reward_metric: extrinsic
+  curiosity_initialization: fresh
+  curiosity_update_policy: read_only

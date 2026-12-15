@@ -19,6 +19,12 @@ the note is current.
 > audit of the code at 07b865072, written in its grammar. The pack contents themselves, and the
 > verdicts, are the audit, not ruled design.
 
+**0.2.1 implementation.** The [runnable examples](../../configs/reference/README.md)
+include Zyjkl, a [paired reward comparison](../config-schemas/comparison.md), a solitaire
+economy and eight mechanics across two packs. The sketches below preserve the original
+audit. Use the linked YAML to run them. The Schoolyard requires several agents per world
+and remains scheduled after step B.
+
 > **Grammar removed on 12 Dec (#121), applying to every sketch below.** The sketches were written
 > against the grammar of 07b865072 and keep it, so they no longer parse at 00f971ec. What changed:
 >
@@ -97,7 +103,7 @@ for what ships.
 | Several agents per world | Target (not built): S1 ruling | `docs/remediation/STATUS.md` §3 (deleted in #125; the rule is `CONTRIBUTING.md:120-123` at 00f971ec); `vfs/schema.py:51-53` |
 | Filtered reductions (`*_over`, q27) | Built in 0.2.1 for the world's one agent. Multiple agents per world remain pending. | [VFS §10](VFS.md) |
 | Brain scoping and agent/brain pairings | Target (not built) | `universe/families.py:340-349`; `population/vectorized.py:404` |
-| Comparing two experiments | Target (not built; minimal run-against-run ruled in q20) | `demo/policy_evaluation.py` measures one policy per invocation |
+| Comparing two experiments | Built for two published checkpoints and one declared measure (q20) | [Run comparison](../config-schemas/comparison.md) |
 | A starter tier for brain, learner, evaluation and run | Target (not built) | every field of all four is required with no default |
 
 ---
@@ -783,7 +789,7 @@ cannot be written as intended; "friction" means it can, at a cost to the author.
 | --- | --- | --- | --- | --- |
 | No starter tier for brain, learner, evaluation and run: 44 required values no student understands | 3 (all) | Friction | Schoolyard count above | `EXPERIMENTS.md` (settings tiers), `BAC.md` |
 | Declaring a measure independently of reward | 3 (all) | Built for episode scores | [Measures](../config-schemas/measures.md) | `EXPERIMENTS.md` |
-| No way to compare two experiments of similar design | 3 (all; each is naturally run as A against B) | Blocks the kit's stated purpose | `demo/policy_evaluation.py:15-16` | `EXPERIMENTS.md` |
+| Compare two experiments of similar design | 3 (all) | Built for shared held-out worlds | [Dispatch A and B](../config-schemas/comparison.md) | [Experiments](EXPERIMENTS.md) |
 | Meter vocabulary assumes an embodied "high is good" need: required move and interact rates, `recovery` as the only per-tick rise, `lethal_*` flags, cascades that fire below a threshold, thresholds capped at 1.0 | 3 (Schoolyard tiredness, zyjkl rates, Stellaris cascades) | Friction; blocks cascades on wide resources. *Landed since (#121, 00f971ec):* closed: meters are variables, rates and cascades are rules, lethal bounds are terminals (q12 still wants a template to bring a survival vocabulary back, not built) | `config/bars_v2_config.py:46-69, 131`; `vfs/vtc.py:2908` | `UAC.md` |
 | One agent per world (S1) | 1 (Stellaris; also the Schoolyard "two students" variation) | Blocks | `docs/remediation/STATUS.md` §3 (deleted in #125; `CONTRIBUTING.md:120-123` at 00f971ec) | `AGENTS.md`, `RUNTIME.md`, `STRATA.md` |
 | Reducing several empires' values together | 1 | Blocks | Filtered reductions (#117) work for one agent. Step B supplies the other agents. | `EXPERIMENTS.md`, `VFS.md` |
@@ -795,7 +801,7 @@ cannot be written as intended; "friction" means it can, at a cost to the author.
 | Opening hours | 1 (Schoolyard variation) | Resolved | The level clock supplies the period in 0.2.1. | `STRATA.md`, `UAC.md` |
 
 All three experiments benefit from separate measurements, comparisons and a starter
-tier. Episode measures are built in 0.2.1. The world half of the kit is
+tier. Episode measures and two-run comparisons are built in 0.2.1. The world half of the kit is
 broadly able to say what a student or a zyjkl author means. The Stellaris case is
 dominated by one ruling, S1, so `AGENTS.md` is the critical path for the motivating example.
 

@@ -1,0 +1,2905 @@
+{
+  "schema": "learning-check-v3",
+  "full_budget": true,
+  "world_identity": {
+    "L0_0_minimal": "628dd7d95ada103c83ee2a1c0ba4f73f4300635a7c920dde147255670fa2139b",
+    "L0_5_dual_resource": "2f0ac98be2eb4d26f5d68ee017f409901eb4089261f30e1c6fb94d00639e5910",
+    "L1_full_observability": "4d9605817a8c09ea29d25011eb9687ba69742091d501f360d2f4f4ac0d16a639"
+  },
+  "reward_identity": {
+    "L0_0_minimal": "fe17e31970883cd38d3f59224c4574f329c9d2315ae5e60cae932cde48c21882",
+    "L0_5_dual_resource": "312efcf5219b3a568f5fe545323b83b02cc6ae0a3d98729557d4ce6db696b720",
+    "L1_full_observability": "731edded99d7262670b49e2fe3303fedded84f53a3d2aefc4c6a38606d381ea5",
+    "L0_0_delirium_L0_5": "312efcf5219b3a568f5fe545323b83b02cc6ae0a3d98729557d4ce6db696b720"
+  },
+  "repo_head": "fa41f96785521012dbf08a1be61c315d34163031",
+  "repo_src_or_configs_dirty": false,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "episodes": {
+    "L0_0_minimal": 1000,
+    "L0_5_dual_resource": 1000,
+    "L1_full_observability": 1000
+  },
+  "max_world_steps": {
+    "L0_0_minimal": 500000,
+    "L0_5_dual_resource": 500000,
+    "L1_full_observability": 500000
+  },
+  "eval_episodes": 10,
+  "gpus": [
+    ""
+  ],
+  "invocation_jobs": 12,
+  "threads": {
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1"
+  },
+  "timings": [
+    {
+      "arm": "L0_0_minimal",
+      "seed": 42,
+      "step": "train",
+      "wall_seconds": 4290.474892873986,
+      "episodes": 133,
+      "world_steps": 499994,
+      "optimizer_updates": 21118,
+      "checkpoint_sha256": "b63089d9bb312588f554d8e4554e8ee882713123f6a800c08ddfd74082395c35",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 116.53581770876595,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 133
+        },
+        "rows": 133,
+        "world_steps": 499994,
+        "optimizer_updates": 21118,
+        "mean_world_survival_first_10pct": 56.74038461538461,
+        "mean_world_survival_last_10pct": 955.5480769230769
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L0_0_minimal",
+      "seed": 42,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 98.93925939302426,
+      "world_steps": 20000
+    },
+    {
+      "arm": "L0_0_minimal",
+      "seed": 42,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 10.559754614980193,
+      "world_steps": 969
+    },
+    {
+      "arm": "L0_0_minimal",
+      "seed": 42,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 15.412998290004907,
+      "world_steps": 2020
+    },
+    {
+      "arm": "L0_0_minimal",
+      "seed": 43,
+      "step": "train",
+      "wall_seconds": 4268.937333753012,
+      "episodes": 138,
+      "world_steps": 499995,
+      "optimizer_updates": 21028,
+      "checkpoint_sha256": "62c820c7a11cb398b2bb9e2cac735f1fd5531376df5228ddeb2cd6c6547fe931",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 117.12399618675877,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 138
+        },
+        "rows": 138,
+        "world_steps": 499995,
+        "optimizer_updates": 21028,
+        "mean_world_survival_first_10pct": 56.11538461538461,
+        "mean_world_survival_last_10pct": 946.3076923076923
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L0_0_minimal",
+      "seed": 43,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 97.32581313201808,
+      "world_steps": 20000
+    },
+    {
+      "arm": "L0_0_minimal",
+      "seed": 43,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 8.026018805016065,
+      "world_steps": 969
+    },
+    {
+      "arm": "L0_0_minimal",
+      "seed": 43,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 15.248118481977144,
+      "world_steps": 2020
+    },
+    {
+      "arm": "L0_0_minimal",
+      "seed": 44,
+      "step": "train",
+      "wall_seconds": 4308.656200112018,
+      "episodes": 132,
+      "world_steps": 499999,
+      "optimizer_updates": 21029,
+      "checkpoint_sha256": "7ec473d6944f127491511c75560c05cf283fba69168150fcfb0f0d2226ae0e68",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 116.04523006198563,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 132
+        },
+        "rows": 132,
+        "world_steps": 499999,
+        "optimizer_updates": 21029,
+        "mean_world_survival_first_10pct": 52.98076923076923,
+        "mean_world_survival_last_10pct": 918.5288461538462
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L0_0_minimal",
+      "seed": 44,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 108.10597617999883,
+      "world_steps": 20000
+    },
+    {
+      "arm": "L0_0_minimal",
+      "seed": 44,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 9.641113954974571,
+      "world_steps": 969
+    },
+    {
+      "arm": "L0_0_minimal",
+      "seed": 44,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 14.2443654910021,
+      "world_steps": 2020
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 42,
+      "step": "train",
+      "wall_seconds": 4533.15405382801,
+      "episodes": 828,
+      "world_steps": 499994,
+      "optimizer_updates": 18765,
+      "checkpoint_sha256": "348bf167e5d9f9faa0d05bcc0d49f9590c29df7057a7f8a39f40c2db104a71a8",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 110.2971560337292,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 828
+        },
+        "rows": 828,
+        "world_steps": 499994,
+        "optimizer_updates": 18765,
+        "mean_world_survival_first_10pct": 39.1905487804878,
+        "mean_world_survival_last_10pct": 96.9420731707317
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 42,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 10.679722795990529,
+      "world_steps": 2006
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 42,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 6.672775287996046,
+      "world_steps": 798
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 42,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 10.72842072599451,
+      "world_steps": 1980
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 43,
+      "step": "train",
+      "wall_seconds": 4453.762058697001,
+      "episodes": 830,
+      "world_steps": 499993,
+      "optimizer_updates": 18187,
+      "checkpoint_sha256": "1ab037bbff10a436b173ae6bbd97e71822362204c4660f93e14a94e33d9fd4a0",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 112.26306960508768,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 830
+        },
+        "rows": 830,
+        "world_steps": 499993,
+        "optimizer_updates": 18187,
+        "mean_world_survival_first_10pct": 40.049698795180724,
+        "mean_world_survival_last_10pct": 96.54518072289157
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 43,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 12.136235123005463,
+      "world_steps": 2006
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 43,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 6.722822415991686,
+      "world_steps": 798
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 43,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 12.230735938996077,
+      "world_steps": 1980
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 44,
+      "step": "train",
+      "wall_seconds": 4524.983592970006,
+      "episodes": 832,
+      "world_steps": 500000,
+      "optimizer_updates": 18835,
+      "checkpoint_sha256": "858f1cc17fb4192fa4a093df00a423a0b995e6c2d4ed360d9922c96a7ca8989b",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 110.49763821835681,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 832
+        },
+        "rows": 832,
+        "world_steps": 500000,
+        "optimizer_updates": 18835,
+        "mean_world_survival_first_10pct": 39.05722891566265,
+        "mean_world_survival_last_10pct": 95.75
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 44,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 11.281976820988348,
+      "world_steps": 1999
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 44,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 6.875189885991858,
+      "world_steps": 798
+    },
+    {
+      "arm": "L0_5_dual_resource",
+      "seed": 44,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 11.381158605014207,
+      "world_steps": 1980
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 42,
+      "step": "train",
+      "wall_seconds": 4447.333161297982,
+      "episodes": 851,
+      "world_steps": 499997,
+      "optimizer_updates": 17396,
+      "checkpoint_sha256": "5d83bb5fee71ab2f5b2d5e9a06b80c063a01af7fbe3a8b0382628653a1ef0939",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 112.42625228780314,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 851
+        },
+        "rows": 851,
+        "world_steps": 499997,
+        "optimizer_updates": 17396,
+        "mean_world_survival_first_10pct": 36.241176470588236,
+        "mean_world_survival_last_10pct": 95.81470588235294
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 42,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 14.638800244982122,
+      "world_steps": 1937
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 42,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 6.27214373802417,
+      "world_steps": 720
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 42,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 12.58025892500882,
+      "world_steps": 1980
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 43,
+      "step": "train",
+      "wall_seconds": 4397.216122206999,
+      "episodes": 849,
+      "world_steps": 499997,
+      "optimizer_updates": 17301,
+      "checkpoint_sha256": "29c30b58d50d604f47dfd73912bd952711e85f519032416eb2792e7c10728be0",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 113.70762457521587,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 849
+        },
+        "rows": 849,
+        "world_steps": 499997,
+        "optimizer_updates": 17301,
+        "mean_world_survival_first_10pct": 37.482142857142854,
+        "mean_world_survival_last_10pct": 95.55357142857143
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 43,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 17.959139087004587,
+      "world_steps": 1937
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 43,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 9.537486993009225,
+      "world_steps": 720
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 43,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 16.453415950003546,
+      "world_steps": 1980
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 44,
+      "step": "train",
+      "wall_seconds": 4403.708090569999,
+      "episodes": 848,
+      "world_steps": 499999,
+      "optimizer_updates": 17418,
+      "checkpoint_sha256": "aab78b0c0c442d24d5adc813cf396031d1f8110e79f0a32b29a8ddd4a56e770b",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 113.54045039240603,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 848
+        },
+        "rows": 848,
+        "world_steps": 499999,
+        "optimizer_updates": 17418,
+        "mean_world_survival_first_10pct": 35.44047619047619,
+        "mean_world_survival_last_10pct": 95.51636904761905
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 44,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 16.552347365010064,
+      "world_steps": 1937
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 44,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 9.137664036999922,
+      "world_steps": 720
+    },
+    {
+      "arm": "L1_full_observability",
+      "seed": 44,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 14.603798060008558,
+      "world_steps": 1980
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 42,
+      "step": "train",
+      "wall_seconds": 4317.798837470997,
+      "episodes": 134,
+      "world_steps": 499998,
+      "optimizer_updates": 20779,
+      "checkpoint_sha256": "6d02782d27fa1a8ac84afd23291a180f409cfb18e643367f4f4ebaae18f2db8f",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 115.79928079578083,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 134
+        },
+        "rows": 134,
+        "world_steps": 499998,
+        "optimizer_updates": 20779,
+        "mean_world_survival_first_10pct": 57.54807692307692,
+        "mean_world_survival_last_10pct": 910.9134615384615
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 42,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 106.61469430400757,
+      "world_steps": 20000
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 42,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 9.886290121998172,
+      "world_steps": 969
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 42,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 13.344357352005318,
+      "world_steps": 2020
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 43,
+      "step": "train",
+      "wall_seconds": 4295.000006795017,
+      "episodes": 138,
+      "world_steps": 499998,
+      "optimizer_updates": 20867,
+      "checkpoint_sha256": "09d5a9a1b196da929b3d8c32e7465d48156f0e640d585391d6f4af69bc58245e",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 116.41396954807104,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 138
+        },
+        "rows": 138,
+        "world_steps": 499998,
+        "optimizer_updates": 20867,
+        "mean_world_survival_first_10pct": 55.20192307692308,
+        "mean_world_survival_last_10pct": 913.3846153846154
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 43,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 107.33885371900396,
+      "world_steps": 20000
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 43,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 10.187969407998025,
+      "world_steps": 969
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 43,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 15.308294432004914,
+      "world_steps": 2020
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 44,
+      "step": "train",
+      "wall_seconds": 4390.900472142006,
+      "episodes": 134,
+      "world_steps": 500000,
+      "optimizer_updates": 21000,
+      "checkpoint_sha256": "6e76c0ef778a20cb31dd60dc39d0e97c771e9d234b2c0e14f7279012c4c1dabc",
+      "checkpoint_sequence": 1,
+      "world_steps_per_second": 113.87185912599057,
+      "training_view": {
+        "status": "completed",
+        "checkpoint_frontier": {
+          "sequence": 1,
+          "next_episode": 134
+        },
+        "rows": 134,
+        "world_steps": 500000,
+        "optimizer_updates": 21000,
+        "mean_world_survival_first_10pct": 53.25,
+        "mean_world_survival_last_10pct": 965.9423076923077
+      },
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132",
+          "numpy": "2.5.5"
+        }
+      }
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 44,
+      "step": "eval_trained",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 97.43118224601494,
+      "world_steps": 20000
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 44,
+      "step": "eval_random",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 7.02287770001567,
+      "world_steps": 969
+    },
+    {
+      "arm": "L0_0_delirium_L0_5",
+      "seed": 44,
+      "step": "eval_wait",
+      "execution": {
+        "device": "cpu",
+        "gpu": "",
+        "jobs": 12,
+        "versions": {
+          "numpy": "2.5.5",
+          "python": "3.14.10",
+          "torch": "2.15.0+cu132"
+        }
+      },
+      "wall_seconds": 10.6784352340037,
+      "world_steps": 2020
+    }
+  ],
+  "training_epsilon": {
+    "L0_0_minimal/42": 0.5134164023722473,
+    "L0_0_minimal/43": 0.500708706245853,
+    "L0_0_minimal/44": 0.5159963842937159,
+    "L0_5_dual_resource/42": 0.01575835418494799,
+    "L0_5_dual_resource/43": 0.015601164601953134,
+    "L0_5_dual_resource/44": 0.015445542985048652,
+    "L1_full_observability/42": 0.014042412118399107,
+    "L1_full_observability/43": 0.014183896485845416,
+    "L1_full_observability/44": 0.014255172347583332,
+    "L0_0_delirium_L0_5/42": 0.510849320360386,
+    "L0_0_delirium_L0_5/43": 0.500708706245853,
+    "L0_0_delirium_L0_5/44": 0.510849320360386
+  },
+  "arms": {
+    "L0_0_minimal": {
+      "trained": {
+        "return": {
+          "mean": 978.2470207452774,
+          "sd": 5.23157056218016,
+          "per_seed": [
+            983.7995154500007,
+            973.4100253582001,
+            977.5315214276313
+          ]
+        },
+        "episode_length": {
+          "mean": 1000.0,
+          "sd": 0.0,
+          "per_seed": [
+            1000.0,
+            1000.0,
+            1000.0
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 0.19576666666666667,
+          "sd": 0.21444878370681736,
+          "per_seed": [
+            0.42585,
+            0.16,
+            0.00145
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "low_use_rate": {
+          "mean": null,
+          "sd": null,
+          "per_seed": [
+            null,
+            null,
+            null
+          ]
+        },
+        "low_steps": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "use_rate": {
+          "mean": 0.6648499999999999,
+          "sd": 0.09491197237440592,
+          "per_seed": [
+            0.5563,
+            0.70605,
+            0.7322
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": 0.9808634747225603,
+          "sd": 0.0015611918797605537,
+          "per_seed": [
+            0.981412025636292,
+            0.9820763572958693,
+            0.9791020412355197
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 134.33333333333334,
+          "sd": 3.2145502536643185,
+          "per_seed": [
+            133,
+            138,
+            132
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.510040497637272,
+          "sd": 0.008183875891562543,
+          "per_seed": [
+            0.5134164023722473,
+            0.500708706245853,
+            0.5159963842937159
+          ]
+        }
+      },
+      "random": {
+        "return": {
+          "mean": 26.015515632927418,
+          "sd": 0.0,
+          "per_seed": [
+            26.015515632927418,
+            26.015515632927418,
+            26.015515632927418
+          ]
+        },
+        "episode_length": {
+          "mean": 48.45000000000001,
+          "sd": 0.0,
+          "per_seed": [
+            48.45,
+            48.45,
+            48.45
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 0.17440660474716205,
+          "sd": 0.0,
+          "per_seed": [
+            0.17440660474716202,
+            0.17440660474716202,
+            0.17440660474716202
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.15995872033023736,
+          "sd": 0.0,
+          "per_seed": [
+            0.15995872033023736,
+            0.15995872033023736,
+            0.15995872033023736
+          ]
+        },
+        "low_use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "low_steps": {
+          "mean": 155.0,
+          "sd": 0.0,
+          "per_seed": [
+            155,
+            155,
+            155
+          ]
+        },
+        "use_rate": {
+          "mean": 0.021671826625386997,
+          "sd": 0.0,
+          "per_seed": [
+            0.021671826625386997,
+            0.021671826625386997,
+            0.021671826625386997
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": 0.769524002359027,
+          "sd": 0.0,
+          "per_seed": [
+            0.769524002359027,
+            0.769524002359027,
+            0.769524002359027
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 134.33333333333334,
+          "sd": 3.2145502536643185,
+          "per_seed": [
+            133,
+            138,
+            132
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.510040497637272,
+          "sd": 0.008183875891562543,
+          "per_seed": [
+            0.5134164023722473,
+            0.500708706245853,
+            0.5159963842937159
+          ]
+        }
+      },
+      "wait": {
+        "return": {
+          "mean": 49.50004397705197,
+          "sd": 0.0,
+          "per_seed": [
+            49.50004397705197,
+            49.50004397705197,
+            49.50004397705197
+          ]
+        },
+        "episode_length": {
+          "mean": 101.0,
+          "sd": 0.0,
+          "per_seed": [
+            101.0,
+            101.0,
+            101.0
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.19801980198019806,
+          "sd": 0.0,
+          "per_seed": [
+            0.19801980198019803,
+            0.19801980198019803,
+            0.19801980198019803
+          ]
+        },
+        "low_use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "low_steps": {
+          "mean": 400.0,
+          "sd": 0.0,
+          "per_seed": [
+            400,
+            400,
+            400
+          ]
+        },
+        "use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": null,
+          "sd": null,
+          "per_seed": [
+            null,
+            null,
+            null
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 134.33333333333334,
+          "sd": 3.2145502536643185,
+          "per_seed": [
+            133,
+            138,
+            132
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.510040497637272,
+          "sd": 0.008183875891562543,
+          "per_seed": [
+            0.5134164023722473,
+            0.500708706245853,
+            0.5159963842937159
+          ]
+        }
+      }
+    },
+    "L0_5_dual_resource": {
+      "trained": {
+        "return": {
+          "mean": 65.9515143075337,
+          "sd": 0.5193309352868344,
+          "per_seed": [
+            66.34049347732216,
+            65.36177034322172,
+            66.15227910205722
+          ]
+        },
+        "episode_length": {
+          "mean": 100.18333333333334,
+          "sd": 0.20207259421636573,
+          "per_seed": [
+            100.3,
+            100.3,
+            99.95
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 0.9610578802196047,
+          "sd": 0.017801400914174315,
+          "per_seed": [
+            0.9521435692921236,
+            0.981555333998006,
+            0.9494747373686844
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.17783800507764683,
+          "sd": 0.004438695534361612,
+          "per_seed": [
+            0.17497507477567298,
+            0.18295114656031905,
+            0.17558779389694848
+          ]
+        },
+        "low_use_rate": {
+          "mean": 0.0009082652134423251,
+          "sd": 0.001573161496429498,
+          "per_seed": [
+            0.0,
+            0.0027247956403269754,
+            0.0
+          ]
+        },
+        "low_steps": {
+          "mean": 356.3333333333333,
+          "sd": 9.237604307034012,
+          "per_seed": [
+            351,
+            367,
+            351
+          ]
+        },
+        "use_rate": {
+          "mean": 0.0246330376886682,
+          "sd": 0.01701576749609556,
+          "per_seed": [
+            0.034396809571286144,
+            0.004985044865403789,
+            0.03451725862931466
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": 0.94725286004264,
+          "sd": 0.06445722888034168,
+          "per_seed": [
+            0.9844672584879226,
+            0.8728240631520748,
+            0.9844672584879226
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 830.0,
+          "sd": 2.0,
+          "per_seed": [
+            828,
+            830,
+            832
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.015601687257316593,
+          "sd": 0.00015640625490077954,
+          "per_seed": [
+            0.01575835418494799,
+            0.015601164601953134,
+            0.015445542985048652
+          ]
+        }
+      },
+      "random": {
+        "return": {
+          "mean": 27.96041565984488,
+          "sd": 0.0,
+          "per_seed": [
+            27.960415659844877,
+            27.960415659844877,
+            27.960415659844877
+          ]
+        },
+        "episode_length": {
+          "mean": 39.9,
+          "sd": 0.0,
+          "per_seed": [
+            39.9,
+            39.9,
+            39.9
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 0.11904761904761903,
+          "sd": 0.0,
+          "per_seed": [
+            0.11904761904761904,
+            0.11904761904761904,
+            0.11904761904761904
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.18421052631578946,
+          "sd": 0.0,
+          "per_seed": [
+            0.18421052631578946,
+            0.18421052631578946,
+            0.18421052631578946
+          ]
+        },
+        "low_use_rate": {
+          "mean": 0.013605442176870748,
+          "sd": 0.0,
+          "per_seed": [
+            0.013605442176870748,
+            0.013605442176870748,
+            0.013605442176870748
+          ]
+        },
+        "low_steps": {
+          "mean": 147.0,
+          "sd": 0.0,
+          "per_seed": [
+            147,
+            147,
+            147
+          ]
+        },
+        "use_rate": {
+          "mean": 0.006265664160401002,
+          "sd": 0.0,
+          "per_seed": [
+            0.006265664160401002,
+            0.006265664160401002,
+            0.006265664160401002
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": 0.5700002625584603,
+          "sd": 0.0,
+          "per_seed": [
+            0.5700002625584603,
+            0.5700002625584603,
+            0.5700002625584603
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 830.0,
+          "sd": 2.0,
+          "per_seed": [
+            828,
+            830,
+            832
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.015601687257316593,
+          "sd": 0.00015640625490077954,
+          "per_seed": [
+            0.01575835418494799,
+            0.015601164601953134,
+            0.015445542985048652
+          ]
+        }
+      },
+      "wait": {
+        "return": {
+          "mean": 64.98926708102226,
+          "sd": 0.0,
+          "per_seed": [
+            64.98926708102226,
+            64.98926708102226,
+            64.98926708102226
+          ]
+        },
+        "episode_length": {
+          "mean": 99.0,
+          "sd": 0.0,
+          "per_seed": [
+            99.0,
+            99.0,
+            99.0
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.1818181818181818,
+          "sd": 0.0,
+          "per_seed": [
+            0.18181818181818182,
+            0.18181818181818182,
+            0.18181818181818182
+          ]
+        },
+        "low_use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "low_steps": {
+          "mean": 360.0,
+          "sd": 0.0,
+          "per_seed": [
+            360,
+            360,
+            360
+          ]
+        },
+        "use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": null,
+          "sd": null,
+          "per_seed": [
+            null,
+            null,
+            null
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 830.0,
+          "sd": 2.0,
+          "per_seed": [
+            828,
+            830,
+            832
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.015601687257316593,
+          "sd": 0.00015640625490077954,
+          "per_seed": [
+            0.01575835418494799,
+            0.015601164601953134,
+            0.015445542985048652
+          ]
+        }
+      }
+    },
+    "L1_full_observability": {
+      "trained": {
+        "return": {
+          "mean": 63.6968392893672,
+          "sd": 0.0,
+          "per_seed": [
+            63.6968392893672,
+            63.6968392893672,
+            63.6968392893672
+          ]
+        },
+        "episode_length": {
+          "mean": 96.84999999999998,
+          "sd": 0.0,
+          "per_seed": [
+            96.85,
+            96.85,
+            96.85
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 0.9865771812080538,
+          "sd": 0.0,
+          "per_seed": [
+            0.9865771812080537,
+            0.9865771812080537,
+            0.9865771812080537
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.18430562725864738,
+          "sd": 0.0,
+          "per_seed": [
+            0.18430562725864738,
+            0.18430562725864738,
+            0.18430562725864738
+          ]
+        },
+        "low_use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "low_steps": {
+          "mean": 357.0,
+          "sd": 0.0,
+          "per_seed": [
+            357,
+            357,
+            357
+          ]
+        },
+        "use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": null,
+          "sd": null,
+          "per_seed": [
+            null,
+            null,
+            null
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 849.3333333333334,
+          "sd": 1.5275252316519468,
+          "per_seed": [
+            851,
+            849,
+            848
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.014160493650609285,
+          "sd": 0.00010829357461755555,
+          "per_seed": [
+            0.014042412118399107,
+            0.014183896485845416,
+            0.014255172347583332
+          ]
+        }
+      },
+      "random": {
+        "return": {
+          "mean": 25.15315353423357,
+          "sd": 0.0,
+          "per_seed": [
+            25.15315353423357,
+            25.15315353423357,
+            25.15315353423357
+          ]
+        },
+        "episode_length": {
+          "mean": 36.0,
+          "sd": 0.0,
+          "per_seed": [
+            36.0,
+            36.0,
+            36.0
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 0.1125,
+          "sd": 0.0,
+          "per_seed": [
+            0.1125,
+            0.1125,
+            0.1125
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.1986111111111111,
+          "sd": 0.0,
+          "per_seed": [
+            0.1986111111111111,
+            0.1986111111111111,
+            0.1986111111111111
+          ]
+        },
+        "low_use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "low_steps": {
+          "mean": 143.0,
+          "sd": 0.0,
+          "per_seed": [
+            143,
+            143,
+            143
+          ]
+        },
+        "use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": null,
+          "sd": null,
+          "per_seed": [
+            null,
+            null,
+            null
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 849.3333333333334,
+          "sd": 1.5275252316519468,
+          "per_seed": [
+            851,
+            849,
+            848
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.014160493650609285,
+          "sd": 0.00010829357461755555,
+          "per_seed": [
+            0.014042412118399107,
+            0.014183896485845416,
+            0.014255172347583332
+          ]
+        }
+      },
+      "wait": {
+        "return": {
+          "mean": 64.98926708102226,
+          "sd": 0.0,
+          "per_seed": [
+            64.98926708102226,
+            64.98926708102226,
+            64.98926708102226
+          ]
+        },
+        "episode_length": {
+          "mean": 99.0,
+          "sd": 0.0,
+          "per_seed": [
+            99.0,
+            99.0,
+            99.0
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.1818181818181818,
+          "sd": 0.0,
+          "per_seed": [
+            0.18181818181818182,
+            0.18181818181818182,
+            0.18181818181818182
+          ]
+        },
+        "low_use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "low_steps": {
+          "mean": 360.0,
+          "sd": 0.0,
+          "per_seed": [
+            360,
+            360,
+            360
+          ]
+        },
+        "use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": null,
+          "sd": null,
+          "per_seed": [
+            null,
+            null,
+            null
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 849.3333333333334,
+          "sd": 1.5275252316519468,
+          "per_seed": [
+            851,
+            849,
+            848
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.014160493650609285,
+          "sd": 0.00010829357461755555,
+          "per_seed": [
+            0.014042412118399107,
+            0.014183896485845416,
+            0.014255172347583332
+          ]
+        }
+      }
+    },
+    "L0_0_delirium_L0_5": {
+      "trained": {
+        "return": {
+          "mean": 1002.8676639318466,
+          "sd": 2.4760789344093053,
+          "per_seed": [
+            1004.1829960107804,
+            1000.0114999890327,
+            1004.4084957957268
+          ]
+        },
+        "episode_length": {
+          "mean": 1000.0,
+          "sd": 0.0,
+          "per_seed": [
+            1000.0,
+            1000.0,
+            1000.0
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 0.03846666666666667,
+          "sd": 0.035529084330071514,
+          "per_seed": [
+            0.07835,
+            0.0102,
+            0.02685
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "low_use_rate": {
+          "mean": null,
+          "sd": null,
+          "per_seed": [
+            null,
+            null,
+            null
+          ]
+        },
+        "low_steps": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "use_rate": {
+          "mean": 0.8834,
+          "sd": 0.08325328822334883,
+          "per_seed": [
+            0.9033,
+            0.792,
+            0.9549
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": 0.9866976087221088,
+          "sd": 0.0037334723142045854,
+          "per_seed": [
+            0.9885348277169579,
+            0.9824015319347381,
+            0.9891564665146305
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 135.33333333333334,
+          "sd": 2.309401076758503,
+          "per_seed": [
+            134,
+            138,
+            134
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.5074691156555416,
+          "sd": 0.00585468628877377,
+          "per_seed": [
+            0.510849320360386,
+            0.500708706245853,
+            0.510849320360386
+          ]
+        }
+      },
+      "random": {
+        "return": {
+          "mean": 37.20725762546063,
+          "sd": 0.0,
+          "per_seed": [
+            37.20725762546063,
+            37.20725762546063,
+            37.20725762546063
+          ]
+        },
+        "episode_length": {
+          "mean": 48.45000000000001,
+          "sd": 0.0,
+          "per_seed": [
+            48.45,
+            48.45,
+            48.45
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 0.17440660474716205,
+          "sd": 0.0,
+          "per_seed": [
+            0.17440660474716202,
+            0.17440660474716202,
+            0.17440660474716202
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.15995872033023736,
+          "sd": 0.0,
+          "per_seed": [
+            0.15995872033023736,
+            0.15995872033023736,
+            0.15995872033023736
+          ]
+        },
+        "low_use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "low_steps": {
+          "mean": 155.0,
+          "sd": 0.0,
+          "per_seed": [
+            155,
+            155,
+            155
+          ]
+        },
+        "use_rate": {
+          "mean": 0.021671826625386997,
+          "sd": 0.0,
+          "per_seed": [
+            0.021671826625386997,
+            0.021671826625386997,
+            0.021671826625386997
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": 0.769524002359027,
+          "sd": 0.0,
+          "per_seed": [
+            0.769524002359027,
+            0.769524002359027,
+            0.769524002359027
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 135.33333333333334,
+          "sd": 2.309401076758503,
+          "per_seed": [
+            134,
+            138,
+            134
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.5074691156555416,
+          "sd": 0.00585468628877377,
+          "per_seed": [
+            0.510849320360386,
+            0.500708706245853,
+            0.510849320360386
+          ]
+        }
+      },
+      "wait": {
+        "return": {
+          "mean": 75.75002121925354,
+          "sd": 0.0,
+          "per_seed": [
+            75.75002121925354,
+            75.75002121925354,
+            75.75002121925354
+          ]
+        },
+        "episode_length": {
+          "mean": 101.0,
+          "sd": 0.0,
+          "per_seed": [
+            101.0,
+            101.0,
+            101.0
+          ]
+        },
+        "success_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "failure_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "cap_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "wait_rate": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "per_seed": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "low_exposure": {
+          "mean": 0.19801980198019806,
+          "sd": 0.0,
+          "per_seed": [
+            0.19801980198019803,
+            0.19801980198019803,
+            0.19801980198019803
+          ]
+        },
+        "low_use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "low_steps": {
+          "mean": 400.0,
+          "sd": 0.0,
+          "per_seed": [
+            400,
+            400,
+            400
+          ]
+        },
+        "use_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "meter_at_use_mean": {
+          "mean": null,
+          "sd": null,
+          "per_seed": [
+            null,
+            null,
+            null
+          ]
+        },
+        "illegal_actions": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "per_seed": [
+            0,
+            0,
+            0
+          ]
+        },
+        "checkpoint_next_episode": {
+          "mean": 135.33333333333334,
+          "sd": 2.309401076758503,
+          "per_seed": [
+            134,
+            138,
+            134
+          ]
+        },
+        "training_epsilon": {
+          "mean": 0.5074691156555416,
+          "sd": 0.00585468628877377,
+          "per_seed": [
+            0.510849320360386,
+            0.500708706245853,
+            0.510849320360386
+          ]
+        }
+      }
+    }
+  },
+  "versions": {
+    "python": "3.14.10",
+    "torch": "2.15.0+cu132",
+    "numpy": "2.5.5"
+  },
+  "held_out": {
+    "world_ids": [
+      "eval0",
+      "eval1"
+    ],
+    "training_world_ids": [
+      "w0",
+      "w1",
+      "w2",
+      "w3",
+      "w4",
+      "w5",
+      "w6",
+      "w7"
+    ],
+    "seed": 1042,
+    "episode_cap": 1000,
+    "measure": "episode_length",
+    "measure_declarations": {
+      "episode_length": {
+        "aggregate": {
+          "by": "mean",
+          "over": "worlds"
+        },
+        "better": "higher",
+        "empty": null,
+        "source": {
+          "episode": "live_transitions",
+          "stat": "final"
+        }
+      }
+    },
+    "evaluation_hash": "cc8e0ef7264d67877487ed24ae500d2ba2c3e59f8798e9d797916e4f44a50e61",
+    "evaluation_worlds_hash": "cefec17bf1795f6c9ae50e0c110e049f31bb5561fcb8a0f0e1d6dd239f0d23c1",
+    "measures_hash": "9888c24e82b26b4af899214a2015ef15d00cad705e91d1ae95e2015aa7c11453"
+  },
+  "baseline_hashes": {
+    "L0_0_minimal/random": "c559f48984823674a8abbbbaaeb2b4ea46da072ae52a733cb8cc8007cdab7056",
+    "L0_0_minimal/wait": "6ad7e8234a9b75c27978dcfb89abd93494951a66a1422041af81aff31df3441d",
+    "L0_5_dual_resource/random": "0158c59f029da03d3d4e7ffbc5b0352debfde0fe2fc504d48cdcd37963f69689",
+    "L0_5_dual_resource/wait": "582e7daf05c181606554bf5d91cff2f0a8acbeaa396f147cca29c5881ead026f",
+    "L1_full_observability/random": "39eac013dbf60c5cdb3f0d8244b91f7b145aa5cd6799572eddc1e120b30dc6a2",
+    "L1_full_observability/wait": "582e7daf05c181606554bf5d91cff2f0a8acbeaa396f147cca29c5881ead026f"
+  },
+  "q1": {
+    "L0_0_minimal": {
+      "episode_length": {
+        "metric": "episode_length",
+        "best_baseline": "wait",
+        "paired_diffs": [
+          899.0,
+          899.0,
+          899.0
+        ],
+        "margin": 899.0,
+        "paired_interval_95": [
+          899.0,
+          899.0
+        ],
+        "noise_sd_of_paired_diffs": 0.0,
+        "every_seed_beats_best_baseline_range": true,
+        "pass": true
+      },
+      "return": {
+        "metric": "return",
+        "best_baseline": "wait",
+        "paired_diffs": [
+          934.2994714729488,
+          923.9099813811481,
+          928.0314774505794
+        ],
+        "margin": 928.7469767682254,
+        "paired_interval_95": [
+          915.7510350430308,
+          941.74291849342
+        ],
+        "noise_sd_of_paired_diffs": 5.23157056218016,
+        "every_seed_beats_best_baseline_range": true,
+        "pass": true
+      }
+    },
+    "L0_5_dual_resource": {
+      "episode_length": {
+        "metric": "episode_length",
+        "best_baseline": "wait",
+        "paired_diffs": [
+          1.2999999999999972,
+          1.2999999999999972,
+          0.9500000000000028
+        ],
+        "margin": 1.1833333333333325,
+        "paired_interval_95": [
+          0.6813571815292365,
+          1.6853094851374284
+        ],
+        "noise_sd_of_paired_diffs": 0.20207259421636573,
+        "every_seed_beats_best_baseline_range": true,
+        "pass": true
+      },
+      "return": {
+        "metric": "return",
+        "best_baseline": "wait",
+        "paired_diffs": [
+          1.351226396299893,
+          0.3725032621994586,
+          1.1630120210349588
+        ],
+        "margin": 0.9622472265114368,
+        "paired_interval_95": [
+          -0.32784233471315916,
+          2.2523367877360325
+        ],
+        "noise_sd_of_paired_diffs": 0.5193309352868344,
+        "every_seed_beats_best_baseline_range": true,
+        "pass": false
+      }
+    },
+    "L1_full_observability": {
+      "episode_length": {
+        "metric": "episode_length",
+        "best_baseline": "wait",
+        "paired_diffs": [
+          -2.1500000000000057,
+          -2.1500000000000057,
+          -2.1500000000000057
+        ],
+        "margin": -2.1500000000000057,
+        "paired_interval_95": [
+          -2.1500000000000057,
+          -2.1500000000000057
+        ],
+        "noise_sd_of_paired_diffs": 0.0,
+        "every_seed_beats_best_baseline_range": false,
+        "pass": false
+      },
+      "return": {
+        "metric": "return",
+        "best_baseline": "wait",
+        "paired_diffs": [
+          -1.292427791655065,
+          -1.292427791655065,
+          -1.292427791655065
+        ],
+        "margin": -1.292427791655065,
+        "paired_interval_95": [
+          -1.292427791655065,
+          -1.292427791655065
+        ],
+        "noise_sd_of_paired_diffs": 0.0,
+        "every_seed_beats_best_baseline_range": false,
+        "pass": false
+      }
+    }
+  },
+  "ab": {
+    "low_exposure": {
+      "metric": "low_exposure",
+      "pairs": 3,
+      "defined": true,
+      "control_minus_treatment": 0.0,
+      "paired_diffs": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "paired_interval_95": [
+        0.0,
+        0.0
+      ],
+      "pooled_seed_sd": 0.0,
+      "ranges_separate": false,
+      "contrast": false,
+      "interpretation": "untested"
+    },
+    "low_use_rate": {
+      "metric": "low_use_rate",
+      "pairs": 0,
+      "defined": false,
+      "reason": "fewer than two matched seeds with both values"
+    },
+    "meter_at_use_mean": {
+      "metric": "meter_at_use_mean",
+      "pairs": 3,
+      "defined": true,
+      "control_minus_treatment": -0.0058341339995485,
+      "paired_diffs": [
+        -0.0071228020806658465,
+        -0.00032517463886883036,
+        -0.010054425279110824
+      ],
+      "paired_interval_95": [
+        -0.018232464714814985,
+        0.006564196715717985
+      ],
+      "pooled_seed_sd": 0.002861480002233323,
+      "ranges_separate": true,
+      "contrast": true,
+      "interpretation": "present"
+    },
+    "episode_length": {
+      "metric": "episode_length",
+      "pairs": 3,
+      "defined": true,
+      "control_minus_treatment": 0.0,
+      "paired_diffs": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "paired_interval_95": [
+        0.0,
+        0.0
+      ],
+      "pooled_seed_sd": 0.0,
+      "ranges_separate": false,
+      "contrast": false,
+      "interpretation": "not detected"
+    },
+    "success_rate": {
+      "metric": "success_rate",
+      "pairs": 3,
+      "defined": true,
+      "control_minus_treatment": 0.0,
+      "paired_diffs": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "paired_interval_95": [
+        0.0,
+        0.0
+      ],
+      "pooled_seed_sd": 0.0,
+      "ranges_separate": false,
+      "contrast": false,
+      "interpretation": "not detected"
+    },
+    "failure_rate": {
+      "metric": "failure_rate",
+      "pairs": 3,
+      "defined": true,
+      "control_minus_treatment": 0.0,
+      "paired_diffs": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "paired_interval_95": [
+        0.0,
+        0.0
+      ],
+      "pooled_seed_sd": 0.0,
+      "ranges_separate": false,
+      "contrast": false,
+      "interpretation": "not detected"
+    },
+    "cap_rate": {
+      "metric": "cap_rate",
+      "pairs": 3,
+      "defined": true,
+      "control_minus_treatment": 0.0,
+      "paired_diffs": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "paired_interval_95": [
+        0.0,
+        0.0
+      ],
+      "pooled_seed_sd": 0.0,
+      "ranges_separate": false,
+      "contrast": false,
+      "interpretation": "not detected"
+    }
+  }
+}
