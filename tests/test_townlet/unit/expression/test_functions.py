@@ -287,6 +287,12 @@ def test_decimal_literals_a_whole_day_apart_cover_the_whole_day():
     assert _eval_expr("time_in_window(t, -0.1, 23.9)", times, day_length=24).tolist() == [True] * 5
     assert _eval_expr("time_in_window(t, 24.1, -23.9)", times, day_length=24).tolist() == [True] * 5
     assert _eval_expr("time_in_window(t, 0.4999999701976776, -0.5)", times, day_length=1).tolist() == [False] * 5
+    assert _eval_expr("time_in_window(t, 1.0, 16777217.0)", times, day_length=2**24).tolist() == [True] * 5
+    assert _eval_expr("time_in_window(t, 1, 16777217.0)", times, day_length=2**24).tolist() == [True] * 5
+    assert _eval_expr("time_in_window(t, 16777217.0, 1)", times, day_length=2**24).tolist() == [True] * 5
+    assert _eval_expr("time_in_window(t, 0.1234567890123456, 24.1234567890123456)", times, day_length=24).tolist() == [True] * 5
+    assert _eval_expr("time_in_window(t, (-1.25e-1), (23.875))", times, day_length=24).tolist() == [True] * 5
+    assert _eval_expr("time_in_window(t, 0.1234567890123456, 24.1234567890123457)", times, day_length=24).tolist() == [False] * 5
 
 
 def test_very_long_integer_clock_keeps_distinct_ticks_at_a_floating_lower_bound():

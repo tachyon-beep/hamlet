@@ -33,13 +33,12 @@ import operator
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from dataclasses import fields as dataclass_fields
-from fractions import Fraction
 from functools import reduce
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import torch
 
-from townlet.world.expression.ast_nodes import ASTNode, Constant, OperatorType, PathAccess, UnaryOp, Variable
+from townlet.world.expression.ast_nodes import ASTNode, Constant, OperatorType, PathAccess, UnaryOp, Variable, WindowBound
 from townlet.world.expression.domain import KernelResult, Typed, select_poison, union_poison
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -1397,14 +1396,11 @@ def _eval_time_in_window(operands: list[Typed], context: ExecutionContext, arg_n
     period = context.day_length
     assert period is not None  # require_context checks the resolved period before evaluation.
     time, start_raw, end_raw = (cast(torch.Tensor, operand.value) for operand in operands)
-    # An authored pair such as 0.1 and 24.1 describes a whole day even though
-    # storing each in float32 shifts them apart. Computed times use their actual
-    # values. Subtracting them to detect complete turns could erase a tick.
-    if len(arg_nodes) == 3 and start_raw.is_floating_point() and end_raw.is_floating_point():
-        a, b = number_literal(arg_nodes[1]), number_literal(arg_nodes[2])
-        if isinstance(a, float) and isinstance(b, float) and not a.is_integer() and not b.is_integer():
-            if (Fraction(str(b)) - Fraction(str(a))) % period == 0:
-                return torch.ones_like(time, dtype=torch.bool)
+    # An authored decimal pair such as 0.1 and 24.1 spans a full 24-tick
+    # day. Computed bounds use their actual stored values, even after inlining.
+    for bound in arg_nodes[1:]:
+        if isinstance(bound, WindowBound) and int(bound.span_ticks) % period == 0:
+            return torch.ones_like(time, dtype=torch.bool)
     hour, start, end = (_clock_point(arg, period) for arg in (time, start_raw, end_raw))
     after_start = ~_clock_before(hour, start)
     before_end = _clock_before(hour, end)

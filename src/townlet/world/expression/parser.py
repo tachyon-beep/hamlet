@@ -1,5 +1,7 @@
 """Expression parser using pyparsing."""
 
+import math
+from fractions import Fraction
 from functools import lru_cache
 from threading import Lock
 from typing import cast
@@ -10,6 +12,7 @@ from pyparsing import (
     Group,
     Keyword,
     Literal,
+    Located,
     MatchFirst,
     Optional,
     ParseBaseException,
@@ -36,7 +39,8 @@ from townlet.world.expression import (
     UnaryOp,
     Variable,
 )
-from townlet.world.expression.functions import FUNCTION_SPECS, SHAPE_AGENT_REDUCTION
+from townlet.world.expression.ast_nodes import WindowBound
+from townlet.world.expression.functions import FUNCTION_SPECS, SHAPE_AGENT_REDUCTION, number_literal
 from townlet.world.expression.references import EXPRESSION_KEYWORDS, IDENTIFIER_BODY_CHARS, IDENTIFIER_START_CHARS
 
 # Enable packrat parsing for performance
@@ -112,10 +116,21 @@ class ExpressionParser:
         rparen = Suppress(")")
         comma = Suppress(",")
 
+        def exact_bound(source, arg, value: int | float | None) -> Fraction | None:
+            # number_literal already proved this consists of one literal, possibly
+            # parenthesized or negated. Recover the digits before Python rounds them.
+            if value is None or (isinstance(value, float) and not math.isfinite(value)):
+                return None
+            if isinstance(value, int) or value == 0:
+                return Fraction(value)
+            text = source[arg.locn_start : arg.locn_end]
+            magnitude = Fraction("".join(text.split()).replace("(", "").replace(")", "").lstrip("+-"))
+            return -magnitude if value < 0 else magnitude
+
         def make_function_call(source, location, tokens):
             name, *args = tokens
             spec = FUNCTION_SPECS.get(name)
-            labels = tuple(arg[0] if len(arg) == 2 else None for arg in args)
+            labels = tuple(arg.value[0] if len(arg.value) == 2 else None for arg in args)
             if spec is not None and spec.shape == SHAPE_AGENT_REDUCTION:
                 if labels != (None, "where", "empty"):
                     raise ParseFatalException(
@@ -125,7 +140,20 @@ class ExpressionParser:
                 raise ParseFatalException(source, location, f"Function '{name}' takes only positional arguments")
             # Labels have a single canonical order. All three operands stay ordinary AST
             # children so dependency discovery, inlining and the artifact codec see each one.
-            return FunctionCall(function_name=name, arguments=tuple(arg[-1] for arg in args))
+            operands = [arg.value[-1] for arg in args]
+            if name == "time_in_window" and len(operands) == 3:
+                # Only decimal bounds need help. Integers already wrap exactly.
+                first, last = number_literal(operands[1]), number_literal(operands[2])
+                if isinstance(first, float) or isinstance(last, float):
+                    start = exact_bound(source, args[1], first)
+                    end = exact_bound(source, args[2], last)
+                    if start is not None and end is not None and (end - start).denominator == 1:
+                        span = str((end - start).numerator)
+                        if isinstance(last, float):
+                            operands[2] = WindowBound(value=last, span_ticks=span)
+                        elif isinstance(first, float):
+                            operands[1] = WindowBound(value=first, span_ticks=span)
+            return FunctionCall(function_name=name, arguments=tuple(operands))
 
         def missing_value(source, location, _tokens):
             # A colon commits to a named argument. Don't backtrack to the outer
@@ -133,7 +161,7 @@ class ExpressionParser:
             raise ParseFatalException(source, location, "Expected an expression after ':'")
 
         named_value = expression_ref | Empty().set_parse_action(missing_value, call_during_try=True)
-        argument = Group((identifier + Suppress(":") + named_value) | expression_ref)
+        argument = Group(Located((identifier + Suppress(":") + named_value) | expression_ref))
         function_call = (identifier + lparen + Optional(argument + (comma + argument)[...]) + rparen).set_parse_action(make_function_call)
 
         # Path access or variable

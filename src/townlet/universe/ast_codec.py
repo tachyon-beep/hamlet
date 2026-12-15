@@ -21,11 +21,12 @@ from townlet.world.expression.ast_nodes import (
     PathAccess,
     UnaryOp,
     Variable,
+    WindowBound,
 )
 from townlet.world.expression.checked import Expr, Origin
 
 # A closed set of node types. The positional fields are part of the artifact schema.
-_NODES = {node.__name__: node for node in (BinaryOp, Constant, FunctionCall, IfThenElse, PathAccess, UnaryOp, Variable)}
+_NODES = {node.__name__: node for node in (BinaryOp, Constant, FunctionCall, IfThenElse, PathAccess, UnaryOp, Variable, WindowBound)}
 
 
 def _encode_value(value: Any) -> Any:

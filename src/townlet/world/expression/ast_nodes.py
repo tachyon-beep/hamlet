@@ -125,6 +125,17 @@ class Constant(ASTNode):
 
 
 @dataclass(frozen=True)
+class WindowBound(Constant):
+    """A decimal window bound whose literal partner is an integral number of ticks away.
+
+    Keep the exact span with the authored pair before inlining or float32 storage.
+    A pair of float literals can span more ticks than MessagePack's integer range.
+    """
+
+    span_ticks: str
+
+
+@dataclass(frozen=True)
 class Variable(ASTNode):
     """A direct variable reference (simple identifier).
 

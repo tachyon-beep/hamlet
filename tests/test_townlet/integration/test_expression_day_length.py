@@ -223,6 +223,31 @@ def test_linked_integer_clock_survives_cache_and_changes_identity(tmp_path: Path
     assert env.vfs_registry.get("gated", reader="engine").tolist() == [0.5, 0.5]
 
 
+def test_inlined_clock_bounds_remain_scalar_reads(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    for level in (SHORT, LONG):
+        ar.edit(pack / "levels" / level / "level.yaml", lambda d: d["level"].update(day_length=24))
+    test = "time_in_window(1, lo, hi)"
+    declarations = [
+        ar.var("lo", "global", "scalar", 0.0, expression="0.1"),
+        ar.var("hi", "global", "scalar", 0.0, expression="24.1"),
+        ar.var("profile_hit", "global", "bool", False, expression=test),
+        ar.var("rule_hit", "global", "bool", False),
+        ar.var("whole_day", "global", "bool", False, expression="time_in_window(1, 0.1234567890123456, 24.1234567890123456)"),
+    ]
+    ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].extend(declarations))
+    ar.edit(pack / "rules.yaml", lambda d: d["rules"]["rules"].append(ar.rule("observe", "rule_hit", test)))
+    fresh = UniverseCompiler().compile(pack, use_cache=False)
+    artifact = tmp_path / "decimals.msgpack"
+    fresh.save_to_cache(artifact)
+    for universe in (fresh, CompiledUniverse.load_from_cache(artifact)):
+        env, step = start_named_action_episode(universe, level=SHORT, worlds=("a", "b"))
+        step("WAIT")
+        for name in ("profile_hit", "rule_hit"):
+            assert env.vfs_registry.get(name, reader="engine").tolist() == [False, False]
+        assert env.vfs_registry.get("whole_day", reader="engine").tolist() == [True, True]
+
+
 def test_tick_lifetime_window_can_still_expand_into_a_rule(tmp_path: Path) -> None:
     pack = _clocks(tmp_path)
     gate = {**ar.var("moment", "global", "bool", False, expression=OPEN), "lifetime": "tick"}
