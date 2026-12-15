@@ -17,13 +17,39 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from townlet.demo.policy_evaluation import evaluate_policy  # noqa: E402
+from townlet.universe.errors import CompilationError  # noqa: E402
 
 OVERRIDES = ("episode_cap", "seed", "epsilon", "policy_mode", "reward_metric", "curiosity_source_world_ids")
+
+
+def _publication_member(path: Path) -> bool:
+    return path.match("checkpoint_ep*.pt") or path.match("checkpoint_ep*.pt.sha256")
+
+
+def _write_report(output: Path, checkpoint: Path, text: str) -> None:
+    """Keep checkpoint publications intact, including aliases of other generations."""
+    target = output.resolve()
+    source_dir = checkpoint.resolve().parent
+    if _publication_member(target) or (
+        target.exists() and any(target.samefile(member) for member in source_dir.iterdir() if _publication_member(member))
+    ):
+        raise ValueError(f"--output {output} would overwrite a checkpoint or its digest. Choose a separate report path.")
+    if target.exists() and not target.is_file():
+        raise ValueError(f"--output {output} must be a regular report file")
+
+    # Replacing a directory entry avoids writing through a link swapped in after validation.
+    with TemporaryDirectory(dir=target.parent, prefix=".evaluation-") as directory:
+        staged = Path(directory) / "report.json"
+        staged.write_text(text + "\n", encoding="utf-8")
+        if target.exists():
+            staged.chmod(target.stat().st_mode & 0o777)
+        staged.replace(target)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -51,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
             overrides=overrides,
             baseline=args.baseline,
         )
-    except ValueError as exc:
+    except (CompilationError, ValueError, OSError) as exc:
         parser.error(str(exc))
     for line in report["degraded"]:
         print(line, file=sys.stderr)
@@ -59,7 +85,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.output is None:
         print(text)
     else:
-        args.output.write_text(text + "\n")
+        try:
+            _write_report(args.output, args.checkpoint, text)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
     return 0
 
 

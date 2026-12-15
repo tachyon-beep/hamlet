@@ -26,7 +26,8 @@ Baseline names begin with an ASCII letter or underscore and may also contain dig
 Each world ID must be a distinct nonempty string without leading or trailing
 whitespace. The compiler refuses an empty list, overlap with **any** level's
 [training roster](run.md) and an evaluation seed equal to that level's
-`run.identity.seed`. Check both rosters and the effective baselines with
+`run.identity.seed`. Evaluation seeds, including overrides, must be integers
+from 0 through `2**64 - 1`. Check both rosters and the effective baselines with
 `python -m townlet.universe inspect PACK --level LEVEL --format json`.
 
 ## Running a policy
@@ -42,6 +43,9 @@ evaluate=(uv run scripts/evaluate_policy.py --config configs/default_curriculum
 "${evaluate[@]}" --baseline random --output random.json
 "${evaluate[@]}" --baseline wait --output wait.json
 ```
+
+The CLI can replace an existing report. It refuses checkpoint or digest paths
+and aliases of any publication in the source checkpoint directory.
 
 - Without `--baseline` the evaluator uses the checkpoint network in
   `greedy_eval` (inference mode) or `mc_dropout` (dropout active), with

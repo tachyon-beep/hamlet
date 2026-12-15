@@ -13,6 +13,7 @@ import pytest
 import torch
 import yaml
 
+from scripts.evaluate_policy import main as evaluate_main
 from townlet.demo.policy_evaluation import evaluate_policy
 from townlet.demo.runner import DemoRunner
 from townlet.training.load_modes import select_latest_checkpoint
@@ -26,12 +27,14 @@ def write(path, payload):
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
 
 
-def make_run(root, *, worlds, seed, episodes, guarded=False, training_cap=None):
+def make_run(root, *, worlds, seed, episodes, guarded=False, training_cap=None, checkpoint_interval=None):
     pack = copytree(ROOT / "configs/test/terminal_goal", root / "pack", ignore=ignore_patterns(".compiled"))
     level = pack / "levels" / LEVEL
     write(pack / "evaluation.yaml", {"evaluation_worlds": {"world_ids": WORLDS}})
     run = yaml.safe_load((level / "run.yaml").read_text())
     run["run"]["identity"].update(worlds=worlds, seed=seed)
+    if checkpoint_interval is not None:
+        run["run"]["envelope"]["checkpoint_interval"] = checkpoint_interval
     write(level / "run.yaml", run)
     if training_cap is not None:
         settings = yaml.safe_load((level / "level.yaml").read_text())
@@ -182,3 +185,55 @@ def test_random_draws_match_exploratory_checkpoint_and_are_keyed_by_world(tmp_pa
 
     write(run["config"] / "evaluation.yaml", {"evaluation_worlds": {"world_ids": list(reversed(ids))}})
     assert counts(evaluate_policy(**run, baseline="random", overrides={"episode_cap": 1})) == counts(sampled)
+
+
+def test_cli_preserves_source_publications_and_rewrites_reports(tmp_path, capsys):
+    run = make_run(tmp_path, worlds=1, seed=42, episodes=2, checkpoint_interval=1)
+    args = [item for name, value in run.items() for item in (f"--{name}", str(value))]
+    folder = run["checkpoint"].parent
+    publications = sorted(folder.glob("checkpoint_ep*.pt"))
+    assert len(publications) >= 2
+    members = publications + [file.with_suffix(".pt.sha256") for file in publications]
+    before = {file: hashlib.sha256(file.read_bytes()).hexdigest() for file in members}
+    for member in members:
+        symlink = tmp_path / ("symlink-" + member.name)
+        hardlink = tmp_path / ("hardlink-" + member.name)
+        symlink.symlink_to(member)
+        hardlink.hardlink_to(member)
+        for output in (member, symlink, hardlink):
+            with pytest.raises(SystemExit) as raised:
+                evaluate_main([*args, "--baseline", "wait", "--output", str(output)])
+            assert raised.value.code == 2
+            message = capsys.readouterr().err
+            assert "--output" in message and "checkpoint" in message
+            assert output.samefile(member)
+            assert hashlib.sha256(member.read_bytes()).hexdigest() == before[member]
+
+    report = folder / "summary.json"
+    report.write_text("previous report")
+    report.chmod(0o600)
+    for policy in ("random", "wait"):
+        assert evaluate_main([*args, "--baseline", policy, "--output", str(report)]) == 0
+        assert json.loads(report.read_text())["policy"]["baseline"]["name"] == policy
+        assert report.stat().st_mode & 0o777 == 0o600
+    for file in publications:
+        assert evaluate_policy(**dict(run, checkpoint=file), overrides={})["policy"]["checkpoint"]["sha256"] == before[file]
+
+
+def test_seed_override_boundaries(tmp_path):
+    run = make_run(tmp_path, worlds=1, seed=42, episodes=1)
+    assert evaluate_policy(**run, overrides={"seed": 2**64 - 1})["seeds"]["evaluation"] == 2**64 - 1
+    with pytest.raises(ValueError, match="seed"):
+        evaluate_policy(**run, overrides={"seed": 2**64})
+
+
+def test_cli_reports_compilation_errors_without_traceback(tmp_path, capsys):
+    run = make_run(tmp_path, worlds=1, seed=42, episodes=1)
+    write(run["config"] / "evaluation.yaml", {"evaluation_worlds": {"world_ids": ["w0"]}})
+    args = [item for name, value in run.items() for item in (f"--{name}", str(value))]
+    with pytest.raises(SystemExit) as raised:
+        evaluate_main(args)
+    assert raised.value.code == 2
+    captured = capsys.readouterr()
+    assert "EVALUATION_WORLD_OVERLAP" in captured.err and "Traceback" not in captured.err
+    assert not captured.out

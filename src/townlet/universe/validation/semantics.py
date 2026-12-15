@@ -503,12 +503,6 @@ def _learner_cross_checks(
     recurrent = brain.memory.type == "lstm"
     sequential = replay.type in ("sequential_uniform", "sequential_prioritized")
 
-    if level.evaluation.seed == identity.seed:
-        refuse(
-            ErrorCode.EVALUATION_TRAINING_SEED_COLLISION,
-            "evaluation.seed",
-            f"{label('evaluation.seed', level.evaluation.seed)} must differ from {label('run.identity.seed', identity.seed)}.",
-        )
     if recurrent != sequential:
         refuse(
             ErrorCode.REPLAY_KIND_INCOMPATIBLE,
@@ -608,10 +602,20 @@ def _learner_cross_checks(
         )
 
 
-def validate_evaluation_worlds(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
-    """The experiment's evaluation set is held out from every training run in the pack."""
+def validate_evaluation_inputs(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """Check held-out IDs and the effective protocol for both source and artifact inputs."""
     for level in raw.levels.values():
-        training = set(level.run.identity.world_roster.world_ids)
+        identity = level.run.identity
+        if level.evaluation.seed == identity.seed:
+            evaluation = locate(source_map, f"levels/{level.name}/evaluation:seed")
+            run = locate(source_map, f"levels/{level.name}/run:identity.seed")
+            errors.add(
+                f"Level '{level.name}': evaluation.seed ({level.evaluation.seed}) at {evaluation} "
+                f"must differ from run.identity.seed ({identity.seed}) at {run}.",
+                code=ErrorCode.EVALUATION_TRAINING_SEED_COLLISION,
+                location=evaluation,
+            )
+        training = set(identity.world_roster.world_ids)
         for index, world in enumerate(raw.evaluation_worlds.world_ids):
             if world in training:
                 location_run = locate(source_map, f"levels/{level.name}/run:identity.worlds")
@@ -631,7 +635,7 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
     """
     errors = CompilationErrorCollector(stage=CompilationStage.SEMANTICS.label)
 
-    validate_evaluation_worlds(raw, source_map, errors)
+    validate_evaluation_inputs(raw, source_map, errors)
     temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
     for level_name, level in raw.levels.items():
         day_length = level.settings.day_length

@@ -45,15 +45,25 @@ def _migrate_pack(directory: Path) -> None:
         return
     worlds: dict[str, object] = {"evaluation_worlds": {"world_ids": ["eval0", "eval1"]}}
     target = directory / "evaluation.yaml"
-    if target.exists():
+    shared = store.raw_decl("evaluation", None)
+    if shared is not None and shared.origin.path == target:
         source = target.read_text(encoding="utf-8", newline="")
         first = next(yaml.compose_all(source, Loader=yaml.SafeLoader), None)
         if not isinstance(first, yaml.MappingNode):
             raise ValueError(f"{target}: expected a mapping to receive evaluation_worlds")
         target.write_text(insert_fields(source, first, worlds), encoding="utf-8", newline="")
-    else:
-        with target.open("x", encoding="utf-8") as output:
-            yaml.safe_dump(worlds, output)
+        return
+
+    # A declaration may live under a directory named evaluation.yaml. Preserve
+    # occupied paths, including unrelated files, and pick a free pack transport.
+    if target.exists():
+        target = directory / "evaluation_worlds.yaml"
+        suffix = 1
+        while target.exists():
+            target = directory / f"evaluation_worlds_{suffix}.yaml"
+            suffix += 1
+    with target.open("x", encoding="utf-8") as output:
+        yaml.safe_dump(worlds, output)
 
 
 def migrate(root: Path) -> None:

@@ -7,6 +7,8 @@ from shutil import copytree, ignore_patterns
 import pytest
 import yaml
 
+from townlet.config.evaluation_config import EvaluationConfig
+from townlet.identity import identity
 from townlet.universe.__main__ import main
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -97,3 +99,24 @@ def test_rehydration_rechecks_overlap_and_baseline_enablement(pack):
     level["evaluation"]["baselines"]["wait"]["action"] = "UNKNOWN"
     with pytest.raises(CompilationError, match="EVALUATION_BASELINE_ACTION"):
         CompiledUniverse.from_dict(payload)
+
+
+def test_rehydration_refuses_a_rehashed_protocol_with_the_training_seed(pack):
+    payload = UniverseCompiler().compile(pack).to_dict()
+    level = payload["all_levels"][LEVEL]
+    level["evaluation"]["seed"] = level["run"]["identity"]["seed"]
+    level["evaluation_hash"] = identity(EvaluationConfig.model_validate(level["evaluation"]))
+    with pytest.raises(ValueError, match="EVALUATION_TRAINING_SEED_COLLISION"):
+        CompiledUniverse.from_dict(payload)
+
+
+def test_authored_evaluation_seed_must_fit_the_generator(pack):
+    path = pack / "levels" / LEVEL / "evaluation.yaml"
+    protocol = yaml.safe_load(path.read_text())
+    protocol["evaluation"]["seed"] = 2**64 - 1
+    path.write_text(yaml.safe_dump(protocol))
+    assert UniverseCompiler().compile(pack).get_level(LEVEL).evaluation.seed == 2**64 - 1
+    protocol["evaluation"]["seed"] += 1
+    path.write_text(yaml.safe_dump(protocol))
+    with pytest.raises(CompilationError, match="less than or equal"):
+        UniverseCompiler().compile(pack)

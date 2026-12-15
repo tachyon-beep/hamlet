@@ -63,3 +63,20 @@ def test_pack_protocol_only_checks_levels_that_inherit_it(tmp_path):
     assert set(pack["evaluation"]["baselines"]) == {"random", "wait"}
     own = yaml.safe_load((target / "levels/own/view.yml").read_text())
     assert set(own["evaluation"]["baselines"]) == {"random"}
+
+
+def test_roster_transport_does_not_collide_with_existing_directories_or_files(tmp_path):
+    root = tmp_path / "pack"
+    (root / "levels" / "L0").mkdir(parents=True)
+    folder = root / "evaluation.yaml"
+    folder.mkdir()
+    (folder / "protocol.yml").write_text("evaluation: {seed: 14}\n")
+    occupied = "experiment: {version: '1.0'}\n"
+    (root / "evaluation_worlds.yaml").write_text(occupied)
+    converted = tmp_path / "converted"
+    migrate(root, converted)
+    assert (converted / "evaluation_worlds.yaml").read_text() == occupied
+    protocol = yaml.safe_load((converted / "evaluation.yaml" / "protocol.yml").read_text())
+    assert protocol["evaluation"]["baselines"] == {"random": {"kind": "uniform_legal"}}
+    documents = [yaml.safe_load(p.read_text()) for p in converted.rglob("*.y*ml") if p.is_file()]
+    assert [doc["evaluation_worlds"] for doc in documents if "evaluation_worlds" in doc] == [{"world_ids": ["eval0", "eval1"]}]

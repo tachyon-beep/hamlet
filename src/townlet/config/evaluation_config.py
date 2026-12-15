@@ -49,7 +49,7 @@ class EvaluationConfig(_Declaration):
     """Declared policy and curiosity semantics for evaluation."""
 
     baselines: dict[BaselineName, Baseline]
-    seed: int = Field(ge=0)
+    seed: int = Field(ge=0, le=2**64 - 1)
     epsilon: float = Field(ge=0, le=1)
     policy_mode: Literal["greedy_eval", "mc_dropout"]
     reward_metric: RewardMetric
