@@ -198,7 +198,9 @@ def _validate_grid_capacity(
             )
 
 
-def validate_arena_placement(level: CurriculumLevel, location: str, errors: CompilationErrorCollector) -> None:
+def validate_arena_placement(
+    level: CurriculumLevel, location: str, errors: CompilationErrorCollector, *, source_map: SourceMap | None
+) -> None:
     """Check the arena against the level roster and its own geometry."""
     if level.arena is None:
         return
@@ -220,6 +222,14 @@ def validate_arena_placement(level: CurriculumLevel, location: str, errors: Comp
             if message := _grid_cell_error(cell, arena.sizes):
                 errors.add(f"Blocked cell {list(cell)} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
                 grid_valid = False
+        if grid_valid and (count := len(arena.blocked_regions())) > arena.max_structure_regions:
+            errors.add(
+                f"Grid has {count} blocked region{'s' if count != 1 else ''}, "
+                f"exceeding arena.max_structure_regions={arena.max_structure_regions}.",
+                code=ErrorCode.GRID_CAPACITY_EXCEEDED,
+                location=locate(source_map, f"levels/{level.name}/arena:max_structure_regions", location),
+            )
+            grid_valid = False
         for zone, declaration in arena.zones.items():
             if isinstance(declaration, BoxZone):
                 if message := _grid_zone_error(arena, declaration.box):
@@ -703,7 +713,9 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
                 location=locate(source_map, f"levels/{level_name}/curriculum:enabled_affordances", str(level_dir / "curriculum")),
             )
 
-        validate_arena_placement(level, locate(source_map, f"levels/{level_name}/arena", str(level_dir / "arena")), errors)
+        validate_arena_placement(
+            level, locate(source_map, f"levels/{level_name}/arena", str(level_dir / "arena")), errors, source_map=source_map
+        )
 
     for level_name, level in raw.levels.items():
         level_path = experiment_dir / "levels" / level_name / "drive"

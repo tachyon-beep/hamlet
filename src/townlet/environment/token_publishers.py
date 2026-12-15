@@ -43,6 +43,7 @@ from townlet.universe.dto.token_spec import (
     CompactTokenTypeLayout,
     TokenSubject,
     TokenTypeSchema,
+    normalized_slot,
     require_exposure_normalization,
     structure_ref,
     value_block_width_used,
@@ -526,11 +527,11 @@ class AffordanceTokenPublisher:
 
 
 class StructureTokenPublisher:
-    """`structure` (static, one slot per blocked cell): presence and the egocentric delta.
+    """One static slot per blocked region. Geometry describes only the visible cells.
 
-    A blocked cell's normalized position is compiled context; only what moves with the
-    observer is live. A cell outside the observer's vision range publishes presence 0 and
-    a zero payload, like every other spatial token.
+    The anchor is the lexicographically first visible cell. Axis extents are the
+    minimum and maximum signed offsets from that anchor, with the same wrap and
+    normalization rules as the observer's egocentric delta.
     """
 
     type_name = "structure"
@@ -539,21 +540,60 @@ class StructureTokenPublisher:
         self._schema = _require_type(schema, "structure")
         self._layout = _require_layout(schema, layout, "structure")
         self._substrate = substrate
-        cells = substrate.blocked_cells()
-        by_ref = {structure_ref(cell): cell for cell in cells}
-        if len(by_ref) != schema.capacity:
-            raise ValueError(f"Substrate declares {len(by_ref)} blocked cell(s); compiled structure capacity is {schema.capacity}")
-        ordered: list[tuple[int, ...]] = []
+        regions = substrate.blocked_regions()
+        if len(regions) != schema.capacity:
+            raise ValueError(f"Substrate declares {len(regions)} blocked region(s); compiled structure capacity is {schema.capacity}")
+        if not regions:
+            return
+        by_ref = {structure_ref(region): region for region in regions}
+        cells: list[tuple[int, ...]] = []
+        slots: list[int] = []
         for binding in schema.slot_bindings:
-            cell = by_ref.get(binding.filler_ref)
-            if cell is None:
+            region = by_ref.pop(binding.filler_ref, None)
+            if region is None:
                 raise ValueError(
-                    f"Structure token slot {binding.slot_index} is bound to {binding.filler_ref!r}, which the substrate "
-                    "does not block; recompile the config pack"
+                    f"Structure slot {binding.slot_index} is bound to {binding.filler_ref!r}, which does not match "
+                    "a distinct blocked region of this substrate; recompile the config pack"
                 )
-            ordered.append(cell)
-        self._cells = torch.tensor(ordered, dtype=substrate.position_dtype, device=device).reshape(len(ordered), substrate.position_dim)
+            cells.extend(region)
+            slots.extend([binding.slot_index] * len(region))
+        self._cells = torch.tensor(cells, dtype=substrate.position_dtype, device=device)
+        self._ordinals = torch.arange(len(cells), device=device)
+        self._slots = torch.tensor(slots, dtype=torch.long, device=device)
+        self._pos0 = _lane(layout, "position_0")
         self._ego0 = _lane(layout, "egocentric_0")
+        self._min0 = _lane(layout, "extent_min_0")
+        self._max0 = _lane(layout, "extent_max_0")
+        self._size = _lane(layout, "log_visible_cells")
+        # Global vision never needs a per-world scan of the wall cells.
+        self._global_rows = torch.zeros((1, schema.capacity, layout.compact_row_width), device=device, dtype=torch.float32)
+        self._global_anchors = self._geometry(self._global_rows, torch.ones((1, len(cells)), device=device, dtype=torch.bool))[0]
+
+    def _geometry(self, rows: torch.Tensor, visible: torch.Tensor) -> torch.Tensor:
+        """Reduce the flattened cell list by region on device, independently per observer."""
+        worlds, cells = visible.shape
+        dim = self._substrate.position_dim
+        slots = self._slots.expand_as(visible)
+        first = self._ordinals.new_full((worlds, self._schema.capacity), cells)
+        first.scatter_reduce_(1, slots, torch.where(visible, self._ordinals, cells), "amin")
+        # An absent region has only the sentinel. Its entire row is masked below.
+        anchors = self._cells[first.clamp_max(cells - 1)]
+        rows[:, :, 0] = first < cells
+        rows[:, :, self._pos0 : self._pos0 + dim] = self._substrate.normalize_positions(anchors.flatten(0, 1)).view_as(anchors)
+
+        # The anchor contributes zero on every axis. Masking invisible offsets to
+        # zero therefore leaves both extrema unchanged even at a wrapped seam.
+        origins = anchors.index_select(1, self._slots).flatten(0, 1)
+        targets = self._cells.expand(worlds, -1, -1).reshape(worlds * cells, 1, dim)
+        offsets = self._substrate.egocentric_delta(origins, targets).view(worlds, cells, dim)
+        offsets.masked_fill_(~visible.unsqueeze(-1), 0.0)
+        index = slots.unsqueeze(-1).expand_as(offsets)
+        rows[:, :, self._min0 : self._min0 + dim].scatter_reduce_(1, index, offsets, "amin", include_self=False)
+        rows[:, :, self._max0 : self._max0 + dim].scatter_reduce_(1, index, offsets, "amax", include_self=False)
+        counts = torch.zeros_like(first).scatter_add_(1, slots, visible.long())
+        size = counts.float().log1p()
+        rows[:, :, self._size] = size / (1.0 + size)
+        return anchors
 
     def publish(self, rows: torch.Tensor, ctx: TokenPublishContext) -> None:
         if self._schema.capacity == 0:
@@ -561,11 +601,14 @@ class StructureTokenPublisher:
         _require_input(ctx.positions, "StructureTokenPublisher", "positions")
         assert ctx.positions is not None
         dim = self._substrate.position_dim
-        cells = self._cells.unsqueeze(0).expand(rows.shape[0], -1, -1)
-        visible = self._substrate.visible(ctx.positions, cells, ctx.vision_range).to(device=rows.device)
-        rows[:, :, self._ego0 : self._ego0 + dim] = self._substrate.egocentric_delta(ctx.positions, cells)
-        rows.masked_fill_(~visible.unsqueeze(-1), 0.0)
-        rows[:, :, 0] = visible.to(dtype=rows.dtype)
+        if ctx.vision_range is None:
+            rows.copy_(self._global_rows)
+            anchors = self._global_anchors
+        else:
+            visible = self._substrate.visible(ctx.positions, self._cells, ctx.vision_range)
+            anchors = self._geometry(rows, visible)
+        rows[:, :, self._ego0 : self._ego0 + dim] = self._substrate.egocentric_delta(ctx.positions, anchors)
+        rows.masked_fill_(~rows[:, :, :1].bool(), 0.0)
 
 
 class AgentTokenPublisher:
@@ -631,6 +674,7 @@ class ItemTokenPublisher:
         layout: CompactTokenTypeLayout,
         substrate: SpatialSubstrate,
         owner_slot_capacity: int,
+        device: torch.device,
     ) -> None:
         self._schema = _require_type(schema, "item")
         self._layout = _require_layout(schema, layout, "item")
@@ -647,6 +691,12 @@ class ItemTokenPublisher:
             self._pos0 = None
             self._ego0 = None
         self._carried = _lane(layout, "carried")
+        self._item_slot = _lane(layout, "item_slot")
+        # Round once exactly as the compiler does for variable_element.owner_slot.
+        # CUDA division by a scalar can use a rounded reciprocal (e.g. slot 3 of 7).
+        self._slot_keys = torch.tensor(
+            [normalized_slot(slot, schema.capacity) for slot in range(schema.capacity)], dtype=torch.float32, device=device
+        )
         self._owner_slot = _lane(layout, "owner_slot")
         self._owner_applicable = _lane(layout, "owner_slot_applicable")
 
@@ -674,6 +724,9 @@ class ItemTokenPublisher:
             payload[:, :, self._ego0 : self._ego0 + dim] = ego
         applicable = batch.owner_slot >= 0
         payload[:, :, self._carried] = carried.to(dtype=rows.dtype)
+        # Match the owner_slot descriptor of this item's variable_element rows. A
+        # sparse batch's column number and a holder's inventory slot are independent.
+        payload[:, :, self._item_slot] = self._slot_keys.index_select(0, slots)
         payload[:, :, self._owner_slot] = (batch.owner_slot.clamp(min=0).to(dtype=rows.dtype) / self._owner_slot_capacity) * applicable.to(
             dtype=rows.dtype
         )

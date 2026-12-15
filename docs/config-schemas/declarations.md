@@ -140,6 +140,7 @@ row's range is refused. No substrate may exceed rank 8.
 
 ```yaml
 arena:
+  max_structure_regions: 2
   axes: [{size: 5, boundary: clamp}, {size: 3, boundary: clamp}]
   blocked: [[2, 0], [2, 2]]
   zones:
@@ -173,6 +174,7 @@ from the example above.
 
 ```yaml
 arena:
+  max_structure_regions: 2
   boundary: [clamp, clamp]
   map:
     rows: ["aa#bb", "aa.bb", "aa#bb"]
@@ -181,17 +183,30 @@ arena:
 
 See the [runnable two-room pack](../../configs/test/two_rooms/levels/L1_two_rooms/arena.yaml).
 
+Both grid spellings require `max_structure_regions`, a nonnegative integer.
+Use `0` for an open grid. The compiler counts connected groups of blocked
+cells and refuses a count above the cap. Cells sharing a face belong to the
+same region, including across a `wrap` seam. Diagonal contact alone leaves
+two regions, even if diagonal moves are enabled. A solid rectangle counts as
+one region. The doorway in the example leaves two.
+
+Each region has one `structure` slot. A larger cap leaves the slot count
+unchanged. In partial vision a region is absent when all its cells are out
+of range. Otherwise the token reports a visible cell, its offset from the
+observer and the visible cells' extent and count. [Walls in the observation](../architecture/STRATA.md#74-walls-and-the-structure-token)
+defines those fields.
+
 The action mask excludes moves whose destination is blocked, and a move
 submitted anyway leaves the agent in place. Diagonals check only the
 destination, not either corner. A wrapped move checks the cell on the other
-side of the seam. Walls do not add tokens or change visibility: distance
-functions and vision range ignore them, so an affordance behind a wall is
-still visible and still near. Random item placement draws only unblocked
+side of the seam. Walls do not occlude other entities. Distance and vision
+range follow the substrate's metric, so an affordance behind a wall can
+still be visible and nearby. Random item placement draws only unblocked
 cells, and a `fixed` or `scripted` item cell on a wall refuses at compile.
 
 A continuous arena instead declares `bounds` (one `[low, high]` pair per
 axis) and one `boundary` mode. It requires `zones: {}` and refuses `blocked`,
-`map` and random spawn with `avoid_affordances: true`.
+`map`, `max_structure_regions` and random spawn with `avoid_affordances: true`.
 
 - The keys under `placement.affordances` must match the level's
   `curriculum.enabled_affordances` exactly. Use `{}` when none are enabled.

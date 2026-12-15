@@ -5,7 +5,7 @@ from abc import abstractmethod
 
 import torch
 
-from townlet.config.arena_config import Boundary, GridCell
+from townlet.config.arena_config import Boundary, GridCell, GridRegion, blocked_regions
 from townlet.substrate.base import (
     SpatialSubstrate,
     combine_metric,
@@ -71,8 +71,8 @@ class DiscreteGridSubstrate(SpatialSubstrate):
     def _uniform_positions(self, num_agents: int, device: torch.device, *, generator: torch.Generator) -> torch.Tensor:
         """Uniform cells over the whole grid, walls included: the unwalled draw."""
 
-    def blocked_cells(self) -> tuple[tuple[int, ...], ...]:
-        return tuple(tuple(int(axis) for axis in cell) for cell in sorted(self._blocked))
+    def blocked_regions(self) -> tuple[GridRegion, ...]:
+        return blocked_regions(self._blocked, self.sizes, self.boundaries)
 
     def free_cells(self) -> list[GridCell]:
         """Every cell an entity may occupy: the substrate's own cell order minus its walls."""

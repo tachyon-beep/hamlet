@@ -57,7 +57,7 @@ as its type's count grows: when any type's compiled count exceeds `MEAN_CENSUS_A
   `self`, `affordance`, `variable_element` and `structure` slots are bound at compile time, and
   each reads the row of the declaration it stands for: a variable (or one element of a tensor
   variable), an affordance, an affordance-scope variable's row for one affordance, a blocked
-  cell. The rows of one item-profile variable share one embedding whatever their owner slot
+  region. The rows of one item-profile variable share one embedding whatever their owner slot
   (the owner slot is a payload lane). An `effect` slot is assigned at runtime and reads the row
   of the catalog entry its `context_index` lane names, so an effect is identified wherever it
   sits. The embedding enters at the token's first nonlinearity before pooling, so it combines
@@ -88,8 +88,9 @@ where their presence varies; the refusal names `learned` (which tells which twin
 together with `interaction_mlp` or `attention` (which tells which holds which value).
 
 **Transfer.** An embedding row carries to another pack wherever its declaration has the same
-identity there: the same variable id (and element), affordance, effect id or blocked cell. A
-transfer copies each target row from the source row of the same identity, leaves a row the
+identity there: the same variable id (and element), affordance, effect id or blocked region.
+A region matches when its complete set of cell coordinates matches, regardless of authoring order.
+A transfer copies each target row from the source row of the same identity, leaves a row the
 source lacks at the target's value (zero on a fresh network) and drops a row the target lacks, reporting the three per token type as
 carried, cold and dropped; slot order and capacity do not matter. A table whose rows match one
 for one is copied whole. Trait vectors carry by trait name. `strict_complete` refuses any cold or
@@ -118,7 +119,7 @@ what their commands do.
 |---|---|---|
 | `flat_mlp` | Everything by position. | Nothing. It cannot be moved to another pack, and it does not read traits. |
 | `token_set`, `slot_identity: none` | Only what you declared about each thing. Two things declared alike are refused on a feedforward brain. A recurrent brain compiles them, stamped `history_only`: it can tell which is which only from how they change. | Use it when your variables, affordances and effects really are told apart by their parameters or traits. Its weights move to any pack. |
-| `token_set`, `slot_identity: learned` | Each variable, affordance, effect and blocked cell also gets its own learned embedding. | Use it when two things are alike on paper and different in your rules. The embeddings move to another pack wherever the thing has the same id. |
+| `token_set`, `slot_identity: learned` | Each variable, affordance, effect and blocked region also gets its own learned embedding. | Use it when two things are alike on paper and different in your rules. The embeddings move to another pack wherever the thing has the same id. |
 | `token_set` with traits | Each trait is a learned vector shared by everything that carries it. | Use them when a role recurs under different names between packs, or several things play one role. |
 | A `linear` row encoder with a `mean` aggregator | Totals, and which tokens are present. Never which token holds which value. | A baseline. Wherever a token type has two or more slots, `check` reports it and every record of the run is stamped `degraded`. Things declared alike compile where they are always present and are refused where their presence varies. |
 

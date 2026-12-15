@@ -54,14 +54,12 @@ marked *(not built yet: ...)* where the capability is described below.
 | Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | The evaluator uses the checkpoint's training roster. Held-out evaluation remains open in 0.2.1. |
 | Curiosity annealing and the curriculum's completion clock read a declared measure (q19) | Not built yet: both read survival time; there is no measures family. |
 | A training run may derive its roster `w0..wN-1`, shown by `inspect` and kept in the run (q58) | `scripts/run_demo.py` requires a separate `--world-roster` JSON file. This landed against the ruling and is to be replaced. |
-| Walls publish one `structure` token per blocked region, up to a declared cap (q30) | One token per blocked cell, with no cap. Landed 12 Dec against the ruling; to be replaced. |
 | World aggregates of agent values are general filtered reductions, `*_over(group, var, where:, empty:)` (q27) | `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and `all_agents`, unfiltered. Landed 13 Dec against the ruling; to be replaced. |
 | `time_in_window` takes its period from the clock's `day_length` (q32) | It takes an explicit `period` argument. To be replaced. |
 | One `level.yaml` per level, with vision and clock facts as defines (q46, q62) | Not started: levels declare `curriculum.yaml` (80 files under `configs/`, no `level.yaml`). |
 | The compiler enforces no hidden defaults (q18) | A source lint (`scripts/no_defaults_lint.py`) with a whitelist; some item, action and rule fields still have defaults. |
 | Config that parses but never runs is refused or cut (q25) | Item `tags`, the `clamp` and `last_write_wins` write compositions (which store exactly as `overwrite` does) and a rule write's `effect` label still parse and change no behaviour. |
 | Curiosity is declared on the learner (q59) | Not built yet: curiosity is still the drive's `intrinsic` block. |
-| An item token carries its own slot beside its holder's slot, so a brain can join an item's state rows to its token (q53a) | Not built yet: the token's `owner_slot` is the holder's inventory slot (-1 on the ground), while the rows' `owner_slot` is the item's own slot. |
 | Several agents per world (step B, q1) | Not started: every world holds one agent. |
 
 **Learning check** (measured 2026-12-13 on CPU: three seeds per level, 500,000 world steps per
@@ -251,7 +249,7 @@ vision and clock facts as defines (q62) *(not built yet: every level still decla
 | --- | --- | --- |
 | Substrates | Shipped | `grid` (2-D square, or 3-D with `topology: cubic`), `gridnd` (4 to 8 dimensions), `continuous` (1 to 3), `continuousnd` (4 to 8) and `aspatial`. Manhattan, Euclidean or Chebyshev distance. The pack's `stratum` fixes the kind of space and the movement vocabulary. |
 | Arenas | Shipped | Each spatial level declares its extent, `clamp`/`wrap`/`bounce`/`sticky` boundaries, blocked cells or a character map, zones, affordance placement (random or fixed, resampled per episode or not) and spawn. |
-| Walls in the observation | Shipped | Walls are enforced through action masks, and each blocked region (a wall run) publishes one `structure` token, up to a declared cap (q30), so an agent observes them. Partial vision filters them like any spatial token. *(not built yet: main publishes one token per blocked cell with no cap, landed 12 Dec against q30; to be replaced)* |
+| Walls in the observation | Shipped | Each orthogonally connected blocked region publishes one `structure` token (q30). Grids require [`arena.max_structure_regions`](docs/config-schemas/declarations.md). A region outside vision range is absent. A partly visible one reports only the cells in range. |
 | Mixed discrete and continuous axes | Intended | Every axis of a substrate is the same kind. Ruled q63: refused until a reference experiment needs one. |
 | Authored position writes | Intended | No action or effect can move an agent to a declared position (a lift, a teleport). *(ruled q31: location is substrate state keyed by instance and exposed as a read-only variable; rules can read it but cannot teleport around the stratum's movement costs, so a rule write to position is not the design)* |
 
@@ -302,7 +300,7 @@ and [transition rules](docs/config-schemas/rules.md).
 | Meters | Shipped | A meter is an ordinary bounded variable, read and written by its bare id. Depletion, recovery and cascades between meters are transition rules, and a lethal bound is an authored failure terminal. Meters publish as `variable_element` tokens. |
 | Affordances | Shipped | Things to interact with: instant and multi-tick interactions, an `available_when` gate (opening hours are a `time_in_window` conjunct), a `requires` gate (a price is a `requires` conjunct and a leading command) and the writes each interaction makes. |
 | Effects | Shipped | Timed effects attached to an agent, an item, an affordance or the world, with commands on spawn, on each tick, on despawn and on interruption, and a declared cap on active instances per scope. No shipped level uses one. |
-| Items | Shipped | Item types with their own state, inventory slots, and engine actions to pick up, use and drop. No shipped level uses one. |
+| Items | Shipped | Items have their own state, inventory slots and actions to pick up, use and drop. The [`item_slot` field](docs/config-schemas/items.md#actions) joins an item to its exposed state rows on the ground and while carried (q53a). The separate `owner_slot` identifies its inventory slot when held. |
 | Actions and legality | Shipped | Custom actions with writes. Every action declares a boolean `when` and every affordance an `available_when`; illegal actions are masked and their writes never run. |
 | Terminals | Shipped | Authored `success` and `failure` conditions that end an episode. The demonstration levels declare two failure terminals, at zero energy and zero health; otherwise an episode ends at the curriculum time limit. |
 

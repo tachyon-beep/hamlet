@@ -650,10 +650,9 @@ pending token hash move has not landed (`MeterTokenPublisher` still exists,
 `token_publishers.py:486`, and the token spec still carries `lethal_min`/`lethal_max`,
 `universe/dto/token_spec.py:505-506`); multi-tick progress has no token lane *(inferred)*.
 *Landed since (#121, 00f971ec):* the token hash move landed. `MeterTokenPublisher` and the
-`lethal_*` fields are gone (a meter's rows are `variable_element` tokens), and each blocked arena
-cell publishes a `structure` token (`environment/token_publishers.py:528-569`). *Not built yet: that
-is one slot per blocked cell with no cap, landed 12 Dec against q30, which rules one token per
-blocked region with a declared cap; the per-cell form is to be replaced.*
+`lethal_*` fields are gone. A meter publishes `variable_element` tokens. In 0.2.1
+each blocked region publishes one `structure` token under the declared grid cap (q30).
+[STRATA §7.4](STRATA.md#74-walls-and-the-structure-token) describes the visible geometry.
 
 ---
 
@@ -766,10 +765,9 @@ the shared network only, with separate networks per agent next (AGENTS.md §5).
 
 *Landed since (00f971ec):* the token hash move landed in #121 and the learning check in #125
 (§7). In 0.2.1 the evaluator reports the winning terminal and its outcome, but still uses the
-training roster (§10). The item join key has a defect in its premise. The `item`
-token's `owner_slot` is the holder's inventory slot (-1 on the ground) while the item's
-`variable_element` rows carry the item's own slot. Ruled 13 Dec (q53a, option a): the item token
-gets its own slot field beside the holder's slot. *(target, not built)*
+training roster (§10). The `item` token's `item_slot` joins to `owner_slot` on its
+`variable_element` rows, including on the ground. The holder's inventory slot stays
+in the item's `owner_slot` (q53a, [item reference](../config-schemas/items.md#actions)).
 
 ---
 

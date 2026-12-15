@@ -440,9 +440,8 @@ under `slot_identity: none` (`TOKEN-IDENTITY`).
 > slot. Measured in that session: zero-shot transfer error 0.020 against 0.187 today, as good as
 > designer-declared traits, and it tells effect twins apart. Designer-declared traits come too, in
 > the same lane (John: "Now, in this lane"); that session reports they add no schema or hash cost.
-> Whether entity keying also carries the agent and item join key (§9.2, G-1) is not confirmed here.
-> (Ruled since in v3: it does not; items join through `owner_slot`, agents have no key yet, §9.2,
-> where a defect in that join and its 13 Dec ruling, q53a, are recorded.)
+> Items join through the numeric slot fields described in §9.2 (q53a).
+> Agents have no join key while each world holds one agent.
 
 > **John's ruling (12 Dec 2026, settled in his local Hamlet session; made exact by v3, next
 > box):** the `token_set` brain with a linear row encoder and `mean` pooling stays as a real weak
@@ -537,10 +536,9 @@ meter publishes as `variable_element` rows), the `structure` token is added, ope
 `available_when` conjuncts, and the affordance token carries interaction type, duration and
 position only, with no `open_hour_*` lanes and no command summary
 (`universe/dto/token_spec.py:122, 348-353`). `token_type_schema_hash` moved once
-(`de093a6e9f59924e` to `1bfd0b775e0034eb`, unchanged by #122-#125). Two parts went against or
-short of a ruling: the `structure` token is one slot per blocked cell with no cap, against q30
-([STRATA](STRATA.md) §7.4), and q57 (declare the Q head) did not ride along. Both, with the item
-join fix of §9.2 (q53a), go in the second schema move.
+(`de093a6e9f59924e` to `1bfd0b775e0034eb`, unchanged by #122-#125). In 0.2.1 the transfer
+hash moves to `2621d4b6f2450466` for region tokens (q30, [STRATA](STRATA.md) §7.4) and
+the item slot field (§9.2, q53a).
 
 > **John's rulings (12 Dec 2026):** the identity work in this lane now includes slot identity
 > keyed by entity and designer-declared traits (one root mapping per family), and a twin rule per
@@ -999,18 +997,9 @@ What changes elsewhere:
 - **Tokens.** Each group with exposed members publishes per-instance rows, as items do. Other
   agents' exposed state cannot publish *in* the `agent` token row as built: that payload holds
   position and egocentric lanes only (`universe/dto/token_spec.py:429`), and exposed values
-  publish as `variable_element` rows (§5.1). **Note (triage of the Gemini review, 11 Dec 2026):** dynamic tokens (`agent`, `item`) carry
-  no id of their own, and `slot_identity: learned` embeds static slots only
-  (`agent/networks.py:119-130`), so a set encoder cannot tell which `variable_element` row belongs
-  to which other agent. Items already have this gap: an item token's `owner_slot` is its
-  carrier's slot (`environment/token_publishers.py:701-706`), while the item's state rows name the
-  item slot in their descriptor. A join key (an entity-slot coordinate on both kinds of row, or
-  the owner's position on the state rows) belongs in the pending hash move (UAC.md §9), so the
-  token schema moves once. A group name must not enter the scope one-hot either, or the
-  descriptor width would vary by pack and break cross-pack transfer.
-  **Update (John's ruling, 12 Dec 2026):** learned slot identity is re-keyed by entity (§5.1), so
-  "static slots only" describes main today, not the target. Whether that key also joins an agent's
-  or item's state rows to its own token is still to be confirmed.
+  publish as `variable_element` rows (§5.1). A future agent join must keep the descriptor
+  width fixed across packs. The 0.2.1 item join uses an entity-slot coordinate on both
+  kinds of row (q53a).
   **John's ruling (12 Dec 2026, from his local session's v3 design), which settles G-1 for
   today's lane:**
   - **Items:** an item token carries no profile, so item instances are interchangeable to the
@@ -1033,16 +1022,12 @@ What changes elsewhere:
        `owner_kind: none`; another agent's rows would later take `owner_kind: agent`, which is
        why the field is a vocabulary and not a boolean.
 
-  **Defect in the item join, and its ruling (q53a, 13 Dec 2026, option a).** v3 §2.4 says an
-  item's `variable_element` rows carry the same `owner_slot` number the `item` token carries. In
-  code they do not. The item token's `owner_slot` is the holder's inventory slot, -1 on the
-  ground (`environment/token_publishers.py:322`, filled at `environment/vectorized_env.py:1183-1190`
-  on 00f971ec), while the rows' `owner_slot` is the item's own slot
-  (`universe/dto/token_spec.py:387, 1185-1188`). So a set brain cannot join a ground item's rows
-  to its token, and no test covers the join. John ruled that the item token gets its own slot
-  field beside the holder's slot, so both facts are kept and the join is explicit. *Not built
-  yet:* the field lands with the second schema move (lane 2). The four must-not-build items above
-  are all respected at 00f971ec, and rows are keyed `profile:var` as ruled.
+  **Item join in 0.2.1 (q53a).** Each visible `item` token carries `item_slot`.
+  For an item in slot `s`, the compiler computes `s / item_capacity` in float32 for the
+  `owner_slot` of its `variable_element` rows. The item publisher precomputes the same
+  coordinates once, so the keys agree exactly on CPU and CUDA. Match present rows within
+  one world. The item's separate `owner_slot` still describes its holder's inventory slot.
+  The [item reference](../config-schemas/items.md#actions) covers ground and held items.
 - **S1 must go first.** Several instances of an agent group in one world is exactly
   "agents per world", which README lists as intended and the S1 ruling excludes today (recorded
   in the remediation STATUS, which #125 deleted; now `CONTRIBUTING.md:120-123`).
@@ -1243,8 +1228,8 @@ Gaps, collected (each is in the status table with evidence):
 - Exposure per experiment is built as ruled (q29, §4.4).
 - Expressions: `time_in_window` takes an explicit period, against q32; no inventory predicates;
   `simplex_noise` still aliases `perlin_noise`.
-- The token hash move landed (§5.3), with the `structure` token against q30; the item join
-  field (q53a) and q57 wait for the second schema move.
+- The token hash move landed (§5.3). In 0.2.1 capped regions (q30) and the item join
+  (q53a) share a new token schema.
 - `default_curriculum` declares `rules` (the survival dynamics), but its `effects` and `items`
   are empty (`effect_definitions: []`, `item_types: []`), so the same-seed captures that gate
   landings still say little about effects and items.

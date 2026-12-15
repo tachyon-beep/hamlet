@@ -242,6 +242,7 @@ def test_compact_l1_rows_exclude_descriptors_and_fixed_rank_padding(l1_token_spe
             "egocentric_0",
             "egocentric_1",
             "carried",
+            "item_slot",
             "owner_slot",
             "owner_slot_applicable",
         ),
@@ -254,7 +255,18 @@ def test_compact_l1_rows_exclude_descriptors_and_fixed_rank_padding(l1_token_spe
             "owner_slot_applicable",
         ),
         "variable_element": ("presence", "value_0", "value_1"),
-        "structure": ("presence", "egocentric_0", "egocentric_1"),
+        "structure": (
+            "presence",
+            "position_0",
+            "position_1",
+            "egocentric_0",
+            "egocentric_1",
+            "extent_min_0",
+            "extent_min_1",
+            "extent_max_0",
+            "extent_max_1",
+            "log_visible_cells",
+        ),
     }
     serialized_features = {feature for features in dynamic_features_by_type.values() for feature in features}
     assert "position_rank" not in serialized_features

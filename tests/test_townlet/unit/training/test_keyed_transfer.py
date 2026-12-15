@@ -1,7 +1,7 @@
 """Learned slot-table rows carry by identity key, trait vectors by name.
 
 A slot table row stands for a declaration (a variable, an affordance, an effect catalog entry, a
-blocked cell), not for a slot index: transfer copies each target key's row from the source row of
+blocked region), not for a slot index: transfer copies each target key's row from the source row of
 the same key, whatever either side's slot order or capacity. A trait vector carries by its name.
 """
 
@@ -96,6 +96,32 @@ def _edit_variables(pack: Path, edit) -> None:
 # --------------------------------------------------------------------------- slot tables by key
 
 
+def test_equal_shaped_walls_transfer_only_where_all_cells_match(tmp_path: Path) -> None:
+    def level(name, cells, seed):
+        pack = _copy(tmp_path, TRANSFER_A, name)
+        path = pack / "levels" / LEVEL / "arena.yaml"
+        doc = yaml.safe_load(path.read_text())
+        doc["arena"].update(blocked=cells, max_structure_regions=2)
+        path.write_text(yaml.safe_dump(doc))
+        return _net(pack, LEVEL, seed=seed, random_identities=True)
+
+    # The region at (4,0) moves from the second slot to the first.
+    source = level("before", [[0, 0], [0, 1], [4, 0], [4, 1]], 1)
+    target = level("after", [[4, 4], [4, 3], [4, 1], [4, 0]], 2)
+    dropped, common = identity_table_keys(source[0])["structure"]
+    moved, new = identity_table_keys(target[0])["structure"]
+    assert moved == common and len({dropped, common, new}) == 3
+    kept = _row(*target, "structure", new.label).clone()
+    with pytest.raises(ValueError, match="different `structure` identities"):
+        _load(source, target, "strict_complete")
+    report = _load(source, target, "partial")
+    assert report.carried_keys["structure"] == (common.label,)
+    assert report.cold_keys["structure"] == (new.label,)
+    assert report.dropped_keys["structure"] == (dropped.label,)
+    assert torch.equal(_row(*target, "structure", new.label), kept)
+    assert torch.equal(_row(*target, "structure", common.label), _row(*source, "structure", common.label))
+
+
 def test_rows_carry_by_key_across_a_reordered_declaration(tmp_path: Path) -> None:
     """The same declarations in another order: strict accepts, and every row lands on its key."""
     reordered = _copy(tmp_path, TRANSFER_C, "reordered")
@@ -137,7 +163,7 @@ def test_a_key_the_source_lacks_is_cold_in_a_table_written_whole() -> None:
     assert "encoder.slot_embeddings.variable_element" in report.keyed_parameters
     assert "encoder.slot_embeddings.variable_element" not in report.loaded_parameters
     # c has no structure table: a's is a cold-started parameter, its own values kept.
-    assert report.cold_keys["structure"] == ("cell 0,4",)
+    assert report.cold_keys["structure"] == ("region 0,4 [3aa8e5fe469e]",)
     assert "encoder.slot_embeddings.structure" in report.cold_started_parameters
     assert "variable_element" in report.partial_types and not report.is_clean
 
@@ -151,7 +177,7 @@ def test_a_key_the_target_lacks_is_dropped() -> None:
     assert report.carried_keys["variable_element"] == ("energy", "health")
     assert report.cold_keys["variable_element"] == ()
     assert report.dropped_keys["variable_element"] == ("threat_level",)
-    assert report.dropped_keys["structure"] == ("cell 0,4",)
+    assert report.dropped_keys["structure"] == ("region 0,4 [3aa8e5fe469e]",)
     assert "encoder.slot_embeddings.structure" in report.dropped_parameters
     for label in ("energy", "health"):
         assert torch.equal(_row(*target, "variable_element", label), _row(*source, "variable_element", label))

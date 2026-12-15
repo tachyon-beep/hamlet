@@ -430,6 +430,7 @@ def _spatial_ship(tmp_path: Path) -> TokenSpec:
     shutil.copy(SUMS_ONLY / "stratum.yaml", pack / "stratum.yaml")
     arena = {
         "arena": {
+            "max_structure_regions": 0,
             "blocked": [],
             "axes": [{"size": 5, "boundary": "clamp"}, {"size": 5, "boundary": "clamp"}],
             "zones": {},

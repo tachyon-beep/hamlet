@@ -241,6 +241,7 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
         level / "arena.yaml",
         {
             "arena": {
+                "max_structure_regions": 0,
                 "blocked": [],
                 "axes": [{"size": 5, "boundary": "clamp"}, {"size": 5, "boundary": "clamp"}],
                 "zones": {},

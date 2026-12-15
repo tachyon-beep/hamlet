@@ -44,7 +44,7 @@ tiers), `RUNTIME.md` (environment, effects and items at run time, custody) and
 | `check`: sample a world and report behaviour | Built | `universe/behavior_check.py`; `universe/__main__.py:331-361`. *Landed since (#121, 00f971ec):* it also reports rules, variables and `requires` that never did anything, observation ranges and token identity findings (`universe/__main__.py:380-444`) |
 | Several agents in one world; agent/brain pairings; brain scoping | Target (not built) | S1 ruling ("Worlds are independent", `CONTRIBUTING.md`); see `AGENTS.md` |
 | Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) and inventory predicates | Target (not built) | *Not built yet:* main 00f971ec has unfiltered `sum_agents` and family (`world/expression/functions.py:2092-2150`, landed 13 Dec in #123 against q27); they are to be replaced by filtered `*_over` reductions. No `has_item` or `count_items` |
-| Token-schema hash move (meter token folded, `structure` token, hours into `available_when`) | Built (#121) | *Landed since (#121, 00f971ec):* `TokenType` is `self, affordance, agent, item, effect, variable_element, structure` (`universe/dto/token_spec.py:122`). The `structure` token has one slot per blocked cell with no cap, against q30 (§9) |
+| Token-schema hash move (meter token folded, `structure` token, hours into `available_when`) | Built (#121), updated in 0.2.1 | Capped region tokens (q30) and the item slot join (q53a) share one transfer schema (§9). |
 | Token identity v3: per-level twin rule and stamps, learned identity keyed by declaration, traits | Built (#121) | `universe/compilers/observation.py:240-292`; `config/trait_roles.py`; VFS.md §5.1 |
 | `presentation`: the viewer's display, including its critical cue | Built (#121) | `config/presentation_config.py:91-105` (`critical_below`, `critical_above`) |
 | Declared observation gates | Target (not built) | README "Intended" |
@@ -509,14 +509,11 @@ the observation as `item` tokens. Runtime: `items/manager.py`, `items/inventory.
   episode on an item fact, an item hook must write an agent variable that a terminal reads
   (`docs/config-schemas/terminals.md`).
 - Item tokens carry no item-type identity *(inferred, from the read-up)*.
-- **The item join (q53a).** v3 says an item's `variable_element` rows carry the same `owner_slot`
-  as its `item` token. At 00f971ec they don't: the token's `owner_slot` is the holder's inventory
-  slot, -1 on the ground (`environment/token_publishers.py:322`), and the rows' `owner_slot` is the
-  item's own slot (`universe/dto/token_spec.py:1185-1190`). Ruled 13 Dec 2026 (option a): the item
-  token gets its own slot field beside the holder's slot. *Not built yet.*
-- The remediation record (since deleted) listed carried-item limits (a carried exclusive item has
-  no token or state row; a shared carried item reports its ground position). Not rechecked on
-  this pass.
+
+In 0.2.1 a present `item` token carries its own `item_slot` beside the holder's inventory
+`owner_slot` (q53a). The [item-state join](../config-schemas/items.md#actions) matches
+`item_slot` to `owner_slot` on present item-scope `variable_element` rows within that world.
+A ground item has no holder. Its state rows still join to it.
 
 ### 6.3 Exercise
 
@@ -605,13 +602,11 @@ removed by #121 (12 Dec); the note in each says what replaced it.
 gone; the affordance token carries only its interaction type, duration and position
 (`universe/dto/token_spec.py:337-352`); `token_type_schema_hash` moved from `de093a6e9f59924e` to
 `1bfd0b775e0034eb`, equal on every compilable level. Token identity v3 landed in the same lane
-(the ruling box below). Two parts went or stay against a ruling:
+(the ruling box below). In 0.2.1 the transfer hash moves to `2621d4b6f2450466` for two changes.
 
-- *Not built yet as ruled (q30):* one `structure` token per blocked region, with a cap. Main
-  publishes one slot per blocked cell with no cap (`environment/token_publishers.py:528-545`); the
-  ruling stands and the code is to be undone.
-- *Not built yet (q53a):* the join key. The item token needs its own slot field beside the
-  holder's slot (§6.2).
+- Each connected region has one `structure` slot. The compiler enforces
+  `arena.max_structure_regions` (q30, [STRATA §7.4](STRATA.md#74-walls-and-the-structure-token)).
+- The `item` token gains `item_slot` for the join to exposed state rows (q53a, §6.2).
 
 The text below is the plan as it stood at 07b865072.
 

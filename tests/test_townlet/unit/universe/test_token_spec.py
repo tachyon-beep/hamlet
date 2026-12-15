@@ -547,9 +547,12 @@ class TestPayloadSchemas:
         assert not any(f.startswith("effect_") for f in features)
         assert len(features) == n_interaction + 2 + (MAX_POSITION_RANK + 1) + MAX_POSITION_RANK
 
-    def test_structure_payload_is_position_and_egocentric_delta(self):
-        assert PAYLOAD_SCHEMAS["structure"] == tuple(f"position_{i}" for i in range(MAX_POSITION_RANK)) + ("position_rank",) + tuple(
-            f"egocentric_{i}" for i in range(MAX_POSITION_RANK)
+    def test_structure_payload_is_visible_anchor_extents_and_count(self):
+        assert PAYLOAD_SCHEMAS["structure"] == (
+            tuple(f"position_{i}" for i in range(MAX_POSITION_RANK))
+            + ("position_rank",)
+            + tuple(f"{feature}_{i}" for feature in ("egocentric", "extent_min", "extent_max") for i in range(MAX_POSITION_RANK))
+            + ("log_visible_cells",)
         )
 
     def test_variable_element_payload_carries_the_bounds_lanes(self):
@@ -624,7 +627,7 @@ class TestTokenSpecArtifact:
         assert spec.total_dims == sum(
             compact.get_type(t.type_name).capacity * compact.get_type(t.type_name).compact_row_width for t in spec.types
         )
-        assert spec.total_dims == 1 * 5 + 14 * 5 + 2 * 8 + 3 * 3 == 100
+        assert spec.total_dims == 1 * 5 + 14 * 5 + 2 * 9 + 3 * 10 == 123
         assert spec.fixed_total_dims == sum(t.capacity * t.fixed_row_width for t in spec.types) == fixed_width_for(spec.census)
 
     def test_width_names_are_explicit_and_compact_layout_is_per_type(self):
