@@ -114,7 +114,6 @@ def _witness_with_probes(tmp_path: Path) -> Path:
                 "type": "scalar",
                 "lifetime": "episode",
                 "expression": None,
-                "semantic_type": "custom",
                 "readable_by": ["engine"],
                 "writable_by": ["engine"],
                 "exposed_to": [],

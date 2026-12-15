@@ -272,7 +272,7 @@ def _std(name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symb
     return []
 
 
-def _affordance_reference(*, positional: bool, measurement: bool = False) -> LiteralRule:
+def _affordance_reference(*, positional: bool, measurement: bool) -> LiteralRule:
     """Every call names a declared affordance. Predicates read false without a deployment.
     A measurement needs a position in every applicable level unless it has a fallback.
     An aspatial substrate already refuses every positional call.
@@ -319,8 +319,8 @@ def _affordance_reference(*, positional: bool, measurement: bool = False) -> Lit
 
 
 _measured_affordance = _affordance_reference(positional=True, measurement=True)
-_in_range_affordance = _affordance_reference(positional=True)
-_interacted_affordance = _affordance_reference(positional=False)
+_in_range_affordance = _affordance_reference(positional=True, measurement=False)
+_interacted_affordance = _affordance_reference(positional=False, measurement=False)
 
 
 def _read_spelling(node: ASTNode) -> str | None:
@@ -483,9 +483,13 @@ def _ensure_measurement_args(name: str, args: list[str], *, vector: bool) -> Non
     _reject_metric(name, args, 1)
     _ensure_arg_count(name, args, 1, 2)
     _ensure_string_arg(name, args[0], 1)
-    if len(args) == 2 and args[1] not in (VectorTypes if vector else Numeric):
-        expected = "a vector of the substrate's position width" if vector else "a numeric scalar"
-        raise ValueError(f"Function '{name}' fallback must be {expected}, got {args[1]}")
+    if len(args) == 1:
+        return
+    if vector:
+        if args[1] not in VectorTypes:
+            raise ValueError(f"Function '{name}' fallback must be a vector of the substrate's position width, got {args[1]}")
+    elif args[1] not in Numeric:
+        raise ValueError(f"Function '{name}' fallback must be a numeric scalar, got {args[1]}")
 
 
 def _ensure_int(name: str, arg: str) -> None:

@@ -160,7 +160,7 @@ class ItemBinding:
     """The item a context is bound to.
 
     ``profiles`` is the set of item profiles the bound item can have: one when it is
-    statically known (an item interaction binds its item type's ``vfs_profile``), and
+    statically known (an item interaction binds its item type's ``item_profile``), and
     None when the item is chosen at run time (an item-scoped effect, an inventory loop
     element). Only state declared, with one type, in every candidate profile is
     readable: for None that is the intersection over every declared profile, so a name

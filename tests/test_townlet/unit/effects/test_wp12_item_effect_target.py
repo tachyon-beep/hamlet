@@ -43,7 +43,6 @@ def _pack(tmp_path: Path, command: dict[str, Any]) -> Path:
             "type": "scalar",
             "lifetime": "episode",
             "expression": None,
-            "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],

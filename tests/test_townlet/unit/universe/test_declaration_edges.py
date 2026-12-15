@@ -71,7 +71,6 @@ def test_registry_collision_across_scopes_names_both_origins(pack: Path) -> None
         "type": "scalar",
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "bounds": None,
         "initial_value": 0.0,
         "exposed_to": [],
@@ -104,7 +103,6 @@ def test_variable_identity_preserves_profile_and_identifier_components(
             "type": "scalar",
             "lifetime": "episode",
             "expression": None,
-            "semantic_type": "custom",
             "bounds": None,
             "initial_value": 0.0,
             "readable_by": ["engine"],
@@ -112,9 +110,9 @@ def test_variable_identity_preserves_profile_and_identifier_components(
             "exposed_to": [],
         }
         if profile is not None:
-            declaration["profile"] = profile
+            declaration["item_profile"] = profile
         declarations.append(declaration)
-    data["variables"]["item_profiles"].extend(declaration["profile"] for declaration in declarations if "profile" in declaration)
+    data["variables"]["item_profiles"].extend(declaration["item_profile"] for declaration in declarations if "item_profile" in declaration)
     data["variables"]["declarations"].extend(declarations[:1] if fragmented else declarations)
     source.write_text(yaml.safe_dump(data, sort_keys=False))
     if fragmented:
@@ -125,10 +123,10 @@ def test_variable_identity_preserves_profile_and_identifier_components(
     raw = RawConfigsV21.from_experiment_dir(pack)
 
     assert raw.variables is not None
-    discovered = {(variable.profile, variable.id) for variable in raw.variables.declarations}
-    assert {(declaration.get("profile"), declaration["id"]) for declaration in declarations} <= discovered
+    discovered = {(variable.item_profile, variable.id) for variable in raw.variables.declarations}
+    assert {(declaration.get("item_profile"), declaration["id"]) for declaration in declarations} <= discovered
     symbols = build_symbol_table(raw, raw.source_map)
-    assert len(symbols.item_variables) == len([declaration for declaration in declarations if "profile" in declaration])
+    assert len(symbols.item_variables) == len([declaration for declaration in declarations if "item_profile" in declaration])
     universe = UniverseCompiler().compile(pack, use_cache=False)
     compiled_level = universe.get_level("L0_0_minimal")
     compiled_variables = {(None, variable.id) for variable in compiled_level.vfs_variables}
@@ -139,7 +137,7 @@ def test_variable_identity_preserves_profile_and_identifier_components(
         for profile, item_profile in universe.compiled_vfs_profiles.item_profiles.items()
         for variable in item_profile.variables
     )
-    assert {(declaration.get("profile"), declaration["id"]) for declaration in declarations} <= compiled_variables
+    assert {(declaration.get("item_profile"), declaration["id"]) for declaration in declarations} <= compiled_variables
 
 
 def test_clock_diagnostic_distinguishes_ordinary_variable_from_item_identity(pack: Path) -> None:
@@ -152,11 +150,10 @@ def test_clock_diagnostic_distinguishes_ordinary_variable_from_item_identity(pac
         {
             "id": "charge",
             "scope": "item",
-            "profile": "tool",
+            "item_profile": "tool",
             "type": "scalar",
             "lifetime": "episode",
             "expression": None,
-            "semantic_type": "custom",
             "bounds": None,
             "initial_value": 0.0,
             "readable_by": ["engine"],
@@ -184,11 +181,10 @@ def test_duplicate_item_variable_preserves_both_origins(pack: Path, fragmented: 
     variable = {
         "id": "charge",
         "scope": "item",
-        "profile": "tool",
+        "item_profile": "tool",
         "type": "scalar",
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "bounds": None,
         "initial_value": 0.0,
         "readable_by": ["engine"],
@@ -271,7 +267,18 @@ def test_recursive_yaml_alias_is_a_structured_refusal(pack: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "failure", ["unknown", "noncyclical", "fractional", "boolean", "boolean_period", "equal_literal", "unequal_literal", "inactive"]
+    "failure",
+    [
+        "unknown",
+        "wrong_semantic_type",
+        "noncyclical",
+        "fractional",
+        "boolean",
+        "boolean_period",
+        "equal_literal",
+        "unequal_literal",
+        "inactive",
+    ],
 )
 def test_clock_reference_refusals_have_the_authored_origin(pack: Path, failure: str) -> None:
     profile_path = pack / "variables.yaml"
@@ -281,6 +288,8 @@ def test_clock_reference_refusals_have_the_authored_origin(pack: Path, failure: 
     level_doc = yaml.safe_load(level_path.read_text())
     if failure == "unknown":
         level_doc["level"]["day_length"] = {"period_of": "missing_clock"}
+    elif failure == "wrong_semantic_type":
+        variable["semantic_type"] = "custom"
     elif failure == "noncyclical":
         variable["normalization"] = {"kind": "minmax", "min": 0.0, "max": 24.0, "clip": False}
     elif failure == "fractional":
@@ -293,6 +302,7 @@ def test_clock_reference_refusals_have_the_authored_origin(pack: Path, failure: 
         variable["expression"] = "tick > 0"
         variable["exposed_to"] = []
         del variable["normalization"]
+        del variable["semantic_type"]
     elif failure == "boolean_period":
         variable["normalization"]["period"] = True
     elif failure in {"equal_literal", "unequal_literal"}:
@@ -305,7 +315,7 @@ def test_clock_reference_refusals_have_the_authored_origin(pack: Path, failure: 
         RawConfigsV21.from_experiment_dir(pack)
     message = str(caught.value)
     assert str(level_path) in message
-    if failure in {"noncyclical", "fractional", "boolean", "boolean_period", "equal_literal", "unequal_literal"}:
+    if failure in {"wrong_semantic_type", "noncyclical", "fractional", "boolean", "boolean_period", "equal_literal", "unequal_literal"}:
         assert str(profile_path) in message
 
 
@@ -324,7 +334,6 @@ def test_clock_reference_selects_global_identity_among_profiles_and_clocks(pack:
             "type": "scalar",
             "lifetime": "episode",
             "expression": None,
-            "semantic_type": "custom",
             "bounds": None,
             "initial_value": 0.0,
             "exposed_to": [],

@@ -86,7 +86,6 @@ def test_ordinary_runner_shutdown_persists_accepted_episode(
         data["run"]["identity"]["worlds"] = 1
         data["level"]["episode"]["time_limit"] = 2
         data["run"]["envelope"]["recording"] = {
-            "enabled": True,
             "output_dir": "recordings",
             "max_queue_size": 100,
             "lane": 0,

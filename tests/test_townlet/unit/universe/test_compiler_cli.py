@@ -185,7 +185,6 @@ variables:
       writable_by: [engine]
       scope: global
       lifetime: persistent
-      semantic_type: custom
       type: scalar
       exposed_to: []
       initial_value: 0.0
@@ -196,7 +195,6 @@ variables:
       writable_by: [engine]
       scope: global
       lifetime: persistent
-      semantic_type: custom
       type: scalar
       exposed_to: []
       initial_value: 0.0

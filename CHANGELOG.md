@@ -60,7 +60,6 @@ Validate each converted pack, recompile it and start a new training run.
 - Policy evaluation writes `policy-evaluation-v9`. Reports include both rosters, the
   chosen policy, action counts, the winning terminal, outcome and success score.
   A cap counts as zero on the success curve.
-
 - Declare `source_affordance` and `writes` on actions, `expression` on
   variables, and `priority` on rules. Rule writes require `phase`,
   `priority` and `telemetry_label`. Use `null` to select the documented
@@ -73,6 +72,19 @@ Validate each converted pack, recompile it and start a new training run.
   `items_appearance` requires `items` and each spawn needs `max_total` and
   `when`. Use `[]` for no entries and `null` for no limit or predicate.
   The compiler owns `when_ast` and rejects it in YAML.
+- Declare names in `variables.item_profiles`. Replace `profile` on item
+  variables and `vfs_profile` on item types with `item_profile`.
+- Omit `semantic_type` on hidden variables, even if its value was `null`.
+  Exposed variables, including clocks, still need `semantic_type` and
+  `normalization`. Their labels contribute to observation and resume identity.
+- Remove `run.envelope.recording.enabled`. A recording block turns recording
+  on. To turn it off, replace the entire block with `recording: null`.
+- [Checkpoint names](docs/config-schemas/run.md#checkpoints-and-recordings)
+  now identify the save sequence and the next zero-based batch episode.
+  For example, `checkpoint_save00001_next00014.pt` is save 1 after 14
+  completed episodes. Use the save number for `--rewind-to-sequence`.
+  Keep the matching `.pt.sha256` file. Old `checkpoint_ep*.pt` files
+  require a fresh training run.
 
 #### Episode measures
 
@@ -89,7 +101,6 @@ Validate each converted pack, recompile it and start a new training run.
 
 - Run `python -m townlet.universe check` for token census advice. Compilation
   and text inspection no longer emit the advisory lines.
-
 - `python -m townlet.universe check` warns when a sampled scalar change leaves a value
   close to a literal terminal threshold. The advisory leaves float32 comparisons, episode
   timing and the command's exit status unchanged.

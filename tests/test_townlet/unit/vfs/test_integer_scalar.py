@@ -55,6 +55,7 @@ def test_compiled_int_is_a_world_local_gather_and_scatter_index_after_cache_relo
             "agent",
             readable_by=["agent", "engine"],
             expression="cursor",
+            semantic_type="custom",
             exposed_to=["agent"],
             normalization={"kind": "minmax", "min": 0.0, "max": 2.0, "clip": True},
         ),

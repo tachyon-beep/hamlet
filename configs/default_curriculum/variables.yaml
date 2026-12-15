@@ -114,7 +114,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     expression: where(mood < 0.4, 0.7 + 0.3 * (mood / 0.4), 1.0)
     normalization: null

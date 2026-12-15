@@ -138,7 +138,7 @@ def _write_checkpoint(
     if filename_sequence is not None:
         assert filename_sequence > sequence
         sequence = filename_sequence
-    path = checkpoint_path(checkpoint_dir, run_id=server.source_run_id, sequence=sequence)
+    path = checkpoint_path(checkpoint_dir, run_id=server.source_run_id, sequence=sequence, next_episode=episode)
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(checkpoint, path)
     persist_checkpoint_digest(path)
@@ -556,7 +556,7 @@ def test_spawned_viewer_startup_preserves_training_rng(tmp_path: Path, monkeypat
     roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
     metrics_db = tmp_path / "training.db"
     run = declare_training_run(metrics_db, world_roster=roster)
-    broken = checkpoint_path(checkpoints, run_id=run.run_id, sequence=1)
+    broken = checkpoint_path(checkpoints, run_id=run.run_id, sequence=1, next_episode=1)
     broken.parent.mkdir()
     broken.write_bytes(b"incomplete")
     # A digest failure occurs after startup constructed the policy and before opening a socket.

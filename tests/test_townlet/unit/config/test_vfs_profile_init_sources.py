@@ -16,7 +16,6 @@ def _base(**extra):
         "exposed_to": [],
         "type": "scalar",
         "expression": None,
-        "semantic_type": "temporal",
         "bounds": None,
         **extra,
     }

@@ -95,7 +95,6 @@ def _probe(name: str, expression: str | None = None) -> dict[str, Any]:
         "type": "scalar",
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],

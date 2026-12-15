@@ -68,7 +68,6 @@ class TestRunnerRecordingIntegration:
         def modifier(data: dict) -> None:
             data["run"]["identity"]["episodes"] = 2
             data["run"]["envelope"]["recording"] = {
-                "enabled": True,
                 "output_dir": "recordings",
                 "max_queue_size": 100,
                 "lane": 0,
@@ -91,7 +90,7 @@ class TestRunnerRecordingIntegration:
         ) as runner:
             # Verify recording config is loaded
             assert runner.level.run.envelope.recording is not None
-            assert runner.level.run.envelope.recording.enabled is True
+            assert runner.level.run.envelope.recording is not None
             assert runner.level.run.envelope.recording.output_dir == "recordings"
 
 

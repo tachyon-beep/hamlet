@@ -66,7 +66,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     expression: null
     exposed_to: []
     initial_value: 0.0
@@ -137,7 +136,6 @@ def _reporting_pack(tmp_path: Path) -> Path:
         "type": "scalar",
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
     }
     variables["variables"]["declarations"] += [
         {"id": "hidden", **common, "exposed_to": [], "initial_value": 0.0, "bounds": None},
@@ -145,6 +143,7 @@ def _reporting_pack(tmp_path: Path) -> Path:
         {
             "id": "gauge",
             **common,
+            "semantic_type": "custom",
             "exposed_to": ["agent"],
             "initial_value": 10.0,
             "bounds": [0.0, 10.0],

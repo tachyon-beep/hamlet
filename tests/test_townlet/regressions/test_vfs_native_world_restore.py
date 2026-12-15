@@ -29,7 +29,6 @@ def test_native_checkpoint_rebinds_persistent_world_values_and_references(tmp_pa
                 scope="agent",
                 lifetime="persistent",
                 expression=None,
-                semantic_type="custom",
                 readable_by=["engine"],
                 writable_by=["engine"],
                 exposed_to=[],

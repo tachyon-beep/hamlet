@@ -5,7 +5,7 @@ items:
     name: Pebble
     icon: P
     exclusive: true
-    vfs_profile: default_item
+    item_profile: default_item
     duration: null
     cooldown: null
     interactions: {local_commands: [], inventory_commands: [], on_pickup: [], on_use: [], on_drop: []}

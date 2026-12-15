@@ -299,7 +299,7 @@ global carries no posthumous advance into the next episode.
   global is the world's value, an agent variable — a meter included — the world's agent's row)
 - `item.<name>`: the state of the item the pipeline is bound to (an item-scoped effect, an item
   interaction, a `for_each: inventory_items` element); refused where no item is bound. An item
-  interaction reads its item type's `vfs_profile` only. An item-scoped effect's or an inventory
+  interaction reads its item type's `item_profile` only. An item-scoped effect's or an inventory
   element's item is chosen at run time, so it reads only state every item profile declares with
   one type (the intersection); a name some profile lacks refuses at compile, naming the profiles
   that declare it.
@@ -1741,7 +1741,6 @@ variables:
     scope: agent
     type: bool
     lifetime: episode
-    semantic_type: custom
     expression: null
     readable_by: [engine]
     writable_by: [engine]

@@ -46,7 +46,6 @@ def _declaration(var_id: str, *, scope: str, type: str, initial_value: Any, writ
         "type": type,
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": writable_by,
         "exposed_to": [],

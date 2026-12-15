@@ -262,7 +262,6 @@ def test_typed_reference_target_is_held_to_the_effect_scope(tmp_path: Path) -> N
             "type": "agent_ref",
             "lifetime": "episode",
             "expression": None,
-            "semantic_type": "custom",
             "bounds": None,
             "initial_value": None,
             "readable_by": ["engine"],

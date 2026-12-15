@@ -109,7 +109,7 @@ def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | No
     """
     errors = CompilationErrorCollector(stage="Static write authorization")
     registry = {v.id: v for v in raw.variables.declarations if v.scope != VariableScope.ITEM}
-    items = {(v.profile, v.id): v for v in raw.variables.declarations if v.scope == VariableScope.ITEM}
+    items = {(v.item_profile, v.id): v for v in raw.variables.declarations if v.scope == VariableScope.ITEM}
     effect_scopes: dict[str, EffectScope] = {}
     zero_capacity: set[str] = set()
     if raw.effects is not None:
@@ -118,7 +118,7 @@ def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | No
             zero_capacity = {scope for scope, budget in raw.effects.max_active_effects.items() if budget == 0}
 
     def identity(variable: VariableDeclaration) -> str:
-        return f"{variable.profile}:{variable.id}" if variable.profile is not None else variable.id
+        return f"{variable.item_profile}:{variable.id}" if variable.item_profile is not None else variable.id
 
     def check(variable: VariableDeclaration | None, origin: str) -> None:
         if variable is not None and "engine" not in variable.writable_by:
@@ -132,7 +132,7 @@ def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | No
         """An authored write (action, transition rule, command pipeline): authorized, and not expression-owned."""
         check(variable, origin)
         if variable is not None and variable.expression is not None:
-            declared_at = locate(source_map, variable_location_key(variable.profile, variable.id))
+            declared_at = locate(source_map, variable_location_key(variable.item_profile, variable.id))
             errors.add(
                 f"{origin} writes variable '{identity(variable)}', which is computed by its expression "
                 f"'{variable.expression}' (declared at {declared_at}). Profile evaluation recomputes it after every "
@@ -257,7 +257,7 @@ def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | No
 
     for variable in raw.variables.declarations:
         if variable.expression is not None:
-            check(variable, f"{variable_location_key(variable.profile, variable.id)}:expression")
+            check(variable, f"{variable_location_key(variable.item_profile, variable.id)}:expression")
     for action_index, action in enumerate(raw.actions.actions.custom_actions):
         for write_index, write in enumerate(action.writes):
             check_authored(registry.get(write.variable_id), f"actions:{action.name}:writes[{write_index}]")
@@ -281,9 +281,9 @@ def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | No
             prefix = f"items:item_types[{index}].interactions"
             for stage in ("on_pickup", "on_use", "on_drop"):
                 nodes = [CommandConfig.model_validate(command) for command in getattr(item.interactions, stage)]
-                commands(nodes, f"{prefix}.{stage}", item.vfs_profile, ITEM_BINDINGS)
+                commands(nodes, f"{prefix}.{stage}", item.item_profile, ITEM_BINDINGS)
             for stage in ("local_commands", "inventory_commands"):
                 for verb_index, verb in enumerate(getattr(item.interactions, stage)):
                     nodes = [CommandConfig.model_validate(command) for command in verb.effects]
-                    commands(nodes, f"{prefix}.{stage}[{verb_index}].effects", item.vfs_profile, ITEM_BINDINGS)
+                    commands(nodes, f"{prefix}.{stage}[{verb_index}].effects", item.item_profile, ITEM_BINDINGS)
     errors.check_and_raise()

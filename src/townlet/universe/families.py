@@ -28,7 +28,7 @@ from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.config.terminals_config import TerminalsConfig
-from townlet.config.variables_config import VariablesConfig
+from townlet.config.variables_config import VariablesConfig, is_item_profile_name
 from townlet.identity import ResolvedValue, identity, resolve_value
 from townlet.universe.source_map import validation_pointer, variable_location_key
 
@@ -259,8 +259,11 @@ def _resolved_rule_identity(value: RulesConfig, ctx: HashContext) -> ResolvedVal
 
 def _variable(value: Any) -> str | tuple[str, str] | None:
     identity = _field("id")(value)
-    if isinstance(identity, str) and value.get("scope") == "item" and isinstance(value.get("profile"), str):
-        return value["profile"], identity
+    if isinstance(identity, str) and value.get("scope") == "item":
+        profile = value.get("item_profile")
+        if not is_item_profile_name(profile):
+            return None  # Let schema validation report the malformed binding.
+        return profile, identity
     return identity
 
 

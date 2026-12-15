@@ -1,6 +1,5 @@
 """Upgrade expression calls without silently changing the period used by a level."""
 
-import json
 import re
 from collections.abc import Iterator
 from functools import cached_property
@@ -19,6 +18,8 @@ from townlet.universe.families import typed_decl
 from townlet.vfs.namespace import TRANSITION_RULE, Namespace
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression import Constant, ExpressionParser, TypeChecker, TypeCheckError
+
+from .yaml_edit import render_flow_value
 
 # Match calls in authored expression fields only, never in descriptions or quoted
 # arguments (including an escaped quote or comma in an action name).
@@ -83,7 +84,7 @@ class _Pack:
             literal = ExpressionParser().parse(period)
         except ParseBaseException as exc:
             raise ValueError(f"Expected an explicit period matching day_length, got {period!r}") from exc
-        if not isinstance(literal, Constant) or type(literal.value) not in (float, int):
+        if not isinstance(literal, Constant) or (type(literal.value) is not int and type(literal.value) is not float):
             raise ValueError(f"Compare the dynamic period {period!r} with each day_length before removing it")
         self.windows.append((path, line, family, literal.value))
 
@@ -113,7 +114,7 @@ class _Pack:
 
 def _argument_ends(text: str, start: int) -> list[int]:
     """Indices of the top-level commas and closing parenthesis of a call."""
-    ends = []
+    ends: list[int] = []
     depth = 0
     for token in _SEPARATOR.finditer(text, start):
         if token[0] == "(":
@@ -180,7 +181,7 @@ def _render(token: yaml.ScalarToken, text: str, old: str) -> str:
     # A new keyword argument introduces ": ", which is not safe in plain YAML.
     # Block scalars may have consumed a line break before the next entry.
     suffix = old[len(old.rstrip("\r\n")) :]
-    return json.dumps(text, ensure_ascii=False) + suffix
+    return render_flow_value(text) + suffix
 
 
 def migrate(root: Path) -> None:

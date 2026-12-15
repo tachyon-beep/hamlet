@@ -484,15 +484,6 @@ class TestRecordingWriterProcessing:
         metadata = make_test_episode_metadata(episode_id=101)
         assert writer._should_record_episode(metadata) is False
 
-    def test_writer_refuses_config_without_criteria(self, recording_output_dir):
-        from townlet.config.run_config import RecordingConfig
-
-        with pytest.raises(ValueError, match="criteria"):
-            _writer(
-                recording_output_dir,
-                RecordingConfig(enabled=False, output_dir="recordings", max_queue_size=1000, compression="lz4", criteria=None, lane=0),
-            )
-
     def test_write_episode_with_lz4_compression(self, recording_output_dir):
         writer = _writer(recording_output_dir, recording_config(compression="lz4"))
 

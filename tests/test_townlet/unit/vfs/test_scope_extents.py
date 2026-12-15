@@ -29,7 +29,6 @@ AFFORDANCE_VARIABLE = {
     "type": "agent_ref",
     "lifetime": "tick",
     "expression": None,
-    "semantic_type": "custom",
     "bounds": None,
     "initial_value": None,
     "exposed_to": [],

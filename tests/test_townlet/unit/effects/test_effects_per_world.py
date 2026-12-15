@@ -61,7 +61,6 @@ def _declaration(var_id: str, *, scope: str = "global", lifetime: str = "episode
         "type": "scalar",
         "lifetime": lifetime,
         "expression": None,
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],

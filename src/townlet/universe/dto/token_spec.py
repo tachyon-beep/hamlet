@@ -63,21 +63,21 @@ class TokenSubject:
     """What a token-spec refusal is about, in declaration terms.
 
     The token derivations know declarations, not files: the universe compiler maps a
-    subject to the author's ``file:line`` through its source map. ``profile`` is the
+    subject to the author's ``file:line`` through its source map. ``item_profile`` is the
     item profile of an item-scoped variable and None for every other subject; ``name``
     is None for the declaration-level subjects (``effects``, ``stratum``, ``brain``).
     """
 
     kind: TokenSubjectKind
     name: str | None
-    profile: str | None
+    item_profile: str | None
 
     @property
     def display(self) -> str:
         if self.kind == "variable":
-            if self.profile is None:
+            if self.item_profile is None:
                 return f"Variable '{self.name}'"
-            return f"Item variable '{self.profile}:{self.name}'"
+            return f"Item variable '{self.item_profile}:{self.name}'"
         if self.kind == "affordance":
             return f"Affordance '{self.name}'"
         if self.kind == "effect":
@@ -397,7 +397,7 @@ class ExposedVariable:
     bounds: tuple[float, float] | None
     owner_slot: int | None = None
     #: The item profile of an item-scoped variable (its ``id`` is then ``"<profile>.<name>"``).
-    profile: str | None = None
+    item_profile: str | None = None
     #: One row of an affordance-scope variable: the slot of the affordance token it belongs to.
     #: Its ``default`` is then that row's declared initial value.
     affordance_slot: int | None = None
@@ -405,14 +405,14 @@ class ExposedVariable:
     @property
     def reference(self) -> str:
         """How a report names this variable: its id, or ``profile:name`` for an item-profile variable."""
-        if self.profile is None:
+        if self.item_profile is None:
             return self.id
-        return f"{self.profile}:{self.id.removeprefix(f'{self.profile}.')}"
+        return f"{self.item_profile}:{self.id.removeprefix(f'{self.item_profile}.')}"
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "shape", tuple(self.shape))
-        if self.profile is not None and not self.id.startswith(f"{self.profile}."):
-            raise ValueError(f"Variable '{self.id}': an item-profile variable's id must be qualified by its profile {self.profile!r}")
+        if self.item_profile is not None and not self.id.startswith(f"{self.item_profile}."):
+            raise ValueError(f"Variable '{self.id}': an item-profile variable's id must be qualified by its profile {self.item_profile!r}")
         if self.scope not in SCOPE_VOCABULARY:
             raise ValueError(f"Variable '{self.reference}': scope {self.scope!r} is not a VariableScope member {SCOPE_VOCABULARY}")
         if self.semantic_type not in SEMANTIC_TYPE_VOCABULARY:
@@ -434,9 +434,9 @@ class ExposedVariable:
     @property
     def subject(self) -> TokenSubject:
         """This declaration as a refusal subject (profile-qualified for item variables)."""
-        if self.profile is None:
+        if self.item_profile is None:
             return TokenSubject("variable", self.id, None)
-        return TokenSubject("variable", self.id[len(self.profile) + 1 :], self.profile)
+        return TokenSubject("variable", self.id[len(self.item_profile) + 1 :], self.item_profile)
 
 
 @dataclass(frozen=True)
@@ -1593,7 +1593,7 @@ def exposed_variable_declarations(
                         (),
                         compiled_var.normalization,
                         compiled_var.bounds,
-                        profile=profile_name,
+                        item_profile=profile_name,
                     )
                 )
     return tuple(declarations)
@@ -1603,10 +1603,10 @@ def _require_static_access(
     subject: TokenSubject, readable_by: Sequence[str], writable_by: Sequence[str], exposed_to: Sequence[str]
 ) -> None:
     assert subject.name is not None
-    if subject.profile is None:
+    if subject.item_profile is None:
         variable_id = subject.name
     else:
-        variable_id = f"{subject.profile}:{subject.name}"
+        variable_id = f"{subject.item_profile}:{subject.name}"
     try:
         validate_static_access(variable_id, readable_by, writable_by, exposed_to)
     except ValueError as exc:
@@ -1623,7 +1623,7 @@ def _variable_element_artifacts(
     """Derive variable bindings and their complete fixed payloads in one pass. An exposed
     affordance-scope variable binds one row per affordance token slot."""
     declarations = exposed_variable_declarations(compiled_vfs_profiles, vfs_variables)
-    item_declarations = [exposed for exposed in declarations if exposed.profile is not None]
+    item_declarations = [exposed for exposed in declarations if exposed.item_profile is not None]
     if item_declarations and item_capacity_value <= 0:
         names = ", ".join(exposed.reference for exposed in item_declarations)
         raise TokenSpecRefusalError(
@@ -1674,7 +1674,7 @@ def _variable_element_artifacts(
         if exposed.scope == VariableScope.AFFORDANCE.value:
             for row in affordance_rows(exposed, affordance_bindings):
                 emit(row, owner_capacity=None)
-        elif exposed.profile is None:
+        elif exposed.item_profile is None:
             emit(exposed, owner_capacity=None)
         else:
             for owner_slot in range(item_capacity_value):

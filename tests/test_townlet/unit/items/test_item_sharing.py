@@ -22,7 +22,7 @@ def _make_catalog(*, exclusive: bool) -> ItemsCatalogConfig:
         name="Test Item",
         icon="*",
         id="test_item",
-        vfs_profile="test_profile",
+        item_profile="test_profile",
         duration=None,
         cooldown=None,
         interactions=interactions,

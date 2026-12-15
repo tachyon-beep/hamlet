@@ -26,7 +26,7 @@ variables:
     lifetime: episode
     semantic_type: custom
     exposed_to: [agent]
-    profile: cell
+    item_profile: cell
     normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
     initial_value: 1.0
     bounds: null

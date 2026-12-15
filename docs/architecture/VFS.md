@@ -155,10 +155,11 @@ this pass; the full pack is in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md)
 ### 3.1 The declaration
 
 A pack has exactly one `variables` declaration (pack scope only; a copy under `levels/` is
-refused). Each entry declares `id`, `scope`, `type`, `lifetime`, `semantic_type`, an initial
-value (or a tensor `initial_value_mode`), `bounds`, `readable_by`, `writable_by` and
-`exposed_to`, plus `normalization` when exposed, `expression` (null for stored state) and `profile`
-for item state. The contract, with every refusal, is
+refused). Each entry declares `id`, `scope`, `type`, `lifetime`, an initial value (or
+a tensor `initial_value_mode`), `bounds`, `readable_by`, `writable_by`, `exposed_to` and
+`expression` (null for stored state). Exposed variables also declare `normalization`
+and `semantic_type`. Item state selects an `item_profile` from `variables.item_profiles`.
+The contract, with every refusal, is
 [variables.md](../config-schemas/variables.md); the DTO is
 `config/variables_config.py` (`VariableDeclaration`, `extra="forbid"`).
 
@@ -167,7 +168,7 @@ for item state. The contract, with every refusal, is
 | `scope` | which instances hold a value (§3.3) |
 | `type` | `scalar` (float32), `bool`, fixed or N-wide int/float vectors, references (`agent_ref`, `item_ref`, `affordance_ref`, `effect_ref`), tensors (`vfs/schema.py:449-466`) |
 | `lifetime` | `tick` (reset before each step), `episode` (reset with the environment), `persistent` (carried across resets and saved in checkpoints) |
-| `semantic_type` | `temporal` or `custom` (`vfs/semantic_type.py`); feeds the token descriptor and the clock detector |
+| `semantic_type` | Only exposed variables declare `temporal` or `custom`. The token descriptor and clock detector read this field. |
 | `bounds` | `[low, high]` on a stored numeric scalar of any scope, or `null`; the engine clamps a bounded variable after every write that fires and at `clamp_and_validate` |
 | `readable_by`, `writable_by`, `exposed_to` | the access policy (§4) |
 | `normalization` | how an exposed value is scaled into its token (§5.2) |
@@ -332,7 +333,6 @@ A useful pattern the closed vocabulary does support is ground truth beside a per
   scope: "agent"
   type: "scalar"
   lifetime: "episode"
-  semantic_type: "custom"
   expression: null
   initial_value: 1.0
   bounds: null

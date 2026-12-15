@@ -22,6 +22,8 @@ def edit_meter_variable(pack: Path, name: str, **fields: Any) -> None:
     document = yaml.safe_load(path.read_text())
     declaration = next(d for d in document["variables"]["declarations"] if d["id"] == name)
     declaration.update(fields)
+    if fields.get("exposed_to") == []:
+        del declaration["semantic_type"]
     path.write_text(yaml.safe_dump(document, sort_keys=False))
 
 

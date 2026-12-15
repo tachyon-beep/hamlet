@@ -50,6 +50,18 @@ if a change would alter an unrelated field. Remove any non-null `when_ast`
 and supply the predicate as `when` before migration. An empty `when_ast`
 is discarded.
 
+The tool renames `profile` on item variables and `vfs_profile` on item types
+to `item_profile`. Keep the list of names in `variables.item_profiles`.
+If both the old and new fields occur on one row, choose one before migration.
+The tool drops `semantic_type` where `exposed_to: []`. It preserves the
+labels used by exposed variables and clocks.
+
+The tool removes `recording.enabled: true` and replaces a disabled recording
+block with `recording: null`. Each run envelope needs either that explicit
+null or a [recording block](../docs/config-schemas/run.md#checkpoints-and-recordings).
+Start a new run in an empty directory. The tool migrates declarations only.
+Renaming a checkpoint cannot convert its saved state.
+
 For each effective drive and learner pair the migrator moves `intrinsic` to
 the learner and sets `reward_transform: {type: none}`. It creates a local
 learner when inherited settings differ. With `adaptive_rnd` it adds an
