@@ -47,6 +47,7 @@ variables:
     type: scalar
     lifetime: tick
     semantic_type: custom
+    expression: null
     exposed_to: [agent]
     initial_value: 0.0
     bounds: null
@@ -59,6 +60,7 @@ variables:
     type: scalar
     lifetime: tick
     semantic_type: custom
+    expression: null
     exposed_to: [agent]
     initial_value: 0.0
     bounds: null
@@ -71,6 +73,7 @@ variables:
     type: tensor2d
     lifetime: episode
     semantic_type: custom
+    expression: null
     exposed_to: [agent]
     initial_value_mode: zeros
     bounds: null
@@ -84,6 +87,7 @@ variables:
     type: vecNf
     lifetime: tick
     semantic_type: custom
+    expression: null
     exposed_to: []
     initial_value: [0.0, 0.0]
     bounds: null

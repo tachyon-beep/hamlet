@@ -121,6 +121,7 @@ def test_vfs_expressions_access_bars(tmp_path):
                 name=name,
                 description="Set the acting world's energy",
                 when="true",
+                source_affordance=None,
                 commands=[],
                 writes=[
                     dict(

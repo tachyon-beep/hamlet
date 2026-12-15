@@ -142,8 +142,8 @@ def test_unknown_nested_effect_spawn_names_catalog_and_source(tmp_path: Path) ->
         ),
         (
             "levels/L0_demo/items.yaml",
-            "      spawn_count: 2",
-            '      spawn_count: 2\n      when: "1 +"',
+            "when: null",
+            'when: "1 +"',
             "items[0].when",
         ),
     ],
@@ -166,9 +166,9 @@ def test_nested_expression_syntax_diagnostics_have_field_lines(
     assert "1 +" in issue.message
 
 
-@pytest.mark.parametrize("when, authored_ast", [("energy > 0.0", None), (None, "not a compiled tree")])
+@pytest.mark.parametrize("when", ["energy > 0.0", None])
 def test_compiling_item_predicate_does_not_write_onto_declaration(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, when: str | None, authored_ast: str | None
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, when: str | None
 ) -> None:
     from townlet.universe.raw_configs_v21 import RawConfigsV21
 
@@ -176,9 +176,7 @@ def test_compiling_item_predicate_does_not_write_onto_declaration(
     path = pack / "levels/L0_demo/items.yaml"
     text = path.read_text()
     if when is not None:
-        path.write_text(text.replace("      spawn_count: 2", f'      spawn_count: 2\n      when: "{when}"'))
-    else:
-        path.write_text(text.replace("      spawn_count: 2", f'      spawn_count: 2\n      when_ast: "{authored_ast}"'))
+        path.write_text(text.replace("when: null", f'when: "{when}"'))
     raw = RawConfigsV21.from_experiment_dir(pack)
     authored = raw.levels["L0_demo"].items_appearance
     assert authored is not None
@@ -191,4 +189,18 @@ def test_compiling_item_predicate_does_not_write_onto_declaration(
     (compiled_rule,) = appearance.items
 
     assert (compiled_rule.when_ast is not None) == (when is not None)
-    assert rule.when_ast == authored_ast
+    assert rule.when_ast is None
+    assert "when_ast" not in rule.model_fields_set
+
+
+@pytest.mark.parametrize("value", ["null", "false", "'not a compiled tree'"])
+def test_item_predicate_ast_is_compiler_owned(tmp_path: Path, value: str) -> None:
+    pack = _copy(REFERENCE, tmp_path)
+    path = pack / "levels/L0_demo/items.yaml"
+    text = path.read_text()
+    assert "when: null" in text
+    path.write_text(text.replace("when: null", f"when: null\n      when_ast: {value}"))
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(pack, use_cache=False)
+    assert "when_ast" in str(caught.value)
+    assert "when" in caught.value.issues[0].message

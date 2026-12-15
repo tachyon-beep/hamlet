@@ -4,6 +4,7 @@ variables:
   item_profiles: []
   declarations:
   - id: energy
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -16,6 +17,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Physical energy for movement and actions
   - id: health
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -28,6 +30,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Physical health, death at 0
   - id: satiation
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -40,6 +43,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Hunger level, affects health cascade
   - id: hygiene
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -52,6 +56,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Cleanliness, affects mood and social
   - id: money
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -64,6 +69,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 999999.0}
     description: Economic resource for purchasing
   - id: fitness
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -76,6 +82,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Physical conditioning from exercise
   - id: mood
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -88,6 +95,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Mental state, affects energy cascade
   - id: social
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -100,6 +108,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Social connection level
   - id: deficit_energy
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -112,6 +121,7 @@ variables:
     description: How far below target energy (0.0 = at/above target)
     bounds: null
   - id: time_since_last_eat
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -124,6 +134,7 @@ variables:
     description: Timesteps since last EAT action
     bounds: null
   - id: need_tokens
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -137,6 +148,7 @@ variables:
     description: "Flattened variable-element token rows: 4 tokens x 3 features."
     bounds: null
   - id: position
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent

@@ -255,11 +255,12 @@ rules:
   version: "1.0"
   rules:
   - id: exhaustion
+    priority: null
     phase: after_effects
     condition: "tiredness > 0.8"
     writes:
     - {variable_id: health, expression: "-0.02", composition: additive_delta,
-       condition: null, clamp: null, effect: null}
+       condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
 
 # terminals.yaml: what counts as done
 terminals:
@@ -507,6 +508,8 @@ actions:
   - name: PUSH
     description: Add one to zyjkl
     when: "true"
+    commands: []
+    source_affordance: null
     writes:
     - {variable_id: zyjkl, expression: "zyjkl + 1.0", condition: null, composition: overwrite,
        phase: after_interactions, priority: 0, clamp: null, telemetry_label: push}
@@ -683,12 +686,16 @@ actions:
   - name: MINE                    # expressible
     description: Mine
     when: "true"
+    commands: []
+    source_affordance: null
     writes:
     - {variable_id: minerals, expression: "minerals + 5.0", condition: null, composition: additive_delta,
        phase: after_interactions, priority: 0, clamp: null, telemetry_label: mine}
   - name: RAID                    # BLOCKED: a write lands on the acting world's agent row only; no pair scope (config/rules_config.py:38-40; docs/remediation/STATUS.md §3)
     description: Take minerals from the nearest rival
     when: "true"
+    commands: []
+    source_affordance: null
     writes:
     - {variable_id: minerals, target: nearest_rival, ...}   # BLOCKED: no target agent; `target` is not a write field (vfs/schema.py:318)
   labels: {preset: gaming}
@@ -794,24 +801,11 @@ dominated by one ruling, S1, so `AGENTS.md` is the critical path for the motivat
 
 ### Hidden defaults met along the way
 
-The "no hidden defaults" rule is mostly honoured: every family the sketches use requires its
-fields. Three exceptions turned up, all in modules the defaults linter whitelists as "To clean up"
-(`.defaults-whitelist.txt:131-134`):
-
-- an affordance's `costs` and `costs_per_tick` default to `{}`, `opening_hours.schedule` to `[]`
-  and `duration_ticks` to `None` (`config/affordances_v2_config.py:58-60, 96-103, 125-129`).
-  *Landed since (#121, 00f971ec):* `costs`, `costs_per_tick` and `opening_hours` are deleted;
-  `duration_ticks=None` stays (`config/affordances_v2_config.py:82-86`), refused where a
-  multi-tick interaction lacks it;
-- a custom action's `source_affordance` defaults to `None` and `writes` to `[]`
-  (`config/actions_config.py:35-45`);
-- a rule write's `phase`, `priority` and `telemetry_label` are derived from the rule when
-  omitted (`docs/config-schemas/rules.md`, "Field Reference").
-
-None changes behaviour in a surprising way ("no cost", "no writes"), but each is a default the
-student never sees. `EXPERIMENTS.md` (settings tiers) is the place to rule on them. q18 rules that
-the compiler enforces no hidden defaults, with the item, action and rule defaults removed in the
-next schema move. *Not built yet: at 00f971ec the action and rule defaults above remain.*
+In 0.2.1, a custom action declares `source_affordance` and `writes` even
+when they are `null` and `[]`. A rule write declares `phase`, `priority`
+and `telemetry_label`. A null requests the [documented derivation](../config-schemas/rules.md).
+Multi-tick affordances still require a duration. Costs and opening hours
+now use commands and expressions.
 
 ---
 

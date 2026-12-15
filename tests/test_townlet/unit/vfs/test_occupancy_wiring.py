@@ -32,6 +32,7 @@ OCCUPIED_BY_VARIABLE = {
     "bounds": None,
     "initial_value": -1.0,
     "lifetime": "episode",
+    "expression": None,
     "semantic_type": "custom",
     "exposed_to": [],
     "description": "Agent id currently claiming this affordance, -1 when free",

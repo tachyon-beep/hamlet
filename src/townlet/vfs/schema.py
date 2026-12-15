@@ -331,7 +331,7 @@ class WriteSpec(BaseModel):
         )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", revalidate_instances="always")
 
     variable_id: str = Field(
         min_length=1,
@@ -353,9 +353,7 @@ class WriteSpec(BaseModel):
         "multiplicative_modifier",
         "min",
         "max",
-        "clamp",
         "priority_write",
-        "last_write_wins",
         "claim_if_free",
         "capacity_claim",
     ] = Field(
@@ -368,6 +366,7 @@ class WriteSpec(BaseModel):
     )
 
     priority: int = Field(
+        strict=True,
         ge=0,
         description="Non-negative ordering key within the transition phase",
     )

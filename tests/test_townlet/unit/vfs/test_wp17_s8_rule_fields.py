@@ -14,11 +14,13 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 from textwrap import indent
+from types import SimpleNamespace
 
 import pytest
 import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
+from townlet.config.rules_config import TransitionRuleConfig
 from townlet.identity import identity
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -27,7 +29,7 @@ from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.vfs import compile_vtc_transition_rules
-from townlet.vfs.schema import VariableScope
+from townlet.vfs.schema import VariableScope, WriteSpec
 from townlet.vfs.vtc import VTCWriteRefusalError, VTCWriteTarget
 
 WITNESS = Path(__file__).resolve().parents[4] / "configs" / "static_epistemic_access"
@@ -47,11 +49,18 @@ TARGETS = {
 }
 
 
-def _rule(expression: str, *, condition: str | None = None, effect: str | None = None, rule_id: str = "r", target: str = "state") -> dict:
-    write: dict = {"variable_id": target, "expression": expression, "composition": "additive_delta"}
-    if effect is not None:
-        write["effect"] = effect
-    return {"id": rule_id, "phase": PHASE, "condition": condition, "writes": [write]}
+def _rule(expression: str, *, condition: str | None = None, label: str | None = None, rule_id: str = "r", target: str = "state") -> dict:
+    write = {
+        "variable_id": target,
+        "expression": expression,
+        "composition": "additive_delta",
+        "condition": None,
+        "clamp": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": label,
+    }
+    return {"id": rule_id, "phase": PHASE, "condition": condition, "priority": None, "writes": [write]}
 
 
 # --- derived reads ------------------------------------------------------------------------
@@ -78,19 +87,19 @@ def test_an_expression_naming_nothing_declared_refuses_at_compile() -> None:
 @pytest.mark.parametrize("field,value", [("reads", ["gsum"]), ("kind", "social_residue")])
 def test_a_mapping_source_carrying_a_deleted_field_is_refused(field: str, value: object) -> None:
     """The compiler's raw-mapping path (serialized sources, tests) refuses the deleted fields too."""
-    with pytest.raises(ValueError, match=f"declares '{field}'"):
+    with pytest.raises(ValueError, match=field):
         compile_vtc_transition_rules([{**_rule("1.0"), field: value}], TARGETS)
 
 
 # --- telemetry -----------------------------------------------------------------------------
 
 
-def test_telemetry_label_is_rule_id_and_effect_or_variable() -> None:
+def test_telemetry_label_is_explicit_or_derived_from_rule_id_and_variable() -> None:
     program = compile_vtc_transition_rules(
-        [_rule("1.0", effect="pressure_delta", rule_id="labelled"), _rule("1.0", rule_id="bare")],
+        [_rule("1.0", label="pressure_delta", rule_id="labelled"), _rule("1.0", rule_id="bare")],
         TARGETS,
     )
-    assert sorted(rule.telemetry_label for rule in program.rules) == ["bare:state", "labelled:pressure_delta"]
+    assert sorted(rule.telemetry_label for rule in program.rules) == ["bare:state", "pressure_delta"]
     assert not any(hasattr(rule, "kind") for rule in program.rules)
 
 
@@ -153,7 +162,9 @@ WRITE = """      - variable_id: public_state
         composition: additive_delta
         condition: null
         clamp: null
-        effect: null
+        phase: null
+        priority: null
+        telemetry_label: null
 """
 
 
@@ -168,7 +179,7 @@ def test_authored_reads_fails_at_parse_with_location(tmp_path: Path) -> None:
         tmp_path,
         "reads",
         _rules(
-            'version: "1.0"\nrules:\n  - id: inc\n    phase: '
+            'version: "1.0"\nrules:\n  - id: inc\n    priority: null\n    phase: '
             + PHASE
             + "\n    reads: [no_such_variable]\n    condition: null\n    writes:\n"
             + WRITE
@@ -185,7 +196,7 @@ def test_authored_kind_fails_at_parse_with_location(tmp_path: Path) -> None:
         tmp_path,
         "kind",
         _rules(
-            'version: "1.0"\nrules:\n  - id: inc\n    kind: institutional_rule\n    phase: '
+            'version: "1.0"\nrules:\n  - id: inc\n    kind: institutional_rule\n    priority: null\n    phase: '
             + PHASE
             + "\n    condition: null\n    writes:\n"
             + WRITE
@@ -202,7 +213,10 @@ def test_old_family_name_fails_at_parse_with_location(tmp_path: Path) -> None:
     pack = _pack(
         tmp_path,
         "old_family",
-        'version: "1.0"\nsocial_residue:\n  - id: inc\n    phase: ' + PHASE + "\n    condition: null\n    writes:\n" + WRITE,
+        'version: "1.0"\nsocial_residue:\n  - id: inc\n    priority: null\n    phase: '
+        + PHASE
+        + "\n    condition: null\n    writes:\n"
+        + WRITE,
     )
     (issue,) = _issues(pack)
     assert issue.code == ErrorCode.DECLARATION_UNKNOWN
@@ -215,7 +229,10 @@ def test_new_family_compiles_and_runs_with_derived_reads(tmp_path: Path) -> None
         tmp_path,
         "new_family",
         _rules(
-            'version: "1.0"\nrules:\n  - id: inc\n    phase: ' + PHASE + '\n    condition: "immutable_scale > 0.0"\n    writes:\n' + WRITE
+            'version: "1.0"\nrules:\n  - id: inc\n    priority: null\n    phase: '
+            + PHASE
+            + '\n    condition: "immutable_scale > 0.0"\n    writes:\n'
+            + WRITE
         ),
     )
     universe = UniverseCompiler().compile(pack, use_cache=False)
@@ -230,7 +247,9 @@ def test_new_family_compiles_and_runs_with_derived_reads(tmp_path: Path) -> None
 
 
 def test_transition_rules_participate_in_native_world_identity(tmp_path: Path) -> None:
-    document = _rules('version: "1.0"\nrules:\n  - id: inc\n    phase: ' + PHASE + "\n    condition: null\n    writes:\n" + WRITE)
+    document = _rules(
+        'version: "1.0"\nrules:\n  - id: inc\n    priority: null\n    phase: ' + PHASE + "\n    condition: null\n    writes:\n" + WRITE
+    )
     before, after = (
         UniverseCompiler().compile(_pack(tmp_path, name, source), use_cache=False)
         for name, source in (("before", document), ("after", document.replace('expression: "1.0"', 'expression: "2.0"')))
@@ -243,7 +262,9 @@ def _overwrite(value: float, label: str) -> dict:
     return {
         "variable_id": "public_state",
         "expression": str(value),
-        "composition": "last_write_wins",
+        "composition": "overwrite",
+        "priority": None,
+        "phase": None,
         "condition": None,
         "clamp": None,
         "telemetry_label": label,
@@ -255,7 +276,8 @@ def _overwrite_rule(rule_id: str, *writes: dict) -> dict:
         "id": rule_id,
         "phase": PHASE,
         "condition": None,
-        "writes": [{**write, "effect": None} for write in writes],
+        "priority": None,
+        "writes": list(writes),
     }
 
 
@@ -270,7 +292,7 @@ def _value_after_step(universe: CompiledUniverse, action: str) -> float:
     return env.vfs_registry.get("public_state", reader="engine").item()
 
 
-def test_two_storing_rules_without_priorities_refuse_naming_both(tmp_path: Path) -> None:
+def test_two_storing_rules_with_null_priorities_refuse_naming_both(tmp_path: Path) -> None:
     """Both rules read one snapshot, so which one stores last would be an implicit order: refused."""
     rules = [_overwrite_rule("first", _overwrite(1.0, "a")), _overwrite_rule("second", _overwrite(2.0, "b"))]
     with pytest.raises(CompilationError) as refused:
@@ -294,7 +316,7 @@ def test_authored_rule_priorities_bind_declaration_order(tmp_path: Path) -> None
     assert before.resume_hash_for_level(LEVEL) != after.resume_hash_for_level(LEVEL)
 
 
-def test_explicit_implicit_rule_priority_and_phase_have_one_identity(tmp_path: Path) -> None:
+def test_numeric_and_derived_rule_priority_and_phase_have_one_identity(tmp_path: Path) -> None:
     implicit = _overwrite_rule("first", _overwrite(1.0, "a"))
     baseline = _compile_rules(tmp_path, "implicit", [implicit])
     explicit_rule = _compile_rules(tmp_path, "rule", [{**implicit, "priority": 0}])
@@ -349,9 +371,89 @@ def test_tied_overwrites_ignore_labels_but_follow_declaration_order(tmp_path: Pa
     assert {key for key in before if before[key] != after[key]} == expected_movers
 
 
+@pytest.mark.parametrize("kind", ["action", "rule_writes", "rules"])
+def test_overwrite_clamp_field_bounds_the_result_and_changes_identity(tmp_path: Path, kind: str) -> None:
+    writes = [{**_overwrite(1.0, "a"), "priority": 0}, {**_overwrite(2.0, "b"), "priority": 0}]
+    baseline = _compile_tied_overwrites(tmp_path, "baseline", kind, writes)
+    bounded = _compile_tied_overwrites(tmp_path, "bounded", kind, [writes[0], {**writes[1], "clamp": [-0.5, 0.75]}])
+    action = "ADVANCE" if kind == "action" else "WAIT"
+    assert [_value_after_step(u, action) for u in (baseline, bounded)] == [2.0, 0.75]
+    assert baseline.resume_hash_for_level(LEVEL) != bounded.resume_hash_for_level(LEVEL)
+
+
 # --- ActionConfig.reads -------------------------------------------------------------------
 
 
 def test_runtime_action_has_no_reads_field() -> None:
     """`ActionConfig.reads` and its `RuntimeAction` mirror are deleted: nothing consumed them."""
     assert "reads" not in {field.name for field in dataclasses.fields(RuntimeAction)}
+
+
+@pytest.mark.parametrize("effect", [None, "old_label"])
+def test_mapping_write_refuses_deleted_effect_even_with_a_label(effect):
+    source = _rule("1.0", label="chosen")
+    source["writes"][0]["effect"] = effect
+    with pytest.raises(ValueError, match=r"\beffect\b"):
+        compile_vtc_transition_rules([source], TARGETS)
+
+
+def test_null_ordering_fields_and_label_request_derivation():
+    sources = [_rule("1.0", rule_id="r"), _rule("1.0", rule_id="s")]
+    sources[0]["priority"] = 5
+    for source in sources:
+        source["writes"].append({**source["writes"][0], "telemetry_label": "explicit"})
+    program = compile_vtc_transition_rules(sources, TARGETS)
+    assert [(rule.phase, rule.priority, rule.telemetry_label) for rule in program.rules] == [
+        (PHASE, 1, "s:state"),
+        (PHASE, 2, "explicit"),
+        (PHASE, 5, "r:state"),
+        (PHASE, 6, "explicit"),
+    ]
+
+
+@pytest.mark.parametrize("field", ["priority", "phase", "telemetry_label"])
+def test_mapping_write_cannot_omit_derived_fields(field):
+    source = _rule("1.0")
+    del source["writes"][0][field]
+    with pytest.raises(ValueError, match=field):
+        compile_vtc_transition_rules([source], TARGETS)
+
+
+def test_write_telemetry_label_locates_the_failed_write():
+    source = _rule("1.0", target="missing", label="chosen")
+    with pytest.raises(VTCWriteRefusalError, match="write 'chosen'.*missing"):
+        compile_vtc_transition_rules([source], TARGETS)
+
+
+@pytest.mark.parametrize("field", ["reads", "kind", "effect"])
+def test_attribute_objects_cannot_bypass_deleted_field_checks(field: str) -> None:
+    source = _rule("1.0")
+    if field == "effect":
+        source["writes"] = [SimpleNamespace(**source["writes"][0], effect="ignored")]
+        candidate = source
+    else:
+        candidate = SimpleNamespace(**source, **{field: "ignored"})
+    with pytest.raises(ValueError, match="valid dictionary or instance"):
+        compile_vtc_transition_rules([candidate], TARGETS)
+
+
+@pytest.mark.parametrize("value", [False, True, "0", 1.0])
+def test_only_integer_priorities_can_order_overlapping_writes(value: object) -> None:
+    rule = _rule("1.0")
+    with pytest.raises(ValueError, match="priority"):
+        compile_vtc_transition_rules([{**rule, "priority": value}], TARGETS)
+    write = rule["writes"][0]
+    write["priority"] = value
+    with pytest.raises(ValueError, match="priority"):
+        compile_vtc_transition_rules([rule], TARGETS)
+    with pytest.raises(ValueError, match="priority"):
+        WriteSpec.model_validate({**write, "phase": PHASE, "telemetry_label": "amount"})
+
+
+@pytest.mark.parametrize("typed", [True, False])
+def test_rule_compiler_revalidates_typed_writes(typed):
+    rule = TransitionRuleConfig.model_validate(_rule("1.0"))
+    rule.writes[0].composition = "last_write_wins"
+    source = rule if typed else {**_rule("1.0"), "writes": rule.writes}
+    with pytest.raises(ValueError, match="composition"):
+        compile_vtc_transition_rules([source], TARGETS)

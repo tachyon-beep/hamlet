@@ -25,6 +25,13 @@ and a global variable, or a meter by its bare id (`energy`). Use `when: "true"` 
 action has no condition. Omitting the field, using a non-boolean expression, or
 reading an unknown name is an error. A masked custom action cannot run its writes.
 
+Every custom action declares `source_affordance` and `writes`. Use `source_affordance: null`
+when no affordance is bound and `writes: []` when no state updates are scheduled. For a
+plain store use `composition: overwrite`. The separate `clamp` field sets post-write bounds
+or takes `null`. See [rule writes](rules.md#writes-that-share-a-target) for how writes combine.
+Action writes always declare a concrete phase, nonnegative integer priority and nonempty `telemetry_label`.
+The label identifies the write in diagnostics and does not affect checkpoint compatibility.
+
 Every custom action also declares `commands`, a command list (`[]` for none) in the grammar of
 [effects](effects.md) and affordance interactions: `modify`, `let`, `spawn_effect`, `spawn_item`,
 `sample`, `if`, `for_each`, `switch`, `parallel` and `delay`. It runs in the movement step, in
@@ -43,6 +50,7 @@ actions:
     - name: EAT
       when: "apples > 0"
       description: "Eat an apple"
+      source_affordance: null
       writes: []
       commands:
         - modify: apples
@@ -88,18 +96,26 @@ actions:
     - name: "WAIT"
       description: "Do nothing this tick"
       when: "true"
+      source_affordance: null
+      writes: []
       commands: []
     - name: "BUY"
       description: "Buy one unit at the current price"
       when: "gold >= price"
+      source_affordance: null
+      writes: []
       commands: []
     - name: "TELEPORT_HOME"
       description: "Return home"
       when: "true"
+      source_affordance: null
+      writes: []
       commands: []
     - name: "SPRINT"
       description: "Sprint when there is enough energy"
       when: "energy >= 0.5"
+      source_affordance: null
+      writes: []
       commands: []
 ```
 

@@ -4,11 +4,10 @@ items:
   - id: pebble
     name: Pebble
     icon: P
-    tags: [pebble]
     exclusive: true
     vfs_profile: default_item
     duration: null
     cooldown: null
-    interactions: {on_pickup: [], on_use: [], on_drop: []}
+    interactions: {local_commands: [], inventory_commands: [], on_pickup: [], on_use: [], on_drop: []}
   max_items_per_agent: 1
   max_items_in_world: 1

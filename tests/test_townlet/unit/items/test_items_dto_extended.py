@@ -24,7 +24,7 @@ def _placement(**fields: object) -> SpawnPlacementConfig:
 
 class TestItemTypeConfigValidation:
     def _base_interactions(self) -> ItemInteractionsConfig:
-        return ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[])
+        return ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[])
 
     def test_valid_minimal_item(self):
         item = ItemTypeConfig(
@@ -32,8 +32,9 @@ class TestItemTypeConfigValidation:
             id="apple",
             name="Apple",
             icon="🍎",
-            tags=["food"],
             vfs_profile="food",
+            duration=None,
+            cooldown=None,
             interactions=self._base_interactions(),
         )
         assert item.id == "apple"
@@ -56,8 +57,9 @@ class TestItemTypeConfigValidation:
                 id=bad_id,
                 name="Bad",
                 icon="❌",
-                tags=["bad"],
                 vfs_profile="food",
+                duration=None,
+                cooldown=None,
                 interactions=self._base_interactions(),
             )
 
@@ -68,13 +70,14 @@ class TestItemTypeConfigValidation:
                 id="apple",
                 name="Apple",
                 icon="🍎",
-                tags=["food"],
+                duration=None,
+                cooldown=None,
                 interactions=self._base_interactions(),  # type: ignore[arg-type]
             )
 
     def test_interactions_require_known_commands(self):
         with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
-            ItemInteractionsConfig(on_pickup=[{"noop": True}], on_use=[], on_drop=[])
+            ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[{"noop": True}], on_use=[], on_drop=[])
 
     def test_initial_state_allows_various_types(self):
         # initial_state lives on ItemAppearanceRuleConfig; ensure it accepts mixed types
@@ -82,6 +85,7 @@ class TestItemTypeConfigValidation:
             item_type="apple",
             spawn_count=1,
             placement={"mode": "random"},
+            max_total=None,
             schedule=None,
             when=None,
             # non-schema fields should be ignored here; this is a placeholder to ensure DTO accepts dict
@@ -149,6 +153,7 @@ class TestItemAppearanceRuleConfigValidation:
             schedule=None,
             placement={"mode": "random"},
             when=None,
+            max_total=kwargs.pop("max_total", None),
             **kwargs,
         )
 
@@ -156,6 +161,7 @@ class TestItemAppearanceRuleConfigValidation:
         rule = ItemAppearanceRuleConfig(
             item_type="apple",
             spawn_count=2,
+            max_total=None,
             schedule=_schedule(type="periodic", period=5),
             placement=_placement(mode="random"),
             when="energy > 0.2",
@@ -187,9 +193,10 @@ class TestItemsCatalogConfigValidation:
             id=id_,
             name=id_.capitalize(),
             icon="🧰",
-            tags=["tag"],
             vfs_profile="food",
-            interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+            duration=None,
+            cooldown=None,
+            interactions=ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[]),
         )
 
     def test_valid_catalog_multiple_items(self):
@@ -230,6 +237,8 @@ class TestItemsAppearanceConfigValidation:
                     item_type="apple",
                     spawn_count=1,
                     placement=_placement(mode="random"),
+                    max_total=None,
+                    when=None,
                     schedule=_schedule(type="periodic", period=5),
                 )
             ],

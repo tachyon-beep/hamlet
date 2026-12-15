@@ -31,6 +31,7 @@ WITNESS_LEVEL = "L0_simple"
 def _write_rule(rule_id: str, phase: str, variable_id: str, expression: str) -> dict[str, Any]:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": phase,
         "condition": None,
         "writes": [
@@ -40,7 +41,9 @@ def _write_rule(rule_id: str, phase: str, variable_id: str, expression: str) -> 
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -110,6 +113,7 @@ def _witness_with_probes(tmp_path: Path) -> Path:
                 "scope": "agent",
                 "type": "scalar",
                 "lifetime": "episode",
+                "expression": None,
                 "semantic_type": "custom",
                 "readable_by": ["engine"],
                 "writable_by": ["engine"],

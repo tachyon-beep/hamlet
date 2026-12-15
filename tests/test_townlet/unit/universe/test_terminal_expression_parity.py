@@ -120,6 +120,7 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
             scope="global",
             type=kind,
             lifetime="episode",
+            expression=None,
             semantic_type="custom",
             readable_by=["engine"],
             writable_by=["engine"],

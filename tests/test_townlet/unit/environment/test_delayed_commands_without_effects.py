@@ -42,6 +42,7 @@ def _variable(variable_id: str) -> dict:
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "readable_by": ["engine"],
         "writable_by": ["engine"],
@@ -83,7 +84,7 @@ def pack(tmp_path_factory: pytest.TempPathFactory) -> Path:
     _dump(pack / "variables.yaml", variables)
     actions = _yaml(pack / "actions.yaml")
     actions["actions"]["custom_actions"].append(
-        {"name": "LATER", "when": "true", "description": "Delay", "writes": [], "commands": _delayed("later", 2)}
+        {"name": "LATER", "when": "true", "description": "Delay", "writes": [], "source_affordance": None, "commands": _delayed("later", 2)}
     )
     _dump(pack / "actions.yaml", actions)
     level = pack / "levels" / LEVEL
@@ -204,6 +205,7 @@ def test_an_item_command_delays_without_effects(tmp_path: Path) -> None:
             "when": "true",
             "description": "Drop a coin here",
             "writes": [],
+            "source_affordance": None,
             "commands": [{"spawn_item": "coin", "position": "target", "quantity": 1}],
         }
     )

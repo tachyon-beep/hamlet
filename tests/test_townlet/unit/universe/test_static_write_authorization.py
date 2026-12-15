@@ -19,6 +19,7 @@ def _raw():
             scope="agent",
             type="scalar",
             lifetime="episode",
+            expression=None,
             semantic_type="custom",
             bounds=None,
             initial_value=3.0,
@@ -110,6 +111,7 @@ def test_conditional_action_and_social_writes_are_checked():
             "rules": [
                 {
                     "id": "bad",
+                    "priority": None,
                     "phase": "after_effects",
                     "condition": "false",
                     "writes": [
@@ -119,7 +121,9 @@ def test_conditional_action_and_social_writes_are_checked():
                             "composition": "overwrite",
                             "condition": None,
                             "clamp": None,
-                            "effect": None,
+                            "phase": None,
+                            "priority": None,
+                            "telemetry_label": None,
                         }
                     ],
                 },
@@ -156,10 +160,17 @@ def test_affordance_and_qualified_item_hook_write_targets_refuse():
                 id="locked_item",
                 name="Locked",
                 icon="x",
-                tags=["locked"],
                 exclusive=True,
                 vfs_profile="locked",
-                interactions={"on_use": [{"modify": "item.secret", "value": "3"}]},
+                duration=None,
+                cooldown=None,
+                interactions={
+                    "on_pickup": [],
+                    "on_drop": [],
+                    "local_commands": [],
+                    "inventory_commands": [],
+                    "on_use": [{"modify": "item.secret", "value": "3"}],
+                },
             )
         ],
     )
@@ -182,6 +193,7 @@ def test_compiler_hook_refuses_known_action_with_source_origin(tmp_path):
         scope="agent",
         lifetime="episode",
         type="scalar",
+        expression=None,
         semantic_type="custom",
         bounds=None,
         initial_value=0.0,
@@ -221,7 +233,15 @@ def test_unsupported_authored_initial_state_refuses_at_typed_boundary():
     assert command_error.value.errors()[0]["type"] == "extra_forbidden"
     with pytest.raises(ValidationError, match="initial_state") as appearance_error:
         ItemAppearanceRuleConfig.model_validate(
-            {"item_type": "item", "spawn_count": 1, "placement": {"mode": "random"}, "schedule": None, "initial_state": {"secret": 3.0}}
+            {
+                "item_type": "item",
+                "spawn_count": 1,
+                "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
+                "schedule": None,
+                "initial_state": {"secret": 3.0},
+            }
         )
     assert appearance_error.value.errors()[0]["type"] == "extra_forbidden"
 

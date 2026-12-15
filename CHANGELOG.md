@@ -61,6 +61,17 @@ Validate each converted pack, recompile it and start a new training run.
   chosen policy, action counts, the winning terminal, outcome and success score.
   A cap counts as zero on the success curve.
 
+- Declare `source_affordance` and `writes` on actions, `expression` on
+  variables, and `priority` on rules. Rule writes require `phase`,
+  `priority` and `telemetry_label`. Use `null` to select the documented
+  derivation. Remove the old `effect` label. Replace `composition: clamp`
+  and `composition: last_write_wins` with `overwrite` and keep any `clamp`
+  bounds. Changing a diagnostic label preserves exact resume.
+- Remove `tags` from item types. Declare `duration`, `cooldown` and all five
+  interaction lists. Each custom verb needs a nonempty command list.
+  `items_appearance` requires `items` and each spawn needs `max_total` and
+  `when`. Use `[]` for no entries and `null` for no limit or predicate.
+
 #### Episode measures
 
 - Packs can declare [measures](docs/config-schemas/measures.md) for terminal and outcome
@@ -73,6 +84,9 @@ Validate each converted pack, recompile it and start a new training run.
   The selected progress measure also controls the clock and any adaptive annealing.
 
 #### Diagnostics
+
+- Run `python -m townlet.universe check` for token census advice. Compilation
+  and text inspection no longer emit the advisory lines.
 
 - `python -m townlet.universe check` warns when a sampled scalar change leaves a value
   close to a literal terminal threshold. The advisory leaves float32 comparisons, episode

@@ -8,7 +8,7 @@ from enum import Enum, auto
 from itertools import chain
 from typing import TYPE_CHECKING, Any, Protocol, cast, overload
 
-from pydantic import BaseModel, ConfigDict, StrictInt
+from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
@@ -30,7 +30,7 @@ from townlet.config.stratum_config import StratumConfig
 from townlet.config.terminals_config import TerminalsConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.identity import ResolvedValue, identity, resolve_value
-from townlet.universe.source_map import variable_location_key
+from townlet.universe.source_map import validation_pointer, variable_location_key
 
 if TYPE_CHECKING:
     from townlet.universe.declarations import Decl, DeclarationStore
@@ -661,7 +661,17 @@ def decode_families(
         data = payload[field]
         value = None
         if data is not None:
-            value = family.schema.model_validate(data)
+            try:
+                value = family.schema.model_validate(data)
+            except ValidationError as exc:
+                errors = []
+                for issue in exc.errors(include_url=False):
+                    pointer = validation_pointer(data, issue["loc"])
+                    location = f"{field_name}.{field}"
+                    if pointer:
+                        location += f":{pointer}"
+                    errors.append(f"Compiled universe cache field '{location}': {issue['msg']}")
+                raise ValueError("\n".join(errors)) from exc
         if value is None and family.required_at(level):
             raise ValueError(f"{field_name}.{field}: required declaration cannot be null")
         values[family.key] = value

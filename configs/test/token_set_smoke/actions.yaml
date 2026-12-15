@@ -4,10 +4,14 @@ actions:
 
   custom_actions:
     - name: WAIT
+      source_affordance: null
+      writes: []
       when: "true"
       description: "Do nothing (pass turn)"
       commands: []
     - name: REST
+      source_affordance: null
+      writes: []
       when: "true"
       description: "Passive energy recovery (test action)"
       commands: []

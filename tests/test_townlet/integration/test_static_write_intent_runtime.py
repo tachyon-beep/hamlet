@@ -16,6 +16,7 @@ def _declaration(identifier, scope, lifetime, writers):
         scope=scope,
         lifetime=lifetime,
         type="scalar",
+        expression=None,
         semantic_type="custom",
         bounds=None,
         initial_value=3.0,

@@ -19,14 +19,18 @@
 **When to Read**: Authoring any "state changes every tick when ..." mechanic — decay, accumulation, social traces (trust damage, reputation, sanctions), wear — or debugging why a rule does or does not fire
 
 **AI-Friendly Summary**:
-The `rules` declaration (conventionally `<config_pack>/rules.yaml`, or `levels/<level>/rules.yaml` for one level) is the authoring surface for VTC transition rules. Each rule declares a `phase`, an optional `condition`, and one or more writes to `global`, `agent` or `affordance` VFS variables (a meter is an `agent` variable), executed by `env.step` at the declared phase (canonically `after_effects`). The declaration is validated at load by a no-defaults DTO (`townlet.config.rules_config.RulesConfig`, `extra="forbid"`): unknown or typo'd keys fail at parse, and the behavioural fields `condition`, `clamp`, `effect` must be set explicitly (`null` included). What a rule reads is derived from its ASTs at compile (`CompiledVTCTransitionRule.reads`); masking follows the target variable's declared scope, never an authored annotation; telemetry identifies a rule by its `id`.
+The `rules` declaration schedules writes to `global`, `agent` and `affordance` variables.
+A meter is an `agent` variable. Each rule declares its phase, priority, condition and
+writes. Every write declares every field in the [field reference](#field-reference).
+Use explicit `null` values to request the documented derivations. The compiler
+derives the rule's reads from its expressions and conditions.
 
 **Reading Strategy**:
 - **Quick Reference**: "Field Reference" below
 - **Examples**: `docs/architecture/VFS.md` §6.5 (every `rules` example there, and the one below, is compiled and stepped in a scratch copy of `configs/default_curriculum` by `tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py`, which checks that each write moves its target)
 
 **Related Documents**:
-- `docs/architecture/VFS.md` §6.3 (write semantics) and §6.5 (transition rules, the `effect` label)
+- `docs/architecture/VFS.md` §6.3 (write semantics) and §6.5 (transition rules)
 - `docs/config-schemas/variables.md` - VFS variable scopes (`global`, `agent`, `affordance`) and the phase order
 - `docs/config-schemas/expressions.md` - expression language used by `condition` / `expression`
 
@@ -42,7 +46,10 @@ See [declaration discovery](declarations.md).
 
 **Schema**: `townlet.config.rules_config.RulesConfig`
 
-**Compiled by**: `UniverseCompiler` → `compile_vtc_transition_rules` → `VTCTransitionSchedule.transition_rule_program`, executed by `VTCTransitionRunner` at each rule's phase inside `env.step`. The compiled program participates in `transition_graph_hash` (and therefore `vfs_hash`) and in the level's `rules_hash`, which gates resume, so adding or editing a rule changes checkpoint provenance. The hash is over the rule's declared fields with `expression` and `condition` as canonical ASTs: a respelling that parses identically is the same rule; the derived `reads` are not hashed because the ASTs already are.
+The compiler lowers the effective rules into `VTCTransitionSchedule.transition_rule_program`.
+Checkpoint identity covers the compiled behavior, including the resolved phases and
+priorities and the parsed expressions and conditions. Equivalent expressions have the same
+identity. Diagnostic labels and the list of reads derived from the expressions are excluded.
 
 ## File Structure
 
@@ -52,6 +59,7 @@ rules:
   rules:                    # required list (may be empty, but say so explicitly)
     - id: "seen_stealing_damages_reputation"
       phase: "after_effects"
+      priority: null                   # use the rule index
       condition: "was_observed and chosen_action == STEAL"   # or null
       writes:
         - variable_id: "public_reputation"
@@ -59,7 +67,9 @@ rules:
           composition: "additive_delta"
           condition: null                # combined (AND) with the rule condition when set
           clamp: null                    # or [low, high]; see "Writes that share a target"
-          effect: "reputation_delta"     # effect label, or null
+          phase: null                  # inherit the rule phase
+          priority: null               # rule priority plus the write index
+          telemetry_label: "reputation_delta"
 ```
 
 The compiler derives this rule's reads as `("chosen_action", "was_observed")` — the
@@ -85,31 +95,35 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 
 | field | required | notes |
 |---|---|---|
-| `id` | yes | unique across the fragments of one `rules` declaration; the telemetry label is `id:effect` (or `id:variable_id` when `effect` is null) |
-| `phase` | yes | canonically `after_effects`; writes inherit it; any phase in the closed graph is admitted, except that a write to a bounded variable (a meter, or any `bounds: [low, high]` variable) must run at `clamp_and_validate` or earlier (it is held to its bounds at its phase commit, and the end-of-transition bounds invariant runs there) |
-| `condition` | yes, nullable | rule-level gate; `null` = unconditional |
-| `writes` | yes, non-empty | see below |
-| `priority` | no (computed) | orders writes that share a target and phase; when omitted the compiled order is declaration order, but a pair whose result depends on order refuses unless both author one (see below) |
+| `id` | yes | Unique across fragments of one declaration. |
+| `phase` | yes | A transition phase such as `after_effects`. Writes to bounded variables must run by `clamp_and_validate`. |
+| `condition` | yes, nullable | A boolean gate. Use `null` for an unconditional rule. |
+| `writes` | yes | At least one write. |
+| `priority` | yes, nullable | A nonnegative integer. `null` uses the rule's zero-based index in declaration order. |
 
 ### Write (`writes[]`)
 
-| field | required | notes |
+| Field | Required | Meaning |
 |---|---|---|
-| `variable_id` | yes | a declared VFS variable, a meter included, by its bare id (compile-time checked) |
-| `expression` | yes | `additive_delta` expressions are deltas, not post-update values |
-| `composition` | yes | `WriteSpec`'s vocabulary minus the action-only occupancy claims: `overwrite`, `additive_delta`, `multiplicative_modifier`, `min`, `max`, `clamp`, `priority_write`, `last_write_wins`; `claim_if_free`/`capacity_claim` fail at parse. On a `bool` target `additive_delta` and `multiplicative_modifier` are refused at compile (`[VTC-WRITE-TYPE]`); `min` and `max` act as `and` and `or` |
-| `condition` | yes, nullable | ANDed with the rule condition |
-| `clamp` | yes, nullable | `[low, high]` post-write bounds; refused on a `bool` or reference target, which has no numeric value to bound, and on an `additive_delta` that shares its target and phase with another write |
-| `effect` | yes, nullable | vocabulary label (see VFS.md §6.5); used in the derived telemetry label |
-| `phase`, `priority`, `telemetry_label` | no (computed) | derived from the rule when omitted |
+| `variable_id` | yes | A declared VFS variable by its bare id. |
+| `expression` | yes | Value to compose. For `additive_delta` supply the amount to add. |
+| `composition` | yes | `overwrite`, `additive_delta`, `multiplicative_modifier`, `min`, `max` or `priority_write`. Occupancy claims are action-only. On a `bool` target `min` and `max` act as `and` and `or`. Additive and multiplicative writes to a `bool` fail compilation. |
+| `condition` | yes, nullable | An extra gate combined with the rule condition using `and`. Use `null` for no extra gate. |
+| `clamp` | yes, nullable | Inclusive post-write bounds `[low, high]` or `null` for no clamp. Refused on boolean and reference targets, and on a shared additive write. |
+| `phase` | yes, nullable | Override the rule phase or write `null` to inherit it. |
+| `priority` | yes, nullable | A nonnegative integer or `null` for the rule's effective priority plus this write's zero-based index. |
+| `telemetry_label` | yes, nullable | A nonempty name for diagnostics. `null` derives `rule_id:variable_id`. |
 
-> **Parsed but never run (ruling q25, 12 Dec 2026: to be cut).** Three things above parse and
-> change no behaviour. The `clamp` and `last_write_wins` compositions store the expression's
-> value exactly as `overwrite` does (`src/townlet/vfs/vtc.py:646`); the per-write `clamp:` field
-> is a different thing and does bound the write. The `effect` label feeds only the derived
-> telemetry label, which appears in error text. Ruling q25 refuses or cuts such surface; until
-> that lands, use `overwrite` and treat `effect` as a comment. The derived `phase`, `priority`
-> and `telemetry_label` are hidden defaults that ruling q18 removes (not built yet).
+Booleans, strings and floating-point values cannot declare a priority.
+For example, a rule with `priority: 5` gives its first two writes priorities 5 and 6
+when both writes request derivation. If both writes must share priority 5, set
+`priority: 5` on each write.
+
+**Upgrading to 0.2.1.** Use `overwrite` for a plain store. The old `clamp` and
+`last_write_wins` composition names are rejected. Retain any `clamp: [low, high]`
+field on that write. Remove `effect` and keep an existing `telemetry_label`.
+For a write formerly labelled only by `effect: spent` on rule `pay`, use
+`telemetry_label: "pay:spent"` to retain its diagnostic name.
 
 ### Writes that share a target
 
@@ -120,18 +134,20 @@ declared `bounds`, once.
 - **`additive_delta` writes always compose.** The deltas that fire on one element are added to
   the phase-entry value in ascending order of value, never in declaration order, so the result
   depends only on the entry value and the set of deltas: reordering or renaming the rules cannot
-  move it, to the bit. Such a write may not carry its own `clamp:` when another write shares
-  its target and phase (a clamp between deltas would make the sum depend on their order);
-  declare `bounds` on the variable instead.
-- **Every other pair is order-dependent and refuses at compile** unless each write authors
-  `priority` (on the rule or the write; an action write always does). That covers two
+  move it, to the bit. When another write shares its target and phase, use `clamp: null`.
+  Applying a clamp between deltas would make the sum depend on their order. To limit the
+  total, declare `bounds` on the variable.
+- **Every other pair is order-dependent and refuses at compile** unless each write has
+  a numeric `priority` on the rule or the write. A pair of `null` values requests
+  derivation and does not authorize an order-dependent store. Action writes always
+  have numeric priorities. That covers two
   `overwrite`s (and the other storing compositions), `overwrite` with `additive_delta`,
   `multiplicative_modifier` with `additive_delta`, `min` with `max`, and `min` or `max` with
   `additive_delta`. The refusal names both writes with their `file:line`:
 
   > rules `a` (rules.yaml:4) and `b` (rules.yaml:12) both store `energy` in `after_movement`.
   > They read one snapshot, so if both fire, `b` replaces `a` and `a`'s change is lost. Use
-  > `additive_delta` with value `-c`, or give each a `priority`.
+  > `additive_delta` with value `-c`, or give each a numeric `priority`.
 
   With priorities the writes compose in ascending `priority`, action writes before rules on a
   tie, then in declaration order. Writes of two different actions never both fire, so they
@@ -168,7 +184,7 @@ These functions are agent-shaped, one value per world's agent: a rule writing a 
 - **A `social_residue:` document** (the old family name) → `[DECLARATION_UNKNOWN] Unknown
   declaration fields: ['social_residue', 'version']` at the document's `file:line`. It is not
   an alias.
-- Omitting `condition`/`clamp`/`effect` → load error; write `null` to mean "none".
+- Omitting a required nullable key fails at load. Use `null` as described in the field reference.
 - `variable_id` naming no declared variable → compile error (`UAC-STATIC-WRITE`, "... names no
   variable or item state a transition write or rule can read"), at the rule's `file:line`.
 - An expression or condition naming an undeclared variable → compile error (`VTC-WRITE-TYPE`,

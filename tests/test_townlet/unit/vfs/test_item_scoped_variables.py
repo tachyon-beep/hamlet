@@ -39,6 +39,7 @@ def test_item_variable_uses_the_canonical_declaration_contract():
         "bounds": None,
         "initial_value": 100.0,
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "exposed_to": [],
     }

@@ -44,6 +44,7 @@ def _declaration(variable_id: str, scope: str, **extra: Any) -> dict[str, Any]:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "readable_by": ["engine"],
         "writable_by": ["engine"],
@@ -102,6 +103,7 @@ def _action_write(variable_id: str, expression: str, *, condition: str | None = 
 def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | None = None) -> dict[str, Any]:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": "after_effects",
         "condition": condition,
         "writes": [
@@ -111,7 +113,9 @@ def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | N
                 "composition": "additive_delta",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

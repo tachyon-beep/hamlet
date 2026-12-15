@@ -43,6 +43,7 @@ def _declaration(var_id: str, *, scope: str = "global", exposed: bool = False, *
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
@@ -166,12 +167,15 @@ def test_the_engine_tick_is_the_same_instant_in_every_world(tmp_path: Path) -> N
 def test_a_global_rule_advances_each_world_independently(tmp_path: Path) -> None:
     rule = {
         "id": "afterglow",
+        "priority": None,
         "phase": "after_effects",
         "condition": "visits > 0.0",
         "writes": [
             {
                 "variable_id": "afterglow",
-                "effect": "advance",
+                "phase": None,
+                "priority": None,
+                "telemetry_label": "advance",
                 "expression": "1.0",
                 "composition": "additive_delta",
                 "condition": None,

@@ -25,7 +25,14 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
     shutil.copytree(source, pack)
     actions = yaml.safe_load((pack / "actions.yaml").read_text())
     actions["actions"]["custom_actions"].append(
-        {"name": "DISABLED", "description": "Global disabled control", "when": "true", "commands": []}
+        {
+            "name": "DISABLED",
+            "description": "Global disabled control",
+            "when": "true",
+            "source_affordance": None,
+            "writes": [],
+            "commands": [],
+        }
     )
     _write(pack / "actions.yaml", actions)
     _write(
@@ -40,13 +47,12 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
                         "id": "token",
                         "name": "Token",
                         "icon": "T",
-                        "tags": ["token"],
                         "exclusive": True,
                         "vfs_profile": "default_item",
                         "description": "Pickup legality witness",
                         "duration": None,
                         "cooldown": None,
-                        "interactions": {"on_pickup": [], "on_use": [], "on_drop": []},
+                        "interactions": {"local_commands": [], "inventory_commands": [], "on_pickup": [], "on_use": [], "on_drop": []},
                     }
                 ],
             }
@@ -68,6 +74,7 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
                             "profile": "default_item",
                             "type": "scalar",
                             "lifetime": "episode",
+                            "expression": None,
                             "semantic_type": "custom",
                             "exposed_to": [],
                             "readable_by": ["engine", "agent"],
@@ -86,7 +93,16 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
         {
             "items_appearance": {
                 "version": "1.0",
-                "items": [{"item_type": "token", "spawn_count": 1, "placement": {"mode": "random"}, "schedule": None}],
+                "items": [
+                    {
+                        "item_type": "token",
+                        "spawn_count": 1,
+                        "placement": {"mode": "random"},
+                        "max_total": None,
+                        "when": None,
+                        "schedule": None,
+                    }
+                ],
             }
         },
     )
@@ -106,6 +122,7 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
                     "rules": [
                         {
                             "id": "authored_lane_death",
+                            "priority": None,
                             "phase": "after_effects",
                             "condition": "tick >= where(agent_id == 0, 1.0, 3.0)",
                             "writes": [
@@ -115,7 +132,9 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
                                     "composition": "overwrite",
                                     "condition": None,
                                     "clamp": None,
-                                    "effect": None,
+                                    "phase": None,
+                                    "priority": None,
+                                    "telemetry_label": None,
                                 }
                             ],
                         }

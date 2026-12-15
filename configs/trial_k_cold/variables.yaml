@@ -6,6 +6,7 @@ variables:
   - default_item
   declarations:
   - id: energy
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -18,6 +19,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Energy
   - id: health
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -30,6 +32,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Health
   - id: comfort
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -42,6 +45,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Thermal comfort; the world drives this down while it is cold
   - id: insulation_worn
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -54,6 +58,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Insulation currently worn by this agent (sourced from the garment's item VFS)
   - id: cold_bite
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -66,6 +71,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Magnitude of cold that landed on this agent on the last world tick
   - id: world_temp
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: global
@@ -76,6 +82,7 @@ variables:
     initial_value: 1.0
     bounds: null
   - id: season_clock
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: global
@@ -86,6 +93,7 @@ variables:
     initial_value: 0.0
     bounds: null
   - id: winter_ticks
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: global
@@ -96,6 +104,7 @@ variables:
     initial_value: 0.0
     bounds: null
   - id: position
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -107,6 +116,7 @@ variables:
     description: Normalized agent position in [0, 1]^2 range
     bounds: null
   - id: insulation
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: item

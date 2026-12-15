@@ -34,6 +34,16 @@ replace null action lists with `{custom: []}`, declare the former Q-head setting
 and set each grid's structure limit to its existing connected region count.
 Review that limit if you plan to add walls.
 
+For actions and items, the tool spells out empty lists and nullable fields.
+A stored variable gains `expression: null`. A rule or write gets `priority: null`
+where it used declaration order. A null write phase inherits the rule phase.
+A null write label uses the rule and variable IDs. The migration preserves a
+custom `telemetry_label` or, for a legacy `effect`, writes the old diagnostic
+label. It drops item `tags` and converts the former `clamp` and `last_write_wins`
+compositions to `overwrite`, preserving any independent `clamp` bounds.
+Give each custom item command at least one effect. Expand shared YAML aliases
+if a change would alter an unrelated field.
+
 For each effective drive and learner pair the migrator moves `intrinsic` to
 the learner and sets `reward_transform: {type: none}`. It creates a local
 learner when inherited settings differ. With `adaptive_rnd` it adds an

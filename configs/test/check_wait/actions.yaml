@@ -2,10 +2,14 @@ actions:
   version: '1.0'
   custom_actions:
   - name: WAIT
+    source_affordance: null
+    writes: []
     when: "true"
     description: Wait
     commands: []
   - name: PAUSE
+    source_affordance: null
+    writes: []
     when: "true"
     description: Another way to wait
     commands: []

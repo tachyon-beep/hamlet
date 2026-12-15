@@ -54,6 +54,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
         "scope": scope,
         "type": type,
         "lifetime": lifetime,
+        "expression": None,
         "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
@@ -186,6 +187,7 @@ def test_transition_rule_reads_an_expression_variable_on_the_same_tick(tmp_path:
     """A rule after the action phases sees `rich_t` evaluated on the post-action state, not its reset literal."""
     rule = {
         "id": "reward_rich",
+        "priority": None,
         "phase": RULE_PHASE,
         "condition": "rich_t",
         "writes": [
@@ -195,7 +197,9 @@ def test_transition_rule_reads_an_expression_variable_on_the_same_tick(tmp_path:
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -355,9 +359,21 @@ def test_tick_history_expression_read_by_a_write_refuses(condition: str) -> None
 def test_tick_history_expression_read_by_a_rule_refuses() -> None:
     rule = {
         "id": "r",
+        "priority": None,
         "phase": RULE_PHASE,
         "condition": "dropping",
-        "writes": [{"variable_id": "state", "expression": "1.0", "composition": "overwrite", "condition": None}],
+        "writes": [
+            {
+                "variable_id": "state",
+                "expression": "1.0",
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
+                "clamp": None,
+                "composition": "overwrite",
+                "condition": None,
+            }
+        ],
     }
     with pytest.raises(VTCWriteRefusalError, match="tick-lifetime expression variable 'lagged'"):
         compile_vtc_transition_rules([rule], _history_targets("tick"))

@@ -92,6 +92,7 @@ def _decl(var_id: str, *, type_: str = "scalar", scope: str = "agent", bounds: A
         "scope": scope,
         "type": type_,
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
@@ -563,6 +564,7 @@ def test_a_write_to_a_bounded_non_meter_variable_clamps(tmp_path: Path) -> None:
                 "rules": [
                     {
                         "id": "overcharge",
+                        "priority": None,
                         "phase": "after_effects",
                         "condition": None,
                         "writes": [
@@ -572,7 +574,9 @@ def test_a_write_to_a_bounded_non_meter_variable_clamps(tmp_path: Path) -> None:
                                 "composition": "additive_delta",
                                 "condition": None,
                                 "clamp": None,
-                                "effect": None,
+                                "phase": None,
+                                "priority": None,
+                                "telemetry_label": None,
                             }
                         ],
                     }
@@ -595,6 +599,7 @@ ITEMS_LEVEL = "L0_smoke"
 def _rule(rule_id: str, phase: str, variable_id: str, expression: str, *, composition: str = "additive_delta") -> dict[str, Any]:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": phase,
         "condition": None,
         "writes": [
@@ -604,7 +609,9 @@ def _rule(rule_id: str, phase: str, variable_id: str, expression: str, *, compos
                 "composition": composition,
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

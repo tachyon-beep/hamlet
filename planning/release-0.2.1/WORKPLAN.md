@@ -14,6 +14,8 @@ Keep the release branch usable while the schema changes are reviewed together.
 | T2 — Measures | Let authors declare episode scores separately from reward. | Check sources, early terminals, caps, cuts, publication failures and agreement across training and evaluation. |
 | T3 — Held-out evaluation | Score the checkpoint and declared baseline policies on one disjoint roster. | Test different training widths, world and episode draws, legal masks, baseline refusals and snapshot ownership. |
 | T8 — Measured progress and learner rewards | Select the clock measure, move curiosity to the learner and declare the target transform. | Check both directions, time caps and cuts, scaling, late provider failure, exact resume, transfer and identity. |
+| T5 — Explicit fields and write behavior | Remove hidden defaults and inert labels, require item behavior, and confine token advice to `check`. | Test omission and explicit nulls, write order and bounds, diagnostic labels, resume identity and the defaults ratchet. |
+| T6 — Consistent names | Use one item profile vocabulary, label exposed variables, simplify recording and name checkpoint boundaries. | Check migration, source locations, clock and cache identity, recording selection, checkpoint discovery, resume and transfer. |
 
 ## Integration record
 
@@ -46,6 +48,13 @@ Keep the release branch usable while the schema changes are reviewed together.
   [progress measure](../../docs/config-schemas/measures.md#measure-progress).
   The migration gives the 46 adaptive levels an explicit duration measure.
   Keep #88, #175, #134, #164, #177 and #128 open until the release merge.
+- **T5** makes [rule inheritance](../../docs/config-schemas/rules.md) explicit
+  and removes item tags and the redundant write compositions. Action writes,
+  writes in one rule and writes across rules produced the same results with
+  either old composition as with `overwrite`. The separate `clamp` bounds
+  still affect execution and resume. The source check uses named field and
+  function exceptions. The more general tier check belongs to A48.
+  Keep #126, #131, #132, #133 and #152 open until the release merge.
 
 In the T1 and T2 joint test, one world finished before dawn on a four-tick day and kept its
 declared empty value of −5. The other reached dawn with 0. Training and evaluation
@@ -80,11 +89,10 @@ and extend the [changelog](../../CHANGELOG.md) and shared migration as each trac
 ## Remaining dependencies
 
 Follow [the release order](NEXT-STEPS.md#c-capability-gaps-in-the-order-that-unblocks-the-most)
-and the [activity checks](ACTIVITIES.md). T1, T2, T3, T4, T7 and T8 share
+and the [activity checks](ACTIVITIES.md). T1, T2, T3, T4, T5, T7 and T8 share
 the integration schema. Q2 keeps float32 terminal timing with a warning.
 
-T5 removes hidden defaults and unused fields, and T6 consolidates names. Both must
-contribute to the same migration before the schema freezes.
+T6 contributes profile, hidden label and recording changes to the same migration.
 
 Before the single merge into `release-0.2.1`, rerun the migration from the release
 inputs, validate shipped packs, check the changelog, verify old-format refusals and

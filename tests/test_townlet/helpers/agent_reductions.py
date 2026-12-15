@@ -78,7 +78,7 @@ def var(var_id: str, scope: str, vtype: str, initial: Any, *, bounds: Any = None
         "exposed_to": [],
         "initial_value": initial,
         "bounds": bounds,
-        **({"expression": expression} if expression is not None else {}),
+        "expression": expression,
     }
 
 
@@ -117,10 +117,20 @@ def _actions(*, reductions: bool) -> dict[str, list[dict]]:
 def rule(rule_id: str, target: str, expression: str) -> dict:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": RULE_PHASE,
         "condition": None,
         "writes": [
-            {"variable_id": target, "expression": expression, "composition": "overwrite", "condition": None, "clamp": None, "effect": None}
+            {
+                "variable_id": target,
+                "expression": expression,
+                "composition": "overwrite",
+                "condition": None,
+                "clamp": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
+            }
         ],
     }
 
@@ -210,7 +220,14 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
             "actions": {
                 "version": "1.0",
                 "custom_actions": [
-                    {"name": name, "when": "true", "description": f"Pack R action {name}", "writes": writes, "commands": []}
+                    {
+                        "name": name,
+                        "when": "true",
+                        "description": f"Pack R action {name}",
+                        "writes": writes,
+                        "source_affordance": None,
+                        "commands": [],
+                    }
                     for name, writes in _actions(reductions=reductions).items()
                 ],
                 "labels": {"preset": "gaming"},
@@ -313,10 +330,9 @@ def add_items(pack: Path, *, when: str) -> None:
                         "description": "Spawn-predicate observable",
                         "duration": 1,
                         "cooldown": None,
-                        "interactions": {"on_pickup": [], "on_use": [], "on_drop": []},
+                        "interactions": {"local_commands": [], "inventory_commands": [], "on_pickup": [], "on_use": [], "on_drop": []},
                         "name": "Token",
                         "icon": "T",
-                        "tags": ["token"],
                     }
                 ],
                 "max_items_per_agent": 1,
@@ -335,6 +351,7 @@ def add_items(pack: Path, *, when: str) -> None:
                         "spawn_count": 1,
                         "placement": {"mode": "random"},
                         "when": when,
+                        "max_total": None,
                         "schedule": {"type": "periodic", "period": 1},
                     }
                 ],
