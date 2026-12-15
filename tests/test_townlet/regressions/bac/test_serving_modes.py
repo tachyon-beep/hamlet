@@ -10,7 +10,6 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import drop_lethal_terminals, read_level_documents, write_level_documents
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
@@ -56,17 +55,16 @@ def _pack(tmp_path, family, mode, items):
 
 def _training(tmp_path, family, mode, *, items=False, initial=False):
     pack = _pack(tmp_path, family, mode, items)
-    roster = WorldRosterDeclaration.from_dict({"schema": "world-roster-v1", "world_ids": ["world-a", "world-b"]})
     directory = tmp_path / "models"
     if initial:
-        with DemoRunner(pack, tmp_path / "trainer.db", directory, max_episodes=0, level_name=LEVEL, world_roster=roster) as bootstrap:
+        with DemoRunner(pack, tmp_path / "trainer.db", directory, max_episodes=0, level_name=LEVEL) as bootstrap:
             bootstrap.run()
-    with DemoRunner(pack, tmp_path / "trainer.db", directory, max_episodes=1, level_name=LEVEL, world_roster=roster) as runner:
+    with DemoRunner(pack, tmp_path / "trainer.db", directory, max_episodes=1, level_name=LEVEL) as runner:
         runner.run()
         run_id = read_training_run(tmp_path / "trainer.db").run_id
     latest = select_latest_checkpoint(directory, run_id=run_id)
     assert latest.next_episode == 1
-    return pack, roster, directory, run_id, latest.path
+    return pack, runner.world_roster, directory, run_id, latest.path
 
 
 def _server(training, **kwargs):
@@ -254,9 +252,7 @@ def test_live_numeric_latest_and_single_reset(tmp_path, monkeypatch, overrides):
     weights.add_(0.125)
     latest = _publish(directory, capture, 100000)
     other_directory = tmp_path / "unrelated"
-    with DemoRunner(
-        training[0], tmp_path / "other.db", other_directory, max_episodes=1, level_name=LEVEL, world_roster=training[1]
-    ) as runner:
+    with DemoRunner(training[0], tmp_path / "other.db", other_directory, max_episodes=1, level_name=LEVEL) as runner:
         runner.run()
     other_id = read_training_run(tmp_path / "other.db").run_id
     other_ref = select_latest_checkpoint(other_directory, run_id=other_id)
@@ -313,7 +309,7 @@ def test_live_numeric_latest_and_single_reset(tmp_path, monkeypatch, overrides):
     assert sum(component_sum) != pytest.approx(sum(total))
     assert [m["q_values"] for m in messages if m["type"] == "state_update"] == selected
     assert start["evaluation_view"]["world_identity"] == server.env.semantic_execution_identity
-    assert start["world_ids"] == ["world-a", "world-b"]
+    assert start["world_ids"] == ["w0", "w1"]
     stages = [lane["stage"] for lane in actual["lanes"]]
     assert stages == [0, 0]
     assert start["curriculum_stage"] == end["curriculum_stage"] == stages[0]

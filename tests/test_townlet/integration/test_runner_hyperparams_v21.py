@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 
 
@@ -36,7 +35,6 @@ def test_demorunner_threads_training_loop_hyperparameters(tmp_path: Path) -> Non
 
     runner = DemoRunner(
         config_dir=experiment_dir,
-        world_roster=WorldRosterDeclaration(tuple(f"world-{i}" for i in range(8))),
         level_name=level_name,
         db_path=db_path,
         checkpoint_dir=checkpoint_dir,

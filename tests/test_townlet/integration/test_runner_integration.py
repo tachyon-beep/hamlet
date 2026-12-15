@@ -12,12 +12,10 @@ import sqlite3
 import pytest
 
 from tests.test_townlet.helpers.config_builder import mutate_arena_yaml, mutate_level_documents, mutate_level_yaml
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.universe.errors import CompilationError
 
 LEVEL_NAME = "L0_test"
-RUNNER_WORLDS = WorldRosterDeclaration(tuple(f"runner-{idx}" for idx in range(8)))
 
 
 def _force_huber_loss(config_dir) -> None:
@@ -58,7 +56,6 @@ class TestRunnerRecordingIntegration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=2,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             # Verify recorder attribute exists and starts as None
@@ -90,7 +87,6 @@ class TestRunnerRecordingIntegration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=2,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             # Verify recording config is loaded
@@ -124,7 +120,6 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=3,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
@@ -166,7 +161,6 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=15,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
@@ -208,7 +202,6 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=5,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
@@ -269,7 +262,6 @@ class TestRunnerAffordanceTransitions:
             db_path=tmp_path / "visits.db",
             checkpoint_dir=tmp_path / "checkpoints",
             max_episodes=1,
-            world_roster=WorldRosterDeclaration(("visitor",)),
             level_name=LEVEL_NAME,
         ) as runner:
             selected = []
@@ -333,7 +325,6 @@ class TestRunnerConfigValidation:
                 db_path=tmp_path / "test.db",
                 checkpoint_dir=tmp_path / "checkpoints",
                 max_episodes=1,
-                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             )
 
@@ -355,7 +346,6 @@ class TestRunnerConfigValidation:
                 db_path=tmp_path / "test.db",
                 checkpoint_dir=tmp_path / "checkpoints",
                 max_episodes=1,
-                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             )
 
@@ -377,7 +367,6 @@ class TestRunnerResourceCleanup:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             assert not db_path.exists()
@@ -407,7 +396,6 @@ class TestRunnerResourceCleanup:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             assert not db_path.exists()
@@ -438,7 +426,6 @@ class TestRunnerResourceCleanup:
                 db_path=db_path,
                 checkpoint_dir=checkpoint_dir,
                 max_episodes=1,
-                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             ) as runner:
                 runner_ref = runner

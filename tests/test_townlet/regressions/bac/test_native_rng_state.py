@@ -170,7 +170,6 @@ def test_plain_tensor_instance_override_is_refused_without_running_callback(meth
 def _run_native_setter_fault(pack, directory, cut):
     from unittest.mock import patch
 
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
     from townlet.training.native_rng import NativeRNGState
 
@@ -178,7 +177,6 @@ def _run_native_setter_fault(pack, directory, cut):
         config_dir=pack,
         db_path=directory / "run.db",
         checkpoint_dir=directory / "checkpoints",
-        world_roster=WorldRosterDeclaration(("fault-a", "fault-b")),
         level_name="L0_0_minimal",
         max_episodes=1,
     )

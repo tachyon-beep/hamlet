@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import DemoDatabase
 from townlet.demo.runner import DemoRunner
 
@@ -30,7 +29,6 @@ def _make_runner(tmp_path, config_pack_factory):
         config_dir=config_pack_factory(modifier=configure),
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(("signal-world-0",)),
         level_name=TEST_LEVEL_NAME,
         max_episodes=1,
     )
@@ -97,7 +95,6 @@ def test_previous_handler_installed_outside_python_is_left_alone(tmp_path, confi
 _CHILD = """
 import signal, sys
 from pathlib import Path
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 
 pack, root, level = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
@@ -106,7 +103,6 @@ with DemoRunner(
     config_dir=pack,
     db_path=root / "metrics.db",
     checkpoint_dir=root / "checkpoints",
-    world_roster=WorldRosterDeclaration(("signal-world-0",)),
     level_name=level,
     max_episodes=1_000_000,
 ) as runner:

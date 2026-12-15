@@ -20,7 +20,6 @@ from tensorboard.util.tensor_util import make_ndarray
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME, action_ids, copy_authored_config
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.curriculum.static import StaticCurriculum
 from townlet.demo.database import DemoDatabase
 from townlet.demo.runner import DemoRunner
@@ -137,7 +136,6 @@ def run_lane_runner(
         patch.object(StaticCurriculum, "commit_prepared_episode_outcomes", curriculum),
         DemoRunner(
             config_dir=config,
-            world_roster=WorldRosterDeclaration(("sink-A", "sink-B")),
             db_path=run_dir / "demo.db",
             checkpoint_dir=run_dir / "checkpoints",
             max_episodes=episodes,

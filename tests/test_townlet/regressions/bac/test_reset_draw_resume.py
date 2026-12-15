@@ -29,7 +29,7 @@ from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 
-WORLDS = ("north", "south")
+WORLDS = ("w0", "w1")
 LEVEL = "L0_test"
 CAP = 5
 EPISODES = 8
@@ -98,7 +98,6 @@ def _run(root: Path, mode: str, monkeypatch: pytest.MonkeyPatch, *, stop_after: 
         config_dir=pack,
         db_path=root / "run.db",
         checkpoint_dir=root / "checkpoints",
-        world_roster=WorldRosterDeclaration(WORLDS),
         level_name=LEVEL,
         max_episodes=EPISODES,
     ) as runner:

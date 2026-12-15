@@ -106,8 +106,8 @@ def check_experiment(out: Path, fingerprint: dict) -> None:
         raise SystemExit(f"Experiment differs from {path} (old -> new):\n" + "\n".join(differences) + f"\n{guidance}")
 
 
-def prepare_pack(repo: Path, dest: Path, level: str, seed: int, drive_from: str | None) -> int:
-    """Copy the pack (no compile cache), set the level's run seed, optionally swap the drive. Returns world count."""
+def prepare_pack(repo: Path, dest: Path, level: str, seed: int, drive_from: str | None) -> None:
+    """Copy the pack (no compile cache), set the level's run seed, optionally swap the drive."""
     if not dest.exists():
         tmp = dest.with_name(dest.name + ".tmp")
         shutil.rmtree(tmp, ignore_errors=True)
@@ -121,10 +121,6 @@ def prepare_pack(repo: Path, dest: Path, level: str, seed: int, drive_from: str 
         if drive_from is not None:
             shutil.copyfile(tmp / "levels" / drive_from / "drive.yaml", tmp / "levels" / level / "drive.yaml")
         tmp.rename(dest)
-    m = re.search(r"\n\s+worlds:\s*(\d+)", (dest / "levels" / level / "run.yaml").read_text())
-    if not m:
-        raise SystemExit(f"no run.identity.worlds in {dest}")
-    return int(m.group(1))
 
 
 _GPU_LOCK = threading.Lock()
@@ -322,7 +318,6 @@ def main() -> int:
         """Train (if not finished) then evaluate every policy (if not finished) for one (arm, seed), on one GPU."""
         level, _ = ARMS[arm]
         base = args.out / arm / f"seed{seed}"
-        roster = base / "world-roster.json"
         train_dir = base / "train"
         summary_file = train_dir / "train_summary.json"
         if summary_file.exists() and all((base / f"eval_{pol}.json").exists() for pol in POLICIES):
@@ -345,8 +340,6 @@ def main() -> int:
                         level,
                         "--episodes",
                         str(budgets[level]),
-                        "--roster",
-                        str(roster),
                         "--out",
                         str(train_dir),
                         *extra,
@@ -386,16 +379,13 @@ def main() -> int:
         finally:
             release_gpu(gpu)
 
-    # Packs and rosters are prepared serially; the pipelines then run concurrently.
+    # Packs are prepared serially; the pipelines then run concurrently.
     for arm in arms:
         level, drive_from = ARMS[arm]
         for seed in seeds:
             base = args.out / arm / f"seed{seed}"
             base.mkdir(parents=True, exist_ok=True)
-            worlds = prepare_pack(args.repo, base / "pack", level, seed, drive_from)
-            (base / "world-roster.json").write_text(
-                json.dumps({"schema": "world-roster-v1", "world_ids": [f"w{i}" for i in range(worlds)]}) + "\n"
-            )
+            prepare_pack(args.repo, base / "pack", level, seed, drive_from)
     failures: list[str] = []
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
         futures = {pool.submit(pipeline, arm, seed): (arm, seed) for arm in arms for seed in seeds}

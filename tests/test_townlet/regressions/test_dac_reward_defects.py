@@ -303,7 +303,6 @@ def test_a_rounded_run_completes_and_every_sink_sums_to_the_delivered_total(tmp_
 
     from tests.test_townlet.helpers.reward_ledger import reconcile
     from tests.test_townlet.regressions.test_episode_lane_sinks import chart_value, events_for
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.database import DemoDatabase
     from townlet.demo.runner import DemoRunner
 
@@ -337,7 +336,6 @@ def test_a_rounded_run_completes_and_every_sink_sums_to_the_delivered_total(tmp_
         config_dir=pack,
         db_path=db_path,
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(("rounded-world",)),
         max_episodes=1,
         level_name=LEVEL,
     ) as runner:
@@ -380,7 +378,6 @@ def test_replay_checkpoint_stores_only_the_delivered_reward(
     tmp_path: Path, recurrent: bool, prioritized: bool, previous_version: int
 ) -> None:
     from tests.test_townlet.integration.test_recurrent_bptt_runtime import RECURRENT_SLOTS
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
     from townlet.training.replay_contract import FlatReplayRequest, PrioritizedReplayPolicy, SequentialReplayRequest, UniformReplayPolicy
 
@@ -414,7 +411,6 @@ def test_replay_checkpoint_stores_only_the_delivered_reward(
         config_dir=pack,
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(("replayed-world",)),
         level_name=LEVEL,
         max_episodes=1,
     ) as runner:
@@ -441,7 +437,6 @@ def test_replay_checkpoint_stores_only_the_delivered_reward(
 
 
 def test_interrupted_run_publishes_the_prefix_without_a_native_outcome(tmp_path: Path, monkeypatch) -> None:
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.database import DemoDatabase
     from townlet.demo.runner import DemoRunner
     from townlet.population.vectorized import VectorizedPopulation
@@ -475,7 +470,6 @@ def test_interrupted_run_publishes_the_prefix_without_a_native_outcome(tmp_path:
             config_dir=pack,
             db_path=db,
             checkpoint_dir=tmp_path / "checkpoints",
-            world_roster=WorldRosterDeclaration(("interrupted-world",)),
             level_name=LEVEL,
             max_episodes=1,
         ) as runner,
@@ -508,7 +502,6 @@ def test_rounded_vfs_reward_with_first_visit_curiosity_publishes_the_exact_resid
     import lz4.frame
     import msgpack
 
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.database import DemoDatabase
     from townlet.demo.runner import DemoRunner
     from townlet.universe.compilers.rewards import RewardRuntime
@@ -548,7 +541,6 @@ def test_rounded_vfs_reward_with_first_visit_curiosity_publishes_the_exact_resid
         config_dir=pack,
         db_path=db_path,
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(("cancelling-world",)),
         level_name=LEVEL,
         max_episodes=1,
     ) as runner:
@@ -581,7 +573,6 @@ def test_dac_rejects_nonfinite_component(tmp_path: Path) -> None:
 @pytest.fixture
 def recorded_vfs_runner(tmp_path: Path):
     """Supply a known VFS input trace while running the real DAC, learner and sinks."""
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
 
     def build(values: list[float], *, amplify: bool, rnd: bool = False) -> DemoRunner:
@@ -639,7 +630,6 @@ def recorded_vfs_runner(tmp_path: Path):
             config_dir=pack,
             db_path=tmp_path / "demo.db",
             checkpoint_dir=tmp_path / "checkpoints",
-            world_roster=WorldRosterDeclaration(("reward-world",)),
             max_episodes=1,
             level_name=LEVEL,
         )

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import shutil
 import sqlite3
@@ -14,7 +13,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import read_checkpoint_frontier
 from townlet.demo.runner import DemoRunner
 from townlet.training.checkpoint_utils import load_checkpoint_publication
@@ -36,7 +34,6 @@ def _run(root: Path, pack: Path, max_episodes: int, *, checkpoints: str | Path =
         config_dir=pack,
         db_path=root / "demo.db",
         checkpoint_dir=root / checkpoints,
-        world_roster=WorldRosterDeclaration(("only",)),
         level_name=_LEVEL,
         max_episodes=max_episodes,
     ) as runner:
@@ -138,8 +135,6 @@ def _check_cli_refusal(tmp_path: Path, *, log_fault: str) -> None:
         log.write_bytes(b"old log\n")
     if log_fault == "read_only_rewind":
         log.chmod(0o444)
-    roster = tmp_path / "roster.json"
-    roster.write_text(json.dumps(runner.world_roster.to_dict()))
     shutil.rmtree(pack / ".compiled", ignore_errors=True)
     before = _tree(tmp_path)
     mistyped = root / "mistyped" / "nested"
@@ -155,8 +150,6 @@ def _check_cli_refusal(tmp_path: Path, *, log_fault: str) -> None:
             _LEVEL,
             "--episodes",
             "3",
-            "--world-roster",
-            str(roster),
             "--inference-port",
             "0",
             "--metrics-db",

@@ -9,7 +9,6 @@ import pytest
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
 from tests.test_townlet.unit.demo.test_live_inference_unit import _AsgiWebSocket
 from tests.test_townlet.utils.recording_config import recording_config
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo import live_inference
 from townlet.demo.runner import DemoRunner
 
@@ -24,9 +23,7 @@ def recorded_run(tmp_path, monkeypatch) -> tuple[Path, Path, Path, str]:
     with edit(pack / "levels" / LEVEL / "run.yaml") as doc:
         doc["run"]["envelope"]["recording"] = recording_config(lane=1).model_dump(mode="json")
     db_path, checkpoints = tmp_path / "demo.db", tmp_path / "checkpoints"
-    with DemoRunner(
-        pack, db_path, checkpoints, max_episodes=1, level_name=LEVEL, world_roster=WorldRosterDeclaration(("a", "b"))
-    ) as runner:
+    with DemoRunner(pack, db_path, checkpoints, max_episodes=1, level_name=LEVEL) as runner:
         runner.run()
         run_id = runner.training_run.run_id
     return pack, db_path, checkpoints, run_id

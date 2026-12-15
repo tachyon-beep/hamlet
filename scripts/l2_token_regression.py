@@ -15,7 +15,7 @@ complete ``brain.yaml`` whose architecture and aggregator must match the cell. A
 recurrent cell also installs the committed learner template for its architecture
 (``learner_templates/``), since a recurrent brain needs sequential replay; the
 harness refuses a recurrent cell without one rather than fall back to the flat learner.
-``--world-roster`` supplies the required explicit world-roster-v1 JSON declaration.
+The compiled L2 run supplies its training world IDs.
 """
 
 from __future__ import annotations
@@ -234,12 +234,14 @@ def _hardware_metadata() -> dict[str, Any]:
     }
 
 
-def read_run_world_roster(run_dir: Path, metadata: dict[str, Any]) -> WorldRosterDeclaration:
-    """Read the exact persisted declaration and require matching run provenance."""
-    roster = read_training_run(run_dir / "demo.db").world_roster
-    if metadata["world_roster"] != roster.to_dict() or metadata["world_roster_manifest_digest"] != roster.manifest_digest:
-        raise ValueError("Run world roster differs from its canonical authored metadata")
-    return roster
+def roster_metadata(roster: WorldRosterDeclaration) -> dict[str, Any]:
+    """Stamp the same lane identities and ordering as the training run."""
+    return {"world_roster": roster.to_dict(), "world_roster_manifest_digest": roster.manifest_digest}
+
+
+def require_matching_roster(metadata: dict[str, Any], roster: WorldRosterDeclaration) -> None:
+    if any(metadata.get(key) != value for key, value in roster_metadata(roster).items()):
+        raise ValueError("Run world roster differs from its recorded metadata")
 
 
 def validate_resume_run(
@@ -251,7 +253,6 @@ def validate_resume_run(
     aggregator: str,
     seed: int,
     budget: int,
-    world_roster: WorldRosterDeclaration,
 ) -> dict[str, Any]:
     """Validate that an existing run is the exact unfinished cohort member requested."""
     meta_path = run_dir / "meta.json"
@@ -263,8 +264,7 @@ def validate_resume_run(
     if select_latest_checkpoint(run_dir / "checkpoints", run_id=run.run_id) is None:
         raise FileNotFoundError(f"resume requires a checkpoint under {run_dir / 'checkpoints'}")
     metadata = json.loads(meta_path.read_bytes())
-    if read_run_world_roster(run_dir, metadata) != world_roster:
-        raise ValueError("Resume requires the exact original authored world roster and order")
+    require_matching_roster(metadata, run.world_roster)
     expected: dict[str, Any] = {
         "format": "l2-token-regression-2",
         "architecture": architecture,
@@ -273,8 +273,6 @@ def validate_resume_run(
         "level": LEVEL,
         "requested_live_agent_steps": budget,
         "budget_stop_rule": BUDGET_STOP_RULE,
-        "world_roster": world_roster.to_dict(),
-        "world_roster_manifest_digest": world_roster.manifest_digest,
         **identity,
         "brain_template_sha256": hashlib.sha256(brain_template.read_bytes()).hexdigest(),
         "learner_template_sha256": _learner_template_sha256(architecture),
@@ -293,11 +291,8 @@ def prepare_run(
     aggregator: str,
     seed: int,
     budget: int,
-    world_roster: WorldRosterDeclaration,
     resume: bool = False,
 ) -> tuple[Path, dict[str, Any]]:
-    if not isinstance(world_roster, WorldRosterDeclaration):
-        raise TypeError("Training requires an explicit WorldRosterDeclaration")
     if seed not in SEEDS:
         raise ValueError(f"seed must be one of {SEEDS}")
     expected_budget = BASELINE_ENV_STEP_BUDGETS[seed]
@@ -319,7 +314,6 @@ def prepare_run(
             aggregator=aggregator,
             seed=seed,
             budget=budget,
-            world_roster=world_roster,
         )
     if resume:
         raise FileNotFoundError(f"{run_dir} does not exist — --resume never creates a new run")
@@ -339,8 +333,6 @@ def prepare_run(
         "level": LEVEL,
         "requested_live_agent_steps": budget,
         "budget_stop_rule": BUDGET_STOP_RULE,
-        "world_roster": world_roster.to_dict(),
-        "world_roster_manifest_digest": world_roster.manifest_digest,
         **identity,
         "brain_template": str(brain_template.resolve()),
         "brain_template_sha256": hashlib.sha256(template_bytes).hexdigest(),
@@ -348,7 +340,6 @@ def prepare_run(
         "learner_template_sha256": _learner_template_sha256(architecture),
         "hardware": _hardware_metadata(),
     }
-    (run_dir / "meta.json").write_text(json.dumps(metadata, indent=2, sort_keys=True))
     return run_dir, metadata
 
 
@@ -383,8 +374,6 @@ def normalized_train_command(args: argparse.Namespace) -> list[str]:
         args.aggregator,
         "--brain-template",
         str(Path(args.brain_template).resolve()),
-        "--world-roster",
-        str(Path(args.world_roster).resolve()),
         "--seed",
         str(args.seed),
         "--env-step-budget",
@@ -511,7 +500,6 @@ def require_budget_complete_for_eval(metadata: dict[str, Any], run_dir: Path) ->
 
 
 def cmd_train(args: argparse.Namespace) -> None:
-    roster = WorldRosterDeclaration.from_dict(json.loads(Path(args.world_roster).read_bytes()))
     run_dir, metadata = prepare_run(
         run_root=Path(args.run_root),
         brain_template=Path(args.brain_template),
@@ -520,14 +508,12 @@ def cmd_train(args: argparse.Namespace) -> None:
         seed=args.seed,
         budget=args.env_step_budget,
         resume=args.resume,
-        world_roster=roster,
     )
     from townlet.demo.runner import DemoRunner
 
     started_at = datetime.now(UTC).isoformat()
     started_clock = time.monotonic()
-    attempt = begin_training_attempt(metadata, args, argv=list(sys.argv), started_at=started_at)
-    (run_dir / "meta.json").write_text(json.dumps(metadata, indent=2, sort_keys=True))
+    attempt = None
     completed = False
     try:
         with DemoRunner(
@@ -537,8 +523,13 @@ def cmd_train(args: argparse.Namespace) -> None:
             max_episodes=None,
             level_name=LEVEL,
             max_environment_steps=args.env_step_budget,
-            world_roster=roster,
         ) as runner:
+            if args.resume:
+                require_matching_roster(metadata, runner.world_roster)
+            else:
+                metadata.update(roster_metadata(runner.world_roster))
+            attempt = begin_training_attempt(metadata, args, argv=list(sys.argv), started_at=started_at)
+            (run_dir / "meta.json").write_text(json.dumps(metadata, indent=2, sort_keys=True))
             runner.run()
             metadata.update(runtime_model_metadata(runner))
             realized = runner.completed_live_agent_steps
@@ -554,14 +545,15 @@ def cmd_train(args: argparse.Namespace) -> None:
                 }
             )
     finally:
-        finish_training_attempt(
-            metadata,
-            attempt,
-            finished_at=datetime.now(UTC).isoformat(),
-            duration_seconds=time.monotonic() - started_clock,
-            completed=completed,
-        )
-        (run_dir / "meta.json").write_text(json.dumps(metadata, indent=2, sort_keys=True))
+        if attempt is not None:
+            finish_training_attempt(
+                metadata,
+                attempt,
+                finished_at=datetime.now(UTC).isoformat(),
+                duration_seconds=time.monotonic() - started_clock,
+                completed=completed,
+            )
+            (run_dir / "meta.json").write_text(json.dumps(metadata, indent=2, sort_keys=True))
 
     write_training_curves(run_dir)
     for line in metadata["degraded"]:
@@ -581,7 +573,7 @@ def cmd_eval(args: argparse.Namespace) -> None:
 
     run_dir = Path(args.run_dir)
     metadata = json.loads((run_dir / "meta.json").read_text())
-    roster = read_run_world_roster(run_dir, metadata)
+    require_matching_roster(metadata, read_training_run(run_dir / "demo.db").world_roster)
     require_budget_complete_for_eval(metadata, run_dir)
     if (run_dir / "greedy_eval.json").exists():
         raise FileExistsError(f"{run_dir / 'greedy_eval.json'} already exists — refusing to overwrite evaluation evidence")
@@ -591,7 +583,6 @@ def cmd_eval(args: argparse.Namespace) -> None:
         checkpoint_dir=run_dir / "checkpoints",
         max_episodes=None,
         level_name=LEVEL,
-        world_roster=roster,
     ) as runner:
         runner.should_shutdown = True
         runner.run()
@@ -830,7 +821,6 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--architecture", required=True, choices=ARCHITECTURES)
     train.add_argument("--aggregator", required=True, choices=AGGREGATORS)
     train.add_argument("--brain-template", required=True)
-    train.add_argument("--world-roster", type=Path, required=True, help="explicit world-roster-v1 JSON declaration")
     train.add_argument("--seed", required=True, type=int, choices=SEEDS)
     train.add_argument("--env-step-budget", required=True, type=int)
     train.add_argument("--run-root", default="runs/l2_token_regression")

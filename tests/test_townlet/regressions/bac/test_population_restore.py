@@ -11,7 +11,6 @@ import yaml
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.population.vectorized import VectorizedPopulation
@@ -37,12 +36,11 @@ def pack(tmp_path):
     return target
 
 
-def runner(pack, root, episodes, ids=("left", "right")):
+def runner(pack, root, episodes):
     return DemoRunner(
         config_dir=pack,
         db_path=root / "run.db",
         checkpoint_dir=root / "checkpoints",
-        world_roster=WorldRosterDeclaration(ids),
         level_name="L0_0_minimal",
         max_episodes=episodes,
     )
@@ -310,7 +308,6 @@ def test_uncertain_native_publication_quarantines_receiver(pack, tmp_path):
 
 
 def test_current_boundary_warmup_count_17_tick_50(pack, tmp_path, monkeypatch):
-    ids = tuple(f"warmup-{i}" for i in range(30))
     level = pack / "levels/L0_0_minimal"
     documents = read_level_documents(level)
     learner = documents["learner"]
@@ -318,7 +315,7 @@ def test_current_boundary_warmup_count_17_tick_50(pack, tmp_path, monkeypatch):
     learner["algorithm"]["target_sync_updates"] = 18
     learner["replay"].update(capacity=1600, min_size=1000, batch_size=4)
     learner["update"]["train_frequency"] = 1
-    documents["run"]["identity"].update(worlds=len(ids), episodes=17)
+    documents["run"]["identity"].update(worlds=30, episodes=17)
     documents["run"]["envelope"]["checkpoint_interval"] = 10
     documents["level"]["episode"]["time_limit"] = 5
     write_level_documents(level, documents)
@@ -349,14 +346,14 @@ def test_current_boundary_warmup_count_17_tick_50(pack, tmp_path, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(VectorizedPopulation, "step_population", remember_initial)
         patch.setattr(DemoRunner, "_capture_native_boundary", record_current_data)
-        with runner(pack, root, 10, ids=ids) as source:
+        with runner(pack, root, 10) as source:
             source.run()
             saved = source.population.capture_native_checkpoint_data(mode="completed_boundary")
             assert saved["replay_buffer"]["size"] == 0
             assert_equal(
                 {k: v for k, v in saved.items() if k != "replay_buffer"}, {k: v for k, v in learned.items() if k != "replay_buffer"}
             )
-    with runner(pack, root, 10, ids=ids) as reopened:
+    with runner(pack, root, 10) as reopened:
         reopened.run()
         assert_equal(reopened.population.capture_native_checkpoint_data(mode="completed_boundary"), saved)
 
@@ -419,7 +416,7 @@ def test_current_boundary_warmup_count_17_tick_50(pack, tmp_path, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(VectorizedHamletEnv, "_reset_world_state", first_short)
         patch.setattr(VectorizedPopulation, "step_population", observe)
-        with runner(pack, root, 17, ids=ids) as resumed:
+        with runner(pack, root, 17) as resumed:
             resumed.run()
     assert [row[:3] for row in observed if row[0] in (970, 1000)] == [(970, 17, 17), (1000, 18, 18)]
 

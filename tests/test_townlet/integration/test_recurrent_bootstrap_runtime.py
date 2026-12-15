@@ -24,7 +24,6 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training import dqn_learner
@@ -249,7 +248,6 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
     monkeypatch.setattr(dqn_learner, "F", LossSpy(dqn_learner.F))
 
     runner = DemoRunner(
-        world_roster=WorldRosterDeclaration(tuple(f"recurrent-{i}" for i in range(4))),
         config_dir=pack,
         db_path=out / "demo.db",
         checkpoint_dir=out / "checkpoints",

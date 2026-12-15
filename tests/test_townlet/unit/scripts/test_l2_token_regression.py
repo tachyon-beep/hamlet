@@ -399,7 +399,6 @@ class TestInvocationTiming:
             architecture="token_recurrent",
             aggregator="attention",
             brain_template=str(tmp_path / "brain.yaml"),
-            world_roster=str(tmp_path / "world-roster.json"),
             seed=45,
             env_step_budget=regression.BASELINE_ENV_STEP_BUDGETS[45],
             run_root=str(tmp_path / "runs"),
@@ -419,8 +418,6 @@ class TestInvocationTiming:
             "attention",
             "--brain-template",
             str((tmp_path / "brain.yaml").resolve()),
-            "--world-roster",
-            str((tmp_path / "world-roster.json").resolve()),
             "--seed",
             "45",
             "--env-step-budget",
@@ -488,6 +485,41 @@ class TestInvocationTiming:
         )
 
 
+def test_train_stamps_the_compiled_roster_and_detects_a_changed_count_before_resume(regression, tmp_path, monkeypatch):
+    import yaml
+
+    from townlet.demo.run_identity import read_training_run
+
+    # One real vector tick with a local test identity, outside the benchmark cohort.
+    monkeypatch.setattr(regression, "require_clean_acceptance_inputs", lambda: {"git_sha": "test-run"})
+    monkeypatch.setitem(regression.BASELINE_ENV_STEP_BUDGETS, 45, 8)
+    args = Namespace(
+        architecture="token_feedforward",
+        aggregator="mean",
+        brain_template=_BENCHMARK / "brain_templates/token_feedforward_mean.yaml",
+        seed=45,
+        env_step_budget=8,
+        run_root=tmp_path,
+        resume=False,
+    )
+    regression.cmd_train(args)
+    run_dir = regression.run_directory(tmp_path, args.architecture, args.aggregator, args.seed)
+    metadata = (run_dir / "meta.json").read_bytes()
+    recorded = read_training_run(run_dir / "demo.db").world_roster
+    assert recorded.world_ids == tuple(f"w{i}" for i in range(8))
+    assert json.loads(metadata)["world_roster"] == recorded.to_dict()
+    assert json.loads(metadata)["world_roster_manifest_digest"] == recorded.manifest_digest
+
+    declaration = run_dir / "pack/levels" / regression.LEVEL / "run.yaml"
+    document = yaml.safe_load(declaration.read_text())
+    document["run"]["identity"]["worlds"] = 7
+    declaration.write_text(yaml.safe_dump(document))
+    args.resume = True
+    with pytest.raises(ValueError, match="world roster"):
+        regression.cmd_train(args)
+    assert (run_dir / "meta.json").read_bytes() == metadata
+
+
 class TestResume:
     def _metadata(self, regression, template: Path) -> dict[str, object]:
         return {
@@ -532,7 +564,6 @@ class TestResume:
             aggregator="mean",
             seed=45,
             budget=regression.BASELINE_ENV_STEP_BUDGETS[45],
-            world_roster=REPORTING_ROSTER,
         )
 
         assert resumed == metadata
@@ -540,6 +571,8 @@ class TestResume:
     @pytest.mark.parametrize(
         ("mutation", "message"),
         [
+            ({"world_roster": {"schema": "world-roster-v1", "world_ids": ["w1", "w0"]}}, "world roster"),
+            ({"world_roster_manifest_digest": "wrong"}, "world roster"),
             ({"harness_blob": "other-harness"}, "harness_blob"),
             ({"architecture": "token_recurrent"}, "architecture"),
             ({"requested_live_agent_steps": 1}, "requested_live_agent_steps"),
@@ -572,7 +605,6 @@ class TestResume:
                 aggregator="mean",
                 seed=45,
                 budget=regression.BASELINE_ENV_STEP_BUDGETS[45],
-                world_roster=REPORTING_ROSTER,
             )
 
     def test_resume_refuses_evaluated_or_checkpointless_run(self, regression, tmp_path):
@@ -596,7 +628,6 @@ class TestResume:
             "aggregator": "mean",
             "seed": 45,
             "budget": regression.BASELINE_ENV_STEP_BUDGETS[45],
-            "world_roster": REPORTING_ROSTER,
         }
 
         with pytest.raises(FileNotFoundError, match="checkpoint"):

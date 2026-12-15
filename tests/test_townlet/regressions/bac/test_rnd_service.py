@@ -263,7 +263,6 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
     import yaml
 
     from tests.test_townlet.regressions.bac.test_pw_local_service import _equal
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
     from townlet.training.checkpoint_utils import persist_checkpoint_digest, safe_torch_load
 
@@ -284,7 +283,6 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
     drive = yaml.safe_load(drive_path.read_text())
     drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
-    world_roster = WorldRosterDeclaration(("native-world-A", "native-world-B"))
 
     def runner_kwargs(directory, episodes):
         return dict(
@@ -292,7 +290,6 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
             db_path=directory / "run.db",
             checkpoint_dir=directory / "checkpoints",
             max_episodes=episodes,
-            world_roster=world_roster,
             level_name="L0_0_minimal",
         )
 

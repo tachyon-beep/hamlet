@@ -17,7 +17,6 @@ from tensorboard.util.tensor_util import make_ndarray
 
 from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME
 from tests.test_townlet.utils.demo_db import latest_episodes
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import DemoDatabase
 from townlet.demo.run_identity import training_event_directory
 from townlet.demo.runner import DemoRunner
@@ -52,7 +51,6 @@ def _make_runner(tmp_path, config_pack_factory, *, lanes, horizon=3, learner=Fal
         config_dir=config_pack_factory(modifier=configure),
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(tuple(f"failure-test-world-{lane}" for lane in range(lanes))),
         level_name=TEST_LEVEL_NAME,
         max_episodes=1,
     )
@@ -188,7 +186,7 @@ def test_run_finishes_only_the_confirmed_prefix(tmp_path, config_pack_factory, m
     assert len(runner.episode_termination) == 2
     for lane, outcome in enumerate(runner.episode_termination):
         assert (outcome.batch_episode, outcome.agent_idx, outcome.survival_time, outcome.reason) == (0, lane, 1, reason)
-        assert outcome.world_id == f"failure-test-world-{lane}"
+        assert outcome.world_id == f"w{lane}"
         torch.testing.assert_close(outcome.final_state, meters[0][lane])
 
     observed_status, metrics, rows = _read_outputs(runner)
@@ -563,7 +561,7 @@ def test_run_publishes_owned_multi_lane_batch(tmp_path, config_pack_factory, mon
             "composition_reward": event.reward_composition,
             "runtime_intrinsic_scale": runner.compiled.exploration_policy_for_level(runner.level_name).initial_intrinsic_weight,
         }
-        assert row["world_id"] == f"failure-test-world-{lane}"
+        assert row["world_id"] == f"w{lane}"
     assert payload["loaded_model_run_id"] is None
     assert payload["loaded_checkpoint_sequence"] is None
     assert payload["loaded_model_age_optimizer_updates"] is None
@@ -638,7 +636,6 @@ def test_run_reports_loaded_checkpoint_age_in_new_optimizer_updates(tmp_path, co
         config_dir=initial.config_dir,
         db_path=initial.db_path,
         checkpoint_dir=initial.checkpoint_dir,
-        world_roster=initial.world_roster,
         level_name=initial.level_name,
         max_episodes=2,
     )

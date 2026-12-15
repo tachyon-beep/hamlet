@@ -82,5 +82,5 @@ def _create_declaration(db_path: Path, proposed: TrainingRun) -> bool:
 def _validate_training_run(db_path: Path, world_roster: WorldRosterDeclaration) -> TrainingRun:
     run = read_training_run(db_path)
     if run.world_roster != world_roster:
-        raise ValueError("training run world roster differs from supplied declaration")
+        raise ValueError("training run world roster differs from compiled run identity")
     return run

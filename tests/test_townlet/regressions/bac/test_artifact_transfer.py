@@ -13,7 +13,6 @@ from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.config_builder import mutate_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority, with_sequences
 from townlet.agent.networks import TokenSetEncoder
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.training.transfer import (
@@ -33,7 +32,6 @@ def _run(pack, output, *, ticks=1, episodes=1, level=LEVEL):
         pack,
         output / "run.db",
         output / "checkpoints",
-        world_roster=WorldRosterDeclaration(("receiver-world",)),
         level_name=level,
         max_environment_steps=ticks,
         max_episodes=episodes,

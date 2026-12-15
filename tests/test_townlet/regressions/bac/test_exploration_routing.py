@@ -15,7 +15,6 @@ from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.checkpoint_publication import episode_publication
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from townlet.config.exploration_policy import ExplorationRuntime
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.exploration import scoped_curiosity
@@ -23,7 +22,7 @@ from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.checkpoint_utils import load_verified_demo_checkpoint
 
-IDS = ("short-world", "continuing-world")
+IDS = ("w0", "w1")
 CLASSES = {
     "none": "NoneExploration",
     "count_based": "CountExploration",
@@ -77,7 +76,6 @@ def _run(pack: Path, output: Path, *, budget: int | None, episodes: int) -> Any:
         config_dir=pack,
         db_path=output / "run.db",
         checkpoint_dir=output / "checkpoints",
-        world_roster=WorldRosterDeclaration(IDS),
         level_name="L0_0_minimal",
         max_episodes=episodes,
         max_environment_steps=budget,

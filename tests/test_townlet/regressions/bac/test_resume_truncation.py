@@ -31,7 +31,7 @@ from townlet.training.load_modes import checkpoint_path, run_directory, select_l
 
 FAMILIES = ("feedforward", "dueling", "recurrent", "token_set")
 FINAL_EPISODE = 8
-WORLDS = WorldRosterDeclaration(tuple(f"world-{lane}" for lane in range(8)))
+WORLDS = WorldRosterDeclaration(tuple(f"w{lane}" for lane in range(8)))
 
 
 def _pack(tmp_path, family, *, recording=False, declared=20, interval=2):
@@ -69,7 +69,6 @@ def _runner(pack, root, limit, *, store=None, **options):
         config_dir=pack,
         db_path=root / "demo.db",
         checkpoint_dir=root / "checkpoints" if store is None else store,
-        world_roster=WORLDS,
         level_name=LEVEL,
         max_episodes=limit,
         **options,

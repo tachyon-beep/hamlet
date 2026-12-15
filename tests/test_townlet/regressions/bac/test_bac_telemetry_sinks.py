@@ -11,12 +11,10 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from tensorboard.util.tensor_util import make_ndarray
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 
 REPO = Path(__file__).resolve().parents[4]
 LEVEL = "L0_0_minimal"
-ROSTER = WorldRosterDeclaration(("world-a", "world-b"))
 EPISODES = 4
 
 
@@ -33,7 +31,7 @@ def _run(tmp_path: Path, monkeypatch) -> tuple[DemoRunner, EventAccumulator, lis
     config["learner"]["algorithm"]["target_sync_updates"] = 5
     write_level_documents(level, config)
     native = []
-    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=EPISODES, level_name=LEVEL, world_roster=ROSTER) as runner:
+    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=EPISODES, level_name=LEVEL) as runner:
         original = runner._publish_episode_telemetry
 
         def observe(prefix, *, participating):

@@ -26,7 +26,7 @@ REPO = Path(__file__).resolve().parents[4]
 PACKS = REPO / "configs/test/bac_remediation"
 LEVEL = "L0_0_minimal"
 FAMILIES = ("feedforward", "dueling", "token_set", "recurrent")
-ROSTER = WorldRosterDeclaration(("world-a", "world-b"))
+ROSTER = WorldRosterDeclaration(("w0", "w1"))
 CAP = 40
 OVERRIDES = {"episode_cap": CAP, "seed": 99, "reward_metric": "extrinsic"}
 
@@ -40,7 +40,7 @@ def _trained(tmp_path: Path, family: str):
     config["level"]["episode"]["time_limit"] = 3
     config["evaluation"].update(seed=137, epsilon=0.0, reward_metric="total", policy_mode="greedy_eval")
     write_level_documents(level_dir, config)
-    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL, world_roster=ROSTER) as runner:
+    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL) as runner:
         runner.run()
     run_id = read_training_run(tmp_path / "run.db").run_id
     ref = select_latest_checkpoint(tmp_path / "models", run_id=run_id)
@@ -81,7 +81,7 @@ def test_current_evaluator_all_families(tmp_path, monkeypatch, family):
     assert report["episode_cap"] == CAP and report["epsilon"] == 0.0 and report["overrides"] == OVERRIDES
 
     worlds = report["worlds"]
-    assert [(w["episode"], w["world_id"]) for w in worlds] == [(1, "world-a"), (1, "world-b"), (2, "world-a"), (2, "world-b")]
+    assert [(w["episode"], w["world_id"]) for w in worlds] == [(1, "w0"), (1, "w1"), (2, "w0"), (2, "w1")]
     assert report["summary"]["samples"] == 4
     assert report["summary"]["mean_survival_steps"] == sum(w["survival_steps"] for w in worlds) / 4
     for world in worlds:
@@ -140,7 +140,7 @@ def test_evaluation_keeps_the_first_terminal_per_world_and_scores_caps(tmp_path,
     run = yaml.safe_load(path.read_text())
     run["run"]["identity"]["worlds"] = 2
     path.write_text(yaml.safe_dump(run, sort_keys=False))
-    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=level, world_roster=ROSTER) as runner:
+    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=level) as runner:
         runner.run()
     ref = select_latest_checkpoint(tmp_path / "models", run_id=read_training_run(tmp_path / "run.db").run_id)
     assert ref is not None
@@ -191,7 +191,7 @@ def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
     config["level"]["episode"]["time_limit"] = 3
     config["evaluation"].update(seed=137, epsilon=0.0, reward_metric="total", policy_mode="greedy_eval")
     write_level_documents(level_dir, config)
-    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL, world_roster=ROSTER) as runner:
+    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL) as runner:
         runner.run()
     ref = select_latest_checkpoint(tmp_path / "models", run_id=read_training_run(tmp_path / "run.db").run_id)
     assert ref is not None

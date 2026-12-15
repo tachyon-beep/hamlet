@@ -17,7 +17,6 @@ from tests.test_townlet.regressions.bac import test_population_restore as native
 from tests.test_townlet.regressions.bac.test_population_restore import assert_equal, runner
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority
 from townlet.config.exploration_policy import ExplorationRuntime
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.checkpoint_utils import load_checkpoint_for_mode, persist_checkpoint_digest, stamp_checkpoint_boundary
@@ -507,7 +506,6 @@ def test_budget_below_first_step_keeps_genuine_initial_donor(pack, tmp_path):
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=1,
         max_environment_steps=1,
-        world_roster=WorldRosterDeclaration(("left", "right")),
         level_name="L0_0_minimal",
     ) as target:
         target.run()

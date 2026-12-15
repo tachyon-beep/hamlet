@@ -14,7 +14,6 @@ import yaml
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.config_builder import mutate_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import with_sequences
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.training.transfer import TransferArtifact
@@ -51,9 +50,7 @@ def _publish(root, scope):
             intrinsic=declare_intrinsic("adaptive_rnd", scope=scope, base_weight=0.2, initial_weight=0.2).model_dump()
         ),
     )
-    runner = DemoRunner(
-        pack, root / "run.db", root / "checkpoints", world_roster=WorldRosterDeclaration(("w0",)), level_name=LEVEL, max_episodes=2
-    )
+    runner = DemoRunner(pack, root / "run.db", root / "checkpoints", level_name=LEVEL, max_episodes=2)
     captured = []
     stamp = DemoRunner._stamp_capture
 
