@@ -96,26 +96,28 @@ def validate_measure_sources(raw: RawConfigsV21, source_map: SourceMap | None, e
             )
 
 
+def item_profile_error(raw: RawConfigsV21, position: int, source_map: SourceMap | None) -> CompilationMessage | None:
+    """Resolve a type's profile at its authored binding, including during editor queries."""
+    assert raw.items is not None
+    item = raw.items.item_types[position]
+    if item.item_profile in raw.variables.item_profiles:
+        return None
+    return CompilationMessage(
+        code=ErrorCode.UAC_RES_ITEM,
+        message=(
+            f"Item type '{item.id}' binds item_profile '{item.item_profile}', which the pack's variables "
+            f"declaration does not declare (declared item profiles: {sorted(raw.variables.item_profiles)})."
+        ),
+        location=locate(source_map, f"items:item_types[{position}].item_profile", f"items_catalog:item_types[{position}].item_profile"),
+    )
+
+
 def validate_item_profiles(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
     """Resolve catalog profiles before expression binding, including on cache decode."""
     if raw.items is not None:
-        # An item type binds one declared item profile; the binding is a reference, resolved
-        # here at the item type's `item_profile` line, not when stage 6 compiles the profiles.
-        item_profiles = set(raw.variables.item_profiles)
-        for position, item in enumerate(raw.items.item_types):
-            if item.item_profile not in item_profiles:
-                errors.add(
-                    CompilationMessage(
-                        code=ErrorCode.UAC_RES_ITEM,
-                        message=(
-                            f"Item type '{item.id}' binds item_profile '{item.item_profile}', which the pack's variables "
-                            f"declaration does not declare (declared item profiles: {sorted(item_profiles)})."
-                        ),
-                        location=locate(
-                            source_map, f"items:item_types[{position}].item_profile", f"items_catalog:item_types[{position}].item_profile"
-                        ),
-                    )
-                )
+        for position in range(len(raw.items.item_types)):
+            if problem := item_profile_error(raw, position, source_map):
+                errors.add(problem)
 
 
 def resolve_references(
@@ -128,6 +130,14 @@ def resolve_references(
     errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
 
     validate_measure_sources(raw, source_map, errors)
+    for index, action in enumerate(raw.actions.actions.custom_actions):
+        if action.source_affordance is not None and action.source_affordance not in symbol_table.affordances:
+            errors.add(
+                f"Action '{action.name}' references unknown source_affordance '{action.source_affordance}'. "
+                f"Declared affordances: {sorted(symbol_table.affordances)}.",
+                code=ErrorCode.UAC_RES_AFFORDANCE,
+                location=locate(source_map, f"actions:custom_actions[{index}].source_affordance"),
+            )
     item_ids = set(symbol_table.items.keys())
 
     validate_item_profiles(raw, source_map, errors)
@@ -139,13 +149,17 @@ def resolve_references(
         # when stage 6 compiles every interaction pipeline.
 
         if level.items_appearance is not None:
-            for rule in level.items_appearance.items:
+            for index, rule in enumerate(level.items_appearance.items):
                 if rule.item_type not in item_ids:
                     errors.add(
                         CompilationMessage(
                             code=ErrorCode.UAC_RES_ITEM,
                             message=f"Item appearance references unknown item_type '{rule.item_type}'.",
-                            location=locate(source_map, f"levels/{level_name}/items_appearance", str(level_dir / "items_appearance")),
+                            location=locate(
+                                source_map,
+                                f"levels/{level_name}/items_appearance:items[{index}].item_type",
+                                str(level_dir / "items_appearance"),
+                            ),
                         )
                     )
 

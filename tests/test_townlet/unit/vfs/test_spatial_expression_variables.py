@@ -262,7 +262,7 @@ def test_a_position_function_in_a_rule_refuses_at_the_rule_and_names_the_express
     assert "rules.yaml" in message
     assert "'distance_to_affordance', which needs agent and affordance positions on the context" in message
     assert "a transition rule does not carry" in message
-    assert "Declare the quantity as a global or agent expression variable and read it by name" in message
+    assert "agent expression variable" in message and "global or agent" not in message
 
 
 def test_a_rule_reads_a_position_expression_variable_by_its_stored_value(tmp_path: Path) -> None:

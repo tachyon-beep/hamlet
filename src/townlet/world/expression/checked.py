@@ -21,7 +21,9 @@ from townlet.world.expression.ast_nodes import (
 )
 from townlet.world.expression.functions import (
     FUNCTION_SPECS,
+    REQUIRES_ACTIONS,
     REQUIRES_AGENT_ROSTER,
+    REQUIRES_HISTORY,
     REQUIRES_POSITIONS,
     SHAPE_AGENT_REDUCTION,
     SHAPE_AGENT_ROWS,
@@ -225,10 +227,32 @@ def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
     return next(iter(axes)) if axes else "scalar"
 
 
-def advice(missing: list[str] | tuple[str, ...]) -> str:
+def _history_advice(call: FunctionCall, symbols: dict[str, Symbol], *, valid_arguments: bool) -> str:
+    """Suggest a profile only when the call can run there and its result survives until the read."""
+    requirement = "Only global and agent variables and the clock 'tick' can supply history."
+    if not valid_arguments or not call.arguments or not isinstance(call.arguments[0], Variable):
+        return requirement
+    source = symbols.get(call.arguments[0].name)
+    if source is None or not source.stored or source.scope not in {"global", "agent"}:
+        return requirement
+    # History operators take a single named read and, where needed, literal parameters.
+    try:
+        TypeChecker({source.name: source.type}).check(call)
+    except TypeCheckError:
+        return requirement
+    if source.scope == "agent":
+        return "Declare the result as an agent expression variable with lifetime: episode and read it by name."
+    return "Declare the result as a global expression variable with lifetime: episode and read it by name."
+
+
+def advice(missing: list[str] | tuple[str, ...], *, agent_rows: bool) -> str:
     """Where to compute a value whose function the reading context does not carry."""
+    if REQUIRES_ACTIONS in missing:
+        return "Read this step's actions in a transition rule."
     if REQUIRES_AGENT_ROSTER in missing:
         return "Declare the quantity as a global expression variable and read it by name."
+    if agent_rows:
+        return "Declare the quantity as an agent expression variable and read it by name where agent variables are in scope."
     return "Declare the quantity as a global or agent expression variable and read it by name."
 
 
@@ -282,6 +306,8 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
         arity_refusal = arity_problem(spec.name, len(call.arguments), spec.min_args, spec.max_args)
         if arity_refusal is not None:
             problems.append((None, f"does not type-check: {arity_refusal}"))
+        literal_problems = [problem for rule in spec.literal_rules for problem in rule(spec.name, tuple(call.arguments), facts, symbols)]
+        missing = [requirement for requirement in spec.requires if requirement not in context.carries]
         if facts is not None and facts.aspatial and REQUIRES_POSITIONS in spec.requires:
             problems.append(
                 (
@@ -289,12 +315,17 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
                     f"calls '{spec.name}', which needs agent and affordance positions, but the substrate is aspatial: it has no positions.",
                 )
             )
-        missing = [requirement for requirement in spec.requires if requirement not in context.carries]
-        if missing:
+        elif missing:
             needs = " and ".join(missing)
-            problems.append((None, f"calls '{spec.name}', which needs {needs}, which {context.label} does not carry. {advice(missing)}"))
-        for rule in spec.literal_rules:
-            problems.extend(rule(spec.name, tuple(call.arguments), facts, symbols))
+            if REQUIRES_HISTORY in missing:
+                remedy = _history_advice(call, symbols, valid_arguments=arity_refusal is None and not literal_problems)
+            else:
+                agent_rows = spec.shape == SHAPE_AGENT_ROWS
+                if any(path in symbols and symbols[path].shape == "agent" for path in read_paths(call)):
+                    agent_rows = True
+                remedy = advice(missing, agent_rows=agent_rows)
+            problems.append((None, f"calls '{spec.name}', which needs {needs}, which {context.label} does not carry. {remedy}"))
+        problems.extend(literal_problems)
 
     checker = TypeChecker({spelling: symbol.type for spelling, symbol in symbols.items()})
     result, width, type_problems = checker.check_all(

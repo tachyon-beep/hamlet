@@ -12,6 +12,7 @@ from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
+from townlet.universe.stages import CompilationStage
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.references import ENTITY_SELF, ENTITY_TARGET, ReferenceKind, parse_reference
 
@@ -107,7 +108,7 @@ def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | No
     effect's or an inventory loop's ``item.<x>`` is authorized by the runtime, because
     its item is selected dynamically.
     """
-    errors = CompilationErrorCollector(stage="Static write authorization")
+    errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
     registry = {v.id: v for v in raw.variables.declarations if v.scope != VariableScope.ITEM}
     items = {(v.item_profile, v.id): v for v in raw.variables.declarations if v.scope == VariableScope.ITEM}
     effect_scopes: dict[str, EffectScope] = {}

@@ -168,7 +168,7 @@ def test_a_role_written_twice_in_one_file_is_refused_by_the_loader(tmp_path):
     path = pack / FILES["variables"]
     line = _set_traits(path, "traits:\n  vital: [energy]\n  vital: [steps_taken]")
     issues = _issues(pack, EFFECTS_LEVEL)
-    assert ("YAML_SYNTAX_ERROR", f"Duplicate declaration key 'vital' at lines {line + 1} and {line + 2}", f"{path}:1") in issues
+    assert ("YAML_SYNTAX_ERROR", f"Duplicate declaration key 'vital' at lines {line + 1} and {line + 2}", f"{path}:{line + 2}") in issues
 
 
 def test_declared_traits_compile_on_every_family_including_hidden_entities(tmp_path):

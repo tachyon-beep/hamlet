@@ -16,6 +16,7 @@ from pydantic import (
     model_validator,
 )
 
+from townlet.config.errors import DuplicateIdentifierError
 from townlet.config.trait_roles import TraitRoles
 from townlet.numeric import require_float32
 from townlet.world.expression.references import is_identifier
@@ -343,7 +344,7 @@ class EffectsConfig(BaseModel):
 
         if duplicates:
             msg = f"Duplicate effect IDs: {duplicates}"
-            raise ValueError(msg)
+            raise DuplicateIdentifierError(msg)
 
         return definitions
 

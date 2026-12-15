@@ -77,6 +77,14 @@ export const useSimulationStore = defineStore('simulation', () => {
   const recordingsListed = ref(false)
   const replay = ref(null)  // { runId, lane, episodeId, totalSteps, currentStep, finished } while replaying
   const replayPlaying = ref(false)
+  const viewerProgress = computed(() => {
+    if (serverMode.value === 'replay') {
+      // Replay steps are zero-based. Count the displayed frame, including a one-frame recording.
+      const step = replay.value?.currentStep
+      return { kind: 'replay', current: step == null ? null : step + 1, total: replay.value?.totalSteps }
+    }
+    return { kind: 'checkpoint', current: checkpointEpisode.value, total: checkpointTotalEpisodes.value }
+  })
   const lastError = ref(null)  // { command, message } from the server's last error frame
 
   // Q-values and affordance stats (for agent behavior panel)
@@ -228,6 +236,11 @@ export const useSimulationStore = defineStore('simulation', () => {
     }
   }
 
+  function updateCheckpoint(message) {
+    if (message.checkpoint_episode !== undefined) checkpointEpisode.value = message.checkpoint_episode
+    if (message.total_episodes !== undefined) checkpointTotalEpisodes.value = message.total_episodes
+  }
+
   function handleMessage(message) {
     console.log('Received message:', message.type)
 
@@ -256,13 +269,7 @@ export const useSimulationStore = defineStore('simulation', () => {
         if (message.action_labels) {
           actionLabels.value = message.action_labels
         }
-        // Handle checkpoint progress (inference mode)
-        if (message.checkpoint_episode !== undefined) {
-          checkpointEpisode.value = message.checkpoint_episode
-        }
-        if (message.total_episodes !== undefined) {
-          checkpointTotalEpisodes.value = message.total_episodes
-        }
+        updateCheckpoint(message)
         if (message.epsilon !== undefined) {
           trainingMetrics.value.epsilon = message.epsilon
         }
@@ -283,13 +290,7 @@ export const useSimulationStore = defineStore('simulation', () => {
         if (message.epsilon !== undefined) {
           trainingMetrics.value.epsilon = message.epsilon
         }
-        // Handle checkpoint progress (inference mode)
-        if (message.checkpoint_episode !== undefined) {
-          checkpointEpisode.value = message.checkpoint_episode
-        }
-        if (message.total_episodes !== undefined) {
-          checkpointTotalEpisodes.value = message.total_episodes
-        }
+        updateCheckpoint(message)
         console.log(`Episode ${message.episode} started`)
         break
 
@@ -335,6 +336,7 @@ export const useSimulationStore = defineStore('simulation', () => {
         if (message.mode !== 'replay') {
           replay.value = null
           replayPlaying.value = false
+          updateCheckpoint(message)
         }
         break
 
@@ -407,13 +409,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       trainingMetrics.value.epsilon = message.epsilon
     }
 
-    // Handle training progress updates
-    if (message.checkpoint_episode !== undefined) {
-      checkpointEpisode.value = message.checkpoint_episode
-    }
-    if (message.total_episodes !== undefined) {
-      checkpointTotalEpisodes.value = message.total_episodes
-    }
+    if (serverMode.value === 'inference') updateCheckpoint(message)
   }
 
   function handleEpisodeEnd(message) {
@@ -610,6 +606,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     // Checkpoint progress
     checkpointEpisode,
     checkpointTotalEpisodes,
+    viewerProgress,
     autoCheckpointMode,
 
     // Replay screen

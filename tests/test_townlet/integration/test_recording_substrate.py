@@ -48,6 +48,7 @@ def test_recording_handles_2d_positions():
         ticket = recorder.record_bound_step(
             step=0,
             positions=positions,
+            position_dtype=torch.long,
             state=meters,
             action=action,
             reward=1.0,
@@ -131,6 +132,7 @@ def test_recording_handles_aspatial_positions():
         ticket = recorder.record_bound_step(
             step=0,
             positions=positions,
+            position_dtype=torch.long,
             state=meters,
             action=action,
             reward=1.0,

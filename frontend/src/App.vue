@@ -34,8 +34,7 @@
             :last-action="store.lastAction"
             :current-step="store.currentStep"
             :epsilon="store.trainingMetrics.epsilon"
-            :checkpoint-episode="store.checkpointEpisode"
-            :total-episodes="store.checkpointTotalEpisodes"
+            :progress="store.viewerProgress"
             :action-labels="store.actionLabels"
             :q-values="store.qValues"
             :action-masks="store.actionMasks"
@@ -156,6 +155,7 @@
             @dismiss-error="store.dismissError"
           />
           <StatsPanel
+            v-if="store.serverMode === 'inference'"
             :current-episode="store.currentEpisode"
             :current-step="store.currentStep"
             :cumulative-reward="store.cumulativeReward"

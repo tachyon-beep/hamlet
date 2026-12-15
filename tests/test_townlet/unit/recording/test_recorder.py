@@ -49,6 +49,7 @@ def _frame(**fields):
     frame = dict(
         step=0,
         positions=torch.tensor([3, 5]),
+        position_dtype=torch.long,
         state=torch.ones(8),
         action=0,
         reward=1.0,
@@ -91,6 +92,32 @@ def test_recorder_requires_a_declared_scope(recording_output_dir):
     with pytest.raises(TypeError):
         EpisodeRecorder(recording_config(), recording_output_dir, None, None)
     assert not hasattr(EpisodeRecorder, "record_step"), "Unbound legacy capture is deleted"
+
+
+@pytest.mark.parametrize(
+    ("coordinates", "expected", "wrong"),
+    [
+        ([3, 5], torch.long, torch.int32),
+        ([], torch.long, torch.float32),
+        ([0.5, 1.25], torch.float32, torch.float64),
+    ],
+    ids=["grid", "aspatial", "continuous"],
+)
+def test_wrong_position_dtype_is_refused_before_admission(recording_output_dir, coordinates, expected, wrong):
+    recorder = _recorder(recording_output_dir, recording_config())
+    try:
+        recorder.begin_episode(7)
+        # Conversion would erase the difference, including for an empty position.
+        invalid = torch.tensor(coordinates, dtype=wrong)
+        valid = torch.tensor(coordinates, dtype=expected)
+        assert invalid.tolist() == valid.tolist()
+        with pytest.raises(ValueError, match="position.*dtype"):
+            recorder.record_bound_step(**_frame(positions=invalid, position_dtype=expected))
+        ticket = recorder.record_bound_step(**_frame(positions=valid, position_dtype=expected))
+        assert ticket == RecordingTicket(sequence=0, episode=7, lane=0)
+    finally:
+        recorder.discard_episode()
+        recorder.shutdown()
 
 
 # =============================================================================
