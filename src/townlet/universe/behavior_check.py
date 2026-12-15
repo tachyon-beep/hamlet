@@ -143,6 +143,7 @@ class CheckTerminalRounding:
     threshold: float
     value: float
     world_tick: int
+    sampled_tick: int
     action: str
 
 
@@ -341,6 +342,13 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
     sampled = tuple(dict.fromkeys((*stored, *thresholds)))
     rounding: dict[tuple[str, str, float], CheckTerminalRounding] = {}
     uncertainty = dict.fromkeys(thresholds, 0.0)
+    # Stored tick scalars start every transition from their initializer, even
+    # when the previous observation still shows the end of the last step.
+    tick_defaults = {
+        name: torch.tensor(variables[name].default, dtype=torch.float32).item()
+        for name in thresholds
+        if name in stored and variables[name].lifetime == "tick"
+    }
     changed: set[str] = set()
     bounded = {name: variables[name].bounds for name in stored if variables[name].bounds is not None}
     at_low = dict.fromkeys(bounded, True)
@@ -384,12 +392,18 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
                 differences = sorted(key for key in predecessor.keys() | replayed.keys() if predecessor.get(key) != replayed.get(key))
                 if differences:
                     raise ValueError(f"Replay disagrees bitwise at sampled tick {sampled_tick}: {', '.join(differences)}")
+            preceding_tick = branch.global_tick
             try:
                 reward, terminated, truncated, terminals = _apply(branch, action, cap)
             except NoLegalActionError:
                 dead_ends.append(CheckDeadEnd(sampled_tick, branch.global_tick, names[action]))
-                continue
-            fired |= terminals
+                # An empty successor mask is detected after terminal evaluation.
+                # Read the committed meters, but never step this branch again.
+                if branch.global_tick == preceding_tick:
+                    continue
+            else:
+                fired |= terminals
+                successors[action] = (_world_state(branch), _bitwise(reward), terminated, truncated)
             after = _variable_values(branch, sampled)
             observe_values(after)
             changed.update(name for name in stored if not torch.equal(before[name], after[name]))
@@ -397,17 +411,21 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
             # a sequence of drains still carries error from the earlier, larger readings.
             # Alternate actions see the same prefix and never add to the selected path.
             for name, comparisons in thresholds.items():
-                previous, value = before[name].item(), after[name].item()
+                previous = before[name].item()
+                if name in tick_defaults:
+                    previous = tick_defaults[name]
+                value = after[name].item()
                 if value == previous:
                     continue
                 margin = uncertainty[name] + torch.finfo(torch.float32).eps * max(abs(previous), abs(value))
-                if action == selected:
+                if action == selected and variables[name].lifetime != "tick":
                     selected_uncertainty[name] = margin
                 for terminal_id, threshold in comparisons:
                     key = (terminal_id, name, threshold)
                     if key not in rounding and 0 < abs(value - threshold) <= min(margin, abs(value - previous)):
-                        rounding[key] = CheckTerminalRounding(terminal_id, name, threshold, value, branch.global_tick, names[action])
-            successors[action] = (_world_state(branch), _bitwise(reward), terminated, truncated)
+                        rounding[key] = CheckTerminalRounding(
+                            terminal_id, name, threshold, value, branch.global_tick, sampled_tick, names[action]
+                        )
         for pair in combinations(legal, 2):
             a, b = pair
             if a in successors and b in successors and successors[a] == successors[b]:
@@ -418,12 +436,13 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
             break
         _, _, terminated, truncated = successors[selected]
         prefix.append((selected, terminated, truncated))
+        uncertainty = selected_uncertainty
         if terminated or truncated:
             env.end_viewer_episode()
             env.begin_viewer_episode()
-            uncertainty = dict.fromkeys(thresholds, 0.0)
-        else:
-            uncertainty = selected_uncertainty
+            for name in thresholds:
+                if variables[name].lifetime != "persistent":
+                    uncertainty[name] = 0.0
     identity = _identity_reports(universe, level)
     return CheckFindings(
         indistinguishable=tuple(tuple(names[action] for action in group) for group in sorted(_matching_groups(same - different))),

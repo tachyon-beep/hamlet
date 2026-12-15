@@ -408,7 +408,7 @@ def _cmd_check(args: argparse.Namespace) -> int:
         print(
             f"Float32 rounding may shift terminal '{warning.terminal_id}' by a tick. "
             f"{warning.variable}={warning.value:.9g} near threshold {warning.threshold:.9g} "
-            f"after {warning.action} (tick={warning.world_tick}, seed={args.seed})"
+            f"after {warning.action} (tick={warning.world_tick}, sample={warning.sampled_tick}, seed={args.seed})"
         )
     for dead_end in findings.dead_ends:
         reached = "before acting"

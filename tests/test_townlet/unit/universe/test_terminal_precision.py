@@ -14,13 +14,14 @@ from townlet.universe.compiler import UniverseCompiler
 LEVEL = "L0_goal"
 
 
-def _pack(tmp_path, *, start, delta, predicate):
+def _pack(tmp_path, *, start, delta, predicate, lifetime="episode"):
     root = shutil.copytree("configs/test/terminal_goal", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     level = root / "levels" / LEVEL
     variables = root / "variables.yaml"
     data = yaml.safe_load(variables.read_text())
     fuel = next(v for v in data["variables"]["declarations"] if v["id"] == "fuel")
     fuel["initial_value"] = start
+    fuel["lifetime"] = lifetime
     variables.write_text(yaml.safe_dump(data))
     rules = level / "rules.yaml"
     data = yaml.safe_load(rules.read_text())
@@ -72,6 +73,43 @@ def test_alternate_actions_and_episode_restarts_do_not_inflate_the_margin(tmp_pa
     pack = _pack(tmp_path, start=0.3000001, delta=-0.1, predicate="fuel <= 0.0")
     universe = UniverseCompiler().compile(pack, use_cache=False)
     assert check(universe, level_name=LEVEL, ticks=12, seed=7).terminal_rounding == ()
+
+
+def test_persistent_readings_carry_error_across_the_episode_cap(tmp_path, capsys):
+    # The first ten drains happen before truncation. The residual after the
+    # eleventh drain exceeds the error estimate for that last drain alone.
+    pack = _pack(tmp_path, start=0.11, delta=-0.01, predicate="fuel <= 0.0", lifetime="persistent")
+    assert main(["check", str(pack), "--level", LEVEL, "--ticks", "12", "--seed", "7"]) == 0
+    out = capsys.readouterr().out
+    assert "Float32 rounding" in out and "tick=1, sample=10, seed=7" in out
+    assert "Terminal never fired: out_of_fuel" not in out
+
+
+def test_tick_lifetime_does_not_accumulate_previous_tick_error(tmp_path):
+    # Both steps start at 1.0. The second residual exceeds one step of error.
+    pack = _pack(
+        tmp_path,
+        start=1.0,
+        delta="if tick == 0 then -0.5 else -0.9999998211860657",
+        predicate="fuel <= 0.0",
+        lifetime="tick",
+    )
+    universe = UniverseCompiler().compile(pack, use_cache=False)
+    assert check(universe, level_name=LEVEL, ticks=2, seed=7).terminal_rounding == ()
+
+
+def test_dead_end_after_a_threshold_miss_reports_both_findings(tmp_path, capsys):
+    pack = _pack(tmp_path, start=0.3, delta=-0.1, predicate="fuel <= 0.0")
+    actions = pack / "actions.yaml"
+    data = yaml.safe_load(actions.read_text())
+    for action in data["actions"]["custom_actions"]:
+        action["when"] = "fuel >= 0.05"
+    actions.write_text(yaml.safe_dump(data))
+    assert main(["check", str(pack), "--level", LEVEL, "--ticks", "4", "--seed", "7"]) == 1
+    out = capsys.readouterr().out
+    assert out.count("Float32 rounding") == 1 and "tick=3, sample=2" in out
+    assert out.count("No legal action after") == 2
+    assert "Terminal never fired: out_of_fuel" in out
 
 
 @pytest.mark.parametrize("start, delta", [(0.375, -0.125), (0.301, -0.1), (3e-8, -1e-9)])
