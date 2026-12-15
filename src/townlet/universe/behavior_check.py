@@ -542,6 +542,12 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
             raise ValueError(f"Replay disagrees bitwise at sampled tick {sampled_tick}: terminals_fired")
         if _bitwise(replay_reward) != reward_bits:
             raise ValueError(f"Replay changed the reward at sampled tick {sampled_tick}")
+        # Only new refusals appear in step info. Admission uses live effects.
+        # After comparing successors and replay, discard the verified prefix
+        # in these private viewers. Scratch restores from replay before reuse.
+        for viewer in (env, replay):
+            if viewer.effect_manager is not None:
+                viewer.effect_manager.spawn_refusals.clear()
         uncertainty = selected_uncertainty
         if terminated or truncated:
             if selection is not None:

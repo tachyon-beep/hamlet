@@ -18,6 +18,10 @@ are pairwise indistinguishable wherever they were legal together. An indistingui
 makes the command exit 1. Actions not seen legal and declared terminals not seen firing
 are reported as “not observed” for that sample and do not affect the exit code.
 
+Two actions can leave the same live effects but trigger different [effect spawn refusals](effects.md).
+`check` compares each step's refusals when grouping actions and verifying the seeded replay.
+It discards those records after verification so later steps only compare new refusals.
+
 For [declared measures](measures.md), `check` validates each source against the level.
 It reports the last completed episode on the seeded path. A short sample with no complete
 episode reports validation only. Branches taken to compare actions never add samples.
