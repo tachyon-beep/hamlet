@@ -51,6 +51,12 @@ def test_shipped_affordance_token_identity_matches_expected_digest():
     assert {payload[1] for payload in results.values()} == {RECORDED_TOKEN_TYPE_SCHEMA_HASH}
     # Worked examples added since Step 4 round-trip but are outside its frozen corpus.
     for example in (
+        "reference/dispatch_a::L0",
+        "reference/dispatch_b::L0",
+        "reference/lunchbox::L0",
+        "reference/orbital_foundry::L0",
+        "reference/workshop::L0",
+        "reference/zyjkl::L0",
         "test/two_zones::L1_two_zones",
         "test/two_rooms::L1_two_rooms",
         "test/terminal_goal::L0_goal",

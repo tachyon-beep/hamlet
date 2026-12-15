@@ -458,6 +458,8 @@ CI does not run yet. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.
 
 - [Vision](docs/vision.md): what Townlet is for, who it serves, what it refuses to be, and
   [known gaps](docs/vision.md#known-gaps).
+- Try the [reference packs](configs/reference/README.md) or [compare two trained policies](docs/config-schemas/comparison.md)
+  on the same held-out worlds using a declared measure.
 - [Architecture overview](docs/architecture/HLD.md), with companion documents on
   [the compiler](docs/architecture/COMPILER.md), [universe as code](docs/architecture/UAC.md),
   [spatial substrates](docs/architecture/STRATA.md), [variables](docs/architecture/VFS.md),

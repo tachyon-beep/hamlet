@@ -163,39 +163,26 @@ edits leave checkpoint resume compatible. The measure selected by
 `level.progress_measure` also contributes to `level_hash`. Changing the selection
 or its declaration requires a new run. Compare hashes before combining results.
 
-## 4. Comparing experiments (target, not built)
+## 4. Comparing experiments
 
-"Compare it against another one of a similar design" needs three things the code doesn't have.
+The [comparison command](../config-schemas/comparison.md) implements the run-against-run
+decision in q20. Give each side a pack, level and published checkpoint. Choose one declared
+measure and the number of evaluation episodes. The [Dispatch pair](../../configs/reference/README.md)
+holds the physical world fixed and changes the reward for sorting a parcel.
 
-1. **Knowing what differs.** Two experiments are "of similar design" when their identities differ
-   only in declared places. The compiler already computes per-family hashes
-   (`universe/families.py`; COMPILER.md §9). A comparison starts by listing which families' hashes
-   differ: "same world, different drive" or "same world and drive, different brain".
-2. **A cohort.** Each side is run over a declared set of seeds and worlds, so the comparison is
-   between distributions, not between two lucky runs. John's ruling (12 Dec 2026): the evaluation worlds are a held-out set declared once per experiment and shared
-   by every compared run, not inherited from each run's training roster (RUNTIME.md §10).
-   In 0.2.1 `evaluation_worlds.world_ids` fixes that roster. Match the evaluation seed and
-   episode cap as well. The original learning check (#125) used training worlds.
-3. **A report on declared measures.** Each measure per side, with spread and the seeds used, and
-   a plain verdict only where the spread allows one.
+- The evaluator verifies each checkpoint against its own training declarations. The report
+  lists changed configuration families. A different brain, learner, training roster or reward
+  is possible. If several change together, the result describes their joint difference.
+- The comparison matches physical identity, ordered held-out worlds, the evaluation protocol
+  including the seed and time cap, and the selected measure. It pairs each world by its
+  episode sequence. A missing sample cannot become a win through the declared empty value.
+- The JSON includes the world readings and the per-episode aggregates. The mean paired
+  difference takes A minus B. The range describes these episodes from these checkpoints.
+  A claim about training variability needs independent training seeds.
 
-> **Proposal (not decided):** a `compare` command over two or more run directories (or packs plus
-> a cohort declaration) that:
-> refuses when the sides' measures are not the same declarations; prints the family-hash diff;
-> runs or reads the declared evaluation per side; reports each measure with its spread. Brain
-> scoping (AGENTS.md §4, step A) gives a second form: two brains bound to halves of one run's
-> worlds, compared under identical physics in one go.
-
-With several agents per world first (John, 11 Dec 2026), brain-vs-brain within one run waits for
-step A, which follows step B. Run-vs-run is therefore the comparison that can exist first, and
-the one the reference experiments can use until several brains land.
-
-> **Open question for John:** given that order, should run-vs-run comparison be built alongside
-> step B, or wait until both forms can ship together?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q20):** A minimal run-against-run comparison (one declared measure, the experiment's held-out worlds from q56) is built right after the evaluator fix, not left for brain-against-brain.
-> *Not built yet: there is no compare command at 00f971ec; the learning check compares its arms in
-> its own harness (`scripts/learning_check/`).*
+The [learning study](../../scripts/learning_check/PROTOCOL.md) supplies a separate protocol
+for a training-seed cohort and baselines. Comparing two brains within one run still depends
+on agent and brain scoping.
 
 ## 5. Settings tiers and no hidden defaults
 
