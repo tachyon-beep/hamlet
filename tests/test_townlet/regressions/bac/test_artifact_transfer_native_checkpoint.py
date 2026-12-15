@@ -38,7 +38,7 @@ def _publish(root, scope):
 
     def training_update(config):
         training = config["learner"]
-        config["curriculum"]["episode"]["time_limit"] = 3
+        config["level"]["episode"]["time_limit"] = 3
         training["update"]["train_frequency"] = 1
         training["replay"].update(batch_size=2, min_size=2)
         with_sequences(training, length=1, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")

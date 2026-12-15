@@ -11,7 +11,7 @@ import sqlite3
 
 import pytest
 
-from tests.test_townlet.helpers.config_builder import mutate_arena_yaml, mutate_curriculum_yaml, mutate_level_documents
+from tests.test_townlet.helpers.config_builder import mutate_arena_yaml, mutate_level_documents, mutate_level_yaml
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.universe.errors import CompilationError
@@ -31,7 +31,7 @@ def _force_huber_loss(config_dir) -> None:
 def _use_two_affordances(pack) -> None:
     # The pack's drive shapes on both, so retain both in the roster and in the arena.
     names = ["EAT", "SLEEP"]
-    mutate_curriculum_yaml(pack, lambda doc: doc["curriculum"].update(enabled_affordances=names))
+    mutate_level_yaml(pack, lambda doc: doc["level"].update(enabled_affordances=names))
     mutate_arena_yaml(
         pack / "levels" / LEVEL_NAME,
         lambda arena: arena["placement"].update(affordances={name: {"type": "random", "zone": None} for name in names}),
@@ -259,7 +259,7 @@ class TestRunnerAffordanceTransitions:
 
         def modifier(data):
             data["run"]["identity"]["worlds"] = 1
-            data["curriculum"]["episode"]["time_limit"] = horizon
+            data["level"]["episode"]["time_limit"] = horizon
 
         pack = config_pack_factory(modifier=modifier)
         _use_two_affordances(pack)

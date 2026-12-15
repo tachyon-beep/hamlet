@@ -40,7 +40,7 @@ def _policy(parameters, service_mode, overflow_policy):
         drive,
         behaviour=learner_dto(level).behaviour,
         worlds=max(1, parameters["max_pending_transitions"] // 2),
-        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+        max_episode_length=yaml_document(level / "level.yaml")["level"]["episode"]["time_limit"],
     )
 
 

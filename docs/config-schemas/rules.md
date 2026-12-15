@@ -151,7 +151,7 @@ A rule reads what an action write reads (variables, meters included, by their de
   action chosen while illegal does not count. `NAME` must be an action of the level's
   action space; any other name is refused at compile, listing the actions.
 - `interacted("NAME")` and `completed("NAME")` read this step's interaction with the named
-  affordance; on a level that does not deploy it (`curriculum.enabled_affordances`) they compile
+  affordance; on a level that does not deploy it (`level.enabled_affordances`) they compile
   and read false. Interactions resolve at `resolve_affordance_access_and_occupancy`, so a rule at
   an earlier phase reads none of this step's.
 

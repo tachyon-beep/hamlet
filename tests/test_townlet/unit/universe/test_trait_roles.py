@@ -536,10 +536,10 @@ def test_a_linear_mean_brain_can_use_traits_on_tokens_whose_presence_varies(tmp_
     pack = _copy(tmp_path, SUMS_ONLY, "partial")
 
     def partial(payload: dict[str, Any]) -> None:
-        payload["curriculum"]["active_vision"] = "partial"
-        payload["curriculum"]["vision_range"] = 0.5
+        payload["level"]["active_vision"] = "partial"
+        payload["level"]["vision_range"] = 0.5
 
-    _edit(pack / "levels" / "L1_sums_only_traits" / "curriculum.yaml", partial)
+    _edit(pack / "levels" / "L1_sums_only_traits" / "level.yaml", partial)
     lines = _check(pack, "L1_sums_only_traits", capsys)
     assert any(line.startswith("Brain reads sums only") for line in lines)
     assert not any(line.startswith("Traits this brain cannot use") for line in lines)

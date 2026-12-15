@@ -69,7 +69,7 @@ def test_cli_reports_action_parse_error_at_expression_line(tmp_path: Path) -> No
 def test_recompiling_from_one_store_preserves_authored_clock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     pack = _copy(DEFAULT, tmp_path)
     store = DeclarationStore.discover(pack)
-    declaration = store.declarations[TEMPORAL, "curriculum"]
+    declaration = store.declarations[TEMPORAL, "level"]
     monkeypatch.setattr(DeclarationStore, "discover", lambda _path: store)
     compiler = UniverseCompiler()
 
@@ -89,7 +89,7 @@ def test_clock_is_recognized_from_parenthesized_ambient_tick(tmp_path: Path) -> 
 
     compiled = UniverseCompiler().compile(pack, use_cache=False)
 
-    assert compiled.get_level(TEMPORAL).curriculum.curriculum.day_length == 24
+    assert compiled.get_level(TEMPORAL).settings.day_length == 24
 
 
 def test_command_checking_returns_new_nodes_and_keeps_authored_nodes_frozen() -> None:

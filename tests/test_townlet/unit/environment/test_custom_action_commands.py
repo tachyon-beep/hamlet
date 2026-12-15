@@ -95,10 +95,10 @@ def _pack(
         {"name": "EAT", "when": "apples > 0", "description": "Eat an apple", "writes": [], "commands": commands}
     )
     _dump(pack / "actions.yaml", actions)
-    curriculum_path = pack / "levels" / LEVEL / "curriculum.yaml"
-    curriculum = _yaml(curriculum_path)
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "EAT"]}
-    _dump(curriculum_path, curriculum)
+    level_path = pack / "levels" / LEVEL / "level.yaml"
+    level_doc = _yaml(level_path)
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "EAT"]}
+    _dump(level_path, level_doc)
     if temporal:
         stratum = _yaml(pack / "stratum.yaml")
         stratum["stratum"]["temporal_support"] = "enabled"

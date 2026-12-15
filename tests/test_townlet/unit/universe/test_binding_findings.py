@@ -119,11 +119,11 @@ def _row_twins(pack: Path) -> None:
 
 
 def _partial_vision(pack: Path) -> None:
-    def curriculum(payload: dict[str, Any]) -> None:
-        payload["curriculum"]["active_vision"] = "partial"
-        payload["curriculum"]["vision_range"] = 0.5
+    def settings(payload: dict[str, Any]) -> None:
+        payload["level"]["active_vision"] = "partial"
+        payload["level"]["vision_range"] = 0.5
 
-    _edit(_level_dir(pack) / "curriculum.yaml", curriculum)
+    _edit(_level_dir(pack) / "level.yaml", settings)
 
 
 FIXTURES = {

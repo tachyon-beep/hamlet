@@ -150,11 +150,12 @@ class FunctionSpec:
     literal_rules: tuple[LiteralRule, ...]
 
 
-def _number_literal(node: ASTNode) -> int | float | None:
+def number_literal(node: ASTNode) -> int | float | None:
+    """Read a signed numeric literal without evaluating any expression or state."""
     if isinstance(node, Constant) and type(node.value) in {int, float}:
         return cast(int | float, node.value)
     if isinstance(node, UnaryOp) and node.op == OperatorType.SUB:
-        operand = _number_literal(node.operand)
+        operand = number_literal(node.operand)
         return None if operand is None else -operand
     return None
 
@@ -165,7 +166,7 @@ def _literal_int_at(index: int, label: str) -> LiteralRule:
     def check(
         name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
     ) -> list[tuple[str | None, str]]:
-        if index < len(args) and type(_number_literal(args[index])) is not int:
+        if index < len(args) and type(number_literal(args[index])) is not int:
             return [(None, f"Function '{name}' takes its {label} as an integer literal.")]
         return []
 
@@ -176,7 +177,7 @@ def _positive_period(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
     if len(args) == 4:
-        period = _number_literal(args[3])
+        period = number_literal(args[3])
         if period is None or isinstance(period, bool) or not period > 0:
             return [(None, f"Function '{name}' takes its period as a positive number literal (the clock's period).")]
     return []
@@ -186,7 +187,7 @@ def _one_hot_classes(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
     if len(args) == 2:
-        width = _number_literal(args[1])
+        width = number_literal(args[1])
         if type(width) is not int or width < 2:
             return [(None, f"Function '{name}' classes must be an integer literal >= 2.")]
     return []
@@ -223,7 +224,7 @@ def _element_index(
 ) -> list[tuple[str | None, str]]:
     if len(args) >= 2:
         width = _width(args[0], facts, symbols)
-        index = _number_literal(args[1])
+        index = number_literal(args[1])
         if width is not None and type(index) is int and not 0 <= index < width:
             return [
                 ("EXPRESSION-INDEX-RANGE", f"calls {name}() with index {index} into declared width {width}: an index is 0 to {width - 1}.")
@@ -235,7 +236,7 @@ def _uniform_bounds(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
     if len(args) == 2:
-        low, high = map(_number_literal, args)
+        low, high = map(number_literal, args)
         if low is not None and high is not None and low > high:
             return [
                 (
@@ -249,7 +250,7 @@ def _uniform_bounds(
 
 def _std(name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]) -> list[tuple[str | None, str]]:
     if len(args) == 2:
-        std = _number_literal(args[1])
+        std = number_literal(args[1])
         if std is not None and std < 0:
             return [
                 (
@@ -301,7 +302,7 @@ def _affordance_reference(*, positional: bool, consequence: str | None) -> Liter
             (
                 "EXPRESSION-AFFORDANCE-UNDEPLOYED",
                 f"calls {name}({target.value!r}), but level '{level}' does not deploy '{target.value}' "
-                f"(curriculum.enabled_affordances), {consequence}. {remedy}, or read a deployed one.",
+                f"(level.enabled_affordances), {consequence}. {remedy}, or read a deployed one.",
             )
             for level, deployed in sorted(facts.deployed.items())
             if target.value not in deployed
@@ -442,7 +443,7 @@ def _history_alpha(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
     if len(args) >= 2:
-        alpha = _number_literal(args[1])
+        alpha = number_literal(args[1])
         if alpha is None:
             return [(None, f"Function '{name}' takes its smoothing alpha as a numeric literal; got a computed value")]
         if not 0.0 < alpha <= 1.0:

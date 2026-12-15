@@ -254,9 +254,9 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
         },
     )
     dump(
-        level / "curriculum.yaml",
+        level / "level.yaml",
         {
-            "curriculum": {
+            "level": {
                 "active_vision": "global",
                 "vision_range": None,
                 "active_temporal": False,

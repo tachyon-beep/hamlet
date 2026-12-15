@@ -56,7 +56,7 @@ marked *(not built yet: ...)* where the capability is described below.
 | A training run may derive its roster `w0..wN-1`, shown by `inspect` and kept in the run (q58) | `scripts/run_demo.py` requires a separate `--world-roster` JSON file. This landed against the ruling and is to be replaced. |
 | World aggregates of agent values are general filtered reductions, `*_over(group, var, where:, empty:)` (q27) | `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and `all_agents`, unfiltered. Landed 13 Dec against the ruling; to be replaced. |
 | `time_in_window` takes its period from the clock's `day_length` (q32) | It takes an explicit `period` argument. To be replaced. |
-| One `level.yaml` per level, with vision and clock facts as defines (q46, q62) | Not started: levels declare `curriculum.yaml` (80 files under `configs/`, no `level.yaml`). |
+| One `level.yaml` per level, with vision and clock facts as defines (q46, q62) | Built. Each level declares its own [settings](docs/config-schemas/declarations.md#level-settings), which gate resume. |
 | The compiler enforces no hidden defaults (q18) | A source lint (`scripts/no_defaults_lint.py`) with a whitelist; some item, action and rule fields still have defaults. |
 | Config that parses but never runs is refused or cut (q25) | Item `tags`, the `clamp` and `last_write_wins` write compositions (which store exactly as `overwrite` does) and a rule write's `effect` label still parse and change no behaviour. |
 | Curiosity is declared on the learner (q59) | Not built yet: curiosity is still the drive's `intrinsic` block. |
@@ -226,14 +226,14 @@ configs/default_curriculum/
   affordances.yaml  drive.yaml     learner.yaml       evaluation.yaml terminals.yaml
   presentation.yaml
   levels/<level>/
-    curriculum.yaml   # time limit, enabled actions and affordances, vision, clock
+    level.yaml        # time limit, enabled actions and affordances, vision, clock
     run.yaml          # seed, world count, episode horizon, checkpoints, recording
     ...               # any family this level replaces (arena, rules, drive, terminals, ...)
 ```
 
-Ruling q46 folds each level's `curriculum` declaration into one `level.yaml` per level, with
-vision and clock facts as defines (q62) *(not built yet: every level still declares
-`curriculum.yaml`)*.
+Each level declares its own `level:` and `run:`. Its [level settings](docs/config-schemas/declarations.md#level-settings)
+include the vision and clock defines (q46, q62). To enable no custom actions, write
+`enabled_actions: {custom: []}`. The compiler refuses `null`.
 
 ### The compiler
 
@@ -302,7 +302,7 @@ and [transition rules](docs/config-schemas/rules.md).
 | Effects | Shipped | Timed effects attached to an agent, an item, an affordance or the world, with commands on spawn, on each tick, on despawn and on interruption, and a declared cap on active instances per scope. No shipped level uses one. |
 | Items | Shipped | Items have their own state, inventory slots and actions to pick up, use and drop. The [`item_slot` field](docs/config-schemas/items.md#actions) joins an item to its exposed state rows on the ground and while carried (q53a). The separate `owner_slot` identifies its inventory slot when held. |
 | Actions and legality | Shipped | Custom actions with writes. Every action declares a boolean `when` and every affordance an `available_when`; illegal actions are masked and their writes never run. |
-| Terminals | Shipped | Authored `success` and `failure` conditions that end an episode. The demonstration levels declare two failure terminals, at zero energy and zero health; otherwise an episode ends at the curriculum time limit. |
+| Terminals | Shipped | Authored `success` and `failure` conditions that end an episode. The demonstration levels declare two failure terminals, at zero energy and zero health; otherwise an episode ends at the level time limit. |
 
 The action space is composed: substrate movement, then `INTERACT`, then the pack's custom
 actions in authored order, then item actions when the pack has items. A terminal looks like

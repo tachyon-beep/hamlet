@@ -46,7 +46,7 @@ def _pack(root: Path, mode: str) -> Path:
     document["run"]["identity"]["worlds"] = len(WORLDS)
     document["learner"]["replay"].update(min_size=4, batch_size=2)
     document["run"]["identity"]["episodes"] = EPISODES
-    document["curriculum"]["episode"]["time_limit"] = CAP
+    document["level"]["episode"]["time_limit"] = CAP
     document["learner"]["update"]["train_frequency"] = 2
     document["learner"]["behaviour"].update(start=1.0, end=0.05, decay=0.8)
     if mode == "recurrent-per":

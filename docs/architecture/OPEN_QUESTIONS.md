@@ -215,3 +215,10 @@ John's rulings of 13 Dec, made after checking the 66 against main 00f971ec (PRs 
 - **Still open:** whether the learning check counts as passed for the step B gate (q53). It
   landed in #125, but L0_5_dual_resource and L1_full_observability only tie a policy that waits.
 
+## 15 Dec 2026
+
+**Terminal precision (release question Q2).** Keep comparing the stored float32 values.
+Rounding may shift a terminal by a tick. Have `check` warn about sampled thresholds close
+to the rounding error. The warning is advisory. It does not change a predicate, the
+winning terminal or the tick when an episode ends. No tolerance field is needed in packs.
+

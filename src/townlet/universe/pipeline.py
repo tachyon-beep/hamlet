@@ -11,7 +11,7 @@ from townlet.universe.dto import UniverseMetadata
 
 @dataclass(frozen=True)
 class SharedCompilerArtifacts:
-    """Shared artifacts reused while compiling every curriculum level."""
+    """Shared artifacts reused while compiling every level."""
 
     compiled_vfs_profiles: CompiledVFSProfiles
     effect_metadata: EffectCatalog | None

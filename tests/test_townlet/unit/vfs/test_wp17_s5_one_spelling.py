@@ -513,7 +513,7 @@ def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_pa
             variables=VFSCompiler().build_runtime_variables(
                 raw.variables,
                 affordances=[a.name for a in raw.levels[ITEMS_LEVEL].affordances.affordances],
-                deployed=raw.levels[ITEMS_LEVEL].curriculum.curriculum.enabled_affordances,
+                deployed=raw.levels[ITEMS_LEVEL].settings.enabled_affordances,
             ),
             compiled_vfs_profiles=universe.compiled_vfs_profiles,
             expressions={},

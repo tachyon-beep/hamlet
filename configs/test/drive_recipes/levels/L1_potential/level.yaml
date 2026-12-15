@@ -1,0 +1,15 @@
+level:
+  active_vision: global
+  vision_range: null
+  # SLEEP is a multi-tick interaction, which needs temporal mechanics.
+  active_temporal: true
+  day_length: 24
+  episode:
+    time_limit: 80
+  enabled_affordances:
+    - EAT
+    - SLEEP
+    - WORK
+  enabled_actions:
+    custom:
+      - WAIT

@@ -105,8 +105,8 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
     }
     _edit(pack / "actions.yaml", lambda a: a["actions"]["custom_actions"].append(claim))
     _edit(
-        pack / "levels" / LEVEL / "curriculum.yaml",
-        lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("CLAIM_SLEEP"),
+        pack / "levels" / LEVEL / "level.yaml",
+        lambda doc: doc["level"]["enabled_actions"]["custom"].append("CLAIM_SLEEP"),
     )
     include_end_lane_action(pack, LEVEL)
     # Wear grows by its world's pressure (a global read, refused before S1-per-world

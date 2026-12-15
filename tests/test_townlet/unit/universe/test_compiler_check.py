@@ -39,8 +39,8 @@ def test_check_replays_across_terminated_and_truncated_episodes(capsys):
 def test_check_unreachable_terminal_is_advisory(tmp_path, capsys):
     pack = tmp_path / "single_wait"
     shutil.copytree(FIXTURE, pack)
-    curriculum = pack / "levels/L0_check/curriculum.yaml"
-    curriculum.write_text(curriculum.read_text().replace("[WAIT, PAUSE]", "[WAIT]"))
+    settings_path = pack / "levels/L0_check/level.yaml"
+    settings_path.write_text(settings_path.read_text().replace("[WAIT, PAUSE]", "[WAIT]"))
 
     assert _check(pack, "L0_check", 12, 7) == 0
     out = capsys.readouterr().out
@@ -201,8 +201,8 @@ def _reporting_pack(tmp_path: Path) -> Path:
     (pack / "levels/L0_check/affordances.yaml").write_text(yaml.safe_dump(affordances, sort_keys=False))
     environment = pack / "environment.yaml"
     environment.write_text(environment.read_text().replace("affordances: []", "affordances: [{name: Locked}, {name: Open}]"))
-    curriculum = pack / "levels/L0_check/curriculum.yaml"
-    curriculum.write_text(curriculum.read_text().replace("enabled_affordances: []", "enabled_affordances: [Locked, Open]"))
+    settings_path = pack / "levels/L0_check/level.yaml"
+    settings_path.write_text(settings_path.read_text().replace("enabled_affordances: []", "enabled_affordances: [Locked, Open]"))
     return pack
 
 

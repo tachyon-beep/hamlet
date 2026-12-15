@@ -43,7 +43,7 @@ def _pack(root: Path, *, epsilon: float, min_size: int, zoned: bool) -> Path:
     level_dir = pack / "levels" / LEVEL
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = len(WORLDS)
-    document["curriculum"]["episode"]["time_limit"] = EPISODE_CAP
+    document["level"]["episode"]["time_limit"] = EPISODE_CAP
     document["learner"]["update"]["train_frequency"] = 1
     document["learner"]["behaviour"].update(start=epsilon, end=epsilon)
     document["learner"]["replay"].update(batch_size=4, min_size=min_size)

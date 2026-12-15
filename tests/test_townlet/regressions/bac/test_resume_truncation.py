@@ -57,9 +57,9 @@ def _pack(tmp_path, family, *, recording=False, declared=20, interval=2):
     doc = yaml.safe_load(path.read_text())
     doc["learner"]["algorithm"]["target_sync_updates"] = 3
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
-    path = level / "curriculum.yaml"
+    path = level / "level.yaml"
     doc = yaml.safe_load(path.read_text())
-    doc["curriculum"]["episode"]["time_limit"] = 48
+    doc["level"]["episode"]["time_limit"] = 48
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
     return pack
 

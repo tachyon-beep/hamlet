@@ -262,7 +262,7 @@ def test_an_action_write_whose_composition_overflows_raises_at_the_action(tmp_pa
         )
 
     _edit(pack / "actions.yaml", add_grow)
-    _edit(pack / "levels" / LEVEL / "curriculum.yaml", lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("GROW"))
+    _edit(pack / "levels" / LEVEL / "level.yaml", lambda doc: doc["level"]["enabled_actions"]["custom"].append("GROW"))
     env, step = _start(pack, ("w0", "w1"))
     grow, wait = env.action_ids["GROW"], env.action_ids["WAIT"]
     with pytest.raises(ExpressionDomainError, match=r"action GROW grow additive_delta write to x .*worlds \(1,\)"):

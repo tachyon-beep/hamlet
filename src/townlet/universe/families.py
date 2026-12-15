@@ -14,7 +14,6 @@ from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.arena_config import ArenaConfig
 from townlet.config.brain_config import BrainConfig
-from townlet.config.curriculum_config import AuthoredCurriculumConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.environment_config import EnvironmentConfig
@@ -22,6 +21,7 @@ from townlet.config.evaluation_config import EvaluationConfig
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
+from townlet.config.level_config import AuthoredLevelConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
@@ -382,13 +382,13 @@ def _label_collisions(declaration: Decl[Mapping[str, Any]], store: DeclarationSt
             seen[identity] = origin
 
 
-def _lower_curriculum(
+def _lower_level(
     store: DeclarationStore,
     parsed: Mapping[tuple[str | None, str], Decl[BaseModel]],
 ) -> dict[tuple[str | None, str], Decl[BaseModel]]:
-    from townlet.universe.clocks import lower_curriculum
+    from townlet.universe.clocks import lower_level
 
-    return lower_curriculum(store, parsed)
+    return lower_level(store, parsed)
 
 
 FAMILIES: tuple[Family[Any], ...] = (
@@ -455,16 +455,7 @@ FAMILIES: tuple[Family[Any], ...] = (
     ),
     Family("action_labels", CustomActionLabels, Scope.PACK, False, SINGLETON, Role.NONE, validate_input=_label_collisions),
     Family("presentation", PresentationConfig, Scope.PACK, False, SINGLETON, Role.NONE),
-    Family(
-        "curriculum",
-        AuthoredCurriculumConfig,
-        Scope.LEVEL_WITH_PACK_DEFAULT,
-        True,
-        SINGLETON,
-        Role.GATES_RESUME,
-        dto_wrapper=True,
-        lower=_lower_curriculum,
-    ),
+    Family("level", AuthoredLevelConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME, lower=_lower_level),
     Family(
         "affordances",
         AffordancesV2Config,

@@ -266,7 +266,7 @@ class DemoRunner:
 
         Args:
             config_dir: Authored experiment root or direct levels/<name> directory.
-            level_name: Explicit curriculum selection; may be inferred only when unambiguous.
+            level_name: Explicit level selection; may be inferred only when unambiguous.
             db_path: Path to SQLite database
             checkpoint_dir: Directory for checkpoint files
             world_roster: Explicit immutable declaration of the run's logical worlds.
@@ -1496,8 +1496,8 @@ class DemoRunner:
         # Initialize training components
         device = process_device()
 
-        curriculum = level.curriculum.curriculum
-        episode_time_limit = curriculum.episode.time_limit
+        settings = level.settings
+        episode_time_limit = settings.episode.time_limit
         num_agents = run.identity.worlds
 
         # Create environment from compiled universe
@@ -1625,9 +1625,9 @@ class DemoRunner:
                 for key, digest in self.compiled.resume_family_hashes_for_level(self.level_name).items()
             },
             "grid_cells": self.compiled.level_summary(self.level_name).grid_cells,
-            "partial_observability": curriculum.active_vision != "global",
-            "vision_range": curriculum.vision_range,
-            "enable_temporal": curriculum.active_temporal,
+            "partial_observability": settings.active_vision != "global",
+            "vision_range": settings.vision_range,
+            "enable_temporal": settings.active_temporal,
             "observation_schema_hash": level.observation_schema_hash,
         }
         effective_telemetry = encode_effective_telemetry(level, policy, level_name=self.level_name, hparams=self.hparams)

@@ -85,7 +85,7 @@ def test_ordinary_runner_shutdown_persists_accepted_episode(
 
     def configure(data: dict[str, Any]) -> None:
         data["run"]["identity"]["worlds"] = 1
-        data["curriculum"]["episode"]["time_limit"] = 2
+        data["level"]["episode"]["time_limit"] = 2
         data["run"]["envelope"]["recording"] = {
             "enabled": True,
             "output_dir": "recordings",

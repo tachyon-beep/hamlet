@@ -69,7 +69,7 @@ def test_same_shape_schema_mismatch_refuses(donor, tmp_path, meaning):
     pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
     if meaning == "action":
         _change_yaml(pack / "actions.yaml", lambda d: d["actions"]["custom_actions"][0].update(name="PAUSE"))
-        _change_yaml(pack / "levels" / LEVEL / "curriculum.yaml", lambda d: d["curriculum"]["enabled_actions"].update(custom=["PAUSE"]))
+        _change_yaml(pack / "levels" / LEVEL / "level.yaml", lambda d: d["level"]["enabled_actions"].update(custom=["PAUSE"]))
     else:
         _change_yaml(pack / "levels" / LEVEL / "drive.yaml", lambda d: d["drive"]["extrinsic"][0].update(value="0.02"))
     target = _occupied_target(tmp_path / "occupied", pack_source=pack)
@@ -424,7 +424,7 @@ def _next_receiving_step(runner):
     tick = pop.total_steps
     reserve = runner.env.prepare_episode(batch_episode=pop.clock_ledger.completed_batch_episodes, release=runner.boundary_release)
     pop.bind_episode_worlds(world_ids=reserve.world_ids, world_episode_seqs=reserve.world_episode_seqs)
-    pop.begin_batch_episode(reserve.batch_episode, runner.compiled.get_level(LEVEL).curriculum.curriculum.episode.time_limit)
+    pop.begin_batch_episode(reserve.batch_episode, runner.compiled.get_level(LEVEL).settings.episode.time_limit)
     record, receipt = pop.reset(reservation=reserve, retired_world_ids=())
     curiosity = pop.exploration.begin_episode(accepted=record.accepted)
     runner.env.activate_episode(accepted=record.accepted, population_receipt=receipt, curiosity_receipt=curiosity)
@@ -483,7 +483,7 @@ def test_live_recurrent_adaptive_provider_transfer(tmp_path, scope, state):
         training = data["learner"]
         training["replay"]["batch_size"] = 2
         # A full window must fit inside an episode, or the declaration is refused at compile.
-        data["curriculum"]["episode"]["time_limit"] = 2
+        data["level"]["episode"]["time_limit"] = 2
         with_sequences(training, length=2, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
 
     def recurrent(brain):

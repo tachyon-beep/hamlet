@@ -60,7 +60,7 @@ def _author(tmp_path: Path, *, recurrent: bool) -> tuple[Path, str]:
     documents = read_level_documents(level_dir)
     documents["run"]["identity"]["worlds"] = 8
     documents["run"]["identity"]["episodes"] = EPISODES
-    documents["curriculum"]["episode"]["time_limit"] = 40
+    documents["level"]["episode"]["time_limit"] = 40
     documents["learner"]["replay"]["batch_size"] = 12
     documents["learner"]["replay"]["min_size"] = 16
     documents["learner"]["update"]["train_frequency"] = 4

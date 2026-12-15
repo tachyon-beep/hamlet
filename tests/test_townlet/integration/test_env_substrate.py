@@ -100,7 +100,7 @@ def test_l0_needs_policy_survives_the_horizon_where_wait_only_dies(compile_unive
         dx, dy = (env.affordance_layout[name][world] - env.positions[world]).sign().tolist()
         return moves[(dx, 0)] if dx else moves[(0, dy)] if dy else interact
 
-    time_limit = env.level.curriculum.curriculum.episode.time_limit
+    time_limit = env.level.settings.episode.time_limit
     wait_death = None
     for tick in range(1, time_limit):
         actions = [wait]

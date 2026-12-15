@@ -152,10 +152,10 @@ def boost_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
             _rule("use_drain", "after_movement", _write("energy", "-0.3"), condition='acted("USE_SLOT_0")'),
         ],
     )
-    curriculum_path = pack / "levels" / ITEMS_LEVEL / "curriculum.yaml"
-    curriculum = _yaml(curriculum_path)
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "BOOST"]}
-    _dump(curriculum_path, curriculum)
+    level_path = pack / "levels" / ITEMS_LEVEL / "level.yaml"
+    level_doc = _yaml(level_path)
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "BOOST"]}
+    _dump(level_path, level_doc)
     return _compile(pack)
 
 
@@ -563,10 +563,10 @@ def _priority_mix_universe(tmp_path: Path, var_type: str, action_priority: int, 
             )
         ],
     )
-    curriculum_path = pack / "levels" / ITEMS_LEVEL / "curriculum.yaml"
-    curriculum = _yaml(curriculum_path)
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "STAMP"]}
-    _dump(curriculum_path, curriculum)
+    level_path = pack / "levels" / ITEMS_LEVEL / "level.yaml"
+    level_doc = _yaml(level_path)
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "STAMP"]}
+    _dump(level_path, level_doc)
     return _compile(pack)
 
 

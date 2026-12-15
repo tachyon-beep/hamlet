@@ -25,7 +25,7 @@ def pack(tmp_path):
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 2
     config["run"]["identity"]["episodes"] = 3
-    config["curriculum"]["episode"]["time_limit"] = 5
+    config["level"]["episode"]["time_limit"] = 5
     config["learner"]["update"]["train_frequency"] = 1
     config["learner"]["replay"].update(capacity=128, min_size=4, batch_size=4)
     config["run"]["envelope"]["checkpoint_interval"] = 1
@@ -320,7 +320,7 @@ def test_current_boundary_warmup_count_17_tick_50(pack, tmp_path, monkeypatch):
     learner["update"]["train_frequency"] = 1
     documents["run"]["identity"].update(worlds=len(ids), episodes=17)
     documents["run"]["envelope"]["checkpoint_interval"] = 10
-    documents["curriculum"]["episode"]["time_limit"] = 5
+    documents["level"]["episode"]["time_limit"] = 5
     write_level_documents(level, documents)
     root = tmp_path / "ordinary"
     initial, observed = {}, []

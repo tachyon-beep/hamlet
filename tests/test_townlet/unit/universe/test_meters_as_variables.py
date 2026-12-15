@@ -816,9 +816,9 @@ def claim_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
         }
     )
     _dump(pack / "actions.yaml", actions)
-    curriculum = _yaml(pack / "levels" / WITNESS_LEVEL / "curriculum.yaml")
-    curriculum["curriculum"]["enabled_actions"]["custom"].append("CLAIM_SLEEP")
-    _dump(pack / "levels" / WITNESS_LEVEL / "curriculum.yaml", curriculum)
+    level_doc = _yaml(pack / "levels" / WITNESS_LEVEL / "level.yaml")
+    level_doc["level"]["enabled_actions"]["custom"].append("CLAIM_SLEEP")
+    _dump(pack / "levels" / WITNESS_LEVEL / "level.yaml", level_doc)
     _write_rules(pack, WITNESS_LEVEL, _rule("look", "after_effects", "seen_occupied", "occupied_by", composition="overwrite"))
     return _compile(pack)
 
@@ -942,7 +942,7 @@ def _shower_probes(tmp_path: Path) -> Path:
 
 def test_the_pack_omits_shower_at_one_level_only() -> None:
     deployed = {
-        level: _yaml(CURRICULUM / "levels" / level / "curriculum.yaml")["curriculum"]["enabled_affordances"]
+        level: _yaml(CURRICULUM / "levels" / level / "level.yaml")["level"]["enabled_affordances"]
         for level in (WITHOUT_SHOWER, WITH_SHOWER)
     }
     assert "SHOWER" not in deployed[WITHOUT_SHOWER] and "SHOWER" in deployed[WITH_SHOWER]
@@ -989,7 +989,7 @@ def test_a_position_read_has_no_value_there_and_refuses_located(tmp_path: Path, 
         WITH_SHOWER,
         "EXPRESSION-AFFORDANCE-UNDEPLOYED",
         f"level '{WITHOUT_SHOWER}' does not deploy 'SHOWER'",
-        "curriculum.enabled_affordances",
+        "level.enabled_affordances",
     )
     assert "training.enabled_affordances" not in message
     assert f"level '{WITH_SHOWER}' does not deploy" not in message

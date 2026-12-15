@@ -457,8 +457,8 @@ def test_a_random_spawn_zone_must_be_two_way_connected(effects):
         arena["blocked"] = [[2, 0]]
         arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [0, 0]}, "FOOD": {"type": "fixed", "at": [0, 0]}}
         arena["spawn"] = {"type": "random", "zone": "room", "avoid_affordances": False}
-    with edit(path.parent / "curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
     _refuses_at(pack, EFFECTS_LEVEL, path, "Spawn zone 'room' is not connected", ErrorCode.ARENA_INVALID)
 
 
@@ -530,7 +530,7 @@ def test_fully_walled_zones_and_arenas_refuse_located(effects, case):
 
 
 def test_reachability_uses_only_the_levels_enabled_moves(effects):
-    """A curriculum that disables moves makes the move graph directed. A one-row corridor walked with
+    """A level that disables moves makes the move graph directed. A one-row corridor walked with
     RIGHT only reaches every cell from spawn, yet nothing can come back, so it refuses."""
     pack, path = effects
     with edit(path) as doc:
@@ -541,11 +541,11 @@ def test_reachability_uses_only_the_levels_enabled_moves(effects):
         arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [1, 1]}, "FOOD": {"type": "fixed", "at": [4, 1]}}
         arena["spawn"] = {"type": "fixed", "at": [0, 1]}
     _compile(pack)  # every move enabled: the corridor is two-way
-    with edit(path.parent / "curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
     _refuses_at(pack, EFFECTS_LEVEL, path, "Affordance 'BED' fixed position [1, 1] cannot be left back", ErrorCode.ARENA_INVALID)
-    with edit(path.parent / "curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["LEFT", "RIGHT", "INTERACT", "WAIT"]}
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["LEFT", "RIGHT", "INTERACT", "WAIT"]}
     _compile(pack)  # UP and DOWN are disabled, but they only led into walls
 
 
@@ -581,8 +581,8 @@ def test_open_grid_with_disabled_moves_checks_two_way_reachability(effects):
         arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [1, 1]}, "FOOD": {"type": "fixed", "at": [4, 1]}}
         arena["spawn"] = {"type": "fixed", "at": [0, 1]}
     _compile(pack)
-    with edit(path.parent / "curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
     _refuses_at(pack, EFFECTS_LEVEL, path, "Affordance 'BED' fixed position [1, 1] cannot be left back", ErrorCode.ARENA_INVALID)
 
 

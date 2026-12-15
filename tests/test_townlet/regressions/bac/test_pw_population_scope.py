@@ -31,7 +31,7 @@ def _pack(directory: Path, episodes: int) -> Path:
     document["run"]["identity"]["worlds"] = 2
     document["learner"]["replay"].update(capacity=128, batch_size=4, min_size=4)
     document["run"]["identity"]["episodes"] = episodes
-    document["curriculum"]["episode"]["time_limit"] = 3
+    document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1 if episodes == 3 else episodes
     write_level_documents(level_dir, document)

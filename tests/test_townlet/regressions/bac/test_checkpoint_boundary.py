@@ -38,10 +38,10 @@ def configure(pack, *, interval=1, steps=5, private=False):
     learner = yaml.safe_load(path.read_text())
     learner["learner"]["behaviour"].update(start=0.8, decay=0.5)
     path.write_text(yaml.safe_dump(learner, sort_keys=False))
-    path = level / "curriculum.yaml"
-    curriculum = yaml.safe_load(path.read_text())
-    curriculum["curriculum"]["episode"]["time_limit"] = steps
-    path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    path = level / "level.yaml"
+    level_doc = yaml.safe_load(path.read_text())
+    level_doc["level"]["episode"]["time_limit"] = steps
+    path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     path = level / "run.yaml"
     run = yaml.safe_load(path.read_text())
     run["run"]["envelope"]["checkpoint_interval"] = interval

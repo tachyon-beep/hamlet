@@ -156,8 +156,8 @@ def test_reported_interaction_accounts_for_the_money_received(pack: Path, second
     payouts = {"energy_station": 2.0, "second_station": 4.0}
     with edit(pack / "environment.yaml") as doc:
         doc["environment"]["affordances"].append({"name": "second_station"})
-    with edit(pack / "levels" / LEVEL / "curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_affordances"] = list(payouts)
+    with edit(pack / "levels" / LEVEL / "level.yaml") as doc:
+        doc["level"]["enabled_affordances"] = list(payouts)
     with edit(pack / "levels" / LEVEL / "arena.yaml") as doc:
         doc["arena"]["placement"]["affordances"]["second_station"] = {"type": "fixed", "at": second_cell}
     with edit(pack / "levels" / LEVEL / "affordances.yaml") as doc:

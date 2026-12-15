@@ -150,9 +150,7 @@ def _policy(intrinsic: dict, training: dict, *, time_limit: int | None = None):
         INTRINSIC_CONFIG_ADAPTER.validate_python(intrinsic),
         behaviour=LearnerConfig.model_validate(training).behaviour,
         worlds=run_dto(LEVEL).identity.worlds,
-        max_episode_length=(
-            yaml_document(LEVEL / "curriculum.yaml")["curriculum"]["episode"]["time_limit"] if time_limit is None else time_limit
-        ),
+        max_episode_length=(yaml_document(LEVEL / "level.yaml")["level"]["episode"]["time_limit"] if time_limit is None else time_limit),
     )
 
 

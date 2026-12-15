@@ -78,7 +78,7 @@ def _new(compiled, family, scope):
             drive,
             behaviour=compiled.get_level("L0_test").learner.behaviour,
             worlds=compiled.get_level("L0_test").run.identity.worlds,
-            max_episode_length=compiled.get_level("L0_test").curriculum.curriculum.episode.time_limit,
+            max_episode_length=compiled.get_level("L0_test").settings.episode.time_limit,
         )
         assert selected.provider_parameters["quantization_width"] == 1.0
         assert selected.provider_parameters["max_entries"] == 3

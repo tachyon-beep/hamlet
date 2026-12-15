@@ -188,7 +188,7 @@ def test_idle_survival_is_derived_from_declared_dynamics(universe: CompiledUnive
     level = universe.get_level(LEVEL)
     predicted, lethal_meter = predict_idle_survival(level)
     env, step = make_env(universe)
-    survival = run_episode(env, step, wait_policy, level.curriculum.curriculum.episode.time_limit)
+    survival = run_episode(env, step, wait_policy, level.settings.episode.time_limit)
     print(f"idle: predicted={predicted} via {lethal_meter}, observed={survival}")
     assert survival == [predicted] * NUM_LANES
     # Shipped pack: 99 (energy, with the satiation -> energy cascade taking the last tick).
@@ -202,7 +202,7 @@ def test_uniform_random_dies_before_idle(universe: CompiledUniverse) -> None:
     level = universe.get_level(LEVEL)
     predicted, _ = predict_idle_survival(level)
     env, step = make_env(universe)
-    survival = run_episode(env, step, random_policy, level.curriculum.curriculum.episode.time_limit)
+    survival = run_episode(env, step, random_policy, level.settings.episode.time_limit)
     print(f"random: observed={survival} idle={predicted}")
     assert max(survival) < predicted
 
@@ -228,6 +228,6 @@ def test_scripted_sleeper_outlives_idle(universe: CompiledUniverse) -> None:
     threshold = span * (passive + move) + interact + passive
     assert threshold < initial, "the sleeper would need to walk before the episode starts"
     sleeper = make_sleeper_policy(env, lethal_meter, restorer, threshold)
-    survival = run_episode(env, step, sleeper, level.curriculum.curriculum.episode.time_limit)
+    survival = run_episode(env, step, sleeper, level.settings.episode.time_limit)
     print(f"sleeper via {restorer} at {lethal_meter} < {threshold:.3f}: observed={survival} idle={predicted}")
     assert min(survival) > predicted

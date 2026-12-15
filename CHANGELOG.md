@@ -8,6 +8,11 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 Pre-release, version 0.2.0.
 
+- Each level now declares `level:` in `levels/<id>/level.yaml`. Move the former
+  `curriculum:` fields there, including any pack defaults, and replace `enabled_actions: null`
+  with `enabled_actions: {custom: []}`. Artifacts and checkpoints use `level_hash` in place of
+  `curriculum_hash`. Effective telemetry v6 records `settings.level_name` and the resolved
+  `settings.level`. The runtime curriculum still tracks episode completion.
 - Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.
 - A universe compiler that turns a YAML config pack (variables, rules, affordances, effects,
   items, actions, arena, drive, terminals, brain and learner) into one frozen, hash-carrying

@@ -1,44 +1,22 @@
-# enabled_actions Configuration
+# Enabled actions
 
-> ⚠️ **Restored to the live tree 2026-08-26 — correct on action composition, wrong about WHERE the vocabulary lives.**
->
-> Cited by `CLAUDE.md` §"Action Space" and `docs/architecture/STRATA.md` §6 as the reference for
-> enabled actions and action labels.
->
-> **Action vocabulary is pack-scoped.** `configs/default_curriculum/actions.yaml` is a
-> conventional transport example; the compiler discovers its `actions:` declaration by
-> content. All levels share that vocabulary. A separate global config directory is not a
-> semantic authority.
->
-> **Do not quote a per-substrate action count from this file.** The action space is *composed* —
-> substrate movement actions (a function of substrate type *and* declared parameters such as
-> `diagonals`), then `INTERACT`, then custom actions in authored order, then item actions
-> (`docs/architecture/STRATA.md` §6). `WAIT` exists only as a custom action; nothing sits at a fixed
-> `[-2]`/`[-1]` (corrected 2026-11-01). Ask the compiled artifact.
+The pack's `actions:` declaration defines the custom vocabulary. The compiler combines it
+with substrate and item actions. All levels share the action IDs, including IDs of disabled
+actions. Look up the composed list in `level.action_metadata`. `WAIT` is a custom action and
+exists only when the pack declares it.
 
+Every [level](declarations.md#level-settings) must supply `level.enabled_actions.custom`,
+conventionally in `levels/<id>/level.yaml`. The compiler checks each name before applying the
+following rules.
 
-**Purpose**: Control which actions from global vocabulary are available in this config.
+| Selection | Result |
+| --- | --- |
+| `enabled_actions: {custom: []}` | Disable every custom action. Leave substrate and item actions unfiltered. |
+| `enabled_actions: {custom: [WAIT]}` | Enable just the named custom action. Leave substrate and item actions unfiltered. |
+| `enabled_actions: {custom: [UP, WAIT, GET]}` | Naming any substrate or item action makes the list the **complete enabled set** across all sources. Only the named actions may run. |
 
-**Location**: The required level-scope `curriculum:` declaration → `curriculum.enabled_actions`.
-`curriculum.yaml` and pack-scope `actions.yaml` are conventions; keep their existing wrappers in
-arbitrarily named nested `.yaml`/`.yml` documents. See [declaration discovery](declarations.md).
-Ruling q46 (12 Dec 2026) folds the `curriculum` declaration into one `level.yaml` per level, with
-vision and clock facts as defines (q62); `enabled_actions` then lives there *(not built yet:
-every level still declares `curriculum`)*.
-
-**Pattern**: All curriculum levels share the same action vocabulary (same `action_dim`).
-Disabled actions are masked out at runtime but still occupy action IDs.
-The field is **required** (No-Defaults; `AuthoredCurriculumRoot.enabled_actions` has no default, and
-omitting it is a parse error). What it does (`ActionCompiler.build_action_space_metadata`):
-
-- `enabled_actions: null` enables no custom actions and leaves substrate and item actions
-  unfiltered.
-- `enabled_actions: {custom: [...]}` naming only custom actions enables exactly those custom
-  actions and leaves substrate and item actions unfiltered. `custom` is required inside the
-  block. `custom: []` behaves the same as `null`.
-- a list naming a substrate or item action (`UP`, `INTERACT`, `GET`, ...) — the
-  list is then the **complete** enabled set for the level over every action source; everything
-  it does not name is disabled.
+The examples assume those actions exist in the pack. `enabled_actions: null` is refused.
+An enabled action still has to be legal in the current world.
 
 Every custom action must declare a quoted boolean `when` expression. An enabled
 action is legal in a world only when the expression holds in that world's
@@ -58,18 +36,20 @@ list's result. A `delay` block in the list runs at its due tick, or is dropped i
 or the agent dies first ([delayed work](effects.md#delayed-work)).
 
 ```yaml
-# doc-guard: skip
-custom_actions:
-  - name: EAT
-    when: "apples > 0"
-    description: "Eat an apple"
-    writes: []
-    commands:
-      - modify: apples
-        value: "apples - 1"
-      - spawn_effect: sated
-        target: target
-        intensity: 1.0
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+    - name: EAT
+      when: "apples > 0"
+      description: "Eat an apple"
+      writes: []
+      commands:
+        - modify: apples
+          value: "apples - 1"
+        - spawn_effect: sated
+          target: target
+          intensity: 1.0
 ```
 
 **`commands` or `writes`?** Use `commands` for what the action does at once, in order: a step
@@ -92,29 +72,35 @@ aspatial level whose only enabled actions have `when: "false"`. A live world
 that runs out of legal actions raises `NoLegalActionError`. The compiler's
 `check` command reports reached dead ends as findings.
 
-(Corrected 2026-11-01: this page used to say the field could be omitted, that `null` enabled
-"the entire vocabulary", and that an empty list disabled every action. None of the three
-matched the compiler.)
-
 ## Example
 
 ### Pack-scope vocabulary (`actions:` declaration)
 
+This example shows names and legality conditions. It assumes the pack declares `gold`,
+`price` and `energy`. Each empty `commands` list runs no commands, so selecting an
+action here leaves the world unchanged unless a rule responds to it.
+
 ```yaml
-# doc-guard: skip
-custom_actions:
-  - name: "WAIT"
-    description: "Do nothing this tick"
-    when: "true"
-  - name: "BUY"
-    description: "Buy one unit at the current price"
-    when: "gold >= price"
-  - name: "TELEPORT_HOME"
-    description: "Return home"
-    when: "true"
-  - name: "SPRINT"
-    description: "Sprint when there is enough energy"
-    when: "energy >= 0.5"
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+    - name: "WAIT"
+      description: "Do nothing this tick"
+      when: "true"
+      commands: []
+    - name: "BUY"
+      description: "Buy one unit at the current price"
+      when: "gold >= price"
+      commands: []
+    - name: "TELEPORT_HOME"
+      description: "Return home"
+      when: "true"
+      commands: []
+    - name: "SPRINT"
+      description: "Sprint when there is enough energy"
+      when: "energy >= 0.5"
+      commands: []
 ```
 
 On a Grid2D substrate without diagonals that is four movement actions, INTERACT and
@@ -129,23 +115,27 @@ deterministically in `resolve_affordance_access_and_occupancy` during
 `env.step`:
 
 ```yaml
-custom_actions:
-  - name: "CLAIM_BED"
-    description: "Claim the bed if it is free"
-    when: "true"
-    source_affordance: "SLEEP"        # must name a declared affordance
-    writes:
-      - variable_id: "occupied_by"    # affordance-scoped VFS variable
-        expression: "agent_id"
-        condition: null
-        composition: "claim_if_free"
-        phase: "resolve_affordance_access_and_occupancy"
-        priority: 0
-        clamp: null
-        telemetry_label: "claim_bed_occupancy"
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+    - name: "CLAIM_BED"
+      description: "Claim the bed if it is free"
+      when: "true"
+      commands: []
+      source_affordance: "SLEEP"        # must name a declared affordance
+      writes:
+        - variable_id: "occupied_by"    # affordance-scoped VFS variable
+          expression: "agent_id"
+          condition: null
+          composition: "claim_if_free"
+          phase: "resolve_affordance_access_and_occupancy"
+          priority: 0
+          clamp: null
+          telemetry_label: "claim_bed_occupancy"
 ```
 
-To use this action, include `CLAIM_BED` in the level’s `curriculum.enabled_actions.custom` list.
+To use this action, include `CLAIM_BED` in the level’s `level.enabled_actions.custom` list.
 
 Compile-time guarantees: a claim write without `source_affordance` is rejected
 at parse; an unknown affordance name or unknown write target is rejected at
@@ -162,17 +152,17 @@ agents per world, step B)*.
 Every level enables the pack's one custom action, WAIT.
 
 ```yaml
-curriculum:
+level:
   enabled_actions: {custom: [WAIT]}
 ```
 
 Action IDs and counts come from compiled metadata. Matching counts alone do
-not permit resume or transfer. Resume checks the curriculum and other identity
+not permit resume or transfer. Resume checks `level_hash` and other identity
 hashes, and token transfer applies its own compatibility rules.
 
 ## Validation
 
-Duplicate names fail when the curriculum is parsed. The compiler checks each entry against
+Duplicate names fail when the level is parsed. The compiler checks each entry against
 the level's substrate, custom actions and available item actions before checking grid
 reachability. An unknown name produces `ENABLED_ACTIONS_INVALID` at the entry's source line.
 
@@ -184,8 +174,8 @@ reachability. An unknown name produces `ENABLED_ACTIONS_INVALID` at the entry's 
 4. **Test action_dim** matches across all configs (use integration tests)
 5. **Document disabled actions** in comments (explain why not enabled yet)
 
-## Migration Checklist
+## Migration
 
-1. Add an explicit `enabled_actions` field under each level's `curriculum:` declaration (see `configs/default_curriculum/levels/L0_0_minimal/curriculum.yaml`).
-2. Keep the list ordered and documented (comments explain why certain custom actions stay disabled).
-3. Run `uv run pytest tests/test_townlet/unit/universe/test_raw_configs.py` to ensure Stage 1 sees the new mask and that action metadata reflects the intended unlocks.
+Move the existing list into `level.enabled_actions.custom`. For a level that previously used
+`enabled_actions: null`, write `enabled_actions: {custom: []}`. Check the resulting pack with
+`uv run python -m townlet.universe validate <pack>`.

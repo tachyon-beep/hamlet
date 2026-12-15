@@ -32,7 +32,7 @@ def _policy(width: float, capacity: int, scope: str | None, weight: float) -> Re
         drive,
         behaviour=behaviour,
         worlds=run_dto(level).identity.worlds,
-        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+        max_episode_length=yaml_document(level / "level.yaml")["level"]["episode"]["time_limit"],
     )
     assert policy.provider_parameters == {"quantization_width": width, "max_entries": capacity}
     return policy

@@ -19,7 +19,7 @@ def relocated_pack(tmp_path: Path) -> Path:
     shutil.copytree(Path("configs/test/model_config"), pack)
     for original, relocated in (
         ("experiment.yaml", "definitions/project.yml"),
-        ("levels/L0_test/curriculum.yaml", "levels/L0_test/scene/timing.yml"),
+        ("levels/L0_test/level.yaml", "levels/L0_test/scene/timing.yml"),
         ("levels/L0_test/rules.yaml", "levels/L0_test/mechanics/resources.yml"),
         ("levels/L0_test/affordances.yaml", "levels/L0_test/mechanics/opportunities.yml"),
     ):
@@ -48,9 +48,9 @@ def test_metadata_refusals_name_relocated_declaration(relocated_pack: Path, fail
         key = "experiment:version"
         expected_code = "UAC-META-VERSION"
     else:
-        level.curriculum.curriculum.active_temporal = True
-        level.curriculum.curriculum.day_length = None
-        key = "levels/L0_test/curriculum:day_length"
+        level.settings.active_temporal = True
+        level.settings.day_length = None
+        key = "levels/L0_test/level:day_length"
         expected_code = "UAC-META-DAY-LENGTH"
 
     with pytest.raises(CompilationError) as raised:

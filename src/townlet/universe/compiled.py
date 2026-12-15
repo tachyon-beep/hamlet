@@ -16,7 +16,6 @@ from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.arena_config import ArenaConfig
 from townlet.config.brain_config import BrainConfig
-from townlet.config.curriculum_config import AuthoredCurriculumConfig, CurriculumConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.environment_config import EnvironmentConfig
 from townlet.config.evaluation_config import EvaluationConfig
@@ -24,6 +23,7 @@ from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
+from townlet.config.level_config import AuthoredLevelConfig, LevelConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
@@ -86,7 +86,7 @@ from townlet.universe.families import (
     resume_gate_hash,
     scoped_families,
 )
-from townlet.universe.raw_configs_v21 import CurriculumLevel, RawConfigsV21
+from townlet.universe.raw_configs_v21 import RawConfigsV21, RawLevel
 from townlet.universe.source_map import SourceMap
 from townlet.universe.token_hashes import (
     compute_observation_schema_hash,
@@ -254,7 +254,9 @@ from townlet.world.expression.checked import Expr, Origin
 # 1.93 drops the primary level: one content-addressed artifact per pack. `metadata` keeps only
 # pack-scope facts and provenance (a level's shape is `level_summary(name)`, never serialized),
 # and the pack-scope brain stamps `brain_hash` and `authored_brain_hash` are gone.
-COMPILED_SCHEMA_VERSION = "1.93"
+# 1.94 is shared by the 0.2.1 schema migration. Level settings replace curriculum
+# declarations, Q heads declare their hidden stack, and region and item tokens change.
+COMPILED_SCHEMA_VERSION = "1.94"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -405,7 +407,7 @@ class CompiledUniverse:
         legality_program: CompiledLegality
         reward_program: CompiledRewards
         # Derived from family_values and the variable declarations, never encoded directly.
-        curriculum: CurriculumConfig
+        settings: LevelConfig
 
         substrate: SpatialSubstrate
         arena = OptionalConfig("arena", ArenaConfig)
@@ -439,7 +441,7 @@ class CompiledUniverse:
         vfs_variables: tuple[VariableDef, ...]
         variable_schema_hash: str
         drive_hash = FamilyHash("drive_hash")
-        curriculum_hash = FamilyHash("curriculum_hash")
+        level_hash = FamilyHash("level_hash")
         affordances_hash = FamilyHash("affordances_hash")
         learner_hash = FamilyHash("learner_hash")
         run_hash = FamilyHash("run_hash")
@@ -494,7 +496,7 @@ class CompiledUniverse:
             level.drive.intrinsic,
             behaviour=level.learner.behaviour,
             worlds=level.run.identity.worlds,
-            max_episode_length=level.curriculum.curriculum.episode.time_limit,
+            max_episode_length=level.settings.episode.time_limit,
         )
 
     @property
@@ -511,11 +513,11 @@ class CompiledUniverse:
         level = self.get_level(level_name)
         affordances = level.affordance_metadata.affordances
         ticks_per_day = 0
-        if self.stratum.stratum.temporal_support == "enabled" and level.curriculum.curriculum.active_temporal:
-            day_length = level.curriculum.curriculum.day_length
+        if self.stratum.stratum.temporal_support == "enabled" and level.settings.active_temporal:
+            day_length = level.settings.day_length
             if day_length is None or day_length <= 0:
                 raise ValueError(
-                    "curriculum.day_length is required when temporal support is enabled and active_temporal=true. " f"Level: {level_name}"
+                    "level.day_length is required when temporal support is enabled and active_temporal=true. " f"Level: {level_name}"
                 )
             ticks_per_day = day_length
         return LevelSummary(
@@ -646,15 +648,15 @@ class CompiledUniverse:
             clock_errors.check_and_raise()
         except CompilationError as exc:
             raise ValueError(str(exc)) from exc
-        levels: dict[str, CurriculumLevel] = {}
+        levels: dict[str, RawLevel] = {}
         for name, (values, _, _) in level_families.items():
-            authored = values["curriculum"]
-            assert isinstance(authored, AuthoredCurriculumConfig)
+            authored = values["level"]
+            assert isinstance(authored, AuthoredLevelConfig)
             try:
                 resolved = clocks.resolve(authored)
             except ValueError as exc:
-                raise ValueError(f"Compiled universe cache field 'all_levels.{name}.curriculum': {exc}") from exc
-            levels[name] = CurriculumLevel(name, values, resolved)
+                raise ValueError(f"Compiled universe cache field 'all_levels.{name}.level': {exc}") from exc
+            levels[name] = RawLevel(name, values, resolved)
         declarations = RawConfigsV21(
             family_values=pack_values,
             levels=levels,
@@ -710,7 +712,7 @@ class CompiledUniverse:
             level_action_metadata = action_compiler.build_action_space_metadata(
                 substrate,
                 declarations.actions,
-                level.curriculum.curriculum.enabled_actions,
+                level.settings.enabled_actions,
                 level.affordances,
                 items,
                 declarations.action_label_overrides,
@@ -729,7 +731,7 @@ class CompiledUniverse:
             vfs_variables = vfs_compiler.build_runtime_variables(
                 declarations.variables,
                 affordances=[affordance.name for affordance in level.affordances.affordances],
-                deployed=level.curriculum.curriculum.enabled_affordances,
+                deployed=level.settings.enabled_affordances,
             )
             serialized_variables = [var.model_dump(mode="json") for var in vfs_variables]
             require_product(meta["vfs_variables"], serialized_variables, field_name=f"{level_field}.vfs_variables")
@@ -790,8 +792,8 @@ class CompiledUniverse:
                     vfs_variables,
                     declarations.brain_for_level(level),
                     traits=declared_traits(declarations.variables, declarations.effects, level.affordances),
-                    enabled_affordances=level.curriculum.curriculum.enabled_affordances,
-                    partial_vision=level.curriculum.curriculum.active_vision == "partial",
+                    enabled_affordances=level.settings.enabled_affordances,
+                    partial_vision=level.settings.active_vision == "partial",
                     level_name=name,
                     source_map=None,
                 )
@@ -810,7 +812,7 @@ class CompiledUniverse:
             all_levels[name] = CompiledUniverse.LevelMetadata(
                 level_name=name,
                 family_values=values,
-                curriculum=level.curriculum,
+                settings=level.settings,
                 substrate=substrate,
                 family_hashes=hashes,
                 replacements=replacements,
@@ -997,6 +999,7 @@ def _validate_compiled_schema_version(payload: Mapping[str, Any], *, source: str
         raise ValueError(
             f"Compiled universe schema mismatch for {source}: "
             f"found '{schema_version}', expected '{COMPILED_SCHEMA_VERSION}'. "
+            "The 0.2.1 migration changes level.yaml, Q head settings and structure and item tokens. "
             "Recompile the config pack with `python -m townlet.universe compile <config_dir>`."
         )
 

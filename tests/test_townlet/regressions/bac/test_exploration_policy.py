@@ -13,7 +13,7 @@ from townlet.config.drive_config import INTRINSIC_CONFIG_ADAPTER
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
 
 LEVEL = Path("configs/test/token_set_smoke/levels/L0_test")
-_TIME_LIMIT = yaml_document(LEVEL / "curriculum.yaml")["curriculum"]["episode"]["time_limit"]
+_TIME_LIMIT = yaml_document(LEVEL / "level.yaml")["level"]["episode"]["time_limit"]
 FAMILIES = ("none", "rnd", "adaptive_rnd", "count_based", "icm")
 
 

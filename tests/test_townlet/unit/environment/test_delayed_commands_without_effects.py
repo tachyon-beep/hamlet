@@ -87,9 +87,9 @@ def pack(tmp_path_factory: pytest.TempPathFactory) -> Path:
     )
     _dump(pack / "actions.yaml", actions)
     level = pack / "levels" / LEVEL
-    curriculum = _yaml(level / "curriculum.yaml")
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "LATER"]}
-    _dump(level / "curriculum.yaml", curriculum)
+    level_doc = _yaml(level / "level.yaml")
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "LATER"]}
+    _dump(level / "level.yaml", level_doc)
     affordances = _yaml(level / "affordances.yaml")
     bed = next(entry for entry in affordances["affordances"]["affordances"] if entry["name"] == "BED")
     bed["interactions"]["on_start"] = _delayed("rested", 1)
@@ -213,9 +213,9 @@ def test_an_item_command_delays_without_effects(tmp_path: Path) -> None:
     for entry in appearance["items_appearance"]["items"]:
         entry["spawn_count"] = 0  # the only item on the floor is the dropped coin
     _dump(pack / "levels" / level / "items.yaml", appearance)
-    curriculum = _yaml(pack / "levels" / level / "curriculum.yaml")
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "DROP_COIN"]}
-    _dump(pack / "levels" / level / "curriculum.yaml", curriculum)
+    level_doc = _yaml(pack / "levels" / level / "level.yaml")
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "DROP_COIN"]}
+    _dump(pack / "levels" / level / "level.yaml", level_doc)
     universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_vector_action_episode(universe, level=level, worlds=("coin-0", "coin-1"))
     assert env.effect_manager is None

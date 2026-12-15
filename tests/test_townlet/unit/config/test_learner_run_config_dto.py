@@ -1,4 +1,4 @@
-"""Tests for learner, run and curriculum DTOs."""
+"""Tests for learner, run and level DTOs."""
 
 from pathlib import Path
 
@@ -8,8 +8,8 @@ import torch
 from pydantic import ValidationError
 
 from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto, yaml_document
-from townlet.config.curriculum_config import CurriculumConfig
 from townlet.config.learner_config import LearnerConfig, UniformReplayConfig
+from townlet.config.level_config import LevelConfig
 from townlet.config.run_config import RecordingConfig, RunConfig
 from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
 from townlet.training.replay_contract import FlatReplayRequest, PrioritizedReplayPolicy
@@ -20,11 +20,11 @@ LEVEL = Path("configs/test/model_config/levels/L0_test")
 class TestSplitConfigLoading:
     def test_load_from_model_config_declarations(self):
         run, learner = run_dto(LEVEL), learner_dto(LEVEL)
-        curriculum = CurriculumConfig.model_validate(yaml_document(LEVEL / "curriculum.yaml")).curriculum
+        settings = LevelConfig.model_validate(yaml_document(LEVEL / "level.yaml")["level"])
         assert run.identity.worlds == 8
         assert run.identity.episodes == 10_000
-        assert curriculum.enabled_actions is not None and "REST" in curriculum.enabled_actions.custom
-        assert curriculum.episode.time_limit == 1_000
+        assert "REST" in settings.enabled_actions.custom
+        assert settings.episode.time_limit == 1_000
         assert learner.algorithm.gamma == pytest.approx(0.99)
         assert learner.replay.capacity == 100_000
 
@@ -38,10 +38,10 @@ class TestSplitConfigLoading:
         assert isinstance(run_dto(LEVEL).identity.seed, int)
 
     def test_enabled_affordances_must_not_be_null(self):
-        data = yaml_document(LEVEL / "curriculum.yaml")
-        data["curriculum"]["enabled_affordances"] = None
+        data = yaml_document(LEVEL / "level.yaml")
+        data["level"]["enabled_affordances"] = None
         with pytest.raises(ValidationError, match="enabled_affordances"):
-            CurriculumConfig.model_validate(data)
+            LevelConfig.model_validate(data["level"])
 
     def test_learner_missing_required_fields(self, tmp_path: Path):
         (tmp_path / "learner.yaml").write_text("learner: {}\n")

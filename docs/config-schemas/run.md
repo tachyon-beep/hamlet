@@ -70,8 +70,10 @@ recordings base directory for playback or export.
 
 TensorBoard HParams have their own application `schema_version`
 (`HPARAMS_SCHEMA_VERSION` in `src/townlet/demo/effective_telemetry.py`) and
-include the resume-gated family hashes. An optional family that was not
-declared is stamped as `absent`.
+include the resume-gated family hashes. Version 6 records the authored
+`level_hash` in place of `curriculum_hash`. The effective settings record also
+includes the resolved level settings and the level name. An optional family
+that was not declared is stamped as `absent`.
 
 A run records what its level's brain cannot bind, the `degraded:` lines `compile` prints: as the
 database's `system_state` key `binding_degradations` (a JSON list, `[]` when nothing), as the

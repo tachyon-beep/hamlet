@@ -71,7 +71,7 @@ A strategy-shaped drive is refused at its origin:
 
 | Old mechanic | Now written as | Proof |
 | --- | --- | --- |
-| `enabled_by_default` on a custom action | `curriculum.enabled_actions` lists the enabled actions of each level ([enabled actions](config-schemas/enabled_actions.md)). Ruling q46 folds the `curriculum` declaration into one `level.yaml` per level *(not built yet)* | `unit/universe/test_pipeline_modules.py::test_load_v21_configs_rejects_removed_action_fields[enabled_by_default-False]` |
+| `enabled_by_default` on a custom action | `level.enabled_actions` lists the selected actions in each level's `level.yaml` ([enabled actions](config-schemas/enabled_actions.md)) | `unit/universe/test_pipeline_modules.py::test_load_v21_configs_rejects_removed_action_fields[enabled_by_default-False]` |
 | The `REST` and `MEDITATE` actions in `default_curriculum`, which had no writes | `WAIT`. `python -m townlet.universe check` reports actions that always behave identically ([declarations](config-schemas/declarations.md#checking-pack-behavior)) | `unit/universe/test_compiler_check.py::test_check_fixed_flagship_has_no_indistinguishable_actions`, `::test_check_finds_duplicate_wait_and_unreachable_terminal` |
 | `opening_hours` on an affordance | An `available_when` conjunct over the declared clock, `time_in_window(day_phase, 9, 17, 24)`; a key `opening_hours` refuses, naming it ([affordances](config-schemas/affordances.md#opening-hours)). Ruling q32 takes the period from the clock's `day_length` instead of the last argument *(not built yet: the explicit period landed against the ruling and is to be replaced)* | `unit/config/test_affordance_replaced_keys.py` |
 | `costs` and `costs_per_tick` on an affordance | A `requires` conjunct and a leading command ([affordances](config-schemas/affordances.md#a-price)) | `unit/config/test_affordance_replaced_keys.py` |
@@ -90,7 +90,7 @@ A strategy-shaped drive is refused at its origin:
 
 | Old mechanic | Now written as | Proof |
 | --- | --- | --- |
-| A copy of the same curriculum, rules, affordances, terminals, drive, arena, learner, evaluation or item appearance in every level | One pack-scope declaration. A level that declares its own replaces it whole, with no key merge ([declarations](config-schemas/declarations.md#scope-and-discovery)) | `unit/universe/test_scoping_enforcement.py::test_pack_families_supply_only_levels_without_a_replacement`, `integration/test_terminal_goal.py::test_pack_scope_terminals_apply_until_replaced_by_level`, `integration/test_drive_refusals.py::test_pack_scope_drive_is_checked_against_every_level_that_inherits_it` |
+| A copy of the same rules, affordances, terminals, drive, arena, learner, evaluation or item appearance in every level | One pack-scope declaration. A level that declares its own replaces it whole, with no key merge ([declarations](config-schemas/declarations.md#scope-and-discovery)) | `unit/universe/test_scoping_enforcement.py::test_pack_families_supply_only_levels_without_a_replacement`, `integration/test_terminal_goal.py::test_pack_scope_terminals_apply_until_replaced_by_level`, `integration/test_drive_refusals.py::test_pack_scope_drive_is_checked_against_every_level_that_inherits_it` |
 
 
 ## Removed

@@ -12,8 +12,8 @@ from tests.test_townlet.helpers.meter_variables import meter_columns
 
 
 def _enable_rest_and_meditate(data: dict) -> None:
-    """Ensure both REST and MEDITATE are explicitly enabled in curriculum.yaml."""
-    data["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "REST", "MEDITATE"]}
+    """Ensure both REST and MEDITATE are explicitly enabled in level.yaml."""
+    data["level"]["enabled_actions"] = {"custom": ["WAIT", "REST", "MEDITATE"]}
 
 
 @pytest.fixture
@@ -53,7 +53,7 @@ def test_rest_action_is_enabled(cpu_env_factory, custom_actions_pack):
     _, step = start_manual_episode(env)
 
     rest = env.action_space.get_action_by_name("REST")
-    assert rest.enabled, "REST should be enabled when listed in training.enabled_actions.custom"
+    assert rest.enabled, "REST should be enabled when listed in level.enabled_actions.custom"
 
     mask = env.action_space.get_base_action_mask(env.num_agents, env.device)
     assert mask[0, rest.id], "REST should be available in the base action mask"
@@ -69,7 +69,7 @@ def test_meditate_action_is_enabled(cpu_env_factory, custom_actions_pack):
     _, step = start_manual_episode(env)
 
     meditate = env.action_space.get_action_by_name("MEDITATE")
-    assert meditate.enabled, "MEDITATE should be enabled when listed in training.enabled_actions.custom"
+    assert meditate.enabled, "MEDITATE should be enabled when listed in level.enabled_actions.custom"
 
     mask = env.action_space.get_base_action_mask(env.num_agents, env.device)
     assert mask[0, meditate.id], "MEDITATE should be available in the base action mask"

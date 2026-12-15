@@ -92,8 +92,8 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
     )
     documents = read_level_documents(level)
     documents["run"]["identity"]["worlds"] = 2
-    documents["curriculum"]["episode"]["time_limit"] = lifespan
-    documents["curriculum"]["enabled_actions"] = {"custom": ["GET" if only_get else "WAIT"]}
+    documents["level"]["episode"]["time_limit"] = lifespan
+    documents["level"]["enabled_actions"] = {"custom": ["GET" if only_get else "WAIT"]}
     write_level_documents(level, documents)
     if terminal:
         _write(

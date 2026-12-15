@@ -22,15 +22,15 @@ Where every decision that bears on this release is written down, so the integrat
 
 Standing rulings restated in PR #185 and still in force: no backward compatibility; no hidden defaults; one spelling per thing; no tech debt; schema changes pre-approved for sound technical reasons; keep live mid-episode RNG custody (q34 revised); the README states intent with gap markers; undo the q27, q30, q32, q58 landings; the item token gets its own slot field.
 
-## Still open with the owner
+## Release questions
 
 See `NEXT-STEPS.md` §F. In short:
 1. Does the learning check gate step B? Asked after the learning check (L).
-2. [OBVIOUS] Accept the one-tick float32 drift at terminals? **Blocks the migration's schema freeze.**
+2. [Decided 15 Dec](../../docs/architecture/OPEN_QUESTIONS.md#15-dec-2026). Keep float32 terminal comparisons and warn in `check`.
 3. [OBVIOUS] Park #135 under the v3 item ruling?
 4. [OBVIOUS] File public issues for work that has none?
 
 ## Triage drops this plan reopens
 
-- **One-tick float32 drift at terminals** (`issue-triage/open-items.md`, OI-60): dropped as documented behaviour. Reopened as question 2 above, because it decides what "done" means.
+- **One-tick float32 drift at terminals** (`issue-triage/open-items.md`, OI-60) was reopened and resolved in Q2.
 - **`clamp` and `last_write_wins` compositions** (OI-34): dropped as implemented and documented; the reconcile found they take the same storing path as `overwrite`. A14 verifies before cutting either.

@@ -28,7 +28,7 @@ class ErrorCode(StrEnum):
     # --- Stage 1: parse ---
     LOAD_ERROR = "LOAD_ERROR"
     LEVEL_LOAD_ERROR = "LEVEL_LOAD_ERROR"
-    NO_CURRICULUM_LEVELS = "NO_CURRICULUM_LEVELS"
+    NO_LEVELS = "NO_LEVELS"
     TRAIT_DECLARATION = "TRAIT-DECLARATION"
 
     # --- Stage 2: safety limits ---

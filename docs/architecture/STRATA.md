@@ -60,15 +60,11 @@ nothing else. Resizing a level of the same topology changes only its arena.
 **Settings tier.** In the three-tier model (define / operator config / user settings, see
 `EXPERIMENTS.md`), `stratum` and `arena` are both "the physics of the world": defines.
 
-> **Open question for John:** the level `curriculum` family also carries space-and-time facts
-> (`active_vision`, `vision_range`, `active_temporal`, `day_length`). Are those defines (part of
-> the world's physics, like the arena) or user-level settings (knobs on an experiment over a
-> fixed world)?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q62; he accepted the lean):** The space-and-time facts (`active_vision`, `vision_range`, `active_temporal`, `day_length`) are defines, like stratum and arena, and move into `level.yaml` with the fold (q46).
-
-*Not built yet (q46, q62):* at 00f971ec these facts are still `curriculum` fields; the 80
-`curriculum.yaml` files under `configs/` have not been folded, and there is no `level.yaml`.
+**Built in 0.2.1 (q46, q62).** The four space-and-time facts in
+[`level.yaml`](../config-schemas/declarations.md#level-settings) are defines too.
+`active_vision` and `vision_range` determine visibility. `active_temporal` and `day_length`
+determine whether the clock runs and how many ticks make a day. The authored settings
+contribute to `level_hash`, which gates resume.
 
 ---
 
@@ -76,7 +72,7 @@ nothing else. Resizing a level of the same topology changes only its arena.
 
 `stratum` is a required pack declaration. Its `substrate` block fixes the family, rank, metric and
 movement scheme. It also carries `temporal_support`, which permits a clock: a level's clock runs
-only when the stratum says `enabled` **and** the level's curriculum sets `active_temporal: true`,
+only when the stratum says `enabled` **and** the level sets `active_temporal: true`,
 and then `day_length` is required (`vectorized_env.py:418-431`).
 
 `arena` is required at each spatial level (or once at pack scope and shared by every level) and
@@ -445,7 +441,7 @@ read-only location variable is exposed. Keying by instance within a world waits 
 ## 9. Time
 
 The stratum's `temporal_support` is a permission, not a clock. A clock runs when the stratum says
-`enabled` and the level curriculum sets `active_temporal: true` with a `day_length`
+`enabled` and the level sets `active_temporal: true` with a `day_length`
 (`vectorized_env.py:418-431`).
 
 **Opening hours require a 24-tick day.** An affordance's `opening_hours` is refused at compile
@@ -460,7 +456,7 @@ opening hours into `available_when` and drops those lanes.
 > **Open question for John:** once opening hours are `available_when` expressions, should
 > `time_in_window` take the period from the level's `day_length` (so a 10-tick or 1,000-tick day
 > works), or take the period as an explicit argument? Should the clock stay a Strata fact
-> (`temporal_support`) or move wholly into the level's curriculum or UAC?
+> (`temporal_support`) or move wholly into the level declaration or UAC?
 
 > **John's ruling (12 Dec 2026, CHANGES.md q32):** `time_in_window` takes its period from the level's `day_length`.
 

@@ -147,7 +147,7 @@ class TestAttachStampsTokenHashes:
             "agent_state_names",
             "observation_schema_hash",
             "drive_hash",
-            "curriculum_hash",
+            "level_hash",
             "affordances_hash",
             "learner_hash",
             "run_hash",
@@ -170,6 +170,10 @@ class TestAttachStampsTokenHashes:
 
 
 class TestCompactReplayArtifactCut:
+    def test_previous_version_names_incompatible_state_and_recovery(self) -> None:
+        with pytest.raises(ValueError, match=r"level_hash.*Q head.*token.*Please retrain from scratch"):
+            validate_demo_checkpoint_payload({"version": CHECKPOINT_FORMAT_VERSION - 1, "population_state": object()})
+
     def test_current_boundary_checkpoint_format(self) -> None:
         assert {
             "run_id",
@@ -542,7 +546,7 @@ def test_resume_gate_compares_exactly_the_pinned_hash_keys() -> None:
         ("affordances_hash", "affordances"),
         ("arena_hash", "arena"),
         ("brain_hash", "brain"),
-        ("curriculum_hash", "curriculum"),
+        ("level_hash", "level"),
         ("drive_hash", "drive"),
         ("items_appearance_hash", "items_appearance"),
         ("learner_hash", "learner"),
@@ -579,13 +583,13 @@ def test_family_roles_are_pinned():
         "affordances",
         "arena",
         "brain",
-        "curriculum",
         "drive",
         "effects",
         "environment",
         "items",
         "items_appearance",
         "learner",
+        "level",
         "rules",
         "run",
         "stratum",

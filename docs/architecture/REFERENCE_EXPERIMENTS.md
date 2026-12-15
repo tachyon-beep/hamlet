@@ -112,7 +112,7 @@ that end in the success terminal, and how many ticks that takes.
 
 **What counts as done:** the author chooses. This sketch declares one success
 (`money >= 100`, "saved up") and one failure (`health <= 0`, "collapsed"). Neither is survival
-time; an episode that reaches neither is cut at `curriculum.episode.time_limit`, which is a
+time; an episode that reaches neither is cut at `level.episode.time_limit`, which is a
 truncation, not an ending.
 
 ### The world in plain words
@@ -134,12 +134,12 @@ accepting.
 > creeps up" is a `phase: tick` rule with an `additive_delta` of 0.01 on `tiredness`, and no rule or terminal is
 > needed for a rate of zero), `opening_hours: {enabled: false}` on both affordances (drop it; hours
 > would be an `available_when` conjunct) and `modulations: []` (drop it; a scaling is a `let`).
-> The `variables` and `affordances` wrappers also need `traits: {}`. The `curriculum.yaml` family
-> is still current at 00f971ec; q46 folds it into `level.yaml` (not started).
+> The `variables` and `affordances` wrappers also need `traits: {}`. The level settings below
+> use the 0.2.1 `level:` declaration (q46).
 
-All families but `run` sit at pack scope, so the pack has one level and one level file. The
-compiler discovers declarations by their wrapper key, not their file name, so all of this could
-also be one file split with `---` (`docs/config-schemas/declarations.md`, "Scope and discovery").
+`level` and `run` must be declared under `levels/L0/`. Other declarations in the sketch can
+sit at pack scope. Declarations can share a file within their scope, separated by `---`
+([scope and discovery](../config-schemas/declarations.md#scope-and-discovery)).
 
 ```yaml
 # experiment.yaml
@@ -275,15 +275,15 @@ drive:
   shaping: []
   intrinsic: {strategy: none}
 
-# curriculum.yaml (third mention of Job and Bed)
-curriculum:
+# levels/L0/level.yaml (third mention of Job and Bed)
+level:
   active_vision: global
   vision_range: null
   active_temporal: false
   day_length: null
   episode: {time_limit: 500}
   enabled_affordances: [Job, Bed]
-  enabled_actions: null           # null: every substrate action, and no custom action (universe/compilers/actions.py:136)
+  enabled_actions: {custom: []}   # keep substrate actions, enable no custom actions
 
 # arena.yaml: the 5 by 5 town (fourth mention of Job and Bed)
 arena:
@@ -367,7 +367,7 @@ Counted on the sketch without comments, at `main` 07b865072 (scratch count, not 
 creep rate, the exhaustion rule's condition and amount, the two terminals and their pay, the
 town size and the time limit. Everything else is either vocabulary the compiler insists on or
 training machinery. Job and Bed are each named four times (environment, affordances,
-curriculum, arena).
+level, arena).
 
 The nearest shipped thing to this sketch is `configs/simple`, which has health, money, energy
 and sustenance, a WORK and a SLEEP, but no authored terminals (it ends episodes on lethal meter
@@ -391,7 +391,7 @@ DQN is trained.
 | `variables` | `lifetime`, `semantic_type`, `readable_by`, `writable_by`, `exposed_to`, `normalization` (four sub-fields), `item_profiles` | `config/variables_config.py:54-81, 282-289` |
 | `bars` | `depletion.move`, `depletion.interact`, `bounds.lethal_min`, `bounds.lethal_max`, `cascades` | `config/bars_v2_config.py:46-101, 160-169`. *Landed since (#121, 00f971ec):* family deleted; none of these exist |
 | `affordances` | `interaction_type`, `available_when`, `requires`, `opening_hours`, `modulations` | `config/affordances_v2_config.py:118-141, 252`. *Landed since (#121, 00f971ec):* `opening_hours` and `modulations` deleted; `traits` (`{}` when unused) is now required (`config/affordances_v2_config.py:171`) |
-| `curriculum` | `active_vision`, `vision_range`, `active_temporal`, `day_length`, `enabled_actions` | `config/curriculum_config.py:48-61, 89` |
+| `level` | `active_vision`, `vision_range`, `active_temporal`, `day_length`, `enabled_actions` | `config/level_config.py` |
 | `rules` | `phase`, `composition`, `condition` (write level), `clamp`, `effect` | `docs/config-schemas/rules.md`, "Field Reference" |
 | `arena` | `resample`, `avoid_affordances`, `boundary`, `blocked`, `zones` | `config/arena_config.py:15-47, 108-118` |
 | `stratum` | `temporal_support`, `grid.distance_metric`, `grid.diagonals`, `grid.topology` | `config/stratum_config.py:22-29, 177-181` |
@@ -406,7 +406,7 @@ These are the edits a student makes in the second hour. Each is checked against 
 
 | Variation | Verdict | Evidence |
 | --- | --- | --- |
-| "The Job is only open 9 to 5" | Friction. Needs `temporal_support: enabled` in the stratum, `active_temporal: true` and a `day_length` in the curriculum, and that day must be exactly 24 ticks. | `universe/validation/semantics.py:466-503`; `time_in_window` fixes the period at 24 (`world/expression/functions.py:1290`); 24 opening-hour lanes in the affordance token (`universe/dto/token_spec.py:393`). *Landed since (#121, 00f971ec):* hours are an `available_when` conjunct, `time_in_window(time, start, end, period)` with an explicit period (`world/expression/functions.py:2408-2420`), and the opening-hour lanes are gone. *Not built yet: q32 rules that the period comes from `day_length`; the explicit period landed against it and is to be replaced.* |
+| "The Job is only open 9 to 5" | Friction. Needs `temporal_support: enabled` in the stratum, `active_temporal: true` and a `day_length` in the level, and that day must be exactly 24 ticks. | `universe/validation/semantics.py:466-503`; `time_in_window` fixes the period at 24 (`world/expression/functions.py:1290`); 24 opening-hour lanes in the affordance token (`universe/dto/token_spec.py:393`). *Landed since (#121, 00f971ec):* hours are an `available_when` conjunct, `time_in_window(time, start, end, period)` with an explicit period (`world/expression/functions.py:2408-2420`), and the opening-hour lanes are gone. *Not built yet: q32 rules that the period comes from `day_length`; the explicit period landed against it and is to be replaced.* |
 | "The Bed costs 5 money a night" (`costs: {money: 5.0}`) | Expressible, because `money` is a meter. If the student had declared money as a plain variable, refused. | `universe/validation/semantics.py:840-843`. *Landed since (#121, 00f971ec):* `costs` is deleted; the price is `requires: "money >= 5.0"` plus a leading `modify: money, value: money - 5.0`, on any bounded variable (q26; `configs/default_curriculum/affordances.yaml:8-16`) |
 | "Being very tired hurts health" written as a cascade | Blocked as meant. A cascade fires only while its source is *below* the threshold, so a "high is bad" meter like tiredness cannot drive one. Use a rule, as the sketch does. | `vfs/vtc.py:2908` (`condition = f"{source} < {threshold}"`). *Landed since (#121, 00f971ec):* cascades are authored rules with any comparison |
 | A cascade or modulation from money, threshold 20 | Blocked: thresholds are capped at 1.0 though compared with the raw value. | `config/bars_v2_config.py:131`; `config/affordances_v2_config.py:216`; `vfs/vtc.py:2908`. *Landed since (#121, 00f971ec):* both are gone; a rule condition or a `let` factor reads the raw value (q26) |
@@ -527,8 +527,9 @@ drive:
   - {id: reached_ten_pay, kind: terminal, terminal: reached_ten, when: "true", value: "1.0"}
   shaping: []
   intrinsic: {strategy: none}     # deliberate: adaptive_rnd would anneal on survival time (see below)
----
-curriculum:
+
+# levels/L0/level.yaml
+level:
   active_vision: global           # FRICTION: vision has no meaning at rank 0, but is required
   vision_range: null
   active_temporal: false
@@ -595,8 +596,8 @@ clock and the `learning_progress` field. A declared measure remains separate wor
 survival, and the engine ends the episode on the declared condition. The survival assumption
 has retreated to the edges: the curriculum clock, curiosity annealing and the evaluation report.
 The remaining embodied vocabulary in the declaration itself is `bars` (movement and interaction
-rates, lethal flags) and the curriculum's vision fields. *Landed since (#121, 00f971ec):* `bars` is gone, so
-only the vision fields remain (q62 makes them defines in `level.yaml`, not built).
+rates, lethal flags) and the level's vision fields. *Landed since (#121, 00f971ec):* `bars` is gone, so
+only the vision fields remain (defines in `level.yaml` since 0.2.1, q62).
 
 ---
 

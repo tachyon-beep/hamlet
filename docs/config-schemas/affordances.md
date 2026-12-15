@@ -188,7 +188,7 @@ available_when: "time_in_window(day_phase, 9, 17, 24)"
 
 `time_in_window(time, start, end, period)` is true where `time` modulo `period` lies in
 `[start, end)`, wrapping past the period's end (`22, 6` is open overnight). Write the period of
-the clock you read: for a level with `curriculum.day_length: {period_of: day_phase}`, the
+the clock you read: for a level with `level.day_length: {period_of: day_phase}`, the
 period `day_phase` declares. Several windows join with `or`.
 
 *Ruling q32 (12 Dec 2026), not built yet:* the period is to come from the level's `day_length`,

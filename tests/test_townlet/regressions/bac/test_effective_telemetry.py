@@ -28,12 +28,12 @@ def test_effective_hparams(tmp_path, monkeypatch, avoid_affordances):
     pack = tmp_path / "pack"
     shutil.copytree(repository / "configs/test/bac_remediation/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
     level_dir = pack / "levels" / LEVEL
-    curriculum_path = level_dir / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["episode"]["time_limit"] = 1
+    level_path = level_dir / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["episode"]["time_limit"] = 1
     if not avoid_affordances:
         use_fixed_survival_arena(level_dir)
-    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     learner_path = level_dir / "learner.yaml"
     learner = yaml.safe_load(learner_path.read_text())
     learner["learner"]["optimizer"]["learning_rate"] = 0.0007
@@ -91,7 +91,9 @@ def test_effective_hparams(tmp_path, monkeypatch, avoid_affordances):
         attach_universe_metadata(stamp, runner.compiled, runner.level_name)
         assert stamp["experiment_hash"] == runner.compiled.experiment_hash
         for hparams_record, _ in selected:
-            assert hparams_record["schema_version"] == HPARAMS_SCHEMA_VERSION == 5  # wire version pinned literally
+            assert hparams_record["schema_version"] == HPARAMS_SCHEMA_VERSION
+            assert hparams_record["level_hash"] == level.level_hash
+            assert "curriculum_hash" not in hparams_record
             assert (hparams_record["network_encoder"], hparams_record["network_memory"], hparams_record["network_head"]) == (
                 "flat_mlp",
                 "none",
@@ -118,11 +120,14 @@ def test_effective_hparams(tmp_path, monkeypatch, avoid_affordances):
     with closing(sqlite3.connect(db_path)) as db:
         telemetry = json.loads(db.execute("SELECT value FROM system_state WHERE key='effective_telemetry'").fetchone()[0])
         assert telemetry["schema_version"] == EFFECTIVE_TELEMETRY_SCHEMA_VERSION
+        assert telemetry["hparams"]["schema_version"] == HPARAMS_SCHEMA_VERSION
+        assert telemetry["hparams"]["level_hash"] == level.level_hash
+        assert "curriculum_hash" not in telemetry["hparams"]
         assert telemetry["settings"] == {
-            "level": LEVEL,
+            "level_name": LEVEL,
             "brain": level.brain.model_dump(mode="json"),
             "learner": level.learner.model_dump(mode="json"),
-            "curriculum": level.curriculum.curriculum.model_dump(mode="json"),
+            "level": level.settings.model_dump(mode="json"),
             "arena": level.arena.arena.model_dump(mode="json"),
             "run": level.run.model_dump(mode="json"),
             "drive": level.drive.model_dump(mode="json"),

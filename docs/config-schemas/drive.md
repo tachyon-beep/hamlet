@@ -174,7 +174,7 @@ other field. Every curiosity strategy requires:
 RND novelty is divided by the running root mean square of every novelty the provider has scored
 (`sqrt(var + mean²)`). Adaptive RND anneals at each episode end: once the last `survival_window`
 episodes have a survival variance below `threshold` and a mean survival above
-`min_survival_fraction × curriculum.episode.time_limit`, the runtime scale is multiplied by
+`min_survival_fraction × level.episode.time_limit`, the runtime scale is multiplied by
 `decay_rate`, never below `min_weight`.
 
 > **Rulings that change this section (12 Dec 2026), not built yet.** Annealing reads survival

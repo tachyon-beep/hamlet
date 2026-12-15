@@ -703,10 +703,10 @@ class TestVariableMeterCheckpoints:
             }
         )
         variables_path.write_text(yaml.safe_dump(variables, sort_keys=False))
-        curriculum_path = pack / "levels" / selected_level / "curriculum.yaml"
-        curriculum = yaml.safe_load(curriculum_path.read_text())
-        curriculum["curriculum"].update(active_temporal=True, day_length={"period_of": "day_phase"})
-        curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+        level_path = pack / "levels" / selected_level / "level.yaml"
+        level_doc = yaml.safe_load(level_path.read_text())
+        level_doc["level"].update(active_temporal=True, day_length={"period_of": "day_phase"})
+        level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
         affordances_path = pack / "levels" / selected_level / "affordances.yaml"
         affordances = yaml.safe_load(affordances_path.read_text())
         sleep = next(affordance for affordance in affordances["affordances"]["affordances"] if affordance["name"] == "SLEEP")
@@ -732,7 +732,7 @@ class TestVariableMeterCheckpoints:
                 sequence_length=1,
                 max_grad_norm=level.learner.update.max_grad_norm,
                 max_episodes=level.run.identity.episodes,
-                horizon=level.curriculum.curriculum.episode.time_limit,
+                horizon=level.settings.episode.time_limit,
                 min_transitions=level.learner.replay.min_size,
             )
 

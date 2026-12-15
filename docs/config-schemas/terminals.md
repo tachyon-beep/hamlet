@@ -2,7 +2,7 @@
 
 A level can end an episode when a declared condition becomes true. Both success and
 failure set `done` and prevent a learner from bootstrapping from that step. The
-curriculum time limit remains a truncation. A terminal that fires on the cap step
+level time limit remains a truncation. A terminal that fires on the cap step
 takes precedence over the cap.
 
 ```yaml
@@ -37,6 +37,23 @@ Terminal checks run after all transition phases and expression evaluation, befor
 rewards and observations. They do not run at reset. Checks use the actual float32
 meter value. For example, three subtractions of `0.1` from `0.3` can leave about
 `1.49e-8`, delaying a `<= 0.0` check by one tick.
+
+The `check` command warns when a sampled scalar ends a step just short of or
+just past a literal threshold. Look for the terminal id, variable, value,
+action, episode tick and zero-based sample index in the warning. For example,
+`fuel <= 0.0` in the drain above
+can produce a warning on tick three and fire on tick four.
+
+This is a sampling heuristic. For each changed scalar, `check` accumulates
+float32 epsilon times the larger absolute reading before or after each step
+since the variable was initialized. Tick variables start each step afresh.
+Persistent meters retain their estimate across episodes. A step that ends
+without a legal next action can report both a warning and a dead end.
+The check flags a nonzero gap within that estimate and within one
+observed step of the threshold. Exact float32 hits are quiet. The check
+recognizes direct scalar comparisons in either order, including inside a
+larger predicate. It does not estimate error in arbitrary arithmetic
+expressions. Warnings leave the exit status and the terminal decision unchanged.
 
 ## Precedence and payment
 
