@@ -11,11 +11,13 @@ from pyparsing import ParseBaseException
 
 from scripts.validate_compiler_cli import iter_config_dirs
 from townlet.config.level_config import LevelConfig
+from townlet.config.stratum_config import StratumConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.universe.declarations import DeclarationStore, config_documents, is_hidden
 from townlet.universe.errors import CompilationError
 from townlet.universe.families import typed_decl
 from townlet.vfs.namespace import TRANSITION_RULE, Namespace
+from townlet.vfs.schema import VariableScope
 from townlet.world.expression import Constant, ExpressionParser, TypeChecker, TypeCheckError
 
 # Match calls in authored expression fields only, never in descriptions or quoted
@@ -34,7 +36,6 @@ _FIELDS = {
     "delay",
     "for_each",
     "target",
-    "position",
 }
 _STRING = r"""(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")"""
 _NAMES = r"(?:sum|min|max|mean|any|all)_agents|time_in_window|simplex_noise"
@@ -47,17 +48,20 @@ class _Pack:
 
     def __init__(self, root: Path):
         self.root = root
-
-    @cached_property
-    def declarations(self):
-        return DeclarationStore.discover(self.root).load()
+        self.windows: list[tuple[Path, int, str, int | float]] = []
 
     @cached_property
     def checker(self) -> TypeChecker:
-        parsed, _ = self.declarations
-        variables = typed_decl(parsed[None, "variables"], VariablesConfig).value
+        # Loading the full pack would check temporal expressions against the new
+        # grammar before we have rewritten them. Only variable types are needed.
+        raw = DeclarationStore.discover(self.root).raw_decl("variables", None)
+        if raw is None:
+            raise ValueError("Cannot infer the reduction type without a variables declaration")
+        variables = VariablesConfig.model_validate(raw.value)
         namespace = Namespace(
-            variables=[(var.id, var.scope, var.type, tuple(var.shape or ())) for var in variables.declarations],
+            variables=[
+                (var.id, var.scope, var.type, tuple(var.shape or ())) for var in variables.declarations if var.scope != VariableScope.ITEM
+            ],
             item_profiles={},
         )
         return TypeChecker(namespace.schema(TRANSITION_RULE))
@@ -74,26 +78,37 @@ class _Pack:
             raise ValueError(f"{name} requires a numeric argument")
         return "0" if kind == "int" else "0.0"
 
-    def verify_period(self, path: Path, family: str, period: str) -> None:
+    def record_period(self, path: Path, line: int, family: str, period: str) -> None:
         try:
             literal = ExpressionParser().parse(period)
         except ParseBaseException as exc:
             raise ValueError(f"Expected an explicit period matching day_length, got {period!r}") from exc
         if not isinstance(literal, Constant) or type(literal.value) not in (float, int):
             raise ValueError(f"Compare the dynamic period {period!r} with each day_length before removing it")
-        parsed, resolved = self.declarations
-        relative = path.relative_to(self.root)
-        scope = relative.parts[1] if relative.parts[0] == "levels" else None
-        for (level, key), settings in resolved.items():
-            if key != "level":
-                continue
-            if scope is not None and scope != level:
-                continue
-            if scope is None and (level, family) in parsed and parsed[level, family].scope is not None:
-                continue  # This level replaces the pack declaration.
-            clock = typed_decl(settings, LevelConfig).value.day_length
-            if literal.value != clock:
-                raise ValueError(f"Window period {literal.value} disagrees with day_length {clock} in level {level!r}")
+        self.windows.append((path, line, family, literal.value))
+
+    def verify_periods(self) -> None:
+        if not self.windows:
+            return
+        try:
+            parsed, resolved = DeclarationStore.discover(self.root).load()
+        except CompilationError as exc:
+            raise ValueError(str(exc)) from exc
+        stratum = typed_decl(parsed[None, "stratum"], StratumConfig).value.stratum
+        for path, line, family, period in self.windows:
+            relative = path.relative_to(self.root)
+            scope = relative.parts[1] if relative.parts[0] == "levels" else None
+            for (level, key), settings in resolved.items():
+                if key != "level" or (scope is not None and scope != level):
+                    continue
+                if scope is None and (level, family) in parsed and parsed[level, family].scope is not None:
+                    continue  # This level replaces the pack declaration.
+                level_settings = typed_decl(settings, LevelConfig).value
+                if stratum.temporal_support != "enabled" or not level_settings.active_temporal:
+                    raise ValueError(f"{path}:{line}: A time window needs an active clock and day_length in level {level!r}")
+                clock = level_settings.day_length
+                if period != clock:
+                    raise ValueError(f"{path}:{line}: Window period {period} disagrees with day_length {clock} in level {level!r}")
 
 
 def _argument_ends(text: str, start: int) -> list[int]:
@@ -112,7 +127,7 @@ def _argument_ends(text: str, start: int) -> list[int]:
     raise ValueError("Unclosed function call")
 
 
-def _rewrite(text: str, pack: _Pack, path: Path, family: str) -> str:
+def _rewrite(text: str, pack: _Pack, path: Path, line: int, family: str) -> str:
     # Right to left keeps the next opening parenthesis at its original index.
     # Resolve nested calls before asking the type checker for the argument type.
     for call in reversed(list(_CALL.finditer(text))):
@@ -128,7 +143,7 @@ def _rewrite(text: str, pack: _Pack, path: Path, family: str) -> str:
                 continue
             if len(ends) != 4:
                 raise ValueError("Expected a three- or four-argument time_in_window call")
-            pack.verify_period(path, family, text[ends[-2] + 1 : ends[-1]].strip())
+            pack.record_period(path, line, family, text[ends[-2] + 1 : ends[-1]].strip())
             text = text[: ends[-2]] + text[ends[-1] :]
         else:
             if len(ends) != 1:
@@ -150,8 +165,11 @@ def _scalars(node: yaml.Node, *, operand: bool = False) -> Iterator[tuple[yaml.S
     elif isinstance(node, yaml.MappingNode):
         for key, child in node.value:
             yield key, False
-            # A sample command's params are expressions, including categorical.probs.
-            yield from _scalars(child, operand=operand or key.value in _FIELDS or key.value == "params")
+            # A trait called "value" or "params" holds a list of literal entity names.
+            # Only a command's params mapping contains nested expression operands.
+            expression = key.value in _FIELDS and isinstance(child, yaml.ScalarNode)
+            params = key.value == "params" and isinstance(child, yaml.MappingNode)
+            yield from _scalars(child, operand=operand or expression or params)
 
 
 def _render(token: yaml.ScalarToken, text: str, old: str) -> str:
@@ -191,7 +209,7 @@ def migrate(root: Path) -> None:
                             literal_uses.add(end)
                             continue
                         try:
-                            new = _rewrite(field.value, pack, path, key.value)
+                            new = _rewrite(field.value, pack, path, field.start_mark.line + 1, key.value)
                         except (ValueError, TypeCheckError, CompilationError, ParseBaseException) as exc:
                             raise ValueError(f"{path}:{field.start_mark.line + 1}: {exc}") from exc
                         if new == field.value:
@@ -205,3 +223,4 @@ def migrate(root: Path) -> None:
                 for start, (end, replacement) in sorted(edits.items(), reverse=True):
                     source = source[:start] + replacement + source[end:]
                 path.write_text(source, encoding="utf-8", newline="")
+        pack.verify_periods()

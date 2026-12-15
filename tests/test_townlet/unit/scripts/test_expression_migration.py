@@ -89,8 +89,21 @@ def test_old_reduction_and_noise_calls_retain_types_and_strings(tmp_path: Path) 
     assert (tmp_path / "again" / file.relative_to(src)).read_bytes() == modified.encode()
 
 
+def test_matching_period_requires_an_active_clock_before_publication(tmp_path: Path) -> None:
+    src = _copy("action_masking", tmp_path)
+    stratum = src / "stratum.yaml"
+    stratum.write_text(stratum.read_text().replace("temporal_support: enabled", "temporal_support: disabled"))
+    path = src / "levels/L0_masking/affordances.yaml"
+    path.write_text(path.read_text().replace("tick, 8, 18)", "tick, 8, 18, 24)"))
+    with pytest.raises(ValueError, match=r"affordances.yaml:\d+: .*active clock.*L0_masking"):
+        migrate(src, tmp_path / "output")
+    assert not (tmp_path / "output").exists()
+
+
 def test_window_in_a_pack_default_checks_only_inheriting_levels(tmp_path: Path) -> None:
     src = _copy("check_wait", tmp_path)
+    stratum = src / "stratum.yaml"
+    stratum.write_text(stratum.read_text().replace("temporal_support: disabled", "temporal_support: enabled"))
     level = src / "levels/L0_check"
     local = level / "terminals.yaml"
     shared = src / "terminals.yaml"
@@ -128,6 +141,21 @@ def test_noise_nested_in_command_operands_and_block_scalars(tmp_path: Path) -> N
     assert data[2]["params"]["mean"] == "perlin_noise(0.5)"
 
 
+def test_a_trait_named_value_keeps_the_original_affordance_member(tmp_path: Path) -> None:
+    from townlet.universe.compiler import UniverseCompiler
+
+    src = _copy("action_masking", tmp_path)
+    for path in src.rglob("*.yaml"):
+        path.write_text(path.read_text().replace("Bed", "simplex_noise(1.0)").replace("Hospital", "perlin_noise(1.0)"))
+    path = Path("levels/L0_masking/affordances.yaml")
+    file = src / path
+    file.write_text(file.read_text().replace("traits: {}", "traits: {value: ['simplex_noise(1.0)']}"))
+    dest = tmp_path / "converted"
+    migrate(src, dest)
+    assert yaml.safe_load((dest / path).read_bytes())["affordances"]["traits"]["value"] == ["simplex_noise(1.0)"]
+    UniverseCompiler().compile(dest, use_cache=False, write_cache=False)
+
+
 def test_shared_alias_cannot_rewrite_a_description(tmp_path: Path) -> None:
     src = _copy("check_wait", tmp_path)
     path = src / "actions.yaml"
@@ -137,6 +165,45 @@ def test_shared_alias_cannot_rewrite_a_description(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="actions.yaml.*alias"):
         migrate(src, tmp_path / "output")
     assert not (tmp_path / "output").exists()
+
+
+@pytest.mark.parametrize("legacy", ["sum_agents(energy)", "where(time_in_window(tick, 9, 17, 24), 1.0, 0.0)"])
+def test_clock_resolution_sees_the_migrated_temporal_expressions(tmp_path: Path, legacy: str) -> None:
+    from townlet.universe.compiler import UniverseCompiler
+
+    src = _copy("meters_fixtures/hours_exposed", tmp_path)
+    path = src / "variables.yaml"
+    data = yaml.safe_load(path.read_bytes())
+    declarations = data["variables"]["declarations"]
+    phase = next(var for var in declarations if var["id"] == "day_phase")
+    declarations.append(dict(phase, id="signal", expression=legacy, normalization={"kind": "cyclical_sin_cos", "period": 8}))
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    gates = src / "levels/L0/affordances.yaml"
+    gates.write_text(gates.read_text().replace("day_phase, 9, 17)", "day_phase, 9, 17, 24)"))
+    dest = tmp_path / "converted"
+    migrate(src, dest)
+    UniverseCompiler().compile(dest, use_cache=False, write_cache=False)
+
+
+@pytest.mark.parametrize("item_name", ["energy", "agent_id"])
+def test_item_profile_names_cannot_shadow_agent_reduction_types(tmp_path: Path, item_name: str) -> None:
+    from tests.test_townlet.helpers import agent_reductions as agents
+    from townlet.universe.compiler import UniverseCompiler
+
+    src = _copy("items_smoke", tmp_path)
+    path = src / "variables.yaml"
+    data = yaml.safe_load(path.read_bytes())
+    data["variables"]["declarations"].extend(
+        [
+            dict(agents.var(item_name, "item", "bool", False), profile="food"),
+            agents.var("total", "global", "scalar", 0.0, expression="sum_agents(energy)"),
+        ]
+    )
+    agents.dump(path, data)
+    dest = tmp_path / "converted"
+    migrate(src, dest)
+    assert "sum_over(energy, where: true, empty: 0.0)" in (dest / path.name).read_text()
+    UniverseCompiler().compile(dest, use_cache=False, write_cache=False)
 
 
 def test_migrated_nested_reductions_execute_per_world(tmp_path: Path) -> None:
