@@ -613,7 +613,7 @@ class EffectManager:
                 rules do), and a persistent global carries no posthumous advance.
 
         Every lifecycle hook and delayed block run by this tick sees the same spatial
-        state, so position reads (`distance_to_affordance`, `in_range`, `nearby_agents`)
+        state, so position reads (`distance_to_affordance`, `in_range`, `direction_to_affordance`)
         evaluate inside effects. Without it those reads refuse at runtime.
         """
 
@@ -716,42 +716,3 @@ class EffectManager:
     def effects_in_world(self, world: int) -> list[ActiveEffect]:
         """Every active effect living in `world`, any scope."""
         return [effect for effect in self.get_all_active_effects() if effect.world == world]
-
-    def cancel_effect(
-        self,
-        instance_id: EffectInstanceId,
-        vfs_registry: Any | None,
-        current_step: int,
-        item_manager: Any | None = None,
-        agent_positions: torch.Tensor | None = None,
-        affordance_layout: AffordanceLayout | None = None,
-        substrate: SpatialSubstrate | None = None,
-    ) -> None:
-        """Manually cancel an effect instance (fail-forward: on_interrupt then remove)."""
-        target_effect = next(
-            (effect for effect in self.get_all_active_effects() if effect.instance_id == instance_id),
-            None,
-        )
-
-        if target_effect is None:
-            raise ValueError(f"Effect instance {instance_id} not found for cancel_effect")
-
-        # A cancelled effect's delayed work never runs, whether or not it has on_interrupt;
-        # it is cancelled before the interrupt commands run.
-        self._cancel_scheduled_for_effect(target_effect)
-        compiled = self.catalog.effects.get(target_effect.effect_id)
-        if compiled and compiled.on_interrupt and self.command_executor:
-            context = self._lifecycle_context(
-                target_effect,
-                vfs_registry=vfs_registry,
-                item_manager=item_manager or NullItemManager(),
-                spawn_depth=0,
-                interrupt_reason="manually_cancelled",
-                current_tick=current_step,
-                spatial=_Spatial(agent_positions, affordance_layout, substrate),
-            )
-
-            self.command_executor.execute_commands(compiled.on_interrupt, context)
-
-        # Remove effect (no on_despawn when manually cancelled).
-        self._remove_from_scope(target_effect)

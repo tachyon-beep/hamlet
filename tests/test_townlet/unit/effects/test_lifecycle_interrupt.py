@@ -133,62 +133,6 @@ def test_on_interrupt_executes_on_merge():
     assert bars["mood"][0].item() == pytest.approx(0.9)
 
 
-def test_on_interrupt_executes_on_manual_cancel():
-    """on_interrupt should run when effect is manually cancelled."""
-    executor = CommandExecutor()
-    parser = ExpressionParser()
-
-    catalog = EffectCatalog(
-        max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},
-        effects={
-            "cancel_me": CompiledEffect(
-                id="cancel_me",
-                scope="agent",
-                duration=10,
-                reapply_policy="stack",
-                observable=True,
-                on_spawn=[],
-                on_tick=[],
-                on_despawn=[],
-                on_interrupt=[
-                    CommandNode(
-                        type=CommandType.MODIFY,
-                        path="mood",
-                        value_ast=parser.parse("mood - 0.25"),
-                    )
-                ],
-            ),
-        },
-    )
-
-    manager = EffectManager(
-        catalog=catalog,
-        device="cpu",
-        command_executor=executor,
-        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
-    )
-    meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
-
-    # Spawn effect
-    active = manager.spawn_effect(
-        effect_id="cancel_me",
-        target_entity_id=0,
-        intensity=1.0,
-        current_step=0,
-        vfs_registry=meter_store,
-    )
-
-    # Cancel manually
-    manager.cancel_effect(
-        instance_id=active.instance_id,
-        vfs_registry=meter_store,
-        current_step=5,
-    )
-
-    assert bars["mood"][0].item() == pytest.approx(0.75)
-
-
 def test_on_interrupt_not_called_for_other_policies():
     """Test on_interrupt only executes for replace policy, not renew/merge/stack."""
     executor = CommandExecutor()

@@ -361,7 +361,7 @@ with the context it was scheduled in, narrowed to the worlds still live. A pendi
   checkpoint is taken only at a completed boundary, so none crosses one either);
 - **its agent dies**: an agent that reaches a terminal loses its pending agent-scoped work;
 - **its item despawns**: an item's pending work goes with it;
-- **its effect leaves**: cancelling, replacing or despawning an effect instance drops the work
+- **its effect leaves**: replacing or despawning an effect instance drops the work
   that instance scheduled, and no other instance's.
 
 Nothing else drops a pending block.
@@ -1209,8 +1209,6 @@ The no-per-agent-row rule from `if` applies: an item, affordance, `spawn_item` o
   No runtime pipeline serves the inventory yet, so it also raises from an agent-scoped effect.
 - An `<expression>` collection names agent rows; every element must be an agent of the
   pipeline's world (refused at runtime otherwise: worlds are independent).
-- `nearby_agents` (and its `radius`) is deleted: no other agent shares an agent's world, so it
-  was always empty. Authoring it is refused at parse (`radius` is not a field).
 - `active_effects` is refused at compile (`[EFFECT-COMPILE]`) in every pipeline. It would run the
   body on the agent's own row once per active effect on that agent, never on an effect: no command
   binds an effect. To act once per active instance, put the commands in that effect's own `on_tick`
