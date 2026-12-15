@@ -440,7 +440,11 @@ Two further write rules hold for action writes and transition rules alike, refus
   implicitly, so it is refused; declare a scalar variable for a per-row quantity. (An
   occupancy claim's payload lands in a slot, not across elements, and is exempt.)
 - **`clamp` bounds a number.** Supply two finite numbers in ascending order. Equal
-  endpoints are allowed. An integer vector write truncates fractional endpoints
+  endpoints are allowed. Action and rule writes store clamp endpoints as binary64
+  numbers. The compiler rejects an integer endpoint if conversion would round it
+  or overflow. For example, 2⁵³ + 2 is exactly representable while 2⁵³ + 1 and
+  2⁶³ − 1 would round. A decimal literal may already have rounded when YAML
+  decoded it. An integer vector write truncates fractional endpoints
   toward zero and preserves in-range elements exactly. A clamp entirely outside
   the signed 64-bit range is invalid for those vectors. [Integer scalars](#integer-indices)
   require whole-number endpoints. A `clamp` on a `bool` target (a truth value) or on an

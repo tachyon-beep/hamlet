@@ -123,6 +123,21 @@ Bounds = Annotated[tuple[float, float], BeforeValidator(_numeric_bound_pair)]
 """An inclusive ``[low, high]`` pair of numbers; ``check_bounds`` holds the rest of the contract."""
 
 
+def _exact_write_clamp_endpoints(value: Any) -> Any:
+    """Prove integer endpoints survive conversion before Bounds stores the pair as binary64."""
+    if isinstance(value, list | tuple):
+        for endpoint in value:
+            if type(endpoint) is not int:
+                continue
+            try:
+                converted = float(endpoint)
+            except OverflowError as error:
+                raise ValueError("integer clamp endpoint exceeds the binary64 range") from error
+            if converted != endpoint:
+                raise ValueError(f"integer clamp endpoint {endpoint} cannot be represented exactly in binary64")
+    return value
+
+
 def _ordered_write_clamp(clamp: tuple[float, float]) -> tuple[float, float]:
     """Validate write metadata before it enters an action or rule identity."""
     low, high = clamp
@@ -133,7 +148,7 @@ def _ordered_write_clamp(clamp: tuple[float, float]) -> tuple[float, float]:
     return clamp
 
 
-WriteClamp = Annotated[Bounds, AfterValidator(_ordered_write_clamp)]
+WriteClamp = Annotated[Bounds, BeforeValidator(_exact_write_clamp_endpoints), AfterValidator(_ordered_write_clamp)]
 
 
 def check_bounds(var_id: str, bounds: tuple[float, float]) -> None:

@@ -250,6 +250,35 @@ def _vector_write_pack(tmp_path, path, clamp, initial):
 
 
 @pytest.mark.parametrize("path", ["action", "rule"])
+@pytest.mark.parametrize(
+    "clamp",
+    [
+        [0, (1 << 53) + 1],
+        [-(1 << 53) - 1, 0],
+        [(1 << 63) - 1, (1 << 63) - 1],
+        [0, 1 << 1024],
+        [-(1 << 1024), 0],
+    ],
+)
+def test_integer_clamp_endpoints_must_survive_binary64_conversion(tmp_path: Path, path: str, clamp: list[int]) -> None:
+    refusal = _refusal(_vector_write_pack(tmp_path, path, clamp, [1, -1]))
+    assert f"{path}s.yaml:" in refusal and "clamp" in refusal and "binary64" in refusal, refusal
+
+
+@pytest.mark.parametrize("path", ["action", "rule"])
+def test_exact_large_integer_clamps_keep_their_float_identity_and_values(tmp_path: Path, path: str) -> None:
+    low, high = -(1 << 63), (1 << 53) + 2
+    initial = [BIG, low]
+    integer = _compile(_vector_write_pack(tmp_path / "integer", path, [low, high], initial))
+    decimal = _compile(_vector_write_pack(tmp_path / "decimal", path, [float(low), float(high)], initial))
+    assert integer.get_level(LEVEL).transition_graph_hash == decimal.get_level(LEVEL).transition_graph_hash
+    assert integer.get_level(LEVEL).vfs_hash == decimal.get_level(LEVEL).vfs_hash
+    env, step = start_named_action_episode(CompiledUniverse.from_dict(integer.to_dict()), level=LEVEL, worlds=("left", "right"))
+    step("ADVANCE")
+    assert env.vfs_registry.get("cells", reader="engine").tolist() == [[high, low], [high, low]]
+
+
+@pytest.mark.parametrize("path", ["action", "rule"])
 @pytest.mark.parametrize("clamp", [[1e22, 1e23], [-1e23, -1e22]])
 def test_vector_write_clamps_must_admit_an_int64_result(tmp_path, path, clamp):
     refusal = _refusal(_vector_write_pack(tmp_path, path, clamp, [1, -1]))
