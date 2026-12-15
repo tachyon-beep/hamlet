@@ -476,6 +476,7 @@ def test_36_the_differential_bites_a_batch_axis_leak(
 STEP_STATE = {
     "completed": 'where(completed("station"), 1.0, 0.0)',
     "interacted": 'where(interacted("station"), 1.0, 0.0)',
+    "progress": 'interaction_progress("station")',
     "acted": 'where(acted("CHARGE"), 1.0, 0.0)',
 }
 

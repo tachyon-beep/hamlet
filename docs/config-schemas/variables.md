@@ -509,14 +509,16 @@ An action write or transition rule that reads an expression variable reads the
 expression evaluated on the state the write sees, not a stored value: the compiler
 substitutes the expression (recursively, through every expression variable it reads)
 into the write's expression and condition. A write gated on `rich: money > 0.1` sees
-`rich` true on the tick an earlier phase raised `money`, whatever `rich`'s lifetime. The
-one exception is an expression that needs evaluation-time context: a history operator
-(`lag`, `delta`, ...), which reads the rings only the profile evaluator keeps; a position
-function (`distance_to_affordance`, `in_range`), which reads the positions only the
-evaluator and the effect pipelines are handed; or a draw (`uniform`, `normal_dist`), which
-re-evaluated would draw again. Such an expression is not inlined, and a write reads its
-stored value, the one evaluated at the end of the previous step (or by `reset()`), which
-the observation the action was chosen on showed. A `tick`-lifetime one has no stored value
+`rich` true on the tick an earlier phase raised `money`, whatever `rich`'s lifetime.
+
+History operators, position functions, interaction reads and random draws
+depend on the evaluation context. The compiler keeps these expressions in
+the profile. A write reads their stored result from the previous step or
+`reset()`. For example, a rule that reads the episode variable `sleep_progress`
+sees the last observation. Calling `interaction_progress("SLEEP")` directly
+in the rule reads the current step once interactions resolve.
+
+A `tick`-lifetime expression of this kind has no stored value
 while the transition phases run, so a write or rule reading it refuses at compile
 (`VTC-WRITE-TYPE`). A write may call a draw itself (the transition phases carry the world
 streams) but not a history operator or a position function: name that quantity as an
