@@ -216,7 +216,9 @@ class NormalizationSpec(BaseModel):
                 as_float = float(period)
             except OverflowError as exc:
                 raise ValueError("cyclical period exceeds the numeric range") from exc
-            if as_float == period:
+            # Only a signed tick count can own a day. Larger scales can still
+            # normalize an observation and must fit the artifact's wire types.
+            if as_float == period or period >= 1 << 63:
                 return as_float
         return period
 

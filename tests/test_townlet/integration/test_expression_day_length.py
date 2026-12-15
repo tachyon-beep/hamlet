@@ -181,15 +181,36 @@ def test_current_tick_is_still_a_runtime_read_in_a_window(tmp_path: Path) -> Non
         UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
+def test_non_clock_normalization_can_exceed_the_integer_tick_range(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    period = 2**64 + 1
+    angle = ar.var("angle", "global", "scalar", 0.0)
+    angle.update(exposed_to=["agent"], normalization={"kind": "cyclical_sin_cos", "period": period})
+    ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].append(angle))
+    fresh = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    artifact = tmp_path / "angle.msgpack"
+    fresh.save_to_cache(artifact)
+    restored = CompiledUniverse.load_from_cache(artifact)
+    assert restored.to_dict() == fresh.to_dict()
+    for level, expected in ((SHORT, 4), (LONG, 6)):
+        metadata = restored.get_level(level)
+        assert metadata.settings.day_length == expected
+        value = next(variable for variable in metadata.vfs_variables if variable.id == "angle")
+        assert value.normalization.period == float(period)
+
+
 @pytest.mark.parametrize("linked", [True, False])
-def test_clock_period_must_fit_the_tick_dtype(tmp_path: Path, linked: bool) -> None:
+@pytest.mark.parametrize("period", [2**63, 2**64 + 1])
+def test_clock_period_must_fit_the_tick_dtype(tmp_path: Path, linked: bool, period: int) -> None:
     pack = _clocks(tmp_path)
     if linked:
         clock = ar.var("phase", "global", "scalar", 0.0, expression="tick")
-        clock.update(semantic_type="temporal", exposed_to=["agent"], normalization={"kind": "cyclical_sin_cos", "period": 2**63})
+        clock.update(semantic_type="temporal", exposed_to=["agent"], normalization={"kind": "cyclical_sin_cos", "period": period})
         ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].append(clock))
     for level in (SHORT, LONG):
-        ar.edit(pack / "levels" / level / "level.yaml", lambda d: d["level"].update(day_length={"period_of": "phase"} if linked else 2**63))
+        ar.edit(
+            pack / "levels" / level / "level.yaml", lambda d: d["level"].update(day_length={"period_of": "phase"} if linked else period)
+        )
     with pytest.raises(CompilationError, match="9223372036854775807|int64"):
         UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
