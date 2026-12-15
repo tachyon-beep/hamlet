@@ -7,25 +7,32 @@ from pathlib import Path
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.arena_config import ArenaConfig
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
-from townlet.config.effects_config import EffectsConfig
 from townlet.config.environment_config import EnvironmentConfig
 from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import LevelConfig
-from townlet.config.measures_config import MeasuresConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.config.terminals_config import TerminalsConfig
-from townlet.config.variables_config import VariablesConfig
 from townlet.universe.declarations import DeclarationStore
-from townlet.universe.families import CustomActionLabels, FamilyValues, OptionalConfig, RequiredConfig, scope_values, typed_decl
+from townlet.universe.families import (
+    LEVEL_ARENA,
+    LEVEL_MEASURES,
+    PACK_EFFECTS,
+    PACK_VARIABLES,
+    CustomActionLabels,
+    FamilyValues,
+    OptionalConfig,
+    RequiredConfig,
+    scope_values,
+    typed_decl,
+)
 from townlet.universe.source_map import SourceMap
 
 
@@ -36,7 +43,7 @@ class RawLevel:
     name: str
     family_values: FamilyValues
     settings: LevelConfig
-    arena = OptionalConfig("arena", ArenaConfig)
+    arena = LEVEL_ARENA
     affordances = RequiredConfig("affordances", AffordancesV2Config)
     rules = OptionalConfig("rules", RulesConfig)
     terminals = OptionalConfig("terminals", TerminalsConfig)
@@ -44,7 +51,7 @@ class RawLevel:
     learner = RequiredConfig("learner", LearnerConfig)
     run = RequiredConfig("run", RunConfig)
     evaluation = RequiredConfig("evaluation", EvaluationConfig)
-    measures = OptionalConfig("measures", MeasuresConfig)
+    measures = LEVEL_MEASURES
     brain = OptionalConfig("brain", BrainConfig)
     items_appearance = OptionalConfig("items_appearance", ItemsAppearanceConfig)
 
@@ -67,8 +74,8 @@ class RawConfigsV21:
     environment = RequiredConfig("environment", EnvironmentConfig)
     actions = RequiredConfig("actions", ActionsConfig)
     brain = OptionalConfig("brain", BrainConfig)
-    variables = RequiredConfig("variables", VariablesConfig)
-    effects = OptionalConfig("effects", EffectsConfig)
+    variables = PACK_VARIABLES
+    effects = PACK_EFFECTS
     presentation = OptionalConfig("presentation", PresentationConfig)
     _items = OptionalConfig("items", ItemsCatalogConfig)
     _labels = OptionalConfig("action_labels", CustomActionLabels)

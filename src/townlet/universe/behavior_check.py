@@ -11,8 +11,6 @@ import torch
 from pydantic import BaseModel
 
 from townlet.config.arena_config import RandomPlacement
-from townlet.config.effects_config import EffectsConfig
-from townlet.config.variables_config import VariablesConfig
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.environment.action_mask_builder import NoLegalActionError
@@ -251,14 +249,10 @@ def _identity_reports(universe: CompiledUniverse, level: CompiledUniverse.LevelM
     if level.arena is not None:
         placements = level.arena.arena.placement.affordances
         random_placement = tuple(name for name, placement in placements.items() if isinstance(placement, RandomPlacement))
-    variables = universe.family_values["variables"]
-    effects = universe.family_values["effects"]
-    assert isinstance(variables, VariablesConfig)
-    assert effects is None or isinstance(effects, EffectsConfig)
     return token_identity_reports(
         level.token_spec,
         level.brain,
-        declared=declared_traits(variables, effects, level.affordances),
+        declared=declared_traits(universe.declared_variables, universe.declared_effects, level.affordances),
         deployed=level.settings.enabled_affordances,
         random_placement=random_placement,
         observable_effects=observable_effect_ids(universe.compiled_effect_catalog),

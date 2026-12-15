@@ -16,7 +16,7 @@ import pyparsing
 import torch
 import yaml
 
-from townlet.config.arena_config import ArenaConfig, BoxZone, GridArena
+from townlet.config.arena_config import BoxZone, GridArena
 from townlet.config.rules_config import effective_rule_sources
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.schema import CommandNode
@@ -29,6 +29,7 @@ from townlet.universe.dto import UniverseMetadata
 from townlet.universe.dto.token_spec import degraded_lines, identity_keys
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.families import (
+    LEVEL_ARENA,
     FamilyHashes,
     HashContext,
     effective_values,
@@ -818,8 +819,8 @@ class UniverseCompiler:
         check_origins(compiled.effect_expressions)
         for name, cached in compiled.all_levels.items():
             level = scope_values(parsed, name)
-            arena = level["arena"]
-            if isinstance(arena, ArenaConfig) and isinstance(grid := arena.arena, GridArena):
+            arena = LEVEL_ARENA.read(level)
+            if arena is not None and isinstance(grid := arena.arena, GridArena):
                 # Only expand source boxes inside the already validated artifact's grid.
                 if cached.arena is None or not isinstance(cached.arena.arena, GridArena) or grid.sizes != cached.arena.arena.sizes:
                     raise ValueError(f"Compiled universe cache grid for {name!r} disagrees with the pack")

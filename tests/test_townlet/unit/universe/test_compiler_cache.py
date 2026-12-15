@@ -29,6 +29,47 @@ def _copy_experiment(tmp_path: Path, source: Path | None = None) -> Path:
     return dest
 
 
+def test_typed_family_views_survive_pack_defaults_replacements_and_cache(tmp_path: Path) -> None:
+    pack = _copy_experiment(tmp_path)
+    first = pack / "levels/L0_test"
+    second = shutil.copytree(first, pack / "levels/L1")
+    arena = (first / "arena.yaml").rename(pack / "arena.yaml")
+    for path, high in [(arena, 1), (second / "arena.yaml", 2)]:
+        document = yaml.safe_load(path.read_text())
+        document["arena"]["zones"] = {"corner": {"box": [[0, 0], [high, high]]}}
+        path.write_text(yaml.safe_dump(document))
+    override = yaml.safe_load((pack / "brain.yaml").read_text())
+    override["brain"]["encoder"]["hidden"] = [64]
+    (second / "brain.yaml").write_text(yaml.safe_dump(override))
+
+    compiler = UniverseCompiler()
+    fresh = compiler.compile(pack, use_cache=True)
+    cached = CompiledUniverse.load_from_cache(compiler.cache_artifact_path(pack, fresh.metadata.provenance_id))
+    authored = RawConfigsV21.from_experiment_dir(pack)
+    for compiled in (fresh, cached):
+        assert compiled.declared_variables == authored.variables
+        assert compiled.declared_effects == authored.effects
+        for name, edge in (("L0_test", 2), ("L1", 3)):
+            level = compiled.get_level(name)
+            assert level.authored_settings.progress_measure == level.settings.progress_measure == "episode_length"
+            assert level.measures == authored.levels[name].measures
+            assert level.brain == authored.brain_for_level(authored.levels[name])
+            assert ("brain" in level.replacements) == (name == "L1")
+            assert set(level.arena.arena.zones["corner"].cells) == {(i, j) for i in range(edge) for j in range(edge)}
+            assert authored.levels[name].arena.arena.zones["corner"].box == ((0, 0), (edge - 1, edge - 1))
+            assert level.family_hashes == fresh.get_level(name).family_hashes
+
+
+def test_typed_family_access_rejects_an_unrelated_declaration(tmp_path: Path) -> None:
+    compiled = UniverseCompiler().compile(_copy_experiment(tmp_path), use_cache=False)
+    compiled.family_values["variables"] = compiled.actions
+    with pytest.raises(ValueError, match="variables.*VariablesConfig"):
+        _ = compiled.declared_variables
+    compiled.family_values["effects"] = compiled.actions
+    with pytest.raises(ValueError, match="effects.*EffectsConfig"):
+        _ = compiled.declared_effects
+
+
 def test_cache_directory_resolves_inside_config_dir(tmp_path: Path) -> None:
     compiler = UniverseCompiler()
     config_dir = tmp_path / "pack"
