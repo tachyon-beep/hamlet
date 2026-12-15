@@ -7,8 +7,7 @@ reduction reads across the batch axis: two runs that differ only in world 0's ac
 1..N-1 bitwise identical, and a test-only kernel that does reduce over the batch axis is caught at
 all three sites.
 
-The int argument is the expression ``where(flag, 1, 0)``: no declared variable type reads as ``int``
-(an authored int type does not exist yet). Tests marked by the ``device`` parameter run on CPU, and on
+The int argument is the expression ``where(flag, 1, 0)``. Tests marked by the ``device`` parameter run on CPU, and on
 CUDA where available.
 """
 
@@ -477,6 +476,7 @@ def test_36_the_differential_bites_a_batch_axis_leak(
 STEP_STATE = {
     "completed": 'where(completed("station"), 1.0, 0.0)',
     "interacted": 'where(interacted("station"), 1.0, 0.0)',
+    "progress": 'interaction_progress("station")',
     "acted": 'where(acted("CHARGE"), 1.0, 0.0)',
 }
 

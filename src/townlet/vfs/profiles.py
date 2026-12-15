@@ -263,10 +263,7 @@ class VFSProfileCompiler:
                 raise ValueError(
                     f"cross_scope for a {scope} profile holds {other_scope} declarations only; got {sorted(str(v) for v in stray)}"
                 )
-        namespace = Namespace(
-            variables=[(var.id, var.scope, var.type, tuple(var.shape or ())) for var in (*variables, *cross_scope)],
-            item_profiles={},
-        )
+        namespace = Namespace.of_registry((*variables, *cross_scope), item_profiles={})
         checked = {}
         for var in variables:
             if var.expression is None:
@@ -312,12 +309,12 @@ class VFSProfileCompiler:
         """Prove that a checked expression fits its variable's scope and storage."""
         compiled = self._lower_variable(var, expr)
         if compiled.ast is not None:
-            if var.type not in {"scalar", "bool"}:
+            if var.type not in {"scalar", "int", "bool"}:
                 raise TypeCheckError(
                     f"Variable '{var.id}' declares type '{var.type}' with an expression, but an expression variable is "
-                    "scalar or bool: a vector or tensor variable takes initial_value / initial_value_mode and is written "
+                    "scalar, int or bool. A vector or tensor variable takes initial_value / initial_value_mode and is written "
                     "by action writes, rules or effects. Read a vector through a function that consumes it "
-                    "(distance, within_radius, gather) in a scalar or bool expression variable."
+                    "(distance, within_radius, gather) in a scalar, int or bool expression variable."
                 )
             expected_shape = "agent" if var.scope == VariableScope.AGENT else "scalar"
             assert expr is not None

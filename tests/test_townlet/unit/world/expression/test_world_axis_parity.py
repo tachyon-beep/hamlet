@@ -34,7 +34,7 @@ from townlet.world.expression.parser import ExpressionParser
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 
 CPU = torch.device("cpu")
-KINDS = ("int", "float", "bool", "str", "vec2f", "vecNf", "vecNi", "tensor1d", "tensor2d")
+KINDS = ("int", "float", "bool", "str", "vec2f", "vecNf", "vecNi", "tensor1d", "tensor2d", "effect_ref")
 SCHEMA = {f"{prefix}_{kind}": kind for kind in KINDS if kind != "str" for prefix in ("live", "fixed")}
 WORLD_PAYLOADS = {f"world_{kind}": kind for kind in KINDS if kind in VectorTypes | {"tensor1d"}}
 SCHEMA.update(WORLD_PAYLOADS)
@@ -51,6 +51,7 @@ def evaluators(n, rows, width):
         "int": lanes.remainder(2),
         "float": torch.where(lanes % 3 == 0, -0.0, lanes.float() / 7 - 0.5),
         "bool": lanes % 2 == 0,
+        "effect_ref": lanes.remainder(3) - 1,
         "vec2f": lanes[..., None].float() / 8 - torch.arange(2),
         "vecNf": lanes[..., None].float() / 8 - torch.arange(width),
         "vecNi": (lanes[..., None] + torch.arange(width)).remainder(width),
@@ -115,16 +116,11 @@ BOUNDS = {"live_float": (-4.0, 4.0), "fixed_float": (-4.0, 4.0), "positive_float
 """The float reads that declare bounds, so ``fraction`` has generated cases where a context serves them."""
 
 
-def function_facts(width):
+def function_facts():
     facts = FunctionFacts(
-        False,
+        SUBSTRATE.position_dim,
         frozenset({"probe"}),
         {"parity": frozenset({"probe"})},
-        {
-            f"{prefix}_{kind}": 2 if kind == "vec2f" else width
-            for prefix in ("live", "fixed")
-            for kind in (*VectorTypes, "tensor1d", "tensor2d")
-        },
         BOUNDS,
         {},
         {"parity": 7},
@@ -139,7 +135,7 @@ POSITIVE_FIRST_ARGUMENT = frozenset({"log", "sqrt"})
 
 
 def cases(checker, carries, width):
-    facts, symbols = function_facts(width)
+    facts, symbols = function_facts()
     for spec in FUNCTION_SPECS.values():
         if not set(spec.requires) <= carries:
             continue
@@ -153,6 +149,9 @@ def cases(checker, carries, width):
                 except ValueError:
                     continue
                 vectors = [2 if kind == "vec2f" else width for kind in arg_types if kind in VectorTypes | {"tensor2d"}]
+                if REQUIRES_POSITIONS in spec.requires:
+                    # A position function's vector argument shares the substrate's axes.
+                    vectors.append(facts.position_rank)
                 if len(set(vectors)) > 1:
                     continue
                 # Toggle one argument in either direction. This also covers a dynamic
@@ -382,7 +381,7 @@ INT_OVERFLOW_EDGES = {OperatorType.ADD: 2**63 - 1, OperatorType.SUB: -(2**63), O
 
 def domain_probes():
     checker = TypeChecker(SCHEMA)
-    facts, symbols = function_facts(3)
+    facts, symbols = function_facts()
     carries = {REQUIRES_RANDOM, REQUIRES_POSITIONS, REQUIRES_HISTORY}
     seen = set()
     for name, safe, kind in cases(checker, carries, 3):
@@ -492,21 +491,6 @@ def test_only_literal_helpers_convert_tensors_to_python_scalars():
             ), fn.name
 
 
-def pipeline_inputs(node):
-    # VFS has no integer scalar storage; serve these generated reads via int vectors.
-    if isinstance(node, Variable) and SCHEMA[node.name] == "int":
-        return FunctionCall("gather", (Variable(node.name), Constant(0)))
-    if isinstance(node, FunctionCall):
-        return replace(node, arguments=tuple(pipeline_inputs(arg) for arg in node.arguments))
-    if isinstance(node, BinaryOp):
-        return replace(node, left=pipeline_inputs(node.left), right=pipeline_inputs(node.right))
-    if isinstance(node, UnaryOp):
-        return replace(node, operand=pipeline_inputs(node.operand))
-    if isinstance(node, IfThenElse):
-        return IfThenElse(*(pipeline_inputs(arg) for arg in (node.condition, node.true_branch, node.false_branch)))
-    return node
-
-
 class PipelineDraws:
     """Batch the same per-world generator streams that the pipeline serves separately."""
 
@@ -536,10 +520,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     inputs = {}
     for name, (symbol, value) in source.context.reads.items():
         value = value.expand(n, *value.shape[1:]).clone()
-        if symbol.type == "int":
-            inputs[name] = "vecNi", value.unsqueeze(-1)
-        else:
-            inputs[name] = symbol.type, value
+        inputs[name] = symbol.type, value
 
     def declaration(name, kind, value):
         shape = list(value.shape[1:])
@@ -594,12 +575,11 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
 
     yes, no = (modify("branch", Constant(v)) for v in (1.0, 0.0))
     seen = set()
-    for name, expr, kind in cases(TypeChecker(SCHEMA), INTERACTION_PIPELINE.carries, width):
-        key = (name, type(expr), kind)
+    for name, node, kind in cases(TypeChecker(SCHEMA), INTERACTION_PIPELINE.carries, width):
+        key = (name, type(node), kind)
         if key in seen:
             continue
         seen.add(key)
-        node = pipeline_inputs(expr)
         context = ExecutionContext(
             frame,
             bound,
@@ -617,13 +597,14 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
         expected = Evaluator(frame, context).settled(node)
         # The runtime receives lowered programs. Exercise each command whose operand
         # type admits this result, not only float writes on the happy path.
-        output = f"result_{'float' if kind == 'int' else kind}"
-        write = modify(output, BinaryOp(node, OperatorType.ADD, Constant(0.0)) if kind == "int" else node)
+        output = f"result_{kind}"
+        write = modify(output, node)
         for world in range(n):
             before = registry.get(output, reader="engine").clone()
             run(write, world)
             actual = registry.get(output, reader="engine")
-            assert_bits(actual[world].reshape(-1), expected[world].to(actual.dtype).reshape(-1))
+            assert actual.dtype == expected.dtype
+            assert_bits(actual[world].reshape(-1), expected[world].reshape(-1))
             other = 1 - world
             assert_bits(actual[other].reshape(-1), before[other].reshape(-1))
         if kind == "bool":
@@ -637,12 +618,12 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
             for world in range(n):
                 run(command, world)
             assert_bits(bars["branch"], (expected == match).float())
-        if kind == "int" and read_paths(expr):
+        if kind == "int" and read_paths(node):
             calls.clear()
             command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="probe", target_ast=node, intensity=1.0)
             for world in range(n):
                 run(command, world)
-            assert calls == list(enumerate(expected.tolist())), expr
+            assert calls == list(enumerate(expected.tolist())), node
     admitted = {spec.name for spec in FUNCTION_SPECS.values() if set(spec.requires) <= INTERACTION_PIPELINE.carries}
     assert admitted | set(OperatorType.__members__) | {"if"} == {name for name, _, _ in seen}
 

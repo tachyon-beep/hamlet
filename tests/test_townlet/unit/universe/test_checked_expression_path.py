@@ -88,14 +88,21 @@ def _with_expression(pack, site, expression):
 
 
 @pytest.mark.parametrize("site", SITES)
-@pytest.mark.parametrize("expression", ["1 +", INVALID_LITERAL])
-def test_expression_refusal_is_located(tmp_path, site, expression):
+@pytest.mark.parametrize(
+    ("expression", "diagnostic"),
+    [
+        ("1 +", "does not parse"),
+        (INVALID_LITERAL, "classes must be an integer literal >= 2"),
+        ("gather(one_hot(0, 3), 3) > 0.0", "index 3 into width 3"),
+        ("is_null(-1)", "requires a reference"),
+    ],
+)
+def test_expression_refusal_is_located(tmp_path, site, expression, diagnostic):
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     path = _with_expression(pack, site, expression)
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(pack, use_cache=False)
-    diagnostic = "does not parse" if expression == "1 +" else "classes must be an integer literal >= 2"
     witness = next(
         (
             issue

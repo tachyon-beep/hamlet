@@ -124,7 +124,10 @@ def _evaluate(expr: str, var_type: str, **spatial):
     )
 
 
-@pytest.mark.parametrize(("expr", "var_type"), _POSITION_CALLS)
+@pytest.mark.parametrize(
+    ("expr", "var_type"),
+    (*_POSITION_CALLS, ('distance_to_affordance("Fridge", -1)', "float"), ('direction_to_affordance("Fridge", one_hot(1, 2))', "vecNf")),
+)
 @pytest.mark.parametrize("missing", ["agent_positions", "affordance_layout", "substrate"])
 def test_a_position_function_without_its_inputs_raises_naming_the_function(expr: str, var_type: str, missing: str) -> None:
     """No infinity, false or zero vector stands in for a missing input: the compiler admits a

@@ -112,12 +112,32 @@ def test_denied_item_spawn_cannot_leave_a_live_effect(entry: str) -> None:
     assert manager.next_instance_ids == [0, 0]
 
 
+@pytest.mark.parametrize("hook", ["on_spawn", "on_interrupt"])
+def test_denied_replacement_never_draws_a_duration(hook: str) -> None:
+    manager, registry, _ = _setup("replace")
+    original = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
+    assert original is not None
+    definition = manager.catalog.effects["charging"]
+    definition.duration = "where(uniform() < 0.5, 2, 3)"
+    definition.duration_program = command_compiler({"item.charge": "float"}, item=True).compile_duration(
+        definition.duration, "duration", definition.id
+    )
+    setattr(definition, hook, [_write("item.charge", "4.0")])
+    rng = manager.streams.world_rng(0, torch.device("cpu"))
+    before = rng.get_state()
+    with pytest.raises(PermissionError, match="sealed"):
+        manager.spawn_effect("charging", 1, 1.0, 1, vfs_registry=registry)
+    assert torch.equal(rng.get_state(), before)
+    assert manager.get_all_active_effects() == [original]
+
+
 @pytest.mark.parametrize(
     "policy, denied_hook", [("stack", "on_spawn"), ("merge", "on_interrupt"), ("replace", "on_interrupt"), ("replace", "on_spawn")]
 )
 def test_denied_reapplication_preserves_existing_effect_and_all_state(policy: str, denied_hook: str) -> None:
     manager, registry, bars = _setup(policy)
     existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
+    assert existing is not None
     existing.duration_remaining = 3
     existing.elapsed_ticks = 2
     manager.scheduler.schedule([_write("energy", "5.0")], 4, scope="item", entity_id=1)
@@ -156,6 +176,7 @@ def test_item_spawn_authorizes_the_resolved_profile() -> None:
 def test_reapplication_does_not_authorize_unused_spawn_hook(policy: str) -> None:
     manager, registry, bars = _setup(policy)
     existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
+    assert existing is not None
     existing.duration_remaining = 2
     manager.catalog.effects["charging"].on_spawn = [_write("item.charge", "9.0")]
     reapplied = manager.spawn_effect("charging", 1, 0.5, 1, vfs_registry=registry)
@@ -203,6 +224,7 @@ def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str
     manager, registry, bars = _setup(policy)
     _add_child(manager)
     existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
+    assert existing is not None
     manager.scheduler.schedule([_write("energy", "5.0")], 4, scope="item", entity_id=1)
     pending_list = manager.scheduler.pending[4]
     scope_list = manager.item_effects[1]

@@ -60,7 +60,7 @@ check cross-field conditions, references and level-specific constraints.
 `expression_symbols` maps legal direct reads to type names at the start of
 the requested site. It loads and validates declarations for the pack and
 selected level. You can query a site while editing its expression. For
-commands, rules, writes and spawns, the variable profiles must compile.
+commands, rules, writes, spawns and effect durations, the variable profiles must compile.
 These consumers inline computed reads and cannot use a tick value that has
 already reset. Affordance predicates run at a different time from commands,
 so choose the context for the specific field.
@@ -75,7 +75,10 @@ contexts and write permissions.
 | `spawn_predicate`, `terminal` | `None` |
 | `reward_term`, `reward_potential` | `None` |
 | `item_hook` | Declared item type ID |
-| `effect_hook` | Declared effect ID |
+| `effect_hook`, `effect_duration` | Declared effect ID |
+
+Choose `effect_duration` for the incoming `intensity` at spawn or renewal.
+Only a running hook can read `elapsed_ticks` and `duration_remaining`.
 
 Pass `owner=None` for sites without a bound owner. Use `EXPRESSION_CONTEXTS` to enumerate the context names. Unknown families,
 levels, contexts and missing or extraneous owners raise `ValueError`.

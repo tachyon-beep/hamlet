@@ -1,7 +1,14 @@
 """Type and rank rules shared by expression checking and evaluation."""
 
 from townlet.world.expression.ast_nodes import OperatorType
-from townlet.world.expression.functions import branch_type
+from townlet.world.expression.references import BATCH_ROW_REFERENCE_TYPES
+
+Numeric = frozenset({"int", "float"})
+
+
+def is_int64_literal(value: object) -> bool:
+    """The one signed integer domain for expression literals and stored integer defaults."""
+    return type(value) is int and -(1 << 63) <= value < (1 << 63)
 
 
 class TypeCheckError(Exception):
@@ -14,7 +21,49 @@ class TypeCheckError(Exception):
         - Function signature mismatch: max("a", "b") when max expects numbers
     """
 
-    pass
+    code: str | None = None
+
+
+class VectorWidthError(TypeCheckError):
+    code = "EXPRESSION-VECTOR-WIDTH"
+
+
+class IndexRangeError(TypeCheckError):
+    code = "EXPRESSION-INDEX-RANGE"
+
+
+def static_vector_width(kind: str) -> int | None:
+    """The width carried by a fixed vector type. Other widths need declaration or call facts."""
+    if kind in {"vec2i", "vec2f"}:
+        return 2
+    if kind in {"vec3i", "vec3f"}:
+        return 3
+    return None
+
+
+def common_width(name: str, left: int | None, right: int | None) -> int | None:
+    """Vector branches and pairwise geometry require equal known widths."""
+    if left is None or right is None:
+        return None
+    if left != right:
+        raise VectorWidthError(f"Function '{name}' requires vectors of one width, got widths {left} and {right}")
+    return left
+
+
+def branch_type(left: str, right: str) -> str | None:
+    """Unify matching types, numeric pairs, or a batch-row reference with a legal integer branch.
+
+    The type checker proves the integer's world locality from the branch expression.
+    """
+    if left == right:
+        return left
+    if left in Numeric and right in Numeric:
+        return "float"
+    if left in BATCH_ROW_REFERENCE_TYPES and right == "int":
+        return left
+    if right in BATCH_ROW_REFERENCE_TYPES and left == "int":
+        return right
+    return None
 
 
 def binary_type(op: OperatorType, left_type: str, right_type: str) -> str:

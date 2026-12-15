@@ -40,7 +40,7 @@ src/townlet/effects/executor.py::CommandExecutor::_execute_sample::sample_count:
 src/townlet/effects/executor.py::CommandExecutor::_execute_sample::result:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_run_branch::branch_context:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_execute_delay::scope:ASG002
-src/townlet/effects/executor.py::CommandExecutor::_make_eval_context::device:ASG002
+src/townlet/effects/executor.py::CommandExecutor::_bind_eval_context::device:ASG002
 
 # Optional engine services, root cascade depth, lifecycle context and live
 # mask. Count instances and select the instance and intensity from the
