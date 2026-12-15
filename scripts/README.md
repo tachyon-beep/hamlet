@@ -7,6 +7,35 @@ script's module docstring is its reference.
 
 ## Validation
 
+### Migrate 0.2.0 packs to the 0.2.1 integration schema
+
+Follow the [quick start](../README.md#quick-start) on the integration branch.
+Run the command from the repository root. Give it one pack root or a directory
+containing packs. Choose a new destination outside the source tree. Its parent
+directory must exist.
+
+```bash
+uv run python -m scripts.migration_0_2_1 ../original/configs ./converted
+uv run python -m townlet.universe validate ./converted/default_curriculum
+uv run python -m townlet.universe compile ./converted/default_curriculum
+```
+
+The tool copies the inputs, checks YAML syntax and duplicate keys, and publishes
+the destination only after all migration steps succeed. Read-only input is safe.
+Copied directories and YAML files are writable by their owner. The tool skips
+`.compiled` and `.git`. Materialize symlinks, expand null aliases in
+`enabled_actions` and expand aliases shared across declarations that must move
+to separate files. Keep the original files until you have validated each
+converted pack. The migration preserves intentional negative
+fixtures, so successful conversion alone does not establish that a pack compiles.
+
+The current steps materialize inherited level settings in each `level.yaml`,
+replace null action lists with `{custom: []}`, declare the former Q-head settings
+and set each grid's structure limit to its existing connected region count.
+Review that limit if you plan to add walls. Explicit choices are retained on a
+second run. Recompile packs and start new checkpoints. The tool only converts
+configuration files. Further 0.2.1 changes will join these steps before release.
+
 ### `validate_compiler_cli.py`
 
 Compiles every config pack under `configs/` through `python -m townlet.universe` and checks
