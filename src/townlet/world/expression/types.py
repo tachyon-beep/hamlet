@@ -95,6 +95,11 @@ def unary_type(op: OperatorType, operand_type: str) -> str:
         # Type cast for mypy - operand_type is str from visitor
         return str(operand_type)
 
+    elif op == OperatorType.STORAGE_FLOAT32:
+        if operand_type != "int":
+            raise TypeCheckError(f"An inlined scalar storage conversion requires an int, got {operand_type}")
+        return "float"
+
     elif op == OperatorType.NOT:
         if operand_type != "bool":
             raise TypeCheckError(f"Logical not requires bool operand, got {operand_type}")

@@ -226,7 +226,9 @@ class Evaluator(ASTVisitor):
         operand = self.evaluate(node.operand)
         kind = unary_type(node.op, operand.kind)
         assert isinstance(operand.value, torch.Tensor)
-        if node.op != OperatorType.SUB:
+        if node.op == OperatorType.STORAGE_FLOAT32:
+            return Typed(operand.value.to(dtype=torch.float32), kind, 0, operand.poison)
+        if node.op == OperatorType.NOT:
             return Typed(~operand.value, kind, 0, operand.poison)
         if kind != "int":
             return Typed(-operand.value, kind, 0, operand.poison)

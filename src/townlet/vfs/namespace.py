@@ -31,7 +31,7 @@ from typing import Any, Protocol
 import torch
 
 from townlet.vfs.schema import VariableScope
-from townlet.world.expression.ast_nodes import ASTNode, PathAccess, Variable, read_paths
+from townlet.world.expression.ast_nodes import ASTNode, OperatorType, PathAccess, UnaryOp, Variable, read_paths
 from townlet.world.expression.checked import MAX_EXPRESSION_DEPTH
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
@@ -720,6 +720,12 @@ class _CompiledVariable(Protocol):
     @property
     def lifetime(self) -> str: ...
 
+    @property
+    def type(self) -> str: ...
+
+    @property
+    def result_type(self) -> str | None: ...
+
 
 class _CompiledProfile(Protocol):
     @property
@@ -746,7 +752,12 @@ def expression_sources(profiles: Sequence[_CompiledProfile | None]) -> dict[str,
             expansion = None
             if context_call is None:
                 try:
-                    expansion = _expand_reads(variable.ast, sources, enclosing_depth=0)
+                    # Reading the profile's stored scalar converts an integer expression
+                    # to float32. Preserve that conversion before the consumer's arithmetic.
+                    ast = variable.ast
+                    if variable.type == "float" and variable.result_type == "int":
+                        ast = UnaryOp(OperatorType.STORAGE_FLOAT32, ast)
+                    expansion = _expand_reads(ast, sources, enclosing_depth=0)
                 except ExpansionDepthError:
                     pass  # Refuse at the site that consumes the expansion.
             sources[variable.name] = ExpressionSource(expansion, variable.lifetime, context_call)

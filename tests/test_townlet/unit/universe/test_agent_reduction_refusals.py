@@ -394,3 +394,8 @@ def test_a_filter_may_not_read_a_stale_agent_expression(tmp_path: Path) -> None:
 def test_empty_cannot_read_an_agent_only_in_scope_for_the_candidates(tmp_path: Path) -> None:
     value = "sum_over(energy, where: flag, empty: energy)"
     assert_contains(refusal(tmp_path, _declare(_global("x", value))), "declared scope 'agent'")
+
+
+def test_storage_conversion_cannot_be_authored_as_a_function_or_operator(tmp_path: Path) -> None:
+    assert_contains(refusal(tmp_path / "call", _declare(_global("x", "storage_float32(1)"))), "Unknown function 'storage_float32'")
+    assert_contains(refusal(tmp_path / "prefix", _declare(_global("x", "storage_float32 1"))), "does not parse")

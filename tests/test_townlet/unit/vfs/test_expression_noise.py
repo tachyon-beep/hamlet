@@ -79,3 +79,18 @@ def test_perlin_smoothness_neighbors_close():
 def test_simplex_noise_is_not_an_alias():
     with pytest.raises(TypeCheckError, match="Unknown function 'simplex_noise'"):
         TypeChecker({"x": "float", "y": "float"}).check(ExpressionParser().parse("simplex_noise(x, y, 7)"))
+
+
+@pytest.mark.parametrize(
+    "seed, expected",
+    [
+        (42, [0.336181640625, -0.2947702407836914, -0.336181640625, -0.133090540766716]),
+        (-7, [0.064697265625, -0.03871512413024902, 0.461181640625, 0.10939868539571762]),
+    ],
+)
+def test_perlin_seed_hash_preserves_the_low_32_bits_for_signed_large_seeds(seed, expected):
+    bars = {"x": torch.tensor([-0.25, 0.125, 0.5, 0.875]), "y": torch.tensor([0.5, -0.25, 0.75, 0.125])}
+    for equivalent in (seed, seed + 2**62, seed - 2**62):
+        profile = _profile(f"perlin_noise(x, y, {equivalent})", name="noise")
+        values = evaluate_profile(VFSEvaluator(history_spec=None), profile, bars, {}, marks={"noise"}, device=torch.device("cpu"))
+        assert torch.equal(values["noise"], torch.tensor(expected))

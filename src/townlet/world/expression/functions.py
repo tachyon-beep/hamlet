@@ -849,8 +849,12 @@ def _perlin_2d(x: torch.Tensor, y: torch.Tensor, seed: int) -> torch.Tensor:
     xf = x - xi.to(dtype=torch.float32)
     yf = y - yi.to(dtype=torch.float32)
 
+    # The hash retains only the low 32 bits. Reduce in Python before adding to
+    # the tensor so multiplying a valid int64 seed cannot overflow a Torch scalar.
+    seed_hash = (seed * 1446648777) & 0xFFFFFFFF
+
     def _hash(ix: torch.Tensor, iy: torch.Tensor) -> torch.Tensor:
-        return (ix * 374761393 + iy * 668265263 + seed * 1446648777) & 0xFFFFFFFF
+        return (ix * 374761393 + iy * 668265263 + seed_hash) & 0xFFFFFFFF
 
     aa = _hash(xi, yi)
     ab = _hash(xi, yi + 1)
@@ -1330,20 +1334,71 @@ def _eval_perlin_noise(operands: list[Typed], context: ExecutionContext, arg_nod
     return _perlin_2d(x, y, seed)
 
 
+def _wrap_float_ticks(whole: torch.Tensor, period: int) -> torch.Tensor:
+    """Take a finite float32 integer modulo a long day without narrowing either operand."""
+    # A float can be larger than int64. fmod keeps the signed residue small enough
+    # to convert even for a negative time just before the end of a very long day.
+    ticks = whole.double()
+    divisor = float(period)
+    residue = torch.fmod(ticks, divisor)
+    wrapped = torch.remainder(residue.long(), period)
+    difference = int(divisor) - period
+    if difference == 0:
+        return wrapped
+
+    # A period above 2**53 may round to a different integer in double. In that case
+    # ticks = quotient * divisor + residue, so add quotient * difference modulo period.
+    # For finite float32 ticks the quotient has at most 75 bits. Recover it in two
+    # exact blocks (at most 43 and 32 bits) and reduce the high correction once more.
+    block = 2**32
+    low = torch.fmod(ticks, divisor * block)
+    high_turns = torch.round((ticks - low) / (divisor * block))
+    low_turns = torch.round((low - residue) / divisor)
+    correction = high_turns * difference * block
+    extra = torch.fmod(correction, divisor)
+    extra_turns = torch.round((correction - extra) / divisor)
+    for delta in (extra.long(), (low_turns + extra_turns).long() * difference):
+        # Start in [-period, 0) for a positive adjustment so int64 addition stays in range.
+        wrapped = torch.remainder(torch.where(delta > 0, wrapped - period, wrapped) + delta, period)
+    return wrapped
+
+
+def _clock_point(value: torch.Tensor, period: int) -> tuple[torch.Tensor, torch.Tensor | None]:
+    """Wrap whole ticks exactly, keeping the fractional part separate on long days."""
+    # Ordinary days fit in float32, and integer operands always wrap in int64.
+    if not value.is_floating_point() or period <= 2**24:
+        return torch.remainder(value, period), None
+    whole = torch.floor(value)
+    return _wrap_float_ticks(whole, period), value - whole
+
+
+def _clock_before(left: tuple[torch.Tensor, torch.Tensor | None], right: tuple[torch.Tensor, torch.Tensor | None]) -> torch.Tensor:
+    first, first_fraction = left
+    second, second_fraction = right
+    before = first < second
+    if second_fraction is None:
+        return before
+    if first_fraction is None:
+        return before | ((first == second) & (second_fraction > 0))
+    return before | ((first == second) & (first_fraction < second_fraction))
+
+
 def _eval_time_in_window(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     period = context.day_length
     assert period is not None  # require_context checks the resolved period before evaluation.
-    # Wrap each operand in its original dtype. A long integer clock would lose
-    # ticks if converted to float32 before wrapping against fractional boundaries.
-    hour, start, end = (torch.remainder(cast(torch.Tensor, operand.value), period) for operand in operands)
-
-    always_open = start == end
-    non_wrapping = start < end
-    inside_non_wrapping = (hour >= start) & (hour < end)
-    inside_wrapping = (hour >= start) | (hour < end)
-    return torch.where(
-        always_open, torch.ones_like(inside_non_wrapping, dtype=torch.bool), torch.where(non_wrapping, inside_non_wrapping, inside_wrapping)
-    )
+    time, start_raw, end_raw = (cast(torch.Tensor, operand.value) for operand in operands)
+    hour, start, end = (_clock_point(arg, period) for arg in (time, start_raw, end_raw))
+    after_start = ~_clock_before(hour, start)
+    before_end = _clock_before(hour, end)
+    # Equal endpoints use the wrapping case, which covers the whole day.
+    inside = torch.where(_clock_before(start, end), after_start & before_end, after_start | before_end)
+    if start_raw.is_floating_point() and end_raw.is_floating_point():
+        # 24.1 - 0.1 is exactly 24 in float32, though their individual remainders differ.
+        span, fraction = _clock_point(end_raw - start_raw, period)
+        if fraction is None:
+            return inside | (span == 0)
+        return inside | ((span == 0) & (fraction == 0))
+    return inside
 
 
 def _phase_radians(value: torch.Tensor, period: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -1567,12 +1622,17 @@ def _per_world_free_argument(
 def _eval_over(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     """One candidate in each world (S1). A filter selects its value or the world's fallback.
 
-    All six operations reduce a singleton to its value. An int mean promotes to float32
-    through its required float fallback. Selection also masks domain errors in the unused
-    branch. Neither worlds nor a target's affordance rows are candidate axes.
+    All six operations reduce a singleton to its value. Selection masks domain errors
+    in the unused branch. Neither worlds nor a target's affordance rows are candidate axes.
     """
     value, predicate, empty = operands
     return _select(predicate, value, empty)
+
+
+def _eval_mean_over(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    """A mean always returns float32, whichever branch the filter selects."""
+    selected = _eval_over(operands, context, arg_nodes)
+    return KernelResult(selected.value.to(dtype=torch.float32), selected.poison)
 
 
 # --- Registry -----------------------------------------------------------------------------
@@ -2054,7 +2114,7 @@ def _agent_reduction_spec(
         max_args=3,
         return_type=return_type,
         validate_args=validate,
-        eval_fn=_eval_over,
+        eval_fn=_eval_mean_over if result == "float" else _eval_over,
         literal_rules=(_per_world_free_argument,),
     )
 

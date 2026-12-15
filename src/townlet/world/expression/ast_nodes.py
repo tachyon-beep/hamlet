@@ -26,6 +26,9 @@ class OperatorType(enum.Enum):
     MOD = "%"
     POW = "**"  # Python syntax for power
 
+    # Internal lowering only. The parser has no spelling for this operator.
+    STORAGE_FLOAT32 = "storage_float32"
+
     # Logical
     AND = "and"
     OR = "or"

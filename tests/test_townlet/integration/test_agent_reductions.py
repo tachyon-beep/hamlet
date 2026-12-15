@@ -570,3 +570,48 @@ def test_filtered_globals_and_rules_follow_agent_masks_and_frozen_worlds_after_r
     step(torch.tensor([env.action_ids[name] for name in ("CLEAR_FLAG", "SET_FLAG", "WAIT", "WAIT")]))
     assert read("filtered") == [10.0, 0.5, 9.0, 0.5]
     assert read("filtered_rule") == [-3.0, 0.5, -3.0, 0.5]
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_inlined_scalar_reads_match_profile_float32_storage_before_arithmetic_and_reductions(tmp_path: Path, device: str) -> None:
+    # 2**24 + 1 rounds to 2**24 in storage. Subtracting 2**24 exposes an integer that escaped the conversion.
+    pack = ar.build(tmp_path / "scalar_storage", reductions=False)
+    cases = {
+        "mean_candidate": "mean_over(where(flag, 16777217, 16777217), where: true, empty: fallback) - 16777216",
+        "mean_empty": "mean_over(where(flag, 1, 2), where: false, empty: large) - 16777216",
+        "direct": "large - 16777216",
+        "nested": "twice - 33554432",
+        "fractional": "fractional + 0.25",
+    }
+    for fn in ("sum", "min", "max"):
+        cases[fn] = f"{fn}_over(where(flag, large, large), where: true, empty: fallback) - 16777216"
+        cases[f"{fn}_reciprocal"] = f"{fn}_over(where(flag, 3, 2) + fallback, where: true, empty: fallback) ** -1"
+        cases[f"{fn}_empty"] = f"{fn}_over(energy, where: false, empty: large) - 16777216"
+    declarations = [
+        _global("fallback", "0"),
+        _global("large", "16777217"),
+        _global("twice", "large + large"),
+        _global("fractional", "0.25"),
+    ]
+    rules = []
+    for name, expression in cases.items():
+        declarations.extend([_global(f"profile_{name}", expression), ar.var(f"rule_{name}", "global", "scalar", 0.0)])
+        rules.append(ar.rule(f"read_{name}", f"rule_{name}", expression))
+    ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].extend(declarations))
+    ar.edit(pack / "rules.yaml", lambda d: d["rules"]["rules"].extend(rules))
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
+    cache = tmp_path / "scalar_storage.msgpack"
+    compiled.save_to_cache(cache)
+    for universe in (compiled, CompiledUniverse.load_from_cache(cache)):
+        env = create_world_environment(universe, level=ar.LEVEL, worlds=("a", "b"), device=device)
+        _, step = start_manual_episode(env, training_seed=7)
+        step(torch.tensor([env.action_ids["WAIT"], env.action_ids["SET_FLAG"]], device=device))
+
+        def read(prefix: str) -> dict[str, list]:
+            return {name: env.vfs_registry.get(f"{prefix}_{name}", reader="engine").tolist() for name in cases}
+
+        expected = {name: [0.5 if name == "fractional" else 0.0] * 2 for name in cases}
+        for fn in ("sum", "min", "max"):
+            expected[f"{fn}_reciprocal"] = [0.5, torch.tensor(1.0 / 3.0, dtype=torch.float32).item()]
+        assert read("profile") == expected
+        assert read("rule") == expected

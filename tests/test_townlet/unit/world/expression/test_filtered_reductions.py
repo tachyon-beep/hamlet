@@ -155,3 +155,7 @@ def test_nested_reduction_syntax_errors_point_to_the_offending_call() -> None:
     with pytest.raises(ParseException, match="Write mean_over") as exc:
         ExpressionParser().parse(text)
     assert exc.value.loc == text.index("mean_over")
+
+
+def test_a_large_perlin_seed_in_an_excluded_candidate_never_escapes_the_mask() -> None:
+    assert _evaluate("sum_over(perlin_noise(x, 0, 100000000000), where: false, empty: 42.0)").tolist() == [42.0] * 4

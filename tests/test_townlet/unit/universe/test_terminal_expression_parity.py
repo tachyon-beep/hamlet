@@ -70,6 +70,8 @@ def _function_cases():
 
 def _operator_cases():
     for op in OperatorType:
+        if op is OperatorType.STORAGE_FLOAT32:
+            continue  # Only the compiler inserts this conversion in expanded variable reads.
         if op is OperatorType.NOT:
             yield pytest.param("not (progress > 0.0)", True, id="not")
         elif op in {OperatorType.AND, OperatorType.OR}:

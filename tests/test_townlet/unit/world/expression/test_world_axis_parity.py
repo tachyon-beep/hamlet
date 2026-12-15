@@ -235,8 +235,11 @@ def singleton_reference(node, context):
         return singleton_reference(branch, context)
     elif isinstance(node, UnaryOp):
         value = singleton_reference(node.operand, context).value
-        method = {"add": "pos", "sub": "neg", "not": "invert"}
-        value = getattr(operator, method.get(node.op.name.lower(), node.op.name.lower()))(value)
+        if node.op is OperatorType.STORAGE_FLOAT32:
+            value = value.to(dtype=torch.float32)
+        else:
+            method = {"add": "pos", "sub": "neg", "not": "invert"}
+            value = getattr(operator, method.get(node.op.name.lower(), node.op.name.lower()))(value)
     else:
         assert isinstance(node, BinaryOp)
         left, right = (singleton_reference(arg, context).value for arg in (node.left, node.right))

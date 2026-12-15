@@ -234,3 +234,65 @@ def test_long_integer_clock_wraps_before_comparing_fractional_boundaries():
 def test_time_in_window_refuses_an_explicit_period():
     with pytest.raises(TypeCheckError, match="time_in_window.*3"):
         TypeChecker({"t": "int"}).check(ExpressionParser().parse("time_in_window(t, 0, 1, 24)"))
+
+
+@pytest.mark.parametrize(
+    "device", ["cpu", pytest.param("cuda", marks=pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not available"))]
+)
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("time_in_window(16777217, 16777216.0, 16777217)", False),
+        ("time_in_window(16777217, 16777217, 16777218.0)", True),
+        ("time_in_window(16777216, 16777217, 16777218.0)", False),
+        ("time_in_window(16777216, 16777216.0, 16777217)", True),
+        ("time_in_window(16777217, 16777218, 16777216.0)", False),
+    ],
+)
+def test_mixed_clock_endpoints_keep_distinct_ticks_over_a_long_day(device, text, expected):
+    context = expression_context(Frame(1, ()), bars={}, vfs={}, temporal={}, day_length=20000000, device=torch.device(device))
+    assert Evaluator(context.frame, context).settled(ExpressionParser().parse(text)).tolist() == [expected]
+
+
+def test_fractional_endpoints_separated_by_a_float32_day_cover_the_whole_day():
+    times = {"t": torch.tensor([0, 1, 9, 23, 24])}
+    assert _eval_expr("time_in_window(t, 0.1, 24.1)", times, day_length=24).tolist() == [True] * 5
+
+
+def test_very_long_integer_clock_keeps_distinct_ticks_at_a_floating_lower_bound():
+    times = {"t": torch.tensor([2**53, 2**53 + 1])}
+    text = "time_in_window(t, 9007199254740992.0, 9007199254740993)"
+    assert _eval_expr(text, times, day_length=10**16).tolist() == [True, False]
+
+
+@pytest.mark.parametrize("day_length", [2**24 + 1, 20000000, 10**16, 2**63 - 1])
+def test_negative_float_boundaries_wrap_against_the_exact_integer_day_length(day_length):
+    ticks = {"t": torch.tensor([0, 1, day_length - 3, day_length - 2, day_length - 1])}
+    assert _eval_expr("time_in_window(t, 0.0, -1.0)", ticks, day_length=day_length).tolist() == [True, True, True, True, False]
+    assert _eval_expr("time_in_window(t, -1.0, 1.0)", ticks, day_length=day_length).tolist() == [True, False, False, False, True]
+    assert _eval_expr("time_in_window(t, -1.5, 0)", ticks, day_length=day_length).tolist() == [False, False, False, False, True]
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("time_in_window(16777216.0, 0, 1)", False),
+        ("time_in_window(-1.0, 16777216, 0)", True),
+    ],
+)
+def test_float_clock_reads_do_not_truncate_the_day_length(text, expected):
+    assert _eval_expr(text, {"t": torch.tensor([0])}, day_length=2**24 + 1).tolist() == [expected]
+
+
+@pytest.mark.parametrize(
+    "device", ["cpu", pytest.param("cuda", marks=pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not available"))]
+)
+@pytest.mark.parametrize("period", [2**53 + 1, 2**60 - 63, 2**60 + 67, 2**63 - 1])
+def test_float32_times_beyond_int64_wrap_exactly_even_when_the_day_is_not_representable_in_double(device, period):
+    magnitudes = [2**63, 2**64, 2**100, (2**24 - 1) * 2**104]
+    times = torch.tensor(magnitudes + [-x for x in magnitudes], dtype=torch.float32)
+    starts = torch.tensor([int(x) % period for x in times.tolist()])
+    inputs = {key: value.to(device) for key, value in {"t": times, "start": starts, "end": starts + 1}.items()}
+    context = expression_context(Frame(times.numel(), ()), bars={}, vfs=inputs, temporal={}, device=torch.device(device), day_length=period)
+    result = Evaluator(context.frame, context).settled(ExpressionParser().parse("time_in_window(t, start, end)"))
+    assert result.tolist() == [True] * times.numel()
