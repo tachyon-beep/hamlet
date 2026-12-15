@@ -286,14 +286,14 @@ def test_n6_shipped_packs_declare_only_identifiers() -> None:
 
 @pytest.mark.parametrize("day_length", [24, 48])
 def test_opening_hours_on_the_clocks_period_compile_and_step(tmp_path: Path, day_length: int) -> None:
-    """Hours read `time_in_window` with the period written out, so any day length compiles."""
+    """Hours read the level clock, so the same expression compiles on both days."""
     pack = _pack(tmp_path, ACTION_MASKING[0])
     _edit(pack, "levels/L0_masking/level.yaml", "day_length: 24", f"day_length: {day_length}")
     _edit(
         pack,
         "levels/L0_masking/affordances.yaml",
         '  - name: Bed\n    interaction_type: instant\n    available_when: "true"',
-        f'  - name: Bed\n    interaction_type: instant\n    available_when: "time_in_window(tick, 6, 20, {day_length})"',
+        '  - name: Bed\n    interaction_type: instant\n    available_when: "time_in_window(tick, 6, 20)"',
     )
     universe = _compile(pack)
     shipped = _compile(CONFIGS / ACTION_MASKING[0]).get_level(ACTION_MASKING[1])

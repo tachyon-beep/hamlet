@@ -66,7 +66,7 @@ class TestOpeningHours:
         def set_hours(aff):
             if aff["name"] in hours:
                 start, end = hours[aff["name"]]
-                aff["available_when"] = f"time_in_window(tick, {start}, {end}, 24)"
+                aff["available_when"] = f"time_in_window(tick, {start}, {end})"
 
         _mutate_affordances(config_dir, set_hours)
 

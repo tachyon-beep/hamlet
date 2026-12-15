@@ -37,6 +37,7 @@ from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
     REQUIRES_ACTIONS,
     REQUIRES_AGENT_ROSTER,
+    REQUIRES_DAY_LENGTH,
     REQUIRES_HISTORY,
     REQUIRES_INTERACTIONS,
     REQUIRES_POSITIONS,
@@ -198,11 +199,12 @@ class ReadContext:
         return replace(self, item=item)
 
 
-_PROFILE_REQUIREMENTS = frozenset({REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS})
+_LEVEL_REQUIREMENTS = frozenset({REQUIRES_VARIABLE_BOUNDS, REQUIRES_DAY_LENGTH})
+_PROFILE_REQUIREMENTS = _LEVEL_REQUIREMENTS | {REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM}
 """What the profile evaluator serves every profile: the history rings, the agent and
 affordance positions with the substrate (the environment sets them before the instant-0
 evaluation at reset, so a position read is live from the first observation), one random
-stream per world, and the declared variable bounds. The agent profile is also served this
+stream per world, the declared variable bounds and the level clock. The agent profile is also served this
 step's interactions (``REQUIRES_INTERACTIONS``), which are per agent row and read as no
 interaction at reset. Nothing else carries them: a value evaluated from state alone,
 such as a potential, must not read the previous step's interactions."""
@@ -218,7 +220,7 @@ GLOBAL_EXPRESSION = ReadContext(
     affordance_row=False,
 )
 """A global expression: globals by bare name, and this world's agents only through a reduction
-(``sum_agents(energy)``), the one place outside a transition rule an author may reduce."""
+(``sum_over(energy, where: true, empty: 0.0)``), the one place outside a transition rule an author may reduce."""
 AGENT_EXPRESSION = ReadContext(
     label="an agent variable expression",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
@@ -245,7 +247,7 @@ TRANSITION_WRITE = ReadContext(
     item=None,
     engine={ENGINE_AGENT_ID: "int"},
     locals={},
-    carries=frozenset({REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS | {REQUIRES_RANDOM},
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -259,7 +261,7 @@ TRANSITION_RULE = replace(
 )
 """A transition rule: what an action write reads, plus this step's actions and interactions
 (``acted``, ``interacted``, ``completed``). A rule before the interaction phase reads no
-interaction of this step yet. A rule may reduce over this world's agents (``sum_agents``); the
+interaction of this step yet. A rule may reduce over this world's agents (``sum_over``); the
 compiler admits that only where the rule's target is global or affordance scope."""
 SPAWN_PREDICATE = ReadContext(
     label="an item spawn predicate",
@@ -267,7 +269,7 @@ SPAWN_PREDICATE = ReadContext(
     item=None,
     engine={},
     locals={},
-    carries=frozenset({REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS,
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -279,7 +281,7 @@ TERMINAL_PREDICATE = ReadContext(
     item=None,
     engine={},
     locals={},
-    carries=frozenset({REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS,
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -290,7 +292,7 @@ REWARD_TERM = ReadContext(
     item=None,
     engine={},
     locals={},
-    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS | {REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS},
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -306,7 +308,7 @@ INTERACTION_PIPELINE = ReadContext(
     item=None,
     engine={},
     locals={},
-    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS | {REQUIRES_POSITIONS, REQUIRES_RANDOM},
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -325,7 +327,7 @@ EFFECT_PIPELINE = ReadContext(
     item=None,
     engine={},
     locals=EFFECT_LOCALS,
-    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS | {REQUIRES_POSITIONS, REQUIRES_RANDOM},
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -619,11 +621,17 @@ class Namespace:
 def reduction_suggestion(text: str, value_type: str) -> str:
     """The reductions that make an agent-shaped ``text`` one value per world, chosen by its type, never its name."""
     if value_type in {"int", "float"}:
+        empty = {"int": "0", "float": "0.0"}[value_type]
         return (
-            f" Reduce it over this world's agents: sum_agents({text}), min_agents({text}), max_agents({text}) " f"or mean_agents({text})."
+            f" Reduce it over this world's agents with sum_over({text}, where: true, empty: {empty}), "
+            f"min_over({text}, where: true, empty: {empty}), max_over({text}, where: true, empty: {empty}) "
+            f"or mean_over({text}, where: true, empty: 0.0)."
         )
     if value_type == "bool":
-        return f" Reduce it over this world's agents: any_agents({text}) or all_agents({text})."
+        return (
+            f" Reduce it over this world's agents with any_over({text}, where: true, empty: false) "
+            f"or all_over({text}, where: true, empty: true)."
+        )
     return ""
 
 
@@ -732,7 +740,9 @@ def expression_sources(profiles: Sequence[_CompiledProfile | None]) -> dict[str,
         for variable in profile.variables:
             if variable.ast is None:
                 continue
-            context_call = unserved_requirement(variable.ast, frozenset())
+            # Every consumer runs on the same level clock as the profile. A window
+            # can therefore expand at the read site like any other pure expression.
+            context_call = unserved_requirement(variable.ast, frozenset({REQUIRES_DAY_LENGTH}))
             expansion = None
             if context_call is None:
                 try:

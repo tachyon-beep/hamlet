@@ -240,7 +240,7 @@ def test_a_position_function_in_a_global_expression_refuses_and_names_scope_agen
 
 
 def test_an_agent_expression_over_world_state_only_refuses_and_names_scope_global(tmp_path: Path) -> None:
-    message = _refusal(_pack(tmp_path, [_decl("night", type_="bool", expression="time_in_window(tick, 2, 6, 24)")]))
+    message = _refusal(_pack(tmp_path, [_decl("night", type_="bool", expression="tick >= 2 and tick < 6")]))
     assert "Variable 'night' is agent-scope but its expression" in message
     assert "scope: global" in message
 

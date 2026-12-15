@@ -36,17 +36,13 @@ FAMILY_NOTES: dict[str, str] = {
     ),
     "Statistics": "Reduced across the *arguments*, never across agents: `mean(energy, health)` is each agent's own mean.",
     "Agent reductions": (
-        "One value per world from one value per agent: the argument is any per-agent scalar expression (an agent "
-        "variable, a position function, arithmetic over them, a history operator over a stored agent variable), and the "
-        "result is the world's. The agents are the world's agent roster, which is one agent per world today, so each "
-        "reduction's value is that agent's (`mean_agents` as float). A reduction is written in a global expression "
-        "variable or in a transition rule whose target is global or affordance scope; every other context refuses it, "
-        "naming the global expression variable to declare instead. A global expression variable that reduces is always "
-        "stored, never inlined into a consumer. The argument may not draw, read item state or an affordance-scope "
-        "variable, be a world value (`sum_agents(3)`, a global, another reduction), or read an agent expression "
-        "variable (global expressions are evaluated first, so it would be last instant's): write that expression inside "
-        "the reduction. `sum_agents`, `min_agents` and `max_agents` keep the argument's type; a bool is counted with "
-        "`sum_agents(where(p, 1, 0))`. See [variables.md](variables.md#agent-reductions)."
+        "Each call selects agents in the current world and returns one scalar for that world. "
+        "`mean_over(health, where: health > 0.0, empty: 0.0)` returns the mean health of agents with positive health "
+        "or `0.0` if none qualify. The value must vary per agent. Both clauses are required. "
+        "`where:` takes a boolean expression and `empty:` takes a world scalar of the result type. "
+        "Use `where: true` to include every agent. Each world currently contains one agent. "
+        "Write a reduction in a global expression variable or a transition rule with a global or affordance target. "
+        "Other consumers can read a stored global by name. See [variables.md](variables.md#agent-reductions)."
     ),
     "Logic and masks": "Boolean combination and masked selection; `gather`/`scatter` index rows of a per-agent value.",
     "Sampling": (
@@ -67,8 +63,8 @@ FAMILY_NOTES: dict[str, str] = {
         "run only in global and agent variable expressions. Their first argument names a variable (a meter is one) "
         "or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per "
         "tick, which is episode-scoped and seeded with the value the argument held when the episode began. See "
-        "[variables.md](variables.md#history-operators). `time_in_window` measures the period it is given: "
-        "write the period of the clock it reads."
+        "[variables.md](variables.md#history-operators). `time_in_window(time, start, end)` uses the running level's "
+        "resolved `day_length`. Every level using the expression must have an active clock."
     ),
     "Spatial": (
         "Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); the distance between two scalars is `abs(a - b)`. "
@@ -86,8 +82,8 @@ FAMILY_NOTES: dict[str, str] = {
         "affordance positions and the level substrate the engine threads into the context, and measure with the "
         "substrate's declared distance metric and boundary: the shortest path around a `wrap` axis, world units on a "
         "continuous substrate. They take no metric argument; a call that passes one refuses at compile. They are one value "
-        "per agent, so in a variable expression they belong to an `agent`-scope variable (a global expression has no agent "
-        "axis and refuses, naming `scope: agent`). The environment lays out affordances and positions before the instant-0 "
+        "per agent, so use them in an `agent` variable or inside a global variable's agent reduction. "
+        "The environment lays out affordances and positions before the instant-0 "
         'evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in '
         "global and agent variable expressions, drive terms, an affordance's commands, `available_when` and `requires`, item "
         "commands (`on_pickup`, `on_use`, `on_drop` and custom verbs) and effect pipelines, each in its own world, with the "

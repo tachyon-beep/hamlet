@@ -32,7 +32,7 @@ expression-variable route:
 
 | consumer | temporal history (`lag`, `delta`, ...) | positions and substrate (`distance_to_affordance`, `in_range`, `direction_to_affordance`) | random stream (`uniform`, `normal_dist`) | this step's interactions (`completed`, `interacted`) | declared variable bounds (`fraction`) |
 |---|---|---|---|---|---|
-| global / agent variable expression | yes | yes (agent-scope variables; a global expression has no agent axis) | yes, counter-based, one draw per element | agent variable expression only | yes |
+| global / agent variable expression | yes | yes (agent expressions and reductions in global expressions) | yes, counter-based, one draw per element | agent variable expression only | yes |
 | action write | no | no | yes, counter-based, one draw per element of the target's rows | no | no |
 | transition rule | no | no | yes, counter-based, one draw per element of the target's rows | yes, at `resolve_affordance_access_and_occupancy` or later (an earlier phase refuses) | no |
 | effect or interaction pipeline | no | yes | yes, the world's stream | no | yes |
@@ -438,18 +438,24 @@ but never runs, so they are to be removed. Not done yet.)
 
 ### Function Calls
 
-Invoke a registered function with positional arguments:
+Most functions take positional arguments.
 
-```
-function_name(arg1, arg2, ...)
-```
-
-**Examples:**
 ```
 max(energy, 0.0)                            # Ensure non-negative
 clamp(health + 0.2, 0.0, 1.0)               # Add health, clamp to [0,1]
 mean(energy, health)                        # Each agent's mean of two meters
-distance(position, home)            # Per-agent distance between two vec2f variables
+distance(position, home)                    # Per-agent distance between two vec2f variables
+time_in_window(tick, 8, 2)                  # Wrap across the level's day boundary
+```
+
+Only [agent reductions](#agent-reductions) take named clauses. Give the per-agent
+value first, followed by `where:` and `empty:` in that order. The current world
+supplies the agents. There is no group argument. Quote the expression in YAML so
+the colons stay inside the string.
+
+```yaml
+# doc-guard: skip
+expression: "mean_over(health, where: health > 0.0, empty: 0.0)"
 ```
 
 **Type checking**: every call is checked against the registry: an unknown name, a wrong
@@ -460,7 +466,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-71 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+70 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:
 `one_hot(2, 3)` is `[3]`, `one_hot(slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
@@ -517,16 +523,16 @@ Reduced across the *arguments*, never across agents: `mean(energy, health)` is e
 
 ### Agent reductions
 
-One value per world from one value per agent: the argument is any per-agent scalar expression (an agent variable, a position function, arithmetic over them, a history operator over a stored agent variable), and the result is the world's. The agents are the world's agent roster, which is one agent per world today, so each reduction's value is that agent's (`mean_agents` as float). A reduction is written in a global expression variable or in a transition rule whose target is global or affordance scope; every other context refuses it, naming the global expression variable to declare instead. A global expression variable that reduces is always stored, never inlined into a consumer. The argument may not draw, read item state or an affordance-scope variable, be a world value (`sum_agents(3)`, a global, another reduction), or read an agent expression variable (global expressions are evaluated first, so it would be last instant's): write that expression inside the reduction. `sum_agents`, `min_agents` and `max_agents` keep the argument's type; a bool is counted with `sum_agents(where(p, 1, 0))`. See [variables.md](variables.md#agent-reductions).
+Each call selects agents in the current world and returns one scalar for that world. `mean_over(health, where: health > 0.0, empty: 0.0)` returns the mean health of agents with positive health or `0.0` if none qualify. The value must vary per agent. Both clauses are required. `where:` takes a boolean expression and `empty:` takes a world scalar of the result type. Use `where: true` to include every agent. Each world currently contains one agent. Write a reduction in a global expression variable or a transition rule with a global or affordance target. Other consumers can read a stored global by name. See [variables.md](variables.md#agent-reductions).
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
-| `all_agents(x)` | bool | True where a per-agent condition holds for every one of the world's agents. | this world's agent roster on the context |
-| `any_agents(x)` | bool | True where a per-agent condition holds for at least one of the world's agents. | this world's agent roster on the context |
-| `max_agents(x)` | the argument's type | Largest value of a per-agent number over the world's agents. | this world's agent roster on the context |
-| `mean_agents(x)` | float | Mean of a per-agent number over the world's agents (an int argument: its int sum, cast once, then divided). | this world's agent roster on the context |
-| `min_agents(x)` | the argument's type | Smallest value of a per-agent number over the world's agents. | this world's agent roster on the context |
-| `sum_agents(x)` | the argument's type | Sum of a per-agent number over the world's agents; an int sum that leaves the int range has no value. | this world's agent roster on the context |
+| `all_over(value, where: predicate, empty: fallback)` | bool | True when every selected agent satisfies the condition. | this world's agent roster on the context |
+| `any_over(value, where: predicate, empty: fallback)` | bool | True when at least one selected agent satisfies the condition. | this world's agent roster on the context |
+| `max_over(value, where: predicate, empty: fallback)` | the value's type | Largest of the selected agents’ numbers. | this world's agent roster on the context |
+| `mean_over(value, where: predicate, empty: fallback)` | float | Mean of the selected agents’ numbers. | this world's agent roster on the context |
+| `min_over(value, where: predicate, empty: fallback)` | the value's type | Smallest of the selected agents’ numbers. | this world's agent roster on the context |
+| `sum_over(value, where: predicate, empty: fallback)` | the value's type | Sum of the selected agents’ numbers. | this world's agent roster on the context |
 
 ### Logic and masks
 
@@ -551,12 +557,11 @@ Boolean combination and masked selection; `gather`/`scatter` index rows of a per
 |---|---|---|---|
 | `normal_dist([mean[, std]])` | float | Gaussian draw, one per element of the context, each its own world's. | a random stream on the context |
 | `perlin_noise(x[, y[, seed]])` | float | Deterministic 2-D Perlin gradient noise at `(x, y)`. An explicit seed must be an integer literal. | — |
-| `simplex_noise(x[, y[, seed]])` | float | Alias of `perlin_noise`: the same gradient-noise field, not a simplex lattice. An explicit seed must be an integer literal. | — |
 | `uniform([low[, high]])` | float | Uniform draw in `[low, high)` (`[0, 1)` with one or no arguments), one per element of the context, each its own world's. | a random stream on the context |
 
 ### Temporal
 
-History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`, `falling_edge`) run only in global and agent variable expressions. Their first argument names a variable (a meter is one) or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per tick, which is episode-scoped and seeded with the value the argument held when the episode began. See [variables.md](variables.md#history-operators). `time_in_window` measures the period it is given: write the period of the clock it reads.
+History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`, `falling_edge`) run only in global and agent variable expressions. Their first argument names a variable (a meter is one) or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per tick, which is episode-scoped and seeded with the value the argument held when the episode began. See [variables.md](variables.md#history-operators). `time_in_window(time, start, end)` uses the running level's resolved `day_length`. Every level using the expression must have an active clock.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -569,7 +574,7 @@ History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `r
 | `phase_sin(time, period)` | float | `sin(2π · time / period)`. | — |
 | `rate_of_change(x, window)` | float | `(x - lag(x, window)) / window` (`window` a literal, 1 to 256). | temporal history on the context |
 | `rising_edge(flag)` | bool | `flag and not lag(flag, 1)`: true on the tick `flag` turns from false to true. | temporal history on the context |
-| `time_in_window(time, start, end, period)` | bool | True when `time` modulo `period` lies in `[start, end)`, wrapping past the period's end; a window of a whole period is always open. `period` is a positive number literal. | — |
+| `time_in_window(time, start, end)` | bool | True when the time is in `[start, end)` on the level's clock. The window can wrap across midnight. Equal endpoints modulo the day length cover the whole day. | the level's resolved day_length |
 
 ### Spatial
 
@@ -585,7 +590,7 @@ Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); th
 
 ### Affordance
 
-The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and affordance positions and the level substrate the engine threads into the context, and measure with the substrate's declared distance metric and boundary: the shortest path around a `wrap` axis, world units on a continuous substrate. They take no metric argument; a call that passes one refuses at compile. They are one value per agent, so in a variable expression they belong to an `agent`-scope variable (a global expression has no agent axis and refuses, naming `scope: agent`). The environment lays out affordances and positions before the instant-0 evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in global and agent variable expressions, drive terms, an affordance's commands, `available_when` and `requires`, item commands (`on_pickup`, `on_use`, `on_drop` and custom verbs) and effect pipelines, each in its own world, with the positions after this step's movement; a transition write or rule, an action's `when`, a terminal and a spawn predicate are handed no positions and refuse, naming the expression-variable route (declare the distance as an agent expression variable and read it by name). `completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. They are served in an agent variable expression, a transition rule and a drive term (not a potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at `resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an earlier phase they would read false, so the rule refuses at compile, naming the first phase where they can be true. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false there. The name is a literal: an affordance the pack does not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there.
+The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and affordance positions and the level substrate the engine threads into the context, and measure with the substrate's declared distance metric and boundary: the shortest path around a `wrap` axis, world units on a continuous substrate. They take no metric argument; a call that passes one refuses at compile. They are one value per agent, so use them in an `agent` variable or inside a global variable's agent reduction. The environment lays out affordances and positions before the instant-0 evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in global and agent variable expressions, drive terms, an affordance's commands, `available_when` and `requires`, item commands (`on_pickup`, `on_use`, `on_drop` and custom verbs) and effect pipelines, each in its own world, with the positions after this step's movement; a transition write or rule, an action's `when`, a terminal and a spawn predicate are handed no positions and refuse, naming the expression-variable route (declare the distance as an agent expression variable and read it by name). `completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. They are served in an agent variable expression, a transition rule and a drive term (not a potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at `resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an earlier phase they would read false, so the rule refuses at compile, naming the first phase where they can be true. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false there. The name is a literal: an affordance the pack does not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -597,20 +602,6 @@ The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affo
 | `in_range("NAME", radius)` | bool | True for each agent whose `distance_to_affordance(NAME)` is at most `radius`; false in a level that does not deploy the affordance. | agent and affordance positions on the context |
 | `interacted("NAME")` | bool | True in a world that interacted successfully with the named affordance this step: an instant success or any tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
 <!-- END GENERATED: expression-functions -->
-
-> **Rulings that replace two entries above (12 Dec 2026).** The table is the registry as built
-> at main 00f971ec; these entries landed against a ruling and are to be replaced.
->
-> - **Agent reductions.** Ruling q27: world aggregates are general filtered reductions,
->   `*_over(group, var, where:, empty:)` (for example the mean health of the living), and
->   `sum_agents` was not to be built. `sum_agents`, `min_agents`, `max_agents`, `mean_agents`,
->   `any_agents` and `all_agents` landed on 13 Dec without `where:` or `empty:`
->   (`src/townlet/world/expression/functions.py:1602-1637`); they are to be replaced by the
->   `*_over` family.
-> - **`time_in_window`.** Ruling q32: the period comes from the clock's `day_length`, not an
->   argument. The function takes an explicit `period` today
->   (`src/townlet/world/expression/functions.py:2408-2420`); that argument is to be removed.
-
 
 ## Type System
 

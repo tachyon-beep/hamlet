@@ -109,6 +109,7 @@ def synthetic_program(
         aspatial=False,
         affordances=frozenset(affordances),
         deployed={level: frozenset(affordances)},
+        day_lengths={level: None},
         widths={},
         bounds=dict(bounds or {}),
     )
@@ -163,6 +164,7 @@ def synthetic_context(
         None,
         None,
         substrate=substrate,
+        day_length=None,
         variable_bounds=bounds,
         interactions=InteractionSlots(hits, hits.clone(), slots, None),
     )

@@ -170,6 +170,8 @@ class VariableRegistry:
         items_per_world: int = 0,
         item_profiles: dict[str, Any] | None = None,
         num_affordances: int = 0,
+        *,
+        day_length: int | None = None,
     ):
         """Initialize variable registry.
 
@@ -179,6 +181,7 @@ class VariableRegistry:
             device: PyTorch device (cpu or cuda)
             items_per_world: Item-arena rows per world (`token_spec.item_capacity`)
             item_profiles: Compiled item profiles (profile_name → CompiledItemProfile)
+            day_length: Resolved period of the active level clock, in ticks, or None without a clock
             num_affordances: Affordances per world (affordance-scope storage is [num_worlds, num_affordances, ...])
         """
         self.num_agents = num_agents
@@ -195,6 +198,7 @@ class VariableRegistry:
         self.items_per_world = items_per_world
         self.max_items = self.num_worlds * items_per_world
         self.num_affordances = num_affordances
+        self.day_length = day_length
         self.device = device
         self.item_profiles: dict[str, Any] = item_profiles or {}  # Store compiled profiles
         # Guardrail for tensor allocations

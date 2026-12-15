@@ -347,6 +347,7 @@ def _fold_by_program(rules: list[dict], start: float, device: torch.device) -> t
     program = compile_vtc_transition_rules(rules, targets)
     return program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"x": torch.tensor([start, -0.0], dtype=torch.float32, device=device)},
         active_mask=torch.tensor([True, False], device=device),
         device=device,

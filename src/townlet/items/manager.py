@@ -93,6 +93,7 @@ class SpawnPredicateReads:
             None,
             substrate=None,
             variable_bounds=registry.variable_bounds,
+            day_length=registry.day_length,
             interactions=None,
         )
 

@@ -1,3 +1,4 @@
+import pytest
 import torch
 
 from tests.test_townlet.helpers.expression import expression_context
@@ -16,12 +17,13 @@ def _eval(func: str, *consts: float | bool) -> torch.Tensor:
     return Evaluator(context.frame, context).settled(node)
 
 
-def _eval_expr(expr: str, vfs: dict[str, torch.Tensor]) -> torch.Tensor:
+def _eval_expr(expr: str, vfs: dict[str, torch.Tensor], *, day_length: int | None = None) -> torch.Tensor:
     ast = ExpressionParser().parse(expr)
     context = expression_context(
         Frame(next(iter(vfs.values())).shape[0], ()),
         bars={},
         vfs=vfs,
+        day_length=day_length,
         temporal={},
         device=torch.device("cpu"),
     )
@@ -172,21 +174,21 @@ def test_temporal_operator_catalogue_evaluates_windows_and_phases():
         "now": torch.tensor([8, 12]),
     }
 
-    assert torch.equal(_eval_expr("time_in_window(time, 21, 6, 24)", vfs), torch.tensor([True, False]))
-    assert torch.equal(_eval_expr("time_in_window(time, 9, 17, 24)", vfs), torch.tensor([False, True]))
+    assert torch.equal(_eval_expr("time_in_window(time, 21, 6)", vfs, day_length=24), torch.tensor([True, False]))
+    assert torch.equal(_eval_expr("time_in_window(time, 9, 17)", vfs, day_length=24), torch.tensor([False, True]))
     assert torch.allclose(_eval_expr("phase_sin(phase, 24)", vfs), torch.tensor([1.0, 0.0]), atol=1e-6)
     assert torch.allclose(_eval_expr("phase_cos(phase, 24)", vfs), torch.tensor([0.0, -1.0]), atol=1e-6)
 
 
-def test_time_in_window_reads_its_period_wrapping_past_its_end():
+def test_time_in_window_reads_the_day_length_wrapping_past_its_end():
     """Normal, end-past-the-period and whole-period windows, on a 24 and a 10 period."""
     hours = torch.tensor([10.0, 19.0, 20.0, 26.0, 29.0, 0.0, 23.0])
     vfs = {"t": hours}
-    assert _eval_expr("time_in_window(t, 9, 18, 24)", vfs).tolist() == [True, False, False, False, False, False, False]
-    assert _eval_expr("time_in_window(t, 18, 28, 24)", vfs).tolist() == [False, True, True, True, False, True, True]
-    assert _eval_expr("time_in_window(t, 0, 24, 24)", vfs).tolist() == [True] * 7
+    assert _eval_expr("time_in_window(t, 9, 18)", vfs, day_length=24).tolist() == [True, False, False, False, False, False, False]
+    assert _eval_expr("time_in_window(t, 18, 28)", vfs, day_length=24).tolist() == [False, True, True, True, False, True, True]
+    assert _eval_expr("time_in_window(t, 0, 24)", vfs, day_length=24).tolist() == [True] * 7
     # The same hours on a 10-tick period: 10 -> 0, 19 -> 9, 20 -> 0, 26 -> 6, 29 -> 9, 0, 23 -> 3.
-    assert _eval_expr("time_in_window(t, 8, 2, 10)", vfs).tolist() == [True, True, True, False, True, True, False]
+    assert _eval_expr("time_in_window(t, 8, 2)", vfs, day_length=10).tolist() == [True, True, True, False, True, True, False]
 
 
 def test_typechecker_accepts_vtc_recommended_operator_signatures():
@@ -209,4 +211,26 @@ def test_typechecker_accepts_vtc_recommended_operator_signatures():
     assert checker.check(parser.parse("nearest(position, candidates)")) == "int"
     assert checker.check(parser.parse("distance(position, target)")) == "float"
     assert checker.check(parser.parse("within_radius(position, target, 1.5)")) == "bool"
-    assert checker.check(parser.parse("time_in_window(time, 9, 17, 24)")) == "bool"
+    assert checker.check(parser.parse("time_in_window(time, 9, 17)")) == "bool"
+
+
+@pytest.mark.parametrize("day_length", [None, 0, -1])
+def test_a_window_needs_a_live_clock_even_with_literal_bounds(day_length):
+    with pytest.raises(RuntimeError, match="day_length"):
+        _eval_expr("time_in_window(t, 1, 3)", {"t": torch.tensor([1])}, day_length=day_length)
+
+
+def test_integer_clock_preserves_fractional_window_edges():
+    times = {"t": torch.tensor([-1, 0, 1, 2, 3, 4, 5, 6])}
+    assert _eval_expr("time_in_window(t, 3.5, 1.5)", times, day_length=5).tolist() == [True, True, True, False, False, True, True, True]
+
+
+def test_long_integer_clock_wraps_before_comparing_fractional_boundaries():
+    # Float32 loses individual tick increments above 2**24.
+    times = {"t": torch.tensor([2**24, 2**24 + 1, 2**24 + 2])}
+    assert _eval_expr("time_in_window(t, 6.5, 7.5)", times, day_length=10).tolist() == [False, True, False]
+
+
+def test_time_in_window_refuses_an_explicit_period():
+    with pytest.raises(TypeCheckError, match="time_in_window.*3"):
+        TypeChecker({"t": "int"}).check(ExpressionParser().parse("time_in_window(t, 0, 1, 24)"))

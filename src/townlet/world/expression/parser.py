@@ -6,12 +6,14 @@ from typing import cast
 
 from pyparsing import (
     Forward,
+    Group,
     Keyword,
     Literal,
     MatchFirst,
     Optional,
     ParseBaseException,
     ParseException,
+    ParseFatalException,
     ParserElement,
     QuotedString,
     Regex,
@@ -33,6 +35,7 @@ from townlet.world.expression import (
     UnaryOp,
     Variable,
 )
+from townlet.world.expression.functions import FUNCTION_SPECS, SHAPE_AGENT_REDUCTION
 from townlet.world.expression.references import EXPRESSION_KEYWORDS, IDENTIFIER_BODY_CHARS, IDENTIFIER_START_CHARS
 
 # Enable packrat parsing for performance
@@ -108,14 +111,23 @@ class ExpressionParser:
         rparen = Suppress(")")
         comma = Suppress(",")
 
-        def make_function_call(tokens):
-            func_name = tokens[0]
-            args = tuple(tokens[1:])
-            return FunctionCall(function_name=func_name, arguments=args)
+        def make_function_call(source, location, tokens):
+            name, *args = tokens
+            spec = FUNCTION_SPECS.get(name)
+            labels = tuple(arg[0] if len(arg) == 2 else None for arg in args)
+            if spec is not None and spec.shape == SHAPE_AGENT_REDUCTION:
+                if labels != (None, "where", "empty"):
+                    raise ParseFatalException(
+                        source, location, f"Function '{name}' needs a value, a where: filter and an empty: fallback. Write {spec.signature}"
+                    )
+            elif any(labels):
+                raise ParseFatalException(source, location, f"Function '{name}' takes only positional arguments")
+            # Labels have a single canonical order. All three operands stay ordinary AST
+            # children so dependency discovery, inlining and the artifact codec see each one.
+            return FunctionCall(function_name=name, arguments=tuple(arg[-1] for arg in args))
 
-        function_call = (identifier + lparen + Optional(expression_ref + (comma + expression_ref)[...]) + rparen).set_parse_action(
-            make_function_call
-        )
+        argument = Group(Optional(identifier + Suppress(":")) + expression_ref)
+        function_call = (identifier + lparen + Optional(argument + (comma + argument)[...]) + rparen).set_parse_action(make_function_call)
 
         # Path access or variable
         def make_path_access(tokens):
@@ -253,18 +265,21 @@ class ExpressionParser:
         with _PARSE_LOCK:
             try:
                 return _parse_text(text)
+            except ParseFatalException as exc:
+                # Preserve the call's own signature diagnostic, including for nested calls.
+                raise _syntax_error(text, exc.loc, exc.msg) from None
             except ParseBaseException as exc:
-                raise _syntax_error(text, exc.loc) from None
+                raise _syntax_error(text, exc.loc, "Syntax error") from None
 
 
-def _syntax_error(text: str, loc: int) -> ParseException:
+def _syntax_error(text: str, loc: int, message: str) -> ParseException:
     """Report where parsing stopped, in place of pyparsing's dump of the expected grammar.
 
     ParseException's own text adds what it found there ("found '*'" or "found end of text") and the position.
     """
     while loc < len(text) and text[loc].isspace():
         loc += 1
-    return ParseException(text, loc, "Syntax error")
+    return ParseException(text, loc, message)
 
 
 _GRAMMAR = ExpressionParser._build_grammar()

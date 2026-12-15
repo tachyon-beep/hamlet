@@ -36,7 +36,7 @@ __all__ = [
 _REPLACED_AFFORDANCE_KEYS = {
     "costs": "a cost is a `requires` conjunct (`m >= c`) and a leading on_start command (`modify: m, value: m - c`)",
     "costs_per_tick": "a per-tick cost is a `requires` conjunct (`m >= c`) and a leading per_tick command (`modify: m, value: m - c`)",
-    "opening_hours": "hours are an `available_when` conjunct: `time_in_window(<clock>, start, end, <period>)`",
+    "opening_hours": "hours are an `available_when` conjunct: `time_in_window(<clock>, start, end)`",
 }
 
 

@@ -37,6 +37,7 @@ def expression_context(
     schema=None,
     substrate=None,
     variable_bounds=None,
+    day_length=None,
     interactions=None,
 ):
     # A meter is a variable read by its bare id, like any other.
@@ -60,6 +61,7 @@ def expression_context(
         draws,
         substrate=substrate,
         variable_bounds=variable_bounds,
+        day_length=day_length,
         interactions=interactions,
     )
 
@@ -67,9 +69,9 @@ def expression_context(
 def evaluate_profile(evaluator, profile, bars, vfs_state, *args, **kwargs):
     """Assign fixture inputs the types used by the runtime; keep the profile API explicit.
 
-    A fixture that reads no positions, affordance geometry, meter bounds or interactions passes none.
+    A fixture that reads no positions, affordance geometry, meter bounds, interactions or clock passes none.
     """
-    for served in ("agent_positions", "affordance_layout", "substrate", "variable_bounds", "interactions"):
+    for served in ("agent_positions", "affordance_layout", "substrate", "variable_bounds", "interactions", "day_length"):
         kwargs.setdefault(served, None)
     draws = kwargs.get("draws")
     positions = kwargs.get("agent_positions")

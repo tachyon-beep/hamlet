@@ -61,6 +61,7 @@ class Predicate:
             draws().stream(self.site, frame.shape) if self.uses_draws else None,
             substrate=substrate,
             variable_bounds=registry.variable_bounds,
+            day_length=registry.day_length,
             interactions=None,
         )
         return Evaluator(frame, context).settled_live(expr.ast, site=self.site, live=live)
@@ -118,7 +119,18 @@ def lower_legality(
             # context offers history. A read-free scalar here is constant.
             frame = Frame(1, ())
             context = ExecutionContext(
-                frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
+                frame,
+                {},
+                torch.device("cpu"),
+                None,
+                None,
+                None,
+                None,
+                None,
+                substrate=None,
+                variable_bounds=None,
+                interactions=None,
+                day_length=level.settings.day_length,
             )
             try:
                 value = Evaluator(frame, context).settled(expr.ast)

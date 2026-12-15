@@ -47,14 +47,15 @@ NUMERIC = ("sum", "min", "max", "mean")
 BOOL = ("any", "all")
 #: the admitted forms of test 32: global expression -> its agent expression twin
 ADMITTED: dict[str, tuple[str, str]] = {
-    "dev": ("max_agents(energy - mean_agents(energy))", "energy - energy"),
-    "dist": ('min_agents(distance_to_affordance("station"))', 'distance_to_affordance("station")'),
-    "lag": ("sum_agents(lag(energy, 1))", "lag(energy, 1)"),
+    "dev": ("max_over(energy - mean_over(energy, where: true, empty: 0.0), where: true, empty: 0.0)", "energy - energy"),
+    "dist": ('min_over(distance_to_affordance("station"), where: true, empty: 0.0)', 'distance_to_affordance("station")'),
+    "lag": ("sum_over(lag(energy, 1), where: true, empty: 0.0)", "lag(energy, 1)"),
 }
 
 
 def call(fn: str, argument: str) -> str:
-    return f"{fn}_agents({argument})"
+    empty = "false" if fn == "any" else "true" if fn == "all" else "0" if argument == INT_ARG and fn != "mean" else "0.0"
+    return f"{fn}_over({argument}, where: true, empty: {empty})"
 
 
 def sites() -> dict[str, dict[str, str]]:

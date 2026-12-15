@@ -90,6 +90,7 @@ class VFSEvaluator:
         read_context: ReadContext,
         substrate: SpatialSubstrate | None,
         variable_bounds: VariableBounds | None,
+        day_length: int | None,
         interactions: InteractionSlots | None,
         live: torch.Tensor,
     ) -> dict[str, torch.Tensor]:
@@ -107,6 +108,7 @@ class VFSEvaluator:
             substrate: the level substrate, whose declared metric and boundary the affordance
                 geometry functions measure with; a position function evaluated without any of
                 the three raises naming the function
+            day_length: resolved period in ticks, or None without an active level clock
             variable_bounds: each bounded variable's declared bounds, for ``fraction``
             interactions: this step's interaction slots, for ``completed`` / ``interacted``
                 (None for a profile whose context does not carry them)
@@ -173,6 +175,7 @@ class VFSEvaluator:
             None,
             substrate=substrate,
             variable_bounds=variable_bounds,
+            day_length=day_length,
             interactions=interactions,
         )
         evaluator = Evaluator(frame, context)

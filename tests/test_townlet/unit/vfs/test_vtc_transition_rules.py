@@ -121,6 +121,7 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
 
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={
             "public_reputation": torch.tensor([0.5, 0.5, 0.5]),
             "was_observed": torch.tensor([True, False, False]),
@@ -154,6 +155,7 @@ def test_global_target_advances_only_in_worlds_whose_agent_is_active() -> None:
 
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"pressure": torch.zeros(2)},
         active_mask=torch.tensor([True, False]),
         device=torch.device("cpu"),
@@ -170,6 +172,7 @@ def test_affordance_target_rows_are_masked_by_their_own_worlds_agent() -> None:
     program = _compile([_rule("wear")])
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"wear": torch.zeros(2, 3)},
         active_mask=torch.tensor([False, True]),
         device=torch.device("cpu"),
@@ -185,6 +188,7 @@ def test_agent_target_masks_the_done_agent_row() -> None:
     program = _compile([_rule("public_reputation")])
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"public_reputation": torch.zeros(3)},
         active_mask=torch.tensor([True, False, True]),
         device=torch.device("cpu"),
@@ -202,6 +206,7 @@ def test_agent_target_without_an_agent_axis_is_an_assertion() -> None:
     with pytest.raises(AssertionError, match="public_reputation"):
         program.apply(
             variable_bounds={},
+            day_length=None,
             vfs_state={"public_reputation": torch.zeros(5)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),

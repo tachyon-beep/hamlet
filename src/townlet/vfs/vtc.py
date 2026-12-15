@@ -886,7 +886,18 @@ def _constant_value(ast: ASTNode) -> int:
     assert _is_constant(ast), "only a constant folds at compile time"
     frame = Frame(1, ())
     context = ExecutionContext(
-        frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
+        frame,
+        {},
+        torch.device("cpu"),
+        None,
+        None,
+        None,
+        None,
+        None,
+        substrate=None,
+        variable_bounds=None,
+        interactions=None,
+        day_length=None,
     )
     return int(Evaluator(frame, context).settled_live(ast, site="constant fold", live=None)[0])
 
@@ -1008,6 +1019,7 @@ class VTCActionWriteProgram:
         device: torch.device,
         draws: DrawInstant | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
     ) -> VTCWriteResult:
         """Apply compiled VTC writes to a VFS state snapshot using action and active-agent masks.
 
@@ -1041,6 +1053,7 @@ class VTCActionWriteProgram:
                 device=device,
                 draws=draws,
                 variable_bounds=variable_bounds,
+                day_length=day_length,
             )
             attempted_targets.update(attempted)
             for name, cells in written.items():
@@ -1059,6 +1072,7 @@ class VTCActionWriteProgram:
         device: torch.device,
         draws: DrawInstant | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
     ) -> tuple[list[PhaseWrite], frozenset[str], dict[str, torch.Tensor]]:
         """``phase``'s writes computed from ``phase_snapshot``, uncommitted: the writes, the targets
         any of them fired on, and each target's fired cells in its own shape."""
@@ -1073,6 +1087,7 @@ class VTCActionWriteProgram:
             device=device,
             draws=draws,
             variable_bounds=variable_bounds,
+            day_length=day_length,
         )
         attempted = frozenset(effect.write.variable_id for effect in effects if bool(effect.write_mask.any()))
         written: dict[str, torch.Tensor] = {}
@@ -1135,6 +1150,7 @@ class VTCActionWriteProgram:
         device: torch.device,
         draws: DrawInstant | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
     ) -> tuple[_VTCActionWriteEffect, ...]:
         phase_effects: list[_VTCActionWriteEffect] = []
         context_vfs = dict(phase_snapshot)
@@ -1151,6 +1167,7 @@ class VTCActionWriteProgram:
             None,
             substrate=None,
             variable_bounds=variable_bounds,
+            day_length=day_length,
             interactions=None,
         )
         evaluator = Evaluator(frame, context)
@@ -1656,6 +1673,7 @@ class VTCTransitionRuleProgram:
         draws: DrawInstant | None,
         interactions: InteractionSlots | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
         literals: BoundLiterals,
     ) -> VTCWriteResult:
         """Apply compiled transition-rule writes using phase snapshots and masked commits.
@@ -1700,6 +1718,7 @@ class VTCTransitionRuleProgram:
                 draws=draws,
                 interactions=interactions,
                 variable_bounds=variable_bounds,
+                day_length=day_length,
                 literals=literals,
             )
             attempted_targets.update(attempted)
@@ -1719,6 +1738,7 @@ class VTCTransitionRuleProgram:
         draws: DrawInstant | None,
         interactions: InteractionSlots | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
         literals: BoundLiterals,
     ) -> tuple[list[PhaseWrite], frozenset[str], dict[str, torch.Tensor]]:
         """``phase``'s rule writes computed from ``phase_snapshot``, uncommitted: the writes, the
@@ -1734,6 +1754,7 @@ class VTCTransitionRuleProgram:
             draws=draws,
             interactions=interactions,
             variable_bounds=variable_bounds,
+            day_length=day_length,
             literals=literals,
         )
         attempted = frozenset(effect.rule.variable_id for effect in effects if bool(effect.write_mask.any()))
@@ -1798,6 +1819,7 @@ class VTCTransitionRuleProgram:
         draws: DrawInstant | None,
         interactions: InteractionSlots | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
         literals: BoundLiterals,
     ) -> tuple[_VTCTransitionRuleEffect, ...]:
         phase_effects: list[_VTCTransitionRuleEffect] = []
@@ -1833,6 +1855,7 @@ class VTCTransitionRuleProgram:
                     None,
                     substrate=None,
                     variable_bounds=variable_bounds,
+                    day_length=day_length,
                     interactions=frame_interactions,
                 )
                 evaluators[frame] = FoldedEvaluator(frame, context, literals)

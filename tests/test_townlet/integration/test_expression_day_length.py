@@ -1,0 +1,163 @@
+"""A shared expression reads the executing level's resolved clock, including after cache load."""
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+from tests.test_townlet.helpers import agent_reductions as ar
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
+from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.errors import CompilationError
+
+SHORT = ar.LEVEL
+LONG = "L1_long"
+OPEN = "time_in_window(tick, 0, 1)"
+
+
+def _clocks(tmp_path: Path) -> Path:
+    pack = ar.build(tmp_path / "clock", reductions=False)
+    ar.edit(pack / "stratum.yaml", lambda d: d["stratum"].update(temporal_support="enabled"))
+    ar.edit(pack / "levels" / SHORT / "level.yaml", lambda d: d["level"].update(active_temporal=True, day_length=4))
+    shutil.copytree(pack / "levels" / SHORT, pack / "levels" / LONG)
+    ar.edit(pack / "levels" / LONG / "level.yaml", lambda d: d["level"].update(day_length=6))
+    ar.edit(pack / "levels" / LONG / "run.yaml", lambda d: d["run"]["envelope"].update(output_subdir=LONG))
+    return pack
+
+
+def _shared_window(pack: Path) -> None:
+    variables = [
+        ar.var("open_now", "global", "bool", False, expression=OPEN),
+        ar.var("awake", "agent", "bool", False, expression=f"energy > 0.0 and {OPEN}"),
+        ar.var("gated", "global", "scalar", 0.0, expression=f"sum_over(energy, where: {OPEN}, empty: -1.0)"),
+        ar.var("rule_window", "global", "bool", False),
+        ar.var("action_window", "agent", "bool", False),
+        ar.var("command_window", "agent", "bool", False),
+    ]
+    ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].extend(variables))
+    ar.edit(pack / "rules.yaml", lambda d: d["rules"]["rules"].append(ar.rule("clock", "rule_window", OPEN)))
+
+    def actions(d: dict) -> None:
+        named = {a["name"]: a for a in d["actions"]["custom_actions"]}
+        named["CHARGE"]["when"] = OPEN
+        named["DRAIN"]["when"] = "time_in_window(4, 0, 1)"
+        named["WAIT"]["commands"] = [{"modify": "command_window", "value": OPEN}]
+        template = named["SET_FLAG"]["writes"][0]
+        named["WAIT"]["writes"] = [{**template, "variable_id": "action_window", "expression": OPEN, "telemetry_label": "opened"}]
+
+    ar.edit(pack / "actions.yaml", actions)
+    for level in (SHORT, LONG):
+        directory = pack / "levels" / level
+        ar.edit(directory / "drive.yaml", lambda d: d["drive"]["extrinsic"][0].update(when=OPEN, value=f"where({OPEN}, 7.0, 0.0)"))
+        ar.edit(
+            directory / "terminals.yaml",
+            lambda d: d["terminals"]["conditions"][0].update(when="ended or (tick > 4 and time_in_window(tick, 1, 2))"),
+        )
+
+
+def test_windows_use_the_running_level_across_profiles_rules_legality_commands_and_rewards(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    _shared_window(pack)
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
+    artifact = tmp_path / "clocks.msgpack"
+    compiled.save_to_cache(artifact)
+    for universe in (compiled, CompiledUniverse.load_from_cache(artifact)):
+        for level, open_at_four in ((LONG, False), (SHORT, True)):
+            env, step = start_named_action_episode(universe, level=level, worlds=("a", "b"))
+
+            def read(name: str) -> list:
+                return env.vfs_registry.get(name, reader="engine").tolist()
+
+            assert read("open_now") == [True, True]
+            assert env.get_action_masks()[:, env.action_ids["DRAIN"]].tolist() == [open_at_four] * 2
+            for _ in range(4):
+                result = step("WAIT")
+            assert read("open_now") == read("awake") == [open_at_four] * 2
+            assert read("gated") == [0.5 if open_at_four else -1.0] * 2
+            assert env.get_action_masks()[:, env.action_ids["CHARGE"]].tolist() == [open_at_four] * 2
+            assert result.rewards.tolist() == [7.0 if open_at_four else 0.0] * 2
+            # A step's writes and commands read the entry tick. The terminal reads its successor.
+            assert read("rule_window") == read("action_window") == read("command_window") == [False] * 2
+            result = step("WAIT")
+            assert read("rule_window") == read("action_window") == read("command_window") == [open_at_four] * 2
+            assert result.dones.tolist() == [open_at_four] * 2
+
+
+def test_day_length_resolves_the_declared_clock_before_folding_windows(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    clock = ar.var("phase", "global", "scalar", 0.0, expression="tick")
+    clock.update(semantic_type="temporal", exposed_to=["agent"], normalization={"kind": "cyclical_sin_cos", "period": 4})
+    ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].append(clock))
+    for level in (SHORT, LONG):
+        ar.edit(pack / "levels" / level / "level.yaml", lambda d: d["level"].update(day_length={"period_of": "phase"}))
+    ar.edit(pack / "affordances.yaml", lambda d: d["affordances"]["affordances"][0].update(available_when="time_in_window(phase, 0, 1)"))
+    universe = UniverseCompiler().compile(pack, use_cache=False)
+    env, step = start_named_action_episode(universe, level=LONG, worlds=("w",))
+    assert env._affordance_open_mask("station").tolist() == [True]
+    for expected in [False, False, False, True]:
+        step("WAIT")
+        assert env._affordance_open_mask("station").tolist() == [expected]
+
+
+def test_shared_operand_requires_a_clock_in_every_level_that_reads_it(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    ar.edit(pack / "levels" / LONG / "level.yaml", lambda d: d["level"].update(active_temporal=False, day_length=None))
+    ar.edit(pack / "levels" / SHORT / "drive.yaml", lambda d: d["drive"]["extrinsic"][0].update(when=OPEN))
+    UniverseCompiler().compile(pack, use_cache=False)  # A level-local gate needs only that level's clock.
+    ar.edit(
+        pack / "variables.yaml",
+        lambda d: d["variables"]["declarations"].append(ar.var("open_now", "global", "bool", False, expression=OPEN)),
+    )
+    with pytest.raises(CompilationError) as exc:
+        UniverseCompiler().compile(pack, use_cache=False)
+    assert "day_length" in str(exc.value) and LONG in str(exc.value)
+    assert "variables.yaml:" in str(exc.value)
+
+
+def test_missing_clock_in_a_disabled_stratum_refuses_a_window(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    ar.edit(pack / "stratum.yaml", lambda d: d["stratum"].update(temporal_support="disabled"))
+    ar.edit(pack / "levels" / SHORT / "drive.yaml", lambda d: d["drive"]["extrinsic"][0].update(when=OPEN))
+    with pytest.raises(CompilationError) as exc:
+        UniverseCompiler().compile(pack, use_cache=False)
+    assert "day_length" in str(exc.value) and SHORT in str(exc.value)
+
+
+def test_read_free_drive_gate_folds_against_its_own_level_clock(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    for level in (SHORT, LONG):
+        ar.edit(pack / "levels" / level / "drive.yaml", lambda d: d["drive"]["extrinsic"][0].update(when="time_in_window(4, 0, 1)"))
+    with pytest.raises(CompilationError) as exc:
+        UniverseCompiler().compile(pack, use_cache=False)
+    assert "always false" in str(exc.value)
+    assert LONG in str(exc.value)
+
+
+def test_tick_lifetime_window_can_still_expand_into_a_rule(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    gate = {**ar.var("moment", "global", "bool", False, expression=OPEN), "lifetime": "tick"}
+    seen = ar.var("seen", "global", "bool", False)
+    ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].extend([gate, seen]))
+    ar.edit(pack / "rules.yaml", lambda d: d["rules"]["rules"].append(ar.rule("reads_window", "seen", "moment")))
+    universe = UniverseCompiler().compile(pack, use_cache=False)
+    env, step = start_named_action_episode(universe, level=SHORT, worlds=("w",))
+    for expected in [True, False, False, False, True]:
+        step("WAIT")
+        assert env.vfs_registry.get("seen", reader="engine").tolist() == [expected]
+
+
+def test_periodic_item_spawn_uses_the_running_level_clock(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    ar.add_items(pack, when=OPEN)
+    shutil.copyfile(pack / "levels" / SHORT / "items.yaml", pack / "levels" / LONG / "items.yaml")
+    universe = UniverseCompiler().compile(pack, use_cache=False)
+    for level, period in ((SHORT, 4), (LONG, 6)):
+        env, step = start_named_action_episode(universe, level=level, worlds=("w",))
+        world = env.item_manager.worlds[0]
+        before = sum(world.rule_spawn_counts.values())
+        for _ in range(period - 1):
+            step("WAIT")
+            assert sum(world.rule_spawn_counts.values()) == before
+        step("WAIT")
+        assert sum(world.rule_spawn_counts.values()) == before + 1

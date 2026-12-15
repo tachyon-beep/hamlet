@@ -881,6 +881,7 @@ class VectorizedHamletEnv:
             device=self.device,
             items_per_world=self.items_per_world,
             num_affordances=self.metadata.affordance_count,
+            day_length=self.level.settings.day_length if self.enable_temporal_mechanics else None,
             item_profiles=item_profiles,
         )
 
@@ -1657,6 +1658,7 @@ class VectorizedHamletEnv:
                     draws=self._vfs_draws(),
                     substrate=self.substrate,
                     variable_bounds=self._variable_bounds_by_name,
+                    day_length=self.vfs_registry.day_length,
                     interactions=None,
                     live=live,
                 )
@@ -1689,6 +1691,7 @@ class VectorizedHamletEnv:
                     draws=self._vfs_draws(),
                     substrate=self.substrate,
                     variable_bounds=self._variable_bounds_by_name,
+                    day_length=self.vfs_registry.day_length,
                     interactions=InteractionSlots(
                         self._action_executor.completed_slot, self._action_executor.interacted_slot, self.affordance_slots, None
                     ),
@@ -1805,6 +1808,7 @@ class VectorizedHamletEnv:
                 device=self.device,
                 draws=self._vfs_draws(),
                 variable_bounds=self._variable_bounds_by_name,
+                day_length=self.vfs_registry.day_length,
             ),
         )
         self._commit_vtc_transition_state(result)
@@ -2872,7 +2876,7 @@ class VectorizedHamletEnv:
     ) -> WorldRecord:
         self._require_phase("fresh-bound")
         if not isinstance(world_roster, WorldRosterDeclaration) or world_roster.to_dict() != self._world_roster.to_dict():
-            raise ValueError("restore must preserve the original authored roster manifest")
+            raise ValueError("restore must preserve the original roster manifest")
         destination = exact_world_ids(destination_world_ids)
         if set(destination) != set(self.world_ids) or destination != self.world_ids:
             raise ValueError("restore destination must be the fresh ENV's actual binding")

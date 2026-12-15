@@ -192,7 +192,7 @@ def test_terminal_predicate_refusals_are_located(tmp_path, expression, message):
     [
         ("progress[0]", "gather(x, i)"),
         ("perlin_noise(progress, 0.0, argmax(progress, 1.5))", "integer literal"),
-        ("simplex_noise(progress, 0.0, argmax(progress, 1.5))", "integer literal"),
+        ("simplex_noise(progress, 0.0, 3)", "unknown function 'simplex_noise'"),
     ],
 )
 def test_terminal_expression_site_refusals_are_located(tmp_path, family, expression, reason):
@@ -279,7 +279,6 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
     monkeypatch.setattr(VectorizedPopulation, "reset", scripted_reset)
     with DemoRunner(
         config_dir=pack,
-        world_roster=roster,
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=1,

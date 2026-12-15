@@ -1,7 +1,7 @@
 """Agent reductions on fixture pack R: one-agent equivalence, telescoping, and the world-0 differential.
 
 Pack R and its harness live in ``tests/test_townlet/helpers/agent_reductions.py``. A world holds one
-agent (S1), so every reduction's value is its argument's; the tests prove that at every site the
+agent (S1), so an unfiltered reduction's value is its argument's; the tests prove that at every site the
 engine wires (a global expression, a global-target rule, an affordance-target rule), and that no
 reduction reads across the batch axis: two runs that differ only in world 0's actions leave worlds
 1..N-1 bitwise identical, and a test-only kernel that does reduce over the batch axis is caught at
@@ -135,12 +135,12 @@ def test_28_result_types_on_pack_rs_compiled_artifact(universe: CompiledUniverse
     level = universe.get_level(ar.LEVEL)
     namespace = Namespace.of_registry(level.vfs_variables, item_profiles={})
     expected = {
-        f"sum_agents({ar.INT_ARG})": "int",
-        f"min_agents({ar.INT_ARG})": "int",
-        f"max_agents({ar.INT_ARG})": "int",
-        f"mean_agents({ar.INT_ARG})": "float",
-        "any_agents(flag)": "bool",
-        "all_agents(flag)": "bool",
+        ar.call("sum", ar.INT_ARG): "int",
+        ar.call("min", ar.INT_ARG): "int",
+        ar.call("max", ar.INT_ARG): "int",
+        ar.call("mean", ar.INT_ARG): "float",
+        ar.call("any", "flag"): "bool",
+        ar.call("all", "flag"): "bool",
     }
     for text, kind in expected.items():
         expr = check_expr(text, Origin.synthetic("<test 28>", text), GLOBAL_EXPRESSION, namespace)
@@ -166,7 +166,10 @@ def test_28_a_hand_built_int_variable(device: str) -> None:
     namespace = Namespace(variables=[("count", "agent", "int", ())], item_profiles={})
     count = torch.tensor([0, 3, -7, 2**40], dtype=torch.long, device=device)
     for fn, kind in (("sum", "int"), ("min", "int"), ("max", "int"), ("mean", "float")):
-        expr = check_expr(f"{fn}_agents(count)", Origin.synthetic("<test 28>", fn), GLOBAL_EXPRESSION, namespace)
+        fallback = "0.0" if kind == "float" else "0"
+        expr = check_expr(
+            f"{fn}_over(count, where: true, empty: {fallback})", Origin.synthetic("<test 28>", fn), GLOBAL_EXPRESSION, namespace
+        )
         assert (expr.type, expr.rows) == (kind, "scalar")
         frame = Frame(count.shape[0], ())
         context = _context(frame, {"count": (namespace.variable("count"), count)}, device)
@@ -179,7 +182,18 @@ def _context(frame: Frame, reads: dict, device: str) -> Any:
     from townlet.world.expression.context import ExecutionContext
 
     return ExecutionContext(
-        frame, reads, torch.device(device), None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
+        frame,
+        reads,
+        torch.device(device),
+        None,
+        None,
+        None,
+        None,
+        None,
+        substrate=None,
+        day_length=None,
+        variable_bounds=None,
+        interactions=None,
     )
 
 
@@ -300,7 +314,7 @@ MIN_FLIPS = 12
 def test_30_a_spawn_predicate_reads_the_stored_reduction(tmp_path: Path, device: str) -> None:
     variant = _variant(
         tmp_path,
-        declarations=[_global("g_spawn", "max_agents(energy)")],
+        declarations=[_global("g_spawn", "max_over(energy, where: true, empty: 0.0)")],
         change=lambda pack: ar.add_items(pack, when=f"g_spawn > {SPAWN_THRESHOLD}"),
     )
     for which in ("A", "B"):
@@ -325,7 +339,7 @@ def _started_env(universe: CompiledUniverse, device: str) -> Any:
 
 @pytest.mark.parametrize("device", DEVICES)
 def test_31_a_domain_mark_raises_only_in_a_live_world(tmp_path: Path, device: str) -> None:
-    variant = _variant(tmp_path, declarations=[_global("g_inv", "sum_agents(1.0 / energy)")])
+    variant = _variant(tmp_path, declarations=[_global("g_inv", "sum_over(1.0 / energy, where: true, empty: 0.0)")])
     energy = torch.tensor([0.5, 0.0, 0.25, 0.5], device=device)
 
     env = _started_env(variant, device)
@@ -446,7 +460,7 @@ def test_36_the_differential_bites_a_batch_axis_leak(
 ) -> None:
     a, b = traces(universe, device)
     assert ar.differing(a, b) == [], "the unpatched runs are the positive control"
-    name = f"{fn}_agents"
+    name = f"{fn}_over"
     honest = registry.FUNCTION_SPECS[name]
     monkeypatch.setitem(registry.FUNCTION_SPECS, name, dataclasses.replace(registry.FUNCTION_SPECS[name], eval_fn=_leak(fn)))
     leaked_a, leaked_b = ar.run(universe, "A", device), ar.run(universe, "B", device)
@@ -476,7 +490,7 @@ def test_a_global_target_rule_reduces_this_steps_interactions_and_actions(tmp_pa
     def rules(pack: Path) -> None:
         def add(doc: dict) -> None:
             for fn, arg in STEP_STATE.items():
-                for target, value in ((f"xg_{fn}", f"sum_agents({arg})"), (f"xt_{fn}", arg)):
+                for target, value in ((f"xg_{fn}", ar.call("sum", arg)), (f"xt_{fn}", arg)):
                     doc["rules"]["rules"].append({**ar.rule(f"r_{target}", target, value), "phase": "after_interactions"})
 
         ar.edit(pack / "rules.yaml", add)
@@ -522,3 +536,37 @@ def test_reducing_globals_in_pack_r_are_unexposed_sinks(universe: CompiledUniver
     level = universe.get_level(ar.LEVEL)
     exposed = {v.id for v in level.vfs_variables if v.exposed_to}
     assert not exposed, exposed
+
+
+def test_filtered_globals_and_rules_follow_agent_masks_and_frozen_worlds_after_reload(tmp_path: Path) -> None:
+    # The fallback is declared after its consumer so it must be a dependency of the expression.
+    def change(pack: Path) -> None:
+        def add(doc: dict) -> None:
+            doc["rules"]["rules"].append(ar.rule("filtered", "filtered_rule", "min_over(energy, where: flag, empty: -3.0)"))
+
+        ar.edit(pack / "rules.yaml", add)
+
+    variant = _variant(
+        tmp_path,
+        declarations=[
+            _global("filtered", "mean_over(energy, where: flag and energy > 0.0, empty: backup)"),
+            _global("backup", "tick + 8.0"),
+            ar.var("filtered_rule", "global", "scalar", 0.0),
+        ],
+        change=change,
+    )
+    path = tmp_path / "filtered.msgpack"
+    variant.save_to_cache(path)
+    env = create_world_environment(CompiledUniverse.load_from_cache(path), level=ar.LEVEL, worlds=("a", "b", "c", "d"), device="cpu")
+    _, step = start_manual_episode(env, training_seed=7)
+
+    def read(name: str) -> list:
+        return env.vfs_registry.get(name, reader="engine").tolist()
+
+    assert read("filtered") == [8.0] * 4
+    step(torch.tensor([env.action_ids[name] for name in ("SET_FLAG", "WAIT", "END", "SET_FLAG")]))
+    assert read("filtered") == [0.5, 9.0, 9.0, 0.5]
+    assert read("filtered_rule") == [0.5, -3.0, -3.0, 0.5]
+    step(torch.tensor([env.action_ids[name] for name in ("CLEAR_FLAG", "SET_FLAG", "WAIT", "WAIT")]))
+    assert read("filtered") == [10.0, 0.5, 9.0, 0.5]
+    assert read("filtered_rule") == [-3.0, 0.5, -3.0, 0.5]

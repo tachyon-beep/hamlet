@@ -21,6 +21,7 @@ from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
     FUNCTION_SPECS,
+    REQUIRES_DAY_LENGTH,
     REQUIRES_HISTORY,
     REQUIRES_POSITIONS,
     REQUIRES_RANDOM,
@@ -101,6 +102,7 @@ def evaluators(n, rows, width):
             None,
             DrawInstant(world_keys, CPU).stream("parity", frame.shape),
             substrate=None if rows else SUBSTRATE,
+            day_length=7,
             variable_bounds=None,
             interactions=None,
         )
@@ -125,6 +127,7 @@ def function_facts(width):
         },
         BOUNDS,
         {},
+        {"parity": 7},
     )
     symbols = {name: Symbol(SymbolKind.VARIABLE, name, kind, VariableScope.GLOBAL, True, 0, False) for name, kind in SCHEMA.items()}
     return facts, symbols
@@ -269,7 +272,9 @@ def assert_parity(n, rows, width, node, trailing):
 @pytest.mark.parametrize(("n", "rows"), [(1, ()), (2, ()), (3, ()), (2, (2,)), (2, (3,)), (3, (2,)), (3, (3,))])
 @pytest.mark.parametrize("width", [2, 3])
 def test_generated_in_domain_parity(n, rows, width):
-    carries = {REQUIRES_RANDOM} if rows else {REQUIRES_RANDOM, REQUIRES_POSITIONS, REQUIRES_HISTORY}
+    carries = (
+        {REQUIRES_RANDOM, REQUIRES_DAY_LENGTH} if rows else {REQUIRES_RANDOM, REQUIRES_POSITIONS, REQUIRES_HISTORY, REQUIRES_DAY_LENGTH}
+    )
     seen = set()
     for name, node, kind in cases(TypeChecker(SCHEMA), carries, width):
         if kind == "tensor2d":
@@ -452,7 +457,18 @@ def test_a_context_without_the_affordance_layout_raises_naming_the_function(sour
     """No infinity, false or zero vector stands in for a layout the site did not serve."""
     frame = Frame(3, ())
     context = ExecutionContext(
-        frame, {}, CPU, torch.zeros((1, 2)), None, None, None, None, substrate=SUBSTRATE, variable_bounds=None, interactions=None
+        frame,
+        {},
+        CPU,
+        torch.zeros((1, 2)),
+        None,
+        None,
+        None,
+        None,
+        substrate=SUBSTRATE,
+        day_length=None,
+        variable_bounds=None,
+        interactions=None,
     )
     with pytest.raises(RuntimeError, match=rf"'{source.split('(')[0]}' was evaluated without the affordance layout"):
         Evaluator(frame, context).evaluate(PARSER.parse(source))
@@ -542,7 +558,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     schema = [declaration(name, kind, value) for name, (kind, value) in inputs.items()]
     schema.extend(declaration(f"result_{kind}", kind, value) for kind, value in outputs.items())
     # The branch meter is registry state beside the inputs; `bars` holds its live view.
-    registry, bars = meter_registry({"branch": torch.full((n,), -1.0)}, variables=schema)
+    registry, bars = meter_registry({"branch": torch.full((n,), -1.0)}, variables=schema, day_length=7)
     for name, (_, value) in inputs.items():
         registry.set(name, value, writer="engine")
     namespace = Namespace.of_registry(registry.variables.values(), item_profiles={})
@@ -592,6 +608,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
             PipelineDraws(seeds),
             substrate=SUBSTRATE,
             variable_bounds=registry.variable_bounds,
+            day_length=registry.day_length,
             interactions=None,
         )
         expected = Evaluator(frame, context).settled(node)

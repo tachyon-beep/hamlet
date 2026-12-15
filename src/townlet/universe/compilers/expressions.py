@@ -80,6 +80,12 @@ def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
             widths[v.id] = v.shape[-1]
     return FunctionFacts(
         aspatial=raw.stratum.stratum.substrate.type == "aspatial",
+        day_lengths={
+            name: (
+                level.settings.day_length if raw.stratum.stratum.temporal_support == "enabled" and level.settings.active_temporal else None
+            )
+            for name, level in raw.levels.items()
+        },
         affordances=frozenset(a.name for level in raw.levels.values() for a in level.affordances.affordances),
         deployed={name: frozenset(level.settings.enabled_affordances) for name, level in raw.levels.items()},
         widths=widths,
@@ -96,17 +102,21 @@ def _namespace(raw: RawConfigsV21, facts: FunctionFacts) -> Namespace:
     return Namespace(variables=_registry_roster(raw), item_profiles=item_profiles).with_function_facts(facts)
 
 
+def _level_facts(facts: FunctionFacts, name: str) -> FunctionFacts:
+    return replace(facts, deployed={name: facts.deployed[name]}, day_lengths={name: facts.day_lengths[name]})
+
+
 def level_namespace(raw: RawConfigsV21, name: str) -> Namespace:
-    """The namespace a level's own expressions resolve in: only its deployed affordances."""
+    """The namespace a level's own expressions resolve in: only its deployed affordances and clock."""
     facts = _function_facts(raw)
-    return _namespace(raw, replace(facts, deployed={name: facts.deployed[name]}))
+    return _namespace(raw, _level_facts(facts, name))
 
 
 def _pack_operands(levels: Mapping[str, Mapping[str, Expr]]) -> dict[str, Expr]:
     """The pack-family operands, as every level checks them.
 
-    A pack operand is checked once per level, in a namespace that differs between levels only in
-    which affordances that level deploys (``level_namespace``). Deployment only adds refusals; the
+    A pack operand is checked once per level, in a namespace scoped to the level's clock and
+    deployed affordances (``level_namespace``). Deployment only adds refusals; the
     checked form (ast, type, rows, reads, context) carries no level fact, so every level that
     accepts an operand checks it to the same identity, and the first level's form stands for all.
     """
@@ -262,7 +272,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
                 )
 
     for name, level in raw.levels.items():
-        level_facts = replace(facts, deployed={name: facts.deployed[name]})
+        level_facts = _level_facts(facts, name)
         level_ns = _namespace(raw, level_facts)
         checked: dict[str, Expr] = {}
         for index, action in enumerate(raw.actions.actions.custom_actions):

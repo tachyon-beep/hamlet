@@ -62,6 +62,7 @@ class VTCTransitionContext:
     # The registry's declared bounds by variable id (``VariableRegistry.variable_bounds``): what
     # a ``fraction()`` in a write or rule scales by.
     variable_bounds: VariableBounds
+    day_length: int | None
     actions: torch.Tensor | None = None
 
 
@@ -148,6 +149,7 @@ class VTCTransitionRunner:
                 device=context.device,
                 draws=context.draws,
                 variable_bounds=context.variable_bounds,
+                day_length=context.day_length,
             )
             writes.extend(action_writes)
             attempted.update(action_targets)
@@ -160,6 +162,7 @@ class VTCTransitionRunner:
             draws=context.draws,
             interactions=context.interactions,
             variable_bounds=context.variable_bounds,
+            day_length=context.day_length,
             literals=self._literals,
         )
         writes.extend(rule_writes)
