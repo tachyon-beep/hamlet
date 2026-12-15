@@ -171,7 +171,7 @@ separately against every level that inherits it, so a term can be refused for on
 | A `terminal:` that names an unknown terminal, or anything on a level with no terminals | `TERMINAL-REWARD` |
 | An authored terminal that no `kind: terminal` term pays. Paying at an episode end is an authored choice: author `value: '0.0'` to pay nothing | `TERMINAL-REWARD` |
 | A position function on an aspatial substrate | `EXPRESSION-POSITION-ASPATIAL` |
-| An affordance the level does not deploy, in `distance_to_affordance` or `direction_to_affordance` (there `in_range`, `completed` and `interacted` compile and read false) | `EXPRESSION-AFFORDANCE-UNDEPLOYED` |
+| A call to `distance_to_affordance` or `direction_to_affordance` without a [fallback](expressions.md#affordance) where the level omits the affordance. `in_range`, `completed` and `interacted` read false there. | `EXPRESSION-AFFORDANCE-UNDEPLOYED` |
 | `fraction()` of an unbounded variable (`bounds: null`) or of anything but a variable id | `EXPRESSION-FRACTION-UNBOUNDED` |
 
 `when: 'true'` and any read-free expression that folds to true become "no gate"; an intrinsic

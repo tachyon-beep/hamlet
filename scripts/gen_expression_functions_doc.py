@@ -84,19 +84,29 @@ FAMILY_NOTES: dict[str, str] = {
         "or boolean expression variable."
     ),
     "Affordance": (
-        "The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and "
-        "affordance positions and the level substrate the engine threads into the context, and measure with the "
-        "substrate's declared distance metric and boundary: the shortest path around a `wrap` axis, world units on a "
-        "continuous substrate. They take no metric argument; a call that passes one refuses at compile. They are one value "
-        "per agent, so use them in an `agent` variable or inside a global variable's agent reduction. "
-        "The environment lays out affordances and positions before the instant-0 "
-        'evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in '
-        "global and agent variable expressions, drive terms, an affordance's commands, `available_when` and `requires`, item "
-        "commands (`on_pickup`, `on_use`, `on_drop` and custom verbs) and effect pipelines, each in its own world, with the "
-        "positions after this step's movement; a transition write or rule, an action's `when`, a terminal and a spawn "
-        "predicate are "
-        "handed no positions and refuse, naming the expression-variable route (declare the distance as an agent "
-        "expression variable and read it by name). `completed` and `interacted` read this step's interactions, one "
+        "`distance_to_affordance`, `direction_to_affordance` and `in_range` return one value per agent. They use the "
+        "substrate's declared distance metric and boundary, taking the shortest path around a `wrap` axis and measuring "
+        "in world units on a continuous substrate. A metric argument fails at compile time. Each agent reads its own "
+        "world's layout from the first observation at `reset()`. Effect ticks read positions after movement.\n\n"
+        "Use these functions in agent variables, agent reductions in global variables, drive terms, effect hooks, item "
+        "and custom action commands, and an affordance's commands, `available_when` and `requires`. Transition writes "
+        "and rules, action `when` conditions, terminals and spawn predicates have no direct access to positions. Where "
+        "their scope permits, read a stored agent expression variable by name.\n\n"
+        "**Sharing a read across levels.** Suppose only the second level deploys `EAT` in `level.enabled_affordances`. "
+        'The shared expression `distance_to_affordance("EAT", -1.0)` returns `-1.0` on the first level and the measured '
+        "distance on the second. For a two-axis substrate, declare a `vec2f` variable `idle_heading` and write "
+        '`gather(direction_to_affordance("EAT", idle_heading), 0)` to read its first component on the first level '
+        "and the measured direction's first component on the second. The fallback vector keeps its values without "
+        "normalization. Integer fallbacks convert to float32. When the agent stands on the target, both measurements "
+        "are zero. "
+        '`in_range("EAT", 2.0)` reads false without a deployment.\n\n'
+        "Without a fallback, the compiler reports every level missing the position at the authored expression. "
+        "It checks shared variables, effects, item commands and custom action commands against every level, even if a "
+        "level cannot run the command. It checks a level's own expressions against that level. An outer `if` or `where` "
+        "cannot supply a missing position. The fallback is checked and evaluated even when the target exists, so draws "
+        "still run. Only a selected fallback propagates its domain errors. An unknown name or an aspatial substrate "
+        "always fails a geometry read at compile time.\n\n"
+        "`completed` and `interacted` read this step's interactions, one "
         "deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read "
         "false at instant 0. They are served in an agent variable expression, a transition rule and a drive term (not a "
         "potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts "
@@ -106,9 +116,8 @@ FAMILY_NOTES: dict[str, str] = {
         "earlier phase they would read false, so the rule refuses at compile, naming the first phase where they can be "
         "true. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the "
         "level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false "
-        "there. The name is a literal: an affordance the pack does "
-        "not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an "
-        "aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there."
+        "there. Affordance names must be declared string literals. `completed` and `interacted` also work on "
+        "aspatial substrates and read false where the affordance is absent."
     ),
 }
 

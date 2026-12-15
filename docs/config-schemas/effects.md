@@ -30,14 +30,13 @@
 >   predicate on the function registry: only the VFS profile evaluator keeps a history. Declare a variable
 >   with `expression: "lag(energy, 1)"` in the pack-scope variables declaration and read
 >   that variable from the command.
-> - **✅ Position: `distance_to_affordance`, `in_range`, `direction_to_affordance`** evaluate
->   per agent. The environment hands every effect tick the agent positions, the deployed
->   affordance positions and the substrate. An undeployed affordance is at distance `inf`.
->   They measure with the substrate's declared `distance_metric` and boundary (the shortest
->   path around a `wrap` axis) and take no metric argument.
-> - Inside an interaction pipeline (`affordances.yaml`, `items.yaml`) position reads still
->   raise at runtime: the affordance engine passes no positions, and the item handler passes
->   only agent positions (so `spawn_item position: self` from a carried item is its holder's).
+> - **Position reads** use the current world’s agent positions, deployed affordances and substrate
+>   in effect hooks, affordance interactions, item interactions and custom action commands.
+>   Use `distance_to_affordance("EAT", -1.0)` when some levels omit `EAT`.
+>   `direction_to_affordance` takes a fallback vector with one component per position axis.
+>   Without a fallback, both calls require a deployment in every applicable level.
+>   `in_range` reads false where the affordance is absent.
+>   See the [affordance functions](expressions.md#affordance).
 
 > Note `sqrt` / `sin` / `cos` fail at **type-check**, not parse — they are absent from
 > `FUNCTION_SPECS`. See `expressions.md`, which carries a banner of its own.

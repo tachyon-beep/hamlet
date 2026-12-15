@@ -149,6 +149,9 @@ def cases(checker, carries, width):
                 except ValueError:
                     continue
                 vectors = [2 if kind == "vec2f" else width for kind in arg_types if kind in VectorTypes | {"tensor2d"}]
+                if REQUIRES_POSITIONS in spec.requires:
+                    # A position function's vector argument shares the substrate's axes.
+                    vectors.append(facts.position_rank)
                 if len(set(vectors)) > 1:
                     continue
                 # Toggle one argument in either direction. This also covers a dynamic
