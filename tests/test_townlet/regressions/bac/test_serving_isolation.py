@@ -42,7 +42,7 @@ PACKS = REPO / "configs/test/bac_remediation"
 FAMILIES = ("feedforward", "recurrent")
 EPISODES = 4
 CAP = 4
-ROSTER = WorldRosterDeclaration(("world-a", "world-b"))
+ROSTER = WorldRosterDeclaration(("w0", "w1"))
 
 
 @pytest.fixture
@@ -73,7 +73,7 @@ def _pack(tmp_path: Path, family: str) -> Path:
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 2
     config["run"]["identity"]["episodes"] = EPISODES
-    config["curriculum"]["episode"]["time_limit"] = CAP
+    config["level"]["episode"]["time_limit"] = CAP
     config["learner"]["update"]["train_frequency"] = 1
     config["run"]["envelope"]["checkpoint_interval"] = 1
     config["learner"]["replay"].update(capacity=128, min_size=4, batch_size=4)
@@ -111,7 +111,6 @@ def _train(pack: Path, root: Path, monkeypatch: pytest.MonkeyPatch, hook) -> dic
             config_dir=pack,
             db_path=root / "run.db",
             checkpoint_dir=root / "checkpoints",
-            world_roster=ROSTER,
             level_name=LEVEL,
             max_episodes=EPISODES,
         ) as runner:
@@ -229,7 +228,6 @@ def test_training_serving_interleaving_isolated(tmp_path, monkeypatch, family):
         checkpoint_dir=str(served_root / "checkpoints"),
         metrics_db=served_root / "run.db",
         inference_port=0,
-        world_roster=ROSTER,
     )
     serving = _Serving(server)
     try:
@@ -267,7 +265,6 @@ def test_stop_reaps_a_viewer_that_is_still_building(tmp_path, monkeypatch):
         checkpoint_dir=str(tmp_path / "checkpoints"),
         metrics_db=tmp_path / "run.db",
         inference_port=0,
-        world_roster=ROSTER,
     )
     began = time.monotonic()
     server._start_inference()

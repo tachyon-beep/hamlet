@@ -34,17 +34,17 @@ def test_item_variable_uses_the_canonical_declaration_contract():
         "writable_by": ["engine"],
         "id": "durability",
         "scope": "item",
-        "profile": "equipment",
+        "item_profile": "equipment",
         "type": "scalar",
         "bounds": None,
         "initial_value": 100.0,
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
     }
     variable = VariableDeclaration.model_validate(payload)
     assert variable.id == "durability"
-    assert variable.profile == "equipment"
-    for unsupported in ({"profile": None}, {"lifetime": "persistent"}):
+    assert variable.item_profile == "equipment"
+    for unsupported in ({"item_profile": None}, {"lifetime": "persistent"}):
         with pytest.raises(ValidationError):
             VariableDeclaration.model_validate({**payload, **unsupported})

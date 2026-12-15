@@ -16,6 +16,7 @@ import torch
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.drive import (
+    RewardInputs,
     authored_drive,
     lethal_terminal,
     pay_every_terminal,
@@ -26,7 +27,7 @@ from tests.test_townlet.helpers.drive import (
     terminal_term,
 )
 from tests.test_townlet.utils.builders import make_grid2d_substrate
-from townlet.config.drive_config import DriveConfig, IntrinsicStrategyConfig
+from townlet.config.intrinsic_config import IntrinsicStrategyConfig
 from townlet.universe.compilers.rewards import CompiledRewards, RewardStep
 from townlet.universe.compilers.terminals import AuthoredTerminal, CompiledTerminals
 from townlet.universe.errors import CompilationError
@@ -50,7 +51,7 @@ def _intrinsic(strategy: str = "rnd", **fields: Any) -> IntrinsicStrategyConfig:
 
 
 def _program(
-    drive: DriveConfig, *, meters=("energy",), affordances=("Bed",), variables=(), terminals=_LETHAL, gamma=_GAMMA
+    drive: RewardInputs, *, meters=("energy",), affordances=("Bed",), variables=(), terminals=_LETHAL, gamma=_GAMMA
 ) -> CompiledRewards:
     drive = pay_every_terminal(drive, CompiledTerminals(tuple(entry for entry in terminals.entries if entry.id == "energy_lethal_min")))
     return synthetic_program(drive, meters=meters, affordances=affordances, variables=variables, terminals=terminals, gamma=gamma)
@@ -437,7 +438,13 @@ class TestPotentialAdmission:
     @pytest.mark.parametrize("text", ['where(completed("Bed"), 1.0, 0.0)', 'where(interacted("Bed"), 1.0, 0.0)', "uniform(0.0, 1.0)"])
     def test_potential_refuses_interactions_and_draws(self, text):
         facts = FunctionFacts(
-            item_bounds={}, aspatial=False, affordances=frozenset({"Bed"}), deployed={"test": frozenset({"Bed"})}, widths={}, bounds={}
+            item_bounds={},
+            day_lengths={"test": None},
+            aspatial=False,
+            affordances=frozenset({"Bed"}),
+            deployed={"test": frozenset({"Bed"})},
+            widths={},
+            bounds={},
         )
         namespace = Namespace(variables=[("energy", "agent", "scalar", ())], item_profiles={}).with_function_facts(facts)
         origin = Origin(Path("."), 1, 1, "test:phi")

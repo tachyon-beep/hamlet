@@ -29,7 +29,6 @@ from tensorboard.util.tensor_util import make_ndarray
 
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME, action_ids, copy_authored_config
 from tests.test_townlet.utils.demo_db import latest_episodes, owned_batch
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import DemoDatabase
 from townlet.demo.run_identity import training_event_directory
 from townlet.demo.runner import DemoRunner
@@ -42,7 +41,7 @@ from townlet.recording.replay import ReplayManager
 from townlet.training.episode import NativeCompletionReason
 from townlet.training.tensorboard_logger import TensorBoardLogger
 
-WORLDS = ("joint-cedar", "joint-elm")
+WORLDS = ("w0", "w1")
 LIFESPAN = 10
 WATCHDOG_SECONDS = 600  # Deadlock guard only; ordering comes from the drain barrier.
 AT = "authored_terminal"
@@ -97,7 +96,6 @@ def _run(tmp_path: Path, *, end_ticks, interval=2, cap=None, budget=None, interr
     path = pack / "levels" / LEVEL_NAME / "run.yaml"
     authored = yaml.safe_load(path.read_text())
     authored["run"]["envelope"]["recording"] = {
-        "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
         "lane": 0,
@@ -180,7 +178,6 @@ def _run(tmp_path: Path, *, end_ticks, interval=2, cap=None, budget=None, interr
     ):
         runner = DemoRunner(
             config_dir=pack,
-            world_roster=WorldRosterDeclaration(WORLDS),
             db_path=tmp_path / "demo.db",
             checkpoint_dir=tmp_path / "checkpoints",
             max_episodes=2,

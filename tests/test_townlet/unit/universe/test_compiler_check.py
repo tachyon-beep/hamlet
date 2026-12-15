@@ -39,8 +39,8 @@ def test_check_replays_across_terminated_and_truncated_episodes(capsys):
 def test_check_unreachable_terminal_is_advisory(tmp_path, capsys):
     pack = tmp_path / "single_wait"
     shutil.copytree(FIXTURE, pack)
-    curriculum = pack / "levels/L0_check/curriculum.yaml"
-    curriculum.write_text(curriculum.read_text().replace("[WAIT, PAUSE]", "[WAIT]"))
+    settings_path = pack / "levels/L0_check/level.yaml"
+    settings_path.write_text(settings_path.read_text().replace("[WAIT, PAUSE]", "[WAIT]"))
 
     assert _check(pack, "L0_check", 12, 7) == 0
     out = capsys.readouterr().out
@@ -66,7 +66,7 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
+    expression: null
     exposed_to: []
     initial_value: 0.0
     bounds: null
@@ -74,21 +74,21 @@ variables:
         )
     )
     actions = pack / "actions.yaml"
-    actions.write_text(
-        actions.read_text().replace(
-            "    description: Another way to wait",
-            """    description: Write only to hidden state
-    writes:
-    - variable_id: hidden
-      expression: hidden + uniform(1.0, 2.0)
-      condition: null
-      composition: overwrite
-      phase: after_interactions
-      priority: 0
-      clamp: null
-      telemetry_label: hidden_write""",
-        )
-    )
+    document = yaml.safe_load(actions.read_text())
+    pause = next(action for action in document["actions"]["custom_actions"] if action["name"] == "PAUSE")
+    pause["writes"] = [
+        {
+            "variable_id": "hidden",
+            "expression": "hidden + uniform(1.0, 2.0)",
+            "condition": None,
+            "composition": "overwrite",
+            "phase": "after_interactions",
+            "priority": 0,
+            "clamp": None,
+            "telemetry_label": "hidden_write",
+        }
+    ]
+    actions.write_text(yaml.safe_dump(document, sort_keys=False))
 
     assert _check(pack, "L0_check", 12, 7) == 0
     assert "No indistinguishable actions" in capsys.readouterr().out
@@ -135,7 +135,7 @@ def _reporting_pack(tmp_path: Path) -> Path:
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
     }
     variables["variables"]["declarations"] += [
         {"id": "hidden", **common, "exposed_to": [], "initial_value": 0.0, "bounds": None},
@@ -143,6 +143,7 @@ def _reporting_pack(tmp_path: Path) -> Path:
         {
             "id": "gauge",
             **common,
+            "semantic_type": "custom",
             "exposed_to": ["agent"],
             "initial_value": 10.0,
             "bounds": [0.0, 10.0],
@@ -159,9 +160,11 @@ def _reporting_pack(tmp_path: Path) -> Path:
             "composition": "additive_delta",
             "condition": None,
             "clamp": None,
-            "effect": None,
+            "phase": None,
+            "priority": None,
+            "telemetry_label": None,
         }
-        return {"id": rule_id, "phase": "tick", "condition": condition, "writes": [write]}
+        return {"id": rule_id, "priority": None, "phase": "tick", "condition": condition, "writes": [write]}
 
     rules["rules"]["rules"] += [conditioned_rule("never_rule", "fuel > 100.0"), conditioned_rule("held_rule", "fuel <= 10.0")]
     (pack / "levels/L0_check/rules.yaml").write_text(yaml.safe_dump(rules, sort_keys=False))
@@ -201,8 +204,8 @@ def _reporting_pack(tmp_path: Path) -> Path:
     (pack / "levels/L0_check/affordances.yaml").write_text(yaml.safe_dump(affordances, sort_keys=False))
     environment = pack / "environment.yaml"
     environment.write_text(environment.read_text().replace("affordances: []", "affordances: [{name: Locked}, {name: Open}]"))
-    curriculum = pack / "levels/L0_check/curriculum.yaml"
-    curriculum.write_text(curriculum.read_text().replace("enabled_affordances: []", "enabled_affordances: [Locked, Open]"))
+    settings_path = pack / "levels/L0_check/level.yaml"
+    settings_path.write_text(settings_path.read_text().replace("enabled_affordances: []", "enabled_affordances: [Locked, Open]"))
     return pack
 
 
@@ -269,3 +272,23 @@ def test_check_reports_nothing_for_a_flat_brain(capsys):
     out = capsys.readouterr().out
     assert "Brain reads sums only" not in out
     assert "Near-twins" not in out
+
+
+def test_token_census_advisory_appears_only_in_check(tmp_path, capsys, caplog):
+    pack = tmp_path / "large_census"
+    shutil.copytree("configs/test/item_profile_rows", pack, ignore=shutil.ignore_patterns(".compiled"))
+    items_path = pack / "items.yaml"
+    items = yaml.safe_load(items_path.read_text())
+    items["items"]["max_items_in_world"] = 65
+    items_path.write_text(yaml.safe_dump(items, sort_keys=False))
+
+    assert main(["compile", str(pack)]) == 0
+    compiled = capsys.readouterr()
+    assert "Token census advisory" not in compiled.out + compiled.err + caplog.text
+    assert main(["inspect", str(pack), "--level", "L0_items"]) == 0
+    assert "ADVISORY" not in capsys.readouterr().out
+    assert _check(pack, "L0_items", 1, 7) == 0
+    checked = capsys.readouterr()
+    assert checked.out.count("Token census advisory") == 1
+    assert "item=65" in checked.out
+    assert "Token census advisory" not in checked.err + caplog.text

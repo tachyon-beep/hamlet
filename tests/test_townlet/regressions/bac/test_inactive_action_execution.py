@@ -75,12 +75,13 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
             level / "arena.yaml",
             {
                 "arena": {
+                    "max_structure_regions": 0,
                     "blocked": [],
                     "axes": [{"size": 8, "boundary": "clamp"}] * 2,
                     "zones": {},
                     "placement": {
                         "resample": "every_episode",
-                        "affordances": {name: {"type": "random", "zone": None} for name in documents["curriculum"]["enabled_affordances"]},
+                        "affordances": {name: {"type": "random", "zone": None} for name in documents["level"]["enabled_affordances"]},
                     },
                     "spawn": {"type": "random", "zone": None, "avoid_affordances": True},
                 }
@@ -93,6 +94,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
             [
                 {
                     "id": "authored_early_death",
+                    "priority": None,
                     "phase": "after_effects",
                     "condition": "(agent_id < 2) and (tick >= 1)",
                     "writes": [
@@ -102,7 +104,9 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
                             "composition": "overwrite",
                             "condition": None,
                             "clamp": None,
-                            "effect": None,
+                            "phase": None,
+                            "priority": None,
+                            "telemetry_label": None,
                         }
                     ],
                 }

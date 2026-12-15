@@ -220,6 +220,7 @@ def test_for_each_inventory_items_skips_empty_and_uses_ints():
     # Mock VFS registry for item durability values indexed by item_id
     class DummyVFS:
         device = torch.device("cpu")
+        day_length = None
         agent_state_names = ()  # no meters: the loop writes item state only
 
         def __init__(self):

@@ -7,6 +7,7 @@ import math
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.curiosity import rnd_provider
 from townlet.exploration.rnd import NonFiniteRewardError, RNDExploration
 
 OBS = 6
@@ -15,7 +16,7 @@ MESSAGE = "must be finite floating rows"
 
 def _rnd(batch: int = 4) -> RNDExploration:
     torch.manual_seed(0)
-    return RNDExploration(
+    return rnd_provider(
         obs_dim=OBS, training_batch_size=batch, cardinality=8, rng=None, service_clock_unit="vector_tick", device=torch.device("cpu")
     )
 

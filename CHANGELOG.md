@@ -6,7 +6,106 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-Pre-release, version 0.2.0.
+### 0.2.1
+
+Use the [migration tool](scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
+to copy 0.2.0 configurations to a new directory. The loader does not upgrade old files.
+Validate each converted pack, recompile it and start a new training run.
+
+#### Breaking changes
+
+- Each level now declares `level:` in `levels/<id>/level.yaml`. Move the former
+  `curriculum:` fields there, including any pack defaults, and replace `enabled_actions: null`
+  with `enabled_actions: {custom: []}`. Artifacts and checkpoints use `level_hash` in place of
+  `curriculum_hash`. Set `level.progress_measure` to a measure name or `null`.
+  The static clock and adaptive RND consume eligible per-world samples, with
+  cuts excluded. A selected measure's declaration now gates exact resume.
+- Move `drive.intrinsic` to `learner.intrinsic`. For `adaptive_rnd` declare a
+  progress measure, `measure_window` and an absolute `target`. The migrator
+  preserves the old duration rule as an explicit live-transition measure.
+  See [annealing and provider scaling](docs/config-schemas/learner.md#annealing).
+- Declare `learner.reward_transform`. The migration writes `{type: none}`.
+  Optional `clip` and `running_scale` affect DQN targets. Replay and evaluation
+  retain the original reward. Checkpoints carry the running scale.
+- A `q` head must declare `activation`, `layer_norm` and `dropout`, even when its hidden layer
+  list is empty. The migration uses `relu`, `true` and `0.0` to retain the former behavior.
+  The brain identity changes. The `dueling_q` fields stay the same.
+- Every grid arena, including a character map, requires `max_structure_regions`. Use `0` on
+  an open grid. The compiler refuses a count above the cap. Each orthogonally connected
+  blocked region publishes one `structure` token. Partial vision reports the position,
+  extent and count of visible cells only.
+- The `item` token gains `item_slot` for joining the item's exposed `variable_element` rows,
+  including on the ground. The holder's inventory slot stays in `owner_slot`. The new encoding
+  `token-2.1` moves `token_type_schema_hash` from `1bfd0b775e0034eb…` to `5381c6505095d490…`.
+- In-world reductions now require a filter and an empty value. Replace the six `*_agents`
+  calls with `*_over(value, where: predicate, empty: fallback)`. A filter can exclude the
+  world's only agent. A reduction never pools worlds.
+- Inlined scalar variables now keep their float32 storage type. A delay that read a
+  scalar with an integer formula must supply an [integer expression](docs/config-schemas/effects.md#delayed-work).
+- `time_in_window(time, start, end)` uses the active level's `day_length`. Reconcile any
+  conflicting fourth argument before migration. Use `perlin_noise` for the gradient field
+  previously also named `simplex_noise`. Clock periods and integer literals must fit in
+  signed 64 bits. The clock capability enters the identity of checked expressions, so
+  action and rule hashes can change even where no window is used.
+- Training derives world IDs in order from the positive integer `run.identity.worlds`.
+  Strings, floats and booleans are refused. Remove `--world-roster`
+  from launch and resume commands. See the roster in `inspect` and `<metrics-db>.run.json`.
+- The declaration schema is now `4.0.0`, the compiled schema is `1.94` and the checkpoint
+  format is `36`. Effective telemetry v6 records `settings.level_name` and the resolved
+  `settings.level`. TensorBoard HParams v6 uses `level_hash`.
+- Each pack now requires [`evaluation_worlds.world_ids`](docs/config-schemas/evaluation.md)
+  disjoint from every training roster. Each evaluation protocol requires `baselines`.
+  Use `--baseline NAME` to score a declared uniform legal or constant action policy
+  against the same held-out worlds as a checkpoint.
+- Policy evaluation writes `policy-evaluation-v9`. Reports include both rosters, the
+  chosen policy, action counts, the winning terminal, outcome and success score.
+  A cap counts as zero on the success curve.
+- Declare `source_affordance` and `writes` on actions, `expression` on
+  variables, and `priority` on rules. Rule writes require `phase`,
+  `priority` and `telemetry_label`. Use `null` to select the documented
+  derivation. Priorities, including derived ones, must be nonnegative signed
+  64-bit integers. Remove the old `effect` label. Replace `composition: clamp`
+  and `composition: last_write_wins` with `overwrite` and keep any `clamp`
+  bounds. Changing a diagnostic label preserves exact resume.
+- Remove `tags` from item types. Declare `duration`, `cooldown` and all five
+  interaction lists. Each custom verb needs a nonempty command list.
+  `items_appearance` requires `items` and each spawn needs `max_total` and
+  `when`. Use `[]` for no entries and `null` for no limit or predicate.
+  The compiler owns `when_ast` and rejects it in YAML.
+- Declare names in `variables.item_profiles`. Replace `profile` on item
+  variables and `vfs_profile` on item types with `item_profile`.
+- Omit `semantic_type` on hidden variables, even if its value was `null`.
+  Exposed variables, including clocks, still need `semantic_type` and
+  `normalization`. Their labels contribute to observation and resume identity.
+- Remove `run.envelope.recording.enabled`. A recording block turns recording
+  on. To turn it off, replace the entire block with `recording: null`.
+- [Checkpoint names](docs/config-schemas/run.md#checkpoints-and-recordings)
+  now identify the save sequence and the next zero-based batch episode.
+  For example, `checkpoint_save00001_next00014.pt` is save 1 after 14
+  completed episodes. Use the save number for `--rewind-to-sequence`.
+  Keep the matching `.pt.sha256` file. Old `checkpoint_ep*.pt` files
+  require a fresh training run.
+
+#### Episode measures
+
+- Packs can declare [measures](docs/config-schemas/measures.md) for terminal and outcome
+  rates, final scalar values and live transition counts. Training and evaluation record
+  the declaration, its hash, each world's reading and the aggregate over eligible worlds.
+  A level can replace the whole declaration. The migration writes an explicit duration
+  measure for adaptive learners.
+- `python -m townlet.universe check` validates sources and prints the latest completed
+  sample. Reporting-only edits preserve rewards, observations and resume compatibility.
+  The selected progress measure also controls the clock and any adaptive annealing.
+
+#### Diagnostics
+
+- Run `python -m townlet.universe check` for token census advice. Compilation
+  and text inspection no longer emit the advisory lines.
+- `python -m townlet.universe check` warns when a sampled scalar change leaves a value
+  close to a literal terminal threshold. The advisory leaves float32 comparisons, episode
+  timing and the command's exit status unchanged.
+
+### 0.2.0 pre-release
 
 - Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.
 - A universe compiler that turns a YAML config pack (variables, rules, affordances, effects,
@@ -19,7 +118,6 @@ Pre-release, version 0.2.0.
   opening hours are an `available_when` conjunct. Meters publish as `variable_element` tokens, and a
   token-set brain declares `encoder.slot_identity`. The viewer's meter labels, formats, colours and
   critical thresholds are declared in the observer-only `presentation` family.
-- Each blocked arena cell publishes a `structure` token.
 - A pack compiles to one artifact that serves every level; there is no primary level. The cache is
   `.compiled/universe-<provenance>.msgpack`, one per pack. `compile`, `validate` and `inspect` print
   one row per level, `inspect --level` shows one level, and every consumer (environment, checkpoint,

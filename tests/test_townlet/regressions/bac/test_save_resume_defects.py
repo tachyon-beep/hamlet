@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import shutil
 import sqlite3
@@ -14,7 +13,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import read_checkpoint_frontier
 from townlet.demo.runner import DemoRunner
 from townlet.training.checkpoint_utils import load_checkpoint_publication
@@ -36,7 +34,6 @@ def _run(root: Path, pack: Path, max_episodes: int, *, checkpoints: str | Path =
         config_dir=pack,
         db_path=root / "demo.db",
         checkpoint_dir=root / checkpoints,
-        world_roster=WorldRosterDeclaration(("only",)),
         level_name=_LEVEL,
         max_episodes=max_episodes,
     ) as runner:
@@ -67,7 +64,7 @@ def _resumed_in_place(root: Path, *, episodes: int) -> None:
 def test_zero_episode_invocation_leaves_the_directory_startable(tmp_path: Path) -> None:
     pack, root = _pack(tmp_path), tmp_path / "run"
     _run(root, pack, 0)
-    [checkpoint] = root.rglob("checkpoint_ep*.pt")
+    [checkpoint] = root.rglob("checkpoint_save*.pt")
     ref, payload = load_checkpoint_publication(checkpoint, source_run_id=None, requested_mode="inference")
     assert ref.next_episode == 0 and payload["checkpoint_boundary"]["save_reason"] == "final"
     assert payload["native_boundary"]["kind"] == "INITIAL"
@@ -96,7 +93,9 @@ def test_missing_checkpoint_refuses_naming_the_expected_file(tmp_path: Path, fau
     with pytest.raises(ValueError, match="new output directory") as refusal:
         _run(root, pack, 6, checkpoints=checkpoints)
 
-    assert str(checkpoint_path(root / checkpoints, run_id=latest.run_id, sequence=latest.sequence)) in str(refusal.value)
+    assert str(
+        checkpoint_path(root / checkpoints, run_id=latest.run_id, sequence=latest.sequence, next_episode=latest.next_episode)
+    ) in str(refusal.value)
     assert _tree(root) == before
 
 
@@ -138,13 +137,11 @@ def _check_cli_refusal(tmp_path: Path, *, log_fault: str) -> None:
         log.write_bytes(b"old log\n")
     if log_fault == "read_only_rewind":
         log.chmod(0o444)
-    roster = tmp_path / "roster.json"
-    roster.write_text(json.dumps(runner.world_roster.to_dict()))
     shutil.rmtree(pack / ".compiled", ignore_errors=True)
     before = _tree(tmp_path)
     mistyped = root / "mistyped" / "nested"
     frontier = read_checkpoint_frontier(runner.db_path)
-    expected = checkpoint_path(mistyped, run_id=runner.training_run.run_id, sequence=frontier.sequence)
+    expected = checkpoint_path(mistyped, run_id=runner.training_run.run_id, sequence=frontier.sequence, next_episode=frontier.next_episode)
     result = subprocess.run(
         [
             sys.executable,
@@ -155,8 +152,6 @@ def _check_cli_refusal(tmp_path: Path, *, log_fault: str) -> None:
             _LEVEL,
             "--episodes",
             "3",
-            "--world-roster",
-            str(roster),
             "--inference-port",
             "0",
             "--metrics-db",

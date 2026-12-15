@@ -36,6 +36,7 @@ POPULATION_CHECKPOINT_KEYS = {
     "training_step_counter",
     "optimizer_parameter_updates",
     "optimizer_update_origin",
+    "reward_transform",
     "clock_ledger",
     "vector_step_progress",
     "replay_buffer",
@@ -164,7 +165,7 @@ def simple_brain_config():
             description="Test brain config",
             encoder=dict(type="flat_mlp", hidden=[128, 64], activation="relu", dropout=0.0, layer_norm=False),
             memory=dict(type="none"),
-            head=dict(type="q", hidden=[]),
+            head=dict(type="q", hidden=[], activation="relu", layer_norm=True, dropout=0.0),
         )
     )
 

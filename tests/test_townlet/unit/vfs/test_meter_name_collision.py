@@ -49,7 +49,7 @@ def _declaration(variable_id: str, scope: str = "agent", **extra: Any) -> dict[s
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -145,7 +145,7 @@ def test_item_variable_named_like_a_meter_is_a_separate_namespace(tmp_path: Path
         _declaration(
             METER,
             scope="item",
-            profile="garment_stats",
+            item_profile="garment_stats",
             readable_by=["engine", "agent"],
             bounds=None,
             initial_value=0.6,

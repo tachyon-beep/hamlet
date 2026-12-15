@@ -3,7 +3,7 @@
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import mutate_curriculum_yaml, mutate_stratum_yaml
+from tests.test_townlet.helpers.config_builder import mutate_level_yaml, mutate_stratum_yaml
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 
 
@@ -21,7 +21,7 @@ def test_gridnd_4d_partial_observability_is_supported(config_pack_factory) -> No
         }
 
     mutate_stratum_yaml(config_dir, set_gridnd)
-    mutate_curriculum_yaml(config_dir, lambda data: data["curriculum"].update({"active_vision": "partial", "vision_range": 0.5}))
+    mutate_level_yaml(config_dir, lambda data: data["level"].update({"active_vision": "partial", "vision_range": 0.5}))
     arena_path = config_dir / "levels" / "L0_test" / "arena.yaml"
     arena = yaml.safe_load(arena_path.read_text())
     arena["arena"]["axes"] = [{"size": 5, "boundary": "clamp"}] * 4

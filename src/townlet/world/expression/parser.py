@@ -1,17 +1,23 @@
 """Expression parser using pyparsing."""
 
+import math
+from fractions import Fraction
 from functools import lru_cache
 from threading import Lock
 from typing import cast
 
 from pyparsing import (
+    Empty,
     Forward,
+    Group,
     Keyword,
     Literal,
+    Located,
     MatchFirst,
     Optional,
     ParseBaseException,
     ParseException,
+    ParseFatalException,
     ParserElement,
     QuotedString,
     Regex,
@@ -33,6 +39,8 @@ from townlet.world.expression import (
     UnaryOp,
     Variable,
 )
+from townlet.world.expression.ast_nodes import WindowBound
+from townlet.world.expression.functions import FUNCTION_SPECS, SHAPE_AGENT_REDUCTION, number_literal
 from townlet.world.expression.references import EXPRESSION_KEYWORDS, IDENTIFIER_BODY_CHARS, IDENTIFIER_START_CHARS
 
 # Enable packrat parsing for performance
@@ -108,14 +116,53 @@ class ExpressionParser:
         rparen = Suppress(")")
         comma = Suppress(",")
 
-        def make_function_call(tokens):
-            func_name = tokens[0]
-            args = tuple(tokens[1:])
-            return FunctionCall(function_name=func_name, arguments=args)
+        def exact_bound(source, arg, value: int | float | None) -> Fraction | None:
+            # number_literal already proved this consists of one literal, possibly
+            # parenthesized or negated. Recover the digits before Python rounds them.
+            if value is None or (isinstance(value, float) and not math.isfinite(value)):
+                return None
+            if isinstance(value, int) or value == 0:
+                return Fraction(value)
+            text = source[arg.locn_start : arg.locn_end]
+            magnitude = Fraction("".join(text.split()).replace("(", "").replace(")", "").lstrip("+-"))
+            return -magnitude if value < 0 else magnitude
 
-        function_call = (identifier + lparen + Optional(expression_ref + (comma + expression_ref)[...]) + rparen).set_parse_action(
-            make_function_call
-        )
+        def make_function_call(source, location, tokens):
+            name, *args = tokens
+            spec = FUNCTION_SPECS.get(name)
+            labels = tuple(arg.value[0] if len(arg.value) == 2 else None for arg in args)
+            if spec is not None and spec.shape == SHAPE_AGENT_REDUCTION:
+                if labels != (None, "where", "empty"):
+                    raise ParseFatalException(
+                        source, location, f"Function '{name}' needs a value, a where: filter and an empty: fallback. Write {spec.signature}"
+                    )
+            elif any(labels):
+                raise ParseFatalException(source, location, f"Function '{name}' takes only positional arguments")
+            # Labels have a single canonical order. All three operands stay ordinary AST
+            # children so dependency discovery, inlining and the artifact codec see each one.
+            operands = [arg.value[-1] for arg in args]
+            if name == "time_in_window" and len(operands) == 3:
+                # Only decimal bounds need help. Integers already wrap exactly.
+                first, last = number_literal(operands[1]), number_literal(operands[2])
+                if isinstance(first, float) or isinstance(last, float):
+                    start = exact_bound(source, args[1], first)
+                    end = exact_bound(source, args[2], last)
+                    if start is not None and end is not None and (end - start).denominator == 1:
+                        span = str((end - start).numerator)
+                        if isinstance(last, float):
+                            operands[2] = WindowBound(value=last, span_ticks=span)
+                        elif isinstance(first, float):
+                            operands[1] = WindowBound(value=first, span_ticks=span)
+            return FunctionCall(function_name=name, arguments=tuple(operands))
+
+        def missing_value(source, location, _tokens):
+            # A colon commits to a named argument. Don't backtrack to the outer
+            # call's opening parenthesis when its value is missing.
+            raise ParseFatalException(source, location, "Expected an expression after ':'")
+
+        named_value = expression_ref | Empty().set_parse_action(missing_value, call_during_try=True)
+        argument = Group(Located((identifier + Suppress(":") + named_value) | expression_ref))
+        function_call = (identifier + lparen + Optional(argument + (comma + argument)[...]) + rparen).set_parse_action(make_function_call)
 
         # Path access or variable
         def make_path_access(tokens):
@@ -159,7 +206,12 @@ class ExpressionParser:
                 op_type = op_map.get(op_str)
                 if op_type is None:
                     raise ValueError(f"Unknown unary operator: {op_str}")
-                result = UnaryOp(op=op_type, operand=result)
+                # The int64 minimum fits, but its positive magnitude cannot be
+                # materialized as a tensor before applying the unary minus.
+                if op_type is OperatorType.SUB and isinstance(result, Constant) and type(result.value) is int and result.value == 1 << 63:
+                    result = Constant(value=-(1 << 63))
+                else:
+                    result = UnaryOp(op=op_type, operand=result)
             return result
 
         # Binary operator helpers (LEFT-associative)
@@ -253,18 +305,21 @@ class ExpressionParser:
         with _PARSE_LOCK:
             try:
                 return _parse_text(text)
+            except ParseFatalException as exc:
+                # Preserve the call's own signature diagnostic, including for nested calls.
+                raise _syntax_error(text, exc.loc, exc.msg) from None
             except ParseBaseException as exc:
-                raise _syntax_error(text, exc.loc) from None
+                raise _syntax_error(text, exc.loc, "Syntax error") from None
 
 
-def _syntax_error(text: str, loc: int) -> ParseException:
+def _syntax_error(text: str, loc: int, message: str) -> ParseException:
     """Report where parsing stopped, in place of pyparsing's dump of the expected grammar.
 
     ParseException's own text adds what it found there ("found '*'" or "found end of text") and the position.
     """
     while loc < len(text) and text[loc].isspace():
         loc += 1
-    return ParseException(text, loc, "Syntax error")
+    return ParseException(text, loc, message)
 
 
 _GRAMMAR = ExpressionParser._build_grammar()

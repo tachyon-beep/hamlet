@@ -27,7 +27,6 @@ from types import MappingProxyType
 
 from townlet.config.resolved_launch import ResolvedLaunch, resolve_launch
 from townlet.config.run_config import RunConfig
-from townlet.config.world_roster import WorldRosterDeclaration
 
 # Import DemoRunner at module level to avoid atexit threading issues on Python 3.13 and later
 # (importing TensorBoard/TensorFlow in background threads triggers atexit registration errors)
@@ -62,7 +61,6 @@ class UnifiedServer:
         inference_port: int = 8766,
         level_name: str = "L1_full_observability",
         *,
-        world_roster: WorldRosterDeclaration,
         metrics_db: Path | None = None,
         rewind_to_sequence: int | None = None,
         inference_host: str = LOOPBACK_HOST,
@@ -76,14 +74,10 @@ class UnifiedServer:
             total_episodes: Total number of episodes to train
             checkpoint_dir: Directory for checkpoints (auto-generated if None)
             inference_port: Port for inference WebSocket server
-            world_roster: Explicit authored world identities in requested lane order.
             rewind_to_sequence: Discard later checkpoints and outputs before resuming.
             inference_host: Interface the viewer listens on; loopback unless explicitly widened.
             inference_extra_origins: Browser origins the viewer's CORS allows besides the frontend dev server's.
         """
-        if not isinstance(world_roster, WorldRosterDeclaration):
-            raise TypeError("UnifiedServer requires an explicit WorldRosterDeclaration")
-        self.world_roster = world_roster
         entry = Path(config_dir).resolve()
         if entry.parent.name == "levels":
             if level_name != entry.name:
@@ -394,7 +388,6 @@ class UnifiedServer:
                 db_path=self.metrics_db,
                 checkpoint_dir=str(self.checkpoint_dir),
                 max_episodes=self.total_episodes,
-                world_roster=self.world_roster,
                 rewind_to_sequence=self.rewind_to_sequence,
             ) as runner:
                 if runner.compiled.metadata.config_hash != self.resolved_launch.compiled.metadata.config_hash:

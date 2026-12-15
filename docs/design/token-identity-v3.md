@@ -11,10 +11,11 @@ build spec. Rulings made after it was written supersede it where they differ (de
   R1 fires, per token type with two or more value-carrying slots.
 - **D:** traits are one root mapping per family, `traits: {role: [entity, ...]}` (`traits: {}`
   when none), replacing §3.1's per-entity list.
-- **Item join, §2.4 (13 Dec):** §2.4's premise does not hold in code. The `item` token's
-  `owner_slot` is the holder's inventory slot (-1 on the ground); the item's `variable_element`
-  rows carry the item's own slot. Ruled: the item token gets its own slot field beside the
-  holder's slot. Not built yet.
+- **Item join, §2.4 (q53a, built in 0.2.1).** Use `item_slot` on an item token to match
+  `owner_slot` on that item's state rows. The item's `owner_slot` describes its holder.
+- **Structure (q30, built in 0.2.1).** The per-cell examples below predate
+  [blocked regions](../architecture/STRATA.md#74-walls-and-the-structure-token). A learned
+  region identity is keyed by the complete set of cells.
 
 Pin: `/home/john/hamlet/.claude/worktrees/id-design` at `edae10bd2d3`. v1 and v2 are unchanged
 and are cited here only for evidence tables. Everything normative is in this file.

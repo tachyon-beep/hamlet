@@ -41,7 +41,7 @@ from townlet.training.load_modes import select_latest_checkpoint
 
 pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason="a cross-device read needs a CUDA device")
 
-ROSTER = WorldRosterDeclaration(tuple(f"xdev-{index}" for index in range(8)))
+ROSTER = WorldRosterDeclaration(tuple(f"w{index}" for index in range(8)))
 REFUSING = ("evaluate-source_snapshot", "serve-source_snapshot", "resume")
 POLICIES = ("reward_statistics_only", "read_only", "local_learning")
 VARIANTS = ("shared-adaptive_rnd", "per_world-icm")
@@ -53,7 +53,6 @@ def _runner(pack: Path, root: Path, episodes: int) -> DemoRunner:
         max_episodes=episodes,
         checkpoint_dir=root / "checkpoints",
         db_path=root / "training.db",
-        world_roster=ROSTER,
         level_name=LEVEL,
     )
 
@@ -206,7 +205,6 @@ CARRY = {
     "scope": "agent",
     "type": "scalar",
     "lifetime": "persistent",
-    "semantic_type": "custom",
     "exposed_to": [],
     "bounds": None,
     "initial_value": 0.25,
@@ -222,10 +220,10 @@ def _pack(root: Path, variant: str) -> Path:
     variables["variables"]["declarations"].append(CARRY)
     variables_path.write_text(yaml.safe_dump(variables, sort_keys=False))
     if variant == "per_world-icm":
-        drive_path = pack / "levels" / LEVEL / "drive.yaml"
-        drive = yaml.safe_load(drive_path.read_text())
-        drive["drive"]["intrinsic"] = declare_intrinsic("icm", scope="per_world").model_dump()
-        drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+        learner_path = pack / "levels" / LEVEL / "learner.yaml"
+        learner_doc = yaml.safe_load(learner_path.read_text())
+        learner_doc["learner"]["intrinsic"] = declare_intrinsic("icm", scope="per_world").model_dump()
+        learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     return pack
 
 
@@ -262,7 +260,7 @@ def _served(results: dict[str, Any], *, reader: str) -> None:
     assert len(digests) == 1 and all(digests), results
     for policy in POLICIES:
         survival = results[f"evaluate-{policy}"]["survival"]
-        assert len(survival) == len(ROSTER.world_ids) and min(survival) >= 1, (policy, survival)
+        assert len(survival) == 2 and min(survival) >= 1, (policy, survival)
         served = results[f"serve-{policy}"]
         assert re.fullmatch(reader, served["device"]), (policy, served["device"])
         assert served["off_device"] == [], (policy, served["off_device"])

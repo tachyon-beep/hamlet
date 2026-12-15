@@ -129,8 +129,10 @@ default; both must exist, and self-play is the case for shared.
 levels, emit (COMPILER.md §2). There is no optimization stage. **Nothing reads YAML past compile
 time**: the runtime is built from the artifact through `CompiledUniverse.create_environment(...)`.
 
-Declarations are discovered by their wrapper and scope, not by filename
-(`docs/config-schemas/declarations.md`).
+The compiler discovers declarations by wrapper and scope. In 0.2.1 each level supplies one
+`level:` declaration, conventionally in `levels/<id>/level.yaml`. It defines the level's
+vision and clock, names the enabled actions and affordances, and sets the episode cap.
+The [level settings](../config-schemas/declarations.md#level-settings) gate resume.
 
 `compile` compiles the whole pack. *Landed since (#124, 00f971ec):* one artifact per pack (#19).
 `UniverseCompiler().compile(pack, *, use_cache, write_cache)` (`universe/compiler.py:143`)
@@ -148,8 +150,8 @@ than refuses, and a clean result is not a proof (COMPILER.md §7).
 
 Family hashes come from the declaration registry (`universe/families.py`), over resolved values,
 not text. Training resume and serving gate on the registered resume families, the VFS identity,
-the encoder's token contract, the action count and the world roster. `experiment` and
-`evaluation` are recorded, not gates; `config_hash` and `provenance_id` are cache fingerprints
+the encoder's token contract, the action count and the world roster. `experiment`,
+`evaluation_worlds` and `evaluation` are recorded separately. `config_hash` and `provenance_id` are cache fingerprints
 only. Do not count hash fields in a document: read them from `families.py` (COMPILER.md §9).
 
 ### 3.3 Why the contract matters
@@ -202,17 +204,15 @@ episodes end on authored terminals (`terminals.yaml`), and `L3_temporal_mechanic
 through `available_when`. Bitwise-equal traces across landings still prove nothing about effects
 and items, which no shipped demonstration level touches.
 
-**Parses but inert.** Five normalisation kinds that never compile, `clamp` and
-`last_write_wins` behaving as `overwrite`, item `tags`, a zero effect budget, and labels with no
-emitter (COMPILER.md §12.2; VFS.md §1). The rule (q25) is that an accepted option nothing
-consumes is refused or cut. *Landed since (#125):* `for_each … as:` is deleted,
-`for_each: active_effects` is refused at compile, and `max_active_effects` is capped at 64 per
-scope (`universe/validation/limits.py:27`).
+**Unused settings (q25).** The compiler rejects obsolete command binders,
+unused item tags and obsolete write modes. A scope with declared effects
+requires a budget from 1 to 64. Write labels identify a failure in diagnostics.
+See [compiler checks](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built)
+for the remaining limits on normalization.
 
 **Embodied assumptions still in code.** Position is substrate state, not an agent variable;
 access control knows only `engine` and `agent`; a multi-tick affordance needs the day clock
-switched on; the curriculum clock and adaptive curiosity read survival time, not the declared
-outcome (UAC.md §8; EXPERIMENTS.md §2). *Landed since (#121):* costs on meters only and the
+switched on. The clock and adaptive curiosity now use a [declared measure](../config-schemas/measures.md#measure-progress). *Landed since (#121):* costs on meters only and the
 24-tick opening hours are gone; a price is a `requires` conjunct and a command on any variable
 (q26), and hours are an `available_when` conjunct.
 
@@ -223,11 +223,13 @@ command summary cut, token identity v3; UAC.md §9), one artifact per pack in #1
 learning check in #125 (`scripts/learning_check/`; results in README "Learning check"):
 `L0_0_minimal` beats a uniform-random and a wait-only policy, `L0_5_dual_resource` and
 `L1_full_observability` tie the wait-only policy, and the Low Energy Delirium contrast is
-untested. Its evaluation reuses the training roster and scores extrinsic return, so it is neither
-held out (q56) nor scored on a declared measure (q19). In 0.2.1 the
-[evaluator](../config-schemas/evaluation.md#episode-results) reports each world's winning
-terminal and outcome. Held-out evaluation and the item join fix (q53a, below) remain pending
-before step B.
+untested. These results measured extrinsic return on training worlds. The 0.2.1
+[evaluator](../config-schemas/evaluation.md) reports each held-out world's winning
+terminal and outcome for a checkpoint or named baseline. In 0.2.1
+each blocked region publishes one `structure` token under the declared grid cap
+(q30, [STRATA §7.4](STRATA.md#74-walls-and-the-structure-token)). The item token's
+`item_slot` joins to `owner_slot` on its exposed state rows, separately from the
+holder's inventory slot (q53a, [VFS §9.2](VFS.md)).
 
 > **John's ruling (11 Dec 2026, after the Gemini review triage):** three things land **before**
 > step B: the token type schema change (UAC.md §9) carrying a join key that ties each agent's and
@@ -237,27 +239,18 @@ before step B.
 > constant baselines. Step B follows them; step A follows step B. The first cut of step B ships a shared network only, with separate networks per agent
 > next (AGENTS.md §5).
 
-**Landed against a ruling (the ruling stands; the code is to be undone, ruled 13 Dec 2026).**
-*Not built yet* as ruled, at main 00f971ec:
+**0.2.1 integration.** Three changes supersede the interfaces on main at 00f971ec.
 
-- q27: general filtered reductions `*_over(group, var, where:, empty:)`. Main has unfiltered
-  `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and `all_agents`
-  (`world/expression/functions.py:2092-2150`, landed 13 Dec in #123), to be replaced.
-- q30: one `structure` token per blocked region, with a declared cap. Main publishes one slot per
-  blocked cell with no cap (`environment/token_publishers.py:528-545`, #121).
-- q32: `time_in_window` takes its period from `day_length`. Main takes it as a fourth argument,
-  `time_in_window(time, start, end, period)` (`world/expression/functions.py:2408-2420`).
-- q58: the training roster may be derived as `w0..wN-1`, shown by `inspect` and kept in the run.
-  Main requires a separate `--world-roster` JSON file (`scripts/run_demo.py:56-61`).
-- q53a (ruled 13 Dec, option a): the item token gets its own slot field beside the holder's
-  slot, so an item's `variable_element` rows join to its token. Main's item token carries only the
-  holder's inventory slot (-1 on the ground, `environment/token_publishers.py:322`), while the rows
-  carry the item's own slot (`universe/dto/token_spec.py:1185-1190`). Not built.
+- The [six reductions](../config-schemas/expressions.md) select agents in one world with
+  `where:` and require an explicit `empty:` result (q27). Under S1 the world has one agent.
+- `time_in_window(time, start, end)` reads the active level's `day_length` (q32).
+- The [training roster](../config-schemas/run.md) comes from the declared world count, appears
+  in `inspect` and is recorded in the run (q58).
+- One [held-out roster](../config-schemas/evaluation.md) serves every level in an experiment (q56).
 
 **Target, not built.** Several agents per world; several brains with scoping and pairings;
-filtered cross-agent reductions (`*_over`, q27); held-out evaluation world sets (q56; evaluation
-today takes the checkpoint's training roster, `demo/policy_evaluation.py:109-114`, 00f971ec);
-declared measures and experiment comparison; settings tiers and starters; templates; CAC; the
+named groups for cross-agent reductions (q27);
+experiment comparison on [declared measures](../config-schemas/measures.md); settings tiers and starters; templates; CAC; the
 brain's filter pipeline (perceive, remember, evaluate, filter, act); model export; evolutionary primitives (an evolution set after per-brain learners, q21; outside
 CAC, q50).
 

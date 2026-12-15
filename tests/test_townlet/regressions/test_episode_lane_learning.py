@@ -86,8 +86,8 @@ class AdmissionWitness:
     def reconcile_reward(self, state) -> None:
         env = self.population.env
         drive = env.level.drive
-        assert drive.intrinsic.base_weight == 0.1
-        assert drive.intrinsic.weight == "where(energy >= 0.2, 1.0, 0.0)"
+        assert env.level.learner.intrinsic.base_weight == 0.1
+        assert env.level.learner.intrinsic.weight == "where(energy >= 0.2, 1.0, 0.0)"
         # A lethal ending pays its 0.0 terminal term, so ``extrinsic`` below is zero on an authored terminal.
         assert [(term.kind, getattr(term, "terminal", None), term.when, term.value) for term in drive.extrinsic] == [
             ("step", None, "true", "0.01 + 0.5 * energy + 0.5 * health"),
@@ -490,7 +490,7 @@ def test_real_population_negative_controls_fail_independent_conformance(tmp_path
     assert actual == [(0, 2), (0, 2), (0, 2), (0, 2), (1, 5)]
     with pytest.raises(ValueError, match="duplicate|Duplicate|order/membership"):
         rig.complete()
-    assert rig.runtime.checkpoint_state()["bank"]["shared_backend"]["native"]["survival_history"] == []
+    assert rig.runtime.checkpoint_state()["bank"]["shared_backend"]["native"]["measure_history"] == []
 
 
 def test_real_truncation_done_corruption_fails_actual_loss_target(tmp_path: Path) -> None:

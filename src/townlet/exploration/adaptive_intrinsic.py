@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import math
+import re
+import statistics
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Literal
 
 import torch
 
+from townlet.config.terminals_config import TERMINAL_ID_PATTERN
 from townlet.exploration.base import ExplorationStrategy
 from townlet.exploration.rnd import PredictorServiceCounters, PredictorServiceReceipt, RNDExploration
 from townlet.exploration.world_curiosity_state import ServiceClock, WorldRNGState
@@ -22,71 +25,123 @@ class _PreparedAdaptive:
     consumed: bool
 
 
-ADAPTIVE_STATE_SCHEMA = "adaptive-intrinsic-state-v5"
+@dataclass(frozen=True, slots=True)
+class _MeasureWindow:
+    mean: float
+    variance: float
+    gate_open: bool
+
+
+def measure_window_reading(
+    history: list[float],
+    *,
+    window: int,
+    variance_threshold: float,
+    target: float,
+    better: Literal["higher", "lower"],
+) -> _MeasureWindow | None:
+    """Compute order-independent statistics from the exact ratios of the input floats."""
+    if type(history) is not list or len(history) > window:
+        raise ValueError("Adaptive history must be an owned list within the selected window")
+    try:
+        for value in history:
+            if type(value) not in (int, float) or not math.isfinite(value):
+                raise ValueError("Adaptive measure history requires finite scalars")
+        if len(history) < window:
+            return None
+        # A floating reduction can place an exactly equal mean one ULP past
+        # the strict target, even for a window of zeros and ones.
+        mean = float(statistics.mean(history))
+        variance = float(statistics.variance(history))
+    except OverflowError as error:
+        raise ValueError("Adaptive history cannot be represented for variance computation") from error
+    if not math.isfinite(variance) or not math.isfinite(mean):
+        raise ValueError("Adaptive history variance/mean is nonfinite")
+    if better == "higher":
+        reached = mean > target
+    else:
+        reached = mean < target
+    return _MeasureWindow(mean=mean, variance=variance, gate_open=variance < variance_threshold and reached)
+
+
+def advance_measure_window(
+    history: list[float],
+    weight: float,
+    sample: float,
+    *,
+    window: int,
+    variance_threshold: float,
+    target: float,
+    better: Literal["higher", "lower"],
+    decay_rate: float,
+    min_weight: float,
+) -> tuple[list[float], float]:
+    """Advance a validated window by one eligible sample, without mutating its owner."""
+    prospective = [*history, sample][-window:]
+    reading = measure_window_reading(prospective, window=window, variance_threshold=variance_threshold, target=target, better=better)
+    if reading is not None and reading.gate_open:
+        weight = max(weight * decay_rate, min_weight)
+    return prospective, weight
+
+
+def validate_measure_weight(
+    weight: float, reading: _MeasureWindow | None, *, initial_weight: float, min_weight: float, decay_rate: float
+) -> None:
+    """Validate a standalone or pre-completion weight against its own window."""
+    if type(weight) not in (float, int) or not min_weight <= weight <= initial_weight:
+        raise ValueError("Adaptive current weight is outside configured bounds")
+    if reading is None and weight != initial_weight:
+        raise ValueError("Adaptive weight must remain initial until the first full measure window")
+    if reading is not None and reading.gate_open and weight > max(min_weight, initial_weight * decay_rate):
+        raise ValueError("Adaptive weight does not reflect the open measure gate")
+
+
+ADAPTIVE_STATE_SCHEMA = "adaptive-intrinsic-state-v6"
 
 
 class AdaptiveIntrinsicExploration(ExplorationStrategy):
-    """RND with adaptive annealing based on survival variance.
+    """Anneal RND on stable, sufficiently good samples of a declared measure.
 
-    Automatically reduces intrinsic weight when agent demonstrates
-    consistent performance (low survival time variance).
-
-    Composition: Contains RNDExploration instance for novelty computation.
+    The target and variance threshold are in the measure's units and squared
+    units respectively. The selected direction determines which side of the
+    target permits decay.
     """
 
     def __init__(
         self,
-        obs_dim: int = 70,
-        embed_dim: int = 128,
-        rnd_learning_rate: float = 1e-4,
-        rnd_training_batch_size: int = 128,
-        initial_intrinsic_weight: float = 1.0,
-        min_intrinsic_weight: float = 0.0,
-        variance_threshold: float = 100.0,  # Increased from 10.0 to prevent premature annealing
-        min_survival_fraction: float = 0.4,  # Fraction of max_episode_length (e.g., 0.4 = 40%)
-        max_episode_length: int = 500,  # From curriculum config - used to compute absolute threshold
-        survival_window: int = 100,
-        decay_rate: float = 0.99,
-        epsilon_start: float = 1.0,
-        epsilon_min: float = 0.01,
-        epsilon_decay: float = 0.995,
-        device: torch.device = torch.device("cpu"),
         *,
+        obs_dim: int,
+        embed_dim: int,
+        rnd_learning_rate: float,
+        rnd_training_batch_size: int,
+        initial_intrinsic_weight: float,
+        min_intrinsic_weight: float,
+        variance_threshold: float,
+        progress_measure: str,
+        progress_better: Literal["higher", "lower"],
+        target: float,
+        measure_window: int,
+        decay_rate: float,
+        epsilon_start: float,
+        epsilon_min: float,
+        epsilon_decay: float,
+        device: torch.device,
         rng: WorldRNGState | None,
         service_clock_unit: Literal["vector_tick", "world_eligible_admission"],
         cardinality: int,
     ):
-        """Initialize adaptive intrinsic exploration.
-
-        Args:
-            obs_dim: Observation dimension
-            embed_dim: RND embedding dimension
-            rnd_learning_rate: Learning rate for RND predictor
-            rnd_training_batch_size: Batch size for RND training
-            initial_intrinsic_weight: Starting intrinsic weight
-            min_intrinsic_weight: Minimum intrinsic weight (floor)
-            variance_threshold: Variance threshold for annealing trigger
-            min_survival_fraction: Fraction of max_episode_length before allowing annealing (prevents "stable failure")
-            max_episode_length: Maximum steps per episode (from curriculum config)
-            survival_window: Number of episodes to track for variance
-            decay_rate: Exponential decay rate (weight *= decay_rate)
-            epsilon_start: Initial epsilon for epsilon-greedy
-            epsilon_min: Minimum epsilon
-            epsilon_decay: Epsilon decay rate
-            device: Device for tensors
-        """
-        self._validate_config(
-            {
-                "initial_intrinsic_weight": initial_intrinsic_weight,
-                "min_intrinsic_weight": min_intrinsic_weight,
-                "variance_threshold": variance_threshold,
-                "min_survival_fraction": min_survival_fraction,
-                "max_episode_length": max_episode_length,
-                "survival_window": survival_window,
-                "decay_rate": decay_rate,
-            }
-        )
-        # RND instance (composition)
+        self.initial_intrinsic_weight = initial_intrinsic_weight
+        self.current_intrinsic_weight = initial_intrinsic_weight
+        self.min_intrinsic_weight = min_intrinsic_weight
+        self.variance_threshold = variance_threshold
+        self.progress_measure = progress_measure
+        self.progress_better = progress_better
+        self.target = target
+        self.measure_window = measure_window
+        self.decay_rate = decay_rate
+        self.device = device
+        self.measure_history: list[float] = []
+        self._validate_config(self._config())
         self.rnd = RNDExploration(
             obs_dim=obs_dim,
             embed_dim=embed_dim,
@@ -101,48 +156,36 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
             cardinality=cardinality,
         )
 
-        # Annealing parameters
-        self.initial_intrinsic_weight = initial_intrinsic_weight
-        self.current_intrinsic_weight = initial_intrinsic_weight
-        self.min_intrinsic_weight = min_intrinsic_weight
-        self.variance_threshold = variance_threshold
-        self.min_survival_fraction = min_survival_fraction
-        self.max_episode_length = max_episode_length
-        self.min_survival_for_annealing = int(min_survival_fraction * max_episode_length)  # Compute absolute threshold
-        self.survival_window = survival_window
-        self.decay_rate = decay_rate
-        self.device = device
-
-        # Survival tracking
-        self.survival_history: list[float] = []
-
     @staticmethod
     def _validate_config(config: dict[str, Any]) -> None:
-        for name, value in config.items():
-            if name in {"max_episode_length", "survival_window"}:
-                if type(value) is not int or value <= 0:
-                    raise ValueError(f"Adaptive {name} must be a positive exact integer")
-                if name == "survival_window" and value < 2:
-                    raise ValueError("Adaptive survival_window must be at least 2: a variance needs two survivals")
-            elif isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
-                raise ValueError(f"Adaptive {name} must be a finite nonnegative scalar")
-        if config["min_intrinsic_weight"] > config["initial_intrinsic_weight"]:
-            raise ValueError("Adaptive minimum weight exceeds initial weight")
-        if config["min_survival_fraction"] > 1 or config["decay_rate"] > 1:
-            raise ValueError("Adaptive survival fraction and decay rate must be in [0,1]")
-        try:
-            int(config["min_survival_fraction"] * config["max_episode_length"])
-        except (OverflowError, ValueError) as error:
-            raise ValueError("Adaptive derived survival threshold is not representable") from error
+        name = config["progress_measure"]
+        if type(name) is not str or re.fullmatch(TERMINAL_ID_PATTERN, name) is None:
+            raise ValueError("Adaptive progress_measure requires a declared measure name")
+        if config["progress_better"] not in ("higher", "lower"):
+            raise ValueError("Adaptive progress_better must be higher or lower")
+        if type(config["measure_window"]) is not int or config["measure_window"] < 2:
+            raise ValueError("Adaptive measure_window must be at least 2 for a sample variance")
+        for key in ("initial_intrinsic_weight", "min_intrinsic_weight", "variance_threshold", "target", "decay_rate"):
+            value = config[key]
+            try:
+                if type(value) not in (int, float) or not math.isfinite(value):
+                    raise ValueError(f"Adaptive {key} must be a finite scalar")
+            except OverflowError as error:
+                raise ValueError(f"Adaptive {key} must be a finite scalar") from error
+        if not 0 <= config["min_intrinsic_weight"] <= min(1, config["initial_intrinsic_weight"]):
+            raise ValueError("Adaptive minimum weight must be in [0, 1] and no greater than the initial weight")
+        if config["variance_threshold"] <= 0 or not 0 < config["decay_rate"] < 1:
+            raise ValueError("Adaptive variance_threshold must be positive and decay_rate must be in (0, 1)")
 
     def _config(self) -> dict[str, Any]:
         return {
             "initial_intrinsic_weight": self.initial_intrinsic_weight,
             "min_intrinsic_weight": self.min_intrinsic_weight,
             "variance_threshold": self.variance_threshold,
-            "min_survival_fraction": self.min_survival_fraction,
-            "max_episode_length": self.max_episode_length,
-            "survival_window": self.survival_window,
+            "progress_measure": self.progress_measure,
+            "progress_better": self.progress_better,
+            "target": self.target,
+            "measure_window": self.measure_window,
             "decay_rate": self.decay_rate,
         }
 
@@ -186,8 +229,8 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
     ) -> torch.Tensor:
         """Compute intrinsic rewards (normalized RND novelty).
 
-        Note: Weight is applied in replay buffer sampling, NOT here.
-        This prevents double-weighting bug.
+        The curiosity bank returns the current scale alongside the raw novelty.
+        The reward composer applies that scale once.
 
         Args:
             observations: [batch, obs_dim] state observations
@@ -196,8 +239,6 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         Returns:
             [batch] normalized intrinsic rewards (unweighted)
         """
-        # Get RND novelty (already normalized)
-        # Weight will be applied once in replay buffer sampling
         return self.rnd.compute_intrinsic_rewards(observations, update_stats=update_stats)
 
     def update(self, batch: dict[str, torch.Tensor]) -> None:
@@ -208,40 +249,30 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         """
         self.rnd.update(batch)
 
-    def update_on_episode_end(self, survival_time: float) -> None:
-        """Update survival history and check for annealing trigger.
-
-        Call after each episode completes.
-
-        Args:
-            survival_time: Number of steps agent survived this episode
-        """
-        self._history_decision(self.survival_history)
-        prospective = [*self.survival_history, survival_time][-self.survival_window :]
-        anneal = self._history_decision(prospective)
-        weight = (
-            max(self.current_intrinsic_weight * self.decay_rate, self.min_intrinsic_weight) if anneal else self.current_intrinsic_weight
+    def update_on_episode_end(self, measure_value: float) -> None:
+        """Observe one eligible world, publishing its history and weight together."""
+        self.window_reading(self.measure_history)
+        self.measure_history, self.current_intrinsic_weight = advance_measure_window(
+            self.measure_history,
+            self.current_intrinsic_weight,
+            measure_value,
+            window=self.measure_window,
+            variance_threshold=self.variance_threshold,
+            target=self.target,
+            better=self.progress_better,
+            decay_rate=self.decay_rate,
+            min_weight=self.min_intrinsic_weight,
         )
-        self.survival_history, self.current_intrinsic_weight = prospective, weight
 
-    def _history_decision(self, history: list[float]) -> bool:
-        if type(history) is not list or len(history) > self.survival_window:
-            raise ValueError("Adaptive history must be an owned list within the selected window")
-        for value in history:
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
-                raise ValueError("Adaptive survival history requires finite nonnegative scalars")
-        try:
-            values = torch.tensor(history, dtype=torch.float32)
-        except (RuntimeError, OverflowError) as error:
-            raise ValueError("Adaptive history cannot be represented for variance computation") from error
-        if not torch.isfinite(values).all().item():
-            raise ValueError("Adaptive history is not finite in float32")
-        if len(history) < self.survival_window:
-            return False
-        variance, mean = torch.var(values).item(), torch.mean(values).item()
-        if not math.isfinite(variance) or not math.isfinite(mean):
-            raise ValueError("Adaptive history variance/mean is nonfinite")
-        return variance < self.variance_threshold and mean > self.min_survival_for_annealing
+    def window_reading(self, history: list[float]) -> _MeasureWindow | None:
+        """Use the same statistics and strict decision for training, telemetry and restore."""
+        return measure_window_reading(
+            history,
+            window=self.measure_window,
+            variance_threshold=self.variance_threshold,
+            target=self.target,
+            better=self.progress_better,
+        )
 
     def get_intrinsic_weight(self) -> float:
         """Get current intrinsic weight (for logging/visualization)."""
@@ -259,8 +290,7 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
                 "rnd_state": self.rnd.checkpoint_state(),
                 **self._config(),
                 "current_intrinsic_weight": self.current_intrinsic_weight,
-                "min_survival_for_annealing": self.min_survival_for_annealing,
-                "survival_history": self.survival_history,
+                "measure_history": self.measure_history,
             }
         )
 
@@ -290,22 +320,18 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
             self._validate_config(config)
             if config != self._config():
                 raise ValueError("Adaptive checkpoint configuration differs from destination")
-            threshold = state["min_survival_for_annealing"]
-            if type(threshold) is not int or threshold != int(config["min_survival_fraction"] * config["max_episode_length"]):
-                raise ValueError("Adaptive derived survival threshold is inconsistent")
             weight = state["current_intrinsic_weight"]
-            if (
-                isinstance(weight, bool)
-                or not isinstance(weight, (int, float))
-                or not math.isfinite(weight)
-                or not self.min_intrinsic_weight <= weight <= self.initial_intrinsic_weight
-            ):
-                raise ValueError("Adaptive current weight is outside configured bounds")
-            self._history_decision(state["survival_history"])
+            validate_measure_weight(
+                weight,
+                self.window_reading(state["measure_history"]),
+                initial_weight=self.initial_intrinsic_weight,
+                min_weight=self.min_intrinsic_weight,
+                decay_rate=self.decay_rate,
+            )
             candidate = deepcopy(self)
             candidate.rnd.load_state(state["rnd_state"])
             candidate.current_intrinsic_weight = weight
-            candidate.survival_history = state["survival_history"]
+            candidate.measure_history = state["measure_history"]
             return _PreparedAdaptive(self, candidate.__dict__, False)
         except (KeyError, TypeError, RuntimeError, AttributeError, OverflowError) as error:
             raise ValueError("Adaptive checkpoint is malformed") from error
@@ -318,7 +344,7 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         fresh.validate_state(fresh.checkpoint_state())
         if self._config() != fresh._config() or self.device != fresh.device:
             raise ValueError("Adaptive reset candidate differs from retained authored configuration")
-        if fresh.survival_history or fresh.current_intrinsic_weight != fresh.initial_intrinsic_weight:
+        if fresh.measure_history or fresh.current_intrinsic_weight != fresh.initial_intrinsic_weight:
             raise ValueError("Adaptive reset candidate must have fresh history and initial weight")
         prepared_rnd = self.rnd.prepare_learning_reset(fresh=fresh.rnd)
         candidate = deepcopy(self)
@@ -326,7 +352,7 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         # attributes become the off-side inner candidate without touching live state.
         candidate.rnd.__dict__ = prepared_rnd.attributes
         prepared_rnd.consumed = True
-        candidate.survival_history = []
+        candidate.measure_history = []
         candidate.current_intrinsic_weight = self.initial_intrinsic_weight
         return _PreparedAdaptive(self, candidate.__dict__, False)
 

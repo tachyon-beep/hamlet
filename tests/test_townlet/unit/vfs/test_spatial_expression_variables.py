@@ -36,7 +36,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", **extra: 
         "scope": scope,
         "type": type_,
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -50,6 +50,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", **extra: 
 def _rule(rule_id: str, variable_id: str, expression: str) -> dict:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -59,7 +60,9 @@ def _rule(rule_id: str, variable_id: str, expression: str) -> dict:
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -130,7 +133,7 @@ def _variable_rows(env, observation: torch.Tensor) -> tuple[torch.Tensor, int, l
 @pytest.fixture(scope="module")
 def spatial_universe(tmp_path_factory: pytest.TempPathFactory):
     declarations = [
-        _decl("food_dist", expression='distance_to_affordance("SLEEP")', exposed_to=["agent"], normalization=DIST),
+        _decl("food_dist", expression='distance_to_affordance("SLEEP")', semantic_type="custom", exposed_to=["agent"], normalization=DIST),
         _decl("near_food", type_="bool", expression='in_range("SLEEP", 2.0)'),
         _decl("nearest_care", expression='min(distance_to_affordance("SLEEP"), distance_to_affordance("DOCTOR"))'),
     ]
@@ -240,7 +243,7 @@ def test_a_position_function_in_a_global_expression_refuses_and_names_scope_agen
 
 
 def test_an_agent_expression_over_world_state_only_refuses_and_names_scope_global(tmp_path: Path) -> None:
-    message = _refusal(_pack(tmp_path, [_decl("night", type_="bool", expression="time_in_window(tick, 2, 6, 24)")]))
+    message = _refusal(_pack(tmp_path, [_decl("night", type_="bool", expression="tick >= 2 and tick < 6")]))
     assert "Variable 'night' is agent-scope but its expression" in message
     assert "scope: global" in message
 

@@ -119,7 +119,7 @@ def _add_unpublished(pack: Path, *, unexposed: bool) -> None:
                 "scope": "agent",
                 "type": "scalar",
                 "lifetime": "episode",
-                "semantic_type": "custom",
+                "expression": None,
                 "exposed_to": [],
                 "initial_value": 0.0,
                 "normalization": None,
@@ -198,6 +198,7 @@ def test_an_affordance_scope_row_carries_its_variable_traits_never_its_affordanc
                 "scope": "affordance",
                 "type": "scalar",
                 "lifetime": "episode",
+                "expression": None,
                 "semantic_type": "custom",
                 "exposed_to": ["agent"],
                 "initial_value": {"REFUEL": 0.5, "REPAIR": 0.25},
@@ -430,6 +431,7 @@ def _spatial_ship(tmp_path: Path) -> TokenSpec:
     shutil.copy(SUMS_ONLY / "stratum.yaml", pack / "stratum.yaml")
     arena = {
         "arena": {
+            "max_structure_regions": 0,
             "blocked": [],
             "axes": [{"size": 5, "boundary": "clamp"}, {"size": 5, "boundary": "clamp"}],
             "zones": {},
@@ -506,7 +508,7 @@ def test_a_flat_brain_reports_the_traits_it_never_reads(tmp_path, capsys):
             "description": "flat",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "none"},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     )
     (pack / "brain.yaml").write_text(yaml.safe_dump({"brain": flat.model_dump(mode="json")}, sort_keys=False))
@@ -535,10 +537,10 @@ def test_a_linear_mean_brain_can_use_traits_on_tokens_whose_presence_varies(tmp_
     pack = _copy(tmp_path, SUMS_ONLY, "partial")
 
     def partial(payload: dict[str, Any]) -> None:
-        payload["curriculum"]["active_vision"] = "partial"
-        payload["curriculum"]["vision_range"] = 0.5
+        payload["level"]["active_vision"] = "partial"
+        payload["level"]["vision_range"] = 0.5
 
-    _edit(pack / "levels" / "L1_sums_only_traits" / "curriculum.yaml", partial)
+    _edit(pack / "levels" / "L1_sums_only_traits" / "level.yaml", partial)
     lines = _check(pack, "L1_sums_only_traits", capsys)
     assert any(line.startswith("Brain reads sums only") for line in lines)
     assert not any(line.startswith("Traits this brain cannot use") for line in lines)

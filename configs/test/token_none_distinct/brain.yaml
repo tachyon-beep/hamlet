@@ -12,6 +12,9 @@ brain:
   memory:
     type: none
   head:
+    activation: relu
+    layer_norm: true
+    dropout: 0.0
     type: q
     hidden:
     - 32

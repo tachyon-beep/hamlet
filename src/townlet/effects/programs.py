@@ -23,12 +23,11 @@ class CompiledItemType:
     """
 
     id: str
-    vfs_profile: str
+    item_profile: str
     duration: int | None
     cooldown: int | None
     name: str | None
     icon: str | None
-    tags: tuple[str, ...]
     exclusive: bool
 
     # Pre-compiled Effects commands (ready for CommandExecutor)

@@ -25,9 +25,10 @@ can declare this":
 | Universe compiler | Discovery, validation and compilation of a whole config pack |
 | VFS (variable and feature system) | Typed state, scopes, access policies and observation exposure |
 | VTC (transition compiler) | Action writes, transition rules (passive dynamics and how one variable drives another) and terminal conditions |
-| Drive | Reward as authored terms: extrinsic and shaping terms (`kind: step` or `terminal`, each a `when` gate and a `value` expression; shaping may also use `kind: potential`, which pays γ·Φ(s′) − Φ(s)) and a weighted intrinsic term (ruled q59 to move to the learner; not built yet) |
+| Drive | Extrinsic and shaping terms with a `when` gate and a `value` expression for each step or terminal. Potential shaping pays γ·Φ(s′) − Φ(s). |
 | Strata | The kind of space, from aspatial worlds to eight-dimensional grids, and each level's arena: extent, walls, zones, placement and spawn |
-| BAC (brain as code) | The brain's encoder, memory and value head, and the learner: algorithm, optimizer, loss, replay, update schedule and behaviour policy |
+| BAC (brain as code) | The brain's encoder, memory and value head. The [learner](config-schemas/learner.md) declares the algorithm, optimizer, loss, replay, update schedule, behaviour policy, curiosity bonus and target reward transform. |
+| Evaluation | Ordered held-out worlds, baseline policies and [declared measures](config-schemas/measures.md) shared with training |
 
 The longer arc has three steps. First, the world is config, written in one general language.
 Typed variables, expressions, transition rules, action writes, authored success and failure
@@ -148,12 +149,5 @@ the gate has not been re-run since its templates changed.
   Delirium" pair. The learning check of 13 Dec 2026 trained both, but its agents kept energy
   above the crisis threshold for the whole evaluation, so the predicted contrast had no room to
   appear: it is untested, not refuted (see the README's learning check).
-- **Success read from declared measures.** Intrinsic-reward annealing and the curriculum's
-  completion metric still judge an agent by how long it survives. Ruling q19: they read a
-  measure the experiment declares, and annealing that names no measure is refused at compile
-  *(not built yet: there is no measures family)*.
-- **Held-out evaluation.** Each experiment is to declare one held-out world set, disjoint from
-  training, that scores every run in it (q56) *(not built yet: evaluation reuses the training
-  roster)*.
 - **A measured authoring rate:** a fixed corpus of mechanic ideas, each attempted in config
   only, with `git diff --stat src/townlet/` checked afterwards.

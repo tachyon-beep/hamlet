@@ -1,4 +1,4 @@
-"""Real runner construction must preserve the authored run world declaration."""
+"""Real runner construction must preserve the compiled run world identities."""
 
 import json
 import shutil
@@ -28,31 +28,37 @@ def runner_inputs(tmp_path):
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=2,
         level_name="L0_0_minimal",
-        world_roster=WorldRosterDeclaration(("declared-B", "declared-A")),
     )
 
 
-def test_runner_persists_and_reuses_exact_authored_roster(runner_inputs, tmp_path):
-    expected = runner_inputs["world_roster"]
+def test_training_uses_the_compiled_worlds_in_the_run_and_checkpoint_on_resume(runner_inputs):
+    runner_inputs["max_episodes"] = 1
+    expected = WorldRosterDeclaration(("w0", "w1"))
     with DemoRunner(**runner_inputs) as runner:
-        assert runner.world_roster is expected
-        manifest = run_identity_path(runner_inputs["db_path"])
+        assert runner.world_roster is runner.level.run.identity.world_roster
+        assert runner.world_roster == expected
+        manifest = run_identity_path(runner.db_path)
         assert not manifest.exists()
         runner.run()
-        assert json.loads(manifest.read_bytes()) == {
+        assert runner.env.world_ids == expected.world_ids
+        original = manifest.read_bytes()
+        assert json.loads(original) == {
             "schema": "training-run-v1",
             "run_id": runner.training_run.run_id,
             "world_roster": expected.to_dict(),
         }
-        original = manifest.read_bytes()
+        assert runner._last_native_checkpoint["native_boundary"]["world_state"]["world_roster"] == expected.to_dict()
+
+    runner_inputs["max_episodes"] = 2
     with DemoRunner(**runner_inputs) as resumed:
-        assert resumed.world_roster.to_dict() == expected.to_dict()
         resumed.run()
+        assert resumed.current_episode == 2
+        assert resumed.env.world_ids == expected.world_ids
         assert manifest.read_bytes() == original
 
 
-@pytest.mark.parametrize("damage", ["missing", "order", "extra", "schema"])
-def test_runner_refuses_invalid_existing_manifest_before_rng_or_storage_mutation(runner_inputs, tmp_path, damage):
+@pytest.mark.parametrize("damage", ["missing", "order", "count", "extra", "schema"])
+def test_runner_refuses_invalid_or_mismatched_run_before_rng_or_storage_mutation(runner_inputs, damage):
     with DemoRunner(**runner_inputs) as runner:
         assert not runner.db_path.exists()
         runner.run()
@@ -60,6 +66,11 @@ def test_runner_refuses_invalid_existing_manifest_before_rng_or_storage_mutation
     payload = json.loads(manifest.read_bytes())
     if damage == "missing":
         manifest.unlink()
+    elif damage == "count":
+        declaration = runner_inputs["config_dir"] / "levels/L0_0_minimal/run.yaml"
+        document = yaml.safe_load(declaration.read_text())
+        document["run"]["identity"]["worlds"] = 3
+        declaration.write_text(yaml.safe_dump(document, sort_keys=False))
     else:
         if damage == "order":
             payload["world_roster"]["world_ids"].reverse()
@@ -70,17 +81,17 @@ def test_runner_refuses_invalid_existing_manifest_before_rng_or_storage_mutation
         manifest.write_bytes(canonical_bytes(payload) + b"\n")
     database = runner_inputs["db_path"].read_bytes()
     before = torch.get_rng_state().clone()
-    reason = "world roster differs" if damage == "order" else "invalid or missing training run declaration"
+    reason = "world roster differs" if damage in ("count", "order") else "invalid or missing training run declaration"
     with DemoRunner(**runner_inputs) as reopened, pytest.raises(ValueError, match=reason):
         reopened.run()
     assert torch.equal(before, torch.get_rng_state())
     assert runner_inputs["db_path"].read_bytes() == database
 
 
-def test_runner_refuses_roster_cardinality_before_creating_run_files(runner_inputs, tmp_path):
-    runner_inputs["world_roster"] = WorldRosterDeclaration(("only-world",))
+def test_runner_refuses_a_roster_override_before_creating_run_files(runner_inputs):
+    runner_inputs["world_roster"] = WorldRosterDeclaration(("declared-B", "declared-A"))
     before = torch.get_rng_state().clone()
-    with pytest.raises(ValueError, match="roster"):
+    with pytest.raises(TypeError, match="world_roster"):
         DemoRunner(**runner_inputs)
     assert torch.equal(before, torch.get_rng_state())
     assert not runner_inputs["db_path"].exists()

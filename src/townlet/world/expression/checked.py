@@ -119,9 +119,11 @@ def reduction_calls(ast: ASTNode) -> list[FunctionCall]:
 
 
 def split_read_paths(ast: ASTNode) -> tuple[frozenset[str], frozenset[str]]:
-    """``(outside, inside)``: the paths read outside any reduction's argument, and those read inside one.
+    """Classify reads by whether they have a reduction's candidate agent in scope.
 
-    A path read on both sides is in both sets."""
+    Each reduction's value and filter introduce agent reads. Its fallback runs in
+    the enclosing scope. A path read on both sides belongs to both sets.
+    """
     inside: set[str] = set()
     outside: set[str] = set()
     pending: list[object] = [ast]
@@ -141,8 +143,12 @@ def split_read_paths(ast: ASTNode) -> tuple[frozenset[str], frozenset[str]]:
             and node.function_name in FUNCTION_SPECS
             and (FUNCTION_SPECS[node.function_name].shape == SHAPE_AGENT_REDUCTION)
         ):
-            for argument in node.arguments:
-                inside.update(read_paths(argument))
+            # The value and filter run for each candidate. The fallback belongs to
+            # the enclosing world and has no implicit agent binding.
+            value, predicate, empty = node.arguments
+            inside.update(read_paths(value))
+            inside.update(read_paths(predicate))
+            pending.append(empty)
         else:
             pending.extend(getattr(node, ast_field.name) for ast_field in fields(node))
     return frozenset(outside), frozenset(inside)
@@ -174,7 +180,7 @@ def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
     extra = "scalar"
     children: tuple[ASTNode, ...]
     if isinstance(node, FunctionCall) and FUNCTION_SPECS[node.function_name].shape == SHAPE_AGENT_REDUCTION:
-        argument = node.arguments[0]
+        argument, predicate, empty = node.arguments
         argument_rows = _rows(argument, symbols, draw_rows)
         if argument_rows != "agent":
             raise TypeCheckError(
@@ -183,6 +189,12 @@ def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
                 f"A reduction's argument reads per-agent state (an agent variable, a position function); "
                 "a value with one row per world already is that world's value."
             )
+        predicate_rows = _rows(predicate, symbols, draw_rows)
+        if predicate_rows not in {"agent", "scalar"}:
+            raise TypeCheckError(f"{node.function_name}() needs a where: filter per agent or world, got {predicate_rows}-shaped.")
+        empty_rows = _rows(empty, symbols, draw_rows)
+        if empty_rows != "scalar":
+            raise TypeCheckError(f"{node.function_name}() needs one empty: fallback per world, got {empty_rows}-shaped.")
         return "scalar"
     if isinstance(node, Constant):
         return "scalar"

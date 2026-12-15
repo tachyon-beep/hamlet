@@ -364,11 +364,11 @@ def static_access_payload(tmp_path: Path) -> dict[str, Any]:
     from tests.test_townlet.integration.test_canonical_variable_runtime import _compile, _pack, _variable
 
     public = _variable("public", scope="global")
-    public.update(exposed_to=["agent"], normalization={"kind": "minmax", "min": 0.0, "max": 10.0, "clip": True})
+    public.update(semantic_type="custom", exposed_to=["agent"], normalization={"kind": "minmax", "min": 0.0, "max": 10.0, "clip": True})
     hidden = _variable("hidden", scope="agent")
     hidden.update(readable_by=["engine"], writable_by=[])
     item = _variable("charge", scope="item")
-    item.update(profile="default_item", readable_by=["engine"], writable_by=[])
+    item.update(item_profile="default_item", readable_by=["engine"], writable_by=[])
     return _compile(_pack(tmp_path, [public, hidden, item])).to_dict()
 
 
@@ -509,6 +509,7 @@ def test_load_accepts_scalar_expression_spelling_and_lowered_tensor_initializer(
         type="tensor2d",
         shape=[2, 2],
         initial_value_mode="zeros",
+        semantic_type="custom",
         exposed_to=["agent"],
         normalization={"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True},
     )
@@ -529,7 +530,7 @@ def test_load_rechecks_token_set_indistinguishability(tmp_path: Path) -> None:
     from townlet.identity import identity
 
     public = _variable("first")
-    public.update(exposed_to=["agent"], normalization={"kind": "minmax", "min": 0.0, "max": 10.0, "clip": True})
+    public.update(semantic_type="custom", exposed_to=["agent"], normalization={"kind": "minmax", "min": 0.0, "max": 10.0, "clip": True})
     pack = _pack(tmp_path, [public, {**public, "id": "second"}])
     # The pack's meters are exposed variables too, and some are declared identical: give each its own
     # initial value so the only twins the recheck can find are the two declared here.

@@ -19,7 +19,7 @@ affordances:
   affordances:
   - name: WORK
     interaction_type: instant
-    available_when: "time_in_window(day_phase, 9, 17, 24)"
+    available_when: "time_in_window(day_phase, 9, 17)"
     requires: "energy >= 0.3"
     interactions:
       on_start:
@@ -107,6 +107,7 @@ variable, and read it in both places:
   lifetime: episode
   semantic_type: custom
   exposed_to: [agent]
+  expression: null
   initial_value: 5.0
   bounds: [0.0, 100.0]
   normalization: {kind: minmax, clip: true, min: 0.0, max: 100.0}
@@ -180,19 +181,19 @@ tick's `per_tick` commands have run.
 
 ### Opening hours
 
-Hours are an `available_when` conjunct over the clock the level declares:
+Use `time_in_window` in `available_when` to set opening hours. For a clock named
+`day_phase` with `level.day_length: {period_of: day_phase}`, the following condition
+opens the affordance at 9 and closes it at 17.
 
 ```yaml
-available_when: "time_in_window(day_phase, 9, 17, 24)"
+available_when: "time_in_window(day_phase, 9, 17)"
 ```
 
-`time_in_window(time, start, end, period)` is true where `time` modulo `period` lies in
-`[start, end)`, wrapping past the period's end (`22, 6` is open overnight). Write the period of
-the clock you read: for a level with `curriculum.day_length: {period_of: day_phase}`, the
-period `day_phase` declares. Several windows join with `or`.
-
-*Ruling q32 (12 Dec 2026), not built yet:* the period is to come from the level's `day_length`,
-not an argument; the explicit `period` argument landed against that ruling and is to be removed.
+`time_in_window(time, start, end)` reads the active level's resolved `day_length`.
+It takes the time and both endpoints modulo that period. The start is inclusive and
+the end is exclusive. On a ten-tick day, `time_in_window(tick, 8, 2)` opens at ticks
+8, 9, 0 and 1 of each day. Equal endpoints modulo the day length cover the whole day.
+Join several windows with `or`. Every level using the condition needs an active clock.
 
 The agent sees the hours only through what it observes. To give it an affordance's open state,
 declare an expression variable over the same condition, `exposed_to: [agent]`, and it reaches
@@ -207,15 +208,17 @@ rules:
   version: "1.0"
   rules:
   - id: move_cost
+    priority: null
     phase: after_movement
     condition: "acted_movement()"
     writes:
-    - {variable_id: energy, expression: "-0.005", composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {variable_id: energy, expression: "-0.005", composition: additive_delta, condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
   - id: interact_cost
+    priority: null
     phase: after_movement
     condition: 'acted("INTERACT")'
     writes:
-    - {variable_id: energy, expression: "-0.001", composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {variable_id: energy, expression: "-0.001", composition: additive_delta, condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
 ```
 
 `acted_movement()` is true where the world acted with any of the substrate's movement actions,

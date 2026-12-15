@@ -15,7 +15,6 @@ from tensorboard.backend.event_processing.event_file_loader import EventFileLoad
 
 from tests.test_townlet.helpers.accounting import read_accounting_rows
 from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import DemoDatabase
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
@@ -27,7 +26,7 @@ STOP_EPISODE, STOP_STEP = 2, 5
 
 def _configure(data):
     data["run"]["identity"]["worlds"] = LANES
-    data["curriculum"]["episode"]["time_limit"] = HORIZON
+    data["level"]["episode"]["time_limit"] = HORIZON
     data["learner"]["update"]["train_frequency"] = 2
     data["run"]["envelope"]["checkpoint_interval"] = 100
     data["learner"]["replay"]["batch_size"] = 4
@@ -95,7 +94,6 @@ def _runner(pack: Path, root: Path) -> DemoRunner:
         config_dir=pack,
         db_path=root / "demo.db",
         checkpoint_dir=root / "checkpoints",
-        world_roster=WorldRosterDeclaration(tuple(f"stop-world-{lane}" for lane in range(LANES))),
         level_name=TEST_LEVEL_NAME,
         max_episodes=EPISODES,
     )
@@ -271,7 +269,6 @@ def test_discard_reports_the_published_boundary_counters(tmp_path, config_pack_f
         config_dir=pack,
         db_path=tmp_path / "demo.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(tuple(f"stop-world-{lane}" for lane in range(LANES))),
         level_name=TEST_LEVEL_NAME,
         max_episodes=EPISODES,
         max_environment_steps=budget,

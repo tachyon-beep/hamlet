@@ -73,7 +73,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "scope": scope,
         "type": type_,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -87,6 +87,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
 def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | None = None, composition: str = "overwrite") -> dict:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": "after_effects",
         "condition": condition,
         "writes": [
@@ -96,7 +97,9 @@ def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | N
                 "composition": composition,
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -153,6 +156,7 @@ RANDOM_DECLARATIONS = [
         "weather",
         scope="global",
         expression="where(tick % 4 == 0, uniform(0.0, 3.0), lag(weather, 1))",
+        semantic_type="custom",
         exposed_to=["agent"],
         normalization=MINMAX,
     ),
@@ -464,6 +468,7 @@ def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
             literals=program.bind_literals(torch.device("cpu")),
             variable_bounds={},
+            day_length=None,
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),
@@ -474,6 +479,7 @@ def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
             literals=program.bind_literals(torch.device("cpu")),
             variable_bounds={},
+            day_length=None,
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),

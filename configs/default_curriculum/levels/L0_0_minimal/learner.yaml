@@ -1,0 +1,49 @@
+learner:
+  intrinsic:
+    strategy: adaptive_rnd
+    base_weight: 0.5
+    weight: '1.0'
+    scope: per_world
+    initial_weight: 1.0
+    rnd_config:
+      feature_dim: 128
+      learning_rate: 0.0001
+      predictor_batch_size: 256
+    adaptive_config:
+      threshold: 100.0
+      decay_rate: 0.995
+      min_weight: 0.01
+      target: 400
+      measure_window: 100
+  reward_transform:
+    type: none
+  algorithm:
+    type: dqn
+    gamma: 0.99
+    double: true
+    target_sync_updates: 1000
+  optimizer:
+    type: adam
+    learning_rate: 0.0001
+    weight_decay: 0.0
+    schedule:
+      type: constant
+    adam_beta1: 0.9
+    adam_beta2: 0.999
+    adam_eps: 1.0e-08
+  loss:
+    type: smooth_l1
+  replay:
+    type: uniform
+    capacity: 100000
+    batch_size: 256
+    min_size: 1000
+  update:
+    train_frequency: 4
+    max_grad_norm: 10.0
+    sequence_length: null
+  behaviour:
+    type: epsilon_greedy
+    start: 1.0
+    end: 0.01
+    decay: 0.995

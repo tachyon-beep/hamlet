@@ -59,7 +59,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "scope": scope,
         "type": type_,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -77,12 +77,14 @@ def _write(variable_id: str, expression: str, *, condition: str | None = None) -
         "composition": "overwrite",
         "condition": condition,
         "clamp": None,
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
     }
 
 
 def _rule(rule_id: str, writes: list[dict], *, condition: str | None = None) -> dict:
-    return {"id": rule_id, "phase": "after_effects", "condition": condition, "writes": writes}
+    return {"id": rule_id, "priority": None, "phase": "after_effects", "condition": condition, "writes": writes}
 
 
 def _pack(tmp_path: Path, declarations: list[dict], *, rules: list[dict] | None = None, name: str = "pack") -> Path:
@@ -450,7 +452,7 @@ def test_v6_an_unknown_affordance_name_refuses_at_the_expression(tmp_path: Path)
 
 
 def _without_cook(pack: Path) -> Path:
-    training = pack / f"levels/{LEVEL}/curriculum.yaml"
+    training = pack / f"levels/{LEVEL}/level.yaml"
     training.write_text(training.read_text().replace("    - COOK\n", ""))
     mutate_arena_yaml(training.parent, lambda arena: arena["placement"]["affordances"].pop("COOK"))
     return pack
@@ -473,6 +475,7 @@ def test_v6_a_deployed_affordance_compiles_exposed_and_reads_a_finite_distance(t
     declaration = _decl(
         "to_cook",
         expression='distance_to_affordance("COOK")',
+        semantic_type="custom",
         exposed_to=["agent"],
         normalization={"kind": "minmax", "min": 0.0, "max": 16.0, "clip": True},
     )

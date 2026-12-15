@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
-from typing import cast
 
 from townlet.config.effects_config import CommandConfig, EffectScope
 from townlet.config.rules_config import effective_rule_sources
@@ -72,7 +71,7 @@ def _registry_roster(raw: RawConfigsV21) -> list[tuple[str, VariableScope, str, 
 def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
     widths = {}
     for v in raw.variables.declarations:
-        if v.profile is not None:
+        if v.item_profile is not None:
             continue
         if v.dims is not None:
             widths[v.id] = v.dims
@@ -80,10 +79,16 @@ def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
             widths[v.id] = v.shape[-1]
     return FunctionFacts(
         aspatial=raw.stratum.stratum.substrate.type == "aspatial",
+        day_lengths={
+            name: (
+                level.settings.day_length if raw.stratum.stratum.temporal_support == "enabled" and level.settings.active_temporal else None
+            )
+            for name, level in raw.levels.items()
+        },
         affordances=frozenset(a.name for level in raw.levels.values() for a in level.affordances.affordances),
-        deployed={name: frozenset(level.curriculum.curriculum.enabled_affordances) for name, level in raw.levels.items()},
+        deployed={name: frozenset(level.settings.enabled_affordances) for name, level in raw.levels.items()},
         widths=widths,
-        bounds={v.id: v.bounds for v in raw.variables.declarations if v.profile is None and v.bounds is not None},
+        bounds={v.id: v.bounds for v in raw.variables.declarations if v.item_profile is None and v.bounds is not None},
         item_bounds={
             profile: {v.id: v.bounds for v in raw.variables.for_item_profile(profile) if v.bounds is not None}
             for profile in raw.variables.item_profiles
@@ -96,17 +101,21 @@ def _namespace(raw: RawConfigsV21, facts: FunctionFacts) -> Namespace:
     return Namespace(variables=_registry_roster(raw), item_profiles=item_profiles).with_function_facts(facts)
 
 
+def _level_facts(facts: FunctionFacts, name: str) -> FunctionFacts:
+    return replace(facts, deployed={name: facts.deployed[name]}, day_lengths={name: facts.day_lengths[name]})
+
+
 def level_namespace(raw: RawConfigsV21, name: str) -> Namespace:
-    """The namespace a level's own expressions resolve in: only its deployed affordances."""
+    """The namespace a level's own expressions resolve in: only its deployed affordances and clock."""
     facts = _function_facts(raw)
-    return _namespace(raw, replace(facts, deployed={name: facts.deployed[name]}))
+    return _namespace(raw, _level_facts(facts, name))
 
 
 def _pack_operands(levels: Mapping[str, Mapping[str, Expr]]) -> dict[str, Expr]:
     """The pack-family operands, as every level checks them.
 
-    A pack operand is checked once per level, in a namespace that differs between levels only in
-    which affordances that level deploys (``level_namespace``). Deployment only adds refusals; the
+    A pack operand is checked once per level, in a namespace scoped to the level's clock and
+    deployed affordances (``level_namespace``). Deployment only adds refusals; the
     checked form (ast, type, rows, reads, context) carries no level fact, so every level that
     accepts an operand checks it to the same identity, and the first level's form stands for all.
     """
@@ -262,7 +271,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
                 )
 
     for name, level in raw.levels.items():
-        level_facts = replace(facts, deployed={name: facts.deployed[name]})
+        level_facts = _level_facts(facts, name)
         level_ns = _namespace(raw, level_facts)
         checked: dict[str, Expr] = {}
         for index, action in enumerate(raw.actions.actions.custom_actions):
@@ -292,12 +301,11 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
                             checked[site] = checked.pop(key)
         for index, rule in enumerate(effective_rule_sources(level.rules)):
             key = f"levels/{name}/rules:rules[{index}]"
-            condition = cast(str | None, rule.get("condition"))
+            condition = rule.condition
             if condition is not None:
                 bind(checked, condition, f"{key}.condition", TRANSITION_RULE, level_ns, ErrorCode.VTC_WRITE_TYPE, "bool", None)
-            for write_index, write_dict in enumerate(cast(list[dict[str, str]], rule["writes"])):
-                for field in ("expression", "condition"):
-                    text = write_dict.get(field)
+            for write_index, rule_write in enumerate(rule.writes):
+                for field, text in (("expression", rule_write.expression), ("condition", rule_write.condition)):
                     if text is not None:
                         bind(
                             checked,
@@ -307,7 +315,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
                             level_ns,
                             ErrorCode.VTC_WRITE_TYPE,
                             "bool" if field == "condition" else None,
-                            f"Transition rule {rule['id']!r}",
+                            f"Transition rule {rule.id!r}",
                         )
         conditions: Sequence[TerminalConfig] = ()
         if level.terminals is not None:

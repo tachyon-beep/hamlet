@@ -13,7 +13,6 @@ from tensorboard.compat.proto.event_pb2 import Event
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.utils.demo_db import latest_episodes
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import DemoDatabase
 from townlet.demo.runner import DemoRunner
 from townlet.training.load_modes import select_latest_checkpoint
@@ -29,7 +28,7 @@ def _make_pack(root):
     level_dir = pack / "levels" / LEVEL
     data = read_level_documents(level_dir)
     data["run"]["identity"]["worlds"] = 1
-    data["curriculum"]["episode"]["time_limit"] = 4
+    data["level"]["episode"]["time_limit"] = 4
     data["learner"]["update"]["train_frequency"] = 2
     data["run"]["envelope"]["checkpoint_interval"] = 100
     data["learner"]["replay"].update(batch_size=2, min_size=2)
@@ -44,7 +43,6 @@ def _run(root, pack, monkeypatch, *, stop_at=None):
         config_dir=pack,
         db_path=root / "metrics.db",
         checkpoint_dir=root / "checkpoints",
-        world_roster=WorldRosterDeclaration(("shutdown-world-0",)),
         level_name=LEVEL,
         max_episodes=EPISODES,
     ) as runner:

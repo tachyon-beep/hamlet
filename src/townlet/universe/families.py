@@ -8,28 +8,29 @@ from enum import Enum, auto
 from itertools import chain
 from typing import TYPE_CHECKING, Any, Protocol, cast, overload
 
-from pydantic import BaseModel, ConfigDict, StrictInt
+from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.arena_config import ArenaConfig
 from townlet.config.brain_config import BrainConfig
-from townlet.config.curriculum_config import AuthoredCurriculumConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.environment_config import EnvironmentConfig
-from townlet.config.evaluation_config import EvaluationConfig
+from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
+from townlet.config.level_config import AuthoredLevelConfig
+from townlet.config.measures_config import MeasuresConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.config.terminals_config import TerminalsConfig
-from townlet.config.variables_config import VariablesConfig
+from townlet.config.variables_config import VariablesConfig, is_item_profile_name
 from townlet.identity import ResolvedValue, identity, resolve_value
-from townlet.universe.source_map import variable_location_key
+from townlet.universe.source_map import validation_pointer, variable_location_key
 
 if TYPE_CHECKING:
     from townlet.universe.declarations import Decl, DeclarationStore
@@ -233,7 +234,7 @@ class CustomActionLabels(BaseModel):
     custom: dict[StrictInt, str]
 
 
-def _field(name: str) -> Identity:
+def _field(name: str) -> Callable[[Any], str | None]:
     def identify(value: Any) -> str | None:
         if isinstance(value, Mapping):
             field = value.get(name)
@@ -244,6 +245,12 @@ def _field(name: str) -> Identity:
     return identify
 
 
+def _rule_id(value: Any) -> str | None:
+    # TransitionRuleConfig strips whitespace before binding the rule to its writes.
+    name = _field("id")(value)
+    return name.strip() if name else None
+
+
 def _resolved_rule_identity(value: RulesConfig, ctx: HashContext) -> ResolvedValue:
     # Lowering has already bound the operands and ordered writes by resolved phase and priority.
     assert ctx.rule_program is not None
@@ -252,8 +259,11 @@ def _resolved_rule_identity(value: RulesConfig, ctx: HashContext) -> ResolvedVal
 
 def _variable(value: Any) -> str | tuple[str, str] | None:
     identity = _field("id")(value)
-    if isinstance(identity, str) and value.get("scope") == "item" and isinstance(value.get("profile"), str):
-        return value["profile"], identity
+    if isinstance(identity, str) and value.get("scope") == "item":
+        profile = value.get("item_profile")
+        if not is_item_profile_name(profile):
+            return None  # Let schema validation report the malformed binding.
+        return profile, identity
     return identity
 
 
@@ -382,13 +392,13 @@ def _label_collisions(declaration: Decl[Mapping[str, Any]], store: DeclarationSt
             seen[identity] = origin
 
 
-def _lower_curriculum(
+def _lower_level(
     store: DeclarationStore,
     parsed: Mapping[tuple[str | None, str], Decl[BaseModel]],
 ) -> dict[tuple[str | None, str], Decl[BaseModel]]:
-    from townlet.universe.clocks import lower_curriculum
+    from townlet.universe.clocks import lower_level
 
-    return lower_curriculum(store, parsed)
+    return lower_level(store, parsed)
 
 
 FAMILIES: tuple[Family[Any], ...] = (
@@ -455,16 +465,7 @@ FAMILIES: tuple[Family[Any], ...] = (
     ),
     Family("action_labels", CustomActionLabels, Scope.PACK, False, SINGLETON, Role.NONE, validate_input=_label_collisions),
     Family("presentation", PresentationConfig, Scope.PACK, False, SINGLETON, Role.NONE),
-    Family(
-        "curriculum",
-        AuthoredCurriculumConfig,
-        Scope.LEVEL_WITH_PACK_DEFAULT,
-        True,
-        SINGLETON,
-        Role.GATES_RESUME,
-        dto_wrapper=True,
-        lower=_lower_curriculum,
-    ),
+    Family("level", AuthoredLevelConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME, lower=_lower_level, verify_on_export=True),
     Family(
         "affordances",
         AffordancesV2Config,
@@ -479,7 +480,7 @@ FAMILIES: tuple[Family[Any], ...] = (
         RulesConfig,
         Scope.LEVEL_WITH_PACK_DEFAULT,
         False,
-        Catalog({"rules": _field("id")}, frozenset({"version"}), frozenset()),
+        Catalog({"rules": _rule_id}, frozenset({"version"}), frozenset()),
         Role.GATES_RESUME,
         project_identity=_resolved_rule_identity,
     ),
@@ -500,12 +501,33 @@ FAMILIES: tuple[Family[Any], ...] = (
         verify_on_export=True,
     ),
     Family(
+        "evaluation_worlds",
+        EvaluationWorlds,
+        Scope.PACK,
+        True,
+        SINGLETON,
+        Role.RECORDED,
+        stamp_checkpoint=False,
+        verify_on_export=True,
+    ),
+    Family(
         "evaluation",
         EvaluationConfig,
         Scope.LEVEL_WITH_PACK_DEFAULT,
         True,
         SINGLETON,
         Role.RECORDED,
+        stamp_checkpoint=False,
+        verify_on_export=True,
+    ),
+    Family(
+        "measures",
+        MeasuresConfig,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
+        False,
+        SINGLETON,
+        Role.RECORDED,
+        dto_wrapper=True,
         stamp_checkpoint=False,
         verify_on_export=True,
     ),
@@ -564,8 +586,20 @@ def _scope_hashes(values: FamilyValues, ctx: HashContext, *, level: bool) -> Fam
     }
 
 
+def bind_progress_measure(values: FamilyValues, hashes: FamilyHashes, level_name: str | None) -> None:
+    """Only the selected declaration feeds training. Reporting-only changes allow resume."""
+    selected = cast(AuthoredLevelConfig, values["level"]).progress_measure
+    if selected is not None:
+        measures = cast(MeasuresConfig | None, values["measures"])
+        if measures is None or selected not in measures.measures:
+            raise ValueError(f"Missing progress_measure {selected!r} for level {level_name!r}")
+        hashes["level_hash"] = identity((hashes["level_hash"], measures.measures[selected]))
+
+
 def level_hashes(values: FamilyValues, ctx: HashContext) -> FamilyHashes:
-    return _scope_hashes(values, ctx, level=True)
+    hashes = _scope_hashes(values, ctx, level=True)
+    bind_progress_measure(values, hashes, ctx.level_name)
+    return hashes
 
 
 def pack_hashes(pack: FamilyValues, ctx: HashContext) -> FamilyHashes:
@@ -636,7 +670,17 @@ def decode_families(
         data = payload[field]
         value = None
         if data is not None:
-            value = family.schema.model_validate(data)
+            try:
+                value = family.schema.model_validate(data)
+            except ValidationError as exc:
+                errors = []
+                for issue in exc.errors(include_url=False):
+                    pointer = validation_pointer(data, issue["loc"])
+                    location = f"{field_name}.{field}"
+                    if pointer:
+                        location += f":{pointer}"
+                    errors.append(f"Compiled universe cache field '{location}': {issue['msg']}")
+                raise ValueError("\n".join(errors)) from exc
         if value is None and family.required_at(level):
             raise ValueError(f"{field_name}.{field}: required declaration cannot be null")
         values[family.key] = value

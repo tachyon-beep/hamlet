@@ -32,7 +32,7 @@ OCCUPIED_BY_VARIABLE = {
     "bounds": None,
     "initial_value": -1.0,
     "lifetime": "episode",
-    "semantic_type": "custom",
+    "expression": None,
     "exposed_to": [],
     "description": "Agent id currently claiming this affordance, -1 when free",
 }
@@ -68,10 +68,10 @@ def _declare_claim_action(pack: Path, *, source_affordance: str | None = "SLEEP"
     }
     actions["actions"]["custom_actions"].append(action)
     actions_path.write_text(yaml.safe_dump(actions))
-    curriculum_path = pack / "levels" / LEVEL_NAME / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["enabled_actions"]["custom"].append("CLAIM_BED")
-    curriculum_path.write_text(yaml.safe_dump(curriculum))
+    level_path = pack / "levels" / LEVEL_NAME / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["enabled_actions"]["custom"].append("CLAIM_BED")
+    level_path.write_text(yaml.safe_dump(level_doc))
 
 
 def test_claim_action_compiles_into_schedule_with_affordance_row(temp_config_pack: Path) -> None:

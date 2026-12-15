@@ -139,7 +139,7 @@ def test_n2_stage_seven_wraps_a_bare_value_error_with_the_level_location(tmp_pat
 def test_n3_custom_action_named_after_a_substrate_action_refuses_at_its_line(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
     _edit(pack, "actions.yaml", "  - name: ADVANCE", "  - name: UP")
-    _edit(pack, f"levels/{SEA[1]}/curriculum.yaml", "[WAIT, ADVANCE]", "[WAIT]")
+    _edit(pack, f"levels/{SEA[1]}/level.yaml", "[WAIT, ADVANCE]", "[WAIT]")
     error = _refused(pack, SEA[1], ErrorCode.ACTION_NAME_RESERVED, "actions.yaml")
     assert "Custom action 'UP'" in str(error) and "substrate" in str(error)
     line = int(next(issue.location for issue in error.issues if issue.code == ErrorCode.ACTION_NAME_RESERVED).rpartition(":")[2])
@@ -153,7 +153,8 @@ def test_n3_engine_action_names_refuse_with_a_code_and_a_location(tmp_path: Path
         pack,
         "actions.yaml",
         "  custom_actions:\n",
-        f'  custom_actions:\n    - name: {name}\n      when: "true"\n      description: shadow\n      commands: []\n',
+        f'  custom_actions:\n    - name: {name}\n      when: "true"\n'
+        "      description: shadow\n      source_affordance: null\n      writes: []\n      commands: []\n",
     )
     error = _refused(pack, ITEMS_SMOKE[1], ErrorCode.ACTION_NAME_RESERVED, "actions.yaml")
     assert f"Custom action '{name}'" in str(error)
@@ -227,7 +228,7 @@ def test_green_call_custom_action_type_comes_from_its_declaration_not_its_name(t
     pack = _pack(tmp_path, SEA[0])
     _edit(pack, "actions.yaml", "  - name: WAIT", "  - name: IDLE")
     _edit(pack, "actions.yaml", "  - name: ADVANCE", "  - name: WAIT")
-    _edit(pack, f"levels/{SEA[1]}/curriculum.yaml", "[WAIT, ADVANCE]", "[IDLE, WAIT]")
+    _edit(pack, f"levels/{SEA[1]}/level.yaml", "[WAIT, ADVANCE]", "[IDLE, WAIT]")
     types = {action.name: action.type for action in _compile(pack).get_level(SEA[1]).action_metadata.actions}
     assert types["IDLE"] == "passive"  # writes nothing, binds no affordance
     assert types["WAIT"] == "interaction"  # the name WAIT, but it declares writes
@@ -240,7 +241,8 @@ def test_green_call_custom_action_type_comes_from_its_declaration_not_its_name(t
 def test_n6_unreferenceable_variable_ids_refuse_at_the_declaration_line(tmp_path: Path, identifier: str) -> None:
     pack = _pack(tmp_path, SEA[0])
     declaration = (
-        f"  - id: '{identifier}'\n    scope: agent\n    type: scalar\n    lifetime: episode\n    semantic_type: custom\n"
+        f"  - id: '{identifier}'\n    scope: agent\n    type: scalar\n    lifetime: episode\n"
+        "    expression: null\n"
         "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: 0.0\n    bounds: null\n"
         "  - id: hidden_score"
     )
@@ -286,14 +288,14 @@ def test_n6_shipped_packs_declare_only_identifiers() -> None:
 
 @pytest.mark.parametrize("day_length", [24, 48])
 def test_opening_hours_on_the_clocks_period_compile_and_step(tmp_path: Path, day_length: int) -> None:
-    """Hours read `time_in_window` with the period written out, so any day length compiles."""
+    """Hours read the level clock, so the same expression compiles on both days."""
     pack = _pack(tmp_path, ACTION_MASKING[0])
-    _edit(pack, "levels/L0_masking/curriculum.yaml", "day_length: 24", f"day_length: {day_length}")
+    _edit(pack, "levels/L0_masking/level.yaml", "day_length: 24", f"day_length: {day_length}")
     _edit(
         pack,
         "levels/L0_masking/affordances.yaml",
         '  - name: Bed\n    interaction_type: instant\n    available_when: "true"',
-        f'  - name: Bed\n    interaction_type: instant\n    available_when: "time_in_window(tick, 6, 20, {day_length})"',
+        '  - name: Bed\n    interaction_type: instant\n    available_when: "time_in_window(tick, 6, 20)"',
     )
     universe = _compile(pack)
     shipped = _compile(CONFIGS / ACTION_MASKING[0]).get_level(ACTION_MASKING[1])
@@ -338,7 +340,7 @@ def test_n10_duplicate_symbol_refusals_carry_a_code() -> None:
     from townlet.universe.symbol_table import UniverseSymbolTable
 
     table = UniverseSymbolTable()
-    action = CustomActionConfig(name="REST", description="rest", when="true", commands=[])
+    action = CustomActionConfig(name="REST", description="rest", when="true", source_affordance=None, writes=[], commands=[])
     table.register_action(action)
     with pytest.raises(CompilationError) as caught:
         table.register_action(action)
@@ -349,7 +351,8 @@ def test_n10_duplicate_custom_action_names_both_origins_at_discovery(tmp_path: P
     pack = _pack(tmp_path, SEA[0])
     (pack / "more_actions.yaml").write_text(
         "actions:\n  version: '1.0'\n  custom_actions:\n"
-        '  - name: ADVANCE\n    description: again\n    when: "true"\n    commands: []\n  labels:\n    preset: gaming\n'
+        '  - name: ADVANCE\n    description: again\n    when: "true"\n'
+        "    source_affordance: null\n    writes: []\n    commands: []\n  labels:\n    preset: gaming\n"
     )
     error = _refused(pack, SEA[1], ErrorCode.DECLARATION_COLLISION, "more_actions.yaml")
     assert f"{pack / 'actions.yaml'}:" in str(error)

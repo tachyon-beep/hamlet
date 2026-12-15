@@ -130,7 +130,7 @@ def _bounded_declaration(*, initial_value: float, bounds: tuple[float, float]) -
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],

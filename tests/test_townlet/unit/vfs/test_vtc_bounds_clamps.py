@@ -97,6 +97,7 @@ def test_transition_runner_executes_bounds_clamps_in_clamp_and_validate_phase() 
     runner = VTCTransitionRunner(_empty_schedule_with_bounds(program), device=torch.device("cpu"))
     context = VTCTransitionContext(
         variable_bounds={},
+        day_length=None,
         vfs_state={"energy": torch.tensor([1.7, -0.3], dtype=torch.float32)},
         active_mask=torch.tensor([True, False]),
         device=torch.device("cpu"),

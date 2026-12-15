@@ -55,6 +55,8 @@ actions:
     - name: REST
       when: "true"
       description: "Rest to recover energy"
+      source_affordance: null
+      writes: []
       commands: []
       costs:
         energy: -0.1
@@ -83,6 +85,8 @@ actions:
     - name: MEDITATE
       when: "true"
       description: "Meditate to improve mood"
+      source_affordance: null
+      writes: []
       commands: []
       effects:
         mood: 0.3
@@ -99,8 +103,8 @@ actions:
         assert "effects" in error_msg
         assert "extra" in error_msg.lower() or "not permitted" in error_msg.lower()
 
-    @pytest.mark.parametrize(("selected", "expected"), [(None, set()), ([], set()), (["REST"], {"REST"})])
-    def test_custom_actions_are_enabled_only_by_curriculum(self, temp_config_with_global_actions, selected, expected):
+    @pytest.mark.parametrize(("selected", "expected"), [([], set()), (["REST"], {"REST"})])
+    def test_custom_actions_are_enabled_only_by_level(self, temp_config_with_global_actions, selected, expected):
         """An unselected custom definition compiles but never becomes enabled."""
         config_dir = temp_config_with_global_actions["config_dir"]
         actions_path = temp_config_with_global_actions["actions_path"]
@@ -112,15 +116,21 @@ actions:
     - name: REST
       when: "true"
       description: "Do nothing"
+      source_affordance: null
+      writes: []
       commands: []
   labels:
     preset: gaming
 """)
 
-        curriculum_path = config_dir / "levels" / LEVEL_NAME / "curriculum.yaml"
-        curriculum = yaml.safe_load(curriculum_path.read_text())
-        curriculum["curriculum"]["enabled_actions"] = None if selected is None else {"custom": selected}
-        curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+        level_path = config_dir / "levels" / LEVEL_NAME / "level.yaml"
+        level_doc = yaml.safe_load(level_path.read_text())
+        level_doc["level"]["enabled_actions"] = {"custom": selected}
+        level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
+        evaluation = level_path.with_name("evaluation.yaml")
+        protocol = yaml.safe_load(evaluation.read_text())
+        del protocol["evaluation"]["baselines"]["wait"]
+        evaluation.write_text(yaml.safe_dump(protocol, sort_keys=False))
 
         result = UniverseCompiler().compile(config_dir, use_cache=False)
         actions = result.get_level(LEVEL_NAME).action_metadata.actions

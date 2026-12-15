@@ -101,6 +101,7 @@ def _declaration(var_id: str) -> dict[str, Any]:
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
@@ -158,10 +159,10 @@ def _twin_affordances(pack: Path, *, level: str = LEVEL, original: str = "SLEEP"
     if enable:
 
         def deploy(payload: dict[str, Any]) -> None:
-            payload["curriculum"]["enabled_affordances"].append(twin_name)
+            payload["level"]["enabled_affordances"].append(twin_name)
 
         level_dir = pack / "levels" / level
-        _edit(level_dir / "curriculum.yaml", deploy)
+        _edit(level_dir / "level.yaml", deploy)
         arena_path = level_dir / "arena.yaml"
         if arena_path.exists():
             _edit(arena_path, lambda doc: doc["arena"]["placement"]["affordances"].update({twin_name: {"type": "random", "zone": None}}))
@@ -300,7 +301,7 @@ def test_twin_affordances_on_an_aspatial_substrate_compile_when_the_twin_is_not_
     pack = _pack(tmp_path, token_brain=True, base=ASPATIAL_PACK)
     _twin_affordances(pack, level=ASPATIAL_LEVEL, original="Bed", twin_name="Cot", enable=False)
     universe = _compile(pack)
-    assert "Cot" not in universe.get_level(ASPATIAL_LEVEL).curriculum.curriculum.enabled_affordances
+    assert "Cot" not in universe.get_level(ASPATIAL_LEVEL).settings.enabled_affordances
 
 
 def test_twin_affordances_on_an_aspatial_substrate_compile_under_a_flat_brain(tmp_path: Path) -> None:
@@ -494,9 +495,10 @@ def test_exposed_item_variable_without_item_capacity_is_a_located_capacity_refus
             {
                 "id": "freshness",
                 "scope": "item",
-                "profile": "food",
+                "item_profile": "food",
                 "type": "scalar",
                 "lifetime": "episode",
+                "expression": None,
                 "semantic_type": "custom",
                 "readable_by": ["engine", "agent"],
                 "writable_by": ["engine"],

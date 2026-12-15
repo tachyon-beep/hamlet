@@ -1,4 +1,4 @@
-"""Current authored world declarations and immutable lifecycle value records.
+"""World rosters and immutable lifecycle value records.
 
 This module owns data only. ENV owns issuance, acceptance and all live cursors.
 """

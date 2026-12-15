@@ -1,4 +1,8 @@
 learner:
+  intrinsic:
+    strategy: none
+  reward_transform:
+    type: none
   algorithm:
     type: dqn
     gamma: 0.997

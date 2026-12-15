@@ -11,13 +11,11 @@ import sqlite3
 
 import pytest
 
-from tests.test_townlet.helpers.config_builder import mutate_arena_yaml, mutate_curriculum_yaml, mutate_level_documents
-from townlet.config.world_roster import WorldRosterDeclaration
+from tests.test_townlet.helpers.config_builder import mutate_arena_yaml, mutate_level_documents, mutate_level_yaml
 from townlet.demo.runner import DemoRunner
 from townlet.universe.errors import CompilationError
 
 LEVEL_NAME = "L0_test"
-RUNNER_WORLDS = WorldRosterDeclaration(tuple(f"runner-{idx}" for idx in range(8)))
 
 
 def _force_huber_loss(config_dir) -> None:
@@ -31,7 +29,7 @@ def _force_huber_loss(config_dir) -> None:
 def _use_two_affordances(pack) -> None:
     # The pack's drive shapes on both, so retain both in the roster and in the arena.
     names = ["EAT", "SLEEP"]
-    mutate_curriculum_yaml(pack, lambda doc: doc["curriculum"].update(enabled_affordances=names))
+    mutate_level_yaml(pack, lambda doc: doc["level"].update(enabled_affordances=names))
     mutate_arena_yaml(
         pack / "levels" / LEVEL_NAME,
         lambda arena: arena["placement"].update(affordances={name: {"type": "random", "zone": None} for name in names}),
@@ -58,7 +56,6 @@ class TestRunnerRecordingIntegration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=2,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             # Verify recorder attribute exists and starts as None
@@ -71,7 +68,6 @@ class TestRunnerRecordingIntegration:
         def modifier(data: dict) -> None:
             data["run"]["identity"]["episodes"] = 2
             data["run"]["envelope"]["recording"] = {
-                "enabled": True,
                 "output_dir": "recordings",
                 "max_queue_size": 100,
                 "lane": 0,
@@ -90,12 +86,11 @@ class TestRunnerRecordingIntegration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=2,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             # Verify recording config is loaded
             assert runner.level.run.envelope.recording is not None
-            assert runner.level.run.envelope.recording.enabled is True
+            assert runner.level.run.envelope.recording is not None
             assert runner.level.run.envelope.recording.output_dir == "recordings"
 
 
@@ -124,7 +119,6 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=3,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
@@ -166,7 +160,6 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=15,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
@@ -208,7 +201,6 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=5,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
@@ -259,7 +251,7 @@ class TestRunnerAffordanceTransitions:
 
         def modifier(data):
             data["run"]["identity"]["worlds"] = 1
-            data["curriculum"]["episode"]["time_limit"] = horizon
+            data["level"]["episode"]["time_limit"] = horizon
 
         pack = config_pack_factory(modifier=modifier)
         _use_two_affordances(pack)
@@ -269,7 +261,6 @@ class TestRunnerAffordanceTransitions:
             db_path=tmp_path / "visits.db",
             checkpoint_dir=tmp_path / "checkpoints",
             max_episodes=1,
-            world_roster=WorldRosterDeclaration(("visitor",)),
             level_name=LEVEL_NAME,
         ) as runner:
             selected = []
@@ -333,7 +324,6 @@ class TestRunnerConfigValidation:
                 db_path=tmp_path / "test.db",
                 checkpoint_dir=tmp_path / "checkpoints",
                 max_episodes=1,
-                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             )
 
@@ -355,7 +345,6 @@ class TestRunnerConfigValidation:
                 db_path=tmp_path / "test.db",
                 checkpoint_dir=tmp_path / "checkpoints",
                 max_episodes=1,
-                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             )
 
@@ -377,7 +366,6 @@ class TestRunnerResourceCleanup:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             assert not db_path.exists()
@@ -407,7 +395,6 @@ class TestRunnerResourceCleanup:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
-            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             assert not db_path.exists()
@@ -438,7 +425,6 @@ class TestRunnerResourceCleanup:
                 db_path=db_path,
                 checkpoint_dir=checkpoint_dir,
                 max_episodes=1,
-                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             ) as runner:
                 runner_ref = runner

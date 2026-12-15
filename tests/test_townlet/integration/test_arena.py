@@ -133,8 +133,8 @@ def test_compiled_cache_stores_no_capacity_apart_from_the_arena(tmp_path: Path) 
 def test_partial_vision_on_an_aspatial_space_is_refused(tmp_path: Path) -> None:
     """Aspatial has nothing to filter: partial vision would be a silent no-op."""
     pack = _copy(tmp_path, "aspatial_test")
-    curriculum = pack / "levels" / "L0" / "curriculum.yaml"
-    text = curriculum.read_text().replace("active_vision: global", "active_vision: partial")
-    curriculum.write_text(text.replace("vision_range: null", "vision_range: 0.5"))
+    settings_path = pack / "levels" / "L0" / "level.yaml"
+    text = settings_path.read_text().replace("active_vision: global", "active_vision: partial")
+    settings_path.write_text(text.replace("vision_range: null", "vision_range: 0.5"))
     with pytest.raises(CompilationError, match=r"active_vision.*partial.*aspatial"):
         _compile(pack)

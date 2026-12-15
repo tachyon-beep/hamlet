@@ -79,9 +79,9 @@ def test_pack_families_supply_only_levels_without_a_replacement(config_dir: Path
     shutil.copytree(level_dir, other_level)
     defaults = config_dir / "mechanics"
     defaults.mkdir()
-    for family in ("rules", "arena", "curriculum", "drive"):
+    for family in ("rules", "arena", "drive"):
         (level_dir / f"{family}.yaml").rename(defaults / f"{family}.yml")
-    for family in ("arena", "curriculum", "drive"):
+    for family in ("arena", "drive"):
         (other_level / f"{family}.yaml").unlink()
     drive = other_level / "drive.yml"
     override_drive = yaml.safe_load((defaults / "drive.yml").read_text())
@@ -95,7 +95,7 @@ def test_pack_families_supply_only_levels_without_a_replacement(config_dir: Path
     compiled = compiler.compile(config_dir, use_cache=False)
     inherited = compiled.get_level("L0_test")
     override = compiled.get_level("L1_override")
-    for family in ("rules", "arena", "curriculum"):
+    for family in ("rules", "arena"):
         key = f"{family}_hash"
         assert inherited.family_hashes[key] == original.get_level("L0_test").family_hashes[key]
     inherited_ids = {term.id for term in inherited.drive.shaping}
@@ -154,8 +154,11 @@ def test_run_is_level_only(config_dir: Path) -> None:
 def test_pack_default_semantic_error_points_to_pack_file(config_dir: Path) -> None:
     pack_rules = (config_dir / "levels/L0_test/rules.yaml").rename(config_dir / "shared.yml")
     source = pack_rules.read_text()
-    source += "  - id: stray\n    phase: tick\n    condition: null\n    writes:\n"
-    source += "    - {variable_id: unknown_meter, expression: '0.0', composition: overwrite, condition: null, clamp: null, effect: null}\n"
+    source += "  - id: stray\n    phase: tick\n    priority: null\n    condition: null\n    writes:\n"
+    source += (
+        "    - {variable_id: unknown_meter, expression: '0.0', composition: overwrite, "
+        "condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}\n"
+    )
     pack_rules.write_text(source)
     line = next(number for number, text in enumerate(source.splitlines(), 1) if "id: stray" in text)
 

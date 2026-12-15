@@ -5,6 +5,7 @@ variables:
   - default_item
   declarations:
   - id: energy
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -17,6 +18,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Physical energy for movement and actions
   - id: health
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -29,6 +31,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Physical health, death at 0
   - id: satiation
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -41,6 +44,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Hunger level, affects health cascade
   - id: hygiene
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -53,6 +57,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Cleanliness, affects mood and social
   - id: money
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -65,6 +70,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 999999.0}
     description: Economic resource for purchasing
   - id: fitness
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -77,6 +83,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Physical conditioning from exercise
   - id: mood
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -89,6 +96,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Mental state, affects energy cascade
   - id: social
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -106,7 +114,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     exposed_to: []
     expression: where(mood < 0.4, 0.7 + 0.3 * (mood / 0.4), 1.0)
     normalization: null

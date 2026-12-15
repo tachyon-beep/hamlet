@@ -28,7 +28,7 @@ exists for each and what the guide would need.
 | --- | --- | --- |
 | Observation as typed tokens with a fixed payload width per type | Built | `universe/dto/token_spec.py:667-687` (`TokenTypeSchema`), closed type roster |
 | Per-level token layout: `row_layout()`, `total_dims`, `census` | Built | `universe/dto/token_spec.py:861-915` |
-| Transfer identity: `token_type_schema_hash`, equal across every compilable shipped level | Built | `universe/compiler.py:530`; docs/vision.md ("The token observation transfers across worlds"). *Landed since (#121, 00f971ec):* the hash moved to `1bfd0b775e0034eb` (meter token deleted, `structure` token added), equal on all 77 compilable levels; computed at `universe/compiler.py:536`. *Not built yet: `structure` publishes one slot per blocked cell with no cap, against q30 (one token per blocked region, capped); the next schema move changes it, and the hash with it* |
+| Transfer identity across shipped levels | Built | In 0.2.1 `token_type_schema_hash` is `5381c6505095d490…` for every compilable level. Capped wall regions (q30) and item slots (q53a) moved it from `1bfd0b775e0034eb…` (UAC §9). |
 | Token identity per level: twin rule and run-record stamps (`history_only`, `sums_only`) | Built (#121) | 00f971ec: `universe/compilers/observation.py:240-292`; stamps recorded in run records and recomputed on load |
 | Learned identity keyed by declaration; traits as shared learned vectors | Built (#121) | 00f971ec: `identity_table_keys` (`universe/dto/token_spec.py:1989-1993`), `agent/networks.py:134-169`; transfer carries table rows by identity key and trait vectors by name (`training/transfer.py:348-356`) |
 | Action vocabulary with a fixed ordering contract (movement, INTERACT, custom, item actions) | Built | STRATA.md §6 |
@@ -81,11 +81,9 @@ detail):
 > normalised by capacity (`universe/dto/token_spec.py:1190` at 00f971ec), and the token input
 > buffers are still rebuilt from the spec (`agent/token_input.py:46-48`, `persistent=False`).
 >
-> *Not built yet (q53a):* the join this relies on has a defect in its premise. The `item` token's
-> `owner_slot` is the holder's inventory slot (-1 on the ground), while the item's
-> `variable_element` rows carry the item's own slot, so a set brain cannot join a ground item's
-> rows to its token. Ruled 13 Dec (option a): the item token gets its own slot field beside the
-> holder's slot. The manifest proposed below must carry both fields once that lands.
+> In 0.2.1 the `item` token's `item_slot` and its state rows' `owner_slot` carry the same
+> normalised item coordinate (q53a). The proposed manifest must also retain the item's
+> `owner_slot` and `owner_slot_applicable` for the separate holder coordinate.
 
 The vision's claim that fidelity lives below this interface ("a policy trained on a coarse world
 should drop into a higher-fidelity one that exposes the same telemetry", docs/vision.md) is a

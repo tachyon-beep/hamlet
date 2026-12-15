@@ -8,7 +8,7 @@ from typing import Any
 
 import torch
 
-from townlet.config.rules_config import effective_rule_sources
+from townlet.config.rules_config import TransitionRuleConfig, effective_rule_sources
 from townlet.vfs.bounds import clamp_where
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
@@ -62,6 +62,7 @@ class VTCTransitionContext:
     # The registry's declared bounds by variable id (``VariableRegistry.variable_bounds``): what
     # a ``fraction()`` in a write or rule scales by.
     variable_bounds: VariableBounds
+    day_length: int | None
     actions: torch.Tensor | None = None
 
 
@@ -148,6 +149,7 @@ class VTCTransitionRunner:
                 device=context.device,
                 draws=context.draws,
                 variable_bounds=context.variable_bounds,
+                day_length=context.day_length,
             )
             writes.extend(action_writes)
             attempted.update(action_targets)
@@ -160,6 +162,7 @@ class VTCTransitionRunner:
             draws=context.draws,
             interactions=context.interactions,
             variable_bounds=context.variable_bounds,
+            day_length=context.day_length,
             literals=self._literals,
         )
         writes.extend(rule_writes)
@@ -263,10 +266,16 @@ def lower_transition_schedule(
         affordance_ids,
         phase_graph,
         checked,
+        day_length=level.settings.day_length,
     )
     interaction_progress = compile_vtc_interaction_progress_with_phase_graph(level.affordances.affordances, phase_graph)
     rule_program = lower_vtc_transition_rules(
-        effective_rule_sources(level.rules), targets, phase_graph, checked, scope_key=f"levels/{level_name}/rules"
+        effective_rule_sources(level.rules),
+        targets,
+        phase_graph,
+        checked,
+        scope_key=f"levels/{level_name}/rules",
+        day_length=level.settings.day_length,
     )
     refuse_unknown_acted_actions(
         rule_program, tuple(action.name for action in runtime_action_space.actions), scope_key=f"levels/{level_name}/rules"
@@ -314,7 +323,7 @@ _OrderEntry = tuple[str, tuple[str, str | int, int], str, str | None, bool, bool
 def write_order_refusals(
     schedule: VTCTransitionSchedule,
     *,
-    rule_sources: Sequence[Mapping[str, Any]],
+    rule_sources: Sequence[TransitionRuleConfig],
 ) -> list[WriteOrderRefusal]:
     """The writes one commit unit cannot compose without an authored order.
 
@@ -322,7 +331,7 @@ def write_order_refusals(
     both fire in one world commit a result that depends on which composes first, unless both
     are ``additive_delta`` (their sum is folded by value, ``commit_phase_writes``). Such a pair
     is refused unless each write authors ``priority``: an action write always does, and a rule
-    write does when its rule or the write declares one. Two writes of different actions never
+    write does when its rule or the write declares a numeric value. Two writes of different actions never
     both fire (one action per world per step). An authored ``clamp:`` is refused on an
     ``additive_delta`` that shares its target and phase with any other write: the commit clamps
     the declared bounds once, and a clamp between writes would make the result depend on their
@@ -355,7 +364,7 @@ def write_order_refusals(
                 ("rule", rule_index, write_index),
                 rule.composition,
                 None,
-                "priority" in source or "priority" in source["writes"][write_index],
+                source.priority is not None or source.writes[write_index].priority is not None,
                 rule.clamp is not None,
             )
         )

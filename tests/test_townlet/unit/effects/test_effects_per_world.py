@@ -60,7 +60,7 @@ def _declaration(var_id: str, *, scope: str = "global", lifetime: str = "episode
         "scope": scope,
         "type": "scalar",
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -611,7 +611,9 @@ def test_each_worlds_item_stream_is_its_own() -> None:
     from townlet.substrate.grid2d import Grid2DSubstrate
 
     catalog = ItemsCatalogConfig.model_validate(yaml_document(ITEMS_SMOKE / "items.yaml")["items"])
-    rule = ItemAppearanceRuleConfig(item_type="apple", spawn_count=3, placement={"mode": "random"}, schedule=None)
+    rule = ItemAppearanceRuleConfig(
+        item_type="apple", spawn_count=3, placement={"mode": "random"}, max_total=None, when=None, schedule=None
+    )
     substrate = Grid2DSubstrate(
         width=8,
         height=8,

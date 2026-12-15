@@ -58,7 +58,7 @@ def _copy_pack(tmp_path: Path, name: str) -> Path:
     level_dir = dest / "levels" / LEVEL
     document = read_level_documents(level_dir)
     document["run"]["identity"]["episodes"] = 7
-    document["curriculum"]["episode"]["time_limit"] = 2
+    document["level"]["episode"]["time_limit"] = 2
     document["run"]["envelope"]["checkpoint_interval"] = 7
     document["learner"]["behaviour"].update(start=0.73, end=0.73)
     document["evaluation"]["epsilon"] = 0.73
@@ -86,7 +86,7 @@ def _mutate_energy_passive(pack: Path) -> None:
 
 
 def _make_server(pack: Path, checkpoint_dir: Path) -> LiveInferenceServer:
-    roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
+    roster = WorldRosterDeclaration(tuple(f"w{i}" for i in range(8)))
     run = declare_training_run(checkpoint_dir.parent / "training.db", world_roster=roster)
     server = LiveInferenceServer(
         world_roster=roster,
@@ -109,7 +109,6 @@ def _train_checkpoint(checkpoint_dir: Path, server: LiveInferenceServer, *, epis
         max_episodes=episode,
         checkpoint_dir=checkpoint_dir,
         db_path=checkpoint_dir.parent / "training.db",
-        world_roster=server.world_roster,
         level_name=LEVEL,
     ) as runner:
         runner.run()
@@ -139,7 +138,7 @@ def _write_checkpoint(
     if filename_sequence is not None:
         assert filename_sequence > sequence
         sequence = filename_sequence
-    path = checkpoint_path(checkpoint_dir, run_id=server.source_run_id, sequence=sequence)
+    path = checkpoint_path(checkpoint_dir, run_id=server.source_run_id, sequence=sequence, next_episode=episode)
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(checkpoint, path)
     persist_checkpoint_digest(path)
@@ -480,7 +479,6 @@ def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_p
     # UnifiedServer's viewer inherits the trainer's device visibility, so it serves on the
     # trainer's device. A reader on another device is test_cross_device_checkpoints.py.
     pack = _copy_pack(tmp_path, "paired-pack")
-    roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
     parent, child = multiprocessing.get_context("spawn").Pipe()
     viewer = unified_server.UnifiedServer(
         config_dir=str(pack),
@@ -489,7 +487,6 @@ def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_p
         checkpoint_dir=str(tmp_path / "training-alone/checkpoints"),
         metrics_db=tmp_path / "training-alone/run.db",
         inference_port=8799,  # never bound: the headless child replaces only the listener
-        world_roster=roster,
     )
     monkeypatch.setattr(inference_worker, "_child_main", partial(_serve_headless_policy, connection=child))
 
@@ -499,7 +496,6 @@ def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_p
             config_dir=pack,
             db_path=directory / "run.db",
             checkpoint_dir=directory / "checkpoints",
-            world_roster=roster,
             level_name=LEVEL,
         ) as runner:
             if interleave:
@@ -560,7 +556,7 @@ def test_spawned_viewer_startup_preserves_training_rng(tmp_path: Path, monkeypat
     roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
     metrics_db = tmp_path / "training.db"
     run = declare_training_run(metrics_db, world_roster=roster)
-    broken = checkpoint_path(checkpoints, run_id=run.run_id, sequence=1)
+    broken = checkpoint_path(checkpoints, run_id=run.run_id, sequence=1, next_episode=1)
     broken.parent.mkdir()
     broken.write_bytes(b"incomplete")
     # A digest failure occurs after startup constructed the policy and before opening a socket.
@@ -570,7 +566,6 @@ def test_spawned_viewer_startup_preserves_training_rng(tmp_path: Path, monkeypat
         total_episodes=2,
         checkpoint_dir=str(checkpoints),
         inference_port=0,
-        world_roster=roster,
         metrics_db=metrics_db,
     )
     python_rng = random.Random()

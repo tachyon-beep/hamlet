@@ -116,7 +116,7 @@ def test_shaping_return_telescopes(tmp_path, ending):
     universe = _recipe_pack(tmp_path, ending)
     level = universe.get_level(RECIPE_LEVEL)
     gamma = level.learner.algorithm.gamma
-    horizon = level.curriculum.curriculum.episode.time_limit
+    horizon = level.settings.episode.time_limit
     lethal_ids = {"energy_lethal_min"}
     terminal_ids = [entry["id"] for entry in level.terminal_program.to_plain()]
     env, step = start_vector_action_episode(universe, level=RECIPE_LEVEL, worlds=("a", "b", "c"))
@@ -216,8 +216,8 @@ def _goal_pack(root: Path, phi: str = PHI) -> Path:
         level / "terminals.yaml",
         lambda terminals: terminals["terminals"].update(conditions=[lethal, terminals["terminals"]["conditions"][0]]),
     )
-    _edit(level / "curriculum.yaml", lambda curriculum: curriculum["curriculum"]["episode"].update(time_limit=3))
-    _edit(level / "curriculum.yaml", lambda curriculum: curriculum["curriculum"]["enabled_actions"]["custom"].append("EMPTY"))
+    _edit(level / "level.yaml", lambda settings: settings["level"]["episode"].update(time_limit=3))
+    _edit(level / "level.yaml", lambda settings: settings["level"]["enabled_actions"]["custom"].append("EMPTY"))
     empty = {
         "name": "EMPTY",
         "when": "true",
@@ -234,6 +234,7 @@ def _goal_pack(root: Path, phi: str = PHI) -> Path:
                 "telemetry_label": "empty",
             }
         ],
+        "source_affordance": None,
         "commands": [],
     }
     _edit(pack / "actions.yaml", lambda actions: actions["actions"]["custom_actions"].append(empty))

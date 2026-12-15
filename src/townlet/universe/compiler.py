@@ -29,7 +29,7 @@ from townlet.universe.families import (
     level_hashes,
     pack_hashes,
 )
-from townlet.universe.raw_configs_v21 import CurriculumLevel, RawConfigsV21
+from townlet.universe.raw_configs_v21 import RawConfigsV21, RawLevel
 from townlet.universe.token_hashes import (
     compute_observation_schema_hash,
     compute_token_layout_hash,
@@ -105,7 +105,7 @@ def _write_order_message(refusal: WriteOrderRefusal, raw: RawConfigsV21, level_n
             f"{refusal.first} ({first_at}) clamps an `additive_delta` on `{refusal.target}` in `{refusal.phase}`, which "
             f"{refusal.second} ({second_at}) also writes. The deltas on one target are summed and the declared bounds "
             "clamp once when the phase commits, so a clamp between them would make the result depend on their order. "
-            f"Remove the `clamp:`, or declare bounds on `{refusal.target}`."
+            f"Set `clamp: null`. For a limit on the total, declare bounds on `{refusal.target}`."
         )
     if refusal.first.startswith("rule ") and refusal.second.startswith("rule "):
         pair = f"rules `{first_name}` ({first_at}) and `{second_name}` ({second_at})"
@@ -117,7 +117,7 @@ def _write_order_message(refusal: WriteOrderRefusal, raw: RawConfigsV21, level_n
         consequence = f"if both fire, the result depends on which of `{first_name}` and `{second_name}` composes first"
     return (
         f"{pair} both store `{refusal.target}` in `{refusal.phase}`. They read one snapshot, so {consequence}. "
-        "Use `additive_delta` with value `-c`, or give each a `priority`."
+        "Use `additive_delta` with value `-c`, or give each a numeric `priority`."
     )
 
 
@@ -477,7 +477,7 @@ class UniverseCompiler:
         self,
         raw: RawConfigsV21,
         level_name: str,
-        level: CurriculumLevel,
+        level: RawLevel,
         *,
         substrate: SpatialSubstrate,
         compiled_vfs_profiles: CompiledVFSProfiles | None,
@@ -488,7 +488,7 @@ class UniverseCompiler:
         action_metadata = self._action_compiler.build_action_space_metadata(
             substrate,
             raw.actions,
-            level.curriculum.curriculum.enabled_actions,
+            level.settings.enabled_actions,
             level.affordances,
             raw.items,
             raw.action_label_overrides,
@@ -507,7 +507,7 @@ class UniverseCompiler:
         vfs_variables = self._vfs_compiler.build_runtime_variables(
             raw.variables,
             affordances=[affordance.name for affordance in level.affordances.affordances],
-            deployed=level.curriculum.curriculum.enabled_affordances,
+            deployed=level.settings.enabled_affordances,
         )
 
         # The token observation artifact IS the compiler's observation product
@@ -526,15 +526,13 @@ class UniverseCompiler:
             # The level's effective brain determines whether the token identity check applies.
             brain,
             traits=declared_traits(raw.variables, raw.effects, level.affordances),
-            enabled_affordances=level.curriculum.curriculum.enabled_affordances,
-            partial_vision=level.curriculum.curriculum.active_vision == "partial",
+            enabled_affordances=level.settings.enabled_affordances,
+            partial_vision=level.settings.active_vision == "partial",
             level_name=level_name,
             source_map=raw.source_map,
         )
         token_type_schema_hash = compute_token_type_schema_hash(token_spec)
         layout_hash = compute_token_layout_hash(token_spec)
-        for advisory in token_advisories:
-            logger.warning("[%s] %s", level_name, advisory)
         for line in degraded_lines(binding_degradations):
             logger.warning("[%s] %s", level_name, line)
 
@@ -626,7 +624,7 @@ class UniverseCompiler:
         )
         return CompiledUniverse.LevelMetadata(
             family_values=level_values,
-            curriculum=level.curriculum,
+            settings=level.settings,
             substrate=substrate,
             level_expressions=level_expressions,
             level_commands=level_commands,

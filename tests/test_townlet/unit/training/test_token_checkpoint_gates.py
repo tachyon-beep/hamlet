@@ -147,7 +147,7 @@ class TestAttachStampsTokenHashes:
             "agent_state_names",
             "observation_schema_hash",
             "drive_hash",
-            "curriculum_hash",
+            "level_hash",
             "affordances_hash",
             "learner_hash",
             "run_hash",
@@ -170,6 +170,10 @@ class TestAttachStampsTokenHashes:
 
 
 class TestCompactReplayArtifactCut:
+    def test_previous_version_names_incompatible_state_and_recovery(self) -> None:
+        with pytest.raises(ValueError, match=r"level_hash.*Q head.*token.*Please retrain from scratch"):
+            validate_demo_checkpoint_payload({"version": CHECKPOINT_FORMAT_VERSION - 1, "population_state": object()})
+
     def test_current_boundary_checkpoint_format(self) -> None:
         assert {
             "run_id",
@@ -420,6 +424,21 @@ class TestCrossUniverseLoadResets:
         for world in after["exploration_state"]["bank"]["worlds"]:
             assert world["phase_cache"]["service"]["event_id"]["curiosity_epoch"] == 2
 
+    @pytest.mark.parametrize("scope", ["per_world", "shared"])
+    def test_fresh_adaptive_transfer_after_distinct_measured_boundaries(self, token_set_universe, scope):
+        rig = make_parent(token_set_universe, "adaptive_rnd", scope)
+        for batch in (0, 1):
+            rig.enter(batch)
+            rig.population.step_population(rig.env)
+            rig.complete(at_horizon=True)
+            rig.population.load_token_network_cross_universe(rig.population.q_network.state_dict())
+            saved = rig.completed_transport()
+            completion = saved["population_state"]["exploration_state"]["bank"]["completion"]
+            assert all(not row["measure_history"] for row in completion["adaptive_before"].values())
+            rig = make_parent(token_set_universe, "adaptive_rnd", scope)
+            rig.restore_completed(saved)
+            assert rig.population.curriculum.get_stage_info(0)["episodes_at_stage"] == batch + 1
+
     def test_initial_transfer_and_first_episode(self, token_set_universe):
         rig = make_parent(token_set_universe, "rnd", "per_world")
         rig.bind()
@@ -499,13 +518,14 @@ class TestReviewRound1Pins:
         """Transfer preserves the wrapper while resetting its inner predictor and learned annealing state."""
         torch.manual_seed(13)
         rig = make_parent(token_set_universe, "adaptive_rnd", "shared")
-        rig.enter()
-        rig.population.step_population(rig.env)
-        rig.complete(at_horizon=True)
+        # Eight worlds per episode fill the ten-sample window during the second batch.
+        for batch in range(2):
+            rig.enter(batch)
+            rig.population.step_population(rig.env)
+            rig.complete(at_horizon=True)
 
         def dirty_wrapper(adaptive):
-            assert adaptive.survival_history
-            adaptive.current_intrinsic_weight = adaptive.initial_intrinsic_weight * adaptive.decay_rate
+            assert len(adaptive.measure_history) == adaptive.measure_window
             assert adaptive.current_intrinsic_weight < adaptive.initial_intrinsic_weight
             return ref(adaptive), ref(adaptive.rnd)
 
@@ -516,7 +536,7 @@ class TestReviewRound1Pins:
         def verify_reset(adaptive):
             assert adaptive is previous() and adaptive.rnd is not stale_inner()
             assert adaptive.current_intrinsic_weight == adaptive.initial_intrinsic_weight
-            assert adaptive.survival_history == []
+            assert adaptive.measure_history == []
 
         rig.bank._shared.call(verify_reset, lineage=None)
 
@@ -542,7 +562,7 @@ def test_resume_gate_compares_exactly_the_pinned_hash_keys() -> None:
         ("affordances_hash", "affordances"),
         ("arena_hash", "arena"),
         ("brain_hash", "brain"),
-        ("curriculum_hash", "curriculum"),
+        ("level_hash", "level"),
         ("drive_hash", "drive"),
         ("items_appearance_hash", "items_appearance"),
         ("learner_hash", "learner"),
@@ -579,19 +599,19 @@ def test_family_roles_are_pinned():
         "affordances",
         "arena",
         "brain",
-        "curriculum",
         "drive",
         "effects",
         "environment",
         "items",
         "items_appearance",
         "learner",
+        "level",
         "rules",
         "run",
         "stratum",
         "terminals",
         "variables",
     ]
-    assert by_role[Role.RECORDED] == ["evaluation", "experiment"]
+    assert by_role[Role.RECORDED] == ["evaluation", "evaluation_worlds", "experiment", "measures"]
     assert by_role[Role.GATES_TRANSFER] == []
     assert by_role[Role.NONE] == ["action_labels", "presentation"]

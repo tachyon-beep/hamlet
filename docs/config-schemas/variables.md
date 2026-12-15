@@ -18,6 +18,7 @@ variables:
     lifetime: episode
     semantic_type: custom
     initial_value: 1.0
+    expression: null                 # stored state
     bounds: [0.0, 1.0]
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -39,15 +40,27 @@ variables:
       period: 24
 ```
 
-The clock is declared once. A level can use `day_length: {period_of: day_phase}`;
-it cannot redeclare the same period as a numeric day length.
+Declare the clock once. A level can use `day_length: {period_of: day_phase}` to
+refer to this period. Redeclaring the same period as a numeric day length is an error.
+`time_in_window(day_phase, 9, 17)` takes its period from the active level's resolved
+`day_length`. Each level that uses the expression needs an active clock.
 
 ## Required variable meaning
 
-Every variable declares its `id`, `scope`, `type`, `lifetime`, `semantic_type`, `bounds` and
-`readable_by`, `writable_by` and `exposed_to`. IDs identify registry state globally. Item state additionally declares
-`profile`, identifying a name in the explicit `item_profiles` catalog. An empty catalog
-entry remains a valid schema group for item types with no state variables.
+Every variable declares its `id`, `scope`, `type`, `lifetime`, `expression`, `bounds`, `readable_by`,
+`writable_by` and `exposed_to`. IDs identify registry state globally. An item variable
+also names its `item_profile`. Both the variable and its [item type](items.md#vfs-profile-mapping)
+select a name from `variables.item_profiles`. A profile can have no state variables.
+
+With `exposed_to: [agent]`, supply a `normalization` and a `semantic_type`. Use
+`temporal` for time-derived state and `custom` for other variables. The type selects
+a feature in the observation token and contributes to checkpoint identity. An
+exposed global scalar with `expression: tick`, `semantic_type: temporal` and
+`cyclical_sin_cos` normalization can supply a level's `day_length.period_of`.
+
+With `exposed_to: []`, omit `semantic_type` entirely. Even an explicit `null` is an
+error. A hidden variable can still be readable by agents, carry state between
+episodes or contribute to a reward. It has no observation token or clock period.
 
 - **Scope:** `global`, `agent`, `item` or `affordance` — four scopes. Storage scope and
   observation support are separate contracts. No scope takes an authored extent, so the
@@ -102,18 +115,21 @@ entry remains a valid schema group for item types with no state variables.
   [rules](rules.md) and its lethal bounds are [terminals](terminals.md); there is no `bars`
   declaration. It publishes as a `variable_element` token in variable declaration order and is
   read and written by its bare id, like any other variable.
-- **Expression:** optional for global/agent variables; it must have an explicit initial
-  value, which is also the history seed a `lag` of it reads before the episode has history
+- **Declare `expression` on every variable.** Use `expression: null` for stored state,
+  including every item and affordance variable. A global or agent scalar or boolean can
+  instead supply a formula. The formula needs a literal `initial_value`, which is also
+  the history seed a `lag` of it reads before the episode has history
   ([history operators](#history-operators)). Dependencies are resolved and ordered before
-  execution; a cycle refuses unless a `lag` read closes it. Scalar expressions use
-  the expression DSL's numeric types; they do not promise integer registry storage.
+  execution; a cycle refuses unless a `lag` read closes it. Scalar expressions can produce integers or floats.
+  A read of that scalar has type float32, including when the compiler substitutes its
+  formula into a rule or command.
   The compiler proves output shape: global scalar/bool expressions produce a scalar,
   agent scalar/bool expressions produce an agent batch. An agent expression may read
   any global variable by bare name; the global profile evaluates before the agent profile
   each tick, so an agent expression sees this tick's global value. A global expression may
   not read agent state (scope widening); it refuses at compile, except inside an
-  [agent reduction](#agent-reductions) (`sum_agents(energy)`; the reductions are to be
-  replaced under ruling q27). A variable id must be an
+  [agent reduction](#agent-reductions) (`sum_over(energy, where: true, empty: 0.0)`).
+  A variable id must be an
   expression identifier (`[A-Za-z_][A-Za-z0-9_]*`, not an expression keyword such as `true`,
   `false`, `and`), may not take a reserved engine name (`tick`, `agent_id`, `self`, `target`,
   `intensity`, `elapsed_ticks`, `duration_remaining`). An expression variable is scalar or bool: a vector/tensor
@@ -121,11 +137,11 @@ entry remains a valid schema group for item types with no state variables.
   that consumes it (`distance`, `within_radius`, `gather`). The compiler proves every
   call's row axis from the function registry (`expressions.md`, Function Reference): a
   position function (`distance_to_affordance`, `in_range`) is one row per agent and so
-  belongs to an `agent` variable (live from the first observation, since `reset()` lays
-  out affordances and positions before the instant-0 evaluation); a draw (`uniform`,
-  `normal_dist`) is one per row ([random draws](#random-draws)); an agent reduction
-  (`sum_agents`) is one row per world from a per-agent argument; every other function
-  joins its arguments' axes. A constant belongs in initialization.
+  belongs to an `agent` variable or inside a global variable's reduction. Positions
+  are live from the first observation because `reset()` lays out affordances and
+  positions before the instant-0 evaluation. A draw (`uniform`, `normal_dist`) is one
+  per row ([random draws](#random-draws)). An agent reduction (`sum_over`) returns
+  one row per world from a per-agent argument. Every other function joins its arguments' axes. A constant belongs in initialization.
 - **Exposure:** an empty list means hidden. Exposed variables require a supported bounded
   `normalization`; normalization on a hidden variable is refused. Exposure does not confer
   new privacy guarantees. **Exposure composes through expressions, and that is the author's
@@ -197,13 +213,19 @@ number form stays for a value every row shares:
 - id: yield_amount
   scope: affordance
   type: scalar
+  lifetime: episode
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+  bounds: null
+  expression: null
   initial_value: {SLEEP: 1.0, WORK: 22.5}
 ```
 
 The mapping is pack scope and each level lowers it onto its own affordance rows, so a reset
 writes every row its declared value. The compiler refuses (`VARIABLE-AFFORDANCE-INITIAL`, at
 the declaration) a key that names no affordance any level of the pack declares, and a level
-that deploys (`curriculum.enabled_affordances`) an affordance the mapping does not name. A
+that deploys (`level.enabled_affordances`) an affordance the mapping does not name. A
 row the level declares but neither deploys nor names is padding and holds `0.0`: its
 affordance is never placed, its commands never run and its token is absent. A mapping on any
 other scope or type fails at parse.
@@ -263,8 +285,8 @@ declared parameters that cannot enter a token (`[TOKEN-SPEC]`) — is a stage-7
 
 ## Item state and supported consumers
 
-Item declarations use the same model, with `scope: item`, a declared `profile`,
-`lifetime: episode`, scalar/bool/reference literal state and an explicit semantic type.
+Item declarations use `scope: item`, an `item_profile`, `lifetime: episode` and
+a scalar, boolean or reference literal. Only exposed rows declare `semantic_type`.
 The item arena stores every profile's state in one float32 tensor; a pipeline reads each
 item variable in its declared type's dtype (a `bool` as a bool, a reference as an integer
 row), so `not item.flag` and `item.owner == r` mean what the type checker proved.
@@ -511,7 +533,7 @@ the function registry (every function whose `requires` names temporal history).
   literals in 1..256 and `ema`'s alpha a literal in `(0, 1]`; anything else refuses at
   compile (`VFS-PROFILE-COMPILE`). The result has the argument's shape and type rules, so a
   global expression still cannot read an agent variable through `lag` outside an
-  [agent reduction](#agent-reductions) (`sum_agents(lag(energy, 1))` is admitted).
+  [agent reduction](#agent-reductions) (`sum_over(lag(energy, 1), where: true, empty: 0.0)` is admitted).
 - **One sample per instant.** After every expression of an instant has evaluated (reset's
   instant 0, then once per step), the engine records the committed value of each value
   some operator reads. `lag(x, n)` at instant t is x at instant t − n. Every other operator
@@ -539,7 +561,6 @@ the function registry (every function whose `requires` names temporal history).
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     readable_by: [engine]
     writable_by: [engine]
     exposed_to: []
@@ -563,48 +584,49 @@ the function registry (every function whose `requires` names temporal history).
 
 ## Agent reductions
 
-> **Ruling q27 (12 Dec 2026): to be replaced.** World aggregates are to be general filtered
-> reductions, `*_over(group, var, where:, empty:)`, so that a filtered aggregate such as the
-> mean health of the living is one call. The six functions below landed on 13 Dec against that
-> ruling, unfiltered and with no `where:` or `empty:`; they are to be replaced by the `*_over`
-> family. This section documents them as built at main 00f971ec.
+A reduction selects agents in the current world and returns one scalar for that world.
+For example, `mean_over(health, where: health > 0.0, empty: 0.0)` returns the mean
+health of agents with positive health. A world currently has one agent. When that
+agent passes the filter, the result is its health. When the filter is false, the
+result is `0.0`. Other worlds never contribute. There is no group argument.
 
-An agent reduction turns one value per agent into one value per world: `sum_agents(x)`,
-`min_agents(x)`, `max_agents(x)`, `mean_agents(x)`, `any_agents(p)` and `all_agents(p)`
-([function reference](expressions.md#agent-reductions)). The agents are the world's agent
-roster. Today a world has exactly one agent, so each reduction's value is that agent's value
-(`mean_agents` as a float); the set is never empty.
+Write the per-agent value first, followed by the two required clauses in order.
 
-- **Where.** A reduction is written in a global expression variable, or in a transition rule
-  whose target is `global` or `affordance` scope. Everywhere else (an agent expression, an
-  action write, a rule on an agent target, a terminal, an action's `when`, a drive term, the
-  intrinsic weight or a potential, a spawn predicate, an affordance's `available_when`,
-  `requires` or commands, an item interaction, an effect) refuses it at compile: those
-  contexts already read this world's agent, so declare the reduction as a global expression
-  variable and read it by name. A rule on an `affordance` target may not call `completed()`,
-  `interacted()` or `acted()`, inside a reduction or not: this step's interactions and actions
-  are served only to rules on `global` and `agent` targets.
-- **The argument.** Any scalar or bool expression that varies per agent: an agent variable,
-  a position function, arithmetic over them, a history operator over a stored agent
-  variable. `max_agents(energy - mean_agents(energy))`,
-  `min_agents(distance_to_affordance("EAT"))` and `any_agents(energy < 0.2 and money < 5.0)`
-  compile. A world value (`sum_agents(3)`, a global, another reduction), item state, an
-  affordance-scope variable, a vector, a draw and `agent_id` (today the world's index in the
-  batch, not an agent's id within the world) refuse. `sum_agents`, `min_agents` and
-  `max_agents` keep the argument's type; `mean_agents` is float; `any_agents` and
-  `all_agents` take a bool. A bool is counted with `sum_agents(where(p, 1, 0))`. The result
-  declares no bounds; for a scaled value write `mean_agents(fraction(energy))`.
-- **Never inlined.** A global expression variable that contains a reduction is always
-  evaluated by the profile and stored. A transition rule, a command pipeline or a spawn
-  predicate that reads it reads that stored value, so it must have `lifetime: episode`; a
-  `tick`-lifetime one refuses at the consumer, naming the fix. A rule that needs this
-  instant's value writes the reduction itself.
-- **The precondition.** A reduction's argument may not read an agent expression variable,
-  even under `lag`. Global expressions are evaluated before agent expressions, so the stored
-  value would be the previous instant's; write that expression inside the reduction instead.
-  An agent expression that calls `completed()`, `interacted()` or a draw therefore cannot be
-  reduced in a global expression: a team count of interactions is a global-target rule
-  writing a stored global, which a drive then reads.
+- The **value** must produce a number or boolean per agent. You can use an agent
+  variable, arithmetic, a position function or a history operator over stored agent
+  state, where the context serves it. A constant, a global or a reduction alone
+  gives one value per world. Combine a world value with agent state if needed,
+  as in `max_over(energy - mean_over(energy, where: true, empty: 0.0), where: true, empty: 0.0)`.
+- **`where:`** takes a boolean expression per agent or per world. Use `where: true`
+  to select every agent.
+- **`empty:`** takes a world scalar of the exact result type. This expression
+  supplies the result whenever no agent passes the filter. A domain error from
+  an excluded value or an unused fallback does not affect the result. A domain
+  error in the filter itself still fails the active world.
+
+| Functions | Per-agent value | Result | Example `empty:` |
+|---|---|---|---|
+| `sum_over`, `min_over`, `max_over` | int or float | same type as the value | `0` for int, `0.0` for float |
+| `mean_over` | int or float | float | `0.0` |
+| `any_over`, `all_over` | bool | bool | `false` or `true` |
+
+To count true values, write `sum_over(where(flag, 1, 0), where: true, empty: 0)`.
+The result has no declared bounds. For scaled inputs, use
+`mean_over(fraction(energy), where: true, empty: 0.0)`.
+See the [function reference](expressions.md#agent-reductions).
+
+A reduction can appear in a global expression variable or a transition rule with
+a `global` or `affordance` target. For any other consumer, including a drive term,
+terminal condition, spawn predicate or action, declare a global expression variable
+and read it by name. A rule with an `affordance` target cannot call `completed()`,
+`interacted()` or `acted()`, even inside a reduction. Use a global-target rule to
+store a count of interactions for a drive.
+
+Reduction expressions cannot read item or affordance state, use `agent_id`, draw
+random numbers, or read an agent expression variable, even under `lag`. Global
+expressions run before agent expressions, so such a read would see an older value.
+Write the calculation directly in the reduction. For example, the following
+variable uses each agent's stored energy.
 
 ```yaml
 # doc-guard: skip
@@ -612,14 +634,19 @@ roster. Today a world has exactly one agent, so each reduction's value is that a
   scope: global
   type: scalar
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine, agent]
   writable_by: [engine]
   exposed_to: []
   initial_value: 0.0
   bounds: null
-  expression: min_agents(fraction(energy))
+  expression: "min_over(fraction(energy), where: true, empty: 0.0)"
 ```
+
+The profile stores the result of a global expression variable that contains a
+reduction. A rule, command pipeline or spawn predicate reading this variable
+receives the stored value. Use `lifetime: episode` for these reads because
+tick-lifetime state resets before the consumer runs. A rule that needs the
+value at its own instant can evaluate the reduction directly.
 
 ## Traits
 
@@ -632,10 +659,32 @@ the pack names none.
 variables:
   version: '1.0'
   traits:
-    burned_by_moving: [fuel, reserve_fuel]
-    lost_to_hazards: [hull]
+    burned_by_moving: [fuel, "cell:charge"]
   item_profiles: [cell]
-  declarations: [...]
+  declarations:
+  - id: fuel
+    scope: agent
+    type: scalar
+    lifetime: episode
+    expression: null
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+  - id: charge
+    scope: item
+    item_profile: cell
+    type: scalar
+    lifetime: episode
+    expression: null
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    readable_by: [engine]
+    writable_by: [engine]
+    exposed_to: []
 ```
 
 - A trait name follows the identifier grammar (`[A-Za-z_][A-Za-z0-9_]*`). Each family has its
@@ -725,9 +774,8 @@ against Python code holding internal tensors. Deliberately public outputs or rew
 can reveal hidden inputs. There is no information-theoretic noninterference claim.
 
 Registry and qualified item policies, including hidden ones, contribute to variable/VFS
-semantic identity. Permission order is irrelevant. Artifacts require the current compiled schema (`COMPILED_SCHEMA_VERSION`, 1.93 at main
-00f971ec, `src/townlet/universe/compiled.py:257`) and
-coherent declaration/profile/hash metadata. Exact checkpoint resume and serving reject
+semantic identity. Permission order is irrelevant. Artifacts require the current
+`COMPILED_SCHEMA_VERSION` and matching declarations, profiles and hashes. Exact checkpoint resume and serving reject
 a changed policy before applying weights; deliberate transfer remains separate.
 
 Compiled variable token bindings carry required typed scope. Publisher dispatch uses that

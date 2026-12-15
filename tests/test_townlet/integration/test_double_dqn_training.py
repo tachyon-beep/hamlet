@@ -11,11 +11,9 @@ Tasks verified:
 
 import sqlite3
 
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 
 LEVEL_NAME = "L0_test"
-WORLDS = WorldRosterDeclaration(("learner",))
 
 
 class TestDoubleDoubleTraining:
@@ -26,8 +24,8 @@ class TestDoubleDoubleTraining:
         """Create minimal config modifier for fast integration tests."""
 
         def modifier(data: dict) -> None:
-            data["run"]["identity"].update(worlds=len(WORLDS.world_ids), episodes=10)
-            data["curriculum"]["episode"]["time_limit"] = 50
+            data["run"]["identity"].update(worlds=1, episodes=10)
+            data["level"]["episode"]["time_limit"] = 50
             learner = data["learner"]
             learner["algorithm"]["double"] = use_double_dqn
             learner["replay"].update(min_size=16, batch_size=8)
@@ -52,7 +50,6 @@ class TestDoubleDoubleTraining:
         # Create runner
         runner = DemoRunner(
             config_dir=config_dir,
-            world_roster=WORLDS,
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=10,
@@ -100,7 +97,6 @@ class TestDoubleDoubleTraining:
         # Create runner
         runner = DemoRunner(
             config_dir=config_dir,
-            world_roster=WORLDS,
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=10,
@@ -144,7 +140,6 @@ class TestDoubleDoubleTraining:
         # Phase 1: Train and save checkpoint
         runner1 = DemoRunner(
             config_dir=config_dir,
-            world_roster=WORLDS,
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=5,
@@ -165,7 +160,6 @@ class TestDoubleDoubleTraining:
         # Phase 2: Load checkpoint and resume training
         runner2 = DemoRunner(
             config_dir=config_dir,
-            world_roster=WORLDS,
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=10,  # Train 5 more episodes

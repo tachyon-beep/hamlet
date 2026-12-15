@@ -141,7 +141,7 @@ def _assert_outer_checkpoint_roundtrip(case: _SubstrateCase, tmp_path: Path) -> 
     level_dir = copied_pack / "levels" / case.level_name
     payload = read_level_documents(level_dir)
     payload["run"]["identity"]["worlds"] = 2
-    payload["curriculum"]["episode"]["time_limit"] = 4
+    payload["level"]["episode"]["time_limit"] = 4
     write_level_documents(level_dir, payload)
     checkpoint_dir = tmp_path / f"{case.key}-checkpoints"
 
@@ -152,7 +152,6 @@ def _assert_outer_checkpoint_roundtrip(case: _SubstrateCase, tmp_path: Path) -> 
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
             level_name=case.level_name,
-            world_roster=WorldRosterDeclaration(("substrate-left", "substrate-right")),
         )
 
     with runner() as producer:
@@ -169,7 +168,7 @@ def _assert_outer_checkpoint_roundtrip(case: _SubstrateCase, tmp_path: Path) -> 
     current_path = publication.path
     previous_payload = torch.load(current_path, map_location=CPU, weights_only=False)
     previous_payload["version"] = CHECKPOINT_FORMAT_VERSION - 1
-    previous_path = checkpoint_path(checkpoint_dir, run_id=run_id, sequence=99999)
+    previous_path = checkpoint_path(checkpoint_dir, run_id=run_id, sequence=99999, next_episode=publication.next_episode)
     torch.save(previous_payload, previous_path)
     persist_checkpoint_digest(previous_path)
     with runner() as receiver, pytest.raises(ValueError, match=rf"Expected version {CHECKPOINT_FORMAT_VERSION}"):

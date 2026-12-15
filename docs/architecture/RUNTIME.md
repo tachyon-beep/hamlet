@@ -48,9 +48,9 @@ name `00f971ec`.
 | Command streams (effects, actions, affordances) re-derived at each episode boundary | Built | 00f971ec: `effects/streams.py:28-56` (seeded from run seed, world ID and episode sequence; `reset` clears every stream) |
 | Per-batch-episode training telemetry (#120) | Built | `training/telemetry.py:1-12`; `population/vectorized.py:783-871` |
 | Evaluator, live viewer, recording and replay | Partly built | `demo/policy_evaluation.py:1-17`; `demo/inference_worker.py:1-8`; recording criterion `periodic` only (`config/run_config.py:29`); viewer and video 2-D only (README) |
-| Held-out evaluation worlds (q56) | Ruled, not built: evaluation takes the checkpoint's training roster | 00f971ec: `demo/policy_evaluation.py:108-115`; §10 |
-| Learning check (#8) | Built (#125): L0_0_minimal beats random and wait-only; L0_5_dual_resource and L1_full_observability tie wait-only; the Low Energy Delirium contrast is untested | 00f971ec: `scripts/learning_check/`, README.md:43-56; it reuses the training roster and scores extrinsic return, so it is not held out (q56) or measured (q19) |
-| Success read from declared terminal outcomes | Partly built | Outcome is recorded (`population/vectorized.py:1932-1943`) but the curriculum clock and curiosity annealing read survival time (`curriculum/completion.py:177`, `exploration/scoped_curiosity.py:996`) |
+| Held-out evaluation worlds (q56) | Built in 0.2.1 for checkpoints and named baselines | [Evaluation declarations](../config-schemas/evaluation.md), §10 |
+| Learning check (#8) | Built (#125): L0_0_minimal beats random and wait-only; L0_5_dual_resource and L1_full_observability tie wait-only; the Low Energy Delirium contrast is untested | 00f971ec: `scripts/learning_check/`, README.md:43-56; the published results used training worlds and extrinsic return |
+| Progress from declared measures | Built | Per-world outcomes, time caps and final values feed the [selected progress measure](../config-schemas/measures.md#measure-progress). |
 | Staged curriculum | Target (not built) | `curriculum/factory.py:6-8` builds `StaticCurriculum` only; its stage is always 0 (`curriculum/static.py:12-16`) |
 | Transfer between levels | Partly built | `training/transfer.py`; no command or config drives it (README) |
 | Several agents per world; several bound brains; brain scoping | Target (not built) | Section 13; `AGENTS.md` |
@@ -63,7 +63,7 @@ name `00f971ec`.
 The runtime's job is narrow: execute one compiled level, train one policy on it, and publish
 what happened so that one run can be compared with another.
 
-**Inputs.** A run has four inputs and no others:
+**Inputs.** A training run takes three inputs.
 
 1. the compiled artifact and the level the run trains on, produced by `resolve_launch`
    (`config/resolved_launch.py:38`), which discovers the pack and runs the compiler once.
@@ -71,15 +71,13 @@ what happened so that one run can be compared with another.
    level; `resolve_launch` compiles the whole pack and returns the selected `level_name` beside it
    (`config/resolved_launch.py:38-100`), and a checkpoint stamps that level as `level_name`
    (`training/checkpoint_utils.py:84,418`);
-2. a world roster, a small JSON file naming the run's logical worlds
-   (`config/world_roster.py:49-64`, passed as `--world-roster` in `scripts/run_demo.py:56-61`).
-   q58 rules that the training roster may instead be derived as `w0..wN-1` from the world count,
-   shown by `inspect` and kept in the run. *Not built yet: main 00f971ec still requires the
-   separate `--world-roster` JSON file (`scripts/run_demo.py:56-61`), against q58; the file is to be
-   dropped and the roster derived in the run.*
-3. command-line limits: `--episodes`, a step budget, `--rewind-to-sequence`
-   (`demo/runner.py:250-300`);
-4. the output directories (checkpoints, metrics database, event files, recordings).
+2. command-line limits such as `--episodes` and `--rewind-to-sequence`
+   (`demo/runner.py`).
+3. the output directories (checkpoints, metrics database, event files, recordings).
+
+The compiled [run](../config-schemas/run.md) expands `run.identity.worlds` in numeric order,
+starting with `w0`. See the roster in `inspect`. The run records it in
+`<metrics-db>.run.json` and checkpoint state. Resume verifies the same IDs and order.
 
 Everything about the world, the brain, the learner and the run envelope (seed, world count,
 episode count, checkpoint interval, recording) comes from the artifact. After compile, nothing
@@ -91,15 +89,12 @@ declaration is missing the compiler refuses before the runtime starts. The runti
 constants are limited to logging cadence (`HEARTBEAT_INTERVAL`, `SUMMARY_INTERVAL`,
 `demo/runner.py:247-248`) and one unused constant (section 12).
 
-> **Open question for John:** which settings tier does each runtime family belong to? A first
-> guess: `run.identity` (seed, worlds, episodes) and `learner.yaml` are user-level settings;
-> `run.envelope` (checkpoint interval, recording), the world roster, step budgets and rewind are
-> operator config; nothing in the runtime is a define. The world roster is the odd one: it is
-> required, lives outside the pack, and must match `run.identity.worlds`
-> (`demo/runner.py:295-296`), so the world count is stated twice.
+The level declares the seed, count and episode horizon in `run.identity`. Its
+envelope carries recording and checkpoint settings. The run has one source for
+the world count.
 
 > **John's ruling (12 Dec 2026, RUNTIME.md §14 q1):** The world roster is kept in the run (`run.identity.worlds`), not in a separate file, so the world count is stated once.
-> *Not built yet: at 00f971ec the separate `--world-roster` file is still required (q58, above).*
+> Implemented in 0.2.1 (q58).
 
 ---
 
@@ -257,7 +252,7 @@ death (`vectorized_env.py:1550-1552`).
 ## 6. One batch episode and lane outcomes
 
 A **batch episode** is one reset of all N worlds followed by ticks until every world is done or
-the curriculum's `episode.time_limit` is reached (`demo/runner.py:1670-1990`).
+`level.episode.time_limit` is reached (`demo/runner.py:1670-1990`).
 
 1. **Reserve.** The environment issues a reservation: the world IDs in lane order and each
    world's next episode sequence (`demo/runner.py:1696`, `vectorized_env.py:2132`).
@@ -289,8 +284,8 @@ observation and state, and, for `authored_terminal`, the terminal's ID and decla
 nothing of it reaches the learner, curriculum or sinks, and resume replays it from the last
 checkpoint (`demo/runner.py:1912-1922`).
 
-The field name `survival_time` and the clock that reads it are the runtime's remaining built-in
-notion of survival (section 7).
+`survival_time` counts live transitions for diagnostics. To use that duration
+for progress, select an episode length measure (section 7).
 
 ---
 
@@ -322,47 +317,29 @@ and enough sampleable units for the declared kind (`population/vectorized.py:763
 (`config/learner_config.py:135-183`, `population/vectorized.py:457-470`). Every world writes to
 the one buffer, so replay mixes worlds by design.
 
-**The completion clock.** The curriculum is a clock, not a stage machine. `StaticCurriculum`
-records each counted lane completion's live-transition count and keeps stage 0 forever
-(`curriculum/static.py:9-24`); the factory builds nothing else (`curriculum/factory.py:6-8`). It
-counts `survival_time / planned_horizon` as each lane's completed fraction
-(`curriculum/completion.py:171-177`). `transition_events` is only ever reset to `[]`
-(`curriculum/completion.py:48,80,294,405`), so the runner's curriculum-transition logging
-(`demo/runner.py:1992-2000`) can never fire.
+**The completion clock (q19).** `level.progress_measure` selects one declared
+[measure](../config-schemas/measures.md#measure-progress) or `null`. The population
+records the sample alongside each lane's outcome. Before accepting the batch the
+runner checks those samples against the episode readings. A retry uses the same
+completion. The static curriculum remains at stage 0 and records one value per
+eligible world completion. Its progress field reports signed improvement from the
+previous sample. Cuts contribute no value. There is no implied score for duration.
 
-**Curiosity annealing.** `adaptive_rnd` lowers its intrinsic weight when the variance of recent
-survival times falls below a threshold and their mean exceeds a minimum
-(`exploration/adaptive_intrinsic.py:211-244`), fed from each lane's `survival_time`
-(`exploration/scoped_curiosity.py:996`).
-
-So the runtime still judges progress by how long a world lasted. The declared terminal outcome is
-carried on every lane outcome and stored in the metrics database and recordings, and TensorBoard
-plots it (`training/tensorboard_logger.py:327-330`), but no learning schedule reads it.
-
-> **Open question for John:** should the completion clock and curiosity annealing read a declared
-> measure instead of survival time? On "a 0-dimensional stratum with one single meter called
-> zyjkl" there is nothing to survive; a run is only "what are you measuring and what are you
-> calling done". Survival time is a sensible measure for the shipped survival world and a
-> meaningless one elsewhere.
->
-> **Proposal (not decided):** the level declares which measure the completion clock and any
-> annealing read (from `EXPERIMENTS.md`'s measures, for example "fraction of lanes ending in a
-> `success` terminal" or a reduction over a variable), with no fallback. `survival_time` is
-> renamed `live_transitions` everywhere it is stored.
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q19):** The completion clock and curiosity annealing read a declared measure, not survival time.
-> *Not built yet: at 00f971ec there is no measures family, the clock still counts
-> `survival_time / planned_horizon` (`curriculum/completion.py:177`) and `adaptive_rnd` still
-> anneals on survival (`exploration/adaptive_intrinsic.py:211-225`).*
+**Curiosity annealing.** `learner.intrinsic.strategy: adaptive_rnd` requires the
+named measure. Each provider accumulates eligible individual values, in accepted
+lane order for shared providers. The [annealing rule](../config-schemas/learner.md#annealing)
+compares the full window's mean and sample variance to the declared target and
+threshold. The checkpoint includes history and current weight. Reporting a batch
+mean does not turn that mean into a training sample.
 
 **The learning check.** *Landed since (#125, 00f971ec):* `scripts/learning_check/` trains each
 of three levels on CPU (three seeds, 500,000 world steps per run) and evaluates the policy
 against a uniform-random and a wait-only policy, under a frozen protocol
 (`scripts/learning_check/PROTOCOL.md`). `L0_0_minimal` beats both; `L0_5_dual_resource` and
 `L1_full_observability` only tie the wait-only policy, choosing WAIT for 98-99% of actions; the
-Low Energy Delirium contrast is untested, not refuted (README.md:43-56 and :380 at 00f971ec). Its
-evaluation goes through the stock evaluator, so it is scored on the training roster and on
-extrinsic return: it is neither held out (q56, §10) nor read through a declared measure (q19).
+Low Energy Delirium contrast is untested, not refuted (README.md:43-56 and :380 at 00f971ec). Those
+results used extrinsic return on the training roster. They predate held-out evaluation
+(q56, §10) and declared measures (q19).
 
 > **Open question for John:** is the curriculum meant to be static? Today "curriculum" means a
 > completion clock plus the level's `time_limit` and observability settings. If staged progression
@@ -396,6 +373,11 @@ batch from a clean boundary. A checkpoint holds the network, optimizer and sched
 clock ledger, curiosity bank, curriculum state, `persistent`-lifetime variables
 (`config/variables_config.py:34`, `vfs/registry.py:795`), the world boundary (each world's next
 episode sequence) and the process RNG state (`training/native_rng.py`).
+
+The filename in 0.2.1 encodes both the publication sequence and the
+next batch episode. Save 1 after 14 completed episodes is
+`checkpoint_save00001_next00014.pt`. The matching digest appends `.sha256`.
+Publication and cleanup check both numbers under the same store lock.
 
 ### 8.3 The checkpoint is the authority
 
@@ -505,7 +487,8 @@ term's sum and fire rate), Curiosity and policy entropy (`population/vectorized.
 outcome, including completion reason, terminal ID and outcome, and the checkpoint frontier used by
 resume.
 
-**Recording.** When `run.envelope.recording` is enabled, one declared lane is recorded on episodes
+**Recording.** Set `run.envelope.recording` to null to turn recording off.
+A [recording block](../config-schemas/run.md#checkpoints-and-recordings) records one lane on episodes
 selected by the `periodic` criterion, the only one the recorder executes (`config/run_config.py:17-46`,
 `recording/recorder.py:279-282`). Frames carry state, action, reward components, Q-values, masks
 and, for temporal levels, the hour (`demo/runner.py:1885-1905`). Recordings are written through a
@@ -516,12 +499,12 @@ video, 2-D grids only (`recording/video_renderer.py`, README).
 
 ## 10. Evaluation and serving
 
-**Evaluator.** `scripts/evaluate_policy.py` loads one published checkpoint in `inference` mode
-(`demo/policy_evaluation.py:107`) and plays the level's declared evaluation protocol: policy mode
-`greedy_eval` or `mc_dropout`, curiosity initialisation `fresh` or `source_snapshot`, curiosity
-update policy (`config/evaluation_config.py:17-20`). Under S1 each world is an independent sample,
-so it reports per-world survival, end reason and reward by drive term, and summarises across worlds.
-It states that it makes no learning-quality claim (`demo/policy_evaluation.py:1-17,37`).
+**Evaluator.** `scripts/evaluate_policy.py` verifies a published checkpoint in `inference`
+mode. It scores the network (`greedy_eval` or `mc_dropout`) or a declared baseline
+(`uniform_legal` or `constant`). All choices use the same physical action masks and
+[declared protocol](../config-schemas/evaluation.md). Each world contributes its own
+actions, duration, end reason, reward by drive term and any declared measures. A report
+describes one policy. A learning claim requires a comparison.
 
 **Terminal outcomes (q53, #176).** In 0.2.1 the [episode results](../config-schemas/evaluation.md#episode-results)
 name each world's winning terminal and outcome. Curriculum stage info reports the same success
@@ -529,9 +512,14 @@ score alongside the duration history. An episode that reaches the time cap witho
 scores zero in the evaluation and on the TensorBoard success curve. External cuts leave the
 training score unset.
 
-**Remaining comparability gap.** The evaluator takes its worlds from the checkpoint's saved
-roster. Two runs differing only in `run.identity.worlds` can therefore have different sample
-counts and identity-keyed worlds, even with the same `evaluation.yaml`.
+**Held-out worlds (q56, #88).** A single pack-level `evaluation_worlds.world_ids`
+declaration fixes the ordered roster. The compiler checks it against every training level.
+The evaluator verifies the original source geometry before constructing fresh worlds,
+persistent state and episode cursors. Physical draws use the evaluation seed, world ID
+and world episode sequence, starting at 1. Changing a run's training width or training
+history leaves these inputs intact. For a per-world curiosity snapshot the caller names
+one training source per held-out ID. Each evaluation world receives its own copy. The
+live viewer still projects the checkpoint's actual training worlds.
 
 > **John's ruling (11 Dec 2026):** both evaluator fixes land before step B (AGENTS.md §5).
 
@@ -542,15 +530,9 @@ counts and identity-keyed worlds, even with the same `evaluation.yaml`.
 > worlds a run trained on, and no run is scored on worlds it trained on. The training roster
 > stays a run input; whether it may default to `w0..wN-1` from `run.identity.worlds` is a separate,
 > smaller question (§14 Q1).
-> *Not built yet: evaluation is not held out today. At 00f971ec the evaluator rebuilds the
-> checkpoint's training roster and serves its worlds (`demo/policy_evaluation.py:108-115`), and
-> `config/evaluation_config.py` declares no world set. The learning check (§7) is scored the same
-> way.*
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q58):** The training roster may be derived from the world count (`w0..wN-1`), expanded at compile and shown by `inspect`; a value derived visibly from a declared one is not a hidden default.
-> *Not built yet: main 00f971ec requires a separate `--world-roster` JSON file
-> (`scripts/run_demo.py:56-61`), against q58; the roster is to be derived in the run and the file
-> dropped.*
+> The training roster is derived in 0.2.1 (§2).
 
 **Live viewer.** The unified server runs training in a thread and the viewer in a spawned child
 process, so building the viewer's policy and resetting its worlds never touch the trainer's RNG
@@ -644,16 +626,14 @@ the production path uses `admit_and_service` instead.
 not adopted" the bind/begin/commit protocol, but the runner now calls `bind_episode_worlds` and
 `begin_batch_episode` every batch (`demo/runner.py:1697-1698`).
 
-**Gaps that are not dead code:** no staged curriculum (section 7); success read from survival time
-(section 7); no learner reward transform, n-step or soft target (README); no model export; the
+**Gaps that are not dead code:** no staged curriculum (section 7), n-step or soft target (README), no model export; the
 pending token hash move has not landed (`MeterTokenPublisher` still exists,
 `token_publishers.py:486`, and the token spec still carries `lethal_min`/`lethal_max`,
 `universe/dto/token_spec.py:505-506`); multi-tick progress has no token lane *(inferred)*.
 *Landed since (#121, 00f971ec):* the token hash move landed. `MeterTokenPublisher` and the
-`lethal_*` fields are gone (a meter's rows are `variable_element` tokens), and each blocked arena
-cell publishes a `structure` token (`environment/token_publishers.py:528-569`). *Not built yet: that
-is one slot per blocked cell with no cap, landed 12 Dec against q30, which rules one token per
-blocked region with a declared cap; the per-cell form is to be replaced.*
+`lethal_*` fields are gone. A meter publishes `variable_element` tokens. In 0.2.1
+each blocked region publishes one `structure` token under the declared grid cap (q30).
+[STRATA §7.4](STRATA.md#74-walls-and-the-structure-token) describes the visible geometry.
 
 ---
 
@@ -687,7 +667,7 @@ section says what the runtime must change to run that. None of it is built, and 
 | Selection | one network forward for all rows | one forward per brain over the rows bound to it, scattered back into a joint action |
 | Physics | one actor per world | all agents' actions resolved in the same tick; contention (two agents, one affordance, one item) needs a declared rule |
 | Terminals and done | per world | per agent (an agent can finish while its world runs) and per world (the episode ends) |
-| Reward | `[N]` | per agent row; a group term (a filtered reduction such as `sum_over(group, var, where:, empty:)`, q27) evaluated per world and broadcast or credited. *Not built yet: main 00f971ec has `sum_agents` and family (landed 13 Dec against q27, `world/expression/functions.py:1602-1638`); they are to be replaced by filtered `*_over` reductions.* |
+| Reward | `[N]` | per agent row; a group term (a filtered reduction such as `sum_over(group, var, where:, empty:)`, q27) evaluated per world and broadcast or credited. 0.2.1 implements filters for S1. Team credit and named groups are pending. |
 | Replay | one buffer | one per brain, holding only its agents' rows |
 | Learner, optimizer, target net, epsilon | one | one set per brain |
 | Lane outcome | one per world | one per agent per episode, plus one per world for group measures |
@@ -724,8 +704,8 @@ With several agents there are two different signals:
 - the **selection signal**: a group measure, such as John's example "average health of every living
   agent in the box", which needs a reduction across agents with an authored filter ("living" is a
   predicate the pack declares, not an engine concept). q27 rules general filtered `*_over`
-  reductions for this. *Not built yet: the unfiltered `sum_agents` family at 00f971ec has no
-  `where:` or `empty:` and is to be replaced.*
+  reductions for this. S1 supports `mean_over(health, where: alive, empty: 0.0)` in a
+  global variable. A future group parameter selects among multiple agents.
 
 > **Proposal (not decided):** keep the two separate. The runtime computes declared group measures at
 > each batch commit from the lane outcomes and the final world state, and publishes them beside the
@@ -765,17 +745,16 @@ with the agent join key, the evaluator fixes and the learning check (#8). Step B
 the shared network only, with separate networks per agent next (AGENTS.md §5).
 
 *Landed since (00f971ec):* the token hash move landed in #121 and the learning check in #125
-(§7). In 0.2.1 the evaluator reports the winning terminal and its outcome, but still uses the
-training roster (§10). The item join key has a defect in its premise. The `item`
-token's `owner_slot` is the holder's inventory slot (-1 on the ground) while the item's
-`variable_element` rows carry the item's own slot. Ruled 13 Dec (q53a, option a): the item token
-gets its own slot field beside the holder's slot. *(target, not built)*
+(§7). In 0.2.1 the evaluator reports the winning terminal and outcome for every
+held-out world (§10). The `item` token's `item_slot` joins to `owner_slot` on its
+`variable_element` rows, including on the ground. The holder's inventory slot stays
+in the item's `owner_slot` (q53a, [item reference](../config-schemas/items.md#actions)).
 
 ---
 
 ## 14. Open questions for John (collected)
 
-1. **Decided 12 Dec 2026: tier is per field (CHANGES.md q15), and the world roster is kept in the run, not in a separate file (q58; not built yet: 00f971ec still requires `--world-roster`).** Was: Settings tiers for the runtime families (section 2), and whether the world roster file should
+1. **Decided 12 Dec 2026: tier is per field (CHANGES.md q15), and the world roster is kept in the run, not in a separate file (q58, implemented in 0.2.1).** Was: Settings tiers for the runtime families (section 2), and whether the world roster file should
    stay separate from `run.identity.worlds`.
 2. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the completion clock and curiosity annealing read a declared measure, not survival time.** (CHANGES.md q19) Was: Should the completion clock and curiosity annealing read a declared measure instead of survival
    time (section 7)?

@@ -57,8 +57,14 @@ class IdentityObservation:
 
 
 def _factory(level: Any, family: str, scope: str, *, feature_dim: int = 128) -> NativeRig:
-    drive = declare_intrinsic(family, scope=scope, feature_dim=4 if family == "icm" else feature_dim, min_survival_fraction=0.01)
-    policy = resolve_exploration_policy(drive, behaviour=level.learner.behaviour, worlds=level.run.identity.worlds, max_episode_length=20)
+    drive = declare_intrinsic(family, scope=scope, feature_dim=4 if family == "icm" else feature_dim, target=0.0)
+    policy = resolve_exploration_policy(
+        drive,
+        behaviour=level.learner.behaviour,
+        worlds=level.run.identity.worlds,
+        progress_measure="episode_length",
+        progress_better="higher",
+    )
     obs_dim, action_dim = level.token_spec.total_dims, level.action_metadata.total_actions
     rng = descriptor = world_id = None
     if scope == "per_world":
@@ -186,7 +192,7 @@ def _identities(backend: Any) -> IdentityObservation:
         for index, row in enumerate(native.obs_buffer):
             references[f"buffer.row.{index}"] = row
     if isinstance(backend, AdaptiveIntrinsicExploration):
-        references["survival_history"] = backend.survival_history
+        references["measure_history"] = backend.measure_history
     return IdentityObservation(references)
 
 
@@ -261,13 +267,13 @@ def _direct_observe(backend: Any) -> tuple[Any, ...]:
             backend.current_intrinsic_weight,
             backend.min_intrinsic_weight,
             backend.variance_threshold,
-            backend.min_survival_fraction,
-            backend.max_episode_length,
-            backend.min_survival_for_annealing,
-            backend.survival_window,
+            backend.target,
+            backend.progress_measure,
+            backend.progress_better,
+            backend.measure_window,
             backend.decay_rate,
             backend.device,
-            backend.survival_history,
+            backend.measure_history,
         )
     return deepcopy(values), _identities(backend)
 

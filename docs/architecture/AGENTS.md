@@ -27,7 +27,7 @@ EXPERIMENTS.md owns how agents and brains are measured, compared and evolved.
 | Several agents per world | Target, not built (S1 forbids it); next on the path by John's ruling of 11 Dec 2026 | `CONTRIBUTING.md` "Worlds are independent"; §5 |
 | Several brains in one experiment | Target, not built | `brain` and `learner` are singleton families per level, `universe/families.py:340-346, 420` |
 | Brain scoping (all, half, one, random set) and explicit pairings | Target, not built | none in `src/` |
-| Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) | Target, not built | *Not built yet:* main 00f971ec has unfiltered `sum_agents` and family (`world/expression/functions.py:2092-2150`, landed 13 Dec in #123 against q27); they are to be replaced by filtered `*_over` reductions. VFS.md §10 |
+| Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) | Built for S1. Step B adds the group argument. | [VFS §10](VFS.md) |
 
 ---
 
@@ -278,16 +278,15 @@ Competing brains across agents (the selectors above) stay on the list too.
 
 *Status of this gate at main 00f971ec:* the token type schema change landed in #121 and the
 learning check in #125 (results in README "Learning check": `L0_0_minimal` beats random and
-wait-only; `L0_5_dual_resource` and `L1_full_observability` tie wait-only). The item join remains
-open. v3's premise did not hold in code: the item token's `owner_slot` is
-the holder's inventory slot, -1 on the ground (`environment/token_publishers.py:322`), while the
-rows carry the item's own slot (`universe/dto/token_spec.py:1185-1190`). John ruled on 13 Dec
-2026 (q53a, option a) that the item token gets its own slot field beside the holder's slot. The
-four bans are respected. Whether the learning check counts as passed while two of three levels
+wait-only; `L0_5_dual_resource` and `L1_full_observability` tie wait-only). In 0.2.1 the
+item token's `item_slot` matches `owner_slot` on its exposed state rows in that world
+(q53a, [VFS §9.2](VFS.md)). The holder's inventory slot remains separate. The four
+constraints in v3 still hold. Whether the learning check counts as passed while two of three levels
 only tie a wait-only policy is an open question for John.
 
 *Landed since (#176).* The [0.2.1 evaluator](../config-schemas/evaluation.md#episode-results)
-identifies the terminal that fired and its outcome. The held-out roster remains open (#88).
+identifies the terminal that fired and its outcome. Checkpoints and named baselines now
+use one held-out world set per experiment (#88).
 
 > **John's ruling (11 Dec 2026, after the Gemini review triage):** step B's first cut ships the
 > **shared network only**. `per_agent` stays a required setting with no default, and
@@ -311,8 +310,8 @@ brain the level already declares (shared parameters, one replay, one learner). W
 - a reward per agent instance, evaluated per agent row, so the one brain learns from each agent's
   own outcome (RUNTIME.md §13.3 keeps this training signal apart from group measures);
 - reductions across instances with filters (VFS.md §10; `*_over`, q27), for group measures such
-  as "average health of every living agent". The unfiltered `sum_agents` family on main (#123)
-  goes against q27 and is to be replaced;
+  as "average health of every living agent". Step B extends the existing filter and fallback
+  to a group of agents within a world.
 - a decision on what each agent observes of the others: one brain sees every agent through its
   own agent's eyes, so the question in VFS.md §11 is about observation, not yet about rival
   brains;

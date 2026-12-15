@@ -1,7 +1,7 @@
 """The drive declaration: a level's reward as authored terms.
 
 A drive is two ordered lists of terms, ``extrinsic`` and ``shaping``, each booked to the ledger
-column it names, plus the intrinsic (curiosity) strategy. A term is a checked expression pair:
+column it names. A term is a checked expression pair:
 ``when`` gates it (``"true"`` for unconditional) and ``value`` is what it pays. ``kind`` says on
 which transitions it may pay:
 
@@ -19,7 +19,7 @@ No field has a default.
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from townlet.config.terminals_config import TERMINAL_ID_PATTERN
 
@@ -79,83 +79,8 @@ ShapingTerm = Annotated[StepTerm | TerminalTerm | PotentialTerm, Field(discrimin
 DriveTerm = StepTerm | TerminalTerm | PotentialTerm
 
 
-class IntrinsicConfigModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False, strict=True)
-
-
-class RndProviderConfig(IntrinsicConfigModel):
-    feature_dim: Annotated[int, Field(gt=0)]
-    learning_rate: Annotated[float, Field(gt=0)]
-    predictor_batch_size: Annotated[int, Field(gt=0)]
-
-
-class AdaptiveAnnealingConfig(IntrinsicConfigModel):
-    threshold: Annotated[float, Field(gt=0)]
-    decay_rate: Annotated[float, Field(gt=0, lt=1)]
-    min_weight: Annotated[float, Field(ge=0, le=1)]
-    min_survival_fraction: Annotated[float, Field(gt=0, lt=1)]
-    survival_window: Annotated[int, Field(ge=2)]
-
-
-class IcmProviderConfig(IntrinsicConfigModel):
-    feature_dim: Annotated[int, Field(gt=0)]
-    hidden_dim: Annotated[int, Field(gt=0)]
-    learning_rate: Annotated[float, Field(gt=0)]
-    inverse_weight: Annotated[float, Field(ge=0)]
-    forward_weight: Annotated[float, Field(ge=0)]
-    predictor_batch_size: Annotated[int, Field(gt=0)]
-
-
-class CountProviderConfig(IntrinsicConfigModel):
-    quantization_width: Annotated[float, Field(gt=0)]
-    max_entries: Annotated[int, Field(gt=0)]
-
-
-class NoIntrinsicConfig(IntrinsicConfigModel):
-    strategy: Literal["none"]
-
-
-CuriosityScope = Literal["shared", "per_world"]
-
-
-class CuriosityConfig(IntrinsicConfigModel):
-    base_weight: Annotated[float, Field(ge=0, le=1)]
-    weight: Expression
-    """The intrinsic weight, a numeric expression over the successor state (``"1.0"`` for none)."""
-    scope: CuriosityScope
-    initial_weight: Annotated[float, Field(ge=0)]
-
-
-class RndIntrinsicConfig(CuriosityConfig):
-    strategy: Literal["rnd"]
-    rnd_config: RndProviderConfig
-
-
-class AdaptiveRndIntrinsicConfig(CuriosityConfig):
-    strategy: Literal["adaptive_rnd"]
-    rnd_config: RndProviderConfig
-    adaptive_config: AdaptiveAnnealingConfig
-
-
-class IcmIntrinsicConfig(CuriosityConfig):
-    strategy: Literal["icm"]
-    icm_config: IcmProviderConfig
-
-
-class CountIntrinsicConfig(CuriosityConfig):
-    strategy: Literal["count_based"]
-    count_config: CountProviderConfig
-
-
-IntrinsicStrategyConfig = Annotated[
-    NoIntrinsicConfig | RndIntrinsicConfig | AdaptiveRndIntrinsicConfig | IcmIntrinsicConfig | CountIntrinsicConfig,
-    Field(discriminator="strategy"),
-]
-INTRINSIC_CONFIG_ADAPTER: TypeAdapter[IntrinsicStrategyConfig] = TypeAdapter(IntrinsicStrategyConfig)
-
-
 class DriveConfig(_Drive):
-    """A level's reward: ``(extrinsic + intrinsic) + shaping``, each list summed in authored order.
+    """A level's extrinsic and shaping terms, each list summed in authored order.
 
     Example::
 
@@ -166,9 +91,7 @@ class DriveConfig(_Drive):
           shaping:
           - {id: slept, kind: step, when: 'completed("SLEEP")', value: "0.1"}
           - {id: toward_eat, kind: potential, value: '-distance_to_affordance("EAT")'}
-          intrinsic: {strategy: none}
     """
 
     extrinsic: list[ExtrinsicTerm]
     shaping: list[ShapingTerm]
-    intrinsic: IntrinsicStrategyConfig

@@ -42,7 +42,7 @@ def _pack(tmp_path: Path, initial: dict[str, float], *, deployed: list[str]) -> 
                 "scope": "affordance",
                 "type": "scalar",
                 "lifetime": "episode",
-                "semantic_type": "custom",
+                "expression": None,
                 "readable_by": ["engine", "agent"],
                 "writable_by": ["engine"],
                 "exposed_to": [],
@@ -54,9 +54,9 @@ def _pack(tmp_path: Path, initial: dict[str, float], *, deployed: list[str]) -> 
     level = pack / "levels" / LEVEL
 
     def deploy(doc: dict[str, Any]) -> None:
-        doc["curriculum"]["enabled_affordances"] = deployed
+        doc["level"]["enabled_affordances"] = deployed
 
-    _edit(level / "curriculum.yaml", deploy)
+    _edit(level / "level.yaml", deploy)
     _edit(
         level / "arena.yaml",
         lambda doc: doc["arena"]["placement"].update(

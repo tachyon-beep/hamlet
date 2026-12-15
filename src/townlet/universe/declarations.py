@@ -17,12 +17,16 @@ from townlet.universe import families
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.families import Family, Identity, Scope
-from townlet.universe.source_map import SourceMap
+from townlet.universe.source_map import SourceMap, member_pointer, validation_pointer
 from townlet.universe.stages import CompilationStage
 from townlet.world.expression.checked import Origin
 
 #: Wrapper keys that are no longer declaration families, with where their content now lives.
 _MOVED_FAMILIES: Final[Mapping[str, str]] = {
+    "curriculum": (
+        "The 'curriculum:' declaration moved to 'level:'. Declare it once per level in levels/<id>/level.yaml. "
+        "For no custom actions, write enabled_actions: {custom: []}."
+    ),
     "bars": (
         "'bars' is not a declaration family: a meter is a bounded variable in 'variables', and its rates and "
         "cascades are 'rules' and its lethal bounds are 'terminals'."
@@ -129,19 +133,13 @@ class Decl[T]:
         return self.origins[pointer]
 
 
-def _member(pointer: str, key: Any) -> str:
-    if isinstance(key, int):
-        return f"{pointer}[{key}]"
-    return f"{pointer}.{key}" if pointer else str(key)
-
-
 def _origins(value: MarkedMapping, root: Origin) -> dict[str, Origin]:
     origins = {"": root}
 
     def walk(node: Any, pointer: str) -> None:
         if isinstance(node, MarkedMapping):
             for key, child in node.items():
-                child_pointer = _member(pointer, key)
+                child_pointer = member_pointer(pointer, key)
                 origins[child_pointer] = Origin(node.key_paths[key], node.key_lines[key], node.key_columns[key], child_pointer)
                 walk(child, child_pointer)
         elif isinstance(node, MarkedSequence):
@@ -404,9 +402,9 @@ class DeclarationStore:
                     if key in merged:
                         self.errors.add(
                             f"Trait '{key}' is declared in two {family.key} fragments; first declared at "
-                            f"{previous.at(_member(field, key)).location}. Declare each trait in one fragment.",
+                            f"{previous.at(member_pointer(field, key)).location}. Declare each trait in one fragment.",
                             code=ErrorCode.DECLARATION_COLLISION,
-                            location=incoming.at(_member(field, key)).location,
+                            location=incoming.at(member_pointer(field, key)).location,
                         )
                     else:
                         merged[key] = entry
@@ -461,9 +459,7 @@ class DeclarationStore:
 
     def _require_families(self) -> None:
         if not self.level_names:
-            self.errors.add(
-                "No curriculum level declarations found", code=ErrorCode.NO_CURRICULUM_LEVELS, location=f"{self.experiment_dir}:1"
-            )
+            self.errors.add("No level declarations found", code=ErrorCode.NO_LEVELS, location=f"{self.experiment_dir}:1")
         for scope in (None, *self.level_names):
             for family in families.FAMILIES:
                 if family.required_at(scope is not None) and family.effective_decl(self.declarations, scope) is None:
@@ -517,22 +513,14 @@ class DeclarationStore:
                     segments = segments[1:]
                 if issue["type"] == "missing" and len(segments) == 1 and family.merge is not None and segments[0] in family.merge.keyed:
                     continue  # Refused per fragment at discovery, naming the fragment.
-                pointer = ""
-                node: Any = payload
-                for segment in segments:
-                    if isinstance(node, Mapping):
-                        # Tagged union errors name the chosen tag as a synthetic path
-                        # segment. It is not a YAML key and has no origin of its own.
-                        if segment not in node and any(node.get(key) == segment for key in ("type", "strategy", "mode")):
-                            continue
-                        node = node.get(segment)
-                    elif isinstance(node, list) and isinstance(segment, int) and segment < len(node):
-                        node = node[segment]
-                    else:
-                        node = None
-                    pointer = _member(pointer, segment)
+                pointer = validation_pointer(payload, segments)
+                message = issue["msg"]
+                if issue["type"] == "extra_forbidden":
+                    match (family.key, *segments):
+                        case ("variables", "declarations", int(), "profile") | ("items", "item_types", int(), "vfs_profile"):
+                            message += f". Replace {segments[-1]} with item_profile from variables.item_profiles"
                 self.errors.add(
-                    f"Invalid {family.key} declaration ({pointer or family.key}): {issue['msg']}",
+                    f"Invalid {family.key} declaration ({pointer or family.key}): {message}",
                     code=code,
                     location=declaration.at(pointer).location,
                 )

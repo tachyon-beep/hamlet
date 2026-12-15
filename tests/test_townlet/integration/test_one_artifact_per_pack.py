@@ -131,9 +131,9 @@ def test_yaml_edit_reaches_its_level_through_the_cache(tmp_path: Path) -> None:
     before = compiler.compile(pack, use_cache=True)
     old_artifact = compiler.cache_artifact_path(pack, before.metadata.provenance_id)
 
-    path = pack / "levels" / "L2_partial_observability" / "curriculum.yaml"
+    path = pack / "levels" / "L2_partial_observability" / "level.yaml"
     document = yaml.safe_load(path.read_text())
-    block = document["curriculum"]
+    block = document["level"]
     assert block["active_vision"] == "partial"
     block["active_vision"] = "global"
     block["vision_range"] = None
@@ -142,8 +142,8 @@ def test_yaml_edit_reaches_its_level_through_the_cache(tmp_path: Path) -> None:
     after = compiler.compile(pack, use_cache=True)
 
     edited, untouched = "L2_partial_observability", "L1_full_observability"
-    assert after.get_level(edited).curriculum.curriculum.active_vision == "global"
-    assert after.get_level(edited).curriculum_hash != before.get_level(edited).curriculum_hash
+    assert after.get_level(edited).settings.active_vision == "global"
+    assert after.get_level(edited).level_hash != before.get_level(edited).level_hash
     assert after.resume_hash_for_level(untouched) == before.resume_hash_for_level(untouched)
     assert not old_artifact.exists()
     assert list((pack / ".compiled").glob("universe-*.msgpack")) == [compiler.cache_artifact_path(pack, after.metadata.provenance_id)]

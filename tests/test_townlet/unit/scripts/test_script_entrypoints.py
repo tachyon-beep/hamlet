@@ -25,15 +25,12 @@ def test_run_demo_puts_this_checkouts_source_tree_on_the_path():
 
 
 def test_run_demo_forwards_explicit_rewind(tmp_path, monkeypatch):
-    import json
     from types import SimpleNamespace
 
     import pytest
 
     from scripts import run_demo
 
-    roster = tmp_path / "roster.json"
-    roster.write_text(json.dumps({"schema": "world-roster-v1", "world_ids": ["cli-world"]}))
     pack = str(ROOT / "configs/test/effects_smoke")
     metrics, checkpoints = tmp_path / "metrics.db", tmp_path / "checkpoints"
     monkeypatch.setattr(
@@ -41,8 +38,6 @@ def test_run_demo_forwards_explicit_rewind(tmp_path, monkeypatch):
         "argv",
         [
             "run_demo.py",
-            "--world-roster",
-            str(roster),
             "--config",
             pack,
             "--level",
@@ -68,25 +63,21 @@ def test_run_demo_forwards_explicit_rewind(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as result:
         run_demo.main()
     assert result.value.code == 0
+    assert "world_roster" not in received
     assert received["rewind_to_sequence"] == 3
     assert received["metrics_db"] == metrics and received["checkpoint_dir"] == str(checkpoints)
 
 
 def test_run_demo_serves_the_viewer_on_loopback_unless_told_otherwise(tmp_path, monkeypatch):
     """#111: the training launcher keeps the viewer on loopback; widening host or origins is explicit."""
-    import json
     from types import SimpleNamespace
 
     import pytest
 
     from scripts import run_demo
 
-    roster = tmp_path / "roster.json"
-    roster.write_text(json.dumps({"schema": "world-roster-v1", "world_ids": ["cli-world"]}))
     required = [
         "run_demo.py",
-        "--world-roster",
-        str(roster),
         "--config",
         str(ROOT / "configs/test/effects_smoke"),
         "--level",
@@ -111,3 +102,16 @@ def test_run_demo_serves_the_viewer_on_loopback_unless_told_otherwise(tmp_path, 
         ("127.0.0.1", ()),
         ("0.0.0.0", ("http://viewer.lan:5173",)),
     ]
+
+
+def test_training_entry_points_have_no_roster_input():
+    for command in (
+        ["scripts/run_demo.py"],
+        ["scripts/l2_baseline.py", "train"],
+        ["scripts/l2_token_regression.py", "train"],
+        ["scripts/learning_check/train_worker.py"],
+    ):
+        result = subprocess.run([sys.executable, *command, "--help"], capture_output=True, text=True, cwd=ROOT)
+        assert result.returncode == 0, result.stderr
+        assert "--world-roster" not in result.stdout
+        assert "--roster" not in result.stdout

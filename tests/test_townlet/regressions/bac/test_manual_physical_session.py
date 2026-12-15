@@ -644,7 +644,8 @@ class LocalTemporalController:
             drive,
             behaviour=level.learner.behaviour,
             worlds=level.run.identity.worlds,
-            max_episode_length=level.curriculum.curriculum.episode.time_limit,
+            progress_measure="episode_length",
+            progress_better="higher",
         )
         ids, seed = ("A", "B"), 701
         self.env = VectorizedHamletEnv(

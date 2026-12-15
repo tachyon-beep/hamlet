@@ -58,7 +58,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
         "scope": scope,
         "type": type,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -71,8 +71,8 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
 
 def _rule(variable_id: str, expression: str, *, composition: str = "additive_delta", **fields: Any) -> dict[str, Any]:
     write = {"variable_id": variable_id, "expression": expression, "composition": composition, "condition": None}
-    write.update({"clamp": fields.pop("clamp", None), "effect": None})
-    rule = {"id": "r", "phase": fields.pop("phase", "after_effects"), "condition": fields.pop("condition", None)}
+    write.update({"clamp": fields.pop("clamp", None), "phase": None, "priority": None, "telemetry_label": None})
+    rule = {"id": "r", "priority": None, "phase": fields.pop("phase", "after_effects"), "condition": fields.pop("condition", None)}
     assert not fields, fields
     rule["writes"] = [write]
     return rule
@@ -222,7 +222,7 @@ def test_a_variable_rule_at_clamp_and_validate_updates_the_same_tick(tmp_path: P
 
 
 def _item_decl(var_id: str, type: str, initial_value: Any) -> dict[str, Any]:
-    return _decl(var_id, scope="item", type=type, profile="food", initial_value=initial_value)
+    return _decl(var_id, scope="item", type=type, item_profile="food", initial_value=initial_value)
 
 
 def _items_pack(tmp_path: Path, on_use: list[dict[str, Any]]) -> Path:

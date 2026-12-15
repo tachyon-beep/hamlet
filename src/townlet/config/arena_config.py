@@ -8,8 +8,39 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_
 
 Boundary = Literal["clamp", "wrap", "bounce", "sticky"]
 GridCell = tuple[int, ...]
+GridRegion = tuple[GridCell, ...]
 GridBox = tuple[GridCell, GridCell]
 StrictCell = tuple[StrictInt, ...]
+
+
+def blocked_regions(cells: tuple[GridCell, ...], sizes: tuple[int, ...], boundaries: tuple[Boundary, ...]) -> tuple[GridRegion, ...]:
+    """Orthogonally connected components, ordered by their first cell, with sorted members.
+
+    Only wrap joins opposite faces. Movement diagonals and enabled actions do not
+    change the wall geometry. Walk the sparse set, never the whole grid.
+    """
+    remaining = set(cells)
+    regions: list[GridRegion] = []
+    for start in sorted(remaining):
+        if start not in remaining:
+            continue
+        remaining.remove(start)
+        frontier = [start]
+        members: list[GridCell] = []
+        while frontier:
+            cell = frontier.pop()
+            members.append(cell)
+            for axis, (size, boundary) in enumerate(zip(sizes, boundaries, strict=True)):
+                for step in (-1, 1):
+                    coordinate = cell[axis] + step
+                    if boundary == "wrap":
+                        coordinate %= size
+                    neighbor = cell[:axis] + (coordinate,) + cell[axis + 1 :]
+                    if neighbor in remaining:
+                        remaining.remove(neighbor)
+                        frontier.append(neighbor)
+        regions.append(tuple(sorted(members)))
+    return tuple(regions)
 
 
 class GridAxis(BaseModel):
@@ -112,7 +143,11 @@ class _ArenaLayout(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class GridArena(_ArenaLayout):
+class _GridLayout(_ArenaLayout):
+    max_structure_regions: StrictInt = Field(ge=0)
+
+
+class GridArena(_GridLayout):
     axes: list[GridAxis]
     blocked: tuple[StrictCell, ...]
     zones: dict[str, BoxZone | CellZone]
@@ -125,6 +160,9 @@ class GridArena(_ArenaLayout):
     @property
     def sizes(self) -> tuple[int, ...]:
         return tuple(axis.size for axis in self.axes)
+
+    def blocked_regions(self) -> tuple[GridRegion, ...]:
+        return blocked_regions(self.blocked, self.sizes, tuple(axis.boundary for axis in self.axes))
 
     def zone_cells(self, name: str | None) -> frozenset[GridCell]:
         """Free cells in a validated zone, or in the whole grid."""
@@ -150,7 +188,7 @@ class ContinuousArena(_ArenaLayout):
     zones: dict[str, BoxZone]
 
 
-class _GridMapArena(_ArenaLayout):
+class _GridMapArena(_GridLayout):
     boundary: tuple[Boundary, Boundary]
     map: GridMap
 
@@ -174,6 +212,7 @@ class ArenaConfig(BaseModel):
         layout = _GridMapArena.model_validate(arena)
         lowered = GridArena(
             **layout.map.lower(layout.boundary),
+            max_structure_regions=layout.max_structure_regions,
             placement=layout.placement,
             spawn=layout.spawn,
         )

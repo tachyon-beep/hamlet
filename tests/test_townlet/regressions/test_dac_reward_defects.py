@@ -43,7 +43,6 @@ def _term(term_id: str, value: str, when: str = "true") -> dict[str, str]:
 def _constant_drive(drive: dict[str, Any], base_reward: float = 1.0) -> None:
     """Reduce the drive to a constant extrinsic reward: no meter terms, curiosity or shaping."""
     drive["extrinsic"] = [_term("alive", repr(float(base_reward)))]
-    drive["intrinsic"] = {"strategy": "none"}
     drive["shaping"] = []
 
 
@@ -58,13 +57,24 @@ def _count_curiosity() -> dict[str, Any]:
     }
 
 
-def _pack(tmp_path: Path, *, drive: Edit | None = None, variables: Edit | None = None, curriculum: Edit | None = None) -> Path:
+def _pack(
+    tmp_path: Path,
+    *,
+    drive: Edit | None = None,
+    intrinsic: dict[str, Any] | None = None,
+    variables: Edit | None = None,
+    settings: Edit | None = None,
+) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(SOURCE_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
+    learner_path = pack / "levels" / LEVEL / "learner.yaml"
+    learner = yaml.safe_load(learner_path.read_text())
+    learner["learner"]["intrinsic"] = {"strategy": "none"} if intrinsic is None else intrinsic
+    learner_path.write_text(yaml.safe_dump(learner, sort_keys=False))
     for path, key, edit in (
         (pack / "levels" / LEVEL / "drive.yaml", "drive", drive),
         (pack / "variables.yaml", "variables", variables),
-        (pack / "levels" / LEVEL / "curriculum.yaml", "curriculum", curriculum),
+        (pack / "levels" / LEVEL / "level.yaml", "level", settings),
     ):
         if edit is not None:
             document = yaml.safe_load(path.read_text())
@@ -98,7 +108,7 @@ def _engine_scalar(variable_id: str, initial_value: float) -> dict[str, Any]:
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         "initial_value": initial_value,
@@ -120,9 +130,9 @@ def test_a_variable_scaled_term_pays_its_authored_branch(tmp_path: Path, value: 
 
 
 def _undeploy_sleep(pack: Path) -> Path:
-    training_path = pack / "levels" / LEVEL / "curriculum.yaml"
+    training_path = pack / "levels" / LEVEL / "level.yaml"
     training = yaml.safe_load(training_path.read_text())
-    training["curriculum"]["enabled_affordances"].remove("SLEEP")
+    training["level"]["enabled_affordances"].remove("SLEEP")
     training_path.write_text(yaml.safe_dump(training, sort_keys=False))
     arena_path = training_path.with_name("arena.yaml")
     arena = yaml.safe_load(arena_path.read_text())
@@ -224,14 +234,12 @@ def test_an_old_shape_extrinsic_is_refused(tmp_path: Path, extrinsic: Any) -> No
     ids=["enabled", "adaptive-typo", "rnd-typo", "count-typo", "icm-typo"],
 )
 def test_intrinsic_provider_blocks_refuse_unknown_keys(tmp_path: Path, block: dict[str, Any]) -> None:
-    assert "intrinsic" in _refusal(_pack(tmp_path, drive=lambda d: d["intrinsic"].update(block)))
+    original = yaml.safe_load((SOURCE_PACK / "levels" / LEVEL / "learner.yaml").read_text())
+    assert "intrinsic" in _refusal(_pack(tmp_path, intrinsic={**original["learner"]["intrinsic"], **block}))
 
 
 def test_non_finite_intrinsic_base_weight_is_refused(tmp_path: Path) -> None:
-    def drive(d: dict[str, Any]) -> None:
-        d["intrinsic"] = {**_count_curiosity(), "base_weight": float("nan")}
-
-    assert "finite" in _refusal(_pack(tmp_path, drive=drive))
+    assert "finite" in _refusal(_pack(tmp_path, intrinsic={**_count_curiosity(), "base_weight": float("nan")}))
 
 
 def test_shipped_pack_pays_its_vfs_variable_extrinsic() -> None:
@@ -281,8 +289,8 @@ def test_misspelt_term_reference_names_the_spelling_to_use(tmp_path: Path, spell
 
 
 def test_approach_reward_on_an_aspatial_substrate_is_refused(tmp_path: Path) -> None:
-    training = yaml.safe_load((CONFIGS / "aspatial_test" / "levels" / "L0" / "curriculum.yaml").read_text())
-    target = training["curriculum"]["enabled_affordances"][0]
+    training = yaml.safe_load((CONFIGS / "aspatial_test" / "levels" / "L0" / "level.yaml").read_text())
+    target = training["level"]["enabled_affordances"][0]
 
     def drive(d: dict[str, Any]) -> None:
         d["shaping"] = [_term("approach", f'clamp(1.0 * (1.0 - distance_to_affordance("{target}") / 4.0), 0.0, 1.0)')]
@@ -303,23 +311,20 @@ def test_a_rounded_run_completes_and_every_sink_sums_to_the_delivered_total(tmp_
 
     from tests.test_townlet.helpers.reward_ledger import reconcile
     from tests.test_townlet.regressions.test_episode_lane_sinks import chart_value, events_for
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.database import DemoDatabase
     from townlet.demo.runner import DemoRunner
 
     def drive(d: dict[str, Any]) -> None:
         # 2**24 + x rounds to 2**24 in float32 for 0 <= x <= 1, so the delivered reward drops the intrinsic term.
         _constant_drive(d, base_reward=2**24)
-        d["intrinsic"] = _count_curiosity()
 
-    pack = _pack(tmp_path, drive=drive)
+    pack = _pack(tmp_path, drive=drive, intrinsic=_count_curiosity())
     steps = 3
     level_dir = pack / "levels" / LEVEL
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = 1
-    document["curriculum"]["episode"]["time_limit"] = steps
+    document["level"]["episode"]["time_limit"] = steps
     document["run"]["envelope"]["recording"] = {
-        "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
         "lane": 0,
@@ -337,7 +342,6 @@ def test_a_rounded_run_completes_and_every_sink_sums_to_the_delivered_total(tmp_
         config_dir=pack,
         db_path=db_path,
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(("rounded-world",)),
         max_episodes=1,
         level_name=LEVEL,
     ) as runner:
@@ -380,20 +384,18 @@ def test_replay_checkpoint_stores_only_the_delivered_reward(
     tmp_path: Path, recurrent: bool, prioritized: bool, previous_version: int
 ) -> None:
     from tests.test_townlet.integration.test_recurrent_bptt_runtime import RECURRENT_SLOTS
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
     from townlet.training.replay_contract import FlatReplayRequest, PrioritizedReplayPolicy, SequentialReplayRequest, UniformReplayPolicy
 
     def drive(d: dict[str, Any]) -> None:
         # A first-visit count bonus of 1.0 on top of the 2.0 extrinsic: the delivered 3.0 is neither component.
         _constant_drive(d, base_reward=2.0)
-        d["intrinsic"] = _count_curiosity()
 
-    pack = _pack(tmp_path, drive=drive)
+    pack = _pack(tmp_path, drive=drive, intrinsic=_count_curiosity())
     level_dir = pack / "levels" / LEVEL
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 1
-    config["curriculum"]["episode"]["time_limit"] = 1
+    config["level"]["episode"]["time_limit"] = 1
     write_level_documents(level_dir, config)
     brain_path = pack / "brain.yaml"
     brain = yaml.safe_load(brain_path.read_text())["brain"]
@@ -414,7 +416,6 @@ def test_replay_checkpoint_stores_only_the_delivered_reward(
         config_dir=pack,
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(("replayed-world",)),
         level_name=LEVEL,
         max_episodes=1,
     ) as runner:
@@ -441,7 +442,6 @@ def test_replay_checkpoint_stores_only_the_delivered_reward(
 
 
 def test_interrupted_run_publishes_the_prefix_without_a_native_outcome(tmp_path: Path, monkeypatch) -> None:
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.database import DemoDatabase
     from townlet.demo.runner import DemoRunner
     from townlet.population.vectorized import VectorizedPopulation
@@ -452,7 +452,7 @@ def test_interrupted_run_publishes_the_prefix_without_a_native_outcome(tmp_path:
     drop_lethal_terminals(level_dir)
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 1
-    config["curriculum"]["episode"]["time_limit"] = 101
+    config["level"]["episode"]["time_limit"] = 101
     write_level_documents(level_dir, config)
     steps = 0
     real_step = VectorizedPopulation.step_population
@@ -475,7 +475,6 @@ def test_interrupted_run_publishes_the_prefix_without_a_native_outcome(tmp_path:
             config_dir=pack,
             db_path=db,
             checkpoint_dir=tmp_path / "checkpoints",
-            world_roster=WorldRosterDeclaration(("interrupted-world",)),
             level_name=LEVEL,
             max_episodes=1,
         ) as runner,
@@ -508,7 +507,6 @@ def test_rounded_vfs_reward_with_first_visit_curiosity_publishes_the_exact_resid
     import lz4.frame
     import msgpack
 
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.database import DemoDatabase
     from townlet.demo.runner import DemoRunner
     from townlet.universe.compilers.rewards import RewardRuntime
@@ -516,15 +514,18 @@ def test_rounded_vfs_reward_with_first_visit_curiosity_publishes_the_exact_resid
     def drive(d: dict[str, Any]) -> None:
         _constant_drive(d)
         d["extrinsic"] = [_term("large_signal", "large_signal")]
-        d["intrinsic"] = _count_curiosity()
 
-    pack = _pack(tmp_path, drive=drive, variables=lambda v: v["declarations"].append(_engine_scalar("large_signal", float(2**60))))
+    pack = _pack(
+        tmp_path,
+        drive=drive,
+        intrinsic=_count_curiosity(),
+        variables=lambda v: v["declarations"].append(_engine_scalar("large_signal", float(2**60))),
+    )
     level_dir = pack / "levels" / LEVEL
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = 1
-    document["curriculum"]["episode"]["time_limit"] = 1
+    document["level"]["episode"]["time_limit"] = 1
     document["run"]["envelope"]["recording"] = {
-        "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
         "lane": 0,
@@ -548,7 +549,6 @@ def test_rounded_vfs_reward_with_first_visit_curiosity_publishes_the_exact_resid
         config_dir=pack,
         db_path=db_path,
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(("cancelling-world",)),
         level_name=LEVEL,
         max_episodes=1,
     ) as runner:
@@ -581,30 +581,34 @@ def test_dac_rejects_nonfinite_component(tmp_path: Path) -> None:
 @pytest.fixture
 def recorded_vfs_runner(tmp_path: Path):
     """Supply a known VFS input trace while running the real DAC, learner and sinks."""
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
 
-    def build(values: list[float], *, amplify: bool, rnd: bool = False) -> DemoRunner:
+    def build(values: list[float], *, amplify: bool, rnd: bool = False, episodes: int = 1) -> DemoRunner:
         def drive(d: dict[str, Any]) -> None:
             _constant_drive(d)
-            if rnd:
-                d["intrinsic"] = {
-                    "strategy": "rnd",
-                    "base_weight": 1.0,
-                    "weight": "1.0",
-                    "initial_weight": 1.0,
-                    "scope": "shared",
-                    "rnd_config": {"feature_dim": 128, "learning_rate": 0.0001, "predictor_batch_size": 32},
-                }
             d["extrinsic"] = [_term("signal", "(signal) * (16777216.0)" if amplify else "signal")]
 
-        pack = _pack(tmp_path, drive=drive, variables=lambda v: v["declarations"].append(_engine_scalar("signal", 0.0)))
+        intrinsic = (
+            {
+                "strategy": "rnd",
+                "base_weight": 1.0,
+                "weight": "1.0",
+                "initial_weight": 1.0,
+                "scope": "shared",
+                "rnd_config": {"feature_dim": 128, "learning_rate": 0.0001, "predictor_batch_size": 32},
+            }
+            if rnd
+            else None
+        )
+        pack = _pack(
+            tmp_path, drive=drive, intrinsic=intrinsic, variables=lambda v: v["declarations"].append(_engine_scalar("signal", 0.0))
+        )
         level_dir = pack / "levels" / LEVEL
         config = read_level_documents(level_dir)
         config["run"]["identity"]["worlds"] = 1
-        config["curriculum"]["episode"]["time_limit"] = len(values)
+        config["level"]["episode"]["time_limit"] = len(values)
+        config["run"]["envelope"]["checkpoint_interval"] = 1
         config["run"]["envelope"]["recording"] = {
-            "enabled": True,
             "output_dir": "recordings",
             "max_queue_size": 100,
             "lane": 0,
@@ -628,7 +632,9 @@ def recorded_vfs_runner(tmp_path: Path):
                         "composition": "overwrite",
                         "condition": None,
                         "clamp": None,
-                        "effect": None,
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": None,
                     }
                 ],
             }
@@ -639,8 +645,7 @@ def recorded_vfs_runner(tmp_path: Path):
             config_dir=pack,
             db_path=tmp_path / "demo.db",
             checkpoint_dir=tmp_path / "checkpoints",
-            world_roster=WorldRosterDeclaration(("reward-world",)),
-            max_episodes=1,
+            max_episodes=episodes,
             level_name=LEVEL,
         )
 
@@ -676,22 +681,27 @@ def test_reward_cancellation_keeps_replay_and_all_episode_sinks_exactly_equal(re
     assert chart_value(chart, "agent_0/Episode/Extrinsic_Reward", episode=0, dtype=DT_DOUBLE) == 1.0
 
 
-@pytest.mark.parametrize("source", ["dac", "rnd", "provider-return"])
-def test_nonfinite_reward_fails_run_without_committing_open_episode(recorded_vfs_runner, monkeypatch, source) -> None:
+@pytest.mark.parametrize("source,committed", [("dac", 0), ("rnd", 0), ("provider-return", 0), ("rnd", 1), ("provider-return", 1)])
+def test_nonfinite_reward_fails_run_without_committing_open_episode(recorded_vfs_runner, monkeypatch, source, committed) -> None:
     from tests.test_townlet.regressions.test_episode_lane_sinks import events_for
     from townlet.demo.database import DemoDatabase
+    from townlet.demo.runner import DemoRunner
     from townlet.environment.reward_ledger import NonFiniteRewardError
     from townlet.exploration.rnd import RNDExploration
     from townlet.training.load_modes import select_latest_checkpoint
 
     reward_calls = 0
+    last_good = None
     if source != "dac":
         compute = RNDExploration.compute_intrinsic_rewards
 
         def poison_tick_two(self, observations, *, update_stats):
-            nonlocal reward_calls
+            nonlocal reward_calls, last_good
             reward_calls += 1
-            if reward_calls == 2:
+            if reward_calls == 3 * committed + 2:
+                if committed:
+                    last_good = select_latest_checkpoint(runner.checkpoint_dir, run_id=runner.training_run.run_id)
+                    assert last_good is not None and last_good.next_episode == 1
                 if source == "provider-return":
                     return observations.new_full((len(observations),), float("inf"))
                 with monkeypatch.context() as patch:
@@ -705,11 +715,45 @@ def test_nonfinite_reward_fails_run_without_committing_open_episode(recorded_vfs
         "rnd": "RND produced nonfinite novelty",
         "provider-return": "provider returned nonfinite novelty",
     }
-    with recorded_vfs_runner([1.0, float(2**126), 1.0], amplify=True, rnd=source != "dac") as runner:
+    inputs = [1.0, float(2**126), 1.0] if source == "dac" else [1.0, 2.0, 3.0]
+    with recorded_vfs_runner(inputs, amplify=True, rnd=source != "dac", episodes=committed + 1) as runner:
         with pytest.raises(NonFiniteRewardError, match=expected[source]):
             runner.run()
     if source != "dac":
-        assert reward_calls == 2
+        assert reward_calls == 3 * committed + 2
+
+    if committed:
+        assert runner.current_episode == 1
+        run_id = runner.training_run.run_id
+        assert select_latest_checkpoint(runner.checkpoint_dir, run_id=run_id) == last_good
+        with DemoDatabase(runner.db_path) as database:
+            assert database.get_system_state("training_status") == "failed"
+            assert [row["episode_id"] for row in latest_episodes(database, limit=100)] == [0]
+            assert owned_batch(database, 0) is not None and owned_batch(database, 1) is None
+            recordings = database.list_scoped_recordings(run_id=run_id, lane=0)
+            assert [row["episode_id"] for row in recordings] == [0]
+        assert runner.recorder is not None and runner.recordings_root is not None
+        assert set(runner.recorder.output_dir.rglob("*.lz4")) == {runner.recordings_root / recordings[0]["file_path"]}
+        assert runner.population.runtime_registry.get_owned_batch(1) is None
+        events = events_for(runner)
+        assert [point.step for point in events.Tensors("Owned/Batch/text_summary")] == [0]
+        for tag in events.Tags()["tensors"]:
+            if "/Episode/" in tag:
+                assert [point.step for point in events.Tensors(tag)] == [0]
+        # Recovery must load the exact last good publication and replace only the failed suffix.
+        with DemoRunner(
+            config_dir=runner.db_path.parent / "pack",
+            db_path=runner.db_path,
+            checkpoint_dir=runner.checkpoint_dir,
+            max_episodes=2,
+            level_name=LEVEL,
+        ) as resumed:
+            resumed.run()
+        assert resumed._loaded_model.checkpoint == last_good
+        with DemoDatabase(runner.db_path) as database:
+            assert [row["episode_id"] for row in latest_episodes(database, limit=100)] == [1, 0]
+            assert owned_batch(database, 1) is not None
+        return
 
     assert runner.current_episode == 0
     with DemoDatabase(runner.db_path) as database:
@@ -758,7 +802,8 @@ async def test_served_reward_cancellation_keeps_the_small_contribution(tmp_path:
             assert [step["cumulative_total_reward"] for step in (first, second, update)] == [values[0], values[0], 1.0]
             assert end["total_reward"] == end["extrinsic_reward"] == end["reward_metric_total"] == 1.0
         else:
-            (record,) = _run_episode(server)
+            (record,), measurements = _run_episode(server, None)
+            assert measurements.aggregates() == {"episode_length": {"value": 3.0, "samples": 1}}
             assert record["total_reward"] == record["reward_components"]["extrinsic"] == record["metric_reward"] == 1.0
     finally:
         await server.shutdown()

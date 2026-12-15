@@ -14,11 +14,13 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal
 
 import numpy as np
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 __all__ = [
     "NormalizationSpec",
     "WriteSpec",
+    "WritePriority",
+    "MAX_WRITE_PRIORITY",
     "VariableDef",
     "VariableScope",
     "Bounds",
@@ -173,7 +175,7 @@ class NormalizationSpec(BaseModel):
         description="Standard deviation(s) for zscore normalization",
     )
 
-    period: float | None = Field(
+    period: float | int | None = Field(
         default=None,
         description="Positive period for cyclical_sin_cos normalization",
     )
@@ -206,6 +208,21 @@ class NormalizationSpec(BaseModel):
             "the validator rejects it wherever the parameter applies (No-Defaults Principle)."
         ),
     )
+
+    @field_validator("period")
+    @classmethod
+    def _canonical_period(cls, period: float | int | None) -> float | int | None:
+        """Keep the float identity of ordinary periods without rounding a linked clock."""
+        if isinstance(period, int):
+            try:
+                as_float = float(period)
+            except OverflowError as exc:
+                raise ValueError("cyclical period exceeds the numeric range") from exc
+            # Only a signed tick count can own a day. Larger scales can still
+            # normalize an observation and must fit the artifact's wire types.
+            if as_float == period or period >= 1 << 63:
+                return as_float
+        return period
 
     @model_validator(mode="after")
     def validate_normalization_params(self) -> NormalizationSpec:
@@ -281,6 +298,11 @@ class NormalizationSpec(BaseModel):
         return any(item == 0 for item in values)
 
 
+# priority_write stores the ordering key in a signed torch.long tensor.
+MAX_WRITE_PRIORITY = 2**63 - 1
+WritePriority = Annotated[int, Field(strict=True, ge=0, le=MAX_WRITE_PRIORITY)]
+
+
 class WriteSpec(BaseModel):
     """Action write specification (variable update).
 
@@ -316,7 +338,7 @@ class WriteSpec(BaseModel):
         )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", revalidate_instances="always")
 
     variable_id: str = Field(
         min_length=1,
@@ -338,9 +360,7 @@ class WriteSpec(BaseModel):
         "multiplicative_modifier",
         "min",
         "max",
-        "clamp",
         "priority_write",
-        "last_write_wins",
         "claim_if_free",
         "capacity_claim",
     ] = Field(
@@ -352,10 +372,7 @@ class WriteSpec(BaseModel):
         description="Transition phase where this write is scheduled",
     )
 
-    priority: int = Field(
-        ge=0,
-        description="Non-negative ordering key within the transition phase",
-    )
+    priority: WritePriority = Field(description="Non-negative ordering key within the transition phase")
 
     clamp: tuple[float, float] | None = Field(
         description="Optional inclusive post-write bounds. Pass None when no clamp applies.",

@@ -32,11 +32,11 @@ class UniverseSymbolTable:
     def register_variable(self, config: VariableDeclaration) -> None:
         identifier = config.id
         if config.scope == "item":
-            assert config.profile is not None
-            identity = (config.profile, identifier)
+            assert config.item_profile is not None
+            identity = (config.item_profile, identifier)
             if identity in self.item_variables:
                 raise CompilationError(
-                    CompilationStage.SYMBOLS.label, [_duplicate(f"Duplicate variable '{config.profile}:{identifier}' detected.")]
+                    CompilationStage.SYMBOLS.label, [_duplicate(f"Duplicate variable '{config.item_profile}:{identifier}' detected.")]
                 )
             self.item_variables[identity] = config
             return

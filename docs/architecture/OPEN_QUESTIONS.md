@@ -215,3 +215,36 @@ John's rulings of 13 Dec, made after checking the 66 against main 00f971ec (PRs 
 - **Still open:** whether the learning check counts as passed for the step B gate (q53). It
   landed in #125, but L0_5_dual_resource and L1_full_observability only tie a policy that waits.
 
+### Release 0.2.1 decisions
+
+These decisions followed the initial 13 Dec review.
+
+- Land changes, including #179 through #184, on `release-0.2.1` through
+  reviewed branches. PR #185
+  remains on `main`. PR #187 brought its documentation to the release branch.
+  The release branch reaches `main` at release.
+- Separate work owns the CI configuration. Report a blocked check to the owner.
+- Combine the level and token changes, expression and evaluation declarations,
+  measures, learner settings, explicit fields and renames in one migration.
+  Change each affected format version once. The migration covers A05,
+  A07, A08, A10–A16, A18 and A19.
+- Keep the rulings above on schema changes, q27, q30, q32, q58, the
+  item's own slot, mid-episode RNG custody and README gap markers.
+  Require explicit settings and a single spelling for each concept.
+  Remove superseded interfaces without compatibility shims.
+- Preserve the entire contribution from each branch or external repository
+  before retiring its branch. Keeping its Git history is optional.
+- Codex implementation agents use the Sol model. The integration agent
+  coordinates their work, reviews each contribution and checks the complete
+  migration before merging.
+
+The [integration record](../../planning/release-0.2.1/WORKPLAN.md) tracks the
+result of these decisions, including the item slot and held-out evaluation.
+
+## 15 Dec 2026
+
+**Terminal precision (release question Q2).** Keep comparing the stored float32 values.
+Rounding may shift a terminal by a tick. Have `check` warn about sampled thresholds close
+to the rounding error. The warning is advisory. It does not change a predicate, the
+winning terminal or the tick when an episode ends. No tolerance field is needed in packs.
+

@@ -119,7 +119,7 @@ def test_global_bare_write_lands_in_each_interactors_own_world(tmp_path: Path) -
             "scope": "global",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],

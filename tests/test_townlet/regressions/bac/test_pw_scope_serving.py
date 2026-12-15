@@ -15,7 +15,6 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import drop_lethal_terminals, read_level_documents, write_level_documents
 from tests.test_townlet.regressions.bac.test_pw_backend_factory import ACTION_DIM, OBS_DIM, _policy
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.evaluation_view import EvaluationRunView, ServingCuriosity
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.run_identity import read_training_run
@@ -26,7 +25,7 @@ from townlet.training.load_modes import select_latest_checkpoint
 
 LEVEL = "L0_0_minimal"
 PACK = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation/token_set"
-WORLDS = ("world-a", "world-b")
+WORLDS = ("w0", "w1")
 
 
 def _pack(root, seed):
@@ -36,13 +35,10 @@ def _pack(root, seed):
     config["run"]["identity"]["seed"] = seed
     config["run"]["identity"]["worlds"] = len(WORLDS)
     config["learner"]["replay"].update(batch_size=2, min_size=1)
-    config["curriculum"]["episode"]["time_limit"] = 4
+    config["level"]["episode"]["time_limit"] = 4
     config["learner"]["update"]["train_frequency"] = 1
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["scope"] = "per_world"
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 2
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    config["learner"]["intrinsic"]["scope"] = "per_world"
+    config["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 2
     write_level_documents(level_dir, config)
     drop_lethal_terminals(pack / "levels" / LEVEL)
     return pack
@@ -50,12 +46,11 @@ def _pack(root, seed):
 
 def _train(root, seed):
     pack = _pack(root, seed)
-    roster = WorldRosterDeclaration(WORLDS)
-    runner = DemoRunner(pack, root / "run.db", root / "models", max_episodes=1, level_name=LEVEL, world_roster=roster)
+    runner = DemoRunner(pack, root / "run.db", root / "models", max_episodes=1, level_name=LEVEL)
     runner.run()
     run_id = read_training_run(root / "run.db").run_id
     path = select_latest_checkpoint(root / "models", run_id=run_id).path
-    return runner, pack, roster, run_id, path, root / "models"
+    return runner, pack, runner.world_roster, run_id, path, root / "models"
 
 
 @pytest.fixture(scope="module")
@@ -127,8 +122,8 @@ def test_viewer_world_selection_and_private_snapshot_clone(donor):
         with pytest.raises(ValueError, match="requires explicit curiosity_source_world_ids.*--viewer-curiosity-source-world-ids"):
             _server(donor, curiosity_initialization="source_snapshot", **missing)
     with pytest.raises(ValueError, match="source_snapshot state only"):
-        _server(donor, curiosity_source_world_ids=["world-a", "world-b"])
-    for wrong in (["world-a"], ["world-a", "world-z"]):
+        _server(donor, curiosity_source_world_ids=["w0", "w1"])
+    for wrong in (["w0"], ["w0", "world-z"]):
         server = _server(donor, curiosity_initialization="source_snapshot", curiosity_source_world_ids=wrong)
         with pytest.raises(ValueError, match="source world ID"):
             _load(server)
@@ -137,10 +132,10 @@ def test_viewer_world_selection_and_private_snapshot_clone(donor):
             asyncio.run(server._run_single_episode())
 
     # A reversed binding detects any row-position (lane0) selection.
-    server = _server(donor, curiosity_initialization="source_snapshot", curiosity_source_world_ids=["world-b", "world-a"])
+    server = _server(donor, curiosity_initialization="source_snapshot", curiosity_source_world_ids=["w1", "w0"])
     serving = _load(server)
     policy = server.compiled_universe.exploration_policy_for_level(server.level_name)
-    for world, source in (("world-a", "world-b"), ("world-b", "world-a")):
+    for world, source in (("w0", "w1"), ("w1", "w0")):
         clone = serving.snapshot(world)
         assert codec.same(clone, _expected_clone(sources[source], policy))
         assert not codec.same(_learned(clone), _learned(sources[world]))
@@ -154,20 +149,20 @@ def test_viewer_world_selection_and_private_snapshot_clone(donor):
         assert all(not codec.same(_learned(fresh.serving_curiosity.snapshot(world)), _learned(s)) for s in sources.values())
 
     # One source selected twice yields two independent copies.
-    server = _server(donor, curiosity_initialization="source_snapshot", curiosity_source_world_ids=["world-a", "world-a"])
+    server = _server(donor, curiosity_initialization="source_snapshot", curiosity_source_world_ids=["w0", "w0"])
     serving = _load(server)
     first, second = (serving._owners[world] for world in WORLDS)
-    assert codec.same(serving.snapshot("world-a"), serving.snapshot("world-b"))
+    assert codec.same(serving.snapshot("w0"), serving.snapshot("w1"))
     first.call(lambda backend, _sources: next(backend.rnd.predictor_network.parameters()).data.add_(1.0), lineage=None)
-    assert not codec.same(_learned(serving.snapshot("world-a")), _learned(serving.snapshot("world-b")))
-    assert codec.same(serving.snapshot("world-b"), _expected_clone(sources["world-a"], policy))
+    assert not codec.same(_learned(serving.snapshot("w0")), _learned(serving.snapshot("w1")))
+    assert codec.same(serving.snapshot("w1"), _expected_clone(sources["w0"], policy))
     assert second is not first
 
     asyncio.run(server._run_single_episode())
     start = next(c.args[0] for c in server._broadcast_to_clients.await_args_list if c.args[0]["type"] == "episode_start")
     assert start["curiosity_scope"] == "per_world"
     assert start["curiosity_initialization"] == "source_snapshot"
-    assert start["curiosity_source_world_ids"] == ["world-a", "world-a"]
+    assert start["curiosity_source_world_ids"] == ["w0", "w0"]
     assert start["world_ids"] == list(WORLDS)
 
 
@@ -372,3 +367,38 @@ def test_serving_policies_cover_every_family_and_scope(family, scope):
         assert codec.same(source, payload)
     # Neither construction nor scoring advances the process-global streams.
     assert _same_streams(_process_streams(), streams)
+
+
+def test_held_out_snapshot_sources_are_explicit_and_do_not_rebind_the_live_viewer(donor, tmp_path):
+    from townlet.demo.policy_evaluation import evaluate_policy
+
+    _, source, _, _, checkpoint, _ = donor
+    pack = shutil.copytree(source, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    ids = ["river", "wood", "field"]
+    (pack / "evaluation.yaml").write_text(yaml.safe_dump({"evaluation_worlds": {"world_ids": ids}}))
+    settings = {"curiosity_initialization": "source_snapshot", "episode_cap": 2}
+    run = dict(config=pack, level=LEVEL, checkpoint=checkpoint, episodes=1)
+    with pytest.raises(ValueError, match="--curiosity-source-world-ids"):
+        evaluate_policy(**run, overrides=settings)
+    for wrong in (["w0", "w1"], ["w0", "w1", "field"]):
+        with pytest.raises(ValueError, match="source world ID"):
+            evaluate_policy(**run, overrides=dict(settings, curiosity_source_world_ids=wrong))
+    live = _server(donor)
+    serving = _load(live)
+    start = live._begin_served_episode()
+    try:
+        assert start["world_ids"] == list(WORLDS)
+        assert start["world_episode_seqs"] == [2, 2]
+        snapshots = {name: serving.snapshot(name) for name in WORLDS}
+        observations = live.population.current_obs.clone()
+        sources = ["w1", "w0", "w1"]
+        for choice in (None, "random"):
+            report = evaluate_policy(**run, overrides=dict(settings, curiosity_source_world_ids=sources), baseline=choice)
+            assert report["curiosity"]["curiosity_source_world_ids"] == sources
+            assert [(row["world_id"], row["world_episode_seq"]) for row in report["worlds"]] == [(name, 1) for name in ids]
+        assert tuple(live.env.world_ids) == WORLDS and live.env.vfs_random_state()["world_episode_seqs"] == [2, 2]
+        assert torch.equal(live.population.current_obs, observations)
+        assert all(codec.same(serving.snapshot(name), snapshots[name]) for name in WORLDS)
+        live._served_decision()
+    finally:
+        live._abandon_served_episode()

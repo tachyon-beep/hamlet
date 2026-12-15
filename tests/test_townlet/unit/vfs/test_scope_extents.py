@@ -28,7 +28,7 @@ AFFORDANCE_VARIABLE = {
     "scope": "affordance",
     "type": "agent_ref",
     "lifetime": "tick",
-    "semantic_type": "custom",
+    "expression": None,
     "bounds": None,
     "initial_value": None,
     "exposed_to": [],

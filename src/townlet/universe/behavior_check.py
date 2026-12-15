@@ -17,6 +17,7 @@ from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.environment.action_mask_builder import NoLegalActionError
 from townlet.environment.viewer_world import ViewerWorld
+from townlet.measures import WorldEnding, checked_measures, measure_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.observation import (
     AnonymousAffordancesReport,
@@ -28,9 +29,13 @@ from townlet.universe.compilers.observation import (
     observable_effect_ids,
     token_identity_reports,
 )
+from townlet.universe.compilers.terminals import AuthoredTerminal
 from townlet.universe.dto.token_spec import degraded_lines
+from townlet.vfs.history import walk
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.vfs.vtc import PhaseWrite
+from townlet.world.expression.ast_nodes import BinaryOp, OperatorType, Variable
+from townlet.world.expression.functions import number_literal
 
 
 def _bitwise(value: Any) -> Any:
@@ -133,12 +138,25 @@ class CheckSaturation:
 
 
 @dataclass(frozen=True)
+class CheckTerminalRounding:
+    terminal_id: str
+    variable: str
+    threshold: float
+    value: float
+    world_tick: int
+    sampled_tick: int
+    action: str
+
+
+@dataclass(frozen=True)
 class CheckFindings:
     indistinguishable: tuple[tuple[str, ...], ...]
     never_legal: tuple[str, ...]
     never_fired: tuple[str, ...]
+    terminal_rounding: tuple[CheckTerminalRounding, ...]
     dead_ends: tuple[CheckDeadEnd, ...]
     sampled_ticks: int
+    last_measures: tuple[tuple[str, float | None], ...]
     # Sampled on every branch of the rollout:
     rule_conditions_never_held: tuple[str, ...]
     never_changed: tuple[str, ...]
@@ -148,6 +166,7 @@ class CheckFindings:
     requires_never_failed: tuple[str, ...]
     # Read from the compiled level:
     structure_tokens: int
+    token_advisories: tuple[str, ...]
     saturating_observations: tuple[CheckSaturation, ...]
     commands_and_writes: tuple[tuple[str, str], ...]
     sums_only: SumsOnlyReport | None
@@ -156,6 +175,29 @@ class CheckFindings:
     history_only_twins: tuple[HistoryOnlyReport, ...]
     traits: tuple[str, ...]
     degraded: tuple[str, ...]
+
+
+def _terminal_thresholds(entries: Iterable[AuthoredTerminal], variables: Mapping[str, VariableDef]) -> dict[str, list[tuple[str, float]]]:
+    """Group direct scalar/literal comparisons by the variable whose state we sample."""
+    comparisons = (OperatorType.LT, OperatorType.LTE, OperatorType.GT, OperatorType.GTE, OperatorType.EQ, OperatorType.NEQ)
+    result: dict[str, list[tuple[str, float]]] = {}
+    for entry in entries:
+        for node in walk(entry.predicate):
+            if not isinstance(node, BinaryOp) or node.op not in comparisons:
+                continue
+            for operand, literal in ((node.left, node.right), (node.right, node.left)):
+                if not isinstance(operand, Variable):
+                    continue
+                variable = variables[operand.name]
+                if variable.type != "scalar" or variable.shape:
+                    continue
+                threshold = number_literal(literal)
+                if threshold is not None:
+                    # Match the engine's literal conversion. An exact float32 hit needs no warning.
+                    if operand.name not in result:
+                        result[operand.name] = []
+                    result[operand.name].append((entry.id, torch.tensor(threshold, dtype=torch.float32).item()))
+    return result
 
 
 def _command_targets(nodes: Iterable[CommandNode]) -> Iterator[str]:
@@ -218,10 +260,10 @@ def _identity_reports(universe: CompiledUniverse, level: CompiledUniverse.LevelM
         level.token_spec,
         level.brain,
         declared=declared_traits(variables, effects, level.affordances),
-        deployed=level.curriculum.curriculum.enabled_affordances,
+        deployed=level.settings.enabled_affordances,
         random_placement=random_placement,
         observable_effects=observable_effect_ids(universe.compiled_effect_catalog),
-        partial_vision=level.curriculum.curriculum.active_vision == "partial",
+        partial_vision=level.settings.active_vision == "partial",
     )
 
 
@@ -260,7 +302,7 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
     """Sample every pre-action state on one random legal trajectory."""
     level = universe.get_level(level_name)
     names = {index: name for name, index in level.runtime_action_space.action_ids.items()}
-    cap = level.curriculum.curriculum.episode.time_limit
+    cap = level.settings.episode.time_limit
     entries = level.terminal_program.entries
     world_ids = ("check",)
     roster = WorldRosterDeclaration(world_ids)
@@ -299,6 +341,17 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
     env = make_world()
     variables = env.vfs_registry.variables
     stored = _stored_variables(variables)
+    thresholds = _terminal_thresholds(entries, variables)
+    sampled = tuple(dict.fromkeys((*stored, *thresholds)))
+    rounding: dict[tuple[str, str, float], CheckTerminalRounding] = {}
+    uncertainty = dict.fromkeys(thresholds, 0.0)
+    # Stored tick scalars start every transition from their initializer, even
+    # when the previous observation still shows the end of the last step.
+    tick_defaults = {
+        name: torch.tensor(variables[name].default, dtype=torch.float32).item()
+        for name in thresholds
+        if name in stored and variables[name].lifetime == "tick"
+    }
     changed: set[str] = set()
     bounded = {name: variables[name].bounds for name in stored if variables[name].bounds is not None}
     at_low = dict.fromkeys(bounded, True)
@@ -319,6 +372,11 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
     different: set[tuple[int, int]] = set()
     dead_ends: list[CheckDeadEnd] = []
     sampled_ticks = 0
+    last_measures: tuple[tuple[str, float | None], ...] = ()
+    selection = checked_measures(level)
+    if selection is not None:
+        _, declarations = selection
+        last_measures = tuple((name, None) for name in declarations)
     for sampled_tick in range(ticks):
         legal = env.get_action_masks()[0].nonzero().flatten().tolist()
         if not legal:
@@ -328,9 +386,10 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         ever_legal.update(legal)
         selected = rng.choice(legal)
         predecessor = _world_state(env)
-        before = _variable_values(env, stored)
+        before = _variable_values(env, sampled)
         observe_values(before)
         successors = {}
+        selected_uncertainty = uncertainty.copy()
         for action in legal:
             if action == selected:
                 branch = env
@@ -341,16 +400,40 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
                 differences = sorted(key for key in predecessor.keys() | replayed.keys() if predecessor.get(key) != replayed.get(key))
                 if differences:
                     raise ValueError(f"Replay disagrees bitwise at sampled tick {sampled_tick}: {', '.join(differences)}")
+            preceding_tick = branch.global_tick
             try:
                 reward, terminated, truncated, terminals = _apply(branch, action, cap)
             except NoLegalActionError:
                 dead_ends.append(CheckDeadEnd(sampled_tick, branch.global_tick, names[action]))
-                continue
-            fired |= terminals
-            after = _variable_values(branch, stored)
+                # An empty successor mask is detected after terminal evaluation.
+                # Read the committed meters, but never step this branch again.
+                if branch.global_tick == preceding_tick:
+                    continue
+            else:
+                fired |= terminals
+                successors[action] = (_world_state(branch), _bitwise(reward), terminated, truncated)
+            after = _variable_values(branch, sampled)
             observe_values(after)
             changed.update(name for name in stored if not torch.equal(before[name], after[name]))
-            successors[action] = (_world_state(branch), _bitwise(reward), terminated, truncated)
+            # Estimate one float32 rounding contribution per observed change. Near zero
+            # a sequence of drains still carries error from the earlier, larger readings.
+            # Alternate actions see the same prefix and never add to the selected path.
+            for name, comparisons in thresholds.items():
+                previous = before[name].item()
+                if name in tick_defaults:
+                    previous = tick_defaults[name]
+                value = after[name].item()
+                if value == previous:
+                    continue
+                margin = uncertainty[name] + torch.finfo(torch.float32).eps * max(abs(previous), abs(value))
+                if action == selected and variables[name].lifetime != "tick":
+                    selected_uncertainty[name] = margin
+                for terminal_id, threshold in comparisons:
+                    key = (terminal_id, name, threshold)
+                    if key not in rounding and 0 < abs(value - threshold) <= min(margin, abs(value - previous)):
+                        rounding[key] = CheckTerminalRounding(
+                            terminal_id, name, threshold, value, branch.global_tick, sampled_tick, names[action]
+                        )
         for pair in combinations(legal, 2):
             a, b = pair
             if a in successors and b in successors and successors[a] == successors[b]:
@@ -361,16 +444,28 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
             break
         _, _, terminated, truncated = successors[selected]
         prefix.append((selected, terminated, truncated))
+        uncertainty = selected_uncertainty
         if terminated or truncated:
+            if selection is not None:
+                terminal, outcome = env.terminal_for_lane(0)
+                ending = WorldEnding(world_ids[0], "authored_terminal" if terminated else "cap", terminal, outcome, env.global_tick)
+                measures = measure_episode(level, env, (ending,))
+                assert measures is not None
+                last_measures = tuple((row.name, row.value) for row in measures.readings)
             env.end_viewer_episode()
             env.begin_viewer_episode()
+            for name in thresholds:
+                if variables[name].lifetime != "persistent":
+                    uncertainty[name] = 0.0
     identity = _identity_reports(universe, level)
     return CheckFindings(
         indistinguishable=tuple(tuple(names[action] for action in group) for group in sorted(_matching_groups(same - different))),
         never_legal=tuple(name for action, name in sorted(names.items()) if action not in ever_legal),
         never_fired=tuple(entry.id for entry, observed in zip(entries, fired.tolist(), strict=True) if not observed),
+        terminal_rounding=tuple(rounding.values()),
         dead_ends=tuple(dead_ends),
         sampled_ticks=sampled_ticks,
+        last_measures=last_measures,
         rule_conditions_never_held=tuple(rule for rule in conditioned_rules if rule not in rules_held),
         never_changed=tuple(name for name in stored if name not in changed),
         sat_on_bound=tuple(
@@ -384,6 +479,7 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         requires_never_held=tuple(name for name in required if name in requires_evaluated and name not in requires_held),
         requires_never_failed=tuple(name for name in required if name in requires_held and name not in requires_failed),
         structure_tokens=level.token_spec.census["structure"],
+        token_advisories=level.token_advisories,
         saturating_observations=_saturating_observations(variables),
         commands_and_writes=_commands_and_writes(universe, level),
         sums_only=identity.sums_only,

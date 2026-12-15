@@ -13,8 +13,6 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 
-import torch
-
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.brain_config import BrainConfig, TokenSetConfig
 from townlet.config.effects_config import EffectsConfig
@@ -59,14 +57,6 @@ if TYPE_CHECKING:
     from townlet.universe.compiled import CompiledVFSProfiles
 
 
-def blocked_cell_positions(substrate: SpatialSubstrate, cells: tuple[tuple[int, ...], ...]) -> tuple[tuple[float, ...], ...]:
-    """Each blocked cell's position, normalized by the substrate as every token position is."""
-    if not cells:
-        return ()
-    normalized = substrate.normalize_positions(torch.tensor(cells, dtype=substrate.position_dtype))
-    return tuple(tuple(float(value) for value in row) for row in normalized.tolist())
-
-
 #: Below this largest-lane distance two declarations are near-twins: the smallest separation
 #: measured to train like a clearly distinct pair was 0.5 (gaps of 0.2, 0.1 and 0.05 cost 2.7x,
 #: 4.3x and failed seeds respectively).
@@ -94,7 +84,7 @@ def presence_varies(
 
     A dynamically bound slot is assigned at runtime: always. An item-profile variable's row is
     present exactly when its owner item slot holds that profile and is visible: always. An
-    affordance, a blocked cell and an affordance-scope variable's row are hidden out of vision
+    affordance, a blocked region and an affordance-scope variable's row are hidden out of vision
     range: only under partial vision, and an undeployed affordance (with its rows) is never
     present. Every other variable row and ``self``: never.
     """
@@ -200,8 +190,8 @@ def _identity_label(identity: TokenIdentity) -> str:
     subject = identity.subject
     assert subject.name is not None
     name = subject.name
-    if subject.profile is not None:
-        name = f"{subject.profile}:{name}"
+    if subject.item_profile is not None:
+        name = f"{subject.item_profile}:{name}"
     if identity.affordance is not None:
         name = f"{name}@{identity.affordance}"
     return name
@@ -213,8 +203,8 @@ def _identity_key(identity: TokenIdentity) -> IdentityKey:
     assert subject.name is not None
     label = _identity_label(identity)
     if subject.kind == "variable":
-        if subject.profile is not None:
-            return IdentityKey("variable", subject.name, 0, "item_profile", subject.profile, label)
+        if subject.item_profile is not None:
+            return IdentityKey("variable", subject.name, 0, "item_profile", subject.item_profile, label)
         if identity.affordance is not None:
             return IdentityKey("variable", subject.name, 0, "affordance", identity.affordance, label)
         return IdentityKey("variable", subject.name, 0, "none", "", label)
@@ -813,10 +803,10 @@ class ObservationCompiler:
         advisories: list[str] = []
 
         position_rank = require_position_rank(substrate.position_dim, substrate_type=type(substrate).__name__)
-        structure_cells = substrate.blocked_cells()
+        structure_regions = substrate.blocked_regions()
 
         bindings = canonical_token_bindings(
-            structure_cells=structure_cells,
+            structure_regions=structure_regions,
             affordances=affordances,
             items_catalog=items_catalog,
             compiled_effect_catalog=compiled_effect_catalog,
@@ -827,7 +817,7 @@ class ObservationCompiler:
             type_name: (slot_context_payloads, effect_catalog_contexts)
             for type_name, slot_context_payloads, effect_catalog_contexts in lower_token_contexts(
                 position_rank=position_rank,
-                structure_positions=blocked_cell_positions(substrate, structure_cells),
+                structure_regions=structure_regions,
                 affordances=affordances,
                 items_catalog=items_catalog,
                 compiled_effect_catalog=compiled_effect_catalog,
@@ -916,7 +906,7 @@ def _subject_location_keys(subject: TokenSubject, *, level_name: str) -> tuple[s
     """
     if subject.kind == "variable":
         assert subject.name is not None
-        return (variable_location_key(subject.profile, subject.name), "variables")
+        return (variable_location_key(subject.item_profile, subject.name), "variables")
     if subject.kind == "affordance":
         return (
             f"levels/{level_name}/affordances:{subject.name}",

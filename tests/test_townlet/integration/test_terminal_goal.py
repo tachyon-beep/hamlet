@@ -175,7 +175,7 @@ def test_terminal_precedence(tmp_path, lethal_first):
 def test_terminal_predicate_refusals_are_located(tmp_path, expression, message):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     if expression.startswith("item."):
-        _add_variable(pack, {"id": "x", "scope": "item", "profile": "default_item", "exposed_to": [], "initial_value": 0.0})
+        _add_variable(pack, {"id": "x", "scope": "item", "item_profile": "default_item", "exposed_to": [], "initial_value": 0.0})
     elif expression.startswith("score"):
         _add_variable(pack, {"id": "score", "scope": "affordance", "exposed_to": [], "initial_value": 0.0})
     mutate(pack, "terminals", lambda terminals: terminals["conditions"][0].update(when=expression))
@@ -192,7 +192,7 @@ def test_terminal_predicate_refusals_are_located(tmp_path, expression, message):
     [
         ("progress[0]", "gather(x, i)"),
         ("perlin_noise(progress, 0.0, argmax(progress, 1.5))", "integer literal"),
-        ("simplex_noise(progress, 0.0, argmax(progress, 1.5))", "integer literal"),
+        ("simplex_noise(progress, 0.0, 3)", "unknown function 'simplex_noise'"),
     ],
 )
 def test_terminal_expression_site_refusals_are_located(tmp_path, family, expression, reason):
@@ -204,7 +204,7 @@ def test_terminal_expression_site_refusals_are_located(tmp_path, family, express
         variables.write_text(yaml.safe_dump(document))
         actions = pack / "actions.yaml"
         document = yaml.safe_load(actions.read_text())
-        del document["actions"]["custom_actions"][1]["writes"]
+        document["actions"]["custom_actions"][1]["writes"] = []
         actions.write_text(yaml.safe_dump(document))
     if family == "terminals":
         predicate = expression if expression == "matrix" else f"{expression} {'>= 1.0' if expression == 'progress[0]' else '> 0.0'}"
@@ -249,13 +249,12 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
         mutate(pack, "terminals", lambda terminals: terminals["conditions"].pop())
         mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
         author_lethal_bounds(pack, ("fuel_lethal_min", "fuel <= 0.0"))
-    mutate(pack, "curriculum", lambda curriculum: curriculum["episode"].update(time_limit=steps))
+    mutate(pack, "level", lambda settings: settings["episode"].update(time_limit=steps))
     mutate(
         pack,
         "run",
         lambda run: run["envelope"].update(
             recording={
-                "enabled": True,
                 "output_dir": "recordings",
                 "max_queue_size": 100,
                 "lane": 0,
@@ -279,7 +278,6 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
     monkeypatch.setattr(VectorizedPopulation, "reset", scripted_reset)
     with DemoRunner(
         config_dir=pack,
-        world_roster=roster,
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=1,
@@ -363,7 +361,7 @@ def _add_variable(pack, fields):
             "writable_by": ["engine"],
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "bounds": None,
             **fields,
         }

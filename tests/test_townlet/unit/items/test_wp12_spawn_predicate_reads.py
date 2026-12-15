@@ -38,7 +38,7 @@ def _global(identifier: str, *, initial: float = 0.0, expression: str | None = N
         "scope": "global",
         "type": "scalar",
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         "initial_value": initial,
@@ -66,10 +66,10 @@ def _pack(tmp_path: Path, when: str, extra_variables: tuple[dict, ...] = (), *, 
         stratum = yaml.safe_load(stratum_path.read_text())
         stratum["stratum"]["temporal_support"] = "enabled"
         stratum_path.write_text(yaml.safe_dump(stratum, sort_keys=False))
-        curriculum_path = pack / "levels" / LEVEL / "curriculum.yaml"
-        curriculum = yaml.safe_load(curriculum_path.read_text())
-        curriculum["curriculum"].update({"active_temporal": True, "day_length": 24})
-        curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+        level_path = pack / "levels" / LEVEL / "level.yaml"
+        level_doc = yaml.safe_load(level_path.read_text())
+        level_doc["level"].update({"active_temporal": True, "day_length": 24})
+        level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     return pack
 
 
@@ -156,7 +156,7 @@ def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):
         variables=VFSCompiler().build_runtime_variables(
             raw.variables,
             affordances=[a.name for a in raw.levels[LEVEL].affordances.affordances],
-            deployed=raw.levels[LEVEL].curriculum.curriculum.enabled_affordances,
+            deployed=raw.levels[LEVEL].settings.enabled_affordances,
         ),
     ).schema(SpawnPredicateReads.CONTEXT)
     context = SpawnPredicateReads.context(frame=Frame(env.num_agents, ()), registry=env.vfs_registry, device=env.device)

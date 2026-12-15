@@ -170,7 +170,6 @@ def test_plain_tensor_instance_override_is_refused_without_running_callback(meth
 def _run_native_setter_fault(pack, directory, cut):
     from unittest.mock import patch
 
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
     from townlet.training.native_rng import NativeRNGState
 
@@ -178,7 +177,6 @@ def _run_native_setter_fault(pack, directory, cut):
         config_dir=pack,
         db_path=directory / "run.db",
         checkpoint_dir=directory / "checkpoints",
-        world_roster=WorldRosterDeclaration(("fault-a", "fault-b")),
         level_name="L0_0_minimal",
         max_episodes=1,
     )
@@ -244,14 +242,14 @@ def test_native_restore_setter_failure_quarantines_real_receiver(tmp_path, cut):
     document["run"]["identity"]["worlds"] = 2
     document["learner"]["replay"].update(capacity=64, batch_size=2, min_size=2)
     document["run"]["identity"]["episodes"] = 1
-    document["curriculum"]["episode"]["time_limit"] = 3
+    document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1
     write_level_documents(level_dir, document)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 2
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path = level_dir / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 2
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     before = process_rng_domain().status()
     child = multiprocessing.get_context("spawn").Process(target=_run_native_setter_fault, args=(pack, tmp_path / "run", cut))
     child.start()

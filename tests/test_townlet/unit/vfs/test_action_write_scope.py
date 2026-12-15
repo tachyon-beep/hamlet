@@ -68,7 +68,7 @@ def _declaration(variable_id: str, scope: str, **extra: Any) -> dict[str, Any]:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -183,7 +183,7 @@ def test_affordance_occupancy_claim_is_the_one_affordance_write(tmp_path: Path) 
 
     _edit_yaml(pack / "variables.yaml", edit_variables)
     _edit_yaml(pack / "actions.yaml", edit_actions)
-    _edit_yaml(pack / "levels" / LEVEL / "curriculum.yaml", lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("CLAIM"))
+    _edit_yaml(pack / "levels" / LEVEL / "level.yaml", lambda doc: doc["level"]["enabled_actions"]["custom"].append("CLAIM"))
 
     level = _compile(pack).get_level(LEVEL)
     (claim,) = (write for write in level.transition_schedule.action_write_program.writes if write.action_name == "CLAIM")
@@ -195,6 +195,7 @@ def _rule_pack(tmp_path: Path, phase: str) -> Path:
     pack = _pack(tmp_path, f"rule_{phase}")
     rule = {
         "id": "inc",
+        "priority": None,
         "phase": phase,
         "condition": None,
         "writes": [
@@ -204,7 +205,9 @@ def _rule_pack(tmp_path: Path, phase: str) -> Path:
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

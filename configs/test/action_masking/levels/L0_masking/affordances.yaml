@@ -30,7 +30,7 @@ affordances:
       on_completion: []
   - name: Job
     interaction_type: instant
-    available_when: "time_in_window(tick, 8, 18, 24)"
+    available_when: "time_in_window(tick, 8, 18)"
     requires: "true"
     interactions:
       on_start:
@@ -42,7 +42,7 @@ affordances:
       on_completion: []
   - name: Bar
     interaction_type: instant
-    available_when: "time_in_window(tick, 18, 28, 24)"
+    available_when: "time_in_window(tick, 18, 28)"
     requires: "money >= 0.15"
     interactions:
       on_start:

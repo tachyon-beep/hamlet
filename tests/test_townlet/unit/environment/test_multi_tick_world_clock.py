@@ -41,7 +41,7 @@ def _variable(variable_id: str) -> dict:
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -80,10 +80,10 @@ def _pack(root: Path, *, stage: str, commands: list[dict], medkit: dict | None =
     _dump(pack / "variables.yaml", variables)
 
     level = pack / "levels" / LEVEL
-    curriculum = _yaml(level / "curriculum.yaml")
-    curriculum["curriculum"]["active_temporal"] = True
-    curriculum["curriculum"]["day_length"] = {"period_of": "day_phase"}
-    _dump(level / "curriculum.yaml", curriculum)
+    level_doc = _yaml(level / "level.yaml")
+    level_doc["level"]["active_temporal"] = True
+    level_doc["level"]["day_length"] = {"period_of": "day_phase"}
+    _dump(level / "level.yaml", level_doc)
 
     affordances = _yaml(level / "affordances.yaml")
     (station,) = affordances["affordances"]["affordances"]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from townlet.config.measures_config import EpisodeLength, FinalVariable, TerminalRate
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationErrorCollector, CompilationMessage
 from townlet.universe.raw_configs_v21 import RawConfigsV21
@@ -32,7 +33,7 @@ def build_symbol_table(raw: RawConfigsV21, source_map: SourceMap | None = None) 
         _register(table.register_affordance, affordance, f"environment:{affordance.name}")
 
     for variable in raw.variables.declarations:
-        _register(table.register_variable, variable, variable_location_key(variable.profile, variable.id))
+        _register(table.register_variable, variable, variable_location_key(variable.item_profile, variable.id))
 
     for action in raw.actions.actions.custom_actions:
         _register(table.register_action, action, f"actions:{action.name}")
@@ -45,6 +46,78 @@ def build_symbol_table(raw: RawConfigsV21, source_map: SourceMap | None = None) 
     return table
 
 
+def validate_measure_sources(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """Check each effective declaration against the terminals and per-world values it will actually read."""
+    scalars = {
+        variable.id for variable in raw.variables.declarations if variable.scope in ("agent", "global") and variable.type == "scalar"
+    }
+    for level in raw.levels.values():
+        selected = level.settings.progress_measure
+        if selected is None and level.learner.intrinsic.strategy == "adaptive_rnd":
+            errors.add(
+                f"Level '{level.name}': adaptive_rnd requires a named level.progress_measure.",
+                code=ErrorCode.UAC_RES_MEASURE,
+                location=locate(source_map, f"levels/{level.name}/level:progress_measure"),
+            )
+        if selected is not None and (level.measures is None or selected not in level.measures.measures):
+            errors.add(
+                f"Level '{level.name}': progress_measure '{selected}' must name a declared measure on this level.",
+                code=ErrorCode.UAC_RES_MEASURE,
+                location=locate(source_map, f"levels/{level.name}/level:progress_measure"),
+            )
+        if level.measures is None:
+            continue
+        terminals = {}
+        if level.terminals is not None:
+            terminals = {condition.id: condition.outcome for condition in level.terminals.terminals.conditions}
+        for name, measure in level.measures.measures.items():
+            source = measure.source
+            if isinstance(source, EpisodeLength):
+                continue
+            if isinstance(source, FinalVariable):
+                if source.variable in scalars:
+                    continue
+                field = "variable"
+                problem = f"'{source.variable}' must name a declared global or agent scalar"
+            elif isinstance(source, TerminalRate):
+                if source.terminal in terminals:
+                    continue
+                field = "terminal"
+                problem = f"unknown terminal '{source.terminal}' (declared: {sorted(terminals)})"
+            else:
+                if source.outcome in terminals.values():
+                    continue
+                field = "outcome"
+                problem = f"no terminal declares outcome '{source.outcome}'"
+            errors.add(
+                f"Level '{level.name}', measure '{name}': {problem}.",
+                code=ErrorCode.UAC_RES_MEASURE,
+                location=locate(source_map, f"levels/{level.name}/measures:{name}.source.{field}"),
+            )
+
+
+def validate_item_profiles(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """Resolve catalog profiles before expression binding, including on cache decode."""
+    if raw.items is not None:
+        # An item type binds one declared item profile; the binding is a reference, resolved
+        # here at the item type's `item_profile` line, not when stage 6 compiles the profiles.
+        item_profiles = set(raw.variables.item_profiles)
+        for position, item in enumerate(raw.items.item_types):
+            if item.item_profile not in item_profiles:
+                errors.add(
+                    CompilationMessage(
+                        code=ErrorCode.UAC_RES_ITEM,
+                        message=(
+                            f"Item type '{item.id}' binds item_profile '{item.item_profile}', which the pack's variables "
+                            f"declaration does not declare (declared item profiles: {sorted(item_profiles)})."
+                        ),
+                        location=locate(
+                            source_map, f"items:item_types[{position}].item_profile", f"items_catalog:item_types[{position}].item_profile"
+                        ),
+                    )
+                )
+
+
 def resolve_references(
     raw: RawConfigsV21,
     symbol_table: UniverseSymbolTable,
@@ -54,24 +127,10 @@ def resolve_references(
     """Resolve and validate symbolic references between loaded config DTOs."""
     errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
 
+    validate_measure_sources(raw, source_map, errors)
     item_ids = set(symbol_table.items.keys())
 
-    if raw.items is not None:
-        # An item type binds one declared item profile; the binding is a reference, resolved
-        # here at the item type's `vfs_profile` line, not when stage 6 compiles the profiles.
-        item_profiles = set(raw.variables.item_profiles)
-        for position, item in enumerate(raw.items.item_types):
-            if item.vfs_profile not in item_profiles:
-                errors.add(
-                    CompilationMessage(
-                        code=ErrorCode.UAC_RES_ITEM,
-                        message=(
-                            f"Item type '{item.id}' binds vfs_profile '{item.vfs_profile}', which the pack's variables "
-                            f"declaration does not declare (declared item profiles: {sorted(item_profiles)})."
-                        ),
-                        location=locate(source_map, f"items:item_types[{position}].vfs_profile", str(experiment_dir / "items")),
-                    )
-                )
+    validate_item_profiles(raw, source_map, errors)
 
     for level_name, level in raw.levels.items():
         level_dir = experiment_dir / "levels" / level_name

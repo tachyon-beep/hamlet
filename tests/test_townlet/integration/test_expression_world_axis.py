@@ -62,7 +62,7 @@ def variable(name, scope, **fields):
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         **fields,
@@ -91,12 +91,13 @@ def declare_action(pack, expression, condition):
                         "telemetry_label": "probe",
                     }
                 ],
+                "source_affordance": None,
                 "commands": [],
             }
         ),
     )
 
-    edit(pack, f"levels/{LEVEL}/curriculum.yaml", "curriculum", lambda body: body["enabled_actions"]["custom"].append("PROBE"))
+    edit(pack, f"levels/{LEVEL}/level.yaml", "level", lambda body: body["enabled_actions"]["custom"].append("PROBE"))
 
 
 def declare_rule(pack, target, expression, condition):
@@ -106,6 +107,7 @@ def declare_rule(pack, target, expression, condition):
             "rules": [
                 {
                     "id": "probe",
+                    "priority": None,
                     "phase": "after_effects",
                     "condition": condition,
                     "writes": [
@@ -115,7 +117,9 @@ def declare_rule(pack, target, expression, condition):
                             "composition": "overwrite",
                             "condition": None,
                             "clamp": None,
-                            "effect": None,
+                            "phase": None,
+                            "priority": None,
+                            "telemetry_label": None,
                         }
                     ],
                 }

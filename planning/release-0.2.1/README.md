@@ -4,6 +4,7 @@ Working plan for 0.2.1, written 13 Dec 2026 against `main` at `00f971ec`.
 
 | File | What it is |
 | --- | --- |
+| `WORKPLAN.md` | Current integration branch, parallel work and acceptance checks for the schema migration. |
 | `NEXT-STEPS.md` | The order of work and the work packages: urgent bugs first, then every pack-breaking change in one migration. Where its order differs from `ACTIVITIES.md`, it wins. Start here. |
 | `DECISIONS.md` | Where every decision for this release is written down, the rulings made later on 13 Dec, what is still open with the owner, and which triage drops this plan reopens. |
 | `issue-triage/` | The 13 Dec issue triage: 64 open items, what was filed (#126-#178), updated or dropped, with reasons. |

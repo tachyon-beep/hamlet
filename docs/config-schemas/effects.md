@@ -300,7 +300,7 @@ global carries no posthumous advance into the next episode.
   global is the world's value, an agent variable — a meter included — the world's agent's row)
 - `item.<name>`: the state of the item the pipeline is bound to (an item-scoped effect, an item
   interaction, a `for_each: inventory_items` element); refused where no item is bound. An item
-  interaction reads its item type's `vfs_profile` only. An item-scoped effect's or an inventory
+  interaction reads its item type's `item_profile` only. An item-scoped effect's or an inventory
   element's item is chosen at run time, so it reads only state every item profile declares with
   one type (the intersection); a name some profile lacks refuses at compile, naming the profiles
   that declare it.
@@ -346,6 +346,10 @@ the new episode); it starts fresh, with full `duration` and `elapsed_ticks = 0`.
 - `duration: 1` - Instant effect (only on_spawn executes, then immediate despawn)
 
 #### Delayed work
+
+The tick count must be an integer expression. A scalar variable is read as float32,
+even if its formula is an integer literal. To choose a delay using a scalar, return
+integers on both branches, for example `delay: "where(energy > 0.0, 2, 0)"`.
 
 A `delay` block, from any pipeline, waits in the environment's schedule and runs at its due
 tick, before effects tick that tick; a zero-delay block runs later in the same tick. It runs
@@ -1737,7 +1741,7 @@ variables:
     scope: agent
     type: bool
     lifetime: episode
-    semantic_type: custom
+    expression: null
     readable_by: [engine]
     writable_by: [engine]
     initial_value: false

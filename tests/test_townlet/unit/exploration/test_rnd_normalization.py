@@ -7,7 +7,7 @@ to be comparable in magnitude to extrinsic rewards.
 import pytest
 import torch
 
-from townlet.exploration.rnd import RNDExploration
+from tests.test_townlet._fixtures.curiosity import rnd_provider
 
 
 class TestRNDNormalization:
@@ -23,7 +23,7 @@ class TestRNDNormalization:
         embed_dim = 128
         device = torch.device("cpu")
 
-        rnd = RNDExploration(
+        rnd = rnd_provider(
             cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
@@ -68,7 +68,7 @@ class TestRNDNormalization:
         embed_dim = 128
         device = torch.device("cpu")
 
-        rnd = RNDExploration(
+        rnd = rnd_provider(
             cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
@@ -102,7 +102,7 @@ class TestRNDNormalization:
         device = torch.device("cpu")
 
         # Create RND and warmup
-        rnd1 = RNDExploration(
+        rnd1 = rnd_provider(
             cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=obs_dim, embed_dim=embed_dim, device=device
         )
 
@@ -115,7 +115,7 @@ class TestRNDNormalization:
         checkpoint = rnd1.checkpoint_state()
 
         # Create new RND and load checkpoint
-        rnd2 = RNDExploration(
+        rnd2 = rnd_provider(
             cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=obs_dim, embed_dim=embed_dim, device=device
         )
         rnd2.load_state(checkpoint)
@@ -134,7 +134,7 @@ class TestRNDConstantNovelty:
     """A predictor that is not learning sees the same novelty every call; so must the reward."""
 
     def test_constant_novelty_normalizes_to_a_constant(self):
-        rnd = RNDExploration(
+        rnd = rnd_provider(
             cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=29, embed_dim=128, device=torch.device("cpu")
         )
         observations = torch.randn(2, 29)
@@ -149,7 +149,7 @@ class TestRNDConstantNovelty:
         torch.testing.assert_close(rewards[-1], expected, rtol=1e-4, atol=0)
 
     def test_one_constant_sample_normalizes_to_one(self):
-        rnd = RNDExploration(
+        rnd = rnd_provider(
             cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=29, embed_dim=128, device=torch.device("cpu")
         )
         observation = torch.randn(1, 29)
@@ -160,7 +160,7 @@ class TestRNDConstantNovelty:
         assert rewards[-1] == pytest.approx(1.0, rel=1e-4)
 
     def test_a_provider_without_statistics_returns_novelty_unscaled(self):
-        rnd = RNDExploration(
+        rnd = rnd_provider(
             cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=29, embed_dim=128, device=torch.device("cpu")
         )
         observations = torch.randn(3, 29)
@@ -179,13 +179,13 @@ class TestAdaptiveIntrinsicDoubleWeighting:
         This test SHOULD FAIL initially, showing weight is applied twice.
         After fix, weight should only be applied once (in replay buffer).
         """
-        from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
+        from tests.test_townlet._fixtures.curiosity import adaptive_provider
 
         obs_dim = 29
         embed_dim = 128
         device = torch.device("cpu")
 
-        adaptive = AdaptiveIntrinsicExploration(
+        adaptive = adaptive_provider(
             cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",

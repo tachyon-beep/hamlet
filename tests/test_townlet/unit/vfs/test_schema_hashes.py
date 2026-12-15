@@ -148,7 +148,7 @@ def test_compiler_surfaces_variable_schema_hash(tmp_path: Path) -> None:
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "persistent",
-                    "semantic_type": "custom",
+                    "expression": None,
                     "bounds": None,
                     "initial_value": 0,
                     "exposed_to": [],
@@ -337,13 +337,17 @@ def test_transition_graph_hash_binds_transition_rules() -> None:
             [
                 {
                     "id": "seen_stealing_damages_reputation",
+                    "priority": None,
                     "phase": "after_effects",
                     "condition": "was_observed and chosen_action == 7",
                     "writes": [
                         {
                             "variable_id": "reputation",
-                            "effect": "reputation_delta",
+                            "phase": None,
+                            "priority": None,
+                            "telemetry_label": "reputation_delta",
                             "expression": str(delta),
+                            "condition": None,
                             "composition": "additive_delta",
                             "clamp": [0.0, 1.0],
                         }

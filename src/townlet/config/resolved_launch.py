@@ -82,7 +82,7 @@ def resolve_launch(path: Path, *, level_name: str | None) -> ResolvedLaunch:
     elif len(available) == 1:
         selected = available[0]
     elif not available:
-        raise _located_error(ErrorCode.DECLARATION_MISSING, "Launch pack declares no curriculum levels.", levels_path)
+        raise _located_error(ErrorCode.DECLARATION_MISSING, "Launch pack declares no levels.", levels_path)
     else:
         raise _located_error(
             ErrorCode.DECLARATION_SCOPE,

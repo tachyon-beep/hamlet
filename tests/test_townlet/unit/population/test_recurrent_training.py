@@ -4,7 +4,7 @@ import torch
 
 from tests.test_townlet.integration.test_intrinsic_exploration import wait_steps
 from tests.test_townlet.regressions.fixtures.episode_lanes import step_named_actions
-from tests.test_townlet.regressions.test_episode_lane_population import make_lane_population, survival_history
+from tests.test_townlet.regressions.test_episode_lane_population import make_lane_population, measure_history
 from townlet.agent.networks import QNetwork, TokenSetEncoder
 from townlet.population.vectorized import TELEMETRY_SCHEMA_VERSION
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
@@ -127,12 +127,12 @@ class TestAdaptiveIntrinsicExplorationIntegration:
         assert completion.survival_time == 2
         assert population.runtime_registry.get_survival_time(0) == 2
         assert population.flush_episode(0, reason="checkpoint") is None
-        assert survival_history(parent) == []
+        assert measure_history(parent) == []
         outcomes = parent.complete()
-        assert survival_history(parent) == [2]
+        assert measure_history(parent) == [2]
         population.commit_episode_outcomes(outcomes)
         parent.enter(1)
-        assert survival_history(parent) == [2]
+        assert measure_history(parent) == [2]
 
 
 class TestSnapshotAndMetrics:
@@ -153,8 +153,8 @@ class TestSnapshotAndMetrics:
         parent.complete(at_horizon=True)
         for lane, survived in enumerate((1, 2)):
             info = curriculum.get_stage_info(lane)
-            assert info["episodes_at_stage"] == 1 and info["steps_at_stage"] == survived
-            assert info["survival_rate"] == survived / 20
+            assert info["episodes_at_stage"] == 1 and info["measure_total"] == survived
+            assert info["measure_value"] == survived
 
     def test_recurrent_network_uses_the_compiled_token_schema(self, tmp_path):
         parent = _parent(tmp_path)

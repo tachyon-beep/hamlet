@@ -675,7 +675,9 @@ class CompletionTrace:
 
         monkeypatch.setattr(domain, "device_invocation", invocation)
         monkeypatch.setattr(domain, "_complete", completion)
-        monkeypatch.setattr(rig.bank, "_admission", bank_admission)
+        # install_restore swaps the bank's dictionary. Undo the hook on the
+        # original dictionary even when the new state is already installed.
+        monkeypatch.setitem(rig.bank.__dict__, "_admission", bank_admission)
 
 
 def poison_case(name: str) -> None:

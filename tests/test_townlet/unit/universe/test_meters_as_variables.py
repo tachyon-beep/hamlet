@@ -76,6 +76,8 @@ def _edit_variable(pack: Path, var_id: str, **fields: Any) -> None:
     payload = _variables(pack)
     (declaration,) = [d for d in payload["variables"]["declarations"] if d["id"] == var_id]
     declaration.update(fields)
+    if fields.get("exposed_to") == []:
+        del declaration["semantic_type"]
     _dump(pack / "variables.yaml", payload)
 
 
@@ -92,7 +94,7 @@ def _decl(var_id: str, *, type_: str = "scalar", scope: str = "agent", bounds: A
         "scope": scope,
         "type": type_,
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -341,7 +343,7 @@ def test_a_bounded_exposed_variable_adds_one_variable_row(tmp_path: Path) -> Non
     pack = _copy(tmp_path, TIE)
     before = _compile(pack).get_level(TIE_LEVEL)
     normalization = {"kind": "minmax", "clip": True, "min": 0.0, "max": 4.0}
-    _add_variables(pack, _decl("stamina", bounds=[0.0, 4.0], exposed_to=["agent"], normalization=normalization))
+    _add_variables(pack, _decl("stamina", bounds=[0.0, 4.0], semantic_type="custom", exposed_to=["agent"], normalization=normalization))
     level = _compile(pack).get_level(TIE_LEVEL)
     refs = [b.filler_ref for b in level.token_spec.get_type("variable_element").slot_bindings]
     assert refs == [b.filler_ref for b in before.token_spec.get_type("variable_element").slot_bindings] + ["stamina"]
@@ -422,7 +424,6 @@ def test_the_runtime_definition_holds_the_declarations_bounds_contract() -> None
         "writable_by": ["engine"],
         "exposed_to": [],
         "default": 0.0,
-        "semantic_type": "custom",
     }
     for bounds, needle in (((0.0, 0.0), "ordered"), ((-3e38, 3e38), "overflows float32")):
         with pytest.raises(ValidationError, match=needle):
@@ -563,6 +564,7 @@ def test_a_write_to_a_bounded_non_meter_variable_clamps(tmp_path: Path) -> None:
                 "rules": [
                     {
                         "id": "overcharge",
+                        "priority": None,
                         "phase": "after_effects",
                         "condition": None,
                         "writes": [
@@ -572,7 +574,9 @@ def test_a_write_to_a_bounded_non_meter_variable_clamps(tmp_path: Path) -> None:
                                 "composition": "additive_delta",
                                 "condition": None,
                                 "clamp": None,
-                                "effect": None,
+                                "phase": None,
+                                "priority": None,
+                                "telemetry_label": None,
                             }
                         ],
                     }
@@ -595,6 +599,7 @@ ITEMS_LEVEL = "L0_smoke"
 def _rule(rule_id: str, phase: str, variable_id: str, expression: str, *, composition: str = "additive_delta") -> dict[str, Any]:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": phase,
         "condition": None,
         "writes": [
@@ -604,7 +609,9 @@ def _rule(rule_id: str, phase: str, variable_id: str, expression: str, *, compos
                 "composition": composition,
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -690,7 +697,18 @@ def test_fraction_evaluated_without_its_bounds_names_the_variable(bounds: dict[s
     symbols = Namespace(variables=[("fuel", VariableScope.AGENT, "scalar", ())], item_profiles={}).entries(TERMINAL_PREDICATE)
     reads = bind_reads(frame, symbols, {"fuel": torch.tensor([2.0])})
     context = ExecutionContext(
-        frame, reads, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=bounds, interactions=None
+        frame,
+        reads,
+        torch.device("cpu"),
+        None,
+        None,
+        None,
+        None,
+        None,
+        substrate=None,
+        day_length=None,
+        variable_bounds=bounds,
+        interactions=None,
     )
     with pytest.raises(RuntimeError, match=r"fraction\(fuel\) was evaluated without the declared bounds of 'fuel'"):
         Evaluator(frame, context).settled(ExpressionParser().parse("fraction(fuel)"))
@@ -816,9 +834,9 @@ def claim_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
         }
     )
     _dump(pack / "actions.yaml", actions)
-    curriculum = _yaml(pack / "levels" / WITNESS_LEVEL / "curriculum.yaml")
-    curriculum["curriculum"]["enabled_actions"]["custom"].append("CLAIM_SLEEP")
-    _dump(pack / "levels" / WITNESS_LEVEL / "curriculum.yaml", curriculum)
+    level_doc = _yaml(pack / "levels" / WITNESS_LEVEL / "level.yaml")
+    level_doc["level"]["enabled_actions"]["custom"].append("CLAIM_SLEEP")
+    _dump(pack / "levels" / WITNESS_LEVEL / "level.yaml", level_doc)
     _write_rules(pack, WITNESS_LEVEL, _rule("look", "after_effects", "seen_occupied", "occupied_by", composition="overwrite"))
     return _compile(pack)
 
@@ -856,7 +874,7 @@ def _item_pack(tmp_path: Path, bounded_profiles: tuple[str, ...]) -> Path:
     pack = _copy(tmp_path, ITEMS)
     payload = _variables(pack)
     for declaration in payload["variables"]["declarations"]:
-        if declaration["id"] == "condition" and declaration["profile"] in bounded_profiles:
+        if declaration["id"] == "condition" and declaration["item_profile"] in bounded_profiles:
             declaration["bounds"] = [90.0, 110.0]
     payload["variables"]["declarations"].append(_decl("worn", initial_value=0.0))
     _dump(pack / "variables.yaml", payload)
@@ -942,7 +960,7 @@ def _shower_probes(tmp_path: Path) -> Path:
 
 def test_the_pack_omits_shower_at_one_level_only() -> None:
     deployed = {
-        level: _yaml(CURRICULUM / "levels" / level / "curriculum.yaml")["curriculum"]["enabled_affordances"]
+        level: _yaml(CURRICULUM / "levels" / level / "level.yaml")["level"]["enabled_affordances"]
         for level in (WITHOUT_SHOWER, WITH_SHOWER)
     }
     assert "SHOWER" not in deployed[WITHOUT_SHOWER] and "SHOWER" in deployed[WITH_SHOWER]
@@ -989,7 +1007,7 @@ def test_a_position_read_has_no_value_there_and_refuses_located(tmp_path: Path, 
         WITH_SHOWER,
         "EXPRESSION-AFFORDANCE-UNDEPLOYED",
         f"level '{WITHOUT_SHOWER}' does not deploy 'SHOWER'",
-        "curriculum.enabled_affordances",
+        "level.enabled_affordances",
     )
     assert "training.enabled_affordances" not in message
     assert f"level '{WITH_SHOWER}' does not deploy" not in message

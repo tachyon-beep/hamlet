@@ -20,7 +20,6 @@ from tensorboard.util.tensor_util import make_ndarray
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME, action_ids, copy_authored_config
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.curriculum.static import StaticCurriculum
 from townlet.demo.database import DemoDatabase
 from townlet.demo.runner import DemoRunner
@@ -45,26 +44,26 @@ def run_lane_runner(
     level_dir = config / "levels" / LEVEL_NAME
     training = read_level_documents(level_dir)
     training["learner"]["replay"]["batch_size"] = 128
-    training["run"]["envelope"]["recording"] = {
-        "enabled": recording,
-        "output_dir": "recordings",
-        "max_queue_size": 100,
-        "compression": "lz4",
-        "criteria": {"periodic": {"interval": 1}},
-        "lane": recorded_lane,
-    }
-    write_level_documents(level_dir, training)
+    training["run"]["envelope"]["recording"] = (
+        {
+            "output_dir": "recordings",
+            "max_queue_size": 100,
+            "compression": "lz4",
+            "criteria": {"periodic": {"interval": 1}},
+            "lane": recorded_lane,
+        }
+        if recording
+        else None
+    )
     if real_dac:
         drive_path = config / "levels" / LEVEL_NAME / "drive.yaml"
         drive = yaml.safe_load(drive_path.read_text())
-        drive["drive"]["intrinsic"]["weight"] = "where(energy >= 0.2, 0.5, 0.0)"
+        training["learner"]["intrinsic"]["weight"] = "where(energy >= 0.2, 0.5, 0.0)"
         drive["drive"]["shaping"][0]["value"] = 'clamp(0.01 * (1.0 - distance_to_affordance("EAT") / 100.0), 0.0, 0.01)'
         drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     else:
-        drive_path = config / "levels" / LEVEL_NAME / "drive.yaml"
-        drive = yaml.safe_load(drive_path.read_text())
-        drive["drive"]["intrinsic"] = {"strategy": "none"}
-        drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+        training["learner"]["intrinsic"] = {"strategy": "none"}
+    write_level_documents(level_dir, training)
     ticks: list[dict] = []
     curricula: list[tuple[torch.Tensor, torch.Tensor]] = []
     original_reset = VectorizedPopulation.reset
@@ -137,7 +136,6 @@ def run_lane_runner(
         patch.object(StaticCurriculum, "commit_prepared_episode_outcomes", curriculum),
         DemoRunner(
             config_dir=config,
-            world_roster=WorldRosterDeclaration(("sink-A", "sink-B")),
             db_path=run_dir / "demo.db",
             checkpoint_dir=run_dir / "checkpoints",
             max_episodes=episodes,

@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from townlet.config.affordances_v2_config import AffordanceParamConfig, AffordancesV2Config
+from townlet.config.arena_config import blocked_regions
 from townlet.config.brain_config import BrainConfig
 from townlet.universe.compilers.observation import (
     NEAR_TWIN_DISTANCE,
@@ -57,7 +58,7 @@ def _brain(*, row_encoder: str, aggregator: str, slot_identity: str = "none") ->
                 "slot_identity": slot_identity,
             },
             "memory": {"type": "none"},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     )
 
@@ -109,8 +110,9 @@ def _declared_spec(
 ) -> TokenSpec:
     """A token spec derived from declarations the way the observation compiler derives it (walls on a 3x3 grid)."""
     config = AffordancesV2Config(version="1.0", traits={}, affordances=list(affordances))
+    regions = blocked_regions(walls, (3, 3), ("clamp", "clamp"))
     bindings = canonical_token_bindings(
-        structure_cells=walls,
+        structure_regions=regions,
         affordances=config,
         items_catalog=None,
         compiled_effect_catalog=None,
@@ -121,7 +123,7 @@ def _declared_spec(
         name: (payloads, catalog)
         for name, payloads, catalog in lower_token_contexts(
             position_rank=rank,
-            structure_positions=tuple((x / 2, y / 2) for x, y in walls),
+            structure_regions=regions,
             affordances=config,
             items_catalog=None,
             compiled_effect_catalog=None,
@@ -275,8 +277,8 @@ class TestNearTwins:
 
 
 def test_walls_are_never_near_twins():
-    """Walls differ only by position, by construction: three in a row are not three near-twins."""
-    spec = _declared_spec((), (), rank=2, walls=((0, 0), (1, 0), (2, 0)))
+    """Three separate blocked regions have different locations even with the same static context."""
+    spec = _declared_spec((), (), rank=2, walls=((0, 0), (1, 1), (2, 0)))
     assert spec.census["structure"] == 3
     reports = token_identity_reports(
         spec, BINDING, deployed=(), random_placement=(), observable_effects=(), declared=NO_TRAITS, partial_vision=False

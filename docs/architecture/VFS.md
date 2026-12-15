@@ -71,15 +71,16 @@ affordances ([UAC](UAC.md)) whose interactions write them:
 ```yaml
 variables:
   version: "1.0"
+  traits: {}
   item_profiles: []
   declarations:
-  - {id: health,    scope: agent, type: scalar, lifetime: episode, semantic_type: custom,
+  - {id: health,    scope: agent, type: scalar, lifetime: episode, semantic_type: custom, expression: null,
      initial_value: 1.0, bounds: [0.0, 1.0], readable_by: [engine, agent], writable_by: [engine],
      exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}}
-  - {id: money,     scope: agent, type: scalar, lifetime: episode, semantic_type: custom,
+  - {id: money,     scope: agent, type: scalar, lifetime: episode, semantic_type: custom, expression: null,
      initial_value: 0.0, bounds: [0.0, 100.0], readable_by: [engine, agent], writable_by: [engine],
      exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}}
-  - {id: tiredness, scope: agent, type: scalar, lifetime: episode, semantic_type: custom,
+  - {id: tiredness, scope: agent, type: scalar, lifetime: episode, semantic_type: custom, expression: null,
      initial_value: 0.0, bounds: [0.0, 1.0], readable_by: [engine, agent], writable_by: [engine],
      exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}}
 ```
@@ -109,17 +110,17 @@ this pass; the full pack is in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md)
 | Normalisation `none`, `zscore`, `one_hot`, `rank_scaled`, `masked_value` | Parses but inert (can never compile) | normalisation exists only at exposure (`config/variables_config.py:126-127`), and exposure refuses these five (`token_spec.py:999-1031`) |
 | Expression variables (derived state), mark-and-sweep evaluation, history operators, counter-based draws | Built | `vfs/profiles.py`, `vfs/evaluator.py`, `vfs/history.py`, `vfs/random_draws.py` |
 | Expression type and shape checking, domain errors | Built | `world/expression/type_checker.py`, `world/expression/domain.py`; #91 |
-| Filtered reductions over a group's instances, `*_over(group, var, where:, empty:)` (q27) | Target (not built). *Landed against q27 (#123, 13 Dec):* unfiltered `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents`, `all_agents`, to be replaced | At 00f971ec: `world/expression/functions.py:1582-1638` (kernels), `:2091-2151` (registrations); §10 |
+| Filtered reductions (`*_over`, q27) | Built for one agent per world. Group arguments remain pending. | [Expressions](../config-schemas/expressions.md), §10 |
 | Inventory predicates (`has_item`, `count_items`) | Target (not built) | `docs/config-schemas/expressions.md:1229` |
-| `time_in_window` on a day other than 24 ticks | Built (#121) with an explicit `period` argument, against q32 (period from `day_length`, not built yet) | At 00f971ec: `world/expression/functions.py:2408-2420` (`time_in_window(time, start, end, period)`) |
-| `simplex_noise` as its own field | Not built (alias of `perlin_noise`) | `world/expression/functions.py:2133-2137` |
+| `time_in_window` on a day of any length | Built with the level's active `day_length` (q32) | `world/expression/functions.py` |
+| Gradient noise | `perlin_noise` is the sole name | `world/expression/functions.py` |
 | Transition phase graph, eleven named phases | Built | `vfs/transition_graph.py:25-39`; #91 |
 | Action writes, occupancy claims, interaction progress, transition `rules`, bounds clamps | Built (the generated meter programs went with `bars`, #121) | At 00f971ec: `vfs/transition_schedule.py:37-45`; `vfs/vtc.py` |
 | `rules` in a shipped pack | Built (#121): the survival worlds author their meters' dynamics as rules | At 00f971ec: `configs/default_curriculum/rules.yaml` and others |
 | Compile-time write type and shape checks | Built | `vfs/vtc.py:564-627` (`_write_shape_refusal`, `_element_payload_refusal`); code `VTC-WRITE-TYPE` |
 | Compositions `overwrite`, `additive_delta`, `multiplicative_modifier`, `min`, `max`, `priority_write`, `claim_if_free`, `capacity_claim` | Built | `vfs/vtc.py:630-655` |
-| Compositions `clamp` and `last_write_wins` as distinct modes | Parses but inert (both behave as `overwrite`) | `vfs/vtc.py:630` (`_STORING_COMPOSITIONS`) |
-| `telemetry_label` on writes and the rule `effect` label | Parses but inert (no emitter) | labels appear only in refusal and assertion messages in `vfs/vtc.py`; nothing in `environment/`, `demo/`, `population/` or `recording/` reads them |
+| `clamp` and `last_write_wins` as compositions | Removed in 0.2.1 | Use `overwrite`. Declare write bounds separately in `clamp`. |
+| `telemetry_label` on writes | Used for diagnostics | A null rule-write label resolves to `rule_id:variable_id`. Labels do not affect resume identity. |
 | `NotImplementedError` branches in generated programs | Unreachable | `vfs/vtc.py:1440, 1507, 1509, 1607, 1609`; their compilers fix the composition and condition (`vfs/vtc.py:2940, 3053-3055, 3150-3152`) |
 | Identity hashes (`variable_schema_hash` ... `vfs_hash`) and the checkpoint identity gate | Built | `vfs/schema_hashes.py:19-66`; `universe/compiler.py:566-573`; `training/checkpoint_utils.py:598-632` |
 | Variables created at run time | Target (not built) | README; the registry's dynamic mode was deleted |
@@ -154,10 +155,11 @@ this pass; the full pack is in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md)
 ### 3.1 The declaration
 
 A pack has exactly one `variables` declaration (pack scope only; a copy under `levels/` is
-refused). Each entry declares `id`, `scope`, `type`, `lifetime`, `semantic_type`, an initial
-value (or a tensor `initial_value_mode`), `bounds`, `readable_by`, `writable_by` and
-`exposed_to`, plus `normalization` when exposed, `expression` for derived state and `profile`
-for item state. The contract, with every refusal, is
+refused). Each entry declares `id`, `scope`, `type`, `lifetime`, an initial value (or
+a tensor `initial_value_mode`), `bounds`, `readable_by`, `writable_by`, `exposed_to` and
+`expression` (null for stored state). Exposed variables also declare `normalization`
+and `semantic_type`. Item state selects an `item_profile` from `variables.item_profiles`.
+The contract, with every refusal, is
 [variables.md](../config-schemas/variables.md); the DTO is
 `config/variables_config.py` (`VariableDeclaration`, `extra="forbid"`).
 
@@ -166,11 +168,11 @@ for item state. The contract, with every refusal, is
 | `scope` | which instances hold a value (§3.3) |
 | `type` | `scalar` (float32), `bool`, fixed or N-wide int/float vectors, references (`agent_ref`, `item_ref`, `affordance_ref`, `effect_ref`), tensors (`vfs/schema.py:449-466`) |
 | `lifetime` | `tick` (reset before each step), `episode` (reset with the environment), `persistent` (carried across resets and saved in checkpoints) |
-| `semantic_type` | `temporal` or `custom` (`vfs/semantic_type.py`); feeds the token descriptor and the clock detector |
+| `semantic_type` | Only exposed variables declare `temporal` or `custom`. The token descriptor and clock detector read this field. |
 | `bounds` | `[low, high]` on a stored numeric scalar of any scope, or `null`; the engine clamps a bounded variable after every write that fires and at `clamp_and_validate` |
 | `readable_by`, `writable_by`, `exposed_to` | the access policy (§4) |
 | `normalization` | how an exposed value is scaled into its token (§5.2) |
-| `expression` | makes the variable derived: recomputed each instant, never written (§3.5) |
+| `expression` | `null` for stored state, otherwise an expression recomputed each instant (§3.5) |
 
 A variable id is an expression identifier, unique in the roster, and not one of the reserved
 engine names (`tick`, `agent_id`, `self`, `target`, `intensity`, `elapsed_ticks`,
@@ -304,13 +306,9 @@ affordance and item commands, effects) is refused if its target denies the engin
 is an expression variable (`universe/validation/static_access.py:119-139, 248-277`). Policies
 are part of `variable_schema_hash`, so a changed policy refuses resume.
 
-Nine declaration fields default to `None` in the DTO (`config/variables_config.py:67-81`), but
-most are "absent" markers the validator checks for consistency (`profile`, `dims`, `shape`,
-`initial_value_params`), and `initial_value` is checked for presence (`model_fields_set`).
-`normalization` is the one with a meaning an author meets (`config/variables_config.py:74`): a
-hidden variable may omit it; `expression` (absent means a stored variable) and `description` are
-the others (COMPILER.md §11.1). It is required exactly when
-`exposed_to` is non-empty and refused otherwise (`variables_config.py:126-127`).
+The validator checks the profile, shape and initialization fields against
+scope and type. `normalization` is required for an exposed variable. A
+stored variable must declare `expression: null`. Descriptions are optional.
 
 ### 4.2 What it means today
 
@@ -335,7 +333,7 @@ A useful pattern the closed vocabulary does support is ground truth beside a per
   scope: "agent"
   type: "scalar"
   lifetime: "episode"
-  semantic_type: "custom"
+  expression: null
   initial_value: 1.0
   bounds: null
   readable_by: ["engine"]
@@ -347,6 +345,7 @@ A useful pattern the closed vocabulary does support is ground truth beside a per
   type: "scalar"
   lifetime: "episode"
   semantic_type: "custom"
+  expression: null
   initial_value: 1.0
   bounds: null
   readable_by: ["engine", "agent"]
@@ -440,9 +439,8 @@ under `slot_identity: none` (`TOKEN-IDENTITY`).
 > slot. Measured in that session: zero-shot transfer error 0.020 against 0.187 today, as good as
 > designer-declared traits, and it tells effect twins apart. Designer-declared traits come too, in
 > the same lane (John: "Now, in this lane"); that session reports they add no schema or hash cost.
-> Whether entity keying also carries the agent and item join key (§9.2, G-1) is not confirmed here.
-> (Ruled since in v3: it does not; items join through `owner_slot`, agents have no key yet, §9.2,
-> where a defect in that join and its 13 Dec ruling, q53a, are recorded.)
+> Items join through the numeric slot fields described in §9.2 (q53a).
+> Agents have no join key while each world holds one agent.
 
 > **John's ruling (12 Dec 2026, settled in his local Hamlet session; made exact by v3, next
 > box):** the `token_set` brain with a linear row encoder and `mean` pooling stays as a real weak
@@ -537,10 +535,9 @@ meter publishes as `variable_element` rows), the `structure` token is added, ope
 `available_when` conjuncts, and the affordance token carries interaction type, duration and
 position only, with no `open_hour_*` lanes and no command summary
 (`universe/dto/token_spec.py:122, 348-353`). `token_type_schema_hash` moved once
-(`de093a6e9f59924e` to `1bfd0b775e0034eb`, unchanged by #122-#125). Two parts went against or
-short of a ruling: the `structure` token is one slot per blocked cell with no cap, against q30
-([STRATA](STRATA.md) §7.4), and q57 (declare the Q head) did not ride along. Both, with the item
-join fix of §9.2 (q53a), go in the second schema move.
+(`de093a6e9f59924e` to `1bfd0b775e0034eb`, unchanged by #122-#125). In 0.2.1 the transfer
+hash moves to `5381c6505095d490` for region tokens (q30, [STRATA](STRATA.md) §7.4) and
+the item slot field (§9.2, q53a).
 
 > **John's rulings (12 Dec 2026):** the identity work in this lane now includes slot identity
 > keyed by entity and designer-declared traits (one root mapping per family), and a twin rule per
@@ -642,8 +639,6 @@ then clamped to its bounds once.
 | --- | --- | --- |
 | `overwrite` | stores the expression value | |
 | `priority_write` | stores the expression value | the later priority wins, by commit order |
-| `clamp` | stores the expression value | **behaves as `overwrite`** (`vtc.py:630`) |
-| `last_write_wins` | stores the expression value | **behaves as `overwrite`** (`vtc.py:630`) |
 | `additive_delta` | current + value | the expression is a delta |
 | `multiplicative_modifier` | current × value | |
 | `min`, `max` | elementwise against current | |
@@ -651,8 +646,8 @@ then clamped to its bounds once.
 | `capacity_claim` | takes the first free slot of N | action writes only; `clamp` high declares N |
 
 Composed results that are non-finite (or leave int64) raise before any clamp, naming the write.
-Clamping is a write parameter and a variable's `bounds`, not a composition, which is why the
-`clamp` composition has nothing left to do.
+The write's `clamp` field limits its result. A variable's `bounds` constrain the
+committed value. Use `overwrite` to store the expression value.
 
 Compile-time checks on every action write and rule (code `VTC-WRITE-TYPE`, with `file:line`):
 the expression and condition type-check against the target's declared type
@@ -680,6 +675,8 @@ declare; `DOCTOR` is a `default_curriculum` affordance). Not compiled in this pa
 custom_actions:
   - name: "CALL_AMBULANCE"
     description: "Pay for emergency care and take the doctor's slot if it is free"
+    when: "true"
+    commands: []
     source_affordance: "DOCTOR"
     writes:
       - variable_id: "occupied_by"
@@ -727,6 +724,7 @@ do, in `configs/default_curriculum/rules.yaml`). Passive depletion:
 
 ```yaml
 - id: "energy_base_depletion"
+  priority: null
   phase: "tick"
   condition: null
   writes:
@@ -735,13 +733,16 @@ do, in `configs/default_curriculum/rules.yaml`). Passive depletion:
       composition: "additive_delta"
       condition: null
       clamp: null
-      effect: null
+      phase: null
+      priority: null
+      telemetry_label: null
 ```
 
 Threshold cascade:
 
 ```yaml
 - id: "low_satiation_hits_energy"
+  priority: null
   phase: "after_tick"
   condition: "satiation < 0.2"
   writes:
@@ -750,7 +751,9 @@ Threshold cascade:
       composition: "additive_delta"
       condition: null
       clamp: null
-      effect: null
+      phase: null
+      priority: null
+      telemetry_label: null
 ```
 
 A threshold relationship between two meters, as a full declaration:
@@ -760,11 +763,14 @@ rules:
   version: "1.0"
   rules:
     - id: "low_health_hits_mood"
+      priority: null
       phase: "after_tick"
       condition: "health < 0.2"
       writes:
         - variable_id: "mood"
-          effect: null
+          phase: null
+          priority: null
+          telemetry_label: null
           expression: "-0.010 * ((0.2 - health) / 0.2)"
           composition: "additive_delta"
           condition: null
@@ -782,11 +788,14 @@ rules:
   version: "1.0"
   rules:
     - id: "seen_stealing_damages_reputation"
+      priority: null
       phase: "after_effects"
       condition: "was_observed and chosen_action == STEAL"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           expression: "-0.15"
           composition: "additive_delta"
           condition: null
@@ -800,11 +809,14 @@ rules:
   version: "1.0"
   rules:
     - id: "ambulance_abuse_social_penalty"
+      priority: null
       phase: "after_effects"
       condition: "chosen_action == CALL_AMBULANCE and health >= 0.7 and mood >= 0.8"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           expression: "-0.10"
           composition: "additive_delta"
           condition: null
@@ -818,11 +830,14 @@ rules:
   version: "1.0"
   rules:
     - id: "observed_help_raises_reputation"
+      priority: null
       phase: "after_effects"
       condition: "chosen_action == HELP"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           condition: "was_observed"
           expression: "0.05"
           composition: "additive_delta"
@@ -836,11 +851,14 @@ rules:
   version: "1.0"
   rules:
     - id: "public_help_increases_reputation"
+      priority: null
       phase: "after_effects"
       condition: "was_observed"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           expression: "0.05"
           composition: "additive_delta"
           condition: null
@@ -853,8 +871,11 @@ file's `yaml` blocks; keep them valid, and keep the `*Illustrative names:*` line
 any rule block that reads `public_reputation` (`tests/.../test_verify_r12_repairs.py:642-651`).
 Write target-design syntax in `text` blocks so that test does not pick it up.
 
-The `effect` label (`reputation_delta` above) is free text that only feeds the derived
-telemetry label; nothing emits it (§1).
+Declare priorities, write phases and telemetry labels even when they inherit.
+With `null`, a rule uses its declaration index, and a write uses the rule's
+phase and adds its own index to the rule's priority. Its diagnostic label is
+then `rule_id:variable_id` unless the write supplies text such as
+`reputation_delta`. Changing that label leaves behavior and resume identity intact.
 
 **Modulation is narrower than a rule.** The `modulations` list of the affordances declaration
 generates `multiplicative_modifier` writes with no condition; a conditioned or differently
@@ -877,27 +898,15 @@ There is no `eval`, no imports, no attribute access and no user-defined function
 deliberate: a designer never writes Python, so anything a designer needs has to be a
 registered primitive.
 
-Gaps in the primitive set that the kit needs:
+The kit relies on the following expression features.
 
-- **No reduction over agents or instances.** Every function is per row: "a function may index
-  or reduce elements only within one frame lane; it never indexes or reduces the world axis"
-  (`world/expression/functions.py:14-15`). variables.md states the absence of cross-world
-  quantities as a contract under S1, because a batch-wide mean would leak one world into
-  another. Reductions over the agents *of one world* are a different thing and need §9 first;
-  see §10 and #117 (`sum_agents`). *Landed since (#123, 13 Dec), against q27:* six unfiltered
-  agent reductions (`sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents`,
-  `all_agents`), admitted only in global expression variables and in rules with a global or
-  affordance target. Under S1 each equals its argument bit for bit (`_agent_rows`,
-  `world/expression/functions.py:1582-1589`). *Not built yet:* the ruled `*_over` family (§10).
+- **Within-world reductions.** Under S1 the candidate is the world's one agent. The
+  predicate can exclude it. A reduction never reads a neighboring world (§10).
 - **No inventory predicates.** `has_item` and `count_items` are not in the registry; an
   expression cannot read what an agent carries (`expressions.md:1229`). With §9 they become
   filtered reductions over an item group (§10).
-- **`time_in_window` assumes a 24-tick day** (`functions.py:1290`). *Landed since (#121):* it is
-  `time_in_window(time, start, end, period)` with an explicit period
-  (`world/expression/functions.py:2408-2420` at 00f971ec), against q32. *Not built yet:* the
-  period read from the level's `day_length` ([STRATA](STRATA.md) §9).
-- **`simplex_noise` is an alias of `perlin_noise`** (`functions.py:2133-2137`; still so at
-  00f971ec, `functions.py:1316-1323`).
+- **Clocks and noise.** In 0.2.1 `time_in_window(time, start, end)` reads the active level's
+  `day_length` ([STRATA](STRATA.md) §9). Gradient noise has one name, `perlin_noise`.
 
 ---
 
@@ -999,18 +1008,9 @@ What changes elsewhere:
 - **Tokens.** Each group with exposed members publishes per-instance rows, as items do. Other
   agents' exposed state cannot publish *in* the `agent` token row as built: that payload holds
   position and egocentric lanes only (`universe/dto/token_spec.py:429`), and exposed values
-  publish as `variable_element` rows (§5.1). **Note (triage of the Gemini review, 11 Dec 2026):** dynamic tokens (`agent`, `item`) carry
-  no id of their own, and `slot_identity: learned` embeds static slots only
-  (`agent/networks.py:119-130`), so a set encoder cannot tell which `variable_element` row belongs
-  to which other agent. Items already have this gap: an item token's `owner_slot` is its
-  carrier's slot (`environment/token_publishers.py:701-706`), while the item's state rows name the
-  item slot in their descriptor. A join key (an entity-slot coordinate on both kinds of row, or
-  the owner's position on the state rows) belongs in the pending hash move (UAC.md §9), so the
-  token schema moves once. A group name must not enter the scope one-hot either, or the
-  descriptor width would vary by pack and break cross-pack transfer.
-  **Update (John's ruling, 12 Dec 2026):** learned slot identity is re-keyed by entity (§5.1), so
-  "static slots only" describes main today, not the target. Whether that key also joins an agent's
-  or item's state rows to its own token is still to be confirmed.
+  publish as `variable_element` rows (§5.1). A future agent join must keep the descriptor
+  width fixed across packs. The 0.2.1 item join uses an entity-slot coordinate on both
+  kinds of row (q53a).
   **John's ruling (12 Dec 2026, from his local session's v3 design), which settles G-1 for
   today's lane:**
   - **Items:** an item token carries no profile, so item instances are interchangeable to the
@@ -1033,16 +1033,12 @@ What changes elsewhere:
        `owner_kind: none`; another agent's rows would later take `owner_kind: agent`, which is
        why the field is a vocabulary and not a boolean.
 
-  **Defect in the item join, and its ruling (q53a, 13 Dec 2026, option a).** v3 §2.4 says an
-  item's `variable_element` rows carry the same `owner_slot` number the `item` token carries. In
-  code they do not. The item token's `owner_slot` is the holder's inventory slot, -1 on the
-  ground (`environment/token_publishers.py:322`, filled at `environment/vectorized_env.py:1183-1190`
-  on 00f971ec), while the rows' `owner_slot` is the item's own slot
-  (`universe/dto/token_spec.py:387, 1185-1188`). So a set brain cannot join a ground item's rows
-  to its token, and no test covers the join. John ruled that the item token gets its own slot
-  field beside the holder's slot, so both facts are kept and the join is explicit. *Not built
-  yet:* the field lands with the second schema move (lane 2). The four must-not-build items above
-  are all respected at 00f971ec, and rows are keyed `profile:var` as ruled.
+  **Item join in 0.2.1 (q53a).** Each visible `item` token carries `item_slot`.
+  For an item in slot `s`, the compiler computes `s / item_capacity` in float32 for the
+  `owner_slot` of its `variable_element` rows. The item publisher precomputes the same
+  coordinates once, so the keys agree exactly on CPU and CUDA. Match present rows within
+  one world. The item's separate `owner_slot` still describes its holder's inventory slot.
+  The [item reference](../config-schemas/items.md#actions) covers ground and held items.
 - **S1 must go first.** Several instances of an agent group in one world is exactly
   "agents per world", which README lists as intended and the S1 ruling excludes today (recorded
   in the remediation STATUS, which #125 deleted; now `CONTRIBUTING.md:120-123`).
@@ -1088,12 +1084,12 @@ without a new scope:
 
 ---
 
-## 10. Reductions across instances, with filters *(target, not built)*
+## 10. Reductions across instances, with filters
 
-John's group-fitness example is "the average health of every living agent in the box". That
-needs a reduction across instances of a group, with a filter that is itself authored. Issue #117
-asks for `sum_agents`; this section generalises it. (*Landed since:* #123 built the narrow form
-against q27; see the note after the q27 ruling below.)
+Take the average health of every living agent in one world (#117). Under S1 the
+[expression](../config-schemas/expressions.md) is `mean_over(health, where: alive, empty: 0.0)`.
+When the only agent is dead, the author has chosen to report zero. Multiple instances and
+named groups belong to step B.
 
 ### 10.1 Two different reductions
 
@@ -1105,14 +1101,19 @@ There are two quantities that both get called "group fitness". They must stay se
 | Visible to agents | yes, if a variable exposes it; it can drive rules, rewards and terminals | never: it is read outside the simulation |
 | Lives in | VFS expressions (this section) | [EXPERIMENTS](EXPERIMENTS.md) measures |
 | Leakage rule | must not cross worlds (variables.md's S1 non-goal stays) | may cross worlds by design |
-| Needs | §9 (several instances per world) | nothing new in VFS; reads recorded variables |
+| Needs | §9 for several instances per world | nothing new in VFS; reads recorded variables |
 
 Under S1, "every living agent in the box" has one member per box, so an in-world mean is just
 that agent's health; the batch-wide mean is an experiment measure, and it must not leak into an
 agent's observation or reward. Selection for an evolutionary loop (a proposal in
 [EXPERIMENTS](EXPERIMENTS.md)) reads the measure, not an expression.
 
-### 10.2 Proposed primitive
+### 10.2 Primitive and proposed group extension
+
+In 0.2.1 `sum_over`, `min_over`, `max_over`, `mean_over`, `any_over` and `all_over` take a value,
+a Boolean `where:` filter and a required, typed `empty:` fallback. Use them in global
+expression variables and in rules targeting globals or affordances. The examples below
+extend that surface to groups and include a proposed `count_over`.
 
 > **Proposal (not decided):** a family of reductions over a group's instances in the current
 > world, with a filter that is a bool expression in the instance's context and an explicit
@@ -1144,14 +1145,10 @@ Rules for it:
 
 > **John's ruling (12 Dec 2026, CHANGES.md q27):** The general filtered reductions (`*_over` with `where:` and `empty:`, e.g. `mean_over(villager, health, where: alive, empty: 0.0)`) come first; #117's narrow `sum_agents` is not built separately.
 
-*Not built yet: main 00f971ec has `sum_agents` & family (landed 13 Dec, #123, against q27); they
-are to be replaced by filtered `*_over` reductions.* The six functions (`sum_agents`,
-`min_agents`, `max_agents`, `mean_agents`, `any_agents`, `all_agents`) take one agent-shaped
-argument, with no group, no `where:` and no `empty:`; the roster is the world's agents, one under
-S1 (`world/expression/functions.py:1582-1638, 2091-2151`). They are admitted only in global
-expression variables and in rules with a global or affordance target, a global containing one is
-always stored, and a reduction over an agent expression variable is refused. The ruling stands
-(13 Dec): lane 3 replaces them with `*_over(group, var, where:, empty:)` as proposed above.
+The original unfiltered functions in #123 have been removed. The
+[migrator](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema) supplies
+`where: true` to preserve their behavior under S1.
+
 
 ---
 
@@ -1231,20 +1228,19 @@ Gaps, collected (each is in the status table with evidence):
 - No shipped pack declares `rules`, effects or items in a default-pack level, so the
   bitwise-equal traces that gate landings say little about this machinery.
 
-*Landed since (#121-#125; 00f971ec),* the list above reads:
+With #121–#125 and the 0.2.1 integration changes the list above reads as follows.
 
-- S1 is unchanged: one agent per world; no instancing, no relations; the only reductions over
-  agents are the unfiltered `*_agents` functions, landed against q27 and to be replaced (§10).
+- Each world has one agent. Filtered reductions work within each world (§10).
 - Access: two actors; agent-readable-unexposed has no reader. The cost paths are gone with
   costs, so every engine write of a registry variable is checked (§4.3, q24).
-- Parse-but-inert surface: unchanged, except that `for_each … as:` is deleted and
-  `for_each: active_effects` refused (#125); item `tags` and budget 0 remain (q25, lane 2).
+- Version 0.2.1 removes item `tags`, the two redundant write compositions and
+  the separate `effect` label. A scope with declared effects needs a positive
+  budget. `for_each … as:` was removed and `for_each: active_effects` is refused.
 - Meter-era assumptions: gone with `bars` and `costs` (§3.2).
 - Exposure per experiment is built as ruled (q29, §4.4).
-- Expressions: `time_in_window` takes an explicit period, against q32; no inventory predicates;
-  `simplex_noise` still aliases `perlin_noise`.
-- The token hash move landed (§5.3), with the `structure` token against q30; the item join
-  field (q53a) and q57 wait for the second schema move.
+- Windows use the level clock, gradient noise is `perlin_noise`, and inventory predicates remain pending.
+- The token hash move landed (§5.3). In 0.2.1 capped regions (q30) and the item join
+  (q53a) share a new token schema.
 - `default_curriculum` declares `rules` (the survival dynamics), but its `effects` and `items`
   are empty (`effect_definitions: []`, `item_types: []`), so the same-seed captures that gate
   landings still say little about effects and items.
@@ -1271,8 +1267,8 @@ such write goes through the `writable_by` check (§4.3); only `engine` can be a 
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q25):** Surface that parses but never runs is refused at compile or cut.
 
-*Partly built at 00f971ec:* #125 cut `for_each … as:`; the normalisation kinds, `clamp`,
-`last_write_wins` and the labels remain (lane 2).
+In 0.2.1, #125 and the changes in §6 cover the command binder and writes.
+See the normalization table in §1 for the remaining limits.
 
 > **Open question for John:** should cascade and modulation thresholds be fractions of the
 > source's bounds (as `fraction(x)` reads a bounded variable) or raw values? Today they are

@@ -69,7 +69,7 @@ def _declare(pack: Path, var_id: str, initial_value: float) -> None:
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -87,12 +87,14 @@ def _write(variable_id: str, expression: str, composition: str = "additive_delta
         "composition": composition,
         "condition": None,
         "clamp": clamp,
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
     }
 
 
 def _rule(rule_id: str, phase: str, *writes: dict, condition: str | None = None, **extra: Any) -> dict:
-    return {"id": rule_id, "phase": phase, "condition": condition, "writes": list(writes), **extra}
+    return {"id": rule_id, "priority": None, "phase": phase, "condition": condition, "writes": list(writes), **extra}
 
 
 def _energy(env) -> torch.Tensor:
@@ -141,6 +143,7 @@ def boost_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
                     "telemetry_label": "boost",
                 }
             ],
+            "source_affordance": None,
             "commands": [],
         }
     )
@@ -152,10 +155,10 @@ def boost_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
             _rule("use_drain", "after_movement", _write("energy", "-0.3"), condition='acted("USE_SLOT_0")'),
         ],
     )
-    curriculum_path = pack / "levels" / ITEMS_LEVEL / "curriculum.yaml"
-    curriculum = _yaml(curriculum_path)
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "BOOST"]}
-    _dump(curriculum_path, curriculum)
+    level_path = pack / "levels" / ITEMS_LEVEL / "level.yaml"
+    level_doc = _yaml(level_path)
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "BOOST"]}
+    _dump(level_path, level_doc)
     return _compile(pack)
 
 
@@ -347,6 +350,7 @@ def _fold_by_program(rules: list[dict], start: float, device: torch.device) -> t
     program = compile_vtc_transition_rules(rules, targets)
     return program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"x": torch.tensor([start, -0.0], dtype=torch.float32, device=device)},
         active_mask=torch.tensor([True, False], device=device),
         device=device,
@@ -444,7 +448,7 @@ def test_an_order_dependent_pair_refuses_unless_each_authors_a_priority(tmp_path
     assert ErrorCode.VTC_WRITE_ORDER.value in message
     assert "rules `a` (" in message and "rules.yaml:" in message and "and `b` (" in message
     assert "both store `public_state` in `after_effects`. They read one snapshot, so if both fire," in message
-    assert "Use `additive_delta` with value `-c`, or give each a `priority`." in message
+    assert "Use `additive_delta` with value `-c`, or give each a numeric `priority`." in message
     if "overwrite" in (first, second):
         assert "`b` replaces `a` and `a`'s change is lost" in message
     _compile(_pair_pack(tmp_path, "authored", first, second, priorities=True))
@@ -464,6 +468,7 @@ def test_a_clamp_on_an_additive_write_sharing_its_target_refuses(tmp_path: Path)
     message = str(refused.value)
     assert ErrorCode.VTC_WRITE_ORDER.value in message
     assert "rule `a` (" in message and "clamps an `additive_delta` on `public_state` in `after_effects`" in message
+    assert "Set `clamp: null`" in message
     alone = _copy(tmp_path, WITNESS, "alone")
     append_rules(alone, [_rule("a", "after_effects", _write("public_state", "0.5", clamp=[0.0, 1.0]))])
     _compile(alone)
@@ -520,7 +525,7 @@ def _priority_mix_universe(tmp_path: Path, var_type: str, action_priority: int, 
             "scope": "agent",
             "type": var_type,
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -547,6 +552,7 @@ def _priority_mix_universe(tmp_path: Path, var_type: str, action_priority: int, 
                     "telemetry_label": "stamp",
                 }
             ],
+            "source_affordance": None,
             "commands": [],
         }
     )
@@ -563,10 +569,10 @@ def _priority_mix_universe(tmp_path: Path, var_type: str, action_priority: int, 
             )
         ],
     )
-    curriculum_path = pack / "levels" / ITEMS_LEVEL / "curriculum.yaml"
-    curriculum = _yaml(curriculum_path)
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "STAMP"]}
-    _dump(curriculum_path, curriculum)
+    level_path = pack / "levels" / ITEMS_LEVEL / "level.yaml"
+    level_doc = _yaml(level_path)
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "STAMP"]}
+    _dump(level_path, level_doc)
     return _compile(pack)
 
 

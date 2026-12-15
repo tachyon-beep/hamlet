@@ -146,9 +146,10 @@ def _construct(family, compiled):
             initial_intrinsic_weight=1.0,
             min_intrinsic_weight=0.0,
             variance_threshold=100.0,
-            min_survival_fraction=0.4,
-            max_episode_length=500,
-            survival_window=100,
+            progress_measure="episode_length",
+            progress_better="higher",
+            target=200.0,
+            measure_window=100,
             decay_rate=0.99,
             epsilon_start=1.0,
             epsilon_min=0.01,
@@ -160,7 +161,8 @@ def _construct(family, compiled):
             declare_intrinsic("icm", scope="shared", base_weight=1.0),
             behaviour=selected.learner.behaviour,
             worlds=selected.run.identity.worlds,
-            max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+            progress_measure="episode_length",
+            progress_better="higher",
         )
         provider = dict(policy.provider_parameters)
         provider["training_batch_size"] = provider.pop("predictor_batch_size")

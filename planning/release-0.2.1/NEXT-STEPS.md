@@ -19,7 +19,7 @@ Implementation of every package goes to Codex on the sol model; the integration 
 | 5 | U4 Recording durability and cleanup (#167, #166) | urgent bug | nothing | no |
 | 6 | U5 Remove global and silent fallbacks (#141, #140) | urgent bug | nothing | no |
 | 7 | E1 Evaluation names terminal and outcome (A06, #176) | gap, no pack change | P0 | no |
-| 8 | T Migration train: every pack-breaking change, one break (A05, A07, A08, A10-A16, A18, A19) | gap | P0, U1 | Q2 blocks the schema freeze |
+| 8 | T Migration train: every pack-breaking change, one break (A05, A07, A08, A10-A16, A18, A19) | gap | P0, U1 | no (Q2 decided) |
 | 9 | L Learning check on the final schema (A09) | gap | T | Q1 after it |
 | 10 | R Compare command and reference packs (A17, A20) | gap | T | no |
 | 11 | U6 Low-urgency integrity bugs (#168, #172, #169, #173) | bug | nothing | no |
@@ -105,12 +105,12 @@ Tracks (parallel Codex work into the integration branch, each reviewed as its ow
 | T6 Renames | A15 | #151, #147, #113, #87 | |
 | T7 Level fold | A16 | q46, q62; #150 | 80 `curriculum.yaml` into `level.yaml`. #92's refusal (U2) moves with the field. Largest migration; start it first. |
 | T8 Measured clock and curiosity in the learner | A18, A19 | q19, q59; #175, #134, #164, #177, #128 | Both change pack config (annealing reads a measure; `drive.intrinsic` moves to the learner), so they belong in the train. Needs T2, T7. |
-| T9 Float32 terminal semantics, only if the owner doesn't accept the drift | new | Q2 | A declared tolerance or comparison mode on terminals is a schema change; it must ride this train or cause a second break. |
+| T9 Float32 terminal timing | Advisory only | Q2 | Keep float32 comparisons and add a warning to `check`. No schema change. |
 
 - **Migration mechanics:** one migration script, each track adds its step; the last integration PR runs it over every pack under `configs/` once. Old packs and checkpoints refuse with a message naming the change. #184's version checks are where the refusal reads.
 - **Depends on:** P0 (docs say what to build), U1 (before measures). T3 needs T1 and T2; T8 needs T2 and T7. T7 and T4 are the longest; start them first.
 - **Done when:** one version bump; every shipped pack migrated; CHANGELOG lists every break; old checkpoints refuse cleanly; CI green on the integration branch; the integration agent has reviewed the combined migration; one merge into `release-0.2.1`.
-- **Waits on the owner:** Q2 (float32 "done") is open and **blocks the schema freeze**: tracks T1-T8 can be built, but the final version bump and pack migration wait for his answer. Nothing else in the train waits on him.
+- **Terminal timing.** [Decided 15 Dec](../../docs/architecture/OPEN_QUESTIONS.md#15-dec-2026). Q2 no longer blocks the schema freeze.
 
 ### L. Learning check on the final schema (A09).
 - Run after the train lands: held-out worlds, a declared measure, declared baselines. Report L0_0, L0_5, L1 and the Delirium A/B contrast.
@@ -142,7 +142,7 @@ Phases 8-10 (A32-A43) as ACTIVITIES.md has them; all of them come after the trai
 ## F. Questions only the owner can answer
 
 1. **Q1, unchanged:** does the learning check gate step B? Asked after L, not before.
-2. **[OBVIOUS] Q2 (blocks the migration's schema freeze): accept the one-tick float32 drift at terminals as documented behaviour?** Default: accept, since it is deterministic and documented. Policy it hides: whether "what you're calling done" means the author's decimal arithmetic or float32's. If not accepted, the choice is a declared tolerance or comparison mode on terminals (a schema change, so it must ride train T), or keeping float32 and having `check` warn when a threshold is reached within one step's rounding error (no schema change). **Needed before T's schema freezes.** Suggested: the `check` warning now and a declared tolerance only if exact decimal "done" matters for the teaching and game-export uses.
+2. **Q2, terminal timing.** [Decided 15 Dec](../../docs/architecture/OPEN_QUESTIONS.md#15-dec-2026). Keep float32 comparisons. Warn on sampled thresholds near the rounding error in `check`.
 3. **[OBVIOUS] Q3: park #135.** Unchanged; nothing in this plan waits on it.
 4. **[OBVIOUS] Q4: file issues for work with none.** Unchanged; affects only whether T1, T2, T4 and T7 get public issues.
 5. **Answered 13 Dec: one migration.** The owner ruled that schema changes fold into one move so packs and checkpoints break once. Consequence: held-out evaluation, measures and the learning check arrive after the whole break.

@@ -1,7 +1,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from townlet.config.drive_config import IntrinsicStrategyConfig
+from townlet.config.intrinsic_config import IntrinsicStrategyConfig
 
 
 @pytest.mark.parametrize("field", ["base_weight", "weight", "scope", "initial_weight"])
@@ -27,7 +27,7 @@ def test_rnd_requires_each_selected_parameter(field):
 
 @pytest.mark.parametrize(
     "field,value",
-    [("threshold", 0.0), ("decay_rate", 1.0), ("survival_window", 1), ("min_survival_fraction", 1.0), ("min_weight", 1.01)],
+    [("threshold", 0.0), ("decay_rate", 1.0), ("measure_window", 1), ("target", float("inf")), ("min_weight", 1.01)],
 )
 def test_adaptive_declaration_uses_live_annealing_bounds(field, value):
     from tests.test_townlet._fixtures.curiosity import declare_intrinsic

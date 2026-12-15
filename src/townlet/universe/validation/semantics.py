@@ -25,7 +25,7 @@ from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 from townlet.training.per_sampling import SUCCESSIVE
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
-from townlet.universe.raw_configs_v21 import CurriculumLevel, RawConfigsV21
+from townlet.universe.raw_configs_v21 import RawConfigsV21, RawLevel
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
 
@@ -158,7 +158,8 @@ def _grid_zone_error(arena: GridArena, box: GridBox) -> str | None:
     return None
 
 
-def _grid_cell_error(cell: GridCell, sizes: GridCell) -> str | None:
+def grid_cell_error(cell: GridCell, sizes: GridCell) -> str | None:
+    """Check a declared coordinate before enumerating regions or placing entities."""
     if len(cell) != len(sizes):
         return f"must have rank {len(sizes)}"
     if any(not 0 <= coordinate < size for coordinate, size in zip(cell, sizes, strict=True)):
@@ -198,13 +199,13 @@ def _validate_grid_capacity(
             )
 
 
-def validate_arena_placement(level: CurriculumLevel, location: str, errors: CompilationErrorCollector) -> None:
+def validate_arena_placement(level: RawLevel, location: str, errors: CompilationErrorCollector, *, source_map: SourceMap | None) -> None:
     """Check the arena against the level roster and its own geometry."""
     if level.arena is None:
         return
     arena = level.arena.arena
     entries = arena.placement.affordances
-    enabled = set(level.curriculum.curriculum.enabled_affordances)
+    enabled = set(level.settings.enabled_affordances)
     declared = {affordance.name for affordance in level.affordances.affordances}
     for names, description in (
         (enabled - entries.keys(), "missing enabled affordances"),
@@ -217,9 +218,17 @@ def validate_arena_placement(level: CurriculumLevel, location: str, errors: Comp
     grid_valid = True
     if isinstance(arena, GridArena):
         for cell in arena.blocked:
-            if message := _grid_cell_error(cell, arena.sizes):
+            if message := grid_cell_error(cell, arena.sizes):
                 errors.add(f"Blocked cell {list(cell)} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
                 grid_valid = False
+        if grid_valid and (count := len(arena.blocked_regions())) > arena.max_structure_regions:
+            errors.add(
+                f"Grid has {count} blocked region{'s' if count != 1 else ''}, "
+                f"exceeding arena.max_structure_regions={arena.max_structure_regions}.",
+                code=ErrorCode.GRID_CAPACITY_EXCEEDED,
+                location=locate(source_map, f"levels/{level.name}/arena:max_structure_regions", location),
+            )
+            grid_valid = False
         for zone, declaration in arena.zones.items():
             if isinstance(declaration, BoxZone):
                 if message := _grid_zone_error(arena, declaration.box):
@@ -227,7 +236,7 @@ def validate_arena_placement(level: CurriculumLevel, location: str, errors: Comp
                     grid_valid = False
             else:
                 for cell in declaration.cells:
-                    if message := _grid_cell_error(cell, arena.sizes):
+                    if message := grid_cell_error(cell, arena.sizes):
                         errors.add(f"Grid zone {zone} cell {list(cell)} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
                         grid_valid = False
     else:
@@ -281,7 +290,7 @@ def validate_arena_placement(level: CurriculumLevel, location: str, errors: Comp
 
 
 def validate_level_actions(
-    level: CurriculumLevel,
+    level: RawLevel,
     substrate: SpatialSubstrate,
     raw: RawConfigsV21,
     location: str,
@@ -289,23 +298,21 @@ def validate_level_actions(
 ) -> None:
     """Resolve names before interpreting a complete set or checking grid reachability."""
     actions = substrate.get_default_actions()
-    enabled_actions = level.curriculum.curriculum.enabled_actions
-    enabled = None
-    if enabled_actions is not None:
-        custom_names = {action.name for action in raw.actions.actions.custom_actions}
-        vocabulary = custom_names | {action.name for action in actions}
-        if raw.items is not None:
-            vocabulary.update(raw.items.action_names())
-        unknown = [(i, name) for i, name in enumerate(enabled_actions.custom) if name not in vocabulary]
-        for index, name in unknown:
-            errors.add(
-                f"Unknown action {name!r} in curriculum.enabled_actions.custom. Available actions: {sorted(vocabulary)}.",
-                code=ErrorCode.ENABLED_ACTIONS_INVALID,
-                location=locate(raw.source_map, f"levels/{level.name}/curriculum:enabled_actions.custom[{index}]"),
-            )
-        if unknown:
-            return
-        enabled = enabled_actions.complete_set(custom_names)
+    enabled_actions = level.settings.enabled_actions
+    custom_names = {action.name for action in raw.actions.actions.custom_actions}
+    vocabulary = custom_names | {action.name for action in actions}
+    if raw.items is not None:
+        vocabulary.update(raw.items.action_names())
+    unknown = [(i, name) for i, name in enumerate(enabled_actions.custom) if name not in vocabulary]
+    for index, name in unknown:
+        errors.add(
+            f"Unknown action {name!r} in level.enabled_actions.custom. Available actions: {sorted(vocabulary)}.",
+            code=ErrorCode.ENABLED_ACTIONS_INVALID,
+            location=locate(raw.source_map, f"levels/{level.name}/level:enabled_actions.custom[{index}]"),
+        )
+    if unknown:
+        return
+    enabled = enabled_actions.complete_set(custom_names)
 
     if level.arena is None or not isinstance(level.arena.arena, GridArena):
         return
@@ -456,7 +463,7 @@ def _validate_per_affordance_initial_values(raw: RawConfigsV21, source_map: Sour
                 location=location,
             )
         for level_name, level in raw.levels.items():
-            missing = [name for name in level.curriculum.curriculum.enabled_affordances if name not in initial]
+            missing = [name for name in level.settings.enabled_affordances if name not in initial]
             if missing:
                 errors.add(
                     f"Variable '{variable.id}' declares a per-affordance initial value, but level '{level_name}' deploys "
@@ -467,7 +474,7 @@ def _validate_per_affordance_initial_values(raw: RawConfigsV21, source_map: Sour
 
 
 def _learner_cross_checks(
-    level: CurriculumLevel,
+    level: RawLevel,
     *,
     brain: BrainConfig,
     directory: Path,
@@ -491,17 +498,11 @@ def _learner_cross_checks(
 
     identity, learner = level.run.identity, level.learner
     worlds = identity.worlds
-    limit = level.curriculum.curriculum.episode.time_limit
+    limit = level.settings.episode.time_limit
     update, replay = learner.update, learner.replay
     recurrent = brain.memory.type == "lstm"
     sequential = replay.type in ("sequential_uniform", "sequential_prioritized")
 
-    if level.evaluation.seed == identity.seed:
-        refuse(
-            ErrorCode.EVALUATION_TRAINING_SEED_COLLISION,
-            "evaluation.seed",
-            f"{label('evaluation.seed', level.evaluation.seed)} must differ from {label('run.identity.seed', identity.seed)}.",
-        )
     if recurrent != sequential:
         refuse(
             ErrorCode.REPLAY_KIND_INCOMPATIBLE,
@@ -525,7 +526,7 @@ def _learner_cross_checks(
         )
 
     horizon = label("run.identity.episodes", identity.episodes)
-    time_limit = label("curriculum.episode.time_limit", limit)
+    time_limit = label("level.episode.time_limit", limit)
     cadence = label("learner.update.train_frequency", update.train_frequency)
     max_ticks = identity.episodes * limit
     last_tick = max_ticks - max_ticks % update.train_frequency
@@ -563,7 +564,7 @@ def _learner_cross_checks(
             return  # diagnosed by the memory check above
         if replay.sequence_mode == "fixed_full":
             sequence = label("learner.update.sequence_length", window)
-            for path, value in (("learner.replay.capacity", replay.capacity), ("curriculum.episode.time_limit", limit)):
+            for path, value in (("learner.replay.capacity", replay.capacity), ("level.episode.time_limit", limit)):
                 if window > value:
                     refuse(
                         code,
@@ -601,6 +602,31 @@ def _learner_cross_checks(
         )
 
 
+def validate_evaluation_inputs(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """Check held-out IDs and the effective protocol for both source and artifact inputs."""
+    for level in raw.levels.values():
+        identity = level.run.identity
+        if level.evaluation.seed == identity.seed:
+            evaluation = locate(source_map, f"levels/{level.name}/evaluation:seed")
+            run = locate(source_map, f"levels/{level.name}/run:identity.seed")
+            errors.add(
+                f"Level '{level.name}': evaluation.seed ({level.evaluation.seed}) at {evaluation} "
+                f"must differ from run.identity.seed ({identity.seed}) at {run}.",
+                code=ErrorCode.EVALUATION_TRAINING_SEED_COLLISION,
+                location=evaluation,
+            )
+        training = set(identity.world_roster.world_ids)
+        for index, world in enumerate(raw.evaluation_worlds.world_ids):
+            if world in training:
+                location_run = locate(source_map, f"levels/{level.name}/run:identity.worlds")
+                errors.add(
+                    f"Evaluation world {world!r} overlaps the training roster for level {level.name!r} "
+                    f"at {location_run}. Declare IDs disjoint from every training level.",
+                    code=ErrorCode.EVALUATION_WORLD_OVERLAP,
+                    location=locate(source_map, f"evaluation_worlds:world_ids[{index}]"),
+                )
+
+
 def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map: SourceMap | None) -> None:
     """Validate v2.1 semantic constraints after typed config loading.
 
@@ -609,17 +635,16 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
     """
     errors = CompilationErrorCollector(stage=CompilationStage.SEMANTICS.label)
 
+    validate_evaluation_inputs(raw, source_map, errors)
     temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
     for level_name, level in raw.levels.items():
-        day_length = level.curriculum.curriculum.day_length
-        if temporal_supported and level.curriculum.curriculum.active_temporal:
+        day_length = level.settings.day_length
+        if temporal_supported and level.settings.active_temporal:
             if day_length is None or day_length <= 0:
                 errors.add(
-                    "curriculum.day_length must be >0 when temporal_support is enabled and active_temporal=true.",
+                    "level.day_length must be >0 when temporal_support is enabled and active_temporal=true.",
                     code=ErrorCode.TEMPORAL_DAY_LENGTH_MISSING,
-                    location=locate(
-                        source_map, f"levels/{level_name}/curriculum", str(experiment_dir / "levels" / level_name / "curriculum")
-                    ),
+                    location=locate(source_map, f"levels/{level_name}/level", str(experiment_dir / "levels" / level_name / "level")),
                 )
 
     # A multi_tick affordance needs a tick schedule to progress through. Without
@@ -628,7 +653,7 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
     # behaviour to debug. The closed vocabulary has no hybrid fallback: every
     # multi_tick declaration requires active temporal mechanics.
     for level_name, level in raw.levels.items():
-        temporal_active = temporal_supported and level.curriculum.curriculum.active_temporal
+        temporal_active = temporal_supported and level.settings.active_temporal
         if temporal_active:
             continue
         for affordance in level.affordances.affordances:
@@ -637,7 +662,7 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
                     (
                         f"Affordance '{affordance.name}' is interaction_type: multi_tick, but level "
                         f"'{level_name}' has no active temporal mechanics "
-                        "(stratum.temporal_support='enabled' and curriculum.active_temporal=true). "
+                        "(stratum.temporal_support='enabled' and level.active_temporal=true). "
                         "A multi-tick interaction cannot progress without a tick schedule."
                     ),
                     code=ErrorCode.MULTI_TICK_REQUIRES_TEMPORAL,
@@ -650,14 +675,12 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
 
     if raw.stratum.stratum.substrate.type == "aspatial":
         for level_name, level in raw.levels.items():
-            if level.curriculum.curriculum.active_vision == "partial":
+            if level.settings.active_vision == "partial":
                 errors.add(
-                    "curriculum.active_vision 'partial' has nothing to filter on an aspatial substrate; "
+                    "level.active_vision 'partial' has nothing to filter on an aspatial substrate; "
                     "declare active_vision: global with vision_range: null.",
                     code=ErrorCode.VISION_INCOMPATIBLE,
-                    location=locate(
-                        source_map, f"levels/{level_name}/curriculum", str(experiment_dir / "levels" / level_name / "curriculum")
-                    ),
+                    location=locate(source_map, f"levels/{level_name}/level", str(experiment_dir / "levels" / level_name / "level")),
                 )
 
     for level in raw.levels.values():
@@ -694,16 +717,18 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
             if extra:
                 errors.add_hint(f"Unexpected affordances: {sorted(extra)}")
 
-        normalized_enabled = set(level.curriculum.curriculum.enabled_affordances)
+        normalized_enabled = set(level.settings.enabled_affordances)
         invalid_enabled = normalized_enabled - env_affordance_names
         if invalid_enabled:
             errors.add(
-                f"Invalid curriculum.enabled_affordances: unknown entries {sorted(invalid_enabled)}",
+                f"Invalid level.enabled_affordances: unknown entries {sorted(invalid_enabled)}",
                 code=ErrorCode.ENABLED_AFFORDANCES_INVALID,
-                location=locate(source_map, f"levels/{level_name}/curriculum:enabled_affordances", str(level_dir / "curriculum")),
+                location=locate(source_map, f"levels/{level_name}/level:enabled_affordances", str(level_dir / "level")),
             )
 
-        validate_arena_placement(level, locate(source_map, f"levels/{level_name}/arena", str(level_dir / "arena")), errors)
+        validate_arena_placement(
+            level, locate(source_map, f"levels/{level_name}/arena", str(level_dir / "arena")), errors, source_map=source_map
+        )
 
     for level_name, level in raw.levels.items():
         level_path = experiment_dir / "levels" / level_name / "drive"
@@ -721,13 +746,6 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
             errors.add(
                 f"drive.extrinsic is required for level {level_name}.",
                 code=ErrorCode.LEVEL_DRIVE_EXTRINSIC_MISSING,
-                location=locate(source_map, f"levels/{level_name}/drive", str(level_path)),
-            )
-
-        if getattr(drive, "intrinsic", None) is None:
-            errors.add(
-                f"drive.intrinsic is required for level {level_name}.",
-                code=ErrorCode.LEVEL_DRIVE_INTRINSIC_MISSING,
                 location=locate(source_map, f"levels/{level_name}/drive", str(level_path)),
             )
 

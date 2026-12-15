@@ -87,7 +87,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
         "scope": scope,
         "type": type,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -114,6 +114,7 @@ def _write(variable_id: str, expression: str, *, condition: str | None = None, c
 def _rule(variable_id: str, expression: str, *, composition: str = "additive_delta") -> dict:
     return {
         "id": "r",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -123,7 +124,9 @@ def _rule(variable_id: str, expression: str, *, composition: str = "additive_del
                 "composition": composition,
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -513,7 +516,7 @@ def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_pa
             variables=VFSCompiler().build_runtime_variables(
                 raw.variables,
                 affordances=[a.name for a in raw.levels[ITEMS_LEVEL].affordances.affordances],
-                deployed=raw.levels[ITEMS_LEVEL].curriculum.curriculum.enabled_affordances,
+                deployed=raw.levels[ITEMS_LEVEL].settings.enabled_affordances,
             ),
             compiled_vfs_profiles=universe.compiled_vfs_profiles,
             expressions={},

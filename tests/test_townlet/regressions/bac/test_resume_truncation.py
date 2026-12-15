@@ -31,7 +31,7 @@ from townlet.training.load_modes import checkpoint_path, run_directory, select_l
 
 FAMILIES = ("feedforward", "dueling", "recurrent", "token_set")
 FINAL_EPISODE = 8
-WORLDS = WorldRosterDeclaration(tuple(f"world-{lane}" for lane in range(8)))
+WORLDS = WorldRosterDeclaration(tuple(f"w{lane}" for lane in range(8)))
 
 
 def _pack(tmp_path, family, *, recording=False, declared=20, interval=2):
@@ -45,7 +45,6 @@ def _pack(tmp_path, family, *, recording=False, declared=20, interval=2):
     run["envelope"]["checkpoint_interval"] = interval
     if recording:
         run["envelope"]["recording"] = {
-            "enabled": True,
             "output_dir": "recordings",
             "max_queue_size": 1000,
             "lane": 0,
@@ -57,9 +56,9 @@ def _pack(tmp_path, family, *, recording=False, declared=20, interval=2):
     doc = yaml.safe_load(path.read_text())
     doc["learner"]["algorithm"]["target_sync_updates"] = 3
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
-    path = level / "curriculum.yaml"
+    path = level / "level.yaml"
     doc = yaml.safe_load(path.read_text())
-    doc["curriculum"]["episode"]["time_limit"] = 48
+    doc["level"]["episode"]["time_limit"] = 48
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
     return pack
 
@@ -69,7 +68,6 @@ def _runner(pack, root, limit, *, store=None, **options):
         config_dir=pack,
         db_path=root / "demo.db",
         checkpoint_dir=root / "checkpoints" if store is None else store,
-        world_roster=WORLDS,
         level_name=LEVEL,
         max_episodes=limit,
         **options,
@@ -319,8 +317,9 @@ def test_foreign_checkpoint_in_namespace_is_refused_by_run_id(tmp_path):
     pack = _pack(tmp_path, "feedforward")
     root = tmp_path / "run"
     latest = _latest(_run(pack, root, 2))
-    donor = _latest(_run(pack, tmp_path / "donor", 3))
-    foreign = checkpoint_path(root / "checkpoints", run_id=latest.run_id, sequence=donor.sequence)
+    # Replace the same save and episode so the only mismatch is the source run.
+    donor = _latest(_run(pack, tmp_path / "donor", 2))
+    foreign = checkpoint_path(root / "checkpoints", run_id=latest.run_id, sequence=donor.sequence, next_episode=donor.next_episode)
     shutil.copyfile(donor.path, foreign)
     shutil.copyfile(donor.path.with_suffix(".pt.sha256"), foreign.with_suffix(".pt.sha256"))
     with pytest.raises(ValueError, match="another source run"):
@@ -376,7 +375,7 @@ def test_refused_crashed_family_is_byte_identical(tmp_path):
     assert (root / "demo.db-shm").is_file()
     before = _output_tree(root)
     frontier = database.read_checkpoint_frontier(root / "demo.db")
-    with pytest.raises(ValueError, match=rf"checkpoint_ep{frontier.sequence:05d}\.pt"):
+    with pytest.raises(ValueError, match=rf"checkpoint_save{frontier.sequence:05d}_next{frontier.next_episode:05d}\.pt"):
         _run(pack, root, 5, store=root / "mistyped" / "nested")
     assert _output_tree(root) == before
 
@@ -384,11 +383,11 @@ def test_refused_crashed_family_is_byte_identical(tmp_path):
 @pytest.mark.parametrize("saved, requested", [("shared", "per_world"), ("per_world", "shared")])
 def test_resume_names_both_curiosity_scopes_and_requires_a_new_run(tmp_path, saved, requested):
     pack = _pack(tmp_path, "feedforward")
-    path = pack / "levels" / LEVEL / "drive.yaml"
+    path = pack / "levels" / LEVEL / "learner.yaml"
     config = yaml.safe_load(path.read_text())
 
     def set_scope(scope):
-        config["drive"]["intrinsic"]["scope"] = scope
+        config["learner"]["intrinsic"]["scope"] = scope
         path.write_text(yaml.safe_dump(config, sort_keys=False))
 
     root = tmp_path / "run"
@@ -484,10 +483,10 @@ def test_rewind_refuses_invalid_checkpoint_sidecar_before_changing_any_sink(tmp_
     pack = _pack(tmp_path, "feedforward")
     root = tmp_path / "run"
     latest = _latest(_run(pack, root, 5))
-    malformed = latest.path.with_name("checkpoint_epinvalid.pt.sha256")
+    malformed = latest.path.with_name("checkpoint_saveinvalid.pt.sha256")
     malformed.write_bytes(b"invalid")
     before = _output_tree(root)
-    with pytest.raises(ValueError, match="checkpoint_epinvalid"):
+    with pytest.raises(ValueError, match="checkpoint_saveinvalid"):
         _run(pack, root, 6, rewind_to_sequence=2)
     assert _output_tree(root) == before
 
@@ -773,10 +772,23 @@ def test_viewer_follows_latest_during_training_and_after_rewind(tmp_path, monkey
         patch.setattr(checkpoint_utils, "safe_torch_load", no_decode)
         assert not asyncio.run(viewer._check_and_load_checkpoint())
 
-    _run(pack, root, 2, rewind_to_sequence=1)
+    # Replaying to the same boundary reuses both numbers. A different sink
+    # changes the digest, which must still wake the viewer.
+    path = pack / "levels" / LEVEL / "run.yaml"
+    doc = yaml.safe_load(path.read_text())
+    doc["run"]["envelope"]["output_subdir"] = "replayed"
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    _run(pack, root, 1, rewind_to_sequence=1)
     assert asyncio.run(viewer._check_and_load_checkpoint())
     assert viewer.current_checkpoint_path == old_path
     assert viewer.current_checkpoint_sha256 != old_digest
+    assert viewer.current_checkpoint_episode == 1
+
+    # Advancing farther reuses only the sequence and retires both old files.
+    _run(pack, root, 2, rewind_to_sequence=1)
+    assert asyncio.run(viewer._check_and_load_checkpoint())
+    assert viewer.current_checkpoint_path == old_path.with_name("checkpoint_save00002_next00002.pt")
+    assert not old_path.exists() and not old_path.with_suffix(".pt.sha256").exists()
     assert viewer.current_checkpoint_episode == 2
     asyncio.run(viewer.shutdown())
 

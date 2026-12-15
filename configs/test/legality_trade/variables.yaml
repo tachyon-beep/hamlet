@@ -4,6 +4,7 @@ variables:
   item_profiles: []
   declarations:
   - id: fuel
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -16,6 +17,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 10.0}
     description: Fuel
   - id: gold
+    expression: null
     scope: agent
     type: scalar
     lifetime: episode
@@ -27,6 +29,7 @@ variables:
     normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
     bounds: null
   - id: stock
+    expression: null
     scope: agent
     type: scalar
     lifetime: episode
@@ -38,6 +41,7 @@ variables:
     normalization: {kind: minmax, min: 0.0, max: 10.0, clip: true}
     bounds: null
   - id: price
+    expression: null
     scope: global
     type: scalar
     lifetime: episode

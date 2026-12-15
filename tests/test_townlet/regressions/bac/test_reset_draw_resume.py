@@ -29,7 +29,7 @@ from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 
-WORLDS = ("north", "south")
+WORLDS = ("w0", "w1")
 LEVEL = "L0_test"
 CAP = 5
 EPISODES = 8
@@ -46,7 +46,7 @@ def _pack(root: Path, mode: str) -> Path:
     document["run"]["identity"]["worlds"] = len(WORLDS)
     document["learner"]["replay"].update(min_size=4, batch_size=2)
     document["run"]["identity"]["episodes"] = EPISODES
-    document["curriculum"]["episode"]["time_limit"] = CAP
+    document["level"]["episode"]["time_limit"] = CAP
     document["learner"]["update"]["train_frequency"] = 2
     document["learner"]["behaviour"].update(start=1.0, end=0.05, decay=0.8)
     if mode == "recurrent-per":
@@ -66,7 +66,7 @@ def _pack(root: Path, mode: str) -> Path:
                     "slot_identity": "learned",
                 },
                 "memory": {"type": "lstm", "hidden_size": 16, "num_layers": 1, "dropout": 0.0},
-                "head": {"type": "q", "hidden": [16]},
+                "head": {"type": "q", "hidden": [16], "activation": "relu", "layer_norm": True, "dropout": 0.0},
             }
         )
     brain_path.write_text(yaml.safe_dump({"brain": brain}, sort_keys=False))
@@ -98,7 +98,6 @@ def _run(root: Path, mode: str, monkeypatch: pytest.MonkeyPatch, *, stop_after: 
         config_dir=pack,
         db_path=root / "run.db",
         checkpoint_dir=root / "checkpoints",
-        world_roster=WorldRosterDeclaration(WORLDS),
         level_name=LEVEL,
         max_episodes=EPISODES,
     ) as runner:

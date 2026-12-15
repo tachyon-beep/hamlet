@@ -47,14 +47,15 @@ NUMERIC = ("sum", "min", "max", "mean")
 BOOL = ("any", "all")
 #: the admitted forms of test 32: global expression -> its agent expression twin
 ADMITTED: dict[str, tuple[str, str]] = {
-    "dev": ("max_agents(energy - mean_agents(energy))", "energy - energy"),
-    "dist": ('min_agents(distance_to_affordance("station"))', 'distance_to_affordance("station")'),
-    "lag": ("sum_agents(lag(energy, 1))", "lag(energy, 1)"),
+    "dev": ("max_over(energy - mean_over(energy, where: true, empty: 0.0), where: true, empty: 0.0)", "energy - energy"),
+    "dist": ('min_over(distance_to_affordance("station"), where: true, empty: 0.0)', 'distance_to_affordance("station")'),
+    "lag": ("sum_over(lag(energy, 1), where: true, empty: 0.0)", "lag(energy, 1)"),
 }
 
 
 def call(fn: str, argument: str) -> str:
-    return f"{fn}_agents({argument})"
+    empty = "false" if fn == "any" else "true" if fn == "all" else "0" if argument == INT_ARG and fn != "mean" else "0.0"
+    return f"{fn}_over({argument}, where: true, empty: {empty})"
 
 
 def sites() -> dict[str, dict[str, str]]:
@@ -71,13 +72,12 @@ def var(var_id: str, scope: str, vtype: str, initial: Any, *, bounds: Any = None
         "scope": scope,
         "type": vtype,
         "lifetime": "episode",
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
         "initial_value": initial,
         "bounds": bounds,
-        **({"expression": expression} if expression is not None else {}),
+        "expression": expression,
     }
 
 
@@ -116,10 +116,20 @@ def _actions(*, reductions: bool) -> dict[str, list[dict]]:
 def rule(rule_id: str, target: str, expression: str) -> dict:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": RULE_PHASE,
         "condition": None,
         "writes": [
-            {"variable_id": target, "expression": expression, "composition": "overwrite", "condition": None, "clamp": None, "effect": None}
+            {
+                "variable_id": target,
+                "expression": expression,
+                "composition": "overwrite",
+                "condition": None,
+                "clamp": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
+            }
         ],
     }
 
@@ -192,7 +202,7 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
-    for name in ("brain.yaml", "experiment.yaml", "stratum.yaml"):
+    for name in ("brain.yaml", "experiment.yaml", "evaluation.yaml", "stratum.yaml"):
         shutil.copy(BASE / name, dest / name)
     level_base = BASE / "levels" / "L0_smoke"
     level = dest / "levels" / LEVEL
@@ -209,7 +219,14 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
             "actions": {
                 "version": "1.0",
                 "custom_actions": [
-                    {"name": name, "when": "true", "description": f"Pack R action {name}", "writes": writes, "commands": []}
+                    {
+                        "name": name,
+                        "when": "true",
+                        "description": f"Pack R action {name}",
+                        "writes": writes,
+                        "source_affordance": None,
+                        "commands": [],
+                    }
                     for name, writes in _actions(reductions=reductions).items()
                 ],
                 "labels": {"preset": "gaming"},
@@ -241,6 +258,7 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
         level / "arena.yaml",
         {
             "arena": {
+                "max_structure_regions": 0,
                 "blocked": [],
                 "axes": [{"size": 5, "boundary": "clamp"}, {"size": 5, "boundary": "clamp"}],
                 "zones": {},
@@ -253,14 +271,15 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
         },
     )
     dump(
-        level / "curriculum.yaml",
+        level / "level.yaml",
         {
-            "curriculum": {
+            "level": {
                 "active_vision": "global",
                 "vision_range": None,
                 "active_temporal": False,
                 "day_length": None,
                 "episode": {"time_limit": 200},
+                "progress_measure": None,
                 "enabled_affordances": ["station", "kiosk"],
                 "enabled_actions": {"custom": list(ACTIONS)},
             }
@@ -276,7 +295,6 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
                     {"id": "ended_pay", "kind": "terminal", "terminal": "ended_lane", "when": "true", "value": "0.0"},
                 ],
                 "shaping": [],
-                "intrinsic": {"strategy": "none"},
             }
         },
     )
@@ -296,7 +314,8 @@ def add_items(pack: Path, *, when: str) -> None:
     """A periodic item whose spawn predicate is ``when``: duration 1, period 1, one per spawn."""
     edit(pack / "variables.yaml", lambda v: v["variables"].update(item_profiles=["tok"]))
     edit(
-        pack / "variables.yaml", lambda v: v["variables"]["declarations"].append({**var("charge", "item", "scalar", 0.0), "profile": "tok"})
+        pack / "variables.yaml",
+        lambda v: v["variables"]["declarations"].append({**var("charge", "item", "scalar", 0.0), "item_profile": "tok"}),
     )
     dump(
         pack / "items.yaml",
@@ -307,14 +326,13 @@ def add_items(pack: Path, *, when: str) -> None:
                     {
                         "id": "token",
                         "exclusive": True,
-                        "vfs_profile": "tok",
+                        "item_profile": "tok",
                         "description": "Spawn-predicate observable",
                         "duration": 1,
                         "cooldown": None,
-                        "interactions": {"on_pickup": [], "on_use": [], "on_drop": []},
+                        "interactions": {"local_commands": [], "inventory_commands": [], "on_pickup": [], "on_use": [], "on_drop": []},
                         "name": "Token",
                         "icon": "T",
-                        "tags": ["token"],
                     }
                 ],
                 "max_items_per_agent": 1,
@@ -333,6 +351,7 @@ def add_items(pack: Path, *, when: str) -> None:
                         "spawn_count": 1,
                         "placement": {"mode": "random"},
                         "when": when,
+                        "max_total": None,
                         "schedule": {"type": "periodic", "period": 1},
                     }
                 ],

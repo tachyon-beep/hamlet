@@ -2,7 +2,7 @@
 
 This module defines the Pydantic DTO for experiment.yaml files in the v2.1
 configuration system. An experiment names the pack and carries its schema version and
-human-readable metadata. Curriculum levels are discovered from ``levels/``; the experiment
+human-readable metadata. Levels are discovered from ``levels/``; the experiment
 declaration does not list them.
 """
 

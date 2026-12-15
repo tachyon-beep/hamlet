@@ -16,7 +16,7 @@ You are taking over as the integration agent for Hamlet (Townlet) release 0.2.1,
 Write `planning/release-0.2.1/WORKPLAN.md` on `release-0.2.1` and push it. It should hold:
 - **Work packages:** start from the packages in NEXT-STEPS.md. Split any that won't fit one implementation agent and one PR; merge ones that touch the same files.
 - **Order and parallelism:** which packages run side by side, which wait on which, and the critical path. Follow NEXT-STEPS.md: P0 and the urgent bug packages U1-U5 first and in parallel; E1 any time after P0; every pack-breaking change in the one migration train T (U1 lands before T2's measures); the learning check (L) and reference packs (R) after T; Phases 8-10 after T.
-- **Integration plan for the schema break:** one integration branch off `release-0.2.1` for train T, every pack and checkpoint migrated once by one migration script, and one version bump. The owner's answer on the float32 question (Q2 below) is needed before the schema freezes.
+- **Integration plan for the schema break:** one integration branch off `release-0.2.1` for train T, every pack and checkpoint migrated once by one migration script, and one version bump. The owner settled terminal precision on 15 Dec (Q2 below).
 - **Brief per package:** goal, files likely touched, the ruling (qNN) and issues it covers, the done-check from ACTIVITIES.md, and the tests that must pass.
 - **Risks and open points**, including anything in the plan that you think is wrong.
 
@@ -44,7 +44,7 @@ Then post a short summary to the owner and start Phase 0 without waiting, unless
 - **[CONFLICT] check.** The owner restates his intent with each decision. Check every answer of his against the intent he last stated. If they conflict, say so with **[CONFLICT]** ("you said A, so why B?") before acting, even after a yes.
 - **Don't decide these yourself.** They are open with the owner (ACTIVITIES.md, last section):
   1. whether the learning check gates step B (asked after A09);
-  2. [OBVIOUS] whether the one-tick float32 terminal drift stays as documented behaviour (blocks the schema freeze of train T; see NEXT-STEPS.md §F);
+  2. Float32 terminal timing was decided on 15 Dec (see NEXT-STEPS.md §F).
   3. [OBVIOUS] parking #135 under the v3 item ruling;
   4. [OBVIOUS] filing issues for activities that have none.
 - **Stop and ask when:**

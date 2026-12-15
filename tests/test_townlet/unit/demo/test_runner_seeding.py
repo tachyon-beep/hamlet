@@ -20,7 +20,6 @@ import torch
 
 from tests.test_townlet.integration.test_checkpointing import _new_checkpoint_receiver, write_unbound_checkpoint
 from tests.test_townlet.integration.test_live_inference_checkpoint_identity import _copy_pack
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.determinism import seed_all
 from townlet.training.checkpoint_utils import (
@@ -37,7 +36,6 @@ PACK_SEED = 42  # declared in configs/test/model_config/levels/L0_test/run.yaml
 def _make_runner(tmp_path: Path) -> DemoRunner:
     return DemoRunner(
         config_dir=_copy_pack(tmp_path, "pack"),
-        world_roster=WorldRosterDeclaration(tuple(f"seed-world-{lane}" for lane in range(8))),
         db_path=tmp_path / "test.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=7,
@@ -182,7 +180,7 @@ def test_checkpoint_publication_survives_interrupted_save(completed, tmp_path, m
     capture = completed._last_native_checkpoint
     for root, prior in ((completed.checkpoint_dir, latest), (tmp_path / "fresh", None)):
         expected = 1 if prior is None else prior.sequence + 1
-        dest = checkpoint_path(root, run_id=run_id, sequence=expected)
+        dest = checkpoint_path(root, run_id=run_id, sequence=expected, next_episode=latest.next_episode)
         link = os.link
 
         def interrupt(*args, **kwargs):
@@ -217,7 +215,6 @@ def test_checkpoint_publication_survives_interrupted_save(completed, tmp_path, m
         db_path=completed.db_path,
         checkpoint_dir=completed.checkpoint_dir,
         max_episodes=7,
-        world_roster=completed.world_roster,
         level_name=LEVEL,
     ) as receiver:
         receiver.run()
@@ -228,7 +225,7 @@ def test_checkpoint_publication_survives_interrupted_save(completed, tmp_path, m
 def test_checkpoint_reader_and_writers_share_publication_lock(completed, monkeypatch):
     root, run_id = completed.checkpoint_dir, completed.training_run.run_id
     original = _latest(completed)
-    next_path = checkpoint_path(root, run_id=run_id, sequence=original.sequence + 1)
+    next_path = checkpoint_path(root, run_id=run_id, sequence=original.sequence + 1, next_episode=original.next_episode)
     sidecar_published, release = Event(), Event()
     reader_waiting, writer_waiting = Event(), Event()
     replace, flock = Path.replace, fcntl.flock
@@ -307,7 +304,9 @@ def test_checkpoint_access_setup_refuses_before_publication(completed, monkeypat
     before = [(p.read_bytes(), p.stat().st_ino, p.stat().st_mode) for p in (path, digest)]
     folder = run_directory(root, run_id)
     entries = set(folder.iterdir())
-    next_digest = checkpoint_path(root, run_id=run_id, sequence=latest.sequence + 1).with_suffix(".pt.sha256")
+    next_digest = checkpoint_path(root, run_id=run_id, sequence=latest.sequence + 1, next_episode=latest.next_episode).with_suffix(
+        ".pt.sha256"
+    )
     chmod = Path.chmod
 
     def fail_mode(staged, mode):

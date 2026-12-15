@@ -1,4 +1,5 @@
 arena:
+  max_structure_regions: 0
   blocked: []
   axes: [{size: 7, boundary: clamp}, {size: 7, boundary: clamp}]
   zones: {}

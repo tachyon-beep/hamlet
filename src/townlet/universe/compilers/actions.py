@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.curriculum_config import EnabledActionsConfig
 from townlet.config.items_config import ItemsCatalogConfig
+from townlet.config.level_config import EnabledActionsConfig
 from townlet.environment.action_labels import PRESET_LABELS, CanonicalAction, directional_preset_labels
 from townlet.substrate.base import SpatialSubstrate
 from townlet.substrate.grid_geometry import DiscreteGridSubstrate
@@ -23,7 +23,7 @@ class ActionCompiler:
         self,
         substrate: SpatialSubstrate,
         actions: ActionsConfig,
-        enabled_actions: EnabledActionsConfig | None,
+        enabled_actions: EnabledActionsConfig,
         affordances: AffordancesV2Config,
         items: ItemsCatalogConfig | None,
         action_label_overrides: dict[int, str] | None,
@@ -69,12 +69,9 @@ class ActionCompiler:
 
         allow_interact = len(affordances.affordances) > 0
 
-        allowed_names_raw = enabled_actions.custom if enabled_actions is not None else None
+        allowed_names = set(enabled_actions.custom)
         custom_action_names = {custom.name for custom in actions.actions.custom_actions}
-        complete_set: frozenset[str] | None = None
-        if enabled_actions is not None:
-            complete_set = enabled_actions.complete_set(custom_action_names)
-        allowed_names = set(allowed_names_raw) if allowed_names_raw is not None else None
+        complete_set = enabled_actions.complete_set(custom_action_names)
 
         substrate_actions = substrate.get_default_actions()
         substrate_names = {a.name for a in substrate_actions}
@@ -123,7 +120,7 @@ class ActionCompiler:
             # Classify custom actions by their declared writes and affordance binding,
             # never by their name.
             action_type = "passive" if not custom.writes and custom.source_affordance is None else "interaction"
-            enabled = allowed_names is not None and custom.name in allowed_names
+            enabled = custom.name in allowed_names
             _add(
                 custom.name,
                 action_type,

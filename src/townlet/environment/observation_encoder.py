@@ -68,7 +68,7 @@ def build_token_observation_encoder(env: VectorizedHamletEnv) -> TokenObservatio
 
     item_type = spec.get_type("item")
     if item_type is not None and item_type.capacity > 0:
-        publishers.append(ItemTokenPublisher(item_type, layout_for("item"), env.substrate, _owner_slot_capacity(env)))
+        publishers.append(ItemTokenPublisher(item_type, layout_for("item"), env.substrate, _owner_slot_capacity(env), device))
 
     effect_type = spec.get_type("effect")
     if effect_type is not None and effect_type.capacity > 0:

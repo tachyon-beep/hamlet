@@ -92,11 +92,13 @@ def _located_line(pack: Path, error: CompilationError, code: ErrorCode) -> str:
 
 def _agent_variable(identifier: str, kind: str, initial: object, expression: str | None = None) -> str:
     text = (
-        f"  - id: {identifier}\n    scope: agent\n    type: {kind}\n    lifetime: episode\n    semantic_type: custom\n"
+        f"  - id: {identifier}\n    scope: agent\n    type: {kind}\n    lifetime: episode\n"
         f"    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: {initial}\n    bounds: null\n"
     )
     if expression is not None:
         text += f"    expression: {expression}\n"
+    else:
+        text += "    expression: null\n"
     return text
 
 
@@ -233,7 +235,9 @@ def _write(variable_id: str, expression: str, composition: str = "additive_delta
         "composition": composition,
         "condition": None,
         "clamp": clamp,
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
     }
 
 
@@ -264,9 +268,9 @@ def test_d3_meter_rule_overshoot_does_not_drive_the_cascades(tmp_path: Path, pha
     clamp of its own (refused at compile): there the reference is a drain of -1.0, which the
     commit also holds at 0.0.
     """
-    unclamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [_write("satiation", "-5.0")]}]
+    unclamped = [{"id": "drain", "priority": None, "phase": phase, "condition": None, "writes": [_write("satiation", "-5.0")]}]
     reference = _write("satiation", "-1.0") if phase == "tick" else _write("satiation", "-5.0", clamp=[0.0, 1.0])
-    clamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [reference]}]
+    clamped = [{"id": "drain", "priority": None, "phase": phase, "condition": None, "writes": [reference]}]
     delta_unclamped = _meters_after_one_wait(_rules_pack(tmp_path, unclamped, "unclamped"))
     delta_clamped = _meters_after_one_wait(_rules_pack(tmp_path, clamped, "clamped"))
     assert delta_unclamped == pytest.approx(delta_clamped, abs=1e-7)
@@ -280,12 +284,14 @@ def test_d3_a_later_rule_reads_the_clamped_meter(tmp_path: Path) -> None:
         return [
             {
                 "id": "drain",
+                "priority": None,
                 "phase": "after_tick",
                 "condition": None,
                 "writes": [_write("satiation", "-5.0", clamp=clamp)],
             },
             {
                 "id": "mood_from_satiation",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": None,
                 "writes": [_write("mood", "satiation * 0.01")],
@@ -303,6 +309,7 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
     rules = [
         {
             "id": "observe",
+            "priority": None,
             "phase": "after_interactions",
             "condition": None,
             "writes": [_write("seen_satiation", "satiation", composition="overwrite")],
@@ -316,7 +323,7 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -343,14 +350,15 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
                     "telemetry_label": "drain",
                 }
             ],
+            "source_affordance": None,
             "commands": [],
         }
     )
     (pack / "actions.yaml").write_text(yaml.safe_dump(actions, sort_keys=False))
-    curriculum_path = pack / "levels" / L1 / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["enabled_actions"]["custom"].append("DRAIN")
-    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_path = pack / "levels" / L1 / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["enabled_actions"]["custom"].append("DRAIN")
+    level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     universe = _compile(pack)
     env, step = _env(universe, L1, num_agents=2)
     drain = next(index for index, action in enumerate(env.action_space.actions) if action.name == "DRAIN")
@@ -374,8 +382,8 @@ def test_d3_writes_in_one_phase_compose_before_the_meter_is_clamped(tmp_path: Pa
     """
     baseline_pack = _rules_pack(tmp_path, [], "baseline")
     cancelling = [
-        {"id": "up", "phase": "after_effects", "condition": None, "writes": [_write("satiation", "0.8")]},
-        {"id": "down", "phase": "after_effects", "condition": None, "writes": [_write("satiation", "-0.8")]},
+        {"id": "up", "priority": None, "phase": "after_effects", "condition": None, "writes": [_write("satiation", "0.8")]},
+        {"id": "down", "priority": None, "phase": "after_effects", "condition": None, "writes": [_write("satiation", "-0.8")]},
     ]
     pack = _rules_pack(tmp_path, cancelling, "cancelling")
     variables = yaml.safe_load((pack / "variables.yaml").read_text())
@@ -455,7 +463,7 @@ def test_p3a_gridnd_at_max_position_rank_compiles(tmp_path: Path) -> None:
 
 ASPATIAL = ("test/action_space/aspatial", "L0")
 _ASPATIAL_VARIABLE = (
-    "  - id: near_bed\n    scope: agent\n    type: {kind}\n    lifetime: episode\n    semantic_type: custom\n"
+    "  - id: near_bed\n    scope: agent\n    type: {kind}\n    lifetime: episode\n"
     "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: {initial}\n    bounds: null\n"
     "    expression: '{expression}'\n"
 )
@@ -506,11 +514,11 @@ def test_spatial_substrate_still_admits_position_functions(tmp_path: Path) -> No
 # --- P3(b): reference refusals locate the exact child key, not the parent mapping -------
 
 
-def test_p3b_drive_weight_refusal_points_at_the_weight_line(tmp_path: Path) -> None:
+def test_p3b_learner_weight_refusal_points_at_the_weight_line(tmp_path: Path) -> None:
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, "drive.yaml", "weight: 'where(energy >= 0.2", "weight: 'where(nosuch >= 0.2")
-    error = _refused(pack, L1, ErrorCode.DRIVE_TERM, "drive.yaml")
-    assert _located_line(pack, error, ErrorCode.DRIVE_TERM) == "weight: 'where(nosuch >= 0.2, 1.0, 0.0)'"
+    _edit(pack, "learner.yaml", "weight: where(energy >= 0.2", "weight: where(nosuch >= 0.2")
+    error = _refused(pack, L1, ErrorCode.DRIVE_TERM, "learner.yaml")
+    assert _located_line(pack, error, ErrorCode.DRIVE_TERM) == "weight: where(nosuch >= 0.2, 1.0, 0.0)"
 
 
 def test_p3b_drive_term_refusal_is_exact_when_the_field_is_not_the_first_child(tmp_path: Path) -> None:
@@ -526,8 +534,8 @@ def test_p3b_drive_term_refusal_is_exact_when_the_field_is_not_the_first_child(t
 def test_p3b_clock_reference_refusal_points_at_the_period_of_line(tmp_path: Path) -> None:
     level = "L3_temporal_mechanics"
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, f"levels/{level}/curriculum.yaml", "period_of: day_phase", "period_of: nosuch")
-    error = _refused(pack, level, ErrorCode.CLOCK_REFERENCE, "curriculum.yaml")
+    _edit(pack, f"levels/{level}/level.yaml", "period_of: day_phase", "period_of: nosuch")
+    error = _refused(pack, level, ErrorCode.CLOCK_REFERENCE, "level.yaml")
     assert _located_line(pack, error, ErrorCode.CLOCK_REFERENCE).startswith("period_of: nosuch")
 
 
@@ -590,8 +598,9 @@ def test_p3c_int_and_float_literals_hash_as_every_sibling_canonical_ast_hash_doe
 
 def _ref_variable(identifier: str, kind: str, scope: str, lifetime: str) -> str:
     return (
-        f"  - id: {identifier}\n    scope: {scope}\n    type: {kind}\n    lifetime: {lifetime}\n    semantic_type: custom\n"
-        "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: null\n    bounds: null\n"
+        f"  - id: {identifier}\n    scope: {scope}\n    type: {kind}\n    lifetime: {lifetime}\n"
+        "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n"
+        "    initial_value: null\n    expression: null\n    bounds: null\n"
     )
 
 

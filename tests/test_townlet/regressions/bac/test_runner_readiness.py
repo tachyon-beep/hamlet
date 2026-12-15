@@ -22,7 +22,6 @@ import torch
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.dqn_learner import DQNLearner
@@ -257,7 +256,7 @@ def _make_pack(
     learner = document["learner"]
     learner["optimizer"].update(learning_rate=0.001, schedule={"type": "step_decay", "step_size": 2, "gamma": 0.5})
     document["run"]["identity"].update(worlds=1, episodes=budget + 14)
-    document["curriculum"]["episode"]["time_limit"] = 2
+    document["level"]["episode"]["time_limit"] = 2
     learner["algorithm"].update(gamma=gamma, target_sync_updates=2)
     learner["update"]["train_frequency"] = frequency
     replay = learner["replay"]
@@ -315,7 +314,6 @@ def _run(
     audit = RunnerAudit(monkeypatch)
     with DemoRunner(
         config_dir=pack,
-        world_roster=WorldRosterDeclaration(("readiness-world",)),
         level_name=LEVEL,
         db_path=tmp_path / "demo.db",
         checkpoint_dir=tmp_path / "checkpoints",

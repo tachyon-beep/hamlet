@@ -1,4 +1,4 @@
-"""Affordances configuration DTO for Config v2.1 (curriculum-level).
+"""Affordances configuration DTO for Config v2.1 (level-specific).
 
 PARSE-TIME DTO: This module validates affordances.yaml structure during compilation.
 Philosophy: All behavioral parameters must be explicitly specified.
@@ -9,7 +9,7 @@ Design: Validates affordances.yaml structure from v2.1 hierarchical configs.
 Structure:
     affordances:
       version: "1.0"
-      affordances: [...]    # How affordances behave in this curriculum level
+      affordances: [...]    # How affordances behave in this level
 
 An affordance is its availability (``available_when``), its gate (``requires``) and its
 interaction commands. A cost, a fatigue scaling or opening hours is authored with those: a cost
@@ -36,14 +36,14 @@ __all__ = [
 _REPLACED_AFFORDANCE_KEYS = {
     "costs": "a cost is a `requires` conjunct (`m >= c`) and a leading on_start command (`modify: m, value: m - c`)",
     "costs_per_tick": "a per-tick cost is a `requires` conjunct (`m >= c`) and a leading per_tick command (`modify: m, value: m - c`)",
-    "opening_hours": "hours are an `available_when` conjunct: `time_in_window(<clock>, start, end, <period>)`",
+    "opening_hours": "hours are an `available_when` conjunct: `time_in_window(<clock>, start, end)`",
 }
 
 
 class AffordanceParamConfig(BaseModel):
-    """Affordance parameter configuration for curriculum level.
+    """Affordance parameter configuration for level.
 
-    Defines how a specific affordance behaves in this curriculum level.
+    Defines how a specific affordance behaves in this level.
     Must match affordance names from environment.yaml.
 
     Example:
@@ -166,7 +166,7 @@ class AffordancesV2Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["1.0"] = Field(description="Config version")
-    affordances: list[AffordanceParamConfig] = Field(description="Affordance parameters for this curriculum level")
+    affordances: list[AffordanceParamConfig] = Field(description="Affordance parameters for this level")
     # Named roles, each listing the affordances that play it. Required: `{}` when the pack names none.
     traits: TraitRoles = Field(description="Trait roles, each listing the affordances that play it")
 

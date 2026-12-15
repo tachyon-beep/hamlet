@@ -1,4 +1,4 @@
-"""Tests for learner, run and curriculum DTOs."""
+"""Tests for learner, run and level DTOs."""
 
 from pathlib import Path
 
@@ -8,8 +8,8 @@ import torch
 from pydantic import ValidationError
 
 from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto, yaml_document
-from townlet.config.curriculum_config import CurriculumConfig
 from townlet.config.learner_config import LearnerConfig, UniformReplayConfig
+from townlet.config.level_config import LevelConfig
 from townlet.config.run_config import RecordingConfig, RunConfig
 from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
 from townlet.training.replay_contract import FlatReplayRequest, PrioritizedReplayPolicy
@@ -20,13 +20,36 @@ LEVEL = Path("configs/test/model_config/levels/L0_test")
 class TestSplitConfigLoading:
     def test_load_from_model_config_declarations(self):
         run, learner = run_dto(LEVEL), learner_dto(LEVEL)
-        curriculum = CurriculumConfig.model_validate(yaml_document(LEVEL / "curriculum.yaml")).curriculum
+        settings = LevelConfig.model_validate(yaml_document(LEVEL / "level.yaml")["level"])
         assert run.identity.worlds == 8
         assert run.identity.episodes == 10_000
-        assert curriculum.enabled_actions is not None and "REST" in curriculum.enabled_actions.custom
-        assert curriculum.episode.time_limit == 1_000
+        assert "REST" in settings.enabled_actions.custom
+        assert settings.episode.time_limit == 1_000
         assert learner.algorithm.gamma == pytest.approx(0.99)
         assert learner.replay.capacity == 100_000
+
+    @pytest.mark.parametrize("key", ["world_roster", "world_ids"])
+    def test_run_declares_a_count_only(self, key):
+        data = run_dto(LEVEL).model_dump()
+        data["identity"][key] = ["custom-world"]
+        with pytest.raises(ValidationError, match=f"identity.{key}"):
+            RunConfig.model_validate(data)
+
+    @pytest.mark.parametrize("worlds", [True, 1.0, "2", 0, -1])
+    def test_roster_count_requires_a_positive_yaml_integer(self, worlds):
+        data = run_dto(LEVEL).model_dump()
+        data["identity"]["worlds"] = worlds
+        with pytest.raises(ValidationError, match=r"identity.worlds"):
+            RunConfig.model_validate(data)
+
+    def test_copied_identity_rebinds_its_roster_when_the_count_changes(self):
+        identity = run_dto(LEVEL).identity
+        original = identity.world_roster
+        assert len(original.world_ids) == 8
+        changed = identity.model_copy(update={"worlds": 3})
+        assert changed.world_roster.world_ids == ("w0", "w1", "w2")
+        assert changed.world_roster is changed.world_roster
+        assert identity.world_roster is original
 
     def test_seed_is_required(self):
         data = run_dto(LEVEL).model_dump()
@@ -38,10 +61,10 @@ class TestSplitConfigLoading:
         assert isinstance(run_dto(LEVEL).identity.seed, int)
 
     def test_enabled_affordances_must_not_be_null(self):
-        data = yaml_document(LEVEL / "curriculum.yaml")
-        data["curriculum"]["enabled_affordances"] = None
+        data = yaml_document(LEVEL / "level.yaml")
+        data["level"]["enabled_affordances"] = None
         with pytest.raises(ValidationError, match="enabled_affordances"):
-            CurriculumConfig.model_validate(data)
+            LevelConfig.model_validate(data["level"])
 
     def test_learner_missing_required_fields(self, tmp_path: Path):
         (tmp_path / "learner.yaml").write_text("learner: {}\n")
@@ -59,10 +82,35 @@ class TestRecordingConfigValidation:
     def test_recording_output_dir_must_be_a_plain_relative_path(self, output_dir):
         """Dot-prefixed names are the engine's staging namespace; cleanup would treat them as staging."""
         with pytest.raises(ValidationError, match="output_dir"):
-            RecordingConfig.model_validate({**self.SETTINGS, "output_dir": output_dir, "enabled": True, "criteria": self.PERIODIC})
+            RecordingConfig.model_validate({**self.SETTINGS, "output_dir": output_dir, "criteria": self.PERIODIC})
+
+    @pytest.mark.parametrize(
+        "output_dir",
+        [
+            "writer.lock",
+            "writer.lock/episodes",
+            "checkpoint_saves.pt",
+            "checkpoint_save00001_next00014.pt/subtree",
+            "checkpoint_saves.pt.sha256",
+            "checkpoint_save00001_next00014.pt.sha256/subtree",
+            "checkpoint_ep00001.pt",
+            "checkpoint_epbad.pt.sha256/subtree",
+        ],
+    )
+    def test_recording_output_dir_cannot_occupy_a_publication_name(self, output_dir):
+        with pytest.raises(ValidationError, match="output_dir.*reserved.*checkpoint"):
+            RecordingConfig.model_validate({**self.SETTINGS, "output_dir": output_dir, "criteria": self.PERIODIC})
+
+    @pytest.mark.parametrize(
+        "output_dir",
+        ["archive/writer.lock", "recordings/checkpoint_saves.pt", "archive/checkpoint_ep00001.pt.sha256", "checkpoint_saves.pt.bak"],
+    )
+    def test_publication_names_are_reserved_only_in_the_run_directory(self, output_dir):
+        config = RecordingConfig.model_validate({**self.SETTINGS, "output_dir": output_dir, "criteria": self.PERIODIC})
+        assert config.output_dir == output_dir
 
     def test_periodic_criteria_parse_typed(self):
-        config = RecordingConfig.model_validate({**self.SETTINGS, "enabled": True, "criteria": self.PERIODIC})
+        config = RecordingConfig.model_validate({**self.SETTINGS, "criteria": self.PERIODIC})
         assert config.criteria is not None
         assert config.criteria.periodic.interval == 5
 
@@ -85,35 +133,46 @@ class TestRecordingConfigValidation:
     )
     def test_unexecuted_or_malformed_criteria_refuse(self, criteria, needle):
         with pytest.raises(ValidationError, match=needle):
-            RecordingConfig.model_validate({**self.SETTINGS, "enabled": True, "criteria": criteria})
+            RecordingConfig.model_validate({**self.SETTINGS, "criteria": criteria})
 
     def test_recorded_lane_is_required(self):
         """Which world is recorded is declared, never implied (#107)."""
         settings = {key: value for key, value in self.SETTINGS.items() if key != "lane"}
         with pytest.raises(ValidationError, match="lane"):
-            RecordingConfig.model_validate({**settings, "enabled": True, "criteria": self.PERIODIC})
+            RecordingConfig.model_validate({**settings, "criteria": self.PERIODIC})
 
     @pytest.mark.parametrize("lane", [-1, True, 1.0, "1"])
     def test_recorded_lane_is_a_nonnegative_integer(self, lane):
         with pytest.raises(ValidationError, match="lane"):
-            RecordingConfig.model_validate({**self.SETTINGS, "lane": lane, "enabled": True, "criteria": self.PERIODIC})
+            RecordingConfig.model_validate({**self.SETTINGS, "lane": lane, "criteria": self.PERIODIC})
 
     @pytest.mark.parametrize(("lane", "valid"), [(0, True), (7, True), (8, False), (100, False)])
     def test_recorded_lane_must_be_a_world_of_the_run(self, lane, valid):
         """L0_test declares eight worlds: lanes 0..7 exist, lane 8 does not."""
         data = run_dto(LEVEL).model_dump()
         assert data["identity"]["worlds"] == 8
-        data["envelope"]["recording"] = {**self.SETTINGS, "lane": lane, "enabled": True, "criteria": self.PERIODIC}
+        data["envelope"]["recording"] = {**self.SETTINGS, "lane": lane, "criteria": self.PERIODIC}
         if valid:
             assert RunConfig.model_validate(data).envelope.recording.lane == lane
         else:
             with pytest.raises(ValidationError, match=r"recording.lane 8|recording.lane 100"):
                 RunConfig.model_validate(data)
 
-    def test_enabled_recording_requires_criteria(self):
-        with pytest.raises(ValidationError, match="recording.criteria is required"):
-            RecordingConfig.model_validate({**self.SETTINGS, "enabled": True, "criteria": None})
-        assert RecordingConfig.model_validate({**self.SETTINGS, "enabled": False, "criteria": None}).criteria is None
+    @pytest.mark.parametrize("enabled", [True, False])
+    def test_recording_block_refuses_the_old_switch(self, enabled):
+        with pytest.raises(ValidationError, match="extra_forbidden"):
+            RecordingConfig.model_validate({**self.SETTINGS, "enabled": enabled, "criteria": self.PERIODIC})
+
+    def test_recording_block_requires_criteria(self):
+        for fields in ({}, {"criteria": None}):
+            with pytest.raises(ValidationError, match="criteria"):
+                RecordingConfig.model_validate({**self.SETTINGS, **fields})
+
+    def test_recording_requires_explicit_null_to_switch_off(self):
+        data = run_dto(LEVEL).model_dump()
+        assert data["envelope"].pop("recording") is None
+        with pytest.raises(ValidationError, match=r"envelope.recording"):
+            RunConfig.model_validate(data)
 
 
 class TestUniformReplayConfigValidation:

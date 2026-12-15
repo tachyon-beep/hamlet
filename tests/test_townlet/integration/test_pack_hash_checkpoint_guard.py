@@ -29,7 +29,7 @@ COMPARED = frozenset(
         "token_type_schema_hash",
         "drive_hash",
         "brain_hash",
-        "curriculum_hash",
+        "level_hash",
         "affordances_hash",
         "items_appearance_hash",
         "learner_hash",
@@ -84,7 +84,8 @@ EDITS = (
         "L0_simple",
         "actions.yaml",
         "  labels:\n",
-        '    - name: OTHER_WAIT\n      description: Unselected alternative\n      when: "true"\n      commands: []\n  labels:\n',
+        '    - name: OTHER_WAIT\n      description: Unselected alternative\n      when: "true"\n'
+        "      source_affordance: null\n      writes: []\n      commands: []\n  labels:\n",
         "actions_hash",
         False,
     ),

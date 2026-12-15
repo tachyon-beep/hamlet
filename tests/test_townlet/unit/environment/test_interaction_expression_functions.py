@@ -38,7 +38,6 @@ def _decl(var_id: str, type_: str, expression: str) -> dict:
         "scope": "agent",
         "type": type_,
         "lifetime": "episode",
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],

@@ -72,6 +72,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
             "when": "true",
             "description": "Rewrite its own energy unchanged",
             "writes": [_action_write("energy", "energy", "after_interactions")],
+            "source_affordance": None,
             "commands": [],
         },
         {
@@ -79,6 +80,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
             "when": "true",
             "description": "Arm the energy rule in its own world",
             "writes": [_action_write("flag", "1.0", "after_movement")],
+            "source_affordance": None,
             "commands": [],
         },
     ]
@@ -90,7 +92,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -100,14 +102,14 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
     )
     _dump(pack / "variables.yaml", variables)
     rule_write = {"variable_id": "energy", "expression": "energy", "composition": "overwrite", "condition": None}
-    rule_write.update({"clamp": None, "effect": None})
+    rule_write.update({"clamp": None, "phase": None, "priority": None, "telemetry_label": None})
     # PING's write and this rule both store energy in after_interactions: each authors a
     # priority, or the pair refuses as order-dependent.
     rule = {"id": "flagged_energy", "phase": "after_interactions", "condition": "flag > 0.5", "priority": 0, "writes": [rule_write]}
     append_rules(pack, [rule])
-    curriculum = _yaml(pack / "levels" / LEVEL / "curriculum.yaml")
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "PING", "FLAG"]}
-    _dump(pack / "levels" / LEVEL / "curriculum.yaml", curriculum)
+    level_doc = _yaml(pack / "levels" / LEVEL / "level.yaml")
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "PING", "FLAG"]}
+    _dump(pack / "levels" / LEVEL / "level.yaml", level_doc)
     return UniverseCompiler().compile(pack, use_cache=False)
 
 

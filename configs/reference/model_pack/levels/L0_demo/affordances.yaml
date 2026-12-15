@@ -15,7 +15,7 @@ affordances:
             value: "energy + 0.2"
         per_tick: []
         on_completion: []
-      available_when: "time_in_window(tick, 0, 24, 24)"
+      available_when: "time_in_window(tick, 0, 24)"
       requires: "energy >= 0.05"
 
     - name: SLEEP
@@ -29,7 +29,7 @@ affordances:
           - modify: "energy"
             value: "energy + 0.1"
         on_completion: []
-      available_when: "time_in_window(tick, 0, 24, 24)"
+      available_when: "time_in_window(tick, 0, 24)"
       requires: "energy >= 0.005"
 
     - name: WORK
@@ -45,6 +45,6 @@ affordances:
           - modify: "mood"
             value: "mood + 0.05"
         on_completion: []
-      available_when: "time_in_window(tick, 0, 24, 24)"
+      available_when: "time_in_window(tick, 0, 24)"
       requires: "energy >= 0.05"
 

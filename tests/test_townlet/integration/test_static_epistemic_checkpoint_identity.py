@@ -30,11 +30,11 @@ def _policy_pack(tmp_path: Path, name: str, architecture: str) -> Path:
     variables["variables"]["declarations"].append(
         {
             "id": "policy_charge",
-            "profile": "policy_item",
+            "item_profile": "policy_item",
             "scope": "item",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "bounds": None,
             "initial_value": 2.0,
             "exposed_to": [],
@@ -45,10 +45,11 @@ def _policy_pack(tmp_path: Path, name: str, architecture: str) -> Path:
     variables["variables"]["declarations"].append(
         {
             "id": "public_charge",
-            "profile": "policy_item",
+            "item_profile": "policy_item",
             "scope": "item",
             "type": "scalar",
             "lifetime": "episode",
+            "expression": None,
             "semantic_type": "custom",
             "bounds": None,
             "initial_value": 3.0,
@@ -67,9 +68,8 @@ def _policy_pack(tmp_path: Path, name: str, architecture: str) -> Path:
             "id": "policy_cell",
             "name": "Policy cell",
             "icon": "P",
-            "tags": ["policy"],
             "exclusive": True,
-            "vfs_profile": "policy_item",
+            "item_profile": "policy_item",
             "description": "Permission identity fixture",
             "duration": None,
             "cooldown": None,
@@ -131,7 +131,7 @@ async def test_policy_only_change_refuses_serving_and_resume_before_weight_mutat
     assert changed.current_checkpoint_path is None
 
     # Check the training receiver's own weights immediately around its real restore.
-    with DemoRunner(changed_pack, tmp_path / "training.db", checkpoint_dir, level_name=LEVEL, world_roster=changed.world_roster) as runner:
+    with DemoRunner(changed_pack, tmp_path / "training.db", checkpoint_dir, level_name=LEVEL) as runner:
         load = runner.load_checkpoint
         attempted = []
 

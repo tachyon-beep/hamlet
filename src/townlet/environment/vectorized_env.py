@@ -377,7 +377,7 @@ class VectorizedHamletEnv:
 
         Args:
             universe: CompiledUniverse artifact produced by UniverseCompiler (v2.1 hierarchical configs)
-            level_name: Which curriculum level to instantiate (e.g., "L0_0_minimal")
+            level_name: Which level to instantiate (e.g., "L0_0_minimal")
             num_agents: Number of parallel agents to simulate
             device: PyTorch device or device string (must be provided explicitly)
 
@@ -403,28 +403,27 @@ class VectorizedHamletEnv:
         self._reward_calculator = RewardCalculator(self)
         self.metadata = self.universe.level_summary(level_name)
 
-        curriculum = level.curriculum.curriculum
-        self.partial_observability = curriculum.active_vision != "global"
+        settings = level.settings
+        self.partial_observability = settings.active_vision != "global"
         # Normalized [0, 1] radius under partial vision; None (pass-all) under global vision.
-        self.vision_range = curriculum.vision_range
-        self.enabled_affordances = list(curriculum.enabled_affordances)
+        self.vision_range = settings.vision_range
+        self.enabled_affordances = list(settings.enabled_affordances)
         self.temporal_support_enabled = self.universe.stratum.stratum.temporal_support == "enabled"
-        self.temporal_active = level.curriculum.curriculum.active_temporal
+        self.temporal_active = settings.active_temporal
         # Temporal mechanics (day/night cycle) are only active when support is enabled
-        # and the curriculum marks temporal as active.
+        # and the level marks temporal as active.
         self.enable_temporal_mechanics = self.temporal_support_enabled and self.temporal_active
         # Curriculum day_length controls temporal encoding when mechanics are enabled.
         # When temporal mechanics are active, day_length must be explicitly specified.
         if self.enable_temporal_mechanics:
-            if level.curriculum.curriculum.day_length is None:
+            if settings.day_length is None:
                 raise ValueError(
-                    "curriculum.day_length is required when active_temporal=true and "
-                    "stratum.temporal_support='enabled'. No defaults allowed."
+                    "level.day_length is required when active_temporal=true and " "stratum.temporal_support='enabled'. No defaults allowed."
                 )
-            self.day_length = level.curriculum.curriculum.day_length
+            self.day_length = settings.day_length
         else:
             # Temporal inactive: allow day_length to be null; use metadata ticks_per_day (may be 0) when absent.
-            inactive_day_length = level.curriculum.curriculum.day_length
+            inactive_day_length = settings.day_length
             if inactive_day_length is None:
                 self.day_length = self.metadata.ticks_per_day
             else:
@@ -461,7 +460,7 @@ class VectorizedHamletEnv:
             )
         self.experiment_batch_label = experiment_label
         # The compiled token artifact IS the observation ABI (unit-3 Task-10 cut).
-        # Layout is stable across curriculum levels, while level-authored meter and
+        # Layout is stable across levels, while level-authored meter and
         # affordance parameters can change compiled static identity. The encoder must
         # therefore consume this selected level's spec.
         self.token_spec = level.token_spec
@@ -629,7 +628,7 @@ class VectorizedHamletEnv:
             # When temporal mechanics are disabled, interaction progress is unused but kept for typing consistency.
             self.interaction_progress.zero_()
 
-        # Initialize positions only for the curriculum's enabled affordances.
+        # Initialize positions only for the level's enabled affordances.
         self._place_episode_layout(self._current_vfs_context())
 
         # Built last: the token encoder reads the substrate, the meter columns, the
@@ -644,7 +643,7 @@ class VectorizedHamletEnv:
     def _build_token_publish_context(self) -> TokenPublishContext:
         """One tick's publisher inputs (token-obs spec §3).
 
-        `vision_range` is the substrate's visibility radius argument: the curriculum declares
+        `vision_range` is the substrate's visibility radius argument: the level declares
         `None` under full observability (pass-all) and the normalized fraction under POMDP. That is
         the ONLY thing partial observability changes about the observation — the TokenSpec
         is identical (spec §3; POMDP does not shrink or reshape the tensor).
@@ -882,6 +881,7 @@ class VectorizedHamletEnv:
             device=self.device,
             items_per_world=self.items_per_world,
             num_affordances=self.metadata.affordance_count,
+            day_length=self.level.settings.day_length if self.enable_temporal_mechanics else None,
             item_profiles=item_profiles,
         )
 
@@ -1114,7 +1114,7 @@ class VectorizedHamletEnv:
 
         Args:
             universe: CompiledUniverse with hierarchical configs
-            level_name: Curriculum level to instantiate (e.g., \"L0_0_minimal\").
+            level_name: Level to instantiate (e.g., \"L0_0_minimal\").
                 Must be provided explicitly; no default level selection is performed.
             num_agents: Number of parallel agents
             device: PyTorch device (explicit)
@@ -1658,6 +1658,7 @@ class VectorizedHamletEnv:
                     draws=self._vfs_draws(),
                     substrate=self.substrate,
                     variable_bounds=self._variable_bounds_by_name,
+                    day_length=self.vfs_registry.day_length,
                     interactions=None,
                     live=live,
                 )
@@ -1690,6 +1691,7 @@ class VectorizedHamletEnv:
                     draws=self._vfs_draws(),
                     substrate=self.substrate,
                     variable_bounds=self._variable_bounds_by_name,
+                    day_length=self.vfs_registry.day_length,
                     interactions=InteractionSlots(
                         self._action_executor.completed_slot, self._action_executor.interacted_slot, self.affordance_slots, None
                     ),
@@ -1806,6 +1808,7 @@ class VectorizedHamletEnv:
                 device=self.device,
                 draws=self._vfs_draws(),
                 variable_bounds=self._variable_bounds_by_name,
+                day_length=self.vfs_registry.day_length,
             ),
         )
         self._commit_vtc_transition_state(result)
@@ -2873,7 +2876,7 @@ class VectorizedHamletEnv:
     ) -> WorldRecord:
         self._require_phase("fresh-bound")
         if not isinstance(world_roster, WorldRosterDeclaration) or world_roster.to_dict() != self._world_roster.to_dict():
-            raise ValueError("restore must preserve the original authored roster manifest")
+            raise ValueError("restore must preserve the original roster manifest")
         destination = exact_world_ids(destination_world_ids)
         if set(destination) != set(self.world_ids) or destination != self.world_ids:
             raise ValueError("restore destination must be the fresh ENV's actual binding")

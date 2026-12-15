@@ -351,10 +351,10 @@ def continuous1d_env(
     set_meter_action_costs(config_dir / "levels" / "L0", "energy", move=0.005, interact=0.005)
 
     # Allow a full ten-unit traversal at half a unit per tick, plus interaction.
-    curriculum_path = config_dir / "levels" / "L0" / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["episode"]["time_limit"] = 24
-    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_path = config_dir / "levels" / "L0" / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["episode"]["time_limit"] = 24
+    level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
 
     universe = compile_universe(config_dir)
     return env_factory(universe=universe, level_name="L0", num_agents=1, device_override=device)
@@ -392,10 +392,10 @@ def continuous3d_env(
     set_meter_action_costs(config_dir / "levels" / "L0", "energy", move=0.005, interact=0.005)
 
     # Crossing three ten-unit axes in half-unit steps can take sixty ticks.
-    curriculum_path = config_dir / "levels" / "L0" / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["episode"]["time_limit"] = 64
-    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_path = config_dir / "levels" / "L0" / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["episode"]["time_limit"] = 64
+    level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
 
     # Extend the arena bounds and fixed points to three axes.
     arena_path = config_dir / "levels" / "L0" / "arena.yaml"

@@ -11,6 +11,7 @@ Integration:
 
 import json
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -23,6 +24,7 @@ from tensorboard.plugins.scalar.metadata import create_summary_metadata  # type:
 from torch.utils.tensorboard import SummaryWriter
 from torch.utils.tensorboard.summary import hparams as hparams_summaries
 
+from townlet.config.terminals_config import TERMINAL_ID_PATTERN
 from townlet.environment.reward_ledger import require_composition
 from townlet.population.runtime_registry import OwnedSinkBatch, TrainingStatus
 from townlet.training.episode import CompletionReason, completion_success
@@ -333,6 +335,10 @@ class TensorBoardLogger:
                 batch.batch_episode,
                 {"Batch/Vector_Ticks": batch.clocks.vector_ticks, "Batch/Live_Agent_Transitions": batch.clocks.eligible_transitions},
             )
+        if batch.measurements is not None:
+            values = {f"Measures/{row.name}": row.value for row in batch.measurements.readings if row.value is not None}
+            if values:
+                self._write_exact_scalars(batch.batch_episode, values)
         self.writer.add_text("Owned/Batch", receipt, batch.batch_episode)
         counts = {**payload["clocks"], "native_completions": payload["native_completions"]}
         self._write_exact_scalars(batch.batch_episode, {f"Owned/{unit}": count for unit, count in counts.items()})
@@ -371,15 +377,20 @@ class TensorBoardLogger:
             previous = _episode_count(event["from_stage"], "from_stage", 1)
             stage = _episode_count(event["to_stage"], "to_stage", 1)
             dwell = _episode_count(event["steps_at_stage"], "steps_at_stage", 0)
-            survival = _finite_episode_metric(event["survival_rate"], "survival_rate")
+            name, better = event["measure_name"], event["measure_better"]
+            if not isinstance(name, str) or re.fullmatch(TERMINAL_ID_PATTERN, name) is None:
+                raise ValueError("Curriculum transition requires a valid measure_name")
+            if better not in ("higher", "lower"):
+                raise ValueError("Curriculum transition measure_better must be higher or lower")
+            score = _finite_episode_metric(event["measure_value"], "measure_value")
             progress = _finite_episode_metric(event["learning_progress"], "learning_progress")
             entropy = _finite_episode_metric(event["entropy"], "entropy")
             reason = event["reason"]
             if reason not in ("advance", "retreat"):
                 raise ValueError("Unknown curriculum transition reason")
-            metrics: dict[str, int | float] = {"Stage": stage, "Survival_Rate": survival, "Learning_Progress": progress, "Entropy": entropy}
+            metrics: dict[str, int | float] = {"Stage": stage, f"Measures/{name}": score, "Learning_Progress": progress, "Entropy": entropy}
             summary = (
-                f"{reason.upper()} {previous}→{stage} | survival={survival:.3f}, learning={progress:.3f}, "
+                f"{reason.upper()} {previous}→{stage} | {name}={score:.6g} ({better} is better), learning={progress:.3f}, "
                 f"entropy={entropy:.3f}, steps_at_stage={dwell}, lane={lane}, world_episode_seq={sequence}"
             )
             rows.append((f"{world}/Curriculum/", metrics, summary))

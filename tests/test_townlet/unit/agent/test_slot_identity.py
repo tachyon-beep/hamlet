@@ -389,7 +389,10 @@ def _unvalidated_brain(row: str, aggregator: str, slot_identity: str) -> BrainCo
         type="token_set", row_encoder=row_encoder, token_embed_dim=8, aggregator=pool, slot_identity=slot_identity
     )
     return BrainConfig.model_construct(
-        description="swap probe", encoder=encoder, memory=NoMemoryConfig(type="none"), head=QHeadConfig(type="q", hidden=[8])
+        description="swap probe",
+        encoder=encoder,
+        memory=NoMemoryConfig(type="none"),
+        head=QHeadConfig(type="q", hidden=[8], activation="relu", layer_norm=True, dropout=0.0),
     )
 
 

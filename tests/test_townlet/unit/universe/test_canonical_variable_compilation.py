@@ -32,7 +32,7 @@ def _variable(identifier: str, scope: str, lifetime: str, dtype: str, **fields) 
         "scope": scope,
         "type": dtype,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
@@ -155,6 +155,7 @@ def test_exposed_deterministic_tensor_lowers_to_one_literal_default(tmp_path: Pa
                 "tensor2d",
                 shape=shape,
                 initial_value_mode=mode,
+                semantic_type="custom",
                 exposed_to=["agent"],
                 normalization={"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True},
             )
@@ -185,6 +186,7 @@ def test_exposed_random_tensor_refuses_before_runtime_allocation(tmp_path: Path,
                 shape=[2, 2],
                 initial_value_mode=mode,
                 initial_value_params=params,
+                semantic_type="custom",
                 exposed_to=["agent"],
                 normalization={"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True},
             )
@@ -202,7 +204,14 @@ def test_static_policy_survives_cold_and_messagepack_reload(tmp_path):
             _variable("literal", "global", "persistent", "scalar", initial_value=3.0, readable_by=["engine"], writable_by=[]),
             _variable("agent_literal", "agent", "episode", "scalar", initial_value=4.0, readable_by=["engine", "agent"], writable_by=[]),
             _variable(
-                "literal", "item", "episode", "scalar", profile="default_item", initial_value=5.0, readable_by=["engine"], writable_by=[]
+                "literal",
+                "item",
+                "episode",
+                "scalar",
+                item_profile="default_item",
+                initial_value=5.0,
+                readable_by=["engine"],
+                writable_by=[],
             ),
         ],
     )

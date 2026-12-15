@@ -61,7 +61,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "check", exit_on_error=False, help="Sample a world and compare the successors of its legal actions."
     )
     check_parser.add_argument("config_dir", help="Path to config pack")
-    check_parser.add_argument("--level", required=True, help="Curriculum level to sample.")
+    check_parser.add_argument("--level", required=True, help="Level to sample.")
     check_parser.add_argument("--ticks", required=True, type=int, help="Positive number of ticks to sample.")
     check_parser.add_argument("--seed", required=True, type=int, help="Nonnegative seed for the world and action sampling.")
 
@@ -86,9 +86,16 @@ def _print_summary(metadata: UniverseMetadata) -> None:
         print(line)
 
 
+def _world_roster_summary(ids: tuple[str, ...]) -> str:
+    """Keep multi-level tables readable. Level detail and JSON always list every ID."""
+    if len(ids) > 16:
+        return f"{ids[0]}..{ids[-1]} ({len(ids)} worlds)"
+    return ", ".join(ids)
+
+
 def _print_level_table(compiled: CompiledUniverse) -> None:
     """One row per level: its shape and the hashes a checkpoint or a transfer compares."""
-    header = ("Level", "Affordances", "Actions", "Obs Dim", "Cells", "VFS Hash", "Token Type Schema", "Layout Hash")
+    header = ("Level", "Affordances", "Actions", "Obs Dim", "Cells", "VFS Hash", "Token Type Schema", "Layout Hash", "World Roster")
     rows = [header]
     for name in compiled.available_levels:
         summary = compiled.level_summary(name)
@@ -103,6 +110,7 @@ def _print_level_table(compiled: CompiledUniverse) -> None:
                 level.vfs_hash[:16],
                 level.token_type_schema_hash[:16],
                 level.layout_hash[:16],
+                _world_roster_summary(level.run.identity.world_roster.world_ids),
             )
         )
     widths = [max(len(row[column]) for row in rows) for column in range(len(header))]
@@ -124,6 +132,8 @@ def _print_level_detail(compiled: CompiledUniverse, level_name: str) -> None:
             ("Actions", summary.action_count),
             ("Observation Dim", summary.observation_dim),
             ("Grid Cells", "N/A" if summary.grid_cells is None else summary.grid_cells),
+            ("World Roster", ", ".join(level.run.identity.world_roster.world_ids)),
+            ("Baselines", ", ".join(level.evaluation.baselines)),
             ("Agent State", ", ".join(agent_state_roster(level.vfs_variables))),
             ("VFS Hash", level.vfs_hash[:16]),
             ("Action Schema Hash", level.action_schema_hash[:16]),
@@ -195,8 +205,6 @@ def _print_token_census(compiled: CompiledUniverse, level_name: str) -> None:
         print(f"  Token Type Schema Hash : {level.token_type_schema_hash[:16]}")
     if level.layout_hash:
         print(f"  Layout Hash : {level.layout_hash[:16]}")
-    for advisory in level.token_advisories:
-        print(f"  ADVISORY: {advisory}")
     for line in degraded_lines(level.binding_degradations):
         print(line)
 
@@ -268,6 +276,8 @@ def _level_payload(compiled: CompiledUniverse, level_name: str) -> dict:
     level = compiled.get_level(level_name)
     return {
         "summary": _metadata_to_dict(compiled.level_summary(level_name)),
+        "world_roster": level.run.identity.world_roster.to_dict(),
+        "baselines": level.evaluation.model_dump(mode="json")["baselines"],
         "vfs_hash": level.vfs_hash,
         "action_schema_hash": level.action_schema_hash,
         "observation_schema_hash": level.observation_schema_hash,
@@ -343,6 +353,8 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
         payload: dict = {
             "artifact": str(artifact_path),
             "freshness": freshness,
+            "evaluation_worlds": compiled.evaluation_worlds.model_dump(mode="json"),
+            "evaluation_worlds_hash": compiled.evaluation_worlds_hash,
             "metadata": _metadata_to_dict(compiled.metadata),
         }
         if args.level is None:
@@ -354,6 +366,7 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
         _print_summary(compiled.metadata)
+        print("Evaluation worlds: " + ", ".join(compiled.evaluation_worlds.world_ids))
         if args.level is None:
             _print_level_table(compiled)
         else:
@@ -398,12 +411,25 @@ def _cmd_check(args: argparse.Namespace) -> int:
     if findings.sampled_ticks == 1:
         unit = "tick"
     sample = f"in {findings.sampled_ticks} {unit} from seed {args.seed}"
+    for advisory in findings.token_advisories:
+        print(f"ADVISORY: {advisory}")
     for group in findings.indistinguishable:
         print(f"Indistinguishable actions: {', '.join(group)} {sample}")
     for name in findings.never_legal:
         print(f"Never legal: {name} (not observed {sample})")
     for name in findings.never_fired:
         print(f"Terminal never fired: {name} (not observed {sample})")
+    for name, value in findings.last_measures:
+        if value is None:
+            print(f"Measure {name} validated (no complete episode {sample})")
+        else:
+            print(f"Measure {name}={value} (last complete episode {sample})")
+    for warning in findings.terminal_rounding:
+        print(
+            f"Float32 rounding may shift terminal '{warning.terminal_id}' by a tick. "
+            f"{warning.variable}={warning.value:.9g} near threshold {warning.threshold:.9g} "
+            f"after {warning.action} (tick={warning.world_tick}, sample={warning.sampled_tick}, seed={args.seed})"
+        )
     for dead_end in findings.dead_ends:
         reached = "before acting"
         if dead_end.after_action is not None:

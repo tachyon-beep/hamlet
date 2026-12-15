@@ -16,13 +16,12 @@ class ItemInstance:
 
     name: str | None
     icon: str | None
-    tags: tuple[str, ...]
 
     item_type: str  # Reference to ItemTypeConfig.id
     instance_id: int  # Unique instance ID (incrementing counter)
     position: tuple[int, ...] | tuple[float, ...]  # Spatial position (grid or continuous)
     vfs_index: int  # Flat item-arena row: world * items_per_world + slot (`VariableRegistry.item_world`)
-    vfs_profile: str  # VFS profile name (e.g., "food_stats", "weapon_stats")
+    item_profile: str  # VFS profile name (e.g., "food_stats", "weapon_stats")
 
     spawn_tick: int  # When item was spawned
     duration_total: int | None  # Total lifetime (None = permanent)

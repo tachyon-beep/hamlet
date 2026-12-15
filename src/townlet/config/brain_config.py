@@ -97,6 +97,9 @@ class LSTMConfig(_BrainDeclaration):
 class QHeadConfig(_BrainDeclaration):
     type: Literal["q"]
     hidden: list[Width]
+    activation: Activation
+    dropout: float = Field(ge=0.0, lt=1.0)
+    layer_norm: bool
 
 
 class DuelingStreamConfig(_BrainDeclaration):

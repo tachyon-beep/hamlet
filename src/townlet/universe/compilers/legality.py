@@ -12,7 +12,7 @@ from townlet.universe.ast_codec import encode_ast
 from townlet.universe.dto.action_metadata import RuntimeActionSpace
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
-from townlet.universe.raw_configs_v21 import CurriculumLevel
+from townlet.universe.raw_configs_v21 import RawLevel
 from townlet.universe.source_map import SourceMap, locate
 from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import Symbol
@@ -61,6 +61,7 @@ class Predicate:
             draws().stream(self.site, frame.shape) if self.uses_draws else None,
             substrate=substrate,
             variable_bounds=registry.variable_bounds,
+            day_length=registry.day_length,
             interactions=None,
         )
         return Evaluator(frame, context).settled_live(expr.ast, site=self.site, live=live)
@@ -102,7 +103,7 @@ class CompiledLegality:
 
 
 def lower_legality(
-    level: CurriculumLevel,
+    level: RawLevel,
     runtime_actions: RuntimeActionSpace,
     checked: Mapping[str, Expr],
     *,
@@ -118,7 +119,18 @@ def lower_legality(
             # context offers history. A read-free scalar here is constant.
             frame = Frame(1, ())
             context = ExecutionContext(
-                frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
+                frame,
+                {},
+                torch.device("cpu"),
+                None,
+                None,
+                None,
+                None,
+                None,
+                substrate=None,
+                variable_bounds=None,
+                interactions=None,
+                day_length=level.settings.day_length,
             )
             try:
                 value = Evaluator(frame, context).settled(expr.ast)
@@ -138,7 +150,7 @@ def lower_legality(
 
     affordances: dict[str, Gate] = {}
     requirements: dict[str, Gate] = {}
-    deployed = set(level.curriculum.curriculum.enabled_affordances)
+    deployed = set(level.settings.enabled_affordances)
     for index, affordance in enumerate(level.affordances.affordances):
         if affordance.name in deployed:
             for field, gates in (("available_when", affordances), ("requires", requirements)):
@@ -168,8 +180,23 @@ def lower_legality(
                 CompilationMessage(
                     code=ErrorCode.NO_LEGAL_ACTION,
                     message="No enabled action can be legal on this level. Enable a usable action or change its predicate.",
-                    location=locate(source_map, f"levels/{level.name}/curriculum:enabled_actions"),
+                    location=locate(source_map, f"levels/{level.name}/level:enabled_actions"),
                 )
             ],
         )
+    for name, baseline in level.evaluation.baselines.items():
+        if baseline.kind != "constant":
+            continue
+        if not any(action.enabled and action.name == baseline.action for action in runtime_actions.actions):
+            key = f"evaluation:baselines.{name}.action"
+            raise CompilationError(
+                CompilationStage.LEVELS.label,
+                [
+                    CompilationMessage(
+                        code=ErrorCode.EVALUATION_BASELINE_ACTION,
+                        message=f"Baseline {name!r} requires an enabled canonical action on {level.name!r}, got {baseline.action!r}.",
+                        location=locate(source_map, f"levels/{level.name}/{key}", locate(source_map, key)),
+                    )
+                ],
+            )
     return CompiledLegality(tuple(actions.items()), tuple(affordances.items()), tuple(requirements.items()))

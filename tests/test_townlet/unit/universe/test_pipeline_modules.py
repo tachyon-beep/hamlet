@@ -164,9 +164,9 @@ def test_validate_v21_semantics_rejects_affordance_interaction_with_unknown_mete
 
 def test_validate_v21_semantics_rejects_unknown_enabled_affordance(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
-    training_path = config_dir / "levels" / "L0_test" / "curriculum.yaml"
+    training_path = config_dir / "levels" / "L0_test" / "level.yaml"
     training_doc = yaml.safe_load(training_path.read_text())
-    training_doc["curriculum"]["enabled_affordances"].append("BOGUS_JOB")
+    training_doc["level"]["enabled_affordances"].append("BOGUS_JOB")
     training_path.write_text(yaml.safe_dump(training_doc, sort_keys=False))
 
     raw = load_v21_configs(config_dir)
@@ -182,7 +182,7 @@ def test_validate_v21_semantics_has_no_fallback_for_required_training_fields(tmp
     """
     config_dir = _copy_experiment(tmp_path)
     raw = load_v21_configs(config_dir)
-    del raw.levels["L0_test"].curriculum.curriculum.enabled_affordances
+    del raw.levels["L0_test"].settings.enabled_affordances
 
     with pytest.raises(AttributeError, match="enabled_affordances"):
         validate_v21_semantics(raw, config_dir, source_map=None)

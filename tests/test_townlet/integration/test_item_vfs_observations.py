@@ -212,7 +212,7 @@ def test_qualified_item_policy_and_observation_cold_cache_two_resets(tmp_path, c
     (pack / "levels/L0_smoke/items.yaml").unlink()
     path = pack / "variables.yaml"
     declarations = yaml.safe_load(path.read_text())
-    food = next(v for v in declarations["variables"]["declarations"] if v.get("profile") == "food")
+    food = next(v for v in declarations["variables"]["declarations"] if v.get("item_profile") == "food")
     food["readable_by"] = ["engine"]
     path.write_text(yaml.safe_dump(declarations, sort_keys=False))
     training_path = pack / "levels/L0_smoke/run.yaml"

@@ -9,14 +9,15 @@ from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.arena_config import ArenaConfig
 from townlet.config.brain_config import BrainConfig
-from townlet.config.curriculum_config import CurriculumConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.environment_config import EnvironmentConfig
-from townlet.config.evaluation_config import EvaluationConfig
+from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
+from townlet.config.level_config import LevelConfig
+from townlet.config.measures_config import MeasuresConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
@@ -29,12 +30,12 @@ from townlet.universe.source_map import SourceMap
 
 
 @dataclass(frozen=True)
-class CurriculumLevel:
+class RawLevel:
     """The effective level declarations, retaining authored brain replacement separately from its pack baseline."""
 
     name: str
     family_values: FamilyValues
-    curriculum: CurriculumConfig
+    settings: LevelConfig
     arena = OptionalConfig("arena", ArenaConfig)
     affordances = RequiredConfig("affordances", AffordancesV2Config)
     rules = OptionalConfig("rules", RulesConfig)
@@ -43,6 +44,7 @@ class CurriculumLevel:
     learner = RequiredConfig("learner", LearnerConfig)
     run = RequiredConfig("run", RunConfig)
     evaluation = RequiredConfig("evaluation", EvaluationConfig)
+    measures = OptionalConfig("measures", MeasuresConfig)
     brain = OptionalConfig("brain", BrainConfig)
     items_appearance = OptionalConfig("items_appearance", ItemsAppearanceConfig)
 
@@ -56,10 +58,11 @@ class RawConfigsV21:
     """A parsed pack. Run-time projections do not determine its declaration roster."""
 
     family_values: FamilyValues
-    levels: dict[str, CurriculumLevel]
+    levels: dict[str, RawLevel]
     experiment_dir: Path
     source_map: SourceMap
     experiment = RequiredConfig("experiment", ExperimentConfig)
+    evaluation_worlds = RequiredConfig("evaluation_worlds", EvaluationWorlds)
     stratum = RequiredConfig("stratum", StratumConfig)
     environment = RequiredConfig("environment", EnvironmentConfig)
     actions = RequiredConfig("actions", ActionsConfig)
@@ -81,7 +84,7 @@ class RawConfigsV21:
     def action_label_overrides(self) -> dict[int, str] | None:
         return self._labels.custom if self._labels is not None else None
 
-    def brain_for_level(self, level: CurriculumLevel) -> BrainConfig:
+    def brain_for_level(self, level: RawLevel) -> BrainConfig:
         brain = self.brain if level.brain is None else level.brain
         assert brain is not None  # Declaration admission requires an effective brain.
         return brain
@@ -96,7 +99,7 @@ class RawConfigsV21:
         return cls(
             family_values=scope_values(parsed, None),
             levels={
-                name: CurriculumLevel(name, scope_values(parsed, name), typed_decl(lowered[name, "curriculum"], CurriculumConfig).value)
+                name: RawLevel(name, scope_values(parsed, name), typed_decl(lowered[name, "level"], LevelConfig).value)
                 for name in store.level_names
             },
             experiment_dir=store.experiment_dir,

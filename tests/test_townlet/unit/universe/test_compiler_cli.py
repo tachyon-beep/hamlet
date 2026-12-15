@@ -7,6 +7,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import yaml
+
 from scripts import validate_compiler_cli
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters_text
 from townlet.universe import __main__ as compiler_cli
@@ -89,6 +91,63 @@ def test_cli_inspect_json_output(tmp_path, capsys) -> None:
     assert level_payload["token_census"] == payload["levels"]["L0_test"]["token_census"]
 
 
+def test_inspect_reports_each_compiled_training_roster_in_lane_order(tmp_path, capsys) -> None:
+    pack = _copy_experiment(tmp_path)
+    level = pack / "levels/L0_test"
+    other = shutil.copytree(level, pack / "levels/L1_test")
+    for folder, worlds in ((level, 2), (other, 12)):
+        path = folder / "run.yaml"
+        declaration = yaml.safe_load(path.read_text())
+        declaration["run"]["identity"]["worlds"] = worlds
+        path.write_text(yaml.safe_dump(declaration))
+
+    compiled = UniverseCompiler().compile(pack)
+    expected = {"L0_test": ["w0", "w1"], "L1_test": [f"w{i}" for i in range(12)]}
+    for name, ids in expected.items():
+        identity = compiled.get_level(name).run.identity
+        assert identity.world_roster.world_ids == tuple(ids)
+        assert identity.world_roster is identity.world_roster
+        assert set(identity.model_dump()) == {"seed", "episodes", "worlds"}
+
+    # Inspect the artifact alone, without any YAML to supply or override its world count.
+    artifact = _cache_path(pack).rename(tmp_path / "artifact.msgpack")
+    shutil.rmtree(pack)
+    capsys.readouterr()
+    for args in ([], ["--level", "L1_test"]):
+        assert compiler_cli.main(["inspect", str(artifact), *args]) == 0
+        table = capsys.readouterr().out
+        assert "World Roster" in table
+        assert compiler_cli.main(["inspect", str(artifact), *args, "--format", "json"]) == 0
+        payload = json.loads(capsys.readouterr().out)
+        levels = {payload["level"]: payload} if args else payload["levels"]
+        for name, row in levels.items():
+            ids = expected[name]
+            assert ", ".join(ids) in table
+            assert row["world_roster"] == {"schema": "world-roster-v1", "world_ids": ids}
+
+
+def test_inspect_summarizes_large_batches_but_keeps_every_world_in_detail(tmp_path, capsys) -> None:
+    pack = _copy_experiment(tmp_path)
+    path = pack / "levels/L0_test/run.yaml"
+    declaration = yaml.safe_load(path.read_text())
+    declaration["run"]["identity"]["worlds"] = 1024
+    path.write_text(yaml.safe_dump(declaration))
+    UniverseCompiler().compile(pack)
+    capsys.readouterr()
+
+    assert compiler_cli.main(["inspect", str(pack)]) == 0
+    summary = capsys.readouterr().out
+    assert "w0..w1023 (1024 worlds)" in summary
+    assert "w512" not in summary
+
+    assert compiler_cli.main(["inspect", str(pack), "--level", "L0_test"]) == 0
+    detail = capsys.readouterr().out
+    ids = [f"w{i}" for i in range(1024)]
+    assert ", ".join(ids) in detail
+    assert compiler_cli.main(["inspect", str(pack), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["levels"]["L0_test"]["world_roster"]["world_ids"] == ids
+
+
 def test_cli_validate_skips_cache(tmp_path, capsys) -> None:
     config_dir = _copy_experiment(tmp_path)
     before = sorted((config_dir / ".compiled").glob("*"))
@@ -126,7 +185,6 @@ variables:
       writable_by: [engine]
       scope: global
       lifetime: persistent
-      semantic_type: custom
       type: scalar
       exposed_to: []
       initial_value: 0.0
@@ -137,7 +195,6 @@ variables:
       writable_by: [engine]
       scope: global
       lifetime: persistent
-      semantic_type: custom
       type: scalar
       exposed_to: []
       initial_value: 0.0

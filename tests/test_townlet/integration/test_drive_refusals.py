@@ -30,7 +30,7 @@ def _refusals(tmp_path: Path, pack: Path, drive: str, change: Callable[[dict], N
     copy = shutil.copytree(pack, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     path = copy / drive
     document = yaml.safe_load(path.read_text())
-    change(document["drive"])
+    change(document[path.stem])
     path.write_text(yaml.safe_dump(document, sort_keys=False))
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(copy, use_cache=False, write_cache=False)
@@ -93,9 +93,10 @@ _KEY = f"levels/{MODEL_LEVEL}/drive:"
     ],
 )
 def test_term_refusal_is_located_at_its_field(tmp_path, change, code, field, message):
-    path, issues = _refusals(tmp_path, MODEL, _MODEL_DRIVE, change)
+    family = "learner" if field.startswith("intrinsic.") else "drive"
+    path, issues = _refusals(tmp_path, MODEL, f"levels/{MODEL_LEVEL}/{family}.yaml", change)
     issue = _one(issues, code, message)
-    assert f"{_KEY}{field}" in issue.message
+    assert f"levels/{MODEL_LEVEL}/{family}:{field}" in issue.message
     assert _located_line(path, issue).startswith(f"{field.rpartition('.')[2]}:")
 
 
@@ -109,7 +110,7 @@ def test_affordance_scope_read_is_refused_at_its_term(tmp_path):
             "scope": "affordance",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],

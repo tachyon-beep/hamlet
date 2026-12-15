@@ -65,7 +65,7 @@ def _brain(encoder: str, memory: str, slot_identity: str) -> dict[str, Any]:
             "description": "rule table row",
             "encoder": {"type": "token_set", "token_embed_dim": 8, "slot_identity": slot_identity, **ENCODERS[encoder]},
             "memory": memory_block,
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     }
 
@@ -106,6 +106,7 @@ def _row_twins(pack: Path) -> None:
                 "scope": "affordance",
                 "type": "scalar",
                 "lifetime": "episode",
+                "expression": None,
                 "semantic_type": "custom",
                 "exposed_to": ["agent"],
                 "initial_value": {"BED": 0.5, "FOOD": 0.5},
@@ -119,11 +120,11 @@ def _row_twins(pack: Path) -> None:
 
 
 def _partial_vision(pack: Path) -> None:
-    def curriculum(payload: dict[str, Any]) -> None:
-        payload["curriculum"]["active_vision"] = "partial"
-        payload["curriculum"]["vision_range"] = 0.5
+    def settings(payload: dict[str, Any]) -> None:
+        payload["level"]["active_vision"] = "partial"
+        payload["level"]["vision_range"] = 0.5
 
-    _edit(_level_dir(pack) / "curriculum.yaml", curriculum)
+    _edit(_level_dir(pack) / "level.yaml", settings)
 
 
 FIXTURES = {
@@ -144,9 +145,11 @@ def _copy(tmp_path: Path, fixture: str, brain: dict[str, Any], *, memory: str) -
     (pack / "brain.yaml").write_text(yaml.safe_dump(brain, sort_keys=False))
     if memory == "lstm":
         learner = _level_dir(pack) / "learner.yaml"
-        shutil.copy(RECURRENT_LEARNER, learner)
+        recurrent = yaml.safe_load(RECURRENT_LEARNER.read_text())["learner"]
 
         def small_replay(payload: dict[str, Any]) -> None:
+            # Keep this level's curiosity policy when adopting sequential replay.
+            payload["learner"].update(replay=recurrent["replay"], update=recurrent["update"])
             payload["learner"]["replay"].update(capacity=1000, batch_size=8, min_size=16)
 
         _edit(learner, small_replay)
@@ -270,7 +273,7 @@ def test_a_recurrent_flat_brain_compiles_twins_unchecked(tmp_path):
             "description": "flat recurrent",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "lstm", "hidden_size": 8, "num_layers": 1, "dropout": 0.0},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     }
     pack, level = _copy(tmp_path, "twins", flat, memory="lstm")
@@ -294,7 +297,7 @@ def _fixture_spec(fixture: str) -> TokenSpec:
             "description": "flat",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "none"},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     }
     pack, level = _copy(root, fixture, brain, memory="none")

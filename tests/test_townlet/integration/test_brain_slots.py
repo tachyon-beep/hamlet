@@ -12,7 +12,6 @@ import yaml
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.fixtures.replay_config import with_sequences
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.training.checkpoint_utils import assert_checkpoint_dimensions, attach_universe_metadata
 from townlet.training.transfer import TransferIdentity
@@ -28,7 +27,6 @@ def _last_update_loss(population) -> float:
 
 
 _LEVEL = "L0_test"
-_WORLDS = ("one", "two")
 
 
 def _pack(root, *, encoder, memory, head, sequential, slot_identity="none", aggregator=None, row_encoder=None):
@@ -54,7 +52,7 @@ def _pack(root, *, encoder, memory, head, sequential, slot_identity="none", aggr
         ),
         "memory": {"type": "lstm", "hidden_size": 8, "num_layers": 1, "dropout": 0.0} if memory == "lstm" else {"type": "none"},
         "head": (
-            {"type": "q", "hidden": [4]}
+            {"type": "q", "hidden": [4], "activation": "tanh", "layer_norm": False, "dropout": 0.25}
             if head == "q"
             else {
                 "type": "dueling_q",
@@ -67,9 +65,9 @@ def _pack(root, *, encoder, memory, head, sequential, slot_identity="none", aggr
     (pack / "brain.yaml").write_text(yaml.safe_dump({"brain": brain}, sort_keys=False))
     level = pack / "levels" / _LEVEL
     docs = read_level_documents(level)
-    docs["run"]["identity"].update(worlds=len(_WORLDS), episodes=6)
+    docs["run"]["identity"].update(worlds=2, episodes=6)
     docs["run"]["envelope"]["checkpoint_interval"] = 2
-    docs["curriculum"]["episode"]["time_limit"] = 8
+    docs["level"]["episode"]["time_limit"] = 8
     docs["learner"]["replay"].update(batch_size=2, min_size=2)
     docs["learner"]["update"]["train_frequency"] = 1
     if sequential:
@@ -111,7 +109,6 @@ def test_new_slot_combinations_train_and_resume(tmp_path, monkeypatch, encoder, 
             db_path=output / "run.db",
             checkpoint_dir=output / "checkpoints",
             level_name=_LEVEL,
-            world_roster=WorldRosterDeclaration(_WORLDS),
         ) as runner:
             if stop:
                 complete = runner._complete_training_episode
@@ -220,7 +217,6 @@ def test_learned_slot_identity_compiles_twin_variables_and_trains(tmp_path, row_
         db_path=output / "run.db",
         checkpoint_dir=output / "checkpoints",
         level_name=_LEVEL,
-        world_roster=WorldRosterDeclaration(_WORLDS),
     ) as runner:
         runner.run()
         population = runner.population
@@ -249,3 +245,17 @@ def test_checkpoint_observation_and_transfer_require_the_right_encoder(tmp_path,
             TransferIdentity.from_universe(universe, _LEVEL)
     else:
         TransferIdentity.from_universe(universe, _LEVEL)
+
+
+def test_compiler_names_missing_q_head_fields_on_old_pack(tmp_path):
+    pack = _pack(tmp_path, encoder="flat_mlp", memory="none", head="q", sequential=False)
+    path = pack / "brain.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["brain"]["head"] = {"type": "q", "hidden": []}
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(CompilationError) as exc:
+        _compile(pack)
+    message = str(exc.value)
+    assert "brain.yaml:" in message
+    for field in ("activation", "layer_norm", "dropout"):
+        assert f"head.{field}" in message

@@ -28,18 +28,17 @@ axes by ``shape`` alone; there is no hand-kept list of admitted functions anywhe
 
 from __future__ import annotations
 
-import functools
 import math
 import operator
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from dataclasses import fields as dataclass_fields
 from functools import reduce
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import torch
 
-from townlet.world.expression.ast_nodes import ASTNode, Constant, OperatorType, PathAccess, UnaryOp, Variable
+from townlet.world.expression.ast_nodes import ASTNode, Constant, OperatorType, PathAccess, UnaryOp, Variable, WindowBound
 from townlet.world.expression.domain import KernelResult, Typed, select_poison, union_poison
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -70,6 +69,7 @@ FAMILY_ORDER: tuple[str, ...] = (
     FAMILY_AFFORDANCE,
 )
 
+REQUIRES_DAY_LENGTH = "the level's resolved day_length"
 REQUIRES_HISTORY = "temporal history on the context"
 REQUIRES_POSITIONS = "agent and affordance positions on the context"
 REQUIRES_RANDOM = "a random stream on the context"
@@ -83,6 +83,7 @@ reduction (a read context that carries it), and it makes a global expression tha
 stored, never inlined into a consumer (``townlet.vfs.namespace.expression_sources``)."""
 EVERY_REQUIREMENT = frozenset(
     {
+        REQUIRES_DAY_LENGTH,
         REQUIRES_HISTORY,
         REQUIRES_POSITIONS,
         REQUIRES_RANDOM,
@@ -101,7 +102,7 @@ function that computes from its arguments alone, history operators included (the
 other arguments are literals)."""
 SHAPE_AGENT_ROWS = "agent rows"
 """One row per agent whatever the arguments: the functions that read the agent positions
-the context carries. In a global expression (no agent axis) such a call refuses."""
+the context carries. A global expression may use such a call inside a reduction."""
 SHAPE_DRAW = "draw"
 """One independent draw per row: the join of the arguments' axes with the row axis of the
 context the call runs in (per world in a global expression or on a global target, per
@@ -109,7 +110,7 @@ agent in an agent expression, an action write or on an agent target), so a liter
 call still draws once per row, never once for the whole batch."""
 SHAPE_AGENT_REDUCTION = "agent reduction"
 """One value per world from one value per agent: the argument's rows must be ``agent`` and the
-result's rows are ``scalar``. The agent reductions (``sum_agents`` and its family)."""
+result's rows are ``scalar``. The predicate is scalar or agent-shaped and the fallback is scalar."""
 SHAPES = frozenset({SHAPE_POINTWISE, SHAPE_AGENT_ROWS, SHAPE_DRAW, SHAPE_AGENT_REDUCTION})
 
 
@@ -126,6 +127,8 @@ class FunctionFacts:
     #: Each item profile's bounded state, ``{profile: {name: (low, high)}}``, with every declared
     #: profile a key: an item read is bounded where every profile its binding can have bounds it.
     item_bounds: Mapping[str, Mapping[str, tuple[float, float]]]
+    #: All levels an expression can run on. None means the level has no active clock.
+    day_lengths: Mapping[str, int | None]
 
 
 LiteralRule = Callable[[str, tuple[ASTNode, ...], FunctionFacts | None, Mapping[str, "Symbol"]], list[tuple[str | None, str]]]
@@ -150,11 +153,12 @@ class FunctionSpec:
     literal_rules: tuple[LiteralRule, ...]
 
 
-def _number_literal(node: ASTNode) -> int | float | None:
+def number_literal(node: ASTNode) -> int | float | None:
+    """Read a signed numeric literal without evaluating any expression or state."""
     if isinstance(node, Constant) and type(node.value) in {int, float}:
         return cast(int | float, node.value)
     if isinstance(node, UnaryOp) and node.op == OperatorType.SUB:
-        operand = _number_literal(node.operand)
+        operand = number_literal(node.operand)
         return None if operand is None else -operand
     return None
 
@@ -165,28 +169,34 @@ def _literal_int_at(index: int, label: str) -> LiteralRule:
     def check(
         name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
     ) -> list[tuple[str | None, str]]:
-        if index < len(args) and type(_number_literal(args[index])) is not int:
+        if index < len(args) and type(number_literal(args[index])) is not int:
             return [(None, f"Function '{name}' takes its {label} as an integer literal.")]
         return []
 
     return check
 
 
-def _positive_period(
+def _active_clock(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
-    if len(args) == 4:
-        period = _number_literal(args[3])
-        if period is None or isinstance(period, bool) or not period > 0:
-            return [(None, f"Function '{name}' takes its period as a positive number literal (the clock's period).")]
-    return []
+    if len(args) != 3 or facts is None:
+        return []
+    return [
+        (
+            None,
+            f"calls {name}() on level {level!r}, which has no active clock. "
+            "Set stratum.temporal_support to 'enabled', set level.active_temporal to true and declare a positive level.day_length.",
+        )
+        for level, period in facts.day_lengths.items()
+        if period is None or period <= 0
+    ]
 
 
 def _one_hot_classes(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
     if len(args) == 2:
-        width = _number_literal(args[1])
+        width = number_literal(args[1])
         if type(width) is not int or width < 2:
             return [(None, f"Function '{name}' classes must be an integer literal >= 2.")]
     return []
@@ -223,7 +233,7 @@ def _element_index(
 ) -> list[tuple[str | None, str]]:
     if len(args) >= 2:
         width = _width(args[0], facts, symbols)
-        index = _number_literal(args[1])
+        index = number_literal(args[1])
         if width is not None and type(index) is int and not 0 <= index < width:
             return [
                 ("EXPRESSION-INDEX-RANGE", f"calls {name}() with index {index} into declared width {width}: an index is 0 to {width - 1}.")
@@ -235,7 +245,7 @@ def _uniform_bounds(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
     if len(args) == 2:
-        low, high = map(_number_literal, args)
+        low, high = map(number_literal, args)
         if low is not None and high is not None and low > high:
             return [
                 (
@@ -249,7 +259,7 @@ def _uniform_bounds(
 
 def _std(name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]) -> list[tuple[str | None, str]]:
     if len(args) == 2:
-        std = _number_literal(args[1])
+        std = number_literal(args[1])
         if std is not None and std < 0:
             return [
                 (
@@ -301,7 +311,7 @@ def _affordance_reference(*, positional: bool, consequence: str | None) -> Liter
             (
                 "EXPRESSION-AFFORDANCE-UNDEPLOYED",
                 f"calls {name}({target.value!r}), but level '{level}' does not deploy '{target.value}' "
-                f"(curriculum.enabled_affordances), {consequence}. {remedy}, or read a deployed one.",
+                f"(level.enabled_affordances), {consequence}. {remedy}, or read a deployed one.",
             )
             for level, deployed in sorted(facts.deployed.items())
             if target.value not in deployed
@@ -442,7 +452,7 @@ def _history_alpha(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
     if len(args) >= 2:
-        alpha = _number_literal(args[1])
+        alpha = number_literal(args[1])
         if alpha is None:
             return [(None, f"Function '{name}' takes its smoothing alpha as a numeric literal; got a computed value")]
         if not 0.0 < alpha <= 1.0:
@@ -736,6 +746,8 @@ def require_context(spec: FunctionSpec, context: ExecutionContext) -> None:
     requirements, and every such site builds its context with them, so a miss here is an
     engine defect, never an authoring error.
     """
+    if REQUIRES_DAY_LENGTH in spec.requires and (type(context.day_length) is not int or context.day_length <= 0):
+        raise RuntimeError(f"Engine defect: '{spec.name}' needs a positive resolved level.day_length on its execution context")
     if REQUIRES_POSITIONS in spec.requires:
         missing = [
             label
@@ -837,8 +849,12 @@ def _perlin_2d(x: torch.Tensor, y: torch.Tensor, seed: int) -> torch.Tensor:
     xf = x - xi.to(dtype=torch.float32)
     yf = y - yi.to(dtype=torch.float32)
 
+    # The hash retains only the low 32 bits. Reduce in Python before adding to
+    # the tensor so multiplying a valid int64 seed cannot overflow a Torch scalar.
+    seed_hash = (seed * 1446648777) & 0xFFFFFFFF
+
     def _hash(ix: torch.Tensor, iy: torch.Tensor) -> torch.Tensor:
-        return (ix * 374761393 + iy * 668265263 + seed * 1446648777) & 0xFFFFFFFF
+        return (ix * 374761393 + iy * 668265263 + seed_hash) & 0xFFFFFFFF
 
     aa = _hash(xi, yi)
     ab = _hash(xi, yi + 1)
@@ -854,13 +870,6 @@ def _perlin_2d(x: torch.Tensor, y: torch.Tensor, seed: int) -> torch.Tensor:
     y2 = _lerp(x3, x4, _fade(xf))
 
     return _lerp(y1, y2, _fade(yf))
-
-
-def _eval_perlin(name: str, args: list[Any]) -> torch.Tensor:
-    x = cast(torch.Tensor, args[0])
-    y = cast(torch.Tensor, args[1]) if len(args) > 1 else torch.zeros_like(x)
-    seed = _scalar_int(args[2], name) if len(args) > 2 else 0
-    return _perlin_2d(x, y, seed)
 
 
 # --- Evaluation functions -------------------------------------------------------------
@@ -1180,11 +1189,16 @@ def _eval_any(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple
 
 
 def _eval_where(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
-    args: list[Any] = [operand.value for operand in operands]
-    condition, if_true, if_false = args
+    condition, if_true, if_false = operands
+    return _select(condition, if_true, if_false)
+
+
+def _select(condition: Typed, if_true: Typed, if_false: Typed) -> KernelResult:
+    """Select each row's value and propagate only the selected branch's domain errors."""
+    mask = _broadcast_bool_mask(cast(torch.Tensor, condition.value), if_true.rank)
     return KernelResult(
-        torch.where(_broadcast_bool_mask(condition, operands[1].rank), if_true, if_false),
-        select_poison(operands[0], operands[1].poison, operands[2].poison),
+        torch.where(mask, cast(torch.Tensor, if_true.value), cast(torch.Tensor, if_false.value)),
+        select_poison(condition, if_true.poison, if_false.poison),
     )
 
 
@@ -1314,31 +1328,84 @@ def _eval_uniform(operands: list[Typed], context: ExecutionContext, arg_nodes: t
 
 
 def _eval_perlin_noise(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    args: list[Any] = [operand.value for operand in operands]
-    return _eval_perlin("perlin_noise", args)
+    x = cast(torch.Tensor, operands[0].value)
+    y = cast(torch.Tensor, operands[1].value) if len(operands) > 1 else torch.zeros_like(x)
+    seed = _scalar_int(cast(torch.Tensor, operands[2].value), "perlin_noise") if len(operands) > 2 else 0
+    return _perlin_2d(x, y, seed)
 
 
-def _eval_simplex_noise(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    args: list[Any] = [operand.value for operand in operands]
-    return _eval_perlin("simplex_noise", args)
+def _wrap_float_ticks(whole: torch.Tensor, period: int) -> torch.Tensor:
+    """Take a finite float32 integer modulo a long day without narrowing either operand."""
+    # A float can be larger than int64. fmod keeps the signed residue small enough
+    # to convert even for a negative time just before the end of a very long day.
+    ticks = whole.double()
+    divisor = float(period)
+    residue = torch.fmod(ticks, divisor)
+    wrapped = torch.remainder(residue.long(), period)
+    difference = int(divisor) - period
+    if difference == 0:
+        return wrapped
+
+    # A period above 2**53 may round to a different integer in double. In that case
+    # ticks = quotient * divisor + residue, so add quotient * difference modulo period.
+    # For finite float32 ticks the quotient has at most 75 bits. Recover it in two
+    # exact blocks (at most 43 and 32 bits) and reduce the high correction once more.
+    block = 2**32
+    low = torch.fmod(ticks, divisor * block)
+    high_turns = torch.round((ticks - low) / (divisor * block))
+    low_turns = torch.round((low - residue) / divisor)
+    correction = high_turns * difference * block
+    extra = torch.fmod(correction, divisor)
+    extra_turns = torch.round((correction - extra) / divisor)
+    for delta in (extra.long(), (low_turns + extra_turns).long() * difference):
+        # Start in [-period, 0) for a positive adjustment so int64 addition stays in range.
+        wrapped = torch.remainder(torch.where(delta > 0, wrapped - period, wrapped) + delta, period)
+    return wrapped
+
+
+def _clock_point(value: torch.Tensor, period: int) -> tuple[torch.Tensor, torch.Tensor | None]:
+    """Order points around the day by their nearest tick and a signed offset."""
+    if not value.is_floating_point():
+        return torch.remainder(value, period), None
+    # Adding a day to a small negative time can erase its fraction. Split first,
+    # using offsets in [-0.5, 0.5) so equivalent half ticks always sort together.
+    whole = torch.round(value)
+    offset = value - whole
+    carry = (offset == 0.5).to(value.dtype)
+    whole = whole + carry
+    offset = offset - carry
+    if period <= 2**24:
+        return torch.remainder(whole, period).long(), offset
+    return _wrap_float_ticks(whole, period), offset
+
+
+def _clock_before(left: tuple[torch.Tensor, torch.Tensor | None], right: tuple[torch.Tensor, torch.Tensor | None]) -> torch.Tensor:
+    first, first_offset = left
+    second, second_offset = right
+    before = first < second
+    if first_offset is None:
+        if second_offset is None:
+            return before
+        return before | ((first == second) & (second_offset > 0))
+    if second_offset is None:
+        return before | ((first == second) & (first_offset < 0))
+    return before | ((first == second) & (first_offset < second_offset))
 
 
 def _eval_time_in_window(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    args: list[Any] = [operand.value for operand in operands]
-    # One common dtype: an integer clock read against a fractional window or period is not truncated.
-    dtype = functools.reduce(torch.promote_types, (arg.dtype for arg in args))
-    time_value, start_raw, end_raw, period = (arg.to(device=args[0].device, dtype=dtype) for arg in args)
-    hour = torch.remainder(time_value, period)
-    start = torch.remainder(start_raw, period)
-    end = torch.remainder(end_raw, period)
-
-    always_open = torch.remainder(end_raw - start_raw, period) == 0
-    non_wrapping = start < end
-    inside_non_wrapping = (hour >= start) & (hour < end)
-    inside_wrapping = (hour >= start) | (hour < end)
-    return torch.where(
-        always_open, torch.ones_like(inside_non_wrapping, dtype=torch.bool), torch.where(non_wrapping, inside_non_wrapping, inside_wrapping)
-    )
+    period = context.day_length
+    assert period is not None  # require_context checks the resolved period before evaluation.
+    time, start_raw, end_raw = (cast(torch.Tensor, operand.value) for operand in operands)
+    # An authored decimal pair such as 0.1 and 24.1 spans a full 24-tick
+    # day. Computed bounds use their actual stored values, even after inlining.
+    for bound in arg_nodes[1:]:
+        if isinstance(bound, WindowBound) and int(bound.span_ticks) % period == 0:
+            return torch.ones_like(time, dtype=torch.bool)
+    hour, start, end = (_clock_point(arg, period) for arg in (time, start_raw, end_raw))
+    after_start = ~_clock_before(hour, start)
+    before_end = _clock_before(hour, end)
+    # Equal endpoints use the wrapping case, which covers the whole day.
+    return torch.where(_clock_before(start, end), after_start & before_end, after_start | before_end)
 
 
 def _phase_radians(value: torch.Tensor, period: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -1559,83 +1626,20 @@ def _per_world_free_argument(
     return []
 
 
-def _ensure_numeric_reduction(name: str, args: list[str]) -> None:
-    _ensure_arg_count(name, args, 1, 1)
-    if args[0] == "bool":
-        raise ValueError(
-            f"Function '{name}' reduces one number per agent, but its argument is bool. "
-            f"Count the agents where it holds with {name}(where(p, 1, 0))."
-        )
-    if args[0] not in Numeric:
-        raise ValueError(f"Function '{name}' reduces one number per agent; its argument is {args[0]}, not int or float.")
+def _eval_over(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    """One candidate in each world (S1). A filter selects its value or the world's fallback.
 
-
-def _ensure_bool_reduction(name: str, args: list[str]) -> None:
-    _ensure_arg_count(name, args, 1, 1)
-    if args[0] != "bool":
-        raise ValueError(
-            f"Function '{name}' reduces one truth value per agent; its argument is {args[0]}, not bool. "
-            f"Write a comparison, such as {name}(x > 0.5)."
-        )
-
-
-def _agent_rows(value: torch.Tensor) -> list[torch.Tensor]:
-    """This world's agent rows of a per-agent value, in slot order.
-
-    The frame's leading axis is the world axis, and a world's roster is one agent (S1): the
-    row of world ``w`` is its one agent's value. So each world has exactly one agent row, its
-    own frame row, and no operation here crosses the frame's leading axis.
+    All six operations reduce a singleton to its value. Selection masks domain errors
+    in the unused branch. Neither worlds nor a target's affordance rows are candidate axes.
     """
-    return [value]
+    value, predicate, empty = operands
+    return _select(predicate, value, empty)
 
 
-def _fold(value: torch.Tensor, op: Callable[[torch.Tensor, torch.Tensor], torch.Tensor]) -> torch.Tensor:
-    """The sequential fold of design-fixed order: ``acc = row[0]``, then ``acc = op(acc, row[i])``."""
-    first, *rest = _agent_rows(value)
-    return reduce(op, rest, first)
-
-
-def _agent_count(value: torch.Tensor) -> int:
-    return len(_agent_rows(value))
-
-
-def _eval_sum_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor | KernelResult:
-    value = cast(torch.Tensor, operands[0].value)
-    if value.is_floating_point():
-        return _fold(value, operator.add)
-    first, *rest = _agent_rows(value)
-    total, invalid = first, torch.zeros_like(first, dtype=torch.bool)
-    for row in rest:
-        total, overflow = checked_int_arithmetic(OperatorType.ADD, total, row)
-        invalid = invalid | overflow
-    return _domain(total, operands, invalid)
-
-
-def _eval_min_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    return _fold(cast(torch.Tensor, operands[0].value), torch.minimum)
-
-
-def _eval_max_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    return _fold(cast(torch.Tensor, operands[0].value), torch.maximum)
-
-
-def _eval_mean_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor | KernelResult:
-    value = cast(torch.Tensor, operands[0].value)
-    count = float(_agent_count(value))
-    if value.is_floating_point():
-        return _fold(value.to(torch.float32), operator.add) / count
-    # An int mean is the int64 sum (its overflow marks the world), one cast to float32, then the division.
-    total = _eval_sum_agents(operands, context, arg_nodes)
-    assert isinstance(total, KernelResult)
-    return KernelResult(total.value.to(torch.float32) / count, total.poison)
-
-
-def _eval_any_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    return _fold(cast(torch.Tensor, operands[0].value), torch.logical_or)
-
-
-def _eval_all_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    return _fold(cast(torch.Tensor, operands[0].value), torch.logical_and)
+def _eval_mean_over(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    """A mean always returns float32, whichever branch the filter selects."""
+    selected = _eval_over(operands, context, arg_nodes)
+    return KernelResult(selected.value.to(dtype=torch.float32), selected.poison)
 
 
 # --- Registry -----------------------------------------------------------------------------
@@ -1664,6 +1668,7 @@ def _numeric_spec(
     return_type: Callable[[list[str]], str],
     eval_fn: Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor | KernelResult],
     literal_rules: tuple[LiteralRule, ...],
+    requires: tuple[str, ...],
 ) -> FunctionSpec:
     """A fixed-arity function over numeric scalars."""
     return FunctionSpec(
@@ -1672,7 +1677,7 @@ def _numeric_spec(
         summary=summary,
         returns=returns,
         family=family,
-        requires=(),
+        requires=requires,
         shape=SHAPE_POINTWISE,
         min_args=arity,
         max_args=arity,
@@ -1728,6 +1733,7 @@ _register(
         arity=2,
         return_type=_return_numeric,
         eval_fn=_eval_max,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -1741,6 +1747,7 @@ _register(
         arity=2,
         return_type=_return_numeric,
         eval_fn=_eval_min,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -1754,6 +1761,7 @@ _register(
         arity=1,
         return_type=_return_numeric,
         eval_fn=_eval_abs,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -1767,6 +1775,7 @@ _register(
         arity=3,
         return_type=_return_numeric,
         eval_fn=_eval_clamp,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -1780,6 +1789,7 @@ _register(
         arity=1,
         return_type=_return_float,
         eval_fn=_eval_clamp01,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -1793,6 +1803,7 @@ _register(
         arity=1,
         return_type=_return_float,
         eval_fn=_eval_sigmoid,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -1806,6 +1817,7 @@ _register(
         arity=1,
         return_type=_return_float,
         eval_fn=_eval_tanh,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -1819,6 +1831,7 @@ _register(
         arity=3,
         return_type=_return_float,
         eval_fn=_eval_smoothstep,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -1832,6 +1845,7 @@ _register(
         arity=3,
         return_type=_return_bool,
         eval_fn=_eval_threshold,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -1854,6 +1868,7 @@ def _unary_math(
         arity=1,
         return_type=return_type,
         eval_fn=eval_fn,
+        requires=(),
         literal_rules=(),
     )
 
@@ -1903,6 +1918,7 @@ _register(
         arity=3,
         return_type=_return_float,
         eval_fn=_eval_lerp,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -1916,6 +1932,7 @@ _register(
         arity=2,
         return_type=_return_float,
         eval_fn=_eval_step,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -2067,88 +2084,57 @@ def _agent_reduction_spec(
     name: str,
     *,
     summary: str,
-    returns: str,
-    return_type: Callable[[list[str]], str],
-    validate: Callable[[str, list[str]], None],
-    eval_fn: Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor | KernelResult],
+    result: Literal["same", "float", "bool"],
 ) -> FunctionSpec:
+    returns, return_type = {
+        "same": ("the value's type", _return_first),
+        "float": ("float", _return_float),
+        "bool": ("bool", _return_bool),
+    }[result]
+
+    def validate(args: list[str]) -> None:
+        _ensure_arg_count(name, args, 3, 3)
+        value, predicate, empty = args
+        if result == "bool":
+            if value != "bool":
+                raise ValueError(f"Function '{name}' needs a bool per agent, got {value}. Write a comparison such as x > 0.5.")
+        elif value not in Numeric:
+            advice = ""
+            if value == "bool":
+                advice = " Count true values with sum_over(where(p, 1, 0), where: true, empty: 0)."
+            raise ValueError(f"Function '{name}' needs an int or float per agent, got {value}.{advice}")
+        if predicate != "bool":
+            raise ValueError(f"Function '{name}' needs where: to be bool, got {predicate}.")
+        expected = return_type(args)
+        if empty != expected:
+            raise ValueError(f"Function '{name}' needs an empty: fallback of type {expected}, got {empty}.")
+
     return FunctionSpec(
         name=name,
-        signature=f"{name}(x)",
+        signature=f"{name}(value, where: predicate, empty: fallback)",
         summary=summary,
         returns=returns,
         family=FAMILY_AGENTS,
         requires=(REQUIRES_AGENT_ROSTER,),
         shape=SHAPE_AGENT_REDUCTION,
-        min_args=1,
-        max_args=1,
+        min_args=3,
+        max_args=3,
         return_type=return_type,
-        validate_args=lambda args: validate(name, args),
-        eval_fn=eval_fn,
+        validate_args=validate,
+        eval_fn=_eval_mean_over if result == "float" else _eval_over,
         literal_rules=(_per_world_free_argument,),
     )
 
 
-_register(
-    _agent_reduction_spec(
-        "sum_agents",
-        summary="Sum of a per-agent number over the world's agents; an int sum that leaves the int range has no value.",
-        returns="the argument's type",
-        return_type=_return_first,
-        validate=_ensure_numeric_reduction,
-        eval_fn=_eval_sum_agents,
-    )
-)
-_register(
-    _agent_reduction_spec(
-        "min_agents",
-        summary="Smallest value of a per-agent number over the world's agents.",
-        returns="the argument's type",
-        return_type=_return_first,
-        validate=_ensure_numeric_reduction,
-        eval_fn=_eval_min_agents,
-    )
-)
-_register(
-    _agent_reduction_spec(
-        "max_agents",
-        summary="Largest value of a per-agent number over the world's agents.",
-        returns="the argument's type",
-        return_type=_return_first,
-        validate=_ensure_numeric_reduction,
-        eval_fn=_eval_max_agents,
-    )
-)
-_register(
-    _agent_reduction_spec(
-        "mean_agents",
-        summary="Mean of a per-agent number over the world's agents (an int argument: its int sum, cast once, then divided).",
-        returns="float",
-        return_type=_return_float,
-        validate=_ensure_numeric_reduction,
-        eval_fn=_eval_mean_agents,
-    )
-)
-_register(
-    _agent_reduction_spec(
-        "any_agents",
-        summary="True where a per-agent condition holds for at least one of the world's agents.",
-        returns="bool",
-        return_type=_return_bool,
-        validate=_ensure_bool_reduction,
-        eval_fn=_eval_any_agents,
-    )
-)
-_register(
-    _agent_reduction_spec(
-        "all_agents",
-        summary="True where a per-agent condition holds for every one of the world's agents.",
-        returns="bool",
-        return_type=_return_bool,
-        validate=_ensure_bool_reduction,
-        eval_fn=_eval_all_agents,
-    )
-)
+for _name, _summary in (
+    ("sum_over", "Sum of the selected agents’ numbers."),
+    ("min_over", "Smallest of the selected agents’ numbers."),
+    ("max_over", "Largest of the selected agents’ numbers."),
+):
+    _register(_agent_reduction_spec(_name, summary=_summary, result="same"))
+_register(_agent_reduction_spec("mean_over", summary="Mean of the selected agents’ numbers.", result="float"))
+_register(_agent_reduction_spec("any_over", summary="True when at least one selected agent satisfies the condition.", result="bool"))
+_register(_agent_reduction_spec("all_over", summary="True when every selected agent satisfies the condition.", result="bool"))
 
 # --- Logic and masks ---
 _register(
@@ -2382,43 +2368,24 @@ _register(
         literal_rules=(_literal_int_at(2, "seed"),),
     )
 )
-_register(
-    FunctionSpec(
-        name="simplex_noise",
-        signature="simplex_noise(x[, y[, seed]])",
-        summary=(
-            "Alias of `perlin_noise`: the same gradient-noise field, not a simplex lattice. " "An explicit seed must be an integer literal."
-        ),
-        returns="float",
-        family=FAMILY_SAMPLING,
-        requires=(),
-        shape=SHAPE_POINTWISE,
-        min_args=1,
-        max_args=3,
-        return_type=_return_float,
-        validate_args=lambda args: _run_validators(
-            lambda: _ensure_arg_count("simplex_noise", args, 1, 3), lambda: _ensure_all_numeric("simplex_noise", args)
-        ),
-        eval_fn=_eval_simplex_noise,
-        literal_rules=(_literal_int_at(2, "seed"),),
-    )
-)
 
 # --- Temporal ---
 _register(
     _numeric_spec(
         "time_in_window",
-        signature="time_in_window(time, start, end, period)",
+        signature="time_in_window(time, start, end)",
         summary=(
-            "True when `time` modulo `period` lies in `[start, end)`, wrapping past the period's end; "
-            "a window of a whole period is always open. `period` is a positive number literal."
+            "True when the time is in `[start, end)` on the level's clock. "
+            "The window can wrap across midnight. Equal endpoints modulo the day length cover the whole day. "
+            "Decimal literals a whole number of days apart also cover the day. Computed bounds use their stored values."
         ),
         returns="bool",
         family=FAMILY_TEMPORAL,
-        arity=4,
+        arity=3,
         return_type=_return_bool,
         eval_fn=_eval_time_in_window,
-        literal_rules=(_positive_period,),
+        literal_rules=(_active_clock,),
+        requires=(REQUIRES_DAY_LENGTH,),
     )
 )
 _register(
@@ -2431,6 +2398,7 @@ _register(
         arity=2,
         return_type=_return_float,
         eval_fn=_eval_phase_sin,
+        requires=(),
         literal_rules=(),
     )
 )
@@ -2444,6 +2412,7 @@ _register(
         arity=2,
         return_type=_return_float,
         eval_fn=_eval_phase_cos,
+        requires=(),
         literal_rules=(),
     )
 )

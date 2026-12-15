@@ -92,7 +92,7 @@ def _probe(name: str, expression: str | None = None) -> dict[str, Any]:
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -188,7 +188,7 @@ def _pack(root: Path, function: str) -> Path:
                 item["placement"] = {"mode": "fixed", "fixed_positions": [list(APPLE)]}
 
     _edit(level / "items.yaml", appearance)
-    _edit(level / "curriculum.yaml", lambda p: p["curriculum"]["enabled_affordances"].append("beacon"))
+    _edit(level / "level.yaml", lambda p: p["level"]["enabled_affordances"].append("beacon"))
     _edit(
         level / "drive.yaml",
         # The pack's terminal terms stay: each authored terminal (the meters' lethal ones) is paid.

@@ -1,4 +1,4 @@
-"""Stage A structure constrains physics and authored placements without changing tokens."""
+"""Grid walls constrain physics and placement and publish region tokens."""
 
 import asyncio
 import shutil
@@ -14,7 +14,6 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored
 from tests.test_townlet.regressions.test_arena_placement import EFFECTS_LEVEL, _compile, _refuses_at
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
 from tests.test_townlet.utils.recording_config import recording_config
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.runner import DemoRunner
 from townlet.recording.replay import ReplayManager
@@ -27,7 +26,10 @@ WORLDS = ("a", "b", "c", "d")
 @pytest.fixture
 def effects(tmp_path):
     pack = shutil.copytree("configs/test/effects_smoke", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
-    return pack, pack / "levels" / EFFECTS_LEVEL / "arena.yaml"
+    path = pack / "levels" / EFFECTS_LEVEL / "arena.yaml"
+    with edit(path) as doc:
+        doc["arena"]["max_structure_regions"] = 3  # the grids below add up to three disjoint walls
+    return pack, path
 
 
 def _grid(pack, rank, diagonals):
@@ -139,7 +141,7 @@ def test_map_lowers_like_explicit_axes_walls_and_box_zones(effects):
         doc["arena"]["blocked"] = []
     open_grid = _compile(pack).get_level(EFFECTS_LEVEL)
     assert open_grid.arena_hash != explicit.arena_hash
-    # Each wall cell is a structure token, so the walls are part of the layout; the type system is not.
+    # The two disconnected regions affect layout. The transfer contract is shared.
     assert explicit.token_spec.census["structure"] == 2 and open_grid.token_spec.census["structure"] == 0
     assert open_grid.layout_hash != explicit.layout_hash
     assert open_grid.token_type_schema_hash == explicit.token_type_schema_hash
@@ -214,12 +216,12 @@ def test_wall_and_map_refusals_are_located(effects, case, code, message):
     _refuses_at(pack, EFFECTS_LEVEL, path, message, code)
 
 
-@pytest.mark.parametrize("field", ["blocked", "map"])
+@pytest.mark.parametrize("field", ["blocked", "map", "max_structure_regions"])
 def test_continuous_arena_refuses_grid_structure(tmp_path, field):
     pack = shutil.copytree("configs/test/action_space/continuous1d", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     path = pack / "levels/L0/arena.yaml"
     with edit(path) as doc:
-        doc["arena"][field] = [] if field == "blocked" else {"rows": ["#"], "legend": {"#": "blocked"}}
+        doc["arena"][field] = {"blocked": [], "map": {"rows": ["#"], "legend": {"#": "blocked"}}, "max_structure_regions": 0}[field]
     _refuses_at(pack, "L0", path, field, ErrorCode.LEVEL_LOAD_ERROR)
 
 
@@ -299,9 +301,8 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     with edit(pack / "levels" / level / "run.yaml") as doc:
         doc["run"]["envelope"]["recording"] = recording_config().model_dump(mode="json")
-    roster = WorldRosterDeclaration(("a", "b"))
     db_path, checkpoints = tmp_path / "demo.db", tmp_path / "checkpoints"
-    with DemoRunner(pack, db_path, checkpoints, max_episodes=1, level_name=level, world_roster=roster) as runner:
+    with DemoRunner(pack, db_path, checkpoints, max_episodes=1, level_name=level) as runner:
         runner.run()
         run_id, recordings = runner.training_run.run_id, runner.recordings_root
     replay = ReplayManager(db_path, recordings, run_id=run_id, lane=0)
@@ -332,7 +333,7 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
         checkpoints,
         config_dir=pack,
         level_name=level,
-        world_roster=roster,
+        world_roster=runner.world_roster,
         source_run_id=run_id,
         source_db_path=db_path,
     )
@@ -454,8 +455,8 @@ def test_a_random_spawn_zone_must_be_two_way_connected(effects):
         arena["blocked"] = [[2, 0]]
         arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [0, 0]}, "FOOD": {"type": "fixed", "at": [0, 0]}}
         arena["spawn"] = {"type": "random", "zone": "room", "avoid_affordances": False}
-    with edit(path.parent / "curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
     _refuses_at(pack, EFFECTS_LEVEL, path, "Spawn zone 'room' is not connected", ErrorCode.ARENA_INVALID)
 
 
@@ -527,7 +528,7 @@ def test_fully_walled_zones_and_arenas_refuse_located(effects, case):
 
 
 def test_reachability_uses_only_the_levels_enabled_moves(effects):
-    """A curriculum that disables moves makes the move graph directed. A one-row corridor walked with
+    """A level that disables moves makes the move graph directed. A one-row corridor walked with
     RIGHT only reaches every cell from spawn, yet nothing can come back, so it refuses."""
     pack, path = effects
     with edit(path) as doc:
@@ -538,11 +539,11 @@ def test_reachability_uses_only_the_levels_enabled_moves(effects):
         arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [1, 1]}, "FOOD": {"type": "fixed", "at": [4, 1]}}
         arena["spawn"] = {"type": "fixed", "at": [0, 1]}
     _compile(pack)  # every move enabled: the corridor is two-way
-    with edit(path.parent / "curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
     _refuses_at(pack, EFFECTS_LEVEL, path, "Affordance 'BED' fixed position [1, 1] cannot be left back", ErrorCode.ARENA_INVALID)
-    with edit(path.parent / "curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["LEFT", "RIGHT", "INTERACT", "WAIT"]}
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["LEFT", "RIGHT", "INTERACT", "WAIT"]}
     _compile(pack)  # UP and DOWN are disabled, but they only led into walls
 
 
@@ -578,8 +579,8 @@ def test_open_grid_with_disabled_moves_checks_two_way_reachability(effects):
         arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [1, 1]}, "FOOD": {"type": "fixed", "at": [4, 1]}}
         arena["spawn"] = {"type": "fixed", "at": [0, 1]}
     _compile(pack)
-    with edit(path.parent / "curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
+    with edit(path.parent / "level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
     _refuses_at(pack, EFFECTS_LEVEL, path, "Affordance 'BED' fixed position [1, 1] cannot be left back", ErrorCode.ARENA_INVALID)
 
 
@@ -618,9 +619,7 @@ def test_reordered_meters_keep_recorded_values_under_compiled_meter_names(tmp_pa
         doc["run"]["envelope"]["recording"] = recording_config().model_dump(mode="json")
     monkeypatch.chdir(tmp_path)
     db = tmp_path / "demo.db"
-    with DemoRunner(
-        pack, db, tmp_path / "checkpoints", max_episodes=1, level_name=level, world_roster=WorldRosterDeclaration(("a", "b"))
-    ) as runner:
+    with DemoRunner(pack, db, tmp_path / "checkpoints", max_episodes=1, level_name=level) as runner:
         runner.run()
         run_id, recordings = runner.training_run.run_id, runner.recordings_root
 

@@ -10,8 +10,8 @@ from townlet.config.arena_config import RandomSpawn
 from townlet.config.exploration_policy import ResolvedExplorationPolicy
 from townlet.universe.compiled import CompiledUniverse
 
-EFFECTIVE_TELEMETRY_SCHEMA_VERSION = 5
-HPARAMS_SCHEMA_VERSION = 5  # 5: spawn_avoid_affordances only for a random spawn
+EFFECTIVE_TELEMETRY_SCHEMA_VERSION = 6  # level_name identifies the level, level records its resolved settings
+HPARAMS_SCHEMA_VERSION = 6  # level_hash replaces curriculum_hash among the resume-gated family keys
 TELEMETRY_CLOCK_UNITS = {
     "vector_ticks": "vector_steps",
     "eligible_transitions": "eligible_lane_transitions",
@@ -26,7 +26,7 @@ TELEMETRY_FIELD_UNITS = {"total_training_steps": "vector_ticks", "initial_intrin
 
 def effective_training_hparams(level: CompiledUniverse.LevelMetadata, policy: ResolvedExplorationPolicy) -> dict[str, Any]:
     learner = level.learner
-    curriculum = level.curriculum.curriculum
+    settings = level.settings
     hparams: dict[str, Any] = {
         "learning_rate": learner.optimizer.learning_rate,
         "gamma": learner.algorithm.gamma,
@@ -38,8 +38,9 @@ def effective_training_hparams(level: CompiledUniverse.LevelMetadata, policy: Re
         "exploration_strategy": policy.strategy,
         "checkpoint_periodic_interval_completed_batch_episodes": level.run.envelope.checkpoint_interval,
         "initial_intrinsic_weight": policy.initial_intrinsic_weight,
-        "drive_intrinsic_base_weight": policy.drive_base_weight,
-        "max_steps_per_episode": curriculum.episode.time_limit,
+        "learner_intrinsic_base_weight": policy.intrinsic_base_weight,
+        "reward_transform": learner.reward_transform.type,
+        "max_steps_per_episode": settings.episode.time_limit,
     }
     if level.arena is not None and isinstance(spawn := level.arena.arena.spawn, RandomSpawn):
         hparams["spawn_avoid_affordances"] = spawn.avoid_affordances
@@ -53,10 +54,10 @@ def encode_effective_telemetry(
     level: CompiledUniverse.LevelMetadata, policy: ResolvedExplorationPolicy, *, level_name: str, hparams: dict[str, Any]
 ) -> str:
     settings = {
-        "level": level_name,
+        "level_name": level_name,
         "brain": level.brain.model_dump(),
         "learner": level.learner.model_dump(),
-        "curriculum": level.curriculum.curriculum.model_dump(),
+        "level": level.settings.model_dump(),
         "arena": None if level.arena is None else level.arena.arena.model_dump(),
         "run": level.run.model_dump(),
         "drive": level.drive.model_dump(),

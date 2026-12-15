@@ -1,4 +1,4 @@
-"""Lower authored curriculum clock references against the variable declarations."""
+"""Lower authored level clock references against the variable declarations."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from townlet.config.curriculum_config import AuthoredCurriculumConfig, ClockReference, CurriculumConfig, ResolvedCurriculumRoot
+from townlet.config.level_config import AuthoredLevelConfig, ClockReference, LevelConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.universe.declarations import Decl
 from townlet.universe.error_codes import ErrorCode
@@ -32,8 +32,7 @@ class ClockPeriods:
     periods: dict[str, int | None]
     global_locations: dict[str, str]
 
-    def resolve(self, declaration: AuthoredCurriculumConfig) -> CurriculumConfig:
-        authored = declaration.curriculum
+    def resolve(self, authored: AuthoredLevelConfig) -> LevelConfig:
         day_length = authored.day_length
         if isinstance(day_length, ClockReference):
             target = day_length.period_of
@@ -51,7 +50,7 @@ class ClockPeriods:
                 "A literal day_length beside a declared clock is refused: the clock declaration is the sole authority for "
                 f"its period, so link it with day_length.period_of; clock declaration(s): {targets}"
             )
-        return CurriculumConfig(curriculum=ResolvedCurriculumRoot.model_validate({**authored.model_dump(), "day_length": day_length}))
+        return LevelConfig.model_validate({**authored.model_dump(), "day_length": day_length})
 
 
 def collect_clock_periods(
@@ -106,10 +105,10 @@ def collect_clock_periods(
     return ClockPeriods(periods, global_locations)
 
 
-def lower_curriculum(
+def lower_level(
     store: DeclarationStore, parsed: Mapping[tuple[str | None, str], Decl[BaseModel]]
 ) -> dict[tuple[str | None, str], Decl[BaseModel]]:
-    """Produce the run-time curriculum without replacing its authored declaration."""
+    """Produce resolved level settings without replacing its authored declaration."""
     profiles = store.raw_decl("variables", None)
     variables = parsed.get((None, "variables"))
     if profiles is not None and variables is not None:
@@ -123,13 +122,13 @@ def lower_curriculum(
         clocks = ClockPeriods({}, {})
     adjusted: dict[tuple[str | None, str], Decl[BaseModel]] = {}
     for scope in store.level_names:
-        declaration = parsed.get((scope, "curriculum"))
+        declaration = parsed.get((scope, "level"))
         if declaration is None:
             continue
         try:
-            value = clocks.resolve(typed_decl(declaration, AuthoredCurriculumConfig).value)
+            value = clocks.resolve(typed_decl(declaration, AuthoredLevelConfig).value)
         except ValueError as exc:
             store.errors.add(str(exc), code=ErrorCode.CLOCK_REFERENCE, location=declaration.at("day_length.period_of").location)
             continue
-        adjusted[scope, "curriculum"] = Decl(declaration.family, declaration.scope, value, declaration.origins)
+        adjusted[scope, "level"] = Decl(declaration.family, declaration.scope, value, declaration.origins)
     return adjusted

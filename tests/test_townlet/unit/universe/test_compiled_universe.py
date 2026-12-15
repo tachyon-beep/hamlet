@@ -10,7 +10,7 @@ from typing import Any
 import msgpack  # type: ignore[import]
 import pytest
 
-from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.compiled import COMPILED_SCHEMA_VERSION, CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import MAX_POSITION_RANK
 
@@ -167,13 +167,13 @@ def test_compiled_token_artifact_rejects_invalid_context_tables(compiled_payload
 @pytest.mark.parametrize("load_mode", ("from_dict", "msgpack_cache"))
 def test_schema_version_refuses_before_invalid_token_payload(compiled_payload: dict[str, Any], tmp_path: Path, load_mode: str) -> None:
     payload = deepcopy(compiled_payload)
-    payload["compiled_schema_version"] = "1.25"
+    payload["compiled_schema_version"] = f"stale-{COMPILED_SCHEMA_VERSION}"
     _minimal_token_spec(payload).pop("types")
 
-    with pytest.raises(ValueError, match="schema mismatch"):
+    with pytest.raises(ValueError, match=r"schema mismatch.*level\.yaml.*Q head.*token.*Recompile the config pack"):
         if load_mode == "from_dict":
             CompiledUniverse.from_dict(payload)
         else:
-            cache_path = tmp_path / "old-1.25.msgpack"
+            cache_path = tmp_path / "stale.msgpack"
             cache_path.write_bytes(msgpack.packb(payload, use_bin_type=True))
             CompiledUniverse.load_from_cache(cache_path)

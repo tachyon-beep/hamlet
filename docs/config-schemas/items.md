@@ -1,33 +1,19 @@
 # Items Configuration
 
-> ⚠️ **Restored to the live tree 2026-08-26 — stale in several load-bearing places.**
->
-> Verified 2026-08-26: **no YAML snippet in this document parses as written**, and the required
-> fields **`name`**, **`icon`** and **`tags`** are absent from the document's own field table.
->
-> The filed ticket names three further defects:
-> 1. Every `if` example uses a nested `{condition: ..., then: ...}` mapping. The real
->    `CommandConfig` DTO (`effects_config.py:100`) takes the expression as the **value of the
->    `if` key itself** and refuses the nested form.
-> 2. The `item_profiles` examples show `{id, scope, type, initial_value, normalization}` at
->    *profile* level. The real `ItemVFSProfileConfig` is `{profile_name, variables: [...]}` with
->    per-variable `{name, type, initial_value, exposed_to}`.
-> 3. Contrary to "Migration from Legacy", exposed item state appears in `variable_element`
->    tokens. Read the [variables schema](variables.md) for the current authoring contract.
->
-> An author following this document hits a parse error that looks like a blocked capability
-> rather than a doc bug.
->
-> ✅ **The catalog-vs-appearance split documented here is REAL** (`raw_configs_v21.py:274-280`) —
-> do not treat that part as suspect.
->
-> **Rulings, 12-13 Dec 2026 (not built yet).** Item `tags` are required and parse, but nothing
-> reads them: they are carried into the item instance and the effect program and never used.
-> Ruling q25 cuts such surface, so `tags` is to be removed. Ruling q53a (option a, 13 Dec): the
-> `item` token gets its own slot field beside the holder's inventory slot, so a set brain can
-> join an item's `variable_element` rows to its token; see [Actions](#actions) below for the
-> two different `owner_slot` numbers today.
+> Declare profile names in `variables.item_profiles`. Set `item_profile` to one
+> of those names on each item type and each item-scoped variable. The
+> [variables guide](variables.md#required-variable-meaning) explains which
+> fields an exposed or hidden variable needs. For a complete pack, see
+> [items_smoke](../../configs/test/items_smoke/). The examples below include
+> individual fields and list entries for insertion into existing declarations.
 
+In 0.2.1 every item type declares its lifetime, cooldown and all five interaction lists.
+Use `null` for permanent items or no cooldown, and `[]` for an unused interaction.
+Remove `tags` from item types. Each appearance rule declares its spawn limit and predicate,
+using `null` for no limit or no condition.
+
+The `item` token carries its own `item_slot` beside its holder's inventory slot. See
+[Actions](#actions) for the join to item state.
 
 ---
 ## AI-Friendly Frontmatter
@@ -109,19 +95,22 @@ items:
   version: "1.0"
 
   item_types:
-    - id: string                    # Unique item type identifier
-      exclusive: bool               # Required: true = a pickup lifts the item off the ground
-      vfs_profile: string           # VFS profile ID (item scope)
-      description: string           # Human-readable description (optional)
-      duration: int | null          # Lifetime in ticks (null = permanent)
-      cooldown: int | null          # Ticks before can respawn (null = no cooldown)
+    - id: token
+      name: Token
+      icon: "💎"
+      exclusive: true
+      item_profile: currency
+      duration: null
+      cooldown: null
       interactions:
-        on_pickup: CommandConfig[]  # Effects when picked up
-        on_use: CommandConfig[]     # Effects when used (USE_SLOT_N)
-        on_drop: CommandConfig[]    # Effects when dropped
+        on_pickup: []
+        on_use: []
+        on_drop: []
+        local_commands: []
+        inventory_commands: []
 
-  max_items_per_agent: int          # Inventory capacity (0-10)
-  max_items_in_world: int           # Max concurrent items on the ground (0-1000)
+  max_items_per_agent: 1
+  max_items_in_world: 2
 ```
 
 **Item arena.** The number of item slots a universe can hold is
@@ -169,8 +158,8 @@ for `spawn_item position: self` as for its observation token, is its holder's.
 ### 2. Items Appearance (Level-Specific)
 
 **Scope**: Optional level-scope appearance declaration, conventionally
-`<config_pack>/levels/<level_name>/items.yaml`. Its existing bare shape has `version` and an
-`items` list. Appearance is a singleton per level, so splitting it into multiple appearance
+`<config_pack>/levels/<level_name>/items.yaml`. The `items_appearance` mapping requires `version` and
+`items`. Write `items: []` for an empty list. Appearance is a singleton per level, so splitting it into multiple appearance
 declarations is refused. A rule is identified by its `item_type`: one rule per item type (see
 below).
 
@@ -182,6 +171,8 @@ items_appearance:
 
   items:
     - item_type: apple                # Item type ID from catalog; one rule per item type
+      max_total: null
+      when: null
       spawn_count: 1                  # Number to spawn at level start
       placement: {mode: random}       # Required: {mode: random | fixed | grid | scripted, <its fields>}
       schedule: null                  # Required: {type: periodic | time_window | poisson | normal, <its fields>} or null
@@ -202,9 +193,8 @@ items:
     - id: "apple"
       name: "Apple"
       icon: "🍎"
-      tags: [food]
       exclusive: true
-      vfs_profile: "food"
+      item_profile: "food"
       description: "Restores energy when consumed"
       duration: null        # Permanent (doesn't expire)
       cooldown: null        # No cooldown
@@ -214,13 +204,14 @@ items:
           - modify: "energy"
             value: "energy + 0.3"
         on_drop: []
+        local_commands: []
+        inventory_commands: []
 
     - id: "medkit"
       name: "Medkit"
       icon: "💊"
-      tags: [medical]
       exclusive: true
-      vfs_profile: "medical"
+      item_profile: "medical"
       description: "Restores health, degrades with use"
       duration: 100         # Despawns after 100 ticks
       cooldown: 50          # Can't respawn for 50 ticks
@@ -232,6 +223,8 @@ items:
           - modify: "item.durability"
             value: "item.durability - 10"
         on_drop: []
+        local_commands: []
+        inventory_commands: []
 
   max_items_per_agent: 3
   max_items_in_world: 10
@@ -244,17 +237,19 @@ items:
 | Field | Type | Description |
 |-------|------|-------------|
 | `id` | string | Unique item type identifier (lowercase, alphanumeric + underscores) |
+| `name` | string | Display name |
+| `icon` | string | Display icon, up to 16 characters |
 | `exclusive` | bool | `true`: single holder — `GET` lifts the item off the ground into the holder's inventory, `DROP` puts it back. `false`: shared — the item stays on the ground while held. No default (No-Defaults Principle); a catalog without it fails to parse |
-| `vfs_profile` | string | Named item profile from the canonical variables catalog |
-| `interactions` | object | Item interaction commands (on_pickup, on_use, on_drop) |
+| `item_profile` | string | Name from `variables.item_profiles` |
+| `interactions` | object | Five lists, one for each [interaction](#interactions) |
+| `duration` | int \| null | Lifetime in ticks, at least 1, or `null` for a permanent item |
+| `cooldown` | int \| null | Ticks before respawn after despawn, at least 0, or `null` for no cooldown |
 
 #### Optional Fields
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `description` | string | null | Human-readable description (metadata only) |
-| `duration` | int \| null | null | Item lifetime in ticks (null = permanent) |
-| `cooldown` | int \| null | null | Ticks before can respawn after despawn (null = no cooldown) |
 
 ### Field Reference: Catalog Global
 
@@ -269,9 +264,9 @@ Both may not be 0 while `item_types` is non-empty (see "Item arena" above).
 
 1. **Unique IDs**: Item type IDs must be unique within catalog
 2. **Lowercase IDs**: Item IDs must be lowercase alphanumeric + underscores
-3. **VFS Profile Exists**: `vfs_profile` must reference existing item-scoped profile
-4. **Duration Positive**: `duration` must be >= 1 if specified
-5. **Cooldown Non-Negative**: `cooldown` must be >= 0 if specified
+3. Both `item_profile` references must name a profile in `variables.item_profiles`.
+4. **Duration Positive**: `duration` must be >= 1 when non-null
+5. **Cooldown Non-Negative**: `cooldown` must be >= 0 when non-null
 
 ---
 
@@ -285,16 +280,22 @@ items_appearance:
 
   items:
     - item_type: "apple"
+      max_total: null
+      when: null
       spawn_count: 3          # Spawn 3 apples at level start
       placement: {mode: random}
       schedule: {type: periodic, period: 100}   # Respawn 100 ticks after an apple despawns
 
     - item_type: "medkit"
+      max_total: null
+      when: null
       spawn_count: 1
       placement: {mode: random}
       schedule: {type: periodic, period: 200}
 
     - item_type: "coin"
+      max_total: null
+      when: null
       spawn_count: 5
       placement: {mode: random}
       schedule: null          # Only the level-start batch, no respawn
@@ -308,8 +309,8 @@ items_appearance:
 | `spawn_count` | int | yes | Number to spawn at level start (0 = don't spawn). A `scripted` rule must declare `0`: its script places its items |
 | `placement` | object | yes | Where items go; one of the placement modes below |
 | `schedule` | object \| null | yes | When items respawn; one of the schedule modes below, or `null` for the level-start batch only. A `scripted` rule must declare `null`: its script is its timing |
-| `when` | string \| null | no (null) | Boolean expression gating spawn (e.g., `energy > 0.5`) |
-| `max_total` | int \| null | no (null) | Maximum total spawns for this rule (caps all attempts) |
+| `when` | string \| null | yes | Boolean expression gating spawn (e.g., `energy > 0.5`) or `null` for no condition |
+| `max_total` | int \| null | yes | Maximum successful spawns including initial spawns, at least 1, or `null` for no cumulative limit |
 
 Each placement `mode` and schedule `type` carries **exactly** its own fields, all required.
 A missing field, another mode's field, or an unknown mode is refused at parse.
@@ -369,6 +370,7 @@ items_appearance:
   items:
   # Weather-dependent spawn
   - item_type: "rain_boots"
+    max_total: null
     spawn_count: 2
     placement: {mode: random}
     schedule: {type: periodic, period: 50}
@@ -376,6 +378,7 @@ items_appearance:
 
   # Time-gated spawn: the engine clock is `tick`
   - item_type: "night_flower"
+    max_total: null
     spawn_count: 1
     placement: {mode: random}
     schedule: null
@@ -383,6 +386,7 @@ items_appearance:
 
   # State-based gate with boolean logic
   - item_type: "health_potion"
+    max_total: null
     spawn_count: 3
     placement: {mode: random}
     schedule: {type: periodic, period: 25}
@@ -398,6 +402,7 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 ```yaml
 # Fixed placement with max_total
 - item_type: "apple"
+  when: null
   spawn_count: 2
   placement:
     mode: fixed
@@ -407,6 +412,8 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 
 # Grid placement every 3 cells
 - item_type: "coin"
+  max_total: null
+  when: null
   spawn_count: 4
   placement:
     mode: grid
@@ -415,6 +422,8 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 
 # Scripted spawns at specific ticks: one medkit per event
 - item_type: "medkit"
+  max_total: null
+  when: null
   spawn_count: 0          # required: the script places the items
   placement:
     mode: scripted
@@ -425,6 +434,8 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 
 # Spawns only between ticks 100 and 300
 - item_type: "enemy"
+  max_total: null
+  when: null
   spawn_count: 1
   placement: {mode: random}
   schedule:
@@ -434,18 +445,24 @@ Each example is one rule (one item type) of an `items_appearance.items` list.
 
 # Spawns from tick 50 on: an open-ended window
 - item_type: "lantern"
+  max_total: null
+  when: null
   spawn_count: 1
   placement: {mode: random}
   schedule: {type: time_window, start_tick: 50, end_tick: null}
 
 # Poisson respawn
 - item_type: "berry"
+  max_total: null
+  when: null
   spawn_count: 2
   placement: {mode: random}
   schedule: {type: poisson, rate: 0.05}
 
 # Normal-distributed respawn timing
 - item_type: "rare_drop"
+  max_total: null
+  when: null
   spawn_count: 1
   placement: {mode: random}
   schedule:
@@ -486,15 +503,18 @@ items:
     - id: "apple"
       name: "Apple"
       icon: "🍎"
-      tags: [food]
       exclusive: true
-      vfs_profile: "food"
+      item_profile: "food"
+      duration: null
+      cooldown: null
       interactions:
         on_pickup: []
         on_use:
           - modify: "energy"
             value: "energy + 0.3"
         on_drop: []
+        local_commands: []
+        inventory_commands: []
   max_items_per_agent: 3
   max_items_in_world: 10
 ```
@@ -505,6 +525,8 @@ items_appearance:
   version: "1.0"
   items:
     - item_type: "apple"
+      max_total: null
+      when: null
       spawn_count: 1          # Sparse resources (hard)
       placement: {mode: random}
       schedule: null          # No respawn
@@ -516,6 +538,8 @@ items_appearance:
   version: "1.0"
   items:
     - item_type: "apple"
+      max_total: null
+      when: null
       spawn_count: 10         # Abundant resources (easy)
       placement: {mode: random}
       schedule: {type: periodic, period: 50}   # Frequent respawns
@@ -527,7 +551,12 @@ Same item type, different difficulty tuning per level.
 
 ## Interactions
 
-All item interactions use Effects command language. Commands are compiled at Universe Compiler stage and executed by CommandExecutor.
+The universe compiler compiles item interactions as Effects commands. Declare all five lists,
+even if empty. The three event lists (`on_pickup`, `on_use`, `on_drop`) contain commands.
+The `local_commands` and `inventory_commands` lists contain custom verbs. A local verb
+requires co-location with the item. An inventory verb requires the agent to hold it.
+Each verb needs a unique action `name` and a non-empty `effects` list. Its `description`
+is optional.
 
 ### Interaction Types
 
@@ -551,7 +580,7 @@ All item interactions use Effects command language. Commands are compiled at Uni
 An item interaction has two entities: the world's agent (per-world isolation: one per world) and the item.
 
 - The agent: agent and global variables (meters included) by bare id
-- The item: its state as `item.<name>`, from its item type's `vfs_profile` only (a name another
+- The item: its state as `item.<name>`, from its item type's `item_profile` only (a name another
   profile declares refuses at compile, naming the profiles that declare it)
 - `target.`/`self.` qualifiers and `vfs.` prefixes are refused at compile, naming the spelling to write
 
@@ -588,6 +617,7 @@ at the command's `file:line`, naming the one to write. `for_each: inventory_item
 **spawn_item**: Spawn new item instance (e.g., broken tool drops scrap)
 ```yaml
 - spawn_item: scrap_metal        # Item type ID, not a nested mapping.
+  quantity: 1
   position: "self"      # the item's cell (its holder's, when carried)
 ```
 
@@ -625,7 +655,8 @@ variables:
   declarations:
   - id: durability
     scope: item
-    profile: durable
+    expression: null
+    item_profile: durable
     type: scalar
     lifetime: episode
     semantic_type: custom
@@ -637,10 +668,10 @@ variables:
     normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
 ```
 
-Item state currently supports scalar/bool/reference literal values and episode lifetime.
-Expressions, tensor/vector storage and other lifetimes are refused. Item catalog
-`vfs_profile: durable` selects the named schema group; its state definitions use the same
-variable model as registry state.
+Each item with `item_profile: durable` has its own `durability` value. Its interactions
+can read that value as `item.durability`. Item state accepts scalar, boolean and
+reference literals with episode lifetime. To hide the value from observations, set
+`exposed_to: []` and remove `normalization` and `semantic_type`.
 
 ### Accessing Item State
 
@@ -673,24 +704,16 @@ variable model as registry state.
 
 ### VFS Profile Mapping
 
-Each item type specifies a `vfs_profile` field:
+Set `item_profile: durable` on a torch and a hammer to give each instance its
+own `durability` value. To give apples a different set of state variables,
+add `consumable` to `variables.item_profiles` and set `item_profile: consumable`
+on the apple type and each of its state variables.
 
-```yaml
-item_types:
-  - id: "torch"
-    vfs_profile: "durable"    # References variables.item_profiles
-```
-
-**Multiple items can share profiles**:
-```yaml
-item_types:
-  - id: "torch"
-    vfs_profile: "durable"    # Uses durability profile
-  - id: "hammer"
-    vfs_profile: "durable"    # Uses same profile (different instances)
-  - id: "apple"
-    vfs_profile: "consumable" # Uses different profile
-```
+| Item type | `item_profile` | Example variable read |
+| --- | --- | --- |
+| `torch` | `durable` | `item.durability` |
+| `hammer` | `durable` | `item.durability` |
+| `apple` | `consumable` | `item.freshness` |
 
 ---
 
@@ -805,11 +828,14 @@ max_items_per_agent: 3    # Each agent can hold 3 items
   (`WorldItemState.held`); a shared item stays on the ground with the agent recorded as a holder
 - A carried item is still observed: its `item` token (`carried = 1`, the holder's inventory slot
   in `owner_slot`) and its item-state rows publish at the holder's position, in the holder's world
-- The token's `owner_slot` is the holder's inventory slot, -1 on the ground
-  (`src/townlet/environment/token_publishers.py:322`), while the item-state rows'
-  `owner_slot` is the item's own slot in the item arena (`src/townlet/universe/dto/token_spec.py:1657-1658`), so the two
-  do not join. Ruling q53a gives the token a separate field for the item's own slot *(not built
-  yet)*
+- A visible item in arena slot `s` carries `item_slot = s / item_capacity`, whether on the
+  ground or held. To find its state in the same world, match that number to `owner_slot`
+  on present item-scope `variable_element` rows. A capacity of four gives slot 3 the
+  coordinate `0.75` on both sides. Hidden items and their state rows publish all zeros.
+- The item's separate `owner_slot` is the holder's inventory slot divided by
+  `max_items_per_agent` while held. On the ground, `owner_slot` and
+  `owner_slot_applicable` are both zero. A held item in inventory slot 0 has
+  `owner_slot_applicable = 1`.
 
 **USE_SLOT_N**: Use item in slot N
 - N = 0, 1, 2, ... (zero-indexed)
@@ -844,9 +870,8 @@ When inventory full, GET action fails:
 - id: "apple"
   name: "Apple"
   icon: "🍎"
-  tags: [food]
   exclusive: true
-  vfs_profile: "food"
+  item_profile: "food"
   description: "Fresh apple, restores energy"
   duration: null        # Permanent until consumed
   cooldown: null
@@ -857,11 +882,15 @@ When inventory full, GET action fails:
         value: "energy + 0.3"
       # The item stays in the inventory after use; no command removes it
     on_drop: []
+    local_commands: []
+    inventory_commands: []
 ```
 
 **Appearance**:
 ```yaml
 - item_type: "apple"
+  max_total: null
+  when: null
   spawn_count: 5
   placement: {mode: random}
   schedule: {type: periodic, period: 100}   # Respawn 100 ticks after a despawn
@@ -873,11 +902,11 @@ When inventory full, GET action fails:
 item_profiles: [food]
 declarations:
   - id: freshness
-    profile: food
+    item_profile: food
     scope: item
+    expression: null
     type: scalar
     lifetime: episode
-    semantic_type: custom
     readable_by: [engine, agent]
     writable_by: [engine]
     initial_value: 1.0
@@ -896,9 +925,8 @@ declarations:
 - id: "torch"
   name: "Torch"
   icon: "🔥"
-  tags: [tool]
   exclusive: true
-  vfs_profile: "durable"
+  item_profile: "durable"
   description: "Light source, degrades with use"
   duration: 200         # Burns out after 200 ticks
   cooldown: 50
@@ -917,28 +945,38 @@ declarations:
             intensity: 1.0
         else: []
     on_drop: []
+    local_commands: []
+    inventory_commands: []
 ```
 
 **Appearance**:
 ```yaml
 - item_type: "torch"
+  max_total: null
+  when: null
   spawn_count: 2
   placement: {mode: random}
   schedule: null        # Don't respawn (limited resource)
 ```
 
-**VFS Profile**:
+Add the following state to the `variables` declaration.
+
 ```yaml
-item_profiles:
-  - id: "durable"
+item_profiles: [durable]
+declarations:
+  - id: durability
+    item_profile: durable
     scope: item
     type: scalar
+    lifetime: episode
+    expression: null
+    readable_by: [engine, agent]
+    writable_by: [engine]
     initial_value: 100.0
-    description: "Item durability"
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 100.0
+    bounds: [0.0, 100.0]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
 ```
 
 ---
@@ -951,36 +989,47 @@ item_profiles:
 - id: "coin"
   name: "Coin"
   icon: "🪙"
-  tags: [currency]
   exclusive: true
-  vfs_profile: "currency"
+  item_profile: "currency"
   description: "Gold coin, adds money on pickup"
   duration: null        # Permanent
   cooldown: null
   interactions:
     on_pickup:
       - modify: "money"
-        value: "money + 0.1"  # Add 10 currency units
+        value: "money + 0.1 * item.multiplier"
     on_use: []          # No use action (consumed on pickup)
     on_drop: []
+    local_commands: []
+    inventory_commands: []
 ```
 
 **Appearance**:
 ```yaml
 - item_type: "coin"
+  max_total: null
+  when: null
   spawn_count: 10
   placement: {mode: random}
   schedule: {type: periodic, period: 50}    # Respawn 50 ticks after a despawn
 ```
 
-**VFS Profile**:
+Add the following state to the `variables` declaration.
+
 ```yaml
-item_profiles:
-  - id: "currency"
+item_profiles: [currency]
+declarations:
+  - id: multiplier
+    item_profile: currency
     scope: item
     type: scalar
+    lifetime: episode
+    expression: null
+    readable_by: [engine, agent]
+    writable_by: [engine]
     initial_value: 1.0
-    description: "Coin value multiplier (for different denominations)"
+    bounds: null
+    exposed_to: []
 ```
 
 ---
@@ -993,9 +1042,8 @@ item_profiles:
 - id: "medkit"
   name: "Medkit"
   icon: "💊"
-  tags: [medical]
   exclusive: true
-  vfs_profile: "medical"
+  item_profile: "medical"
   description: "Medical kit with limited charges"
   duration: 100         # Expires after 100 ticks
   cooldown: 50
@@ -1014,28 +1062,38 @@ item_profiles:
             target: "target"   # the acting agent
             intensity: 1.0
     on_drop: []
+    local_commands: []
+    inventory_commands: []
 ```
 
 **Appearance**:
 ```yaml
 - item_type: "medkit"
+  max_total: null
+  when: null
   spawn_count: 1
   placement: {mode: random}
   schedule: {type: periodic, period: 200}
 ```
 
-**VFS Profile**:
+Add the following state to the `variables` declaration.
+
 ```yaml
-item_profiles:
-  - id: "medical"
+item_profiles: [medical]
+declarations:
+  - id: charges
+    item_profile: medical
     scope: item
     type: scalar
+    lifetime: episode
+    expression: null
+    readable_by: [engine, agent]
+    writable_by: [engine]
     initial_value: 3.0
-    description: "Number of charges (uses) remaining"
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 5.0
+    bounds: [0.0, 5.0]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, min: 0.0, max: 5.0, clip: true}
 ```
 
 ---
@@ -1048,9 +1106,8 @@ item_profiles:
 - id: "fresh_bread"
   name: "Fresh bread"
   icon: "🍞"
-  tags: [food]
   exclusive: true
-  vfs_profile: "perishable"
+  item_profile: "perishable"
   description: "Fresh bread, spoils over time"
   duration: 50          # Spoils after 50 ticks
   cooldown: null
@@ -1071,28 +1128,38 @@ item_profiles:
       - modify: "item.freshness"
         value: "item.freshness - 0.2"  # Degrades with each use
     on_drop: []
+    local_commands: []
+    inventory_commands: []
 ```
 
 **Appearance**:
 ```yaml
 - item_type: "fresh_bread"
+  max_total: null
+  when: null
   spawn_count: 3
   placement: {mode: random}
   schedule: {type: periodic, period: 75}
 ```
 
-**VFS Profile**:
+Add the following state to the `variables` declaration.
+
 ```yaml
-item_profiles:
-  - id: "perishable"
+item_profiles: [perishable]
+declarations:
+  - id: freshness
+    item_profile: perishable
     scope: item
     type: scalar
+    lifetime: episode
+    expression: null
+    readable_by: [engine, agent]
+    writable_by: [engine]
     initial_value: 1.0
-    description: "Freshness level (1.0 = fresh, 0.0 = spoiled)"
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 1.0
+    bounds: [0.0, 1.0]
+    exposed_to: [agent]
+    semantic_type: custom
+    normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
 ```
 
 ---
@@ -1118,17 +1185,17 @@ item_profiles:
 - `on_use`: Effects executed when USE_SLOT_N succeeds
 - `on_drop`: Effects executed when DROP_SLOT_N succeeds
 
-**Compilation**: ItemManager compiles Effects at initialization using CommandCompiler
+The universe compiler compiles each interaction once.
 **Execution**: ItemActionHandler executes via CommandExecutor with ExecutionContext
 
 ### Action Space Integration
 
-**Items add 3 action types**:
+The three built-in item action types are
 - `GET`: Pickup item at position (global action)
 - `USE_SLOT_N`: Use item in slot N (per-slot action)
 - `DROP_SLOT_N`: Drop item from slot N (per-slot action)
 
-**Example**: With `max_items_per_agent: 3`:
+With `max_items_per_agent: 3` and no custom verbs, the inventory contributes seven actions.
 - Action space adds: `GET`, `USE_SLOT_0`, `USE_SLOT_1`, `USE_SLOT_2`, `DROP_SLOT_0`, `DROP_SLOT_1`, `DROP_SLOT_2`
 - Total: 7 item-related actions
 
@@ -1148,6 +1215,8 @@ interactions:
       value: "money + 0.1"
   on_use: []    # No use action needed
   on_drop: []
+  local_commands: []
+  inventory_commands: []
 ```
 
 ### Pattern: Durability Degradation
@@ -1167,6 +1236,8 @@ interactions:
           value: "resources + 0.1"
       else: []
   on_drop: []
+  local_commands: []
+  inventory_commands: []
 ```
 
 ### Pattern: Charge Consumption
@@ -1189,6 +1260,8 @@ interactions:
           value: "item.charges - 1"
       else: []
   on_drop: []
+  local_commands: []
+  inventory_commands: []
 ```
 
 ### Pattern: Quality-Based Effects
@@ -1204,6 +1277,8 @@ interactions:
       value: "health + (0.3 * item.quality)"
     # Quality 1.0 = +0.3, Quality 0.5 = +0.15
   on_drop: []
+  local_commands: []
+  inventory_commands: []
 ```
 
 ### Pattern: Temporary Spawn with No Respawn
@@ -1212,6 +1287,8 @@ interactions:
 ```yaml
 # Appearance config
 - item_type: "quest_key"
+  max_total: null
+  when: null
   spawn_count: 1
   placement: {mode: random}
   schedule: null          # Never respawns
@@ -1225,13 +1302,13 @@ interactions:
 
 **Universe Compiler validates**:
 1. Item type IDs unique
-2. VFS profiles exist (item scope)
+2. Every `item_profile` names an entry in `variables.item_profiles`
 3. Effects commands well-formed
 4. Appearance references existing item types
 
 **Validation failures**:
 - Duplicate item IDs → Error
-- Missing VFS profile → Error
+- Missing or unknown `item_profile` → Error at the declaration
 - Invalid Effects command → Error
 - Appearance references unknown item type → Warning (skipped at runtime)
 
@@ -1281,18 +1358,13 @@ interactions:
 
 ## Migration from Legacy
 
-**Phase 1-3 Limitations**:
-- No custom item commands (only Effects: modify, spawn_effect, spawn_item, if)
-- Items don't auto-consume on use (require explicit Effects to remove)
-- No item-to-item interactions
-- No item observations (agents can't see what's in inventory via obs)
-
-**Future Phases**:
-- Item observations (inventory composition visible)
-- Crafting system (combine items)
-- Item-to-item effects (poison apple damages nearby food)
-- Item wear/repair system
-- Item rarity/quality on spawn
+For a 0.2.0 catalog, remove `tags`, declare `duration` and `cooldown` (use `null` where
+omitted), and supply `[]` for each unused interaction list. Keep existing verbs and all their
+effects. In a level appearance declaration, add `items: []` if the list was omitted. Add
+`max_total: null` and `when: null` to rules that previously omitted those keys. Preserve
+existing limits and conditions. For each item state variable, declare `expression: null`.
+Replace `vfs_profile` on item types and `profile` on item variables with `item_profile`.
+Keep the names in `variables.item_profiles`. Omit `semantic_type` on hidden variables.
 
 ---
 

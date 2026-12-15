@@ -19,19 +19,3 @@ drive:
     kind: step
     when: 'true'
     value: 'clamp(0.1 * (1.0 - distance_to_affordance("Bed") / 1.0), 0.0, 0.1)'
-  intrinsic:
-    strategy: adaptive_rnd
-    base_weight: 0.0
-    weight: '1.0'
-    scope: shared
-    initial_weight: 0.0
-    rnd_config:
-      feature_dim: 32
-      learning_rate: 0.0005
-      predictor_batch_size: 32
-    adaptive_config:
-      threshold: 10.0
-      decay_rate: 0.99
-      min_weight: 0.0
-      min_survival_fraction: 0.3
-      survival_window: 10

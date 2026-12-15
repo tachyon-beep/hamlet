@@ -32,6 +32,9 @@ def outcome(*, lane=0, batch=1, steps=10, horizon=10, entropy=0.1, reason="cap",
             final_observation=torch.tensor([0.25, 0.75]),
             final_state=torch.tensor([80.0, 70.0, 60.0, 50.0, 40.0, 30.0]),
         ),
+        progress_measure="episode_length",
+        progress_better="higher",
+        progress_value=None if reason in ("budget", "checkpoint", "shutdown") else float(steps),
         batch_episode=batch,
         planned_horizon=horizon,
         reward_total=extrinsic + intrinsic + shaping,
@@ -55,14 +58,71 @@ def lane_values(manager, key):
     return [manager.get_stage_info(index)[key] for index in range(manager.num_agents)]
 
 
+def test_empty_clock_has_no_observed_measure():
+    before = curriculum().get_stage_info(0)
+    assert before["measure_value"] is None and before["measure_name"] is None
+    assert before["measure_total"] == 0.0 and before["episodes_at_stage"] == 0
+
+
+def test_declining_signed_cost_advances_progress_across_cut_and_resume():
+    manager = curriculum()
+    cost = replace(outcome(steps=2), progress_measure="cost", progress_better="lower", progress_value=-1.25)
+    commit(manager, cost)
+    assert manager.get_stage_info(0)["learning_progress"] == 0.0
+    cut = replace(outcome(batch=2, reason="budget"), progress_measure="cost", progress_better="lower")
+    commit(manager, cut)
+    saved = manager.checkpoint_state()
+    resumed = curriculum()
+    resumed.load_state(saved)
+    for owner in (manager, resumed):
+        assert owner.get_stage_info(0)["measure_value"] == -1.25
+        cheaper = replace(cost, batch_episode=3, world_episode_seq=3, progress_value=-2.5)
+        commit(owner, cheaper)
+        info = owner.get_stage_info(0)
+        assert info["learning_progress"] == 1.25
+        assert info["measure_total"] == -3.75 and info["episodes_at_stage"] == 2
+        assert info["measure_name"] == "cost" and info["measure_better"] == "lower"
+    assert_same(snapshot(manager), snapshot(resumed))
+
+
+def test_unselected_measure_records_terminal_without_clock_progress():
+    manager = curriculum()
+    event = replace(outcome(reason="authored_terminal"), progress_measure=None, progress_better=None, progress_value=None)
+    commit(manager, event)
+    info = manager.get_stage_info(0)
+    assert info["terminal_outcome"] == "failure" and info["success"] == 0.0
+    assert info["measure_value"] is None and info["measure_name"] is None
+    assert info["measure_total"] == 0.0 and info["episodes_at_stage"] == 0
+    manager.validate_checkpoint_state(manager.checkpoint_state())
+
+
+@pytest.mark.parametrize("change", [{"progress_measure": "different"}, {"progress_better": "lower"}])
+def test_clock_refuses_mixed_measure_histories_in_preflight(change):
+    manager = curriculum(lanes=2)
+    original = outcome()
+    other = replace(outcome(lane=1), **change)
+    before = snapshot(manager, 2)
+    with pytest.raises(ValueError, match="measure"):
+        prepare(manager, original, other)
+    assert_same(snapshot(manager, 2), before)
+    commit(manager, original)
+    before = snapshot(manager, 2)
+    with pytest.raises(ValueError, match="measure"):
+        prepare(manager, other)
+    assert_same(snapshot(manager, 2), before)
+
+
 def test_success_score_distinguishes_equal_durations_and_survives_restore():
     manager = curriculum(lanes=2)
     lost = outcome(lane=1, steps=4, reason="authored_terminal")
     won = outcome(lane=0, steps=4, reason="authored_terminal")
     won = replace(won, outcome=replace(won.outcome, terminal="goal", terminal_outcome="success"))
+    won = replace(won, progress_measure="wins", progress_value=1.0)
+    lost = replace(lost, progress_measure="wins", progress_value=0.0)
     commit(manager, won, lost)
     assert lane_values(manager, "survival_time") == [4, 4]
-    assert lane_values(manager, "survival_rate") == [0.4, 0.4]
+    assert lane_values(manager, "measure_value") == [1.0, 0.0]
+    assert lane_values(manager, "measure_total") == [1.0, 0.0]
     assert lane_values(manager, "terminal_id") == ["goal", "test_terminal"]
     assert lane_values(manager, "terminal_outcome") == ["success", "failure"]
     assert lane_values(manager, "success") == [1.0, 0.0]
@@ -75,45 +135,46 @@ def test_success_score_distinguishes_equal_durations_and_survives_restore():
 def test_success_includes_caps_and_excludes_external_cuts(cut):
     manager = curriculum()
     assert manager.get_stage_info(0)["success"] is None
-    commit(manager, outcome())
+    commit(manager, replace(outcome(), progress_measure="wins", progress_value=0.0))
     capped = manager.get_stage_info(0)
     assert capped["success"] == 0.0 and capped["terminal_id"] is capped["terminal_outcome"] is None
-    commit(manager, outcome(batch=2, steps=3, reason=cut))
+    commit(manager, replace(outcome(batch=2, steps=3, reason=cut), progress_measure="wins"))
     info = manager.get_stage_info(0)
     assert info["completion_reason"] == cut and info["survival_time"] == 3
     assert info["terminal_id"] is info["terminal_outcome"] is info["success"] is None
-    assert info["survival_rate"] == capped["survival_rate"] == 1.0
-    assert info["steps_at_stage"] == capped["steps_at_stage"]
+    assert info["measure_value"] == capped["measure_value"] == 0.0
+    assert info["episodes_at_stage"] == capped["episodes_at_stage"] == 1
+    assert info["measure_total"] == capped["measure_total"]
 
 
-def test_full_survival_survives_reset():
+def test_last_measure_survives_reset():
     manager = curriculum()
     commit(manager, outcome())
     # A read for the next episode must retain the owned completed snapshot.
     manager.get_stage_info(0)
     manager.get_stage_info(0)
-    assert manager.get_stage_info(0)["survival_rate"] == pytest.approx(1.0)
+    assert manager.get_stage_info(0)["measure_value"] == pytest.approx(10.0)
     assert manager.get_stage_info(0)["completion_reason"] == "cap"
 
 
-def test_dwell_counts_ten_transitions():
+def test_declared_duration_measure_counts_ten_transitions():
     manager = curriculum()
     commit(manager, outcome())
-    assert lane_values(manager, "steps_at_stage") == [10.0]
+    assert lane_values(manager, "measure_total") == [10.0]
     assert lane_values(manager, "episodes_at_stage") == [1]
 
 
-def test_duplicate_completion_does_not_mutate_metrics_dwell_or_stage():
+def test_duplicate_completion_does_not_mutate_metrics_total_or_stage():
     manager = curriculum()
     event = outcome()
     commit(manager, event)
     before = deepcopy(manager.get_stage_info(0))
     transitions = deepcopy(manager.transition_events)
-    dwell = lane_values(manager, "steps_at_stage")
+    dwell = lane_values(manager, "measure_total")
     commit(manager, event, event)
     assert manager.get_stage_info(0) == before
     assert manager.transition_events == transitions
-    assert lane_values(manager, "steps_at_stage") == dwell
+    assert lane_values(manager, "measure_total") == dwell
     assert lane_values(manager, "current_stage") == [0]
 
 
@@ -123,33 +184,33 @@ def test_distinct_lanes_and_reordered_duplicates_are_independent():
     second = outcome(lane=1, steps=4, reason="authored_terminal")
     commit(manager, second, first)
     commit(manager, first, second)
-    assert lane_values(manager, "steps_at_stage") == [10.0, 4.0]
+    assert lane_values(manager, "measure_total") == [10.0, 4.0]
     assert lane_values(manager, "episodes_at_stage") == [1, 1]
-    assert manager.get_stage_info(0)["survival_rate"] == pytest.approx(1.0)
-    assert manager.get_stage_info(1)["survival_rate"] == pytest.approx(0.4)
+    assert manager.get_stage_info(0)["measure_value"] == pytest.approx(10.0)
+    assert manager.get_stage_info(1)["measure_value"] == pytest.approx(4.0)
     assert manager.get_stage_info(1)["completion_reason"] == "authored_terminal"
     commit(manager, outcome(lane=1, batch=2, steps=3, reason="authored_terminal"))
-    assert lane_values(manager, "steps_at_stage") == [10.0, 7.0]
+    assert lane_values(manager, "measure_total") == [10.0, 7.0]
     assert manager.get_stage_info(0)["completion_reason"] == "cap"
     assert manager.get_stage_info(1)["completion_reason"] == "authored_terminal"
-    # A budget cut owns its identity and reason but feeds no lane clock or survival reading.
+    # A budget cut owns its identity and reason but feeds no lane clock or measured sample.
     commit(manager, outcome(lane=1, batch=3, steps=1, reason="budget"))
-    assert lane_values(manager, "steps_at_stage") == [10.0, 7.0]
+    assert lane_values(manager, "measure_total") == [10.0, 7.0]
     assert lane_values(manager, "episodes_at_stage") == [1, 2]
-    assert manager.get_stage_info(1)["survival_rate"] == pytest.approx(0.3)
+    assert manager.get_stage_info(1)["measure_value"] == pytest.approx(3.0)
     assert manager.get_stage_info(1)["completion_reason"] == "budget"
 
 
-def test_learning_progress_compares_completed_fractions_before_baseline_update():
+def test_learning_progress_compares_completed_samples_independent_of_horizon_and_reward():
     manager = curriculum()
     commit(manager, outcome(steps=4, horizon=10, extrinsic=1000.0))
-    assert manager.get_stage_info(0)["learning_progress"] == pytest.approx(0.4)
-    assert manager.get_stage_info(0)["survival_baseline"] == pytest.approx(0.4)
+    assert manager.get_stage_info(0)["learning_progress"] == 0.0
+    assert manager.get_stage_info(0)["measure_value"] == 4.0
     commit(manager, outcome(batch=2, steps=12, horizon=20, extrinsic=-1000.0))
     info = manager.get_stage_info(0)
-    assert info["survival_rate"] == pytest.approx(0.6)
-    assert info["learning_progress"] == pytest.approx(0.2)
-    assert info["survival_baseline"] == pytest.approx(0.6)
+    assert info["measure_value"] == 12.0
+    assert info["learning_progress"] == 8.0
+    assert info["measure_total"] == 16.0
     assert info["reward_total"] == pytest.approx(-996.0)
     assert info["reward_extrinsic"] == pytest.approx(-1000.0)
     assert info["reward_intrinsic"] == pytest.approx(3.0)
@@ -165,7 +226,7 @@ def test_checkpoint_resume_preserves_completion_identity_and_completed_metrics()
     restored.load_state(deepcopy(manager.checkpoint_state()))
     commit(restored, event)
     assert restored.get_stage_info(0) == manager.get_stage_info(0)
-    assert lane_values(restored, "steps_at_stage") == [10.0]
+    assert lane_values(restored, "measure_total") == [10.0]
     assert lane_values(restored, "episodes_at_stage") == [1]
 
 
@@ -173,11 +234,11 @@ def test_telemetry_reads_do_not_commit_clocks():
     manager = curriculum()
     commit(manager, outcome())
     before = deepcopy(manager.get_stage_info(0))
-    dwell = lane_values(manager, "steps_at_stage")
+    dwell = lane_values(manager, "measure_total")
     for _ in range(3):
         manager.get_stage_info(0)
     assert manager.get_stage_info(0) == before
-    assert lane_values(manager, "steps_at_stage") == dwell
+    assert lane_values(manager, "measure_total") == dwell
     assert manager.transition_events == []
 
 
@@ -214,7 +275,7 @@ def snapshot(manager, lanes=1):
 @pytest.mark.parametrize(
     "field,value",
     [
-        ("survival_baseline", 0.0),
+        ("measure_baseline", 0.0),
         ("learning_progress", 2.0),
         ("learning_progress", -2.0),
         ("learning_progress", 1e300),
@@ -222,7 +283,7 @@ def snapshot(manager, lanes=1):
 )
 def test_checkpoint_contradiction_or_impossible_progress_refuses_atomically(field, value):
     # Root captured this exact R1 corruption cause before migrating initialization.
-    # Redundant fraction/progress fields are forbidden in the canonical metric row.
+    # Redundant score/progress fields are forbidden in the canonical metric row.
     manager = curriculum()
     commit(manager, outcome())
     damaged = deepcopy(manager.checkpoint_state())
@@ -233,16 +294,15 @@ def test_checkpoint_contradiction_or_impossible_progress_refuses_atomically(fiel
     assert_same(snapshot(manager), before)
 
 
-def test_valid_point_eight_native_restore_preserves_equal_fraction_future():
+def test_native_restore_preserves_equal_measure_across_horizon_change():
     manager = curriculum()
     commit(manager, outcome(steps=8))
     manager.transition_events.clear()  # Model the boundary telemetry drain before save.
     restored = curriculum()
     restored.load_state(deepcopy(manager.checkpoint_state()))
-    assert restored.get_stage_info(0)["survival_rate"] == pytest.approx(0.8)
-    assert restored.get_stage_info(0)["survival_baseline"] == pytest.approx(0.8)
+    assert restored.get_stage_info(0)["measure_value"] == pytest.approx(8.0)
     for target in (manager, restored):
-        commit(target, outcome(batch=2, steps=16, horizon=20))
+        commit(target, outcome(batch=2, steps=8, horizon=20))
         assert target.get_stage_info(0)["learning_progress"] == pytest.approx(0.0)
         assert lane_values(target, "current_stage") == [0]
     assert_same(snapshot(restored), snapshot(manager))
@@ -278,6 +338,7 @@ def test_malformed_later_completion_refuses_whole_batch(change):
         "reward_intrinsic",
         "reward_shaping",
         "policy_entropy",
+        "progress_value",
         "world_id",
         "world_episode_seq",
         "planned_horizon",
@@ -303,7 +364,11 @@ def test_changed_content_duplicate_refuses_without_any_effect(change):
             "observation_shape": torch.tensor([[0.25, 0.75]]),
         }[change]
         field = "final_observation" if change.startswith("observation_") else change
-        changed = replace(event, outcome=replace(event.outcome, **{field: value}))
+        changed = replace(
+            event,
+            outcome=replace(event.outcome, **{field: value}),
+            progress_value=None if change == "reason" else event.progress_value,
+        )
     elif change == "reward_total":
         changed = replace(event, reward_total=0.5, reward_composition=event.reward_composition + 0.5 - event.reward_total)
     elif change in ("reward_extrinsic", "reward_intrinsic", "reward_shaping"):
@@ -375,7 +440,7 @@ def test_prepared_receipt_owns_content_and_refuses_stale_generation():
         accept(manager, second)
     assert_same(snapshot(manager), before)
     commit(manager, outcome(batch=2))
-    assert lane_values(manager, "steps_at_stage") == [20.0]
+    assert lane_values(manager, "measure_total") == [20.0]
 
 
 def test_prepared_receipt_from_other_owner_refuses_atomically():
@@ -410,7 +475,7 @@ def test_current_schema_has_one_canonical_completed_state_and_no_tracker_protoco
     assert not hasattr(manager, "tracker"), "Remove obsolete reward-as-step tracker protocol"
     assert not hasattr(manager, "get_batch_decisions")
     assert not hasattr(manager, "configure_from_training")
-    assert manager.get_stage_info(0)["survival_rate"] == pytest.approx(1.0)
+    assert manager.get_stage_info(0)["measure_value"] == pytest.approx(10.0)
 
 
 @pytest.mark.parametrize("change", ["version", "missing", "unknown", "strategy", "obsolete"])
@@ -479,7 +544,7 @@ def current_state(manager):
         "unknown_nested",
         "stage_low",
         "stage_high",
-        "negative_dwell",
+        "nonfinite_total",
         "negative_episodes",
         "foreign_lane_event",
         "bad_identity",
@@ -505,8 +570,8 @@ def test_current_nested_corruption_refuses_before_installation(change):
         body["unknown"] = []
     elif change in ("stage_low", "stage_high"):
         body["lanes"][0]["stage"] = -1 if change == "stage_low" else 5
-    elif change == "negative_dwell":
-        body["lanes"][0]["dwell"] = -1
+    elif change == "nonfinite_total":
+        body["lanes"][0]["measure_total"] = float("-inf")
     elif change == "negative_episodes":
         body["lanes"][0]["episodes_at_stage"] = -1
     elif change == "foreign_lane_event":
@@ -516,7 +581,7 @@ def test_current_nested_corruption_refuses_before_installation(change):
     elif change == "missing_metrics":
         body["metrics"][0] = None
     elif change in ("prior_low", "prior_high", "prior_infinite"):
-        body["metrics"][0]["previous_fraction"] = {
+        body["metrics"][0]["previous_value"] = {
             "prior_low": -0.1,
             "prior_high": 1.1,
             "prior_infinite": float("inf"),
@@ -534,18 +599,18 @@ def test_current_nested_corruption_refuses_before_installation(change):
     assert_same(snapshot(manager), before)
 
 
-def test_current_valid_restore_installs_one_authoritative_fraction_and_progress():
+def test_current_valid_restore_installs_one_authoritative_sample_and_progress():
     manager = curriculum()
     commit(manager, outcome(steps=8))
     state = current_state(manager)
-    assert set(state["completion"]["metrics"][0]) == {"event", "counted_fraction", "previous_fraction"}
-    assert state["completion"]["metrics"][0]["counted_fraction"] == pytest.approx(0.8)
+    assert set(state["completion"]["metrics"][0]) == {"event", "measure_value", "previous_value"}
+    assert state["completion"]["metrics"][0]["measure_value"] == pytest.approx(8.0)
     restored = curriculum()
     restored.load_state(state)
-    assert restored.get_stage_info(0)["survival_rate"] == pytest.approx(0.8)
-    assert restored.get_stage_info(0)["learning_progress"] == pytest.approx(0.8)
+    assert restored.get_stage_info(0)["measure_value"] == pytest.approx(8.0)
+    assert restored.get_stage_info(0)["learning_progress"] == pytest.approx(0.0)
     commit(restored, outcome(batch=2, steps=8))
-    assert restored.get_stage_info(0)["survival_rate"] == pytest.approx(0.8)
+    assert restored.get_stage_info(0)["measure_value"] == pytest.approx(8.0)
     assert restored.get_stage_info(0)["learning_progress"] == pytest.approx(0.0)
 
 
@@ -658,7 +723,7 @@ def test_out_of_range_native_stage_refuses_without_invalidating_prepared_owner()
     assert_same(snapshot(manager), snapshot(control))
 
 
-def test_multi_completion_restores_exact_dwell():
+def test_multi_completion_restores_exact_measure_total():
     manager, control = (curriculum(lanes=2) for _ in range(2))
     events = (outcome(steps=10), outcome(batch=2, steps=1, horizon=10))
     for owner in (manager, control):
@@ -666,9 +731,9 @@ def test_multi_completion_restores_exact_dwell():
     future = outcome(batch=3, steps=1, horizon=10)
     pending = prepare(manager, future)
     genuine = current_state(manager)
-    assert genuine["completion"]["lanes"][0]["dwell"] == 11
+    assert genuine["completion"]["lanes"][0]["measure_total"] == 11
     assert genuine["completion"]["lanes"][0]["episodes_at_stage"] == 2
-    assert genuine["completion"]["lanes"][1]["dwell"] == 0
+    assert genuine["completion"]["lanes"][1]["measure_total"] == 0
     assert genuine["completion"]["metrics"][1] is None
     restored = curriculum(lanes=2)
     restored.load_state(genuine)
@@ -677,7 +742,7 @@ def test_multi_completion_restores_exact_dwell():
         commit(owner, future)
         assert_same(current_state(manager), current_state(owner))
     assert lane_values(manager, "current_stage") == [0, 0]
-    assert lane_values(manager, "steps_at_stage") == [12, 0]
+    assert lane_values(manager, "measure_total") == [12, 0]
 
 
 def test_genuine_short_histories_restore_and_retry():
@@ -728,7 +793,7 @@ def test_latest_commit_group_tampering_refuses_before_installation(change):
         manager.load_state(damaged)
     assert_same(current_state(manager), before)
     accept(manager, future)
-    assert lane_values(manager, "steps_at_stage") == [20, 10]
+    assert lane_values(manager, "measure_total") == [20, 10]
 
 
 def test_latest_completion_acknowledges_owner_and_exact_published_group():
@@ -794,11 +859,11 @@ def test_static_multi_event_resume_keeps_exact_clocks_and_old_equal_retry():
     restored = curriculum()
     restored.load_state(manager.checkpoint_state())
     commit(restored, outcome(steps=4))
-    assert lane_values(restored, "steps_at_stage") == [12]
+    assert lane_values(restored, "measure_total") == [12]
     assert lane_values(restored, "episodes_at_stage") == [2]
     for target in (manager, restored):
         commit(target, outcome(batch=3, steps=3, reason="authored_terminal"))
-        assert lane_values(target, "steps_at_stage") == [15]
+        assert lane_values(target, "measure_total") == [15]
         assert lane_values(target, "episodes_at_stage") == [3]
     assert_same(snapshot(restored), snapshot(manager))
 
@@ -864,3 +929,48 @@ def test_codec_malformed_metadata_bytes_and_content_refuse(change):
         damaged = replace(frozen, payload=payload, fingerprint=hashlib.sha256(payload).hexdigest())
     with pytest.raises(ValueError):
         damaged.to_outcome()
+
+
+@pytest.mark.parametrize("mutation", ["total", "measure", "previous"])
+def test_two_sample_checkpoint_must_agree_with_its_retained_group(mutation):
+    manager = curriculum()
+    first = outcome(steps=2)
+    commit(manager, first, outcome(batch=2, steps=4))
+    before = snapshot(manager)
+    damaged = manager.checkpoint_state()
+    body = damaged["completion"]
+    if mutation == "total":
+        body["lanes"][0]["measure_total"] = 42.0
+    elif mutation == "measure":
+        stale = freeze_lane_outcome(replace(first, progress_measure="other"))
+        body["last_commit"][0].update(payload=stale.payload, fingerprint=stale.fingerprint)
+    else:
+        body["metrics"][0]["previous_value"] = -2.0
+    with pytest.raises(ValueError):
+        manager.load_state(damaged)
+    assert_same(snapshot(manager), before)
+
+
+@pytest.mark.parametrize("second", [1.0e308, -1.0e308])
+def test_nonfinite_total_or_progress_is_refused_during_preflight(second):
+    manager = curriculum()
+    first = replace(outcome(), progress_value=1.0e308)
+    later = replace(outcome(batch=2), progress_value=second)
+    before = snapshot(manager)
+    with pytest.raises(ValueError, match="finite"):
+        prepare(manager, first, later)
+    assert_same(snapshot(manager), before)
+    commit(manager, first)
+    before = snapshot(manager)
+    with pytest.raises(ValueError, match="finite"):
+        prepare(manager, later)
+    assert_same(snapshot(manager), before)
+
+
+def test_an_initial_checkpoint_cannot_invent_a_completed_measurement():
+    manager = curriculum()
+    commit(manager, outcome())
+    damaged = manager.checkpoint_state()
+    damaged["completion"].update(generation=0, last_commit=[])
+    with pytest.raises(ValueError):
+        manager.load_state(damaged)

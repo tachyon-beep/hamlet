@@ -3,11 +3,13 @@ items:
   item_types:
   - id: apple
     exclusive: true
-    vfs_profile: food
+    item_profile: food
     description: Restores energy when used
     duration: null
     cooldown: null
     interactions:
+      local_commands: []
+      inventory_commands: []
       on_pickup: []
       on_use:
       - modify: energy
@@ -15,15 +17,15 @@ items:
       on_drop: []
     name: Apple
     icon: "\U0001F34E"
-    tags:
-    - apple
   - id: medkit
     exclusive: true
-    vfs_profile: medical
+    item_profile: medical
     description: Restores health when used
     duration: 100
     cooldown: 50
     interactions:
+      local_commands: []
+      inventory_commands: []
       on_pickup: []
       on_use:
       - modify: health
@@ -33,15 +35,15 @@ items:
       on_drop: []
     name: Medkit
     icon: "\U0001F48A"
-    tags:
-    - medkit
   - id: coin
     exclusive: true
-    vfs_profile: currency
+    item_profile: currency
     description: Adds money when picked up
     duration: null
     cooldown: null
     interactions:
+      local_commands: []
+      inventory_commands: []
       on_pickup:
       - modify: money
         value: money + 0.1
@@ -49,7 +51,5 @@ items:
       on_drop: []
     name: Coin
     icon: "\U0001FA99"
-    tags:
-    - coin
   max_items_per_agent: 3
   max_items_in_world: 10

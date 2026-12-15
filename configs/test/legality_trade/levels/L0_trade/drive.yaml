@@ -5,5 +5,3 @@ drive:
     when: 'true'
     value: '(-0.01)'
   shaping: []
-  intrinsic:
-    strategy: none

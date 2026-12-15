@@ -88,11 +88,12 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
                 id="gold_coin",
                 name="Gold Coin",
                 icon="🪙",
-                tags=["currency"],
-                vfs_profile="currency",
+                item_profile="currency",
                 duration=None,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(
+                    local_commands=[],
+                    inventory_commands=[],
                     on_pickup=[],
                     on_use=[],
                     on_drop=[],
@@ -103,11 +104,12 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
                 id="rare_gem",
                 name="Rare Gem",
                 icon="💎",
-                tags=["treasure"],
-                vfs_profile="treasure",
+                item_profile="treasure",
                 duration=200,
                 cooldown=50,
                 interactions=ItemInteractionsConfig(
+                    local_commands=[],
+                    inventory_commands=[],
                     on_pickup=[],
                     on_use=[],
                     on_drop=[],
@@ -210,8 +212,8 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
 
     # Verify rare gem has custom initial_state
     gem = rare_gems[0]
-    durability = vfs_registry.read_item(gem.vfs_profile, "durability", gem.vfs_index, reader="engine")
-    quality = vfs_registry.read_item(gem.vfs_profile, "quality", gem.vfs_index, reader="engine")
+    durability = vfs_registry.read_item(gem.item_profile, "durability", gem.vfs_index, reader="engine")
+    quality = vfs_registry.read_item(gem.item_profile, "quality", gem.vfs_index, reader="engine")
 
     assert abs(durability - 80.0) < 0.01
     assert abs(quality - 0.9) < 0.01
@@ -226,11 +228,12 @@ def test_spawn_item_respects_itemmanager_capacity():
                 id="trash",
                 name="Trash",
                 icon="🗑️",
-                tags=["junk"],
-                vfs_profile="junk",
+                item_profile="junk",
                 duration=None,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(
+                    local_commands=[],
+                    inventory_commands=[],
                     on_pickup=[],
                     on_use=[],
                     on_drop=[],
@@ -288,11 +291,12 @@ def test_spawn_item_respects_cooldown():
                 id="rare_item",
                 name="Rare Item",
                 icon="✨",
-                tags=["rare"],
-                vfs_profile="rare",
+                item_profile="rare",
                 duration=None,
                 cooldown=10,  # 10 tick cooldown
                 interactions=ItemInteractionsConfig(
+                    local_commands=[],
+                    inventory_commands=[],
                     on_pickup=[],
                     on_use=[],
                     on_drop=[],

@@ -219,10 +219,10 @@ _DUELING = {
 @pytest.mark.parametrize(
     "case,encoder,memory,head",
     [
-        ("flat_q", _FLAT, _NONE, {"type": "q", "hidden": []}),
+        ("flat_q", _FLAT, _NONE, {"type": "q", "hidden": [], "activation": "relu", "layer_norm": True, "dropout": 0.0}),
         ("flat_dueling", _FLAT, _NONE, _DUELING),
-        ("token_q", _TOKEN, _NONE, {"type": "q", "hidden": [2]}),
-        ("token_lstm_q", _TOKEN, _LSTM, {"type": "q", "hidden": [2]}),
+        ("token_q", _TOKEN, _NONE, {"type": "q", "hidden": [2], "activation": "relu", "layer_norm": True, "dropout": 0.0}),
+        ("token_lstm_q", _TOKEN, _LSTM, {"type": "q", "hidden": [2], "activation": "relu", "layer_norm": True, "dropout": 0.0}),
     ],
 )
 def test_brain_slots_preserve_seeded_parameters_and_q_values(case, encoder, memory, head):
@@ -246,3 +246,39 @@ def test_brain_slots_preserve_seeded_parameters_and_q_values(case, encoder, memo
     # Seeded parameters are bitwise portable; a matmul's last bit depends on the CPU's kernel path, so the
     # pinned Q-values match to float32 tolerance across machines (CI differs from local by one ULP).
     torch.testing.assert_close(q, torch.tensor(expected_q), rtol=1.3e-6, atol=1e-6)
+
+
+@pytest.mark.parametrize("encoder", [_FLAT, _TOKEN], ids=["flat", "token"])
+@pytest.mark.parametrize("memory", [_NONE, _LSTM], ids=["none", "lstm"])
+@pytest.mark.parametrize("layer_norm", [False, True])
+def test_declared_q_head_transforms_each_hidden_layer_in_forward(encoder, memory, layer_norm):
+    """Probe the head through the whole network, isolating it with a constant first projection."""
+    head = {"type": "q", "hidden": [2, 2], "activation": "tanh", "layer_norm": layer_norm, "dropout": 0.5}
+    config = BrainConfig.model_validate(dict(description="Head probe", encoder=encoder, memory=memory, head=head))
+    spec = make_spec(variables=0, affordances=0, items=0)
+    obs = make_obs(spec, 8, present={("self", 0)}) if config.encoder.type == "token_set" else torch.ones(8, 3)
+    with torch.random.fork_rng(devices=[]), torch.no_grad():
+        net = NetworkFactory.build(config, obs_dim=obs.shape[-1], action_dim=2, token_spec=spec)
+        if config.memory.type == "lstm":
+            obs = obs.reshape(4, 2, -1)
+        first, second, output = [m for m in net.modules() if isinstance(m, torch.nn.Linear)][-3:]
+        first.weight.zero_()
+        first.bias.copy_(torch.tensor([-1.0, 2.0]))
+        for layer in (second, output):
+            layer.weight.copy_(torch.eye(2))
+            layer.bias.zero_()
+
+        for training in (False, True):
+            net.train(training)
+            expected = torch.tensor([-1.0, 2.0]).expand(*obs.shape[:-1], 2)
+            torch.random.default_generator.manual_seed(31)
+            for _ in range(2):
+                if layer_norm:
+                    expected = torch.nn.functional.layer_norm(expected, (2,))
+                expected = torch.nn.functional.dropout(expected.tanh(), p=0.5, training=training)
+            torch.random.default_generator.manual_seed(31)
+            if config.memory.type == "lstm":
+                actual, _ = net(obs, net.initial_hidden(4, obs.device))
+            else:
+                actual = net(obs)
+            torch.testing.assert_close(actual, expected)

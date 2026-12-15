@@ -24,7 +24,6 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training import dqn_learner
@@ -53,6 +52,9 @@ brain:
     dropout: 0.0
   head:
     type: q
+    activation: relu
+    layer_norm: true
+    dropout: 0.0
     hidden:
     - 64
 """
@@ -78,10 +80,10 @@ def _make_pack(
 
     level = dest / "levels" / LEVEL
 
-    curriculum = yaml.safe_load((level / "curriculum.yaml").read_text())
-    curriculum["curriculum"]["active_vision"] = "partial" if recurrent else "global"
-    curriculum["curriculum"]["vision_range"] = 0.5 if recurrent else None
-    (level / "curriculum.yaml").write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_doc = yaml.safe_load((level / "level.yaml").read_text())
+    level_doc["level"]["active_vision"] = "partial" if recurrent else "global"
+    level_doc["level"]["vision_range"] = 0.5 if recurrent else None
+    (level / "level.yaml").write_text(yaml.safe_dump(level_doc, sort_keys=False))
 
     if recurrent:
         author_recurrent_pack(dest, length=seq_len, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
@@ -93,7 +95,7 @@ def _make_pack(
     learner["update"]["train_frequency"] = 4
     documents["run"]["identity"].update(worlds=4, episodes=12)
     documents["run"]["envelope"]["checkpoint_interval"] = 1_000_000
-    documents["curriculum"]["episode"]["time_limit"] = 30
+    documents["level"]["episode"]["time_limit"] = 30
     write_level_documents(level, documents)
     return dest
 
@@ -246,7 +248,6 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
     monkeypatch.setattr(dqn_learner, "F", LossSpy(dqn_learner.F))
 
     runner = DemoRunner(
-        world_roster=WorldRosterDeclaration(tuple(f"recurrent-{i}" for i in range(4))),
         config_dir=pack,
         db_path=out / "demo.db",
         checkpoint_dir=out / "checkpoints",

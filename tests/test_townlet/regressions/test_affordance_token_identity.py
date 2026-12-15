@@ -156,7 +156,7 @@ def test_opening_hours_change_no_affordance_identity(tmp_path: Path) -> None:
     """Hours are an ``available_when`` expression, not a declared affordance parameter, so the
     affordance's identity is unchanged."""
     signatures: list[tuple[tuple[float, ...], str]] = []
-    for name, available_when in (("always", "true"), ("business_hours", "time_in_window(tick, 8, 18, 24)")):
+    for name, available_when in (("always", "true"), ("business_hours", "time_in_window(tick, 8, 18)")):
         pack = _copy_reference_pack(tmp_path, name)
         path, payload, eat = _affordance_payload(pack, "EAT")
         eat["available_when"] = available_when
@@ -290,7 +290,6 @@ def test_expression_inlined_by_lowering_round_trips(tmp_path: Path) -> None:
             "scope": "global",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],

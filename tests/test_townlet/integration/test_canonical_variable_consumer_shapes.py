@@ -35,7 +35,7 @@ def _declaration(scope: str, variable_type: str, initial: float | bool, expressi
         "scope": scope,
         "type": variable_type,
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         "initial_value": initial,
@@ -105,7 +105,10 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
     path = pack / "levels" / LEVEL / "drive.yaml"
     payload = yaml.safe_load(path.read_text())
     drive = payload["drive"]
-    drive["intrinsic"] = {"strategy": "none"}
+    learner_path = path.with_name("learner.yaml")
+    config = yaml.safe_load(learner_path.read_text())
+    config["learner"]["intrinsic"] = {"strategy": "none"}
+    learner_path.write_text(yaml.safe_dump(config))
     drive["shaping"] = []
     if consumer == "gate":
         drive["extrinsic"] = [{"id": "signal", "kind": "step", "when": "true", "value": "1.0 * where(signal, 2.0, 0.25)"}]

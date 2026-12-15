@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 
 
@@ -28,7 +27,7 @@ def test_demorunner_threads_training_loop_hyperparameters(tmp_path: Path) -> Non
     documents["learner"]["update"].update(train_frequency=7, max_grad_norm=3.5)
     documents["learner"]["loss"] = {"type": "huber", "huber_delta": 1.0}
     documents["learner"]["replay"].update(batch_size=4, min_size=4)
-    documents["curriculum"]["episode"]["time_limit"] = 15
+    documents["level"]["episode"]["time_limit"] = 15
     write_level_documents(level, documents)
 
     db_path = tmp_path / "test.db"
@@ -36,7 +35,6 @@ def test_demorunner_threads_training_loop_hyperparameters(tmp_path: Path) -> Non
 
     runner = DemoRunner(
         config_dir=experiment_dir,
-        world_roster=WorldRosterDeclaration(tuple(f"world-{i}" for i in range(8))),
         level_name=level_name,
         db_path=db_path,
         checkpoint_dir=checkpoint_dir,

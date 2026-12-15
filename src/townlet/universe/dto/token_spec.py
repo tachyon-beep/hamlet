@@ -27,6 +27,8 @@ Widths that are DERIVED from closed vocabularies, never written as literals:
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
@@ -46,6 +48,7 @@ from townlet.vfs.semantic_type import SemanticType
 
 if TYPE_CHECKING:
     from townlet.config.affordances_v2_config import AffordancesV2Config
+    from townlet.config.arena_config import GridRegion
     from townlet.config.items_config import ItemsCatalogConfig
     from townlet.effects.catalog import EffectCatalog
     from townlet.universe.compiled import CompiledVFSProfiles
@@ -60,21 +63,21 @@ class TokenSubject:
     """What a token-spec refusal is about, in declaration terms.
 
     The token derivations know declarations, not files: the universe compiler maps a
-    subject to the author's ``file:line`` through its source map. ``profile`` is the
+    subject to the author's ``file:line`` through its source map. ``item_profile`` is the
     item profile of an item-scoped variable and None for every other subject; ``name``
     is None for the declaration-level subjects (``effects``, ``stratum``, ``brain``).
     """
 
     kind: TokenSubjectKind
     name: str | None
-    profile: str | None
+    item_profile: str | None
 
     @property
     def display(self) -> str:
         if self.kind == "variable":
-            if self.profile is None:
+            if self.item_profile is None:
                 return f"Variable '{self.name}'"
-            return f"Item variable '{self.profile}:{self.name}'"
+            return f"Item variable '{self.item_profile}:{self.name}'"
         if self.kind == "affordance":
             return f"Affordance '{self.name}'"
         if self.kind == "effect":
@@ -116,7 +119,7 @@ _STRATUM_SUBJECT: Final = TokenSubject("stratum", None, None)
 VALUE_BLOCK_WIDTH: Final[int] = 2
 
 #: Compiling ``{type: mean}`` against a census where any one type exceeds this many tokens
-#: emits a loud compile-time advisory (spec §2, "token census").
+#: records a census advisory for ``check`` (spec §2, "token census").
 MEAN_CENSUS_ADVISORY: Final[int] = 64
 
 TokenType = Literal["self", "affordance", "agent", "item", "effect", "variable_element", "structure"]
@@ -124,7 +127,7 @@ TokenType = Literal["self", "affordance", "agent", "item", "effect", "variable_e
 #: The seven live token types in engine-canonical order (spec §1 table). Serialization rows
 #: concatenate in this order; the order is part of the layout hash. A variable of any kind —
 #: what earlier encodings called a meter included — is a ``variable_element``; ``structure``
-#: is one blocked arena cell.
+#: is one orthogonally connected blocked region.
 TOKEN_TYPE_ROSTER: Final[tuple[TokenType, ...]] = get_args(TokenType)
 
 #: Reserved names (spec §1): intent only, NOT settled shapes. They refuse instantiation.
@@ -145,7 +148,8 @@ TOKEN_TYPE_FILLER_KIND: Final[Mapping[str, FillerKind]] = {
     "structure": "static",
 }
 
-ENCODING_VERSION: Final[str] = "token-2.0"
+# 2.1 gives each wall region visible geometry and each item its own join key.
+ENCODING_VERSION: Final[str] = "token-2.1"
 TOKEN_TRANSPORT_VERSION: Final[str] = "compact-1"
 
 # --------------------------------------------------------------------------- vocabularies (read, not written)
@@ -355,11 +359,17 @@ PAYLOAD_SCHEMAS: Final[Mapping[str, tuple[str, ...]]] = {
     "item": (
         position_features("position", with_rank=True)
         + position_features("egocentric", with_rank=False)
-        + ("carried", "owner_slot", "owner_slot_applicable")
+        + ("carried", "item_slot", "owner_slot", "owner_slot_applicable")
     ),
     "effect": EFFECT_STATIC_FEATURES + ("remaining_fraction", "live_intensity", "owner_slot", "owner_slot_applicable"),
     "variable_element": position_features("position", with_rank=True) + VALUE_BLOCK_FEATURES + DESCRIPTOR_BLOCK_FEATURES,
-    "structure": position_features("position", with_rank=True) + position_features("egocentric", with_rank=False),
+    "structure": (
+        position_features("position", with_rank=True)
+        + position_features("egocentric", with_rank=False)
+        + position_features("extent_min", with_rank=False)
+        + position_features("extent_max", with_rank=False)
+        + ("log_visible_cells",)
+    ),
 }
 
 # --------------------------------------------------------------------------- declaration inputs
@@ -386,7 +396,7 @@ class ExposedVariable:
     bounds: tuple[float, float] | None
     owner_slot: int | None = None
     #: The item profile of an item-scoped variable (its ``id`` is then ``"<profile>.<name>"``).
-    profile: str | None = None
+    item_profile: str | None = None
     #: One row of an affordance-scope variable: the slot of the affordance token it belongs to.
     #: Its ``default`` is then that row's declared initial value.
     affordance_slot: int | None = None
@@ -394,14 +404,14 @@ class ExposedVariable:
     @property
     def reference(self) -> str:
         """How a report names this variable: its id, or ``profile:name`` for an item-profile variable."""
-        if self.profile is None:
+        if self.item_profile is None:
             return self.id
-        return f"{self.profile}:{self.id.removeprefix(f'{self.profile}.')}"
+        return f"{self.item_profile}:{self.id.removeprefix(f'{self.item_profile}.')}"
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "shape", tuple(self.shape))
-        if self.profile is not None and not self.id.startswith(f"{self.profile}."):
-            raise ValueError(f"Variable '{self.id}': an item-profile variable's id must be qualified by its profile {self.profile!r}")
+        if self.item_profile is not None and not self.id.startswith(f"{self.item_profile}."):
+            raise ValueError(f"Variable '{self.id}': an item-profile variable's id must be qualified by its profile {self.item_profile!r}")
         if self.scope not in SCOPE_VOCABULARY:
             raise ValueError(f"Variable '{self.reference}': scope {self.scope!r} is not a VariableScope member {SCOPE_VOCABULARY}")
         if self.semantic_type not in SEMANTIC_TYPE_VOCABULARY:
@@ -423,9 +433,9 @@ class ExposedVariable:
     @property
     def subject(self) -> TokenSubject:
         """This declaration as a refusal subject (profile-qualified for item variables)."""
-        if self.profile is None:
+        if self.item_profile is None:
             return TokenSubject("variable", self.id, None)
-        return TokenSubject("variable", self.id[len(self.profile) + 1 :], self.profile)
+        return TokenSubject("variable", self.id[len(self.item_profile) + 1 :], self.item_profile)
 
 
 @dataclass(frozen=True)
@@ -882,7 +892,7 @@ class TokenSpec:
             "self": ("presence",) + position + velocity,
             "affordance": ("presence",) + position + egocentric,
             "agent": ("presence",) + position + egocentric,
-            "item": ("presence",) + position + egocentric + ("carried", "owner_slot", "owner_slot_applicable"),
+            "item": ("presence",) + position + egocentric + ("carried", "item_slot", "owner_slot", "owner_slot_applicable"),
             "effect": (
                 "presence",
                 "context_index",
@@ -892,8 +902,15 @@ class TokenSpec:
                 "owner_slot_applicable",
             ),
             "variable_element": ("presence", "value_0", "value_1"),
-            # A blocked cell's position is static context; what moves is where it is from the agent.
-            "structure": ("presence",) + egocentric,
+            # Even the representative cell can change with the observer's vision.
+            "structure": (
+                ("presence",)
+                + position
+                + egocentric
+                + tuple(f"extent_min_{index}" for index in range(rank))
+                + tuple(f"extent_max_{index}" for index in range(rank))
+                + ("log_visible_cells",)
+            ),
         }
         type_layouts: list[CompactTokenTypeLayout] = []
         offset = 0
@@ -1178,6 +1195,11 @@ def affordance_rows(var: ExposedVariable, affordance_bindings: Sequence[SlotBind
     )
 
 
+def normalized_slot(slot: int, capacity: int) -> float:
+    """The same float32 join key for an entity token and every row owned by it."""
+    return require_float32(slot / capacity, field="slot coordinate")
+
+
 def describe_variable(var: ExposedVariable, *, element_index: int, owner_capacity: int | None) -> tuple[float, ...]:
     """The variable-descriptor block for one element (spec §1): fixed-width, name-free, built
     from the declaration. Width == DESCRIPTOR_BLOCK_WIDTH."""
@@ -1187,7 +1209,7 @@ def describe_variable(var: ExposedVariable, *, element_index: int, owner_capacit
             raise ValueError(f"Variable '{var.id}' carries owner_slot {var.owner_slot} but no owner capacity was given")
         if not 0 <= var.owner_slot < owner_capacity:
             raise ValueError(f"Variable '{var.id}' owner_slot {var.owner_slot} must be within compiled capacity {owner_capacity}")
-        owner = (var.owner_slot / owner_capacity, 1.0)
+        owner = (normalized_slot(var.owner_slot, owner_capacity), 1.0)
     else:
         owner = (0.0, 0.0)
     count = var.element_count
@@ -1570,7 +1592,7 @@ def exposed_variable_declarations(
                         (),
                         compiled_var.normalization,
                         compiled_var.bounds,
-                        profile=profile_name,
+                        item_profile=profile_name,
                     )
                 )
     return tuple(declarations)
@@ -1580,10 +1602,10 @@ def _require_static_access(
     subject: TokenSubject, readable_by: Sequence[str], writable_by: Sequence[str], exposed_to: Sequence[str]
 ) -> None:
     assert subject.name is not None
-    if subject.profile is None:
+    if subject.item_profile is None:
         variable_id = subject.name
     else:
-        variable_id = f"{subject.profile}:{subject.name}"
+        variable_id = f"{subject.item_profile}:{subject.name}"
     try:
         validate_static_access(variable_id, readable_by, writable_by, exposed_to)
     except ValueError as exc:
@@ -1600,7 +1622,7 @@ def _variable_element_artifacts(
     """Derive variable bindings and their complete fixed payloads in one pass. An exposed
     affordance-scope variable binds one row per affordance token slot."""
     declarations = exposed_variable_declarations(compiled_vfs_profiles, vfs_variables)
-    item_declarations = [exposed for exposed in declarations if exposed.profile is not None]
+    item_declarations = [exposed for exposed in declarations if exposed.item_profile is not None]
     if item_declarations and item_capacity_value <= 0:
         names = ", ".join(exposed.reference for exposed in item_declarations)
         raise TokenSpecRefusalError(
@@ -1651,7 +1673,7 @@ def _variable_element_artifacts(
         if exposed.scope == VariableScope.AFFORDANCE.value:
             for row in affordance_rows(exposed, affordance_bindings):
                 emit(row, owner_capacity=None)
-        elif exposed.profile is None:
+        elif exposed.item_profile is None:
             emit(exposed, owner_capacity=None)
         else:
             for owner_slot in range(item_capacity_value):
@@ -1695,14 +1717,16 @@ def affordance_slot_bindings(affordances: AffordancesV2Config) -> tuple[SlotBind
     )
 
 
-def structure_ref(cell: Sequence[int]) -> str:
-    """The binding reference of one blocked cell: its coordinates."""
-    return "cell:" + ",".join(str(int(axis)) for axis in cell)
+def structure_ref(region: GridRegion) -> str:
+    """Identify the whole canonical region without storing the cell list in the token spec."""
+    first = ",".join(str(axis) for axis in region[0])
+    digest = hashlib.sha256(json.dumps(region, separators=(",", ":")).encode()).hexdigest()
+    return f"region:{first}:{digest}"
 
 
 def canonical_token_bindings(
     *,
-    structure_cells: tuple[tuple[int, ...], ...],
+    structure_regions: tuple[GridRegion, ...],
     affordances: AffordancesV2Config,
     items_catalog: ItemsCatalogConfig | None,
     compiled_effect_catalog: EffectCatalog | None,
@@ -1714,11 +1738,9 @@ def canonical_token_bindings(
     This is the single compiler/loader boundary for token capacity, binding order,
     references, and static signatures. It never reads an existing ``TokenSpec``.
     """
-    if len(set(structure_cells)) != len(structure_cells):
-        raise ValueError("blocked cells contain duplicates; each structure token is one cell")
     structure_bindings = tuple(
-        SlotBinding(slot_index=index, filler_kind="static", filler_ref=structure_ref(cell), scope=None)
-        for index, cell in enumerate(structure_cells)
+        SlotBinding(slot_index=index, filler_kind="static", filler_ref=structure_ref(region), scope=None)
+        for index, region in enumerate(structure_regions)
     )
 
     affordance_bindings = affordance_slot_bindings(affordances)
@@ -1803,7 +1825,7 @@ def _effect_declarations(compiled_effect_catalog: EffectCatalog | None) -> tuple
 def lower_token_contexts(
     *,
     position_rank: int,
-    structure_positions: tuple[tuple[float, ...], ...],
+    structure_regions: tuple[GridRegion, ...],
     affordances: AffordancesV2Config,
     items_catalog: ItemsCatalogConfig | None,
     compiled_effect_catalog: EffectCatalog | None,
@@ -1823,9 +1845,8 @@ def lower_token_contexts(
         for affordance in affordances.affordances
     )
 
-    structure_contexts = tuple(
-        _fixed_payload("structure", rank_context | structure_position(position, rank)) for position in structure_positions
-    )
+    # Geometry is observer-dependent. Fixed coordinates here would reveal hidden cells.
+    structure_contexts = tuple(_fixed_payload("structure", rank_context) for _ in structure_regions)
 
     if items_catalog is None:
         item_capacity_value = 0
@@ -1864,13 +1885,6 @@ def lower_token_contexts(
     return tuple((type_name, *by_type[type_name]) for type_name in TOKEN_TYPE_ROSTER)
 
 
-def structure_position(position: Sequence[float], rank: int) -> dict[str, float]:
-    """One blocked cell's normalized position as static context lanes."""
-    if len(position) != rank:
-        raise ValueError(f"a blocked cell's normalized position has {len(position)} axes, expected rank {rank}")
-    return {f"position_{axis}": float(value) for axis, value in enumerate(position)}
-
-
 # --------------------------------------------------------------------------- identity keys
 
 IdentityKind = Literal["variable", "affordance", "effect", "structure", "self"]
@@ -1881,8 +1895,8 @@ OwnerKind = Literal["none", "item_profile", "affordance"]
 class IdentityKey:
     """The declared thing a token stands for, independent of its slot index.
 
-    ``name`` is the variable id, affordance name or effect id, a blocked cell's coordinates
-    joined by ``,``, or ``""`` for ``self``. ``element`` is the element index of a tensor
+    ``name`` is the variable id, affordance name or effect id, a blocked region's canonical
+    reference, or ``""`` for ``self``. ``element`` is the element index of a tensor
     variable and 0 otherwise. An item-profile variable's rows share one key whatever their
     owner slot (the owner slot is a payload lane); an affordance-scope variable's row is owned
     by its affordance. ``label`` is how reports name the key; it takes no part in equality.
@@ -1956,8 +1970,9 @@ def _slot_identity_key(type_name: str, binding: SlotBinding, affordance_names: t
     if type_name == "affordance":
         return IdentityKey("affordance", ref, 0, "none", "", ref)
     if type_name == "structure":
-        cell = ref.removeprefix("cell:")
-        return IdentityKey("structure", cell, 0, "none", "", f"cell {cell}")
+        region = ref.removeprefix("region:")
+        first, _, digest = region.partition(":")
+        return IdentityKey("structure", region, 0, "none", "", f"region {first} [{digest[:12]}]")
     if type_name != "variable_element":
         raise ValueError(f"Token type {type_name!r} has no static identity key")
     base, index = _ref_base_and_index(ref)
@@ -2149,6 +2164,7 @@ __all__ = [
     "mean_census_advisory",
     "normalization_param_vector",
     "normalize_declared_scalar",
+    "normalized_slot",
     "position_features",
     "require_exposure_normalization",
     "require_position_rank",
@@ -2156,7 +2172,6 @@ __all__ = [
     "saturate_signed",
     "self_capacity",
     "static_payload_signature",
-    "structure_position",
     "structure_ref",
     "token_identities",
     "twin_groups",

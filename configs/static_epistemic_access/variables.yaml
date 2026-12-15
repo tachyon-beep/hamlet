@@ -4,6 +4,7 @@ variables:
   item_profiles: []
   declarations:
   - id: energy
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -16,6 +17,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Physical energy for movement and actions
   - id: health
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -28,6 +30,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Basic well-being; recover at doctor
   - id: money
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -40,6 +43,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Economic resource for purchasing
   - id: sustenance
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -52,6 +56,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Food and nutrition for maintaining energy
   - id: public_state
+    expression: null
     scope: agent
     type: scalar
     lifetime: episode
@@ -63,30 +68,30 @@ variables:
     normalization: {kind: minmax, min: 0.0, max: 4.0, clip: true}
     bounds: null
   - id: hidden_score
+    expression: null
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     readable_by: [engine]
     writable_by: [engine]
     exposed_to: []
     initial_value: 2.0
     bounds: null
   - id: immutable_scale
+    expression: null
     scope: global
     type: scalar
     lifetime: persistent
-    semantic_type: custom
     readable_by: [engine]
     writable_by: []
     exposed_to: []
     initial_value: 0.5
     bounds: null
   - id: readable_unexposed
+    expression: null
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     readable_by: [engine, agent]
     writable_by: []
     exposed_to: []
@@ -96,7 +101,6 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
-    semantic_type: custom
     readable_by: [engine, agent]
     writable_by: [engine]
     exposed_to: []

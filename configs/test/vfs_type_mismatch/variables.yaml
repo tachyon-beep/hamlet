@@ -4,6 +4,7 @@ variables:
   item_profiles: []
   declarations:
   - id: energy
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -21,18 +22,17 @@ variables:
     scope: global
     type: scalar
     lifetime: persistent
-    semantic_type: custom
     exposed_to: []
     expression: 10 < 5
     initial_value: 0.0
     bounds: null
   - id: position
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
     type: vec2f
     lifetime: tick
-    semantic_type: custom
     exposed_to: []
     initial_value: [0.0, 0.0]
     description: Normalized agent position in [0, 1]^2 range

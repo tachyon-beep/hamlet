@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner, decide_live_agent_budget
 
 
@@ -33,7 +32,6 @@ def test_runner_stops_before_partial_vector_step(tmp_path: Path) -> None:
     """An eight-agent environment must not take a partial step for budget one."""
     runner = DemoRunner(
         config_dir=Path("configs/test/model_config"),
-        world_roster=WorldRosterDeclaration(tuple(f"world-{i}" for i in range(8))),
         db_path=tmp_path / "demo.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=1,
@@ -57,7 +55,6 @@ def test_budget_counter_round_trips_and_prevents_resume_overshoot(tmp_path: Path
     checkpoint_dir = tmp_path / "checkpoints"
     first = DemoRunner(
         config_dir=Path("configs/test/model_config"),
-        world_roster=WorldRosterDeclaration(tuple(f"world-{i}" for i in range(8))),
         db_path=tmp_path / "first.db",
         checkpoint_dir=checkpoint_dir,
         max_episodes=1,
@@ -75,7 +72,6 @@ def test_budget_counter_round_trips_and_prevents_resume_overshoot(tmp_path: Path
 
     resumed = DemoRunner(
         config_dir=Path("configs/test/model_config"),
-        world_roster=WorldRosterDeclaration(tuple(f"world-{i}" for i in range(8))),
         db_path=first.db_path,
         checkpoint_dir=checkpoint_dir,
         max_episodes=2,
