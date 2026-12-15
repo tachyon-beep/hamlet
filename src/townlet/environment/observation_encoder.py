@@ -257,6 +257,7 @@ class TokenObservationEncoder:
         `.view()` of the flat slice — raises on copy, never `.reshape()`.
         """
         observation = torch.zeros((batch_size, self._spec.total_dims), dtype=torch.float32, device=self._device)
+        ctx = ctx.for_publication()
         for type_layout in self._spec.compact_layout().types:
             if type_layout.capacity > 0:
                 rows = observation[:, type_layout.start : type_layout.end].view(
