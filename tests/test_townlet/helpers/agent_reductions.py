@@ -3,7 +3,7 @@
 Pack R (built into a directory by ``build``): a 5x5 grid with two deployed affordances; agent
 variables ``energy`` (bounded float), ``flag`` (bool) and ``ended`` (bool, the lane's terminal,
 so ``energy`` never freezes at a floor), changed by the agent's actions. The int argument is the
-expression ``where(flag, 1, 0)``: no declared variable type reads as ``int``.
+expression ``where(flag, 1, 0)``.
 
 Each of the six reductions is used at three sites, over a float or bool argument and (the numeric
 four) over the int argument:

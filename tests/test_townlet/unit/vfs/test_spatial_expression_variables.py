@@ -229,7 +229,7 @@ def test_a_vector_variable_may_not_carry_an_expression(tmp_path: Path) -> None:
             ],
         )
     )
-    assert "an expression variable is scalar or bool" in message
+    assert "an expression variable is scalar, int or bool" in message
     assert "distance, within_radius, gather" in message
 
 

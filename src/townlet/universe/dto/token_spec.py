@@ -168,6 +168,7 @@ DTYPE_VOCABULARY: Final[tuple[str, ...]] = ("float", "int", "bool")
 #: test to cover exactly VARIABLE_TYPE_VOCABULARY, so a new VariableDef type is loud here.
 _VARIABLE_TYPE_DTYPE: Final[Mapping[str, str]] = {
     "scalar": "float",
+    "int": "int",
     "vec2f": "float",
     "vec3f": "float",
     "vecNf": "float",

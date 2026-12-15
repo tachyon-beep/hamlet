@@ -85,6 +85,11 @@ Expression Language supports four literal types:
 
 **Note**: `42` is an integer, `42.0` is a float. This distinction matters for type checking.
 
+Declare a [changing index](variables.md#integer-indices) with `type: int` and an integer
+`initial_value`. Both `gather(cells, cursor)` and `scatter(cells, cursor, 7)` accept an
+integer variable named `cursor`. A `type: scalar` variable always reads as float32,
+even when its formula returns a whole number.
+
 **Booleans** (type: `bool`):
 ```
 true
@@ -414,7 +419,7 @@ unmarked true, `a or b` is true and unmarked. On any other row a mark on either 
 propagates. So `x > 0.0 and 1.0 / x > 0.5` and `1.0 / x > 0.5 and x > 0.0` are both guards
 and never raise where `x` is 0, while `true and P` and `false or P` carry `P`'s mark.
 
-**Overflow is a domain error.** Values are float32. An operator (`+ - * / % **`) or a
+**Overflow is a domain error.** Floating-point values use float32. An operator (`+ - * / % **`) or a
 function whose float result is infinite or NaN (`1e30 * 1e30`, `1.0 / 0.0`, `x - x` on
 infinities, `exp(100.0)`, a `sum` past about 3.4e38) marks its row, like an invalid index,
 whatever its operands were: the check is on the result, not on how it arose. A function's
@@ -432,7 +437,7 @@ marked through it.
 A write that composes into current state follows the same rule. An action write or
 transition rule with `additive_delta` (`current + value`), `multiplicative_modifier`
 (`current * value`), `min` or `max` computes outside its expression; where that result is
-infinite or NaN, or (on integer storage such as `vec2i`) beyond int64, on a row the write
+infinite or NaN, or (on integer storage such as `int` or `vec2i`) beyond int64, on a row the write
 commits, the write raises before any `clamp`, naming the rule (or action), its composition
 and its target, and nothing is stored. A row the write does not commit, such as a done
 world's, keeps its value and never raises. `overwrite` and `priority_write` store
@@ -539,7 +544,7 @@ Each call selects agents in the current world and returns one scalar for that wo
 
 ### Logic and masks
 
-Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. `gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because the last index is 2. The evaluator checks dynamic indices in the rows that use their results.
+Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. `gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because the last index is 2. Use [`type: int`](variables.md#integer-indices) for a changing index. The evaluator checks dynamic indices in the rows that use their results.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -582,7 +587,7 @@ History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `r
 
 ### Spatial
 
-Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, as must the point and each candidate in `nearest`. The compiler reads widths from fixed vector types, `dims` and the last axis of `shape`. `one_hot` supplies its class count, `normalize` and `scatter` preserve the input width, and `direction_to_affordance` uses the substrate's position width. `if`, `where` and `masked_set` preserve a shared branch width. A `modify` value must have the width of its destination. The compiler reports known mismatches at the expression. The evaluator checks any remaining unknown widths. Integer and float vectors mix freely and distances are measured in float. For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to turn a vector into a scalar or boolean expression variable.
+Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, as must the point and each candidate in `nearest`. The compiler reads widths from fixed vector types, `dims` and the last axis of `shape`. `one_hot` supplies its class count, `normalize` and `scatter` preserve the input width, and `direction_to_affordance` uses the substrate's position width. `if`, `where` and `masked_set` preserve a shared branch width. A `modify` value must have the width of its destination. The compiler reports known mismatches at the expression. The evaluator checks any remaining unknown widths. Integer and float vectors mix freely and distances are measured in float. For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to read a vector in an expression variable of type `scalar`, `int` or `bool`.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|

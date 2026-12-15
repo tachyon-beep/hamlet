@@ -37,7 +37,16 @@ from townlet.world.expression.ast_nodes import (
 )
 from townlet.world.expression.functions import FUNCTION_SPECS, FunctionFacts
 from townlet.world.expression.types import TypeCheckError as TypeCheckError
-from townlet.world.expression.types import binary_type, branch_rank, common_width, element_rank, if_type, static_vector_width, unary_type
+from townlet.world.expression.types import (
+    binary_type,
+    branch_rank,
+    common_width,
+    element_rank,
+    if_type,
+    is_int64_literal,
+    static_vector_width,
+    unary_type,
+)
 
 _FLOAT32_MAX = 3.4028234663852886e38
 """The largest finite float32: a float literal evaluates as a float32, so a larger one would be infinite."""
@@ -180,7 +189,7 @@ class TypeChecker(ASTVisitor):
             # Check bool BEFORE int (bool is subclass of int in Python)
             return "bool"
         elif isinstance(value, int):
-            if not -(1 << 63) <= value < (1 << 63):
+            if not is_int64_literal(value):
                 raise TypeCheckError(f"Integer literal {value!r} is outside the int64 range")
             return "int"
         elif isinstance(value, float):

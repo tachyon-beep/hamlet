@@ -7,11 +7,9 @@ evaluator cannot disagree about them:
 - which expression-DSL result types a write may produce for a declared type
   (``admitted_write_result_types``), the compile-time half of write validation;
 - the single runtime conversion a storage write admits (``to_storage_dtype``):
-  an integer-typed DSL result widening into float32 storage. The DSL's ``int`` is a
-  type-level distinction (``7``, ``where(c, 1, 0)``); scalar storage is float32 and
-  the authoring contract says scalar expressions "do not promise integer registry
-  storage". Everything else — float into bool, float into a reference, bool into a
-  number — is refused, never cast.
+  an integer-typed DSL result widening into float32 storage. A declared ``scalar``
+  stores it in float32, while ``int`` keeps every bit in int64. All other conversions
+  are refused.
 """
 
 from __future__ import annotations
@@ -40,7 +38,7 @@ NON_NUMERIC_TYPES = REFERENCE_TYPES | {"bool"}
 #: (``vfs.vtc._element_payload_refusal``).
 ELEMENT_PAYLOAD_TYPES = frozenset({"vec2i", "vec3i", "vec2f", "vec3f", "vecNi", "vecNf", "tensor1d", "tensor2d", "tensor3d", "tensorNd"})
 
-_LONG_TYPES = REFERENCE_TYPES | {"vecNi", "vec2i", "vec3i"}
+_LONG_TYPES = REFERENCE_TYPES | {"int", "vecNi", "vec2i", "vec3i"}
 _INTEGER_DTYPES = frozenset({torch.int8, torch.int16, torch.int32, torch.int64, torch.uint8})
 
 

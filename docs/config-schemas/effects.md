@@ -347,7 +347,8 @@ the new episode); it starts fresh, with full `duration` and `elapsed_ticks = 0`.
 
 #### Delayed work
 
-The tick count must be an integer expression. A scalar variable is read as float32,
+The tick count must be an integer expression. You can read a variable declared
+with [`type: int`](variables.md#integer-indices) directly. A `scalar` variable is read as float32,
 even if its formula is an integer literal. To choose a delay using a scalar, return
 integers on both branches, for example `delay: "where(energy > 0.0, 2, 0)"`.
 

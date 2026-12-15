@@ -48,7 +48,8 @@ FAMILY_NOTES: dict[str, str] = {
         "Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. "
         "`gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie "
         "between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because "
-        "the last index is 2. The evaluator checks dynamic indices in the rows that use their results."
+        "the last index is 2. Use [`type: int`](variables.md#integer-indices) for a changing index. "
+        "The evaluator checks dynamic indices in the rows that use their results."
     ),
     "Sampling": (
         "`uniform` and `normal_dist` draw once per element of the context they run in, every element its own world's "
@@ -80,8 +81,8 @@ FAMILY_NOTES: dict[str, str] = {
         "The compiler reports known mismatches at the expression. The evaluator checks any remaining "
         "unknown widths. Integer and float vectors mix freely and distances are measured in float. "
         "For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. "
-        "Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to turn a vector into a scalar "
-        "or boolean expression variable."
+        "Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to read a vector in an "
+        "expression variable of type `scalar`, `int` or `bool`."
     ),
     "Affordance": (
         "The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and "

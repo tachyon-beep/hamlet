@@ -488,21 +488,6 @@ def test_only_literal_helpers_convert_tensors_to_python_scalars():
             ), fn.name
 
 
-def pipeline_inputs(node):
-    # VFS has no integer scalar storage; serve these generated reads via int vectors.
-    if isinstance(node, Variable) and SCHEMA[node.name] == "int":
-        return FunctionCall("gather", (Variable(node.name), Constant(0)))
-    if isinstance(node, FunctionCall):
-        return replace(node, arguments=tuple(pipeline_inputs(arg) for arg in node.arguments))
-    if isinstance(node, BinaryOp):
-        return replace(node, left=pipeline_inputs(node.left), right=pipeline_inputs(node.right))
-    if isinstance(node, UnaryOp):
-        return replace(node, operand=pipeline_inputs(node.operand))
-    if isinstance(node, IfThenElse):
-        return IfThenElse(*(pipeline_inputs(arg) for arg in (node.condition, node.true_branch, node.false_branch)))
-    return node
-
-
 class PipelineDraws:
     """Batch the same per-world generator streams that the pipeline serves separately."""
 
@@ -532,10 +517,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     inputs = {}
     for name, (symbol, value) in source.context.reads.items():
         value = value.expand(n, *value.shape[1:]).clone()
-        if symbol.type == "int":
-            inputs[name] = "vecNi", value.unsqueeze(-1)
-        else:
-            inputs[name] = symbol.type, value
+        inputs[name] = symbol.type, value
 
     def declaration(name, kind, value):
         shape = list(value.shape[1:])
@@ -590,12 +572,11 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
 
     yes, no = (modify("branch", Constant(v)) for v in (1.0, 0.0))
     seen = set()
-    for name, expr, kind in cases(TypeChecker(SCHEMA), INTERACTION_PIPELINE.carries, width):
-        key = (name, type(expr), kind)
+    for name, node, kind in cases(TypeChecker(SCHEMA), INTERACTION_PIPELINE.carries, width):
+        key = (name, type(node), kind)
         if key in seen:
             continue
         seen.add(key)
-        node = pipeline_inputs(expr)
         context = ExecutionContext(
             frame,
             bound,
@@ -613,13 +594,14 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
         expected = Evaluator(frame, context).settled(node)
         # The runtime receives lowered programs. Exercise each command whose operand
         # type admits this result, not only float writes on the happy path.
-        output = f"result_{'float' if kind == 'int' else kind}"
-        write = modify(output, BinaryOp(node, OperatorType.ADD, Constant(0.0)) if kind == "int" else node)
+        output = f"result_{kind}"
+        write = modify(output, node)
         for world in range(n):
             before = registry.get(output, reader="engine").clone()
             run(write, world)
             actual = registry.get(output, reader="engine")
-            assert_bits(actual[world].reshape(-1), expected[world].to(actual.dtype).reshape(-1))
+            assert actual.dtype == expected.dtype
+            assert_bits(actual[world].reshape(-1), expected[world].reshape(-1))
             other = 1 - world
             assert_bits(actual[other].reshape(-1), before[other].reshape(-1))
         if kind == "bool":
@@ -633,12 +615,12 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
             for world in range(n):
                 run(command, world)
             assert_bits(bars["branch"], (expected == match).float())
-        if kind == "int" and read_paths(expr):
+        if kind == "int" and read_paths(node):
             calls.clear()
             command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="probe", target_ast=node, intensity=1.0)
             for world in range(n):
                 run(command, world)
-            assert calls == list(enumerate(expected.tolist())), expr
+            assert calls == list(enumerate(expected.tolist())), node
     admitted = {spec.name for spec in FUNCTION_SPECS.values() if set(spec.requires) <= INTERACTION_PIPELINE.carries}
     assert admitted | set(OperatorType.__members__) | {"if"} == {name for name, _, _ in seen}
 

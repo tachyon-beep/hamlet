@@ -490,7 +490,7 @@ def _ensure_int(name: str, arg: str) -> None:
     if arg != "int":
         raise ValueError(
             f"Function '{name}' requires integer argument, got {arg}. Use a literal, argmax/argmin/count_where/nearest, "
-            "agent_id, or an element of an int vector."
+            "an int variable, agent_id, or an element of an int vector."
         )
 
 

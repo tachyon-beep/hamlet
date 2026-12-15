@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 from townlet.config.trait_roles import TraitRoles
 from townlet.vfs.access_policy import validate_static_access
-from townlet.vfs.schema import Bounds, NormalizationSpec, VariableScope, check_bounds, variable_element_shape
+from townlet.vfs.schema import Bounds, NormalizationSpec, VariableScope, VariableType, check_bounds, variable_element_shape
 from townlet.vfs.semantic_type import SemanticType
 from townlet.world.expression.references import (
     BATCH_ROW_REFERENCE_TYPES,
@@ -20,25 +20,8 @@ from townlet.world.expression.references import (
     RESERVED_NAMES,
     is_identifier,
 )
+from townlet.world.expression.types import is_int64_literal
 
-VariableType = Literal[
-    "scalar",
-    "bool",
-    "vec2i",
-    "vec3i",
-    "vec2f",
-    "vec3f",
-    "vecNi",
-    "vecNf",
-    "agent_ref",
-    "item_ref",
-    "affordance_ref",
-    "effect_ref",
-    "tensor1d",
-    "tensor2d",
-    "tensor3d",
-    "tensorNd",
-]
 VariableLifetime = Literal["tick", "episode", "persistent"]
 # A reference whose target row is episode state: reset() rebuilds what the row holds, so a
 # persistent reference would dangle into the next episode. Each names why.
@@ -137,7 +120,7 @@ class VariableDeclaration(BaseModel):
                 f"Variable '{self.id}' is an exposed affordance-scope {self.type}; an affordance-scope variable publishes "
                 "one scalar row per affordance, so only type scalar can be exposed"
             )
-        if self.exposed_to and self.scope != VariableScope.ITEM and self.type in {"bool", "vec2i", "vec3i", "vecNi", *REFERENCE_TYPES}:
+        if self.exposed_to and self.scope != VariableScope.ITEM and self.type in {"bool", "int", *_INTEGER_VECTOR_TYPES, *REFERENCE_TYPES}:
             raise ValueError(
                 f"Variable '{self.id}' registry observation publisher requires float32 storage; type '{self.type}' is unsupported"
             )
@@ -192,14 +175,14 @@ class VariableDeclaration(BaseModel):
 
     def _typed_literal(self, value: Any) -> Any:
         """A validated literal in its declared type: floats for scalars, float vectors and tensors;
-        ints for integer vectors and references; booleans and null unchanged."""
+        ints for integer scalars, integer vectors and references; booleans and null unchanged."""
         if value is None or isinstance(value, bool):
             return value
         if isinstance(value, dict):
             return {affordance: float(entry) for affordance, entry in value.items()}
         if isinstance(value, list):
             return [self._typed_literal(child) for child in value]
-        if self.type in REFERENCE_TYPES or self.type in _INTEGER_VECTOR_TYPES:
+        if self.type == "int" or self.type in REFERENCE_TYPES or self.type in _INTEGER_VECTOR_TYPES:
             return int(value)
         return float(value)
 
@@ -207,6 +190,8 @@ class VariableDeclaration(BaseModel):
         """Bounds are an ordered, finite pair on a stored numeric scalar of any scope, with the initial value inside them."""
         if self.bounds is None:
             return
+        if self.type == "int":
+            raise ValueError(f"Variable '{self.id}' stores an exact int64. Declared bounds use float32. Write 'bounds: null'.")
         if self.type != "scalar":
             raise ValueError(f"Variable '{self.id}' of type '{self.type}' declares bounds; only a numeric scalar can be bounded")
         if self.expression is not None:
@@ -242,6 +227,10 @@ class VariableDeclaration(BaseModel):
 
     def _validate_literal(self) -> None:
         value = self.initial_value
+        if self.type == "int":
+            if not is_int64_literal(value):
+                raise ValueError(f"Variable '{self.id}' initial_value must be an int64 integer literal")
+            return
         if isinstance(value, dict):
             self._validate_per_affordance_literal(value)
             return

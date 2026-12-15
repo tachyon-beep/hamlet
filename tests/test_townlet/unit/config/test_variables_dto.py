@@ -55,10 +55,37 @@ def test_removed_aliases_refuse(field, value):
         VariableDeclaration.model_validate(variable(**{field: value}))
 
 
-@pytest.mark.parametrize("kind", ["float", "int", "vector"])
+@pytest.mark.parametrize("kind", ["float", "integer", "int64", "vector"])
 def test_public_type_has_one_spelling(kind):
     with pytest.raises(ValidationError):
-        VariableDeclaration.model_validate(variable(type=kind))
+        VariableDeclaration.model_validate(variable(type=kind, initial_value=0))
+
+
+@pytest.mark.parametrize("initial", [-(1 << 63), 0, (1 << 63) - 1])
+def test_int_accepts_a_signed_64_bit_literal_without_float_conversion(initial):
+    declaration = VariableDeclaration.model_validate(variable(type="int", initial_value=initial))
+    assert type(declaration.initial_value) is int and declaration.initial_value == initial
+
+
+@pytest.mark.parametrize("initial", [None, True, False, 1.0, 1.5, "3", [3], -(1 << 63) - 1, 1 << 63])
+def test_int_initial_value_must_be_an_exact_integer(initial):
+    with pytest.raises(ValidationError, match="int64"):
+        VariableDeclaration.model_validate(variable(type="int", initial_value=initial))
+
+
+@pytest.mark.parametrize(
+    ("fields", "reason"),
+    [
+        ({"scope": "item", "profile": "food"}, "item-arena"),
+        ({"exposed_to": ["agent"], "normalization": {"kind": "none"}}, "float32"),
+        ({"bounds": [0, 4]}, "bounds"),
+        ({"dims": 2}, "dims"),
+        ({"shape": [1]}, "shape"),
+    ],
+)
+def test_int_requires_single_value_integer_storage(fields, reason):
+    with pytest.raises(ValidationError, match=reason):
+        VariableDeclaration.model_validate(variable(type="int", initial_value=0, **fields))
 
 
 @pytest.mark.parametrize("scope", ["affordance"])

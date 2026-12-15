@@ -667,6 +667,11 @@ claim replaces it with the claimant when free). Every other composition does ari
 ordering on a row index."""
 
 
+def _exact_integer_clamp(clamp: tuple[float, float]) -> bool:
+    """Write endpoints are binary64 numbers. Beyond this open interval adjacent integers can alias."""
+    return all(abs(bound) < (1 << 53) and bound == int(bound) for bound in clamp)
+
+
 def _write_type_refusal(
     schema: Mapping[str, str],
     *,
@@ -687,6 +692,11 @@ def _write_type_refusal(
             f"{prefix} composes '{composition}' into {target_type} '{target_id}'. A reference names a row; arithmetic "
             f"or ordering on it can name any row, so a reference write composes only as "
             f"{' or '.join(sorted(REFERENCE_WRITE_COMPOSITIONS))}."
+        )
+    if clamp is not None and target_type == "int" and not _exact_integer_clamp(clamp):
+        return (
+            f"{prefix} clamps int '{target_id}' to {list(clamp)}. Each clamp endpoint must be an exact integer "
+            "between -(2^53 - 1) and 2^53 - 1. For the full int64 range write 'clamp: null'."
         )
     # A capacity claim's clamp declares the slot count, not a bound on the value.
     if clamp is not None and target_type in NON_NUMERIC_TYPES and composition != "capacity_claim":
@@ -976,6 +986,9 @@ def _clamp_in_dtype(value: torch.Tensor, clamp: tuple[float, float] | None) -> t
     if clamp is None:
         return value
     low, high = clamp
+    if value.dtype == torch.int64 and _exact_integer_clamp(clamp):
+        # Passing float endpoints promotes even in-range integers to float32 and loses their low bits.
+        return torch.clamp(value, min=int(low), max=int(high))
     return torch.clamp(value, min=low, max=high).to(dtype=value.dtype)
 
 

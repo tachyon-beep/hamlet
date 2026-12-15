@@ -60,9 +60,9 @@ entry remains a valid schema group for item types with no state variables.
   with `readable_by: [engine]` and `exposed_to: []` is private and keeps every consumer.
   The `zone`, `group`, `pair`, `message` and `agent_private` scopes are deleted, and a
   declaration naming one fails validation.
-- **Type:** `scalar` (float32 storage), `bool`, supported fixed/dynamic vectors,
-  references or tensors. There are no authored `float`, `int` or
-  generic `vector` aliases. Tensor shapes and dynamic vector dimensions are explicit.
+- Use `type: scalar` for float32 storage and [`type: int`](#integer-indices) for exact
+  signed 64-bit integers. Other types include `bool`, fixed and dynamic vectors,
+  references and tensors. Tensor shapes and dynamic vector dimensions are explicit.
 - **Lifetime:** `tick` resets before each step; `episode` resets with the environment;
   `persistent` retains state across episode resets, and the demo checkpoint saves it:
   checkpoint resume and live serving restore the saved value (tick and episode state is
@@ -106,15 +106,15 @@ entry remains a valid schema group for item types with no state variables.
   declaration. It publishes as a `variable_element` token in variable declaration order and is
   read and written by its bare id, like any other variable.
 - **Declare `expression` on every variable.** Use `expression: null` for stored state,
-  including every item and affordance variable. A global or agent scalar or boolean can
+  including every item and affordance variable. A global or agent `scalar`, `int` or `bool` can
   instead supply a formula. The formula needs a literal `initial_value`, which is also
   the history seed a `lag` of it reads before the episode has history
   ([history operators](#history-operators)). Dependencies are resolved and ordered before
   execution; a cycle refuses unless a `lag` read closes it. Scalar expressions can produce integers or floats.
   A read of that scalar has type float32, including when the compiler substitutes its
   formula into a rule or command.
-  The compiler proves output shape: global scalar/bool expressions produce a scalar,
-  agent scalar/bool expressions produce an agent batch. An agent expression may read
+  The compiler checks that a global expression produces one value per world
+  and an agent expression produces one value per agent. An agent expression may read
   any global variable by bare name; the global profile evaluates before the agent profile
   each tick, so an agent expression sees this tick's global value. A global expression may
   not read agent state (scope widening); it refuses at compile, except inside an
@@ -122,8 +122,8 @@ entry remains a valid schema group for item types with no state variables.
   A variable id must be an
   expression identifier (`[A-Za-z_][A-Za-z0-9_]*`, not an expression keyword such as `true`,
   `false`, `and`), may not take a reserved engine name (`tick`, `agent_id`, `self`, `target`,
-  `intensity`, `elapsed_ticks`, `duration_remaining`). An expression variable is scalar or bool: a vector/tensor
-  expression output refuses, and a declared vector variable is read through a function
+  `intensity`, `elapsed_ticks`, `duration_remaining`). The compiler rejects a vector or tensor
+  as the result of an expression variable. Read a declared vector through a function
   that consumes it (`distance`, `within_radius`, `gather`). The compiler proves every
   call's row axis from the function registry (`expressions.md`, Function Reference): a
   position function (`distance_to_affordance`, `in_range`) is one row per agent and so
@@ -278,6 +278,58 @@ exposure rules (`[TOKEN-EXPOSURE]`), item or effect capacity (`[TOKEN-CAPACITY]`
 declared parameters that cannot enter a token (`[TOKEN-SPEC]`) — is a stage-7
 `CompilationError` located at the subject declaration, never a bare `ValueError`.
 
+## Integer indices
+
+Declare a changing vector index with `type: int`. These two entries in
+`variables.declarations` keep the index exact and publish a separate observation.
+
+```yaml
+- id: cursor
+  scope: agent
+  type: int
+  lifetime: episode
+  semantic_type: custom
+  initial_value: 0
+  expression: null
+  bounds: null
+  readable_by: [engine, agent]
+  writable_by: [engine]
+  exposed_to: []
+- id: visible_cursor
+  scope: agent
+  type: scalar
+  lifetime: episode
+  semantic_type: custom
+  initial_value: 0.0
+  expression: cursor
+  bounds: null
+  readable_by: [engine, agent]
+  writable_by: [engine]
+  exposed_to: [agent]
+  normalization: {kind: minmax, min: 0.0, max: 2.0, clip: true}
+```
+
+For a three-element `vecNi` named `cells`, `gather(cells, cursor)` reads the selected
+integer. A `modify` command targeting `cells` can store `scatter(cells, cursor, 7)`.
+An `overwrite` action write targeting `cursor` with expression `(cursor + 1) % 3`
+then advances that world's index. The valid indices are 0, 1 and 2. A selected
+out-of-range index raises an [expression domain error](expressions.md#world-axis).
+
+- The registry stores one signed 64-bit integer per `agent`, `global` or `affordance`
+  row. Use an integer literal from −2⁶³ through 2⁶³ − 1 for `initial_value`. The
+  compiler rejects `1.0`, `true`, `null` and quoted numbers. The item arena uses
+  float32 and cannot store an `int` variable.
+- Agent and global formulas, `modify`, action writes and transition rules must
+  produce `int` values for an `int` destination. Integer overflow raises before
+  any clamp. A categorical sample can store its index in an `int` variable.
+- Declare `bounds: null`. Variable bounds use float32. A write can still use an
+  inclusive `clamp`, such as `[0, 2]`. Both endpoints must be whole numbers between
+  −(2⁵³ − 1) and 2⁵³ − 1 so that the write schema can represent them exactly.
+  Use `clamp: null` for the full signed 64-bit range.
+- Set `exposed_to: []` on the integer itself. Direct observations use float32.
+  The separate `visible_cursor` expression above publishes 0, 0.5 or 1.
+  Use `cursor` for indexing. The observed projection may round large integers.
+
 ## Item state and supported consumers
 
 Item declarations use the same model, with `scope: item`, a declared `profile`,
@@ -289,7 +341,7 @@ The current item arena does not execute expressions, vectors, tensors or alterna
 lifetimes. Those declarations fail validation instead of being silently accepted.
 
 Global/agent registry observation supports float32-backed scalar, floating vector and tensor
-state. Registry booleans, integer vectors and references cannot be
+state. Registry booleans, integer scalars, integer vectors and references cannot be
 exposed by the current publisher and fail compilation. Item booleans/references use its
 float-backed arena and remain supported. Ordinary named reward inputs require scalar or
 boolean global/agent state; other scopes/shapes need a separately implemented reduction.
@@ -403,7 +455,7 @@ first and each written row of the committed variable is clamped once, so two `ad
 writes of `+0.8` and `-0.8` in one phase cancel. An action write to a bounded variable is held
 to its bounds the same way, in the rows it fired in.
 `clamp_and_validate` then re-asserts every bounded variable's bounds as the end-of-transition
-invariant. An unbounded (`bounds: null`) target is never clamped.
+invariant. An unbounded (`bounds: null`) target has only the clamps declared on individual writes.
 Schedule any write the terminal must see at `clamp_and_validate` or earlier.
 `evaluate_terminal_conditions` is not a phase and refuses as an unknown name.
 

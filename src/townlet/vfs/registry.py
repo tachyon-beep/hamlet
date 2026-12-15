@@ -532,8 +532,8 @@ class VariableRegistry:
                 return base_default.clone()
             prefix_shape = shape[:-1]
             return base_default.reshape((1,) * len(prefix_shape) + (base_default.shape[0],)).expand(shape).clone()
-        if var_def.type == "bool":
-            return torch.full(shape, var_def.default, device=self.device, dtype=torch.bool)
+        if var_def.type in ("bool", "int"):
+            return torch.full(shape, var_def.default, device=self.device, dtype=self._storage_dtype(var_def))
         raise ValueError(f"Unsupported variable type: {var_def.type}")
 
     def _per_affordance_rows(self, var_def: VariableDef, shape: tuple[int, ...]) -> torch.Tensor:
@@ -567,7 +567,7 @@ class VariableRegistry:
             affordance scalar: (num_worlds, num_affordances)
         """
         prefix_shape = self._scope_prefix_shape(var_def)
-        if var_def.type in ("scalar", "bool", "agent_ref", "item_ref", "affordance_ref", "effect_ref"):
+        if var_def.type in ("scalar", "int", "bool", "agent_ref", "item_ref", "affordance_ref", "effect_ref"):
             return prefix_shape
         if var_def.type in ("tensor1d", "tensor2d", "tensor3d", "tensorNd"):
             if not var_def.shape:

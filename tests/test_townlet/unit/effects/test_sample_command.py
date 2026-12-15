@@ -81,23 +81,23 @@ def test_sample_categorical_returns_int_indices(cpu_device):
     assert bars["class_id"].item() in (0.0, 1.0)
 
 
-def test_sample_categorical_into_a_registry_variable_stores_a_whole_index(cpu_device):
-    """No declared type is an integer scalar, so a categorical sample lands in a float32 registry
-    row; every world's stored value is still one of the category indices, never a fraction."""
+@pytest.mark.parametrize("kind,read_type,initial,dtype", [("scalar", "float", -1.0, torch.float32), ("int", "int", -1, torch.int64)])
+def test_sample_categorical_into_a_registry_variable_stores_a_whole_index(cpu_device, kind, read_type, initial, dtype):
+    """Each world stores a whole category index, using the declared destination's dtype."""
     cmd = CommandNode(
         type=CommandType.SAMPLE,
         sample_distribution="categorical",
         sample_params={"probs": [0.25, 0.0, 0.25, 0.5]},
         sample_store_path="choice",
     )
-    compiled = _compile(cmd, schema={"choice": "float"})
+    compiled = _compile(cmd, schema={"choice": read_type})
     choice = VariableDef(
         computed=False,
         id="choice",
         scope="agent",
-        type="scalar",
+        type=kind,
         lifetime="episode",
-        default=-1.0,
+        default=initial,
         readable_by=["engine"],
         writable_by=["engine"],
         bounds=None,
@@ -108,7 +108,7 @@ def test_sample_categorical_into_a_registry_variable_stores_a_whole_index(cpu_de
         CommandExecutor().execute(compiled, ctx.copy(target_index=world))
 
     stored = registry.get("choice", reader="engine")
-    assert stored.dtype == torch.float32
+    assert stored.dtype == dtype
     assert set(stored.tolist()) <= {0.0, 2.0, 3.0} and len(set(stored.tolist())) > 1  # category 1 has probability 0
     assert torch.equal(stored, stored.round())
 

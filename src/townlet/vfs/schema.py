@@ -24,6 +24,7 @@ __all__ = [
     "VariableDef",
     "VariableShape",
     "VariableScope",
+    "VariableType",
     "Bounds",
     "agent_state_roster",
     "check_bounds",
@@ -33,7 +34,27 @@ __all__ = [
 
 from townlet.vfs.access_policy import validate_static_access
 from townlet.vfs.semantic_type import SemanticType
-from townlet.world.expression.types import static_vector_width
+from townlet.world.expression.types import is_int64_literal, static_vector_width
+
+VariableType = Literal[
+    "scalar",
+    "vec2i",
+    "vec3i",
+    "vec2f",
+    "vec3f",
+    "vecNi",
+    "vecNf",
+    "bool",
+    "agent_ref",
+    "item_ref",
+    "affordance_ref",
+    "effect_ref",
+    "tensor1d",
+    "tensor2d",
+    "tensor3d",
+    "tensorNd",
+    "int",
+]
 
 
 class VariableShape(Protocol):
@@ -389,7 +410,7 @@ class WriteSpec(BaseModel):
 
     priority: WritePriority = Field(description="Non-negative ordering key within the transition phase")
 
-    clamp: tuple[float, float] | None = Field(
+    clamp: Bounds | None = Field(
         description="Optional inclusive post-write bounds. Pass None when no clamp applies.",
     )
 
@@ -427,6 +448,7 @@ class VariableDef(BaseModel):
 
     Type system (Phase 1):
     - scalar: Single float value
+    - int: Single signed int64 value
     - vec2i, vec3i: Fixed 2D/3D integer vectors
     - vecNi: N-dimensional integer vector (requires dims field)
     - vecNf: N-dimensional float vector (requires dims field)
@@ -478,24 +500,7 @@ class VariableDef(BaseModel):
 
     scope: VariableScope = Field(description="Scope: global (world state), agent (per agent), item (per item), or affordance")
 
-    type: Literal[
-        "scalar",
-        "vec2i",
-        "vec3i",
-        "vec2f",
-        "vec3f",
-        "vecNi",
-        "vecNf",
-        "bool",
-        "agent_ref",
-        "item_ref",
-        "affordance_ref",
-        "effect_ref",
-        "tensor1d",
-        "tensor2d",
-        "tensor3d",
-        "tensorNd",
-    ] = Field(description="Variable type (scalar, vector, bool, reference, or tensor)")
+    type: VariableType = Field(description="Variable type (scalar, int, vector, bool, reference, or tensor)")
 
     dims: int | None = Field(
         default=None,
@@ -562,6 +567,19 @@ class VariableDef(BaseModel):
     @model_validator(mode="after")
     def validate_access_policy(self) -> VariableDef:
         validate_static_access(self.id, self.readable_by, self.writable_by, self.exposed_to)
+        return self
+
+    @model_validator(mode="after")
+    def validate_integer(self) -> VariableDef:
+        """Keep a directly constructed registry definition as exact as an authored declaration."""
+        if self.type != "int":
+            return self
+        if not is_int64_literal(self.default):
+            raise ValueError(f"Variable '{self.id}' requires an int64 integer literal as its default")
+        if self.scope == VariableScope.ITEM or self.exposed_to or self.normalization is not None:
+            raise ValueError(f"Variable '{self.id}' requires int64 storage. The item arena and direct observations use float32.")
+        if any(field is not None for field in (self.dims, self.shape, self.initial_value_mode, self.initial_value_params)):
+            raise ValueError(f"Variable '{self.id}' stores one int64. It takes no dims, shape or initializer mode or parameters.")
         return self
 
     @model_validator(mode="after")

@@ -6,6 +6,11 @@ from townlet.world.expression.references import BATCH_ROW_REFERENCE_TYPES
 Numeric = frozenset({"int", "float"})
 
 
+def is_int64_literal(value: object) -> bool:
+    """The one signed integer domain for expression literals and stored integer defaults."""
+    return type(value) is int and -(1 << 63) <= value < (1 << 63)
+
+
 class TypeCheckError(Exception):
     """Raised when type checking fails.
 
