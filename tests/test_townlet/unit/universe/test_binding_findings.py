@@ -106,6 +106,7 @@ def _row_twins(pack: Path) -> None:
                 "scope": "affordance",
                 "type": "scalar",
                 "lifetime": "episode",
+                "expression": None,
                 "semantic_type": "custom",
                 "exposed_to": ["agent"],
                 "initial_value": {"BED": 0.5, "FOOD": 0.5},

@@ -78,7 +78,7 @@ class StepObserver(Protocol):
 
 
 def _run_episode(
-    server: LiveInferenceServer, baseline: Baseline | None, observer: StepObserver | None = None
+    server: LiveInferenceServer, baseline: Baseline | None, observer: StepObserver | None
 ) -> tuple[list[dict[str, Any]], EpisodeMeasures | None]:
     """One evaluation episode; one record per world."""
     start = server._begin_served_episode()

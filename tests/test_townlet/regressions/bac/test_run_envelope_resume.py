@@ -34,8 +34,8 @@ from townlet.demo.database import (
 )
 from townlet.demo.run_identity import read_training_run
 from townlet.recording.replay import ReplayManager
-from townlet.training.checkpoint_utils import load_checkpoint_for_mode
-from townlet.training.load_modes import checkpoint_path, select_latest_checkpoint
+from townlet.training.checkpoint_utils import _validate_source, load_checkpoint_for_mode
+from townlet.training.load_modes import checkpoint_path, recording_root_locator, select_latest_checkpoint
 
 _RECORDING = {
     "output_dir": "recordings",
@@ -131,6 +131,18 @@ def _assert_envelope(runner, *, recording, output_subdir):
     assert inspection.sink_envelope == expected
     if locator is not None:
         assert Path(locator) in inspection.recording_roots
+
+
+def test_saved_recording_lane_must_belong_to_the_checkpoint_roster(tmp_path):
+    pack = _pack(tmp_path, "feedforward")
+    _change_envelope(pack, recording=_RECORDING)
+    runner = _run(pack, tmp_path / "run", 1)
+    latest = _latest(runner)
+    payload = load_checkpoint_for_mode(latest.path, source_run_id=latest.run_id, requested_mode="learned_fresh_episode")
+    _validate_source(payload, run_id=latest.run_id)
+    payload["sink_envelope"]["recording"]["lane"] = payload["run_identity"]["worlds"]
+    with pytest.raises(ValueError, match=r"recording\.lane"):
+        _validate_source(payload, run_id=latest.run_id)
 
 
 def test_clean_resume_can_switch_recording_off_on_off(tmp_path):
@@ -264,7 +276,8 @@ def test_recovery_uses_the_admitted_sink_even_after_its_alias_moves(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "reserved", ["checkpoint_saves.pt", "checkpoint_save00002_next00003.pt.sha256", "checkpoint_ep00001.pt", ".checkpoint-recordings"]
+    "reserved",
+    ["writer.lock", "checkpoint_saves.pt", "checkpoint_save00002_next00003.pt.sha256", "checkpoint_ep00001.pt", ".checkpoint-recordings"],
 )
 def test_recording_alias_cannot_create_a_checkpoint_file_or_staging_directory(tmp_path, reserved):
     pack = _pack(tmp_path, "feedforward")
@@ -505,3 +518,9 @@ def test_recording_index_v5_refuses_before_mutating_the_store(tmp_path):
         _run(pack, root, 6)
 
     assert _output_tree(root) == before
+
+
+@pytest.mark.parametrize("reserved", ["writer.lock", "checkpoint_save00001_next00000.pt", ".checkpoint-stage"])
+def test_recorded_root_cannot_reuse_checkpoint_control_paths(reserved):
+    with pytest.raises(ValueError, match="recording root"):
+        recording_root_locator(f"{reserved}/episodes", context="saved launch")

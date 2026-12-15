@@ -9,7 +9,7 @@ import yaml
 from townlet.universe.declarations import config_documents
 from townlet.vfs.semantic_type import SemanticType
 
-from .yaml_edit import expand_aliases, remove_scalar_field
+from .yaml_edit import expand_aliases, remove_field, value_end
 
 
 def _edits(
@@ -74,10 +74,10 @@ def _convert(path: Path, text: str) -> str:
 
     for row, key, value, remove in reversed(changes):
         if remove:
-            text = remove_scalar_field(text, row, key, value)
+            text = remove_field(text, row, key, value)
         else:
             quote = key.style if key.style in ("'", '"') else ""
-            text = text[: key.start_mark.index] + quote + "item_profile" + quote + text[key.end_mark.index :]
+            text = text[: key.start_mark.index] + quote + "item_profile" + quote + text[value_end(text, key) :]
     if changes:
         try:
             converted = list(yaml.safe_load_all(text))

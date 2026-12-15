@@ -90,8 +90,8 @@ def _migrate_pack(pack: Path) -> None:
     for (_, name), block in blocks.items():
         if name == "learner" and ("intrinsic" in block.data or "reward_transform" in block.data):
             raise ValueError(f"{block.path}: learner fields conflict with the drive.intrinsic migration")
-    for drive in old:
-        edits[drive.path].append((drive.node, None))
+    for old_drive in old:
+        edits[old_drive.path].append((old_drive.node, None))
 
     # The levels can inherit different pairs. Keep a pack learner for the common
     # case and materialise a replacement only for a different resolved strategy.

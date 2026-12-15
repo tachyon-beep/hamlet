@@ -3,6 +3,8 @@ items_appearance:
 
   items:
     - item_type: apple
+      max_total: null
+      when: null
       spawn_count: 2
       placement:
         mode: random

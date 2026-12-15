@@ -71,15 +71,16 @@ affordances ([UAC](UAC.md)) whose interactions write them:
 ```yaml
 variables:
   version: "1.0"
+  traits: {}
   item_profiles: []
   declarations:
-  - {id: health,    scope: agent, type: scalar, lifetime: episode, semantic_type: custom,
+  - {id: health,    scope: agent, type: scalar, lifetime: episode, semantic_type: custom, expression: null,
      initial_value: 1.0, bounds: [0.0, 1.0], readable_by: [engine, agent], writable_by: [engine],
      exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}}
-  - {id: money,     scope: agent, type: scalar, lifetime: episode, semantic_type: custom,
+  - {id: money,     scope: agent, type: scalar, lifetime: episode, semantic_type: custom, expression: null,
      initial_value: 0.0, bounds: [0.0, 100.0], readable_by: [engine, agent], writable_by: [engine],
      exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}}
-  - {id: tiredness, scope: agent, type: scalar, lifetime: episode, semantic_type: custom,
+  - {id: tiredness, scope: agent, type: scalar, lifetime: episode, semantic_type: custom, expression: null,
      initial_value: 0.0, bounds: [0.0, 1.0], readable_by: [engine, agent], writable_by: [engine],
      exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}}
 ```
@@ -118,8 +119,8 @@ this pass; the full pack is in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md)
 | `rules` in a shipped pack | Built (#121): the survival worlds author their meters' dynamics as rules | At 00f971ec: `configs/default_curriculum/rules.yaml` and others |
 | Compile-time write type and shape checks | Built | `vfs/vtc.py:564-627` (`_write_shape_refusal`, `_element_payload_refusal`); code `VTC-WRITE-TYPE` |
 | Compositions `overwrite`, `additive_delta`, `multiplicative_modifier`, `min`, `max`, `priority_write`, `claim_if_free`, `capacity_claim` | Built | `vfs/vtc.py:630-655` |
-| Compositions `clamp` and `last_write_wins` as distinct modes | Parses but inert (both behave as `overwrite`) | `vfs/vtc.py:630` (`_STORING_COMPOSITIONS`) |
-| `telemetry_label` on writes and the rule `effect` label | Parses but inert (no emitter) | labels appear only in refusal and assertion messages in `vfs/vtc.py`; nothing in `environment/`, `demo/`, `population/` or `recording/` reads them |
+| `clamp` and `last_write_wins` as compositions | Removed in 0.2.1 | Use `overwrite`. Declare write bounds separately in `clamp`. |
+| `telemetry_label` on writes | Used for diagnostics | A null rule-write label resolves to `rule_id:variable_id`. Labels do not affect resume identity. |
 | `NotImplementedError` branches in generated programs | Unreachable | `vfs/vtc.py:1440, 1507, 1509, 1607, 1609`; their compilers fix the composition and condition (`vfs/vtc.py:2940, 3053-3055, 3150-3152`) |
 | Identity hashes (`variable_schema_hash` ... `vfs_hash`) and the checkpoint identity gate | Built | `vfs/schema_hashes.py:19-66`; `universe/compiler.py:566-573`; `training/checkpoint_utils.py:598-632` |
 | Variables created at run time | Target (not built) | README; the registry's dynamic mode was deleted |
@@ -154,10 +155,11 @@ this pass; the full pack is in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md)
 ### 3.1 The declaration
 
 A pack has exactly one `variables` declaration (pack scope only; a copy under `levels/` is
-refused). Each entry declares `id`, `scope`, `type`, `lifetime`, `semantic_type`, an initial
-value (or a tensor `initial_value_mode`), `bounds`, `readable_by`, `writable_by` and
-`exposed_to`, plus `normalization` when exposed, `expression` for derived state and `profile`
-for item state. The contract, with every refusal, is
+refused). Each entry declares `id`, `scope`, `type`, `lifetime`, an initial value (or
+a tensor `initial_value_mode`), `bounds`, `readable_by`, `writable_by`, `exposed_to` and
+`expression` (null for stored state). Exposed variables also declare `normalization`
+and `semantic_type`. Item state selects an `item_profile` from `variables.item_profiles`.
+The contract, with every refusal, is
 [variables.md](../config-schemas/variables.md); the DTO is
 `config/variables_config.py` (`VariableDeclaration`, `extra="forbid"`).
 
@@ -166,11 +168,11 @@ for item state. The contract, with every refusal, is
 | `scope` | which instances hold a value (§3.3) |
 | `type` | `scalar` (float32), `bool`, fixed or N-wide int/float vectors, references (`agent_ref`, `item_ref`, `affordance_ref`, `effect_ref`), tensors (`vfs/schema.py:449-466`) |
 | `lifetime` | `tick` (reset before each step), `episode` (reset with the environment), `persistent` (carried across resets and saved in checkpoints) |
-| `semantic_type` | `temporal` or `custom` (`vfs/semantic_type.py`); feeds the token descriptor and the clock detector |
+| `semantic_type` | Only exposed variables declare `temporal` or `custom`. The token descriptor and clock detector read this field. |
 | `bounds` | `[low, high]` on a stored numeric scalar of any scope, or `null`; the engine clamps a bounded variable after every write that fires and at `clamp_and_validate` |
 | `readable_by`, `writable_by`, `exposed_to` | the access policy (§4) |
 | `normalization` | how an exposed value is scaled into its token (§5.2) |
-| `expression` | makes the variable derived: recomputed each instant, never written (§3.5) |
+| `expression` | `null` for stored state, otherwise an expression recomputed each instant (§3.5) |
 
 A variable id is an expression identifier, unique in the roster, and not one of the reserved
 engine names (`tick`, `agent_id`, `self`, `target`, `intensity`, `elapsed_ticks`,
@@ -304,13 +306,9 @@ affordance and item commands, effects) is refused if its target denies the engin
 is an expression variable (`universe/validation/static_access.py:119-139, 248-277`). Policies
 are part of `variable_schema_hash`, so a changed policy refuses resume.
 
-Nine declaration fields default to `None` in the DTO (`config/variables_config.py:67-81`), but
-most are "absent" markers the validator checks for consistency (`profile`, `dims`, `shape`,
-`initial_value_params`), and `initial_value` is checked for presence (`model_fields_set`).
-`normalization` is the one with a meaning an author meets (`config/variables_config.py:74`): a
-hidden variable may omit it; `expression` (absent means a stored variable) and `description` are
-the others (COMPILER.md §11.1). It is required exactly when
-`exposed_to` is non-empty and refused otherwise (`variables_config.py:126-127`).
+The validator checks the profile, shape and initialization fields against
+scope and type. `normalization` is required for an exposed variable. A
+stored variable must declare `expression: null`. Descriptions are optional.
 
 ### 4.2 What it means today
 
@@ -335,7 +333,7 @@ A useful pattern the closed vocabulary does support is ground truth beside a per
   scope: "agent"
   type: "scalar"
   lifetime: "episode"
-  semantic_type: "custom"
+  expression: null
   initial_value: 1.0
   bounds: null
   readable_by: ["engine"]
@@ -347,6 +345,7 @@ A useful pattern the closed vocabulary does support is ground truth beside a per
   type: "scalar"
   lifetime: "episode"
   semantic_type: "custom"
+  expression: null
   initial_value: 1.0
   bounds: null
   readable_by: ["engine", "agent"]
@@ -640,8 +639,6 @@ then clamped to its bounds once.
 | --- | --- | --- |
 | `overwrite` | stores the expression value | |
 | `priority_write` | stores the expression value | the later priority wins, by commit order |
-| `clamp` | stores the expression value | **behaves as `overwrite`** (`vtc.py:630`) |
-| `last_write_wins` | stores the expression value | **behaves as `overwrite`** (`vtc.py:630`) |
 | `additive_delta` | current + value | the expression is a delta |
 | `multiplicative_modifier` | current × value | |
 | `min`, `max` | elementwise against current | |
@@ -649,8 +646,8 @@ then clamped to its bounds once.
 | `capacity_claim` | takes the first free slot of N | action writes only; `clamp` high declares N |
 
 Composed results that are non-finite (or leave int64) raise before any clamp, naming the write.
-Clamping is a write parameter and a variable's `bounds`, not a composition, which is why the
-`clamp` composition has nothing left to do.
+The write's `clamp` field limits its result. A variable's `bounds` constrain the
+committed value. Use `overwrite` to store the expression value.
 
 Compile-time checks on every action write and rule (code `VTC-WRITE-TYPE`, with `file:line`):
 the expression and condition type-check against the target's declared type
@@ -678,6 +675,8 @@ declare; `DOCTOR` is a `default_curriculum` affordance). Not compiled in this pa
 custom_actions:
   - name: "CALL_AMBULANCE"
     description: "Pay for emergency care and take the doctor's slot if it is free"
+    when: "true"
+    commands: []
     source_affordance: "DOCTOR"
     writes:
       - variable_id: "occupied_by"
@@ -725,6 +724,7 @@ do, in `configs/default_curriculum/rules.yaml`). Passive depletion:
 
 ```yaml
 - id: "energy_base_depletion"
+  priority: null
   phase: "tick"
   condition: null
   writes:
@@ -733,13 +733,16 @@ do, in `configs/default_curriculum/rules.yaml`). Passive depletion:
       composition: "additive_delta"
       condition: null
       clamp: null
-      effect: null
+      phase: null
+      priority: null
+      telemetry_label: null
 ```
 
 Threshold cascade:
 
 ```yaml
 - id: "low_satiation_hits_energy"
+  priority: null
   phase: "after_tick"
   condition: "satiation < 0.2"
   writes:
@@ -748,7 +751,9 @@ Threshold cascade:
       composition: "additive_delta"
       condition: null
       clamp: null
-      effect: null
+      phase: null
+      priority: null
+      telemetry_label: null
 ```
 
 A threshold relationship between two meters, as a full declaration:
@@ -758,11 +763,14 @@ rules:
   version: "1.0"
   rules:
     - id: "low_health_hits_mood"
+      priority: null
       phase: "after_tick"
       condition: "health < 0.2"
       writes:
         - variable_id: "mood"
-          effect: null
+          phase: null
+          priority: null
+          telemetry_label: null
           expression: "-0.010 * ((0.2 - health) / 0.2)"
           composition: "additive_delta"
           condition: null
@@ -780,11 +788,14 @@ rules:
   version: "1.0"
   rules:
     - id: "seen_stealing_damages_reputation"
+      priority: null
       phase: "after_effects"
       condition: "was_observed and chosen_action == STEAL"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           expression: "-0.15"
           composition: "additive_delta"
           condition: null
@@ -798,11 +809,14 @@ rules:
   version: "1.0"
   rules:
     - id: "ambulance_abuse_social_penalty"
+      priority: null
       phase: "after_effects"
       condition: "chosen_action == CALL_AMBULANCE and health >= 0.7 and mood >= 0.8"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           expression: "-0.10"
           composition: "additive_delta"
           condition: null
@@ -816,11 +830,14 @@ rules:
   version: "1.0"
   rules:
     - id: "observed_help_raises_reputation"
+      priority: null
       phase: "after_effects"
       condition: "chosen_action == HELP"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           condition: "was_observed"
           expression: "0.05"
           composition: "additive_delta"
@@ -834,11 +851,14 @@ rules:
   version: "1.0"
   rules:
     - id: "public_help_increases_reputation"
+      priority: null
       phase: "after_effects"
       condition: "was_observed"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           expression: "0.05"
           composition: "additive_delta"
           condition: null
@@ -851,8 +871,11 @@ file's `yaml` blocks; keep them valid, and keep the `*Illustrative names:*` line
 any rule block that reads `public_reputation` (`tests/.../test_verify_r12_repairs.py:642-651`).
 Write target-design syntax in `text` blocks so that test does not pick it up.
 
-The `effect` label (`reputation_delta` above) is free text that only feeds the derived
-telemetry label; nothing emits it (§1).
+Declare priorities, write phases and telemetry labels even when they inherit.
+With `null`, a rule uses its declaration index, and a write uses the rule's
+phase and adds its own index to the rule's priority. Its diagnostic label is
+then `rule_id:variable_id` unless the write supplies text such as
+`reputation_delta`. Changing that label leaves behavior and resume identity intact.
 
 **Modulation is narrower than a rule.** The `modulations` list of the affordances declaration
 generates `multiplicative_modifier` writes with no condition; a conditioned or differently
@@ -1210,8 +1233,9 @@ With #121–#125 and the 0.2.1 integration changes the list above reads as follo
 - Each world has one agent. Filtered reductions work within each world (§10).
 - Access: two actors; agent-readable-unexposed has no reader. The cost paths are gone with
   costs, so every engine write of a registry variable is checked (§4.3, q24).
-- Parse-but-inert surface: unchanged, except that `for_each … as:` is deleted and
-  `for_each: active_effects` refused (#125); item `tags` and budget 0 remain (q25, lane 2).
+- Version 0.2.1 removes item `tags`, the two redundant write compositions and
+  the separate `effect` label. A scope with declared effects needs a positive
+  budget. `for_each … as:` was removed and `for_each: active_effects` is refused.
 - Meter-era assumptions: gone with `bars` and `costs` (§3.2).
 - Exposure per experiment is built as ruled (q29, §4.4).
 - Windows use the level clock, gradient noise is `perlin_noise`, and inventory predicates remain pending.
@@ -1243,8 +1267,8 @@ such write goes through the `writable_by` check (§4.3); only `engine` can be a 
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q25):** Surface that parses but never runs is refused at compile or cut.
 
-*Partly built at 00f971ec:* #125 cut `for_each … as:`; the normalisation kinds, `clamp`,
-`last_write_wins` and the labels remain (lane 2).
+In 0.2.1, #125 and the changes in §6 cover the command binder and writes.
+See the normalization table in §1 for the remaining limits.
 
 > **Open question for John:** should cascade and modulation thresholds be fractions of the
 > source's bounds (as `fraction(x)` reads a bounded variable) or raw values? Today they are

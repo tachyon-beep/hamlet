@@ -18,6 +18,7 @@ variables:
     lifetime: episode
     semantic_type: custom
     initial_value: 1.0
+    expression: null                 # stored state
     bounds: [0.0, 1.0]
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -46,7 +47,7 @@ refer to this period. Redeclaring the same period as a numeric day length is an 
 
 ## Required variable meaning
 
-Every variable declares its `id`, `scope`, `type`, `lifetime`, `bounds`, `readable_by`,
+Every variable declares its `id`, `scope`, `type`, `lifetime`, `expression`, `bounds`, `readable_by`,
 `writable_by` and `exposed_to`. IDs identify registry state globally. An item variable
 also names its `item_profile`. Both the variable and its [item type](items.md#vfs-profile-mapping)
 select a name from `variables.item_profiles`. A profile can have no state variables.
@@ -114,8 +115,10 @@ episodes or contribute to a reward. It has no observation token or clock period.
   [rules](rules.md) and its lethal bounds are [terminals](terminals.md); there is no `bars`
   declaration. It publishes as a `variable_element` token in variable declaration order and is
   read and written by its bare id, like any other variable.
-- **Expression:** optional for global/agent variables; it must have an explicit initial
-  value, which is also the history seed a `lag` of it reads before the episode has history
+- **Declare `expression` on every variable.** Use `expression: null` for stored state,
+  including every item and affordance variable. A global or agent scalar or boolean can
+  instead supply a formula. The formula needs a literal `initial_value`, which is also
+  the history seed a `lag` of it reads before the episode has history
   ([history operators](#history-operators)). Dependencies are resolved and ordered before
   execution; a cycle refuses unless a `lag` read closes it. Scalar expressions can produce integers or floats.
   A read of that scalar has type float32, including when the compiler substitutes its
@@ -210,6 +213,12 @@ number form stays for a value every row shares:
 - id: yield_amount
   scope: affordance
   type: scalar
+  lifetime: episode
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+  bounds: null
+  expression: null
   initial_value: {SLEEP: 1.0, WORK: 22.5}
 ```
 
@@ -657,6 +666,7 @@ variables:
     scope: agent
     type: scalar
     lifetime: episode
+    expression: null
     initial_value: 1.0
     bounds: [0.0, 1.0]
     readable_by: [engine, agent]
@@ -669,6 +679,7 @@ variables:
     item_profile: cell
     type: scalar
     lifetime: episode
+    expression: null
     initial_value: 1.0
     bounds: [0.0, 1.0]
     readable_by: [engine]

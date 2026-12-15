@@ -28,7 +28,6 @@ class CompiledItemType:
     cooldown: int | None
     name: str | None
     icon: str | None
-    tags: tuple[str, ...]
     exclusive: bool
 
     # Pre-compiled Effects commands (ready for CommandExecutor)

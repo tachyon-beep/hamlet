@@ -217,22 +217,17 @@ without its own code is reported as `UNCLASSIFIED_REFUSAL` (`__main__.py:382-394
 The code catalog is the `ErrorCode` enum (`universe/error_codes.py`); read it rather than a copy.
 The numbered `UAC-RES-001`/`UAC-VAL-*`/`DAC-REF-*` vocabulary of older documents is gone.
 
-**There is almost no warning channel.** The only non-refusal output from compilation is the token
-census advisory for a `mean` aggregator, logged with `logger.warning`
-(`compilers/observation.py:153-158`; `compiler.py:532-533`), stored on the level and shown only
-in `inspect --format json` as `token_advisories` (`__main__.py:301`). Everything an author should see and might intend belongs to `check`.
+Run `python -m townlet.universe check` for token census advisories alongside
+behavioral findings. The compiler records the census on the level. The JSON
+inspection record retains `token_advisories` for tools. Only `check` prints
+the advice. The `degraded` lines in level inspection report facts about the
+compiled bindings.
 
 > **Open question for John:** Should "looks wrong but may be intended" findings that are cheap to
 > find statically (an effect scope with budget 0, an item `tags` list, a `for_each … as:` name)
 > become a compile-time advisory channel, or stay out of `compile` entirely and move to `check`?
 
 > **John's ruling (12 Dec 2026, CHANGES.md q25):** Everything advisory goes in `check`; `compile` only accepts or refuses.
-
-*Landed since (#121, 00f971ec):* the census advisory is still logged during compile
-(`universe/compiler.py:538-539`), and `inspect --level` prints it as `ADVISORY:` lines beside the
-level's `degraded:` stamp lines (`universe/__main__.py:198-201`). The stamps (`history_only`,
-`sums_only`, §12.2) are recorded facts, not refusals or advisories. *Not built yet:* q25's move of
-the advisory out of `compile` into `check`.
 
 ---
 
@@ -410,56 +405,22 @@ Tests: `tests/test_townlet/unit/universe/`. Running them needs the project's env
 
 ### 11.1 How "no hidden defaults" is enforced today
 
-John's rule: no hidden defaults; every setting lives in exactly one tier. Today's enforcement has
-three layers, and none of them is complete:
+The compiler rejects unknown keys and validates each declaration. In 0.2.1 actions require a binding
+and writes, items require lifetimes, interaction lists and appearance choices,
+and stored variables declare `expression: null`. [Rules](../config-schemas/rules.md)
+require priority, phase and label choices. A null value explicitly selects the
+documented derivation. Effect commands require all fields of the selected kind
+and reject fields belonging to another kind.
 
-1. **Unknown keys are refused.** Every family schema must forbid extra fields
-   (`families.py:174-176`), so a typo or a removed key fails at its `file:line`.
-2. **Required fields have no default.** A DTO field with no default must be authored; omitting it
-   is a load error. Most world-physics fields are written this way (terminals, drive,
-   learner, run, variables' core fields; `bars` was one until #121 deleted the family).
-3. **A CI lint counts defaults in the Python source.** `scripts/no_defaults_lint.py` runs over
-   `src/townlet/` in `.github/workflows/lint.yml:61-69`. It flags function and lambda parameter
-   defaults, `dict.get`/`setdefault` and `os.getenv` defaults, calls with `default=` or
-   `default_factory=`, and `a or b` / ternary assignments (rules `DEF001`, `DEF002`, `CALL001`
-   to `CALL003`, `ASG001`, `ASG002`; `scripts/no_defaults_lint.py:192-268`). Findings must be
-   whitelisted in `.defaults-whitelist.txt`, and **`.defaults-ratchet` holds the exact number of
-   whitelisted findings**: the check fails if the count rises or falls
-   (`no_defaults_lint.py:566-580`). #120 lowered it to 353. *Landed since:* at 00f971ec it
-   reads 324 (#125 lowered it from 325).
+[Source lint](../../scripts/README-no-defaults-lint.md) checks common default
+patterns throughout `src/townlet`. Each exception in `.defaults-whitelist.txt`
+names a field or function and a rule. `.defaults-ratchet` counts actual matches,
+including repeated calls in a function. CI checks the exact count.
 
-What the ratchet does not do:
-
-- **It counts the whole package**, not the author-facing surface: the demo runner, recorder,
-  TensorBoard logger and network code are blanket-waived alongside config DTOs, so the number
-  says nothing about how many defaults an author can reach.
-- **It blanket-waives config DTO files** that authors write against: `config/actions_config.py`,
-  `affordances_v2_config.py`, `environment_config.py`, `brain_config.py`, `effects_config.py`,
-  `items_config.py`, `stratum_config.py` and `universe/raw_configs_v21.py`
-  (`.defaults-whitelist.txt:133-142`). Example: an affordance's `costs` and `costs_per_tick`
-  default to empty (`config/affordances_v2_config.py:96-103`). *Landed since (#121, 00f971ec):*
-  `costs`, `costs_per_tick` and `opening_hours` are removed and refused with the authored
-  replacement named (`config/affordances_v2_config.py:35-39`); the waiver lines are now
-  `.defaults-whitelist.txt:132-141`. Item hooks still default to empty, for example `on_pickup`,
-  `on_use` and `on_drop` (`config/items_config.py:86-99`).
-- **It cannot see annotated class-field defaults.** `x: T | None = None` and `then: list[...] = []`
-  carry no `default=` keyword, so the lint does not flag them (`no_defaults_lint.py:224-228`
-  checks only `or` and ternary values), nor a positional `Field(None, alias=...)`. Pydantic DTOs
-  use both, for example `config/effects_config.py:119-160` and `config/variables_config.py:67-81`.
-  Many of these are "absent" markers that a validator then refuses when inconsistent (one command
-  kind per effect node), so not every one is a hidden behaviour, but the lint cannot tell which.
-- **The compiler itself reports nothing** about which defaults a pack relied on.
-
-> **Decided (q18), not built yet:** Make "no hidden defaults" a compiler property rather than a source
-> lint: the compiler refuses any authored-surface field whose value came from a schema default,
-> unless that field is declared to belong to a named tier (§11.2) that supplies it visibly; and
-> `inspect` lists, per family, every value that did not come from the pack's own text. The
-> source lint then covers only runtime code.
-
-*Not built yet (q18), at 00f971ec:* the source lint still enforces the rule. Affordance defaults
-went with #121; item, action and rule defaults remain, for example an action's `writes` and
-`source_affordance` (`config/actions_config.py:37, 44`) and the derived rule `phase`, `priority`
-and `telemetry_label` (`config/rules_config.py:89, 94, 101, 142`).
+The lint cannot see every Python default. Plain assignments such as `x: T | None = None`
+and positional `Field(None)` do not use a `default=` keyword. Omission tests
+therefore exercise the declaration models and the compiler directly. The broader q18 work to verify the source tier of every value and report it
+in `inspect` remains open.
 
 ### 11.2 The three tiers (mapping is a proposal)
 
@@ -548,12 +509,11 @@ a large inert surface. What still parses and does nothing on main 07b865072:
 
 The last three rows are VFS surface and were not rechecked on this pass; `VFS.md` owns them.
 
-*Landed since (#125, 00f971ec):* `for_each … as:` is deleted, and `for_each: active_effects` is
-refused at compile (`[EFFECT-COMPILE]`). `max_active_effects` now has a ceiling of 64 per scope
-(`universe/validation/limits.py:27`), but a budget of 0 still parses (`Field(ge=0)`,
-`config/effects_config.py:330`). Item `tags` are still required and unread
-(`config/items_config.py:140-144`), and `clamp` and `last_write_wins` still store as `overwrite`
-(`STORING_COMPOSITIONS`, `vfs/vtc.py:646`). The remaining rows are lane 2 work under q25.
+In 0.2.1 `for_each … as:`, item `tags`, the `clamp` and `last_write_wins`
+compositions and the separate rule `effect` key are gone. `telemetry_label`
+identifies the write in diagnostics. `for_each: active_effects` is refused.
+`max_active_effects` is capped at 64 per scope and must be positive for
+every scope with a declared effect.
 
 > **Decided (q25), partly built:** Each row is either built out or refused at compile, as one rule of
 > the compiler: a field is accepted only if some compiled product or runtime path reads it, and a

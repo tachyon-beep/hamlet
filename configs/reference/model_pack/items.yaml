@@ -8,6 +8,8 @@ items:
     duration: null
     cooldown: null
     interactions:
+      local_commands: []
+      inventory_commands: []
       on_pickup:
       - modify: inventory_weight
         value: inventory_weight + 0.5
@@ -21,7 +23,5 @@ items:
       on_drop: []
     name: Apple
     icon: "\U0001F34E"
-    tags:
-    - apple
   max_items_per_agent: 2
   max_items_in_world: 6
