@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from pathlib import Path
 from types import MappingProxyType
 from typing import cast
 
@@ -134,6 +135,13 @@ def _pack_operands(levels: Mapping[str, Mapping[str, Expr]]) -> dict[str, Expr]:
     return operands
 
 
+def expression_origin(source_map: SourceMap | None, experiment_dir: Path, key: str) -> Origin:
+    """Locate a checked expression the same way during compilation and cache comparison."""
+    if source_map is not None and (origin := source_map.lookup_origin(key)) is not None:
+        return origin
+    return Origin(experiment_dir, 1, 1, key)
+
+
 def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> CheckedExpressions:
     """Check every authored operand in the namespace that will supply its reads."""
     errors = CompilationErrorCollector(stage="Expression resolution")
@@ -156,9 +164,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
         owner: str | None,
     ) -> frozenset[str]:
         """Check ``text`` at ``key`` into ``into``, or report why not; the read paths its context refused."""
-        origin = source_map.lookup_origin(key) if source_map is not None else None
-        if origin is None:
-            origin = Origin(raw.experiment_dir, 1, 1, key)
+        origin = expression_origin(source_map, raw.experiment_dir, key)
         location = key
         if source_map is not None:
             location = origin.location
@@ -210,10 +216,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
         """Where ``key`` was authored, as ``bind`` reports it."""
         if source_map is None:
             return key
-        origin = source_map.lookup_origin(key)
-        if origin is None:
-            return Origin(raw.experiment_dir, 1, 1, key).location
-        return origin.location
+        return expression_origin(source_map, raw.experiment_dir, key).location
 
     command_trees: dict[str, tuple[CommandNode, ...]] = {}
 
