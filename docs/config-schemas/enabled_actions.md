@@ -36,18 +36,20 @@ list's result. A `delay` block in the list runs at its due tick, or is dropped i
 or the agent dies first ([delayed work](effects.md#delayed-work)).
 
 ```yaml
-# doc-guard: skip
-custom_actions:
-  - name: EAT
-    when: "apples > 0"
-    description: "Eat an apple"
-    writes: []
-    commands:
-      - modify: apples
-        value: "apples - 1"
-      - spawn_effect: sated
-        target: target
-        intensity: 1.0
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+    - name: EAT
+      when: "apples > 0"
+      description: "Eat an apple"
+      writes: []
+      commands:
+        - modify: apples
+          value: "apples - 1"
+        - spawn_effect: sated
+          target: target
+          intensity: 1.0
 ```
 
 **`commands` or `writes`?** Use `commands` for what the action does at once, in order: a step
@@ -74,21 +76,31 @@ that runs out of legal actions raises `NoLegalActionError`. The compiler's
 
 ### Pack-scope vocabulary (`actions:` declaration)
 
+This example shows names and legality conditions. It assumes the pack declares `gold`,
+`price` and `energy`. Each empty `commands` list runs no commands, so selecting an
+action here leaves the world unchanged unless a rule responds to it.
+
 ```yaml
-# doc-guard: skip
-custom_actions:
-  - name: "WAIT"
-    description: "Do nothing this tick"
-    when: "true"
-  - name: "BUY"
-    description: "Buy one unit at the current price"
-    when: "gold >= price"
-  - name: "TELEPORT_HOME"
-    description: "Return home"
-    when: "true"
-  - name: "SPRINT"
-    description: "Sprint when there is enough energy"
-    when: "energy >= 0.5"
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+    - name: "WAIT"
+      description: "Do nothing this tick"
+      when: "true"
+      commands: []
+    - name: "BUY"
+      description: "Buy one unit at the current price"
+      when: "gold >= price"
+      commands: []
+    - name: "TELEPORT_HOME"
+      description: "Return home"
+      when: "true"
+      commands: []
+    - name: "SPRINT"
+      description: "Sprint when there is enough energy"
+      when: "energy >= 0.5"
+      commands: []
 ```
 
 On a Grid2D substrate without diagonals that is four movement actions, INTERACT and
@@ -103,20 +115,24 @@ deterministically in `resolve_affordance_access_and_occupancy` during
 `env.step`:
 
 ```yaml
-custom_actions:
-  - name: "CLAIM_BED"
-    description: "Claim the bed if it is free"
-    when: "true"
-    source_affordance: "SLEEP"        # must name a declared affordance
-    writes:
-      - variable_id: "occupied_by"    # affordance-scoped VFS variable
-        expression: "agent_id"
-        condition: null
-        composition: "claim_if_free"
-        phase: "resolve_affordance_access_and_occupancy"
-        priority: 0
-        clamp: null
-        telemetry_label: "claim_bed_occupancy"
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+    - name: "CLAIM_BED"
+      description: "Claim the bed if it is free"
+      when: "true"
+      commands: []
+      source_affordance: "SLEEP"        # must name a declared affordance
+      writes:
+        - variable_id: "occupied_by"    # affordance-scoped VFS variable
+          expression: "agent_id"
+          condition: null
+          composition: "claim_if_free"
+          phase: "resolve_affordance_access_and_occupancy"
+          priority: 0
+          clamp: null
+          telemetry_label: "claim_bed_occupancy"
 ```
 
 To use this action, include `CLAIM_BED` in the level’s `level.enabled_actions.custom` list.

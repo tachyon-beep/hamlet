@@ -180,3 +180,48 @@ def test_nested_levels_folder_inside_a_pack_is_transport(tmp_path: Path) -> None
     assert not default.exists()
     assert not default.with_name("level.yaml").exists()
     assert ignored.read_text() == "curriculum: {enabled_actions: null}\n"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{curriculum: {enabled_actions}}\n",
+        "{curriculum: {'enabled_actions'}}\n",
+        "{curriculum: {? enabled_actions}}\n",
+        "? curriculum\n: {enabled_actions: null}\n",
+        "curriculum:\n  ? enabled_actions",
+        "curriculum:\n  ? enabled_actions\n  :\n",
+        "curriculum:\n  ? enabled_actions # no actions\n  active_temporal: false\n",
+        "curriculum:\n  ? enabled_actions\n  : null\n",
+    ],
+)
+def test_implicit_null_and_explicit_yaml_keys(tmp_path: Path, text: str) -> None:
+    source = tmp_path / "levels/L0/scene.yml"
+    source.parent.mkdir(parents=True)
+    source.write_text(text)
+    settings = yaml.safe_load(text)["curriculum"]
+    assert settings["enabled_actions"] is None
+    migrate(tmp_path)
+    result = source.with_name("level.yaml").read_text()
+    assert yaml.safe_load(result) == {"level": {**settings, "enabled_actions": {"custom": []}}}
+    if "# no actions" in text:
+        assert "# no actions" in result
+
+
+def test_shared_flow_mapping_with_an_explicit_key(tmp_path: Path) -> None:
+    source = tmp_path / "levels/L0/scene.yaml"
+    source.parent.mkdir(parents=True)
+    source.write_text("{run: {}, ? curriculum: {? enabled_actions}, drive: {}}\n")
+    migrate(tmp_path)
+    assert yaml.safe_load(source.read_text()) == {"run": {}, "drive": {}}
+    assert yaml.safe_load(source.with_name("level.yaml").read_text()) == {"level": {"enabled_actions": {"custom": []}}}
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r", "\x85", "\u2028", "\u2029"])
+def test_inline_settings_in_a_shared_mapping_use_yaml_line_breaks(tmp_path: Path, newline: str) -> None:
+    source = tmp_path / "levels/L0/scene.yaml"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(newline.join(["run: {}", "curriculum: {enabled_actions: null}", "drive: {}", ""]).encode())
+    migrate(tmp_path)
+    assert source.read_bytes() == newline.join(["run: {}", "drive: {}", ""]).encode()
+    assert source.with_name("level.yaml").read_bytes() == ("level: {enabled_actions: {custom: []}}" + newline).encode()

@@ -319,7 +319,7 @@ and `requires` (checked when the interaction resolves). Illegal actions are mask
 writes never run. The compiler refuses a level on which no enabled action can ever be legal
 (`NO_LEGAL_ACTION`, `universe/compilers/legality.py:164-173`); `check` reports states with no
 legal action that only sampling can find (§10). Reference: README "World content";
-`docs/config-schemas/enabled_actions.md` (banner).
+`docs/config-schemas/enabled_actions.md`.
 
 ### 4.5 Rules and named phases
 
@@ -714,7 +714,7 @@ tokens with per-token presence are its natural carrier. README lists it as "Inte
 
 ## 13. Reference index
 
-- Schemas: `docs/config-schemas/` (see §3 for the list and the three bannered pages).
+- Schemas: `docs/config-schemas/` (see §3 for the list and the two pages with staleness warnings).
 - Old mechanic names and where they went: `docs/concepts-index.md`.
 - Compiler and CLI (`validate`, `compile`, `inspect`, `check`): `COMPILER.md`.
 - VFS (the ABI): `VFS.md`. Strata: `STRATA.md`. Brain and learner: `BAC.md`.

@@ -1,5 +1,6 @@
 """Move 0.2.0 curriculum declarations to one level.yaml per level."""
 
+import re
 from pathlib import Path
 
 import yaml
@@ -7,10 +8,24 @@ import yaml
 from scripts.validate_compiler_cli import iter_config_dirs
 from townlet.universe.declarations import DeclarationStore, config_documents, is_hidden
 
+_LINE_BREAK = re.compile(r"\r\n|[\r\n\x85\u2028\u2029]")
+
+
+def _key_token(text: str, key: yaml.ScalarNode) -> yaml.KeyToken:
+    """Include the optional '?' in an explicit YAML key."""
+    return max(
+        (
+            token
+            for token in yaml.scan(text, Loader=yaml.SafeLoader)
+            if isinstance(token, yaml.KeyToken) and token.start_mark.index <= key.start_mark.index
+        ),
+        key=lambda token: token.start_mark.index,
+    )
+
 
 def _extract(text: str, document: yaml.MappingNode, index: int, wrapper: yaml.ScalarNode, fields: yaml.MappingNode) -> tuple[str, str]:
     """Split out one wrapper, leaving the other declarations in their original transport."""
-    start, end = wrapper.start_mark.index, fields.end_mark.index
+    end = fields.end_mark.index
     if len(document.value) == 1:
         # A YAML stream may contain several documents. Keep each '---' with its own document.
         starts = []
@@ -23,6 +38,7 @@ def _extract(text: str, document: yaml.MappingNode, index: int, wrapper: yaml.Sc
         start, end = starts[index : index + 2]
     elif document.flow_style:
         # A flow mapping needs its enclosing braces and one fewer comma.
+        start = _key_token(text, wrapper).start_mark.index
         section = "{" + text[start:end] + "}"
         commas = [token.start_mark.index for token in yaml.scan(text, Loader=yaml.SafeLoader) if isinstance(token, yaml.FlowEntryToken)]
         if wrapper is document.value[0][0]:
@@ -31,10 +47,12 @@ def _extract(text: str, document: yaml.MappingNode, index: int, wrapper: yaml.Sc
         separator = max(position for position in commas if position < start)
         return section, text[:separator] + text[separator + 1 : start] + text[end:]
     else:
-        start -= wrapper.start_mark.column
+        mark = _key_token(text, wrapper).start_mark
+        start = mark.index - mark.column
         if fields.flow_style:
             # The end mark of an inline value precedes its trailing comment and newline.
-            end = text.find("\n", end) + 1 or len(text)
+            line_break = _LINE_BREAK.search(text, end)
+            end = line_break.end() if line_break else len(text)
         elif end < len(text):
             end -= fields.end_mark.column
     return text[start:end], text[:start] + text[end:]
@@ -49,10 +67,21 @@ def _rewrite(text: str, wrapper: yaml.ScalarNode, fields: yaml.MappingNode) -> s
             if start < key.end_mark.index:
                 raise ValueError("Expand the null alias in enabled_actions before migration")
             replacement = "{custom: []}"
-            if start == end:  # 'enabled_actions:' with an implicit null
-                replacement = " " + replacement
-                if text[start : start + 1] == " " and text[start + 1 : start + 2] != "#":
-                    end += 1
+            if start == end:  # A bare key or an empty value denotes null.
+                if text[key.end_mark.index : start].endswith(":"):
+                    replacement = " " + replacement
+                    if text[start : start + 1] == " " and text[start + 1 : start + 2] != "#":
+                        end += 1
+                elif fields.flow_style:
+                    start = end = key.end_mark.index
+                    replacement = ": " + replacement
+                else:
+                    # A block key written '? enabled_actions' needs a separate value line.
+                    line_break = _LINE_BREAK.search(text, key.end_mark.index)
+                    start = end = line_break.start() if line_break else len(text)
+                    newline = line_break.group() if line_break else "\n"
+                    indent = " " * _key_token(text, key).start_mark.column
+                    replacement = f"{newline}{indent}: {replacement}"
             text = text[:start] + replacement + text[end:]
             break
     quote = wrapper.style or ""
