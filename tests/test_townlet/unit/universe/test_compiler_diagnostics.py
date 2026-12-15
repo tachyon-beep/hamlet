@@ -81,6 +81,25 @@ def test_declaration_read_failure_is_located_in_the_api_and_cli(
     assert "DECLARATION_MISSING" not in output
 
 
+@pytest.mark.parametrize(("family", "field"), [("drive", "extrinsic"), ("level", "day_length")])
+def test_required_level_fields_fail_once_during_parse(tmp_path: Path, family: str, field: str) -> None:
+    pack = _pack(tmp_path)
+    origin = pack / f"levels/L0_test/{family}.yaml"
+    doc = yaml.safe_load(origin.read_text())
+    if family == "drive":
+        del doc[family][field]
+    else:
+        doc[family].update(active_temporal=True, day_length=None)
+    origin.write_text(yaml.safe_dump(doc, sort_keys=False))
+
+    failure = _refusal(pack)
+    assert failure.stage == CompilationStage.PARSE.label
+    (issue,) = failure.issues
+    assert issue.code == ErrorCode.LEVEL_LOAD_ERROR
+    assert issue.location == f"{origin}:1"
+    assert field in issue.message
+
+
 def test_missing_baseline_names_only_levels_that_need_it(tmp_path: Path) -> None:
     pack = _pack(tmp_path)
     for name in ("L1", "L2"):

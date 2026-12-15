@@ -651,15 +651,6 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
 
     validate_evaluation_inputs(raw, source_map, errors)
     temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
-    for level_name, level in raw.levels.items():
-        day_length = level.settings.day_length
-        if temporal_supported and level.settings.active_temporal:
-            if day_length is None or day_length <= 0:
-                errors.add(
-                    "level.day_length must be >0 when temporal_support is enabled and active_temporal=true.",
-                    code=ErrorCode.TEMPORAL_DAY_LENGTH_MISSING,
-                    location=locate(source_map, f"levels/{level_name}/level", str(experiment_dir / "levels" / level_name / "level")),
-                )
 
     # A multi_tick affordance needs a tick schedule to progress through. Without
     # active temporal mechanics its interaction can be started and never completes,
@@ -749,24 +740,5 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
         validate_arena_placement(
             level, locate(source_map, f"levels/{level_name}/arena", str(level_dir / "arena")), errors, source_map=source_map
         )
-
-    for level_name, level in raw.levels.items():
-        level_path = experiment_dir / "levels" / level_name / "drive"
-        drive = getattr(level, "drive", None)
-
-        if drive is None:
-            errors.add(
-                f"drive is required for level {level_name}.",
-                code=ErrorCode.LEVEL_DRIVE_MISSING,
-                location=locate(source_map, f"levels/{level_name}/drive", str(level_path)),
-            )
-            continue
-
-        if getattr(drive, "extrinsic", None) is None:
-            errors.add(
-                f"drive.extrinsic is required for level {level_name}.",
-                code=ErrorCode.LEVEL_DRIVE_EXTRINSIC_MISSING,
-                location=locate(source_map, f"levels/{level_name}/drive", str(level_path)),
-            )
 
     errors.check_and_raise()

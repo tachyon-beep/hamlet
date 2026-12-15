@@ -84,6 +84,7 @@ def test_missing_drive_names_declaration_instead_of_filename(pack: Path) -> None
         and "drive declaration" in issue.message
         for issue in caught.value.issues
     )
+    assert len(caught.value.issues) == 1
     assert "drive.yaml" not in str(caught.value)
 
 
