@@ -133,8 +133,8 @@ def test_on_interrupt_executes_on_merge():
     assert bars["mood"][0].item() == pytest.approx(0.9)
 
 
-def test_on_interrupt_not_called_for_other_policies():
-    """Test on_interrupt only executes for replace policy, not renew/merge/stack."""
+def test_on_interrupt_not_called_for_renew():
+    """Renewal keeps the active instance without an interrupt."""
     executor = CommandExecutor()
     parser = ExpressionParser()
 

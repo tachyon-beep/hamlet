@@ -34,8 +34,8 @@ class ContinuousNDSubstrate(SpatialSubstrate):
 
     Movement:
     - Discrete actions move agent by fixed movement_delta
-    - MOVE_D0_NEGATIVE = delta = (-movement_delta, 0, 0, ...)
-    - MOVE_D0_POSITIVE = delta = (+movement_delta, 0, 0, ...)
+    - DIM0_NEG = delta = (-movement_delta, 0, 0, ...)
+    - DIM0_POS = delta = (+movement_delta, 0, 0, ...)
 
     Interaction:
     - Agent must be within interaction_radius of affordance

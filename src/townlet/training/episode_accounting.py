@@ -15,7 +15,7 @@ from tensorboard.compat.proto.event_pb2 import Event  # type: ignore[import-unty
 from tensorboard.compat.proto.types_pb2 import DT_INT64  # type: ignore[import-untyped]
 from tensorboard.plugins.scalar.metadata import PLUGIN_NAME as SCALAR_PLUGIN_NAME  # type: ignore[import-untyped]
 
-from townlet.demo.database import read_existing_demo_snapshot
+from townlet.demo.database import read_existing_demo_snapshot, require_episode_completion_reason
 from townlet.demo.run_identity import TrainingRun, read_training_run, training_event_directory
 from townlet.training.checkpoint_utils import load_checkpoint_for_mode
 from townlet.training.load_modes import publications, run_directory
@@ -95,12 +95,13 @@ def _event_family(folder: Path) -> tuple[tuple[object, ...], ...]:
 
 def _read_episode_rows(connection: sqlite3.Connection, event_dir: Path) -> list[EpisodeAccounting]:
     values = connection.execute(
-        "SELECT episode_id, survival_time, batch_episode_steps, live_agent_transitions, epsilon, intrinsic_weight "
+        "SELECT episode_id, survival_time, batch_episode_steps, live_agent_transitions, epsilon, intrinsic_weight, completion_reason "
         "FROM episodes ORDER BY episode_id"
     )
     rows = []
     seen = set()
-    for episode, survival, batch, live, epsilon, weight in values:
+    for episode, survival, batch, live, epsilon, weight, reason in values:
+        require_episode_completion_reason(reason)
         if any(type(value) is not int or value < 0 for value in (episode, survival, batch, live)):
             raise ValueError("Episode accounting units must be nonnegative integers")
         if episode in seen or not 0 < survival <= batch <= live:

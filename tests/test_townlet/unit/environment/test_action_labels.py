@@ -1,6 +1,5 @@
 """Preset vocabulary and its projection onto the compiled action order."""
 
-from contextlib import nullcontext
 from dataclasses import FrozenInstanceError
 
 import pytest
@@ -8,6 +7,7 @@ import pytest
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.level_config import EnabledActionsConfig
+from townlet.config.stratum_config import GRIDND_MIN_RANK, MAX_POSITION_RANK
 from townlet.environment.action_labels import PRESET_LABELS, ActionLabels, CanonicalAction
 from townlet.substrate.aspatial import AspatialSubstrate
 from townlet.substrate.continuous import Continuous1DSubstrate, Continuous2DSubstrate, Continuous3DSubstrate
@@ -143,8 +143,8 @@ def test_compiler_projects_controls_in_substrate_order(preset, xy, z):
         (Grid3DSubstrate(3, 3, 3, ("clamp",) * 3, "manhattan", "cubic", False, blocked=()), xy + z),
         (Continuous3DSubstrate(0, 10, 0, 10, 0, 10, "clamp", 0.5, 0.5, "euclidean"), xy + z),
         (
-            Continuous2DSubstrate(0, 10, 0, 10, "clamp", 0.5, 0.5, {"num_directions": 4, "num_magnitudes": 2}, "euclidean"),
-            [f"MOVE_{i}_1" for i in range(4)],
+            Continuous2DSubstrate(0, 10, 0, 10, "clamp", 0.5, 0.5, {"num_directions": 8, "num_magnitudes": 3}, "euclidean"),
+            [f"MOVE_{i}_{magnitude}" for i in range(8) for magnitude in (1, 2)],
         ),
     ]
     for substrate, expected in cases:
@@ -155,14 +155,12 @@ def test_compiler_projects_controls_in_substrate_order(preset, xy, z):
         assert metadata.label_description == PRESET_LABELS[preset].description
 
 
-@pytest.mark.parametrize("rank", [4, 5, 7, 10])
+@pytest.mark.parametrize("rank", range(GRIDND_MIN_RANK, MAX_POSITION_RANK + 1))
 @pytest.mark.parametrize("preset", ["gaming", "cardinal", "6dof", "math"])
 def test_nd_labels_follow_each_negative_positive_pair_before_interact(rank, preset):
     names = [f"DIM{axis}_{sign}" for axis in range(rank) for sign in ("NEG", "POS")] + ["INTERACT"]
-    with pytest.warns(UserWarning, match=f"{len(names)} substrate actions") if rank >= 10 else nullcontext():
-        grid = GridNDSubstrate([3] * rank, ("clamp",) * rank, "manhattan", "hypercube", blocked=())
-    with pytest.warns(UserWarning, match=f"{len(names)} substrate actions") if rank >= 10 else nullcontext():
-        continuous = ContinuousNDSubstrate([(0.0, 10.0)] * rank, "clamp", 0.5, 0.5, "euclidean")
+    grid = GridNDSubstrate([3] * rank, ("clamp",) * rank, "manhattan", "hypercube", blocked=())
+    continuous = ContinuousNDSubstrate([(0.0, 10.0)] * rank, "clamp", 0.5, 0.5, "euclidean")
     for substrate in (grid, continuous):
         metadata = _compile_labels(substrate, preset)
         assert metadata.labels == dict(enumerate(names))

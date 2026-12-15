@@ -474,6 +474,11 @@ class TrainingDatabaseInspection:
     recording_roots: frozenset[Path]
 
 
+def require_episode_completion_reason(reason: object) -> None:
+    if type(reason) is not str or reason not in get_args(CompletionReason):
+        raise ValueError(f"Unsupported episode completion reason {reason!r}")
+
+
 def inspect_training_database(
     path: Path, *, metrics_identity: tuple[int, int] | None, run_id: str, next_episode: int
 ) -> TrainingDatabaseInspection:
@@ -496,6 +501,11 @@ def inspect_training_database(
                     trigger = connection.execute("SELECT name FROM sqlite_schema WHERE type='trigger'").fetchone()
                     if trigger is not None:
                         raise ValueError(f"Unexpected metrics trigger {trigger[0]} in {path}")
+                    # A failed write can leave an incomplete suffix for recovery to discard.
+                    for (reason,) in connection.execute(
+                        "SELECT DISTINCT completion_reason FROM episodes WHERE episode_id<?", (next_episode,)
+                    ):
+                        require_episode_completion_reason(reason)
                     binding = _recording_binding_from(connection)
                     sink = connection.execute("SELECT value FROM system_state WHERE key=?", (RUN_SINK_ENVELOPE_KEY,)).fetchone()
                     if sink is not None:
@@ -931,8 +941,7 @@ class DemoDatabase:
             RuntimeError: If database connection is closed
         """
         self._ensure_open()
-        if completion_reason not in get_args(CompletionReason):
-            raise ValueError("Unsupported episode completion reason")
+        require_episode_completion_reason(completion_reason)
         require_terminal_ending(completion_reason, terminal_id, terminal_outcome)
         require_composition(total_reward, extrinsic_reward, intrinsic_reward, shaping_reward, composition_reward)
         assert self._episode_conn is not None

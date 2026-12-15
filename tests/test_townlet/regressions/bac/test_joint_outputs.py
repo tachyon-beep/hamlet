@@ -65,7 +65,7 @@ SCENARIOS: dict[str, tuple[dict[str, Any], list[list[tuple[int, str]]], list[int
 
 def test_scenarios_cover_every_native_ending_reason() -> None:
     reached = {reason for _, endings, _, _ in SCENARIOS.values() for lanes in endings for _, reason in lanes}
-    # ``shutdown`` discards its open episode, so no sink ever observes that reason.
+    # These scenarios cover clean shutdown. Keyboard interrupts publish a prefix in test_runner_interrupted_episode.
     assert not reached & {"shutdown"}
     assert reached | {"shutdown"} == set(get_args(NativeCompletionReason))
 
