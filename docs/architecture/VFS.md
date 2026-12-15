@@ -109,10 +109,10 @@ this pass; the full pack is in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md)
 | Normalisation `none`, `zscore`, `one_hot`, `rank_scaled`, `masked_value` | Parses but inert (can never compile) | normalisation exists only at exposure (`config/variables_config.py:126-127`), and exposure refuses these five (`token_spec.py:999-1031`) |
 | Expression variables (derived state), mark-and-sweep evaluation, history operators, counter-based draws | Built | `vfs/profiles.py`, `vfs/evaluator.py`, `vfs/history.py`, `vfs/random_draws.py` |
 | Expression type and shape checking, domain errors | Built | `world/expression/type_checker.py`, `world/expression/domain.py`; #91 |
-| Filtered reductions over a group's instances, `*_over(group, var, where:, empty:)` (q27) | Target (not built). *Landed against q27 (#123, 13 Dec):* unfiltered `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents`, `all_agents`, to be replaced | At 00f971ec: `world/expression/functions.py:1582-1638` (kernels), `:2091-2151` (registrations); §10 |
+| Filtered reductions (`*_over`, q27) | Built for one agent per world. Group arguments remain pending. | [Expressions](../config-schemas/expressions.md), §10 |
 | Inventory predicates (`has_item`, `count_items`) | Target (not built) | `docs/config-schemas/expressions.md:1229` |
-| `time_in_window` on a day other than 24 ticks | Built (#121) with an explicit `period` argument, against q32 (period from `day_length`, not built yet) | At 00f971ec: `world/expression/functions.py:2408-2420` (`time_in_window(time, start, end, period)`) |
-| `simplex_noise` as its own field | Not built (alias of `perlin_noise`) | `world/expression/functions.py:2133-2137` |
+| `time_in_window` on a day of any length | Built with the level's active `day_length` (q32) | `world/expression/functions.py` |
+| Gradient noise | `perlin_noise` is the sole name | `world/expression/functions.py` |
 | Transition phase graph, eleven named phases | Built | `vfs/transition_graph.py:25-39`; #91 |
 | Action writes, occupancy claims, interaction progress, transition `rules`, bounds clamps | Built (the generated meter programs went with `bars`, #121) | At 00f971ec: `vfs/transition_schedule.py:37-45`; `vfs/vtc.py` |
 | `rules` in a shipped pack | Built (#121): the survival worlds author their meters' dynamics as rules | At 00f971ec: `configs/default_curriculum/rules.yaml` and others |
@@ -875,27 +875,15 @@ There is no `eval`, no imports, no attribute access and no user-defined function
 deliberate: a designer never writes Python, so anything a designer needs has to be a
 registered primitive.
 
-Gaps in the primitive set that the kit needs:
+The kit relies on the following expression features.
 
-- **No reduction over agents or instances.** Every function is per row: "a function may index
-  or reduce elements only within one frame lane; it never indexes or reduces the world axis"
-  (`world/expression/functions.py:14-15`). variables.md states the absence of cross-world
-  quantities as a contract under S1, because a batch-wide mean would leak one world into
-  another. Reductions over the agents *of one world* are a different thing and need §9 first;
-  see §10 and #117 (`sum_agents`). *Landed since (#123, 13 Dec), against q27:* six unfiltered
-  agent reductions (`sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents`,
-  `all_agents`), admitted only in global expression variables and in rules with a global or
-  affordance target. Under S1 each equals its argument bit for bit (`_agent_rows`,
-  `world/expression/functions.py:1582-1589`). *Not built yet:* the ruled `*_over` family (§10).
+- **Within-world reductions.** Under S1 the candidate is the world's one agent. The
+  predicate can exclude it. A reduction never reads a neighboring world (§10).
 - **No inventory predicates.** `has_item` and `count_items` are not in the registry; an
   expression cannot read what an agent carries (`expressions.md:1229`). With §9 they become
   filtered reductions over an item group (§10).
-- **`time_in_window` assumes a 24-tick day** (`functions.py:1290`). *Landed since (#121):* it is
-  `time_in_window(time, start, end, period)` with an explicit period
-  (`world/expression/functions.py:2408-2420` at 00f971ec), against q32. *Not built yet:* the
-  period read from the level's `day_length` ([STRATA](STRATA.md) §9).
-- **`simplex_noise` is an alias of `perlin_noise`** (`functions.py:2133-2137`; still so at
-  00f971ec, `functions.py:1316-1323`).
+- **Clocks and noise.** In 0.2.1 `time_in_window(time, start, end)` reads the active level's
+  `day_length` ([STRATA](STRATA.md) §9). Gradient noise has one name, `perlin_noise`.
 
 ---
 
@@ -1073,12 +1061,12 @@ without a new scope:
 
 ---
 
-## 10. Reductions across instances, with filters *(target, not built)*
+## 10. Reductions across instances, with filters
 
-John's group-fitness example is "the average health of every living agent in the box". That
-needs a reduction across instances of a group, with a filter that is itself authored. Issue #117
-asks for `sum_agents`; this section generalises it. (*Landed since:* #123 built the narrow form
-against q27; see the note after the q27 ruling below.)
+Take the average health of every living agent in one world (#117). Under S1 the
+[expression](../config-schemas/expressions.md) is `mean_over(health, where: alive, empty: 0.0)`.
+When the only agent is dead, the author has chosen to report zero. Multiple instances and
+named groups belong to step B.
 
 ### 10.1 Two different reductions
 
@@ -1090,14 +1078,19 @@ There are two quantities that both get called "group fitness". They must stay se
 | Visible to agents | yes, if a variable exposes it; it can drive rules, rewards and terminals | never: it is read outside the simulation |
 | Lives in | VFS expressions (this section) | [EXPERIMENTS](EXPERIMENTS.md) measures |
 | Leakage rule | must not cross worlds (variables.md's S1 non-goal stays) | may cross worlds by design |
-| Needs | §9 (several instances per world) | nothing new in VFS; reads recorded variables |
+| Needs | §9 for several instances per world | nothing new in VFS; reads recorded variables |
 
 Under S1, "every living agent in the box" has one member per box, so an in-world mean is just
 that agent's health; the batch-wide mean is an experiment measure, and it must not leak into an
 agent's observation or reward. Selection for an evolutionary loop (a proposal in
 [EXPERIMENTS](EXPERIMENTS.md)) reads the measure, not an expression.
 
-### 10.2 Proposed primitive
+### 10.2 Primitive and proposed group extension
+
+In 0.2.1 `sum_over`, `min_over`, `max_over`, `mean_over`, `any_over` and `all_over` take a value,
+a Boolean `where:` filter and a required, typed `empty:` fallback. Use them in global
+expression variables and in rules targeting globals or affordances. The examples below
+extend that surface to groups and include a proposed `count_over`.
 
 > **Proposal (not decided):** a family of reductions over a group's instances in the current
 > world, with a filter that is a bool expression in the instance's context and an explicit
@@ -1129,14 +1122,10 @@ Rules for it:
 
 > **John's ruling (12 Dec 2026, CHANGES.md q27):** The general filtered reductions (`*_over` with `where:` and `empty:`, e.g. `mean_over(villager, health, where: alive, empty: 0.0)`) come first; #117's narrow `sum_agents` is not built separately.
 
-*Not built yet: main 00f971ec has `sum_agents` & family (landed 13 Dec, #123, against q27); they
-are to be replaced by filtered `*_over` reductions.* The six functions (`sum_agents`,
-`min_agents`, `max_agents`, `mean_agents`, `any_agents`, `all_agents`) take one agent-shaped
-argument, with no group, no `where:` and no `empty:`; the roster is the world's agents, one under
-S1 (`world/expression/functions.py:1582-1638, 2091-2151`). They are admitted only in global
-expression variables and in rules with a global or affordance target, a global containing one is
-always stored, and a reduction over an agent expression variable is refused. The ruling stands
-(13 Dec): lane 3 replaces them with `*_over(group, var, where:, empty:)` as proposed above.
+The original unfiltered functions in #123 have been removed. The
+[migrator](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema) supplies
+`where: true` to preserve their behavior under S1.
+
 
 ---
 
@@ -1216,18 +1205,16 @@ Gaps, collected (each is in the status table with evidence):
 - No shipped pack declares `rules`, effects or items in a default-pack level, so the
   bitwise-equal traces that gate landings say little about this machinery.
 
-*Landed since (#121-#125; 00f971ec),* the list above reads:
+With #121–#125 and the 0.2.1 integration changes the list above reads as follows.
 
-- S1 is unchanged: one agent per world; no instancing, no relations; the only reductions over
-  agents are the unfiltered `*_agents` functions, landed against q27 and to be replaced (§10).
+- Each world has one agent. Filtered reductions work within each world (§10).
 - Access: two actors; agent-readable-unexposed has no reader. The cost paths are gone with
   costs, so every engine write of a registry variable is checked (§4.3, q24).
 - Parse-but-inert surface: unchanged, except that `for_each … as:` is deleted and
   `for_each: active_effects` refused (#125); item `tags` and budget 0 remain (q25, lane 2).
 - Meter-era assumptions: gone with `bars` and `costs` (§3.2).
 - Exposure per experiment is built as ruled (q29, §4.4).
-- Expressions: `time_in_window` takes an explicit period, against q32; no inventory predicates;
-  `simplex_noise` still aliases `perlin_noise`.
+- Windows use the level clock, gradient noise is `perlin_noise`, and inventory predicates remain pending.
 - The token hash move landed (§5.3). In 0.2.1 capped regions (q30) and the item join
   (q53a) share a new token schema.
 - `default_curriculum` declares `rules` (the survival dynamics), but its `effects` and `items`

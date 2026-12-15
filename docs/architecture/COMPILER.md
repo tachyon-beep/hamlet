@@ -272,10 +272,10 @@ pack-scope facts only, and each level carries its own `brain_hash`. `create_envi
 gone: an environment is built by `VectorizedHamletEnv.from_universe(universe, *, level_name,
 num_agents, device, world_roster, training_seed, lane_world_ids)`
 (`environment/vectorized_env.py:1102`, `environment/env_factory.py:36-46`), all keyword
-arguments required. The schema version constant is `compiled.py:257`. *Not built yet (q58):* the
-ruled design lets a training run derive its roster `w0..wN-1`, shown by `inspect` and kept in the
-run; at 00f971ec `scripts/run_demo.py:56-61` requires a separate `--world-roster` JSON file,
-which landed against the ruling and is to be replaced (lane 3).
+arguments required. The schema version constant is `compiled.py:257`. For training, the compiler
+expands the [run's world count](../config-schemas/run.md) into the ordered IDs `w0` through
+`wN-1` (q58). `inspect` exposes them per level. The low-level environment also serves viewers
+and explicitly selected world IDs. Training always uses the compiled roster.
 
 ### 8.2 Cache
 

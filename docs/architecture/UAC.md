@@ -300,15 +300,10 @@ fault is `NonFiniteRewardError` naming the term (`environment/reward_ledger.py:9
 `if`, `and` and `or` can guard a lane away. Reference: `docs/config-schemas/expressions.md`
 ("World axis").
 
-Not in the language yet: filtered reductions across agents (`*_over` with `where:` and
-`empty:`, q27) and inventory predicates (`has_item`, `count_items`). *Not built yet:* main
-00f971ec has unfiltered `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and
-`all_agents` in global expressions (`world/expression/functions.py:2092-2150`, landed 13 Dec in
-#123 against q27); they are to be replaced by filtered `*_over` reductions. *Landed since
-(#121):* `time_in_window` works on any day length, but takes the period as a fourth argument,
-`time_in_window(time, start, end, period)` (`world/expression/functions.py:2408-2420`), against
-q32, which reads the period from `day_length`; the ruling stands. `simplex_noise` is an alias of
-`perlin_noise`.
+In 0.2.1 the [expression language](../config-schemas/expressions.md) exposes filtered
+`*_over(value, where: predicate, empty: fallback)` reductions within one world (q27).
+`time_in_window(time, start, end)` reads the level's active clock (q32). Gradient noise has a
+single name, `perlin_noise`. Inventory predicates (`has_item`, `count_items`) remain proposals.
 
 ### 4.4 Actions and legality
 
