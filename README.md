@@ -53,7 +53,7 @@ on this branch. The capability descriptions below also flag gaps.
 | Intent (ruling) | Current behavior |
 | --- | --- |
 | Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | The evaluator uses the checkpoint's training roster. Held-out evaluation remains open in 0.2.1. |
-| Curiosity annealing and the curriculum's completion clock read a declared measure (q19) | Not built yet: both read survival time; there is no measures family. |
+| Curiosity annealing and the curriculum's completion clock read a declared measure (q19) | Both still read survival time. Training and evaluation now [report declared measures](docs/config-schemas/measures.md). |
 | A training run may derive its roster `w0..wN-1`, shown by `inspect` and kept in the run (q58) | `scripts/run_demo.py` requires a separate `--world-roster` JSON file. This landed against the ruling and is to be replaced. |
 | World aggregates of agent values are general filtered reductions, `*_over(group, var, where:, empty:)` (q27) | `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and `all_agents`, unfiltered. Landed 13 Dec against the ruling; to be replaced. |
 | `time_in_window` takes its period from the clock's `day_length` (q32) | It takes an explicit `period` argument. To be replaced. |
@@ -210,6 +210,13 @@ uv run scripts/evaluate_policy.py --config configs/default_curriculum --level L0
 
 The [evaluation report](docs/config-schemas/evaluation.md#episode-results) counts each time
 cap as zero in the success rate. The evaluator still uses the checkpoint's training roster.
+
+To track a goal separately from reward, add a [`measures` declaration](docs/config-schemas/measures.md).
+For example, the [terminal goal pack](configs/test/terminal_goal) can report the fraction
+of worlds that reached the goal and their mean remaining fuel. The
+[example declaration](docs/config-schemas/examples/terminal_goal/measures.yaml) is optional.
+Run `check` to validate it and sample a score. Training and evaluation record each world's
+reading and the aggregate for each completed batch episode.
 
 ## What you can declare
 
@@ -373,7 +380,8 @@ formulas are recipes written as terms; [drive](docs/config-schemas/drive.md) lis
 | Action filters and a decision trace | Intended | The brain is to be a fixed pipeline (perceive, remember, evaluate, filter, act) whose overrides and vetoes are declared filters. None are built. |
 | Learner | Shipped | `learner.yaml` declares DQN or Double DQN, the optimizer and schedule, the loss, uniform, prioritized or sequential replay, the update cadence and epsilon-greedy behaviour. DQN is the only algorithm family. |
 | Curiosity | Shipped | `rnd`, `adaptive_rnd`, `icm`, `count_based` or `none`, with one predictor shared by every world or one per world. Declared on the learner (q59) *(not built yet: it is declared in the drive's `intrinsic` block)*. |
-| Judging success by declared measures | Partial | Curiosity annealing and the curriculum's completion clock are to read a measure the experiment declares (q19) *(not built yet: both still measure survival time, and there is no measures family)*. |
+| [Declared measures](docs/config-schemas/measures.md) | Shipped | Record rates for a terminal or outcome and final values of scalar variables, independently of reward. |
+| Measuring progress in the learner | Intended | Curiosity annealing and the curriculum clock still use survival time (q19). |
 | Transfer between levels | Partial | Trained weights can be carried to another level, checked against the token type schema and the encoder. Learned slot identity carries by declaration key and traits by name (`src/townlet/training/transfer.py:348`). This is a Python API (`townlet.training.transfer`); no command or config drives it. |
 
 The token type schema is the transfer contract: every compilable shipped level, across 2-D and

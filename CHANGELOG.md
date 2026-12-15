@@ -31,6 +31,17 @@ Validate each converted pack, recompile it and start a new training run.
 - The declaration schema is now `4.0.0`, the compiled schema is `1.94` and the checkpoint
   format is `36`. Effective telemetry v6 records `settings.level_name` and the resolved
   `settings.level`. TensorBoard HParams v6 uses `level_hash`.
+- Policy evaluation writes `policy-evaluation-v9`. Each world still reports its winning
+  terminal, outcome and success score. A cap counts as zero on the success curve.
+
+#### Episode measures
+
+- Packs can declare [measures](docs/config-schemas/measures.md) for terminal and outcome
+  rates or final scalar values. Training and evaluation record the declaration, its hash,
+  each world's reading and the aggregate over eligible worlds in a committed episode.
+  A level can replace the whole declaration. No pack acquires a measure automatically.
+- `python -m townlet.universe check` validates sources and prints the latest completed
+  sample. Edited measures leave rewards, observations and checkpoint compatibility unchanged.
 
 #### Diagnostics
 

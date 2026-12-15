@@ -92,7 +92,7 @@ for what ships.
 | Authored success and failure terminals | Built | `config/terminals_config.py`; `configs/test/terminal_goal` |
 | Rewards as drive terms, paid on terminals | Built | `config/drive_config.py:35-79` |
 | Per-tick rules (`rules` family) | Built, in no shipped pack. *Landed since (#121, 00f971ec):* every survival pack authors its depletion, costs and cascades as rules | `config/rules_config.py`; 00f971ec: `configs/default_curriculum/rules.yaml`, `configs/simple/levels/L0_simple/rules.yaml` |
-| A declared measure separate from reward | Target (not built; user tier, q16) | no family in `universe/families.py:317-452` |
+| A declared measure separate from reward | Built for terminal and outcome rates and final scalar values (q16) | [Measures](../config-schemas/measures.md) |
 | Success-based curriculum clock and curiosity annealing | Target (not built; ruled in q19): both read survival time | `curriculum/static.py:20`, `curriculum/completion.py:177`, `exploration/adaptive_intrinsic.py:211-244` |
 | Several agents per world | Target (not built): S1 ruling | `docs/remediation/STATUS.md` §3 (deleted in #125; the rule is `CONTRIBUTING.md:120-123` at 00f971ec); `vfs/schema.py:51-53` |
 | Reductions across agents (filtered `*_over`, q27) | Target (not built). *Not built yet: main 00f971ec has `sum_agents` and family (landed 13 Dec against q27), unfiltered; they are to be replaced by filtered `*_over` reductions* | 00f971ec: `world/expression/functions.py:1602-1638, 2092-2151` |
@@ -575,7 +575,8 @@ The pack never mentions survival. Four places in today's code still read it:
 | Evaluation on the training roster (q56 still open) | Duration, winning terminal and outcome per world | In 0.2.1 the report shows whether `reached_ten` fired and how long it took. | [Episode results](../config-schemas/evaluation.md#episode-results) |
 
 The curriculum also exposes the latest episode's success score. Duration still drives its
-clock and the `learning_progress` field. A declared measure remains separate work.
+clock and the `learning_progress` field. A [declared measure](../config-schemas/measures.md) can report the rate at
+which `reached_ten` wins, independently of that clock.
 
 ### Verdict
 
@@ -587,7 +588,7 @@ clock and the `learning_progress` field. A declared measure remains separate wor
 | zyjkl hidden from the agent | Not as a meter. As a plain variable it can be hidden, but then the level has zero meters, which no pack does (unverified) | `config/variables_config.py:126-127`; `universe/families.py:389-397`. *Landed since (#121, 00f971ec):* yes: `exposed_to: []` with `normalization: null` (q28; `config/variables_config.py:129-130`) |
 | One action that changes zyjkl | Yes | `config/actions_config.py:42-45`; `vfs/schema.py:284-365` |
 | A declared "done" with no survival | Yes | `config/terminals_config.py`; `configs/test/terminal_goal` |
-| A declared measure | No: the only declarable outputs are reward terms and terminals | no measure family in `universe/families.py:317-452` |
+| A declared measure | Yes for the rate of reaching ten. A time-to-terminal statistic needs a clock variable. | [Measures](../config-schemas/measures.md) |
 | Success rate in the evaluation report | Yes in 0.2.1 | `summary.success_rate` |
 | Curriculum and curiosity free of survival | No | table above |
 | Watch it | Yes: the live viewer draws aspatial worlds | README, "Live viewer" row |
@@ -713,7 +714,7 @@ terminals:
   - {id: dominance, when: "minerals >= 5000.0", outcome: success}            # expressible, per empire
   - {id: galaxy_collapse, when: "sum_agents(alloys) <= 0.0", outcome: failure}   # BLOCKED: #117
 
-measures:                         # BLOCKED: no measure family; evaluation summarises survival steps and reward (demo/policy_evaluation.py:161-165)
+measures:                         # Proposed per-brain extension, outside the current episode schema
   - {id: mean_wealth_in_game, value: "mean_agents(minerals, where: in_game)", per: brain}
 
 evolution:                        # BLOCKED, and itself only a proposal: population/base.py:4-5 promises "genetic reproduction"; nothing implements it
@@ -749,7 +750,7 @@ the interaction between empires.
 | A cost paid from a non-meter pool | No | `universe/validation/semantics.py:840-843`. *Landed since (#121, 00f971ec):* yes: a price is a `requires` conjunct and a command on any bounded variable (q26) | `UAC.md` |
 | Cascades on resources above 1.0 | No | `config/bars_v2_config.py:131`, `vfs/vtc.py:2908`. *Landed since (#121, 00f971ec):* yes: a cascade is a rule with a raw threshold (q26) | `UAC.md` |
 | A galaxy-wide event touching every empire | No (accepted, one row) | `effects/collections.py:13-15`; `for_each ... as:` deleted in #125 | `RUNTIME.md` (effects runtime), `AGENTS.md` |
-| Declared measures, per brain and per galaxy | No | no measure family | `EXPERIMENTS.md` |
+| Declared measures, per brain and per galaxy | No | Episode measures aggregate across worlds, without grouping by brain. | `EXPERIMENTS.md` |
 | Selection and evolution of brains | No | nothing implements `population/base.py:4-5` | `EXPERIMENTS.md` (operator set ruled in q21, after per-brain learners) |
 | Comparing hawk-vs-dove against dove-vs-dove | No | `demo/policy_evaluation.py:15-16` | `EXPERIMENTS.md` |
 
@@ -767,7 +768,7 @@ cannot be written as intended; "friction" means it can, at a cost to the author.
 | Gap | Experiments touched | Kind | Evidence | Owning document |
 | --- | --- | --- | --- | --- |
 | No starter tier for brain, learner, evaluation and run: 44 required values no student understands | 3 (all) | Friction | Schoolyard count above | `EXPERIMENTS.md` (settings tiers), `BAC.md` |
-| No declared measure beyond the fixed evaluation metrics | 3 (all) | Limits what a pack can ask the evaluator to measure | `demo/policy_evaluation.py` | `EXPERIMENTS.md` |
+| Declaring a measure independently of reward | 3 (all) | Built for episode scores | [Measures](../config-schemas/measures.md) | `EXPERIMENTS.md` |
 | No way to compare two experiments of similar design | 3 (all; each is naturally run as A against B) | Blocks the kit's stated purpose | `demo/policy_evaluation.py:15-16` | `EXPERIMENTS.md` |
 | Curriculum clock and curiosity annealing read survival time | 3 (any pack with a success terminal) | Latent for the clock (static curriculum, no transitions); live for `adaptive_rnd` curiosity; would block a real curriculum | `curriculum/completion.py:177`; `curriculum/static.py:20`; `exploration/adaptive_intrinsic.py:211-244` | `EXPERIMENTS.md` (done), `RUNTIME.md` (clock and curiosity runtime) |
 | Meter vocabulary assumes an embodied "high is good" need: required move and interact rates, `recovery` as the only per-tick rise, `lethal_*` flags, cascades that fire below a threshold, thresholds capped at 1.0 | 3 (Schoolyard tiredness, zyjkl rates, Stellaris cascades) | Friction; blocks cascades on wide resources. *Landed since (#121, 00f971ec):* closed: meters are variables, rates and cascades are rules, lethal bounds are terminals (q12 still wants a template to bring a survival vocabulary back, not built) | `config/bars_v2_config.py:46-69, 131`; `vfs/vtc.py:2908` | `UAC.md` |
@@ -780,9 +781,9 @@ cannot be written as intended; "friction" means it can, at a cost to the author.
 | Aspatial `INTERACT` takes the first eligible affordance | 1 (Schoolyard aspatial variant) | Friction | `environment/action_executor.py:243`; `substrate/aspatial.py:101-110` | `STRATA.md`, `UAC.md` |
 | Opening hours need a 24-tick day | 1 (Schoolyard variation) | Friction. *Landed since (#121, 00f971ec):* `time_in_window` takes an explicit period (`world/expression/functions.py:2408-2420`). *Not built yet: q32 rules the period comes from `day_length`* | `universe/validation/semantics.py:466-503`; `world/expression/functions.py:1290` | `STRATA.md`, `UAC.md` |
 
-Two things stand out. First, the three gaps that touch every experiment are not world physics at
-all: they are the experiment layer (measure, compare, starter tier). The world half of the kit is
-broadly able to say what a student or a zyjkl author means. Second, the Stellaris case is
+All three experiments benefit from separate measurements, comparisons and a starter
+tier. Episode measures are built in 0.2.1. The world half of the kit is
+broadly able to say what a student or a zyjkl author means. The Stellaris case is
 dominated by one ruling, S1, so `AGENTS.md` is the critical path for the motivating example.
 
 ### Hidden defaults met along the way
