@@ -158,7 +158,8 @@ def _grid_zone_error(arena: GridArena, box: GridBox) -> str | None:
     return None
 
 
-def _grid_cell_error(cell: GridCell, sizes: GridCell) -> str | None:
+def grid_cell_error(cell: GridCell, sizes: GridCell) -> str | None:
+    """Check a declared coordinate before enumerating regions or placing entities."""
     if len(cell) != len(sizes):
         return f"must have rank {len(sizes)}"
     if any(not 0 <= coordinate < size for coordinate, size in zip(cell, sizes, strict=True)):
@@ -219,7 +220,7 @@ def validate_arena_placement(
     grid_valid = True
     if isinstance(arena, GridArena):
         for cell in arena.blocked:
-            if message := _grid_cell_error(cell, arena.sizes):
+            if message := grid_cell_error(cell, arena.sizes):
                 errors.add(f"Blocked cell {list(cell)} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
                 grid_valid = False
         if grid_valid and (count := len(arena.blocked_regions())) > arena.max_structure_regions:
@@ -237,7 +238,7 @@ def validate_arena_placement(
                     grid_valid = False
             else:
                 for cell in declaration.cells:
-                    if message := _grid_cell_error(cell, arena.sizes):
+                    if message := grid_cell_error(cell, arena.sizes):
                         errors.add(f"Grid zone {zone} cell {list(cell)} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
                         grid_valid = False
     else:

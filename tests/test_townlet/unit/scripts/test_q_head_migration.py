@@ -1,9 +1,40 @@
 """Migrate brain declarations by wrapper without reformatting the pack."""
 
+import pytest
 import yaml
 
 from scripts.migration_0_2_1.q_head import migrate
 from scripts.migration_0_2_1.yaml_edit import insert_fields
+from townlet.universe.declarations import DeclarationLoader
+
+
+@pytest.mark.parametrize(
+    "head", ["\n    *key : q\n    hidden: []", " &head\n    ? type\n    : q\n    hidden: []", " {*key : q, hidden: []}"]
+)
+def test_first_entry_uses_the_key_location_in_this_mapping(tmp_path, head):
+    path = tmp_path / "brain.yml"
+    encoder = "brain:\n  encoder:\n    &key type: flat_mlp\n    activation: elu\n"
+    source = encoder + "  head:" + head + "\n"
+    path.write_text(source)
+    migrate(tmp_path)
+    result = path.read_text()
+    assert result.startswith(encoder)
+    assert yaml.load(result, Loader=DeclarationLoader)["brain"]["head"] == {
+        "type": "q",
+        "hidden": [],
+        "activation": "relu",
+        "layer_norm": True,
+        "dropout": 0.0,
+    }
+    migrate(tmp_path)
+    assert path.read_text() == result
+
+
+def test_keep_carriage_return_line_breaks(tmp_path):
+    path = tmp_path / "brain.yml"
+    path.write_bytes(b"brain:\r  head:\r    type: q\r    hidden: []\r")
+    migrate(tmp_path)
+    assert b"activation: relu\r    layer_norm: true\r    dropout: 0.0\r" in path.read_bytes()
 
 
 def test_migrate_brain_wrappers_and_templates_once(tmp_path):

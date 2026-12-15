@@ -8,6 +8,20 @@ import yaml
 from scripts.migration_0_2_1.regions import migrate
 
 
+@pytest.mark.parametrize("cell,issue", [([1], "rank 2"), ([1, 1, 1], "rank 2"), ([-1, 0], "outside"), ([3, 1], "outside")])
+def test_reject_malformed_coordinates_before_region_counting(tmp_path, cell, issue):
+    path = tmp_path / "geometry.yml"
+    original = (
+        "arena:\n  axes: [{size: 3, boundary: wrap}, {size: 2, boundary: clamp}]\n"
+        f"  blocked: [{cell}]\n"
+        "  zones: {}\n  placement: {resample: never, affordances: {}}\n  spawn: {type: fixed, at: [1, 0]}\n"
+    )
+    path.write_text(original)
+    with pytest.raises(ValueError, match=rf"geometry\.yml: Blocked cell .*{issue}"):
+        migrate(tmp_path)
+    assert path.read_text() == original
+
+
 def test_migrate_only_unmigrated_grid_declarations(tmp_path: Path):
     path = tmp_path / "nested/floor.yml"
     path.parent.mkdir()

@@ -115,6 +115,25 @@ def test_one_large_wall_reports_only_each_observers_visible_cells(tmp_path, devi
 
 
 @pytest.mark.parametrize("device", DEVICES)
+def test_partial_wall_segments_stay_separate_across_worlds_and_the_wrap_seam(tmp_path, device):
+    pack = _walls(tmp_path, [[38, 15], [39, 15], [0, 15], [3, 15]], cap=2, boundary="wrap")
+    universe = UniverseCompiler().compile(pack, use_cache=False)
+    env = create_world_environment(universe, level="L0_effects", worlds=("seam", "near", "middle", "far"), device=device)
+    start_manual_episode(env)
+    env.positions[:] = torch.tensor([[39, 16], [2, 15], [1, 15], [15, 20]], device=device)
+    env.partial_observability = True
+    env.vision_range = 0.1  # Manhattan radius two.
+    obs, rows = _observed(env, "structure")
+    assert torch.equal(rows, _observed(env, "structure")[1])
+    assert obs["presence"].tolist() == [[1, 0], [1, 1], [1, 1], [0, 0]]
+    assert not rows[3].any() and not rows[0, 1].any()
+    assert obs["extent_min_0"][:, 0].tolist() == pytest.approx([-2 / 39, 0, -1 / 39, 0])
+    assert not obs["extent_max_0"].any() and not obs["extent_min_0"][:, 1].any()
+    for index, counts in enumerate(((3, 0), (1, 1), (2, 1), (0, 0))):
+        assert obs["log_visible_cells"][index].tolist() == pytest.approx([math.log1p(n) / (1.0 + math.log1p(n)) for n in counts])
+
+
+@pytest.mark.parametrize("device", DEVICES)
 def test_wrap_is_orthogonal_contact_but_diagonal_is_a_separate_region(tmp_path, device):
     pack = _walls(tmp_path, [[39, 9], [0, 9], [1, 10]], cap=3, boundary="wrap")
     universe = UniverseCompiler().compile(pack, use_cache=False)

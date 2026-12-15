@@ -96,14 +96,19 @@ def _edit_variables(pack: Path, edit) -> None:
 # --------------------------------------------------------------------------- slot tables by key
 
 
-def test_equal_shaped_walls_transfer_only_where_all_cells_match(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "device",
+    ["cpu", pytest.param("cuda", marks=[pytest.mark.gpu, pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")])],
+)
+def test_equal_shaped_walls_transfer_only_where_all_cells_match(tmp_path: Path, device: str) -> None:
     def level(name, cells, seed):
         pack = _copy(tmp_path, TRANSFER_A, name)
         path = pack / "levels" / LEVEL / "arena.yaml"
         doc = yaml.safe_load(path.read_text())
         doc["arena"].update(blocked=cells, max_structure_regions=2)
         path.write_text(yaml.safe_dump(doc))
-        return _net(pack, LEVEL, seed=seed, random_identities=True)
+        spec, net = _net(pack, LEVEL, seed=seed, random_identities=True)
+        return spec, net.to(device)
 
     # The region at (4,0) moves from the second slot to the first.
     source = level("before", [[0, 0], [0, 1], [4, 0], [4, 1]], 1)

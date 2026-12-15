@@ -548,6 +548,7 @@ class StructureTokenPublisher:
         by_ref = {structure_ref(region): region for region in regions}
         cells: list[tuple[int, ...]] = []
         slots: list[int] = []
+        lengths: list[int] = []
         for binding in schema.slot_bindings:
             region = by_ref.pop(binding.filler_ref, None)
             if region is None:
@@ -557,9 +558,13 @@ class StructureTokenPublisher:
                 )
             cells.extend(region)
             slots.extend([binding.slot_index] * len(region))
+            lengths.append(len(region))
         self._cells = torch.tensor(cells, dtype=substrate.position_dtype, device=device)
-        self._ordinals = torch.arange(len(cells), device=device)
+        # Grid capacity is capped at 10,000 cells. All ordinals and counts are
+        # therefore exact in the float32 reductions, including the sentinel.
+        self._ordinals = torch.arange(len(cells), device=device, dtype=torch.float32)
         self._slots = torch.tensor(slots, dtype=torch.long, device=device)
+        self._lengths = torch.tensor(lengths, dtype=torch.long, device=device)
         self._pos0 = _lane(layout, "position_0")
         self._ego0 = _lane(layout, "egocentric_0")
         self._min0 = _lane(layout, "extent_min_0")
@@ -573,9 +578,10 @@ class StructureTokenPublisher:
         """Reduce the flattened cell list by region on device, independently per observer."""
         worlds, cells = visible.shape
         dim = self._substrate.position_dim
-        slots = self._slots.expand_as(visible)
-        first = self._ordinals.new_full((worlds, self._schema.capacity), cells)
-        first.scatter_reduce_(1, slots, torch.where(visible, self._ordinals, cells), "amin")
+        # Every region occupies one contiguous segment. Lengths come directly
+        # from the same cell list, so skip synchronizing to recheck them on CUDA.
+        lengths = self._lengths.expand(worlds, -1)
+        first = torch.segment_reduce(torch.where(visible, self._ordinals, cells), "min", lengths=lengths, axis=1, unsafe=True).long()
         # An absent region has only the sentinel. Its entire row is masked below.
         anchors = self._cells[first.clamp_max(cells - 1)]
         rows[:, :, 0] = first < cells
@@ -587,11 +593,9 @@ class StructureTokenPublisher:
         targets = self._cells.expand(worlds, -1, -1).reshape(worlds * cells, 1, dim)
         offsets = self._substrate.egocentric_delta(origins, targets).view(worlds, cells, dim)
         offsets.masked_fill_(~visible.unsqueeze(-1), 0.0)
-        index = slots.unsqueeze(-1).expand_as(offsets)
-        rows[:, :, self._min0 : self._min0 + dim].scatter_reduce_(1, index, offsets, "amin", include_self=False)
-        rows[:, :, self._max0 : self._max0 + dim].scatter_reduce_(1, index, offsets, "amax", include_self=False)
-        counts = torch.zeros_like(first).scatter_add_(1, slots, visible.long())
-        size = counts.float().log1p()
+        rows[:, :, self._min0 : self._min0 + dim] = torch.segment_reduce(offsets, "min", lengths=lengths, axis=1, unsafe=True)
+        rows[:, :, self._max0 : self._max0 + dim] = torch.segment_reduce(offsets, "max", lengths=lengths, axis=1, unsafe=True)
+        size = torch.segment_reduce(visible.float(), "sum", lengths=lengths, axis=1, unsafe=True).log1p()
         rows[:, :, self._size] = size / (1.0 + size)
         return anchors
 

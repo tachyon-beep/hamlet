@@ -6,6 +6,7 @@ import yaml
 
 from townlet.config.arena_config import ArenaConfig, GridArena
 from townlet.universe.declarations import config_documents
+from townlet.universe.validation.semantics import grid_cell_error
 
 from .yaml_edit import insert_fields
 
@@ -28,6 +29,9 @@ def _migrate_document(text: str) -> str:
                 # replaced by the exact count before this declaration is written.
                 arena = ArenaConfig.model_validate({"arena": fields | {"max_structure_regions": 0}}).arena
                 assert isinstance(arena, GridArena)
+                for cell in arena.blocked:
+                    if message := grid_cell_error(cell, arena.sizes):
+                        raise ValueError(f"Blocked cell {list(cell)} {message}.")
                 edits.append((node, len(arena.blocked_regions())))
     finally:
         loader.dispose()
