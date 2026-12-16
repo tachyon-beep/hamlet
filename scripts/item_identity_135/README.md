@@ -289,3 +289,54 @@ done | xargs -P 4 -L 1 uv run python scripts/item_identity_135/types_train.py --
   --steps 3000 --lr 2e-3 --schedule linear --n-train 5000
 uv run python scripts/item_identity_135/ext_report.py --runs "$E/types" > "$E/types.txt"
 ```
+
+### Follow-up CPU time
+
+Same 4-core host, one thread per job, four jobs at once. Times are per job, in the training loop; add about
+4 seconds of start-up.
+
+| Job | CPU time per job |
+| --- | --- |
+| `binding_train.py`, `interaction_mlp` + mean, 12,000 steps | 100 to 125 seconds |
+| `binding_train.py`, `interaction_mlp` + mean, 3,000 steps | 25 seconds |
+| `binding_train.py`, linear + attention, 3,000 steps | 115 to 125 seconds |
+| `state_train.py`, `interaction_mlp` + mean, 12,000 steps | 92 to 100 seconds |
+| `state_train.py`, linear + attention, 3,000 steps | 110 to 150 seconds |
+| `types_train.py`, 3,000 steps | 4 (flat), 17 to 19 (`interaction_mlp`), 64 to 68 (attention) seconds |
+| `state_verify.py`, `types_verify.py`, 24 worlds each | under 30 seconds each |
+
+Summed training-loop time of the recorded follow-up: 91 minutes for the 60 join jobs, 37 for the 20 `B*` jobs,
+65 for the 45 state jobs and 21 for the 35 type jobs. About 55 minutes of wall time on the four cores.
+
+### Follow-up results files
+
+All are verbatim script output, on CPU. Seeds are 0 to 4 in every row.
+
+| File | Produced by |
+| --- | --- |
+| `join_repro.txt` | `ext_report.py` on the `join_identity_*` and `join_xC_*` directories |
+| `join_encoding.txt` | `ext_report.py` on every `join_*` and `spread_*` directory |
+| `state_verify.out`, `state.txt` | `state_verify.py`; `ext_report.py` on `state` |
+| `types_verify.out`, `types.txt` | `types_verify.py`; `ext_report.py` on `types` |
+
+How `join_repro.txt` compares with `join_scale.txt`:
+
+- `--join identity`, jobs 25 to 29, 3,000 steps: every recorded number of the 70-job run is reproduced
+  exactly (all five regimes, the probes, the learning curve).
+- For every `identity` and `xC` row the per-seed `SHIFT` errors and training errors equal those in
+  `join_scale.txt` to the digits recorded there, so the trained networks are the same. The `INTER` errors
+  differ in the second or third decimal because the scratch variant drew the held-out slot shuffle first and
+  `binding_train.py` draws it fourth from the same generator: the same worlds, a different shuffle.
+
+Things to keep in mind when reading the files:
+
+- Under `INTER` only slots 0 to 3 are ever occupied in training, so a join code has to tell four slots apart.
+  `SHIFT` moves every item to slots 5 to 8. `B*` (`spread_*`) trains and tests with all 13 slots in use.
+- The `probe_*` lines of `B*` rows are not printed: those probes re-deal items into slots 0 to n-1.
+  `binding_report.py` would print them for jobs 70 to 79; do not read them.
+- The reference lines (`counts_no_binding`, `values_without_binding`, `positions_only`, `t0_t1_merged`) are
+  computed on the same held-out worlds as the errors beside them and do not depend on the slot shuffle.
+- `types.txt`: `flat` with the ordinal lane is still improving at 3,000 steps (training error 0.18); it was
+  not run longer.
+- Not run: `fourier8` and `binary8` for the state task on linear + attention; `B*` on linear + attention
+  (jobs 75 to 79); `flat_mlp` with any join code; any cross-capacity or cross-pack transfer of a code.

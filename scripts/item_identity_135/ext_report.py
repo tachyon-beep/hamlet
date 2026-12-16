@@ -6,6 +6,8 @@
 One row per (task, arm, brain, join, steps, lr, schedule): n seeds, then mean±sd [min,max] over seeds of the
 held-out error relative to the null model (null = 1.0) under INTER and SHIFT. Reference lines are computed
 by each job on its own held-out INTER tensors and are the same for every seed. Probe lines follow.
+`train` is the error on the first 1,000 training worlds. For an arm trained under SPREAD the held-out error
+is the SPREAD line, not the INTER column.
 """
 
 from __future__ import annotations
@@ -44,7 +46,13 @@ def main() -> None:
             f"n_test={rs[0]['n_test']} {refs}"
         )
         shared = [k for k in rs[0] if all(k in r for r in rs)]
-        probes = [k for k in shared if k.startswith(("probe_", "swap_", "reorder_", "test_SPREAD")) and not isinstance(rs[0][k], bool)]
+        probes = [k for k in shared if k.startswith(("probe_", "swap_", "reorder_")) and not isinstance(rs[0][k], bool)]
+        if "test_SPREAD" in shared:
+            print(f"      SPREAD (items at random slots of the whole arena) mean±sd [min,max]: {stat(rs, 'test_SPREAD')}")
+        if "(SPREAD)" in arm:
+            # the binding probes re-deal items into slots 0..n-1, which is not this arm's training regime
+            print("      trained under SPREAD: the SPREAD line is this arm's held-out error; binding probes are not reported")
+            probes = []
         for k in probes:
             v = [r[k] for r in rs]
             print(f"      {k}: mean {st.mean(v):.4g} max {max(v):.4g} min {min(v):.4g}")
