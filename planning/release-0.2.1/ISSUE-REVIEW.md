@@ -2,18 +2,18 @@
 
 At the 16 December handoff, 43 of the original 54 issues had closed on
 `release-0.2.1` through [#212](https://github.com/tachyon-beep/hamlet/pull/212).
-Six were marked **fix now** and five **fix later**. The new [teaching-level
+[#214](https://github.com/tachyon-beep/hamlet/pull/214) closed three more, so 46 are closed.
+Three remain **fix now** and five **fix later**. The new [teaching-level
 investigation](https://github.com/tachyon-beep/hamlet/issues/213) is tracked separately.
 
 ## Fix now
 
-### Finish integration
+### Finished
 
-[#101](https://github.com/tachyon-beep/hamlet/issues/101), [#160](https://github.com/tachyon-beep/hamlet/issues/160), [#162](https://github.com/tachyon-beep/hamlet/issues/162) have local fixes on
-`codex/0.2.1-compiler-cleanup`. The changes cover obsolete compiler paths,
-type names and typed family lookups. Keep the issues open until review, validation
-and merge into the release branch. See the [handoff](WORKPLAN.md#handoff) for
-the remaining checks.
+[#101](https://github.com/tachyon-beep/hamlet/issues/101), [#160](https://github.com/tachyon-beep/hamlet/issues/160) and [#162](https://github.com/tachyon-beep/hamlet/issues/162) landed
+through [#214](https://github.com/tachyon-beep/hamlet/pull/214). The changes cover obsolete
+compiler paths, type names and typed family lookups. The one remaining check is a full
+CUDA run; see the [handoff](WORKPLAN.md#handoff).
 
 ### Next priorities
 

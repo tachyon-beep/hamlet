@@ -168,17 +168,25 @@ checks cover the rest of the 0.2.1 plan through A43.
 
 At the 16 December stop, [#212](https://github.com/tachyon-beep/hamlet/pull/212)
 was the last merge. Its PR passed 14,940 tests with 286 skips, plus lint and
-configuration validation. The remaining compiler cleanup and this record are committed
-locally on `codex/0.2.1-compiler-cleanup`. The changes include the reviewed
-implementation at `d6141723ed4b`. No PR has been opened for this final part of A43.
+configuration validation.
 
-To resume, compare that branch with `release-0.2.1`. Verify the combined tree
-with the compiler CLI across the 61 shipped packs, lint and type checks, one
-full local CUDA run and the seven process-isolated cases. Review the PR and
-resolve any findings. After CI passes and the branch is merged, close #101,
-#160 and #162 and update the [issue review](ISSUE-REVIEW.md).
-The 12 study checkpoints have already been evaluated with this source and
-configuration. No further training is needed for that check.
+The rest of A43 landed through [#214](https://github.com/tachyon-beep/hamlet/pull/214),
+which closes #101, #160 and #162. An independent review compared the compiled packs
+before and after the change. Every pack and level hash was unchanged, and the artifacts
+differed only in their provenance fields. HEAD still decodes an artifact written by the
+release. The review fixes removed one unused property and recorded the removed v2.1 names
+and the changed stage-1 message in the CHANGELOG. On the CPU candidate:
+
+- Compiler CLI: 61 packs. 58 valid packs cover 83 levels, and the three negative fixtures fail as expected.
+- ruff, black, mypy, the defaults lint at its 262 ceiling and `git diff --check` are all clean.
+- 14,945 tests passed with 286 skips.
+- The seven process-isolated parent-custody cases each passed in a fresh process
+  with a verified receipt.
+
+**Still to run on a CUDA host:** one full suite with CUDA available. The cloud
+environment had no GPU, so the CUDA-only tests were among the skips. The 12 study
+checkpoints have already been evaluated with this source and configuration, so no
+further training is needed.
 
 ## Decisions after the learning study
 
