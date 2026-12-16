@@ -44,7 +44,14 @@ From the compiled level it reports:
 - on a `token_set` brain, what it cannot bind: a linear row encoder under `mean` reads sums only;
   under `slot_identity: none`, declarations closer than 0.5 in every lane of their token (or
   three or more that differ in one lane only) are near-twins a binding brain may not learn to
-  tell apart, and randomly placed affordances with equal declared lanes are anonymous.
+  tell apart, and randomly placed affordances with equal declared lanes are anonymous;
+- on any brain, aliased item types: two catalogued types whose commands, custom verbs, `duration`,
+  `cooldown` or `exclusive` differ and whose observations the level's brain cannot tell apart.
+  The `item` token carries no type, so that is every pair that shares a profile or whose
+  profiles expose no variable and, on a `token_set` brain under `slot_identity: none`, every
+  pair whose profiles expose variables equal in every declared parameter and trait. Every
+  catalogued type is compared, placed on the level or not. See
+  [what the brain sees of an item type](items.md#what-the-brain-sees-of-an-item-type).
 
 See the [compiler CLI](../architecture/COMPILER.md#10-usage).
 
