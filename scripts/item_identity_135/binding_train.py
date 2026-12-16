@@ -2,11 +2,17 @@
 """Train one job of the item-binding experiment: can a brain bind item type to item position?
 
     uv run python scripts/item_identity_135/binding_train.py --list
-    uv run python scripts/item_identity_135/binding_train.py --out DIR --runs runs --job J --steps S --n-train N
+    uv run python scripts/item_identity_135/binding_train.py --out DIR --runs runs --job J --steps S --n-train N \
+        --join identity --lr 2e-3 --schedule linear
 
 A job is one (arm, brain, seed). It reads DIR/data_<mode>.pt (written by binding_verify.py), builds the
 brain with the repository's network factory from a real compiled pack, regresses a label that needs the
 type of the item at each position, and writes DIR/<runs>/job_<J>.json. Each job runs on one CPU thread.
+
+--join re-encodes the item/variable join coordinate (see join_encoding.py). `identity` leaves the
+observation and the network exactly as the tree builds them. `xC` multiplies the two join lanes by the
+item capacity and widens nothing. The other codes widen rows outside the tree and are refused for
+flat_mlp and for the oracle arm.
 """
 
 from __future__ import annotations
@@ -24,8 +30,10 @@ import torch.nn as nn
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.item_identity_135.binding_common import (
     ICAP,
+    ITEM_SLOT_LANE,
     Layout,
     af_to_bf_perm,
+    g,
     item_rows,
     label,
     permute_slots,
@@ -33,6 +41,7 @@ from scripts.item_identity_135.binding_common import (
     real_obs,
     sample_world,
 )
+from scripts.item_identity_135.join_encoding import JOINS, VE_OWNER_FIXED, JoinTokenSetEncoder, code_width
 from scripts.item_identity_135.packlib import LEVEL
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.networks import TokenSetEncoder
@@ -64,6 +73,8 @@ ARMS = {
     "B'   identical marker (BLOCK)": ("identical", "BLOCK", False, ["flat_mlp", "set learned imlp/mean"]),
     "C    different marker (INTER)": ("different", "INTER", False, ["set none imlp/mean", "set none linear/attn"]),
     "D    oracle type lane (INTER)": ("none", "INTER", True, ["flat_mlp", "set none imlp/mean", "set none linear/attn"]),
+    # added after the recorded 70-job run (jobs 70 to 79); earlier job numbers are unchanged
+    "B*   identical marker (SPREAD)": ("identical", "SPREAD", False, ["set learned imlp/mean", "set learned linear/attn"]),
 }
 SEEDS = 5
 JOBS = [(a, b, s) for a, (m, r, o, bs) in ARMS.items() for b in bs for s in range(SEEDS)]
@@ -102,7 +113,7 @@ class OracleTokenSetEncoder(TokenSetEncoder):
         return torch.cat(embedded_parts, dim=1), torch.cat(presence_parts, dim=1)
 
 
-def build_net(mode, brain, oracle, seed, ref_obs, packs_dir):
+def build_net(mode, brain, oracle, seed, ref_obs, packs_dir, join="identity"):
     """Compile a real reference pack carrying this brain; build the net with the repo's factory from the compiled config."""
     cells, signs = sample_world(0)
     env, u, obs, _ = real_obs(f"ref_{os.getpid()}", mode, cells, signs, "AF", packs_dir=packs_dir, encoder=BRAINS[brain], head=HEAD)
@@ -117,6 +128,15 @@ def build_net(mode, brain, oracle, seed, ref_obs, packs_dir):
         if oracle:
             net.encoder = OracleTokenSetEncoder(spec, cfg.encoder)
             net._frame_layers = (net.encoder,)
+    if join != "identity":
+        if cfg.encoder.type == "flat_mlp" or oracle:
+            raise ValueError(f"--join {join} is implemented for token_set brains without the oracle lane only")
+        if code_width(join):  # rows widened outside the tree
+            net.encoder = JoinTokenSetEncoder(spec, cfg.encoder, join=join)
+            net._frame_layers = (net.encoder,)
+        else:  # xC: scale the static owner_slot context lane here and the item_slot observation lane in feed()
+            asm = net.encoder.input_assembler
+            getattr(asm, asm._assemblies["variable_element"].context_buffer)[:, VE_OWNER_FIXED] *= ICAP
     return net, Layout(env), [str(getattr(d, "kind", d)) for d in lv.binding_degradations]
 
 
@@ -144,6 +164,8 @@ def regime(obs, sign, layout, name, gen):
     if name == "SHIFT":  # out of distribution: every item moved 5 slots up (slots never occupied in training)
         perm = ((torch.arange(ICAP) + 5) % ICAP).expand(obs.shape[0], -1)
         return permute_slots(obs, sign, perm, layout)
+    if name == "SPREAD":  # every item at a uniformly random slot of the whole arena: all slots occur in training
+        return permute_slots(obs, sign, torch.rand(obs.shape[0], ICAP, generator=gen).argsort(1), layout)
     raise ValueError(name)
 
 
@@ -156,13 +178,13 @@ def reassign_types(obs, sign, layout, gen):
     return o2, s2
 
 
-def run(job, steps, out, n_train):
+def run(job, steps, out, n_train, join, lr, schedule):
     arm, brain, seed = JOBS[job]
     mode, train_regime, oracle, _ = ARMS[arm]
     d = torch.load(out / f"data_{mode}.pt")
     obs, sign = d["obs_af"], d["sign_af"]
     try:
-        net, layout, degr = build_net(mode, brain, oracle, seed, obs[0], out / "packs")
+        net, layout, degr = build_net(mode, brain, oracle, seed, obs[0], out / "packs", join)
     except Exception as e:
         return {"arm": arm, "brain": brain, "seed": seed, "error": f"{type(e).__name__}: {str(e)[:300]}"}
     tr_o, tr_s, te_o, te_s = obs[:n_train], sign[:n_train], obs[n_train:], sign[n_train:]
@@ -174,13 +196,18 @@ def run(job, steps, out, n_train):
     y_tr = label(x_tr, s_tr, layout)
     mu, sd = y_tr.mean(), y_tr.std()
 
+    i_s, i_e, i_w = layout.item
+
     def feed(o, s):
+        if join == "xC":
+            o = o.clone()
+            o[:, i_s:i_e].view(o.shape[0], ICAP, i_w)[:, :, ITEM_SLOT_LANE] *= ICAP
         return torch.cat([o, s], 1) if oracle else o
 
     xf = feed(x_tr, s_tr)
     torch.manual_seed(2000 + seed)
-    opt = torch.optim.Adam(net.parameters(), lr=2e-3)
-    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda i: 1.0 - i / steps)
+    opt = torch.optim.Adam(net.parameters(), lr=lr)
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, (lambda i: 1.0 - i / steps) if schedule == "linear" else (lambda i: 1.0))
     t = time.time()
     cv_o, cv_s = regime(te_o, te_s, layout, train_regime, torch.Generator().manual_seed(99))
     cv_y = label(cv_o, cv_s, layout)
@@ -216,6 +243,9 @@ def run(job, steps, out, n_train):
         "brain": brain,
         "seed": seed,
         "steps": steps,
+        "join": join,
+        "lr": lr,
+        "schedule": schedule,
         "n_test": int(keep.sum()),
         "degradations": degr,
         "params": sum(p.numel() for p in net.parameters()),
@@ -230,6 +260,12 @@ def run(job, steps, out, n_train):
     for name in ("AF", "BF", "BLOCK", "INTER", "SHIFT"):
         o, s = regime(te_o, te_s, layout, name, pg)
         result[f"test_{name}"] = rel(o, s)
+        if name == "INTER":  # reference on the SAME held-out tensors: type counts known, binding not
+            r = item_rows(o, layout)
+            gsum = (g(r[:, :, 1], r[:, :, 2]) * r[:, :, 0]).sum(1)
+            n, k = (s != 0).sum(1).float(), (s > 0).sum(1).float()
+            y = label(o, s, layout)
+            result["ref_counts_no_binding"] = ((((2 * k - n) / n * gsum - y) ** 2).mean() / ((mu - y) ** 2).mean()).item()
     # slot-swap probe: the same held-out worlds under the training regime, then with occupied slots re-permuted
     base_o, base_s = regime(te_o, te_s, layout, train_regime, torch.Generator().manual_seed(99))
     result["probe_base"] = rel(base_o, base_s)
@@ -244,6 +280,7 @@ def run(job, steps, out, n_train):
     ro, rs = reassign_types(base_o, base_s, layout, pg)
     result["probe_reassign_vs_new"] = rel(ro, rs)
     result["probe_reassign_vs_old"] = rel(ro, rs, y=label(base_o, base_s, layout))
+    result["test_SPREAD"] = rel(*regime(te_o, te_s, layout, "SPREAD", torch.Generator().manual_seed(4343)))  # own generator, drawn last
     return result
 
 
@@ -255,16 +292,21 @@ def main() -> None:
     p.add_argument("--job", type=int, help="job index, 0 .. number of jobs - 1")
     p.add_argument("--steps", type=int, help="optimizer steps (the learning rate decays linearly to zero over them)")
     p.add_argument("--n-train", type=int, help="the first N worlds train; later worlds unseen in training are held out")
+    p.add_argument("--join", choices=JOINS, help="join-lane transform; `identity` is the tree's slot / capacity")
+    p.add_argument("--lr", type=float, help="Adam learning rate (the recorded 70-job run used 2e-3)")
+    p.add_argument("--schedule", choices=("linear", "constant"), help="linear decay to zero over --steps, or constant")
     args = p.parse_args()
     if args.list:
         print(len(JOBS))
         return
-    missing = [f"--{n.replace('_', '-')}" for n in ("out", "runs", "job", "steps", "n_train") if getattr(args, n) is None]
+    missing = [
+        f"--{n.replace('_', '-')}" for n in ("out", "runs", "job", "steps", "n_train", "join", "lr", "schedule") if getattr(args, n) is None
+    ]
     if missing:
         p.error(f"required: {', '.join(missing)}")
     out = args.out.resolve()
     (out / args.runs).mkdir(parents=True, exist_ok=True)
-    r = run(args.job, args.steps, out, args.n_train)
+    r = run(args.job, args.steps, out, args.n_train, args.join, args.lr, args.schedule)
     (out / args.runs / f"job_{args.job:03d}.json").write_text(json.dumps(r))
     print(json.dumps(r))
 

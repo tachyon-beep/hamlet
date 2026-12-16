@@ -14,7 +14,7 @@ import json
 import statistics as st
 from pathlib import Path
 
-TRAIN_KEY = {"AF": "test_AF", "INTER": "test_INTER", "BLOCK": "test_BLOCK"}
+TRAIN_KEY = {"AF": "test_AF", "INTER": "test_INTER", "BLOCK": "test_BLOCK", "SPREAD": "test_SPREAD"}
 
 
 def ms(rs, k):

@@ -135,6 +135,7 @@ def make_pack(
     profile_order=None,
     health_initial=0.5,
     beta_use=BETA_USE,
+    more_use=None,
 ):
     """Write the pack ``packs_dir/name`` and return its path.
 
@@ -143,6 +144,7 @@ def make_pack(
     expose: none | identical | different | one | shared (= both types on one profile, exposed var).
     appearance: sequence of (type, cell) placements.
     beta_use: beta's on_use effects.
+    more_use: on_use effects for types other than alpha and beta, as {type: effects} (required for such types).
     """
     dest = Path(packs_dir) / name
     if dest.exists():
@@ -150,7 +152,7 @@ def make_pack(
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(SRC, dest)
     profiles = dict(profiles or ({"alpha": "pa", "beta": "pa"} if expose == "shared" else {"alpha": "pa", "beta": "pb"}))
-    use = {"alpha": ALPHA_USE, "beta": beta_use}
+    use = {"alpha": ALPHA_USE, "beta": beta_use, **(more_use or {})}
     rename = rename or {}
     cat = {
         "items": {
