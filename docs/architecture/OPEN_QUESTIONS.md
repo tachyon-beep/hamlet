@@ -269,6 +269,13 @@ remains in force. A slot links an instance to its exposed state. It does not
 identify the authored type. The review must consider what a policy can distinguish
 and what survives transfer to a pack with different types or capacity.
 
+The [review](../design/item-identity-review.md) reported on 16 December. The owner
+accepted its recommendation and asked for the detailed design to start: item type
+identity becomes observable where the author declares it, built with step B's
+groups (A44). Until that lands the v3 rule stays in force and no contract changes.
+The review also measured that set brains do not learn the item-to-state slot join
+with today's coordinate; A44 re-decides that encoding.
+
 ### Public issue scope
 
 > Open one teaching-quality issue only

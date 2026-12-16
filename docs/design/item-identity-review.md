@@ -1,7 +1,8 @@
 # Item identity in observations: design review for #135
 
-Status: **review, awaiting the owner's decision.** Nothing in this document is built, and no
-contract has changed. Basis: `release-0.2.1` at `4ce88bea` (declaration schema 4.0.0, compiled
+Status: **recommendation accepted by the owner on 16 December 2026; detailed design in
+progress.** The individual decisions in section 6 stand as recommended until the detailed
+design confirms or revises them. Nothing in this document is built, and no contract has changed. Basis: `release-0.2.1` at `4ce88bea` (declaration schema 4.0.0, compiled
 schema 1.94, checkpoint format 36, encoding `token-2.1`). Written 16 December 2026.
 
 Labels, as in [token identity v3](token-identity-v3.md): **[measured]** run for this review on

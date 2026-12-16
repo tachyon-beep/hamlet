@@ -23,7 +23,7 @@ independently of the teaching investigation.
 
 | Issue | Plan | Remaining work |
 | --- | --- | --- |
-| [#135](https://github.com/tachyon-beep/hamlet/issues/135) | Q3 | Review how an author could distinguish item types across slots and levels. Compare this with the current [v3 rule](../../docs/architecture/VFS.md#92-proposed-shape), including the effect on policy transfer. The owner requested a design review before any contract change. |
+| [#135](https://github.com/tachyon-beep/hamlet/issues/135) | Q3, A44 | The [design review](../../docs/design/item-identity-review.md) is done and its recommendation accepted on 16 December: an author declares per item type whether its identity is observed. The detailed design is in progress. The build goes with A44. A compiler report for aliased item types and a note in the items reference remain for 0.2.1. No contract has changed. |
 | [#89](https://github.com/tachyon-beep/hamlet/issues/89) | A47 | The CLI accepts an episode limit. Changing the seed still requires editing the pack. Record the effective seed and budget, reject seed changes on resume and preserve the documented way to extend the run. |
 | [#159](https://github.com/tachyon-beep/hamlet/issues/159) | A48 | The defaults lint checks omission. It cannot tell whether a required field has a behavioral consumer. Prototype the report on one family and check projections before considering a gate. |
 

@@ -162,6 +162,7 @@ Each is a small task with a regression test. None depends on the schema break un
 A09 is complete. [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Step B may start. Track [teaching-level quality](https://github.com/tachyon-beep/hamlet/issues/213) separately.
 
 - **A44. Groups and capacity.** *Track 7; q5, q6, q11.* One group mechanism for agents, items and affordances; compile-time capacity; `bag` as a group member; agent key within the four v3 bans. Fold in the collection variable type (updates #115) and held-item reads and item removal (updates #108).
+  - Done-check added 16 Dec (#135, [review](../../docs/design/item-identity-review.md)): an instance token carries a selector for its group where the author declares the group's identity observed; item traits compile; the item-state join is re-measured on a set brain and its encoding decided.
 - **A45. The world axis.** *Track 8; q31, q7, q3, q42, q54.* Agent axis inside every world (the 77 S1 sites); location keyed by instance as a read-only variable; presence and "leaves"; per-agent reward and declared team terms; `per_agent: shared` only. Add the `group` argument to A05's `*_over`.
 - **A46. Space and contention.** *Track 9; q33, q38, q8, q39, q66.* Cell capacity in the stratum; blocking and spawn on the group (extends the overlap rule documented for #137); declared, seeded, recorded tie-break; exposure to other agents filtered by vision; richer actor set. Decide the typed self reference here (#145; see conflicts).
 
@@ -191,7 +192,7 @@ q4, q2, q40, q41, q43, q44, then q21 evolution, q64; later q36 export, `rank_sca
 | A19 | Track 5, q59 | #134, #164, #177, #128 |
 | A20 | Track 6, q22 | #109 |
 | A38 | q23 | #157 (with #156, #158) |
-| A44 | Track 7, q5/q11 | #115, #108 |
+| A44 | Track 7, q5/q11 | #115, #108, #135 |
 | A46 | Track 9, q33 | #137, #145 |
 | A47 | Track 10, q15 | #89 |
 | A48 | Track 11, q14/q18 | #153, #159, #136 (via A36) |
