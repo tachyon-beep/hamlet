@@ -2,8 +2,11 @@
 
 Status: **recommendation accepted by the owner on 16 December 2026; detailed design in
 progress.** The individual decisions in section 6 stand as recommended until the detailed
-design confirms or revises them. Nothing in this document is built, and no contract has changed. Basis: `release-0.2.1` at `4ce88bea` (declaration schema 4.0.0, compiled
-schema 1.94, checkpoint format 36, encoding `token-2.1`). Written 16 December 2026.
+design confirms or revises them. The three 0.2.1 items of section 5 are built (the `check`
+report, the items-reference note and the documentation fixes). Nothing else in this document is
+built, and no contract has changed. Basis: `release-0.2.1` at `4ce88bea` (declaration schema
+4.0.0, compiled schema 1.94, checkpoint format 36, encoding `token-2.1`). Written 16 December
+2026; sections 2 to 4 describe the basis commit, before the report existed.
 
 Labels, as in [token identity v3](token-identity-v3.md): **[measured]** run for this review on
 CPU with real compiled packs or the real network classes; **[read]** read in the source at the
@@ -282,6 +285,13 @@ In 0.2.1, with no contract change:
    follows appearance-rule order.
 3. Documentation fixes found on the way (section 7).
 
+*Landed since:* all three. The finding is `check` report R9, "Aliased item types"
+(`aliased_item_types` in `universe/compilers/observation.py`; worded in
+[v3 §6](token-identity-v3.md#6-check-reports)). It compares every catalogued type, since what a
+level can spawn is not a compiled fact. It is a report only: the artifact of every shipped pack
+is byte-for-byte what it was, apart from the source digest every source edit moves. The note is
+[what the brain sees of an item type](../config-schemas/items.md#what-the-brain-sees-of-an-item-type).
+
 ### The strongest argument against deferring
 
 The gap is real and measured, 0.2.1 is unreleased, and the cost is narrower than "break
@@ -333,11 +343,13 @@ traits compile; the item-state join is re-measured on a set brain and its encodi
 ## 7. Found on the way
 
 - `docs/architecture/OPEN_QUESTIONS.md:199-202` says the item slot field is "Not built". It is
-  built (`token-2.1`).
+  built (`token-2.1`). *Fixed.*
 - [VFS §5.1](../architecture/VFS.md#51-tokens) cites `IdentityKey` at `token_spec.py:1881` and
-  `DegradationKind` at `:2016`. They are at `:1934` and `:2070`.
+  `DegradationKind` at `:2016`. They are at `:1934` and `:2070`. *Fixed:* the two lines were
+  right at main 00f971ec, the commit that note cites; VFS now gives the lines at 4ce88bea and
+  names the commit.
 - v3 §2.1 labels the item variable key `default_item.charge`. The code's label is
-  `profile:name`.
+  `profile:name`. *Fixed.*
 - `name` and `icon` on an item type enter `items_hash`; only `description` is excluded
   (`items_config.py:121-160`). A display relabel probably refuses resume. [inferred]
 

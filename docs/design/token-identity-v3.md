@@ -140,7 +140,7 @@ recomputed on load (`require_product`, as `token_advisories` is). It enters no h
 |---|---|---|
 | scalar variable | `(variable, id, 0, none, "")` | `energy` |
 | tensor element | `(variable, id, i, none, "")` | `grid[3]` |
-| item-profile row, **every owner slot** | `(variable, id, i, item_profile, profile)` | `default_item.charge` |
+| item-profile row, **every owner slot** | `(variable, id, i, item_profile, profile)` | `default_item:charge` |
 | affordance-scope row | `(variable, id, 0, affordance, affordance name)` | `yield_amount@EAT` |
 | affordance | `(affordance, name, 0, none, "")` | `EAT` |
 | blocked cell | `(structure, "3,4", 0, none, "")` | `cell 3,4` |
@@ -480,6 +480,30 @@ printed with the existing reports. None changes the exit code.
 - **R8** (any) `Trait carried by one thing: vital (energy). A trait on one thing is a name, not a
   role; slot_identity: learned does that without a declaration.` and `Trait nothing published
   carries: spendable.`
+- **R9** (any; added in 0.2.1 by the [item identity review](item-identity-review.md) §5, not
+  part of the v3 lane) `Aliased item types: apple, coin differ in what they do (on_pickup,
+  on_use), and this brain's observation cannot tell them apart: an item token carries no type,
+  and neither item profile (food, currency) exposes a variable. Custom-verb action names are
+  per type, so the action mask may still separate them where either declares one. On flat_mlp,
+  an exposed variable on a profile only one of them uses separates them by row position.`
+  - **Criterion.** Two catalogued item types, both of:
+    - *they act differently:* the structural identity of `exclusive`, `duration`, `cooldown`,
+      the lowered `on_pickup`, `on_use` and `on_drop` commands, or the lowered commands of a
+      custom verb (by verb name, local and inventory separately) differs. Not compared: `id`,
+      `name`, `icon`, `description`, `item_profile`, appearance rules.
+    - *this brain observes them as the same:* under `token_set` with `slot_identity: none`,
+      the tokens their profiles' exposed variables publish are equal as a multiset of (static
+      payload signature, traits), the signature `token_identities` builds. Under `learned` and
+      under `flat_mlp`, they share a profile or neither profile exposes a variable.
+  - **Scope.** Every catalogued type, whether or not the level places or spawns it: what a
+    level can spawn is not a compiled fact. A `linear` + `mean` set brain is treated as any
+    other set brain.
+  - **Text.** The cause is one of "both use item profile p", "neither item profile (p, q)
+    exposes a variable" and "item profiles p, q expose variables equal in every declared
+    parameter and trait". On a set brain the last sentence is `On a set brain, an exposed
+    variable separates them by row presence only: set brains did not learn to bind such a row
+    to its item with today's slot coordinate (measured in
+    docs/design/item-identity-review.md, sections 2.3 and 2.4).`
 
 ## 7. Refusal texts
 

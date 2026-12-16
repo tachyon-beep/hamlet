@@ -104,6 +104,11 @@ Validate each converted pack, recompile it and start a new training run.
 - `python -m townlet.universe check` warns when a sampled scalar change leaves a value
   close to a literal terminal threshold. The advisory leaves float32 comparisons, episode
   timing and the command's exit status unchanged.
+- `python -m townlet.universe check` reports aliased item types: two catalogued types whose
+  commands, custom verbs, `duration`, `cooldown` or `exclusive` differ and whose observations
+  the level's brain cannot tell apart, because the `item` token carries no type. The report
+  changes no artifact, hash, checkpoint or exit status. See
+  [what the brain sees of an item type](docs/config-schemas/items.md#what-the-brain-sees-of-an-item-type).
 
 #### Comparisons and examples
 
