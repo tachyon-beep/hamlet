@@ -241,10 +241,16 @@ The design:
 - **The selector is a compact lane, not a payload feature.** `token_type_schema_hash` hashes
   payload features only (`universe/token_hashes.py:52-60`), so it does not move and token
   transfer between packs survives. [read] The effect selector lane is unconditional
-  (`token_spec.py:903-910`), so the simplest build puts the lane on every item row and moves the
-  layout hash of every pack with item capacity. A lane that appears only where a type is
-  observed would spare the others, but needs a new conditional in the layout. Which one is a
-  build decision. [inferred]
+  (`token_spec.py:903-910`). An unconditional item lane would move the layout hash of **every**
+  pack, including packs with no items: the token roster is exact, so a zero-capacity `item` type
+  still lists its lanes in the hashed layout (`universe/token_hashes.py:76-85`,
+  `universe/compiled.py:1091-1093`). A lane that appears only where a type is observed spares
+  the others, at the cost of a second selector rule until A44. The detailed design recommends
+  the conditional lane. [read]
+- **Renaming the effect-specific catalog field is not free.** Two hashed payload keys carry the
+  `effect_` prefix on every type entry of every pack (`token_hashes.py:82`, `:108`). Renaming
+  them moves the layout and observation hashes everywhere, so a build before A44 keeps those
+  two key names. [read]
 - **An interchangeable type selects one shared entry.** In a pack that mixes observed and
   interchangeable types, every interchangeable instance selects the same catalog entry, so they
   stay indistinguishable from one another.
@@ -263,7 +269,7 @@ Intended behaviour under the issue's cases, to be confirmed by test at build:
 | Capacity change | Table carries whole. Resume refuses (`layout_hash`), as today. |
 | Rename a type | That row goes cold; its traits carry by name. |
 | Type gains or loses a trait | `observation_schema_hash` moves on that pack. `partial` transfer carries the rest. |
-| Invalidated checkpoints | Resume for every pack whose item layout gains the lane, and for all packs with item types (the new required field moves `items_hash`). Token transfer survives. |
+| Invalidated checkpoints | With the conditional lane: resume for packs with an item catalog (the new required fields move `items_hash`), and layout for packs that declare an observed type. Token transfer survives the selector. |
 
 In 0.2.1, with no contract change:
 
@@ -287,7 +293,9 @@ date, so deferring could leave #135 open indefinitely.
 Why the recommendation still defers: the key is the open question step B answers. Built now, the
 selector is keyed by type id and rekeyed by group when A44 lands, which breaks the same packs
 twice, against the owner's rule that schema breaks are batched. The join coordinate (G) should
-move in the same break. No shipped pack needs either today.
+move in the same break. That move is heavier than the selector: the encoding version is part of
+the transfer hash (`token_hashes.py:52`), so re-encoding the join stops token transfer from
+older checkpoints on every pack. No shipped pack needs either today.
 
 The deferral is only sound if it is anchored. Add this to A44's done-check: "An instance token
 carries a selector for its group where the author declares the group's identity observed; item
