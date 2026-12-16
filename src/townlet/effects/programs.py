@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from townlet.effects.schema import CommandNode
+from townlet.identity import identity
 
 
 @dataclass
@@ -36,6 +37,25 @@ class CompiledItemType:
     compiled_on_drop: list[CommandNode]
     compiled_local_commands: dict[str, list[CommandNode]]
     compiled_inventory_commands: dict[str, list[CommandNode]]
+
+
+def item_behavior(item_type: CompiledItemType) -> dict[str, str]:
+    """The structural identity of each part of what acting on an item type does, by authored field.
+
+    Two types whose mappings are equal run the same commands on pickup, use, drop and each custom
+    verb, live and respawn on the same timers, and are held the same way. A type's id, name, icon
+    and profile are not behavior. The lowered commands carry checked expression trees, so a
+    respelled expression does not differ."""
+    return {
+        "exclusive": identity(item_type.exclusive),
+        "duration": identity(item_type.duration),
+        "cooldown": identity(item_type.cooldown),
+        "on_pickup": identity(item_type.compiled_on_pickup),
+        "on_use": identity(item_type.compiled_on_use),
+        "on_drop": identity(item_type.compiled_on_drop),
+        "local_commands": identity(item_type.compiled_local_commands),
+        "inventory_commands": identity(item_type.compiled_inventory_commands),
+    }
 
 
 @dataclass(frozen=True)

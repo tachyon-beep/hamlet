@@ -20,17 +20,19 @@ from townlet.environment.viewer_world import ViewerWorld
 from townlet.measures import WorldEnding, checked_measures, measure_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.observation import (
+    AliasedItemTypesReport,
     AnonymousAffordancesReport,
     HistoryOnlyReport,
     NearTwinReport,
     SumsOnlyReport,
     TokenIdentityReports,
+    aliased_item_types,
     declared_traits,
     observable_effect_ids,
     token_identity_reports,
 )
 from townlet.universe.compilers.terminals import AuthoredTerminal
-from townlet.universe.dto.token_spec import degraded_lines
+from townlet.universe.dto.token_spec import degraded_lines, token_identities
 from townlet.vfs.history import walk
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.vfs.vtc import PhaseWrite
@@ -184,6 +186,7 @@ class CheckFindings:
     anonymous_affordances: tuple[AnonymousAffordancesReport, ...]
     history_only_twins: tuple[HistoryOnlyReport, ...]
     traits: tuple[str, ...]
+    aliased_item_types: tuple[AliasedItemTypesReport, ...]
     degraded: tuple[str, ...]
 
 
@@ -271,6 +274,23 @@ def _identity_reports(universe: CompiledUniverse, level: CompiledUniverse.LevelM
         observable_effects=observable_effect_ids(universe.compiled_effect_catalog),
         partial_vision=level.settings.active_vision == "partial",
     )
+
+
+def _aliased_item_types(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> tuple[AliasedItemTypesReport, ...]:
+    """Catalogued item types that act differently and that the level's brain observes as the same."""
+    items = level.interactions.items
+    if items is None:
+        return ()
+    identities = token_identities(
+        affordances=level.affordances,
+        enabled_affordances=level.settings.enabled_affordances,
+        position_rank=level.token_spec.position_rank,
+        compiled_effect_catalog=universe.compiled_effect_catalog,
+        compiled_vfs_profiles=universe.compiled_vfs_profiles,
+        vfs_variables=level.vfs_variables,
+        traits=declared_traits(universe.declared_variables, universe.declared_effects, level.affordances),
+    )
+    return aliased_item_types(items.item_types, level.brain, identities)
 
 
 def _stored_variables(variables: Mapping[str, VariableDef]) -> tuple[str, ...]:
@@ -591,5 +611,6 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
             if degradation.kind == "history_only"
         ),
         traits=identity.trait_lines,
+        aliased_item_types=_aliased_item_types(universe, level),
         degraded=degraded_lines(level.binding_degradations),
     )
