@@ -14,7 +14,9 @@ basis commit; **[inferred]** reasoned, not run; **[unmeasured]**; **[judgement]*
 
 The scripts and raw results are in
 [`scripts/item_identity_135/`](../../scripts/item_identity_135/README.md). The join-scale runs in
-section 2.4 used a variant of the training script that is not yet in the tree; they are labelled.
+section 2.4 first used a variant outside the tree; `results/join_repro.txt` reproduces them from
+the tree. Later measurements, including ordinary item state through the join and the selector
+with four types, are in the [selector design](item-identity-selector.md#11-measurements-measured).
 An independent reviewer checked a draft of this document against the code and the raw results,
 and its corrections are folded in.
 
@@ -132,7 +134,7 @@ More than two types, traits alone, declaration reorder and cross-pack transfer w
 it. One shipped pack has two or more item types (`configs/test/items_smoke`, on `flat_mlp`), so
 no shipped experiment depends on this today.
 
-### 2.4 The join coordinate is the obstacle [measured, script not in the tree]
+### 2.4 The join coordinate is the obstacle [measured]
 
 The reviewer multiplied the two join lanes (`item_slot` on the item row, `owner_slot` on the
 variable row) by 13, the item capacity, so that neighbouring slots differ by 1 instead of 0.077.
@@ -150,7 +152,8 @@ Nothing else changed. Five seeds each:
 - It is still about 800 times worse than the type lane, and it does not generalise to slots
   unseen in training (error 1.3 to 3.0).
 - This reaches past item identity. Every exposed item variable reaches its item through this
-  join, so a set brain today probably cannot tell which item holds which value. [inferred]
+  join. A later run with a per-item value confirmed it: with today's coordinate the set brains
+  sit at the no-binding line (0.130 against 0.1205). [measured; selector design section 11.3]
 
 ### 2.5 The slot-order channel [measured]
 
@@ -356,9 +359,8 @@ traits compile; the item-state join is re-measured on a set brain and its encodi
 ## 8. Not done in this review
 
 - No RL training. The evidence in sections 2.3 to 2.5 is supervised, on one toy target.
-- The join-scale runs (section 2.4) are not reproducible from the tree yet.
-- No real item state variable (one that changes) was tested through the join; only constant
-  markers were.
+- Values that change during an episode were not tested through the join. A per-item value was,
+  in the selector design.
 - The selector, traits and the twin rule for items are not built or tested in the tree.
 - Transfer with the selector (capacity, rename, trait added or removed) is reasoned from the
   effect mechanism, not measured.

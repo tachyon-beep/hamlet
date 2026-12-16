@@ -299,13 +299,13 @@ Same 4-core host, one thread per job, four jobs at once. Times are per job, in t
 | --- | --- |
 | `binding_train.py`, `interaction_mlp` + mean, 12,000 steps | 100 to 125 seconds |
 | `binding_train.py`, `interaction_mlp` + mean, 3,000 steps | 25 seconds |
-| `binding_train.py`, linear + attention, 3,000 steps | 115 to 125 seconds |
+| `binding_train.py`, linear + attention, 3,000 steps | 115 to 125 seconds (the `identity` row shows about 300: the host was shared then) |
 | `state_train.py`, `interaction_mlp` + mean, 12,000 steps | 92 to 100 seconds |
 | `state_train.py`, linear + attention, 3,000 steps | 110 to 150 seconds |
 | `types_train.py`, 3,000 steps | 4 (flat), 17 to 19 (`interaction_mlp`), 64 to 68 (attention) seconds |
 | `state_verify.py`, `types_verify.py`, 24 worlds each | under 30 seconds each |
 
-Summed training-loop time of the recorded follow-up: 91 minutes for the 60 join jobs, 37 for the 20 `B*` jobs,
+Summed training-loop time of the recorded follow-up: about 100 minutes for the 60 join jobs, 37 for the 20 `B*` jobs,
 65 for the 45 state jobs and 21 for the 35 type jobs. About 55 minutes of wall time on the four cores.
 
 ### Follow-up results files
@@ -321,7 +321,7 @@ All are verbatim script output, on CPU. Seeds are 0 to 4 in every row.
 
 How `join_repro.txt` compares with `join_scale.txt`:
 
-- `--join identity`, jobs 25 to 29, 3,000 steps: every recorded number of the 70-job run is reproduced
+- `--join identity`, jobs 25 to 34, 3,000 steps: every recorded number of the 70-job run is reproduced
   exactly (all five regimes, the probes, the learning curve).
 - For every `identity` and `xC` row the per-seed `SHIFT` errors and training errors equal those in
   `join_scale.txt` to the digits recorded there, so the trained networks are the same. The `INTER` errors

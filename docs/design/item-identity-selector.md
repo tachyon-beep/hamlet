@@ -202,8 +202,9 @@ do not learn the item-to-state join with `s / capacity`. Re-encoding it changes 
 item-bearing pack observes and bumps the encoding version, which is inside the transfer hash
 (`token_hashes.py:52`). Token transfer from older checkpoints then stops on every pack.
 
-Measurements of candidate encodings and of a real changing variable through the join are in
-section 11.
+Section 11.2 and 11.3 measure candidate encodings and ordinary item state through the join.
+Section 11.4 concludes that re-encoding is a partial fix and proposes joining inside the encoder
+instead.
 
 ## 9. Mapping onto A44 groups
 
@@ -249,11 +250,103 @@ Steps, each leaving the tree green:
 6. Transfer tests. T8, T9.
 7. Documentation.
 
-Step 1 is in progress. Steps 2 to 7 wait for A44, or for the owner's word to build on the type id.
+Step 1 is built: the report is in `check` and the notes are in the items reference. Steps 2 to
+7 wait for A44, or for the owner's word to build on the type id.
 
-## 11. Measurements
+## 11. Measurements [measured]
 
-*To be filled from `scripts/item_identity_135/` when the runs finish.*
+Supervised, CPU, five seeds per row, the repository's real network classes. Error is held-out
+MSE over the null model's. Scripts and recorded results are in
+[`scripts/item_identity_135/`](../../scripts/item_identity_135/README.md). These are toy
+targets, not RL, and nothing was run on CUDA.
+
+### 11.1 The selector with four types
+
+Four item types with weights +1, −1, +0.5 and −0.5; the target needs type bound to position.
+A reader that knows the type counts but not which is where scores 0.308. 3,000 steps.
+
+| What the item row carries | `interaction_mlp` + mean | linear + attention | Unseen slots |
+| --- | ---: | ---: | --- |
+| A learned row per type (the design) | 0.0004 | 0.0005 | 0.010 and 0.007 |
+| One ordinal lane | 0.0039 | 0.0235 | 0.088 and 0.073 |
+| Traits only, two types sharing one trait | 0.818 | 0.821 | not relevant |
+
+- **Declaration reorder, table carried by key:** the outputs are bit-equal on 10 of 10 models.
+  Without carrying the table the error is 2.15.
+- **Traits behave as section 5 assumes.** With two types sharing a trait and no per-type row,
+  swapping those two types moves the output by exactly 0; every other pair moves it. The error
+  matches the reference for a reader that merges those two types (0.802).
+- **`flat_mlp` on the ordinal lane is weak:** 0.254 after 3,000 steps, still improving, and 10.8
+  on unseen slots. Section 4's "receives the raw ordinal" is true but not a good answer for
+  that brain. Question 8 in section 12.
+
+The learned row was simulated by a subclass of the real set encoder that looks up a row by type
+index and adds it to the item row, as effect rows do. It is not the built mechanism. The inputs
+are real observations with the four-type labelling assigned outside the tree; a check shows
+real four-type packs publish bit-identical observations.
+
+### 11.2 The join coordinate
+
+The marker task of the review (two types, a marker variable per type). Both join lanes are
+replaced by the candidate code. The Fourier and binary codes need more lanes than exist, so the
+rows are widened outside the tree.
+
+| Join code | `interaction_mlp` + mean | linear + attention |
+| --- | ---: | ---: |
+| Today, `s / capacity` | 0.350 | 0.343 |
+| `s` (integer spacing) | 0.093 | 0.079 |
+| Fourier, 4 frequencies | 0.0009 | 0.0009 |
+| Fourier, 8 frequencies | 0.0017 | 0.0009 |
+| Binary, 8 bits | 0.0016 | 0.0007 |
+
+Those numbers have items in slots 0 to 3 only, which is what a real reset produces. Two harder
+tests:
+
+| | Today | Integer | Fourier 4 | Binary 8 |
+| --- | ---: | ---: | ---: | ---: |
+| Slots never occupied in training (`interaction_mlp`) | 0.67 | 2.96 | 0.62 | 0.62 |
+| Trained and tested on all 13 slots (`interaction_mlp`) | 0.258 | 0.213 | 0.118 | 0.111 |
+
+- A fixed-width code makes the join learnable where the slots were seen in training.
+- **No code generalises to unseen slots.** The attention brain trained on four slots and tested
+  across the arena is worse than the null with the Fourier code (1.59).
+- With all 13 slots in use the codes reach 0.11 to 0.12, with training error near 0.035. That
+  gap may be budget or data (5,000 worlds); it was not explored.
+
+### 11.3 Ordinary item state through the join
+
+Each item holds its own value, and the target is the sum of value times a function of position.
+A reader with the values but no binding scores 0.1205.
+
+| How the value reaches the brain | `interaction_mlp` + mean | Unseen slots |
+| --- | ---: | ---: |
+| Today's join | 0.130 | 1.96 |
+| Integer join | 0.081 | 2.13 |
+| Fourier 8 join | 0.0035 | 1.03 |
+| Binary 8 join | 0.0082 | 1.07 |
+| The value on the item's own row | 0.0004 | 0.05 |
+
+- **Today's coordinate leaves ordinary item state unbound**, not only identity: 0.130 against
+  the no-binding line of 0.1205. The attention brain is the same (0.1217).
+- **Only the value on the item's own row generalises to unseen slots.**
+- The values were written into real observations outside the tree, because a pack gives one
+  initial value per profile. A check shows that write is bit-exact against real packs authored
+  with other initial values. Two instances of one profile holding different values, and values
+  that change during an episode, were not run in a real environment.
+
+### 11.4 What the measurements mean for the design [judgement]
+
+- The selector design holds: a learned row per type binds, survives slot changes and reorders
+  exactly, and traits alias exactly the types that share them.
+- Re-encoding the join coordinate (section 8) is a partial fix. It works on slots seen in
+  training and nowhere else. It is not worth an encoding break on this evidence.
+- The arm that works puts the state on the item's own row. The token contract forbids that in
+  the payload, because the width would vary by pack. The same effect is available **inside the
+  encoder**: the compiler already knows which item slot each item-state row belongs to, so the
+  encoder can add each row's embedding into its item's embedding before pooling. That changes
+  no payload, no layout and no encoding version; it changes the network, so it moves the brain's
+  identity and needs its own check against v3's bans. It is unmeasured as such; the widened-row
+  arm is its proxy. This design proposes it as the join answer to measure in A44.
 
 ## 12. Questions for the owner
 
@@ -266,6 +359,10 @@ Step 1 is in progress. Steps 2 to 7 wait for A44, or for the owner's word to bui
 4. **Keep the two `effect_`-prefixed hash keys** in a build before A44? Recommended: yes; rename
    in A44's batch.
 5. **Spelling:** `identity: observed | interchangeable`. Confirm, or choose another.
-6. **The join coordinate (section 8):** re-encode it in the same break, accepting that token
-   transfer from older checkpoints stops on every pack? Section 11 gives the evidence.
+6. **The join (sections 8 and 11.4):** re-encode the coordinate, or join inside the encoder?
+   Recommended: do not re-encode. Measure the encoder-side join in A44 and decide then. Until
+   then, set brains should be assumed not to bind item state to its item.
 7. **Report trait-membership changes on transfer**, for effects too? Today they are silent.
+8. **`flat_mlp` and the ordinal:** accept a weak signal for that brain, as for effects, or give
+   it a one-hot of the catalog index? A one-hot varies the flat layout by pack, which is already
+   true of `flat_mlp`. Recommended: accept the ordinal now and measure a one-hot in A44.
