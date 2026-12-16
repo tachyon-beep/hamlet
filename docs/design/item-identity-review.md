@@ -9,7 +9,10 @@ CPU with real compiled packs or the real network classes; **[read]** read in the
 basis commit; **[inferred]** reasoned, not run; **[unmeasured]**; **[judgement]**.
 
 The scripts and raw results are in
-[`scripts/item_identity_135/`](../../scripts/item_identity_135/README.md).
+[`scripts/item_identity_135/`](../../scripts/item_identity_135/README.md). The join-scale runs in
+section 2.4 used a variant of the training script that is not yet in the tree; they are labelled.
+An independent reviewer checked a draft of this document against the code and the raw results,
+and its corrections are folded in.
 
 ## 1. The question
 
@@ -18,10 +21,19 @@ identity signal, and the owner asked for a review first: compare the exposed-sta
 an explicit author-declared signal, decide what an observer may distinguish, and say whether the
 meaning transfers between packs.
 
-The standing ruling is v3's P4 ([VFS §9.2](../architecture/VFS.md#92-proposed-shape)): an item
-token carries no profile, item instances are interchangeable to the brain, and a profile reaches
-the brain only through its exposed variable rows. This review proposes revising P4. It does not
-contradict the rest of v3; v3 §2.4 already names the mechanism for the day P4 is taken up.
+The standing ruling is in [VFS §9.2](../architecture/VFS.md#92-proposed-shape): an item token
+carries no profile, item instances are interchangeable to the brain, and a profile reaches the
+brain only through its exposed variable rows. v3 calls the matching scope decision P4 ("no
+item-type facts and no item traits", v3 §0). This review proposes revising it, by the mechanism
+v3 §2.4 names for the day P4 is taken up.
+
+It also disagrees with two premises, and the owner should know that before reading on:
+
+- v3 §2.4 says "the row-to-item join does not need the embedding". Section 2.4 measures that
+  join failing with today's coordinate.
+- The 16 December ruling says "A slot links an instance to its exposed state"
+  ([OPEN_QUESTIONS](../architecture/OPEN_QUESTIONS.md#item-identity)). The link is there in the
+  tensor. The set brains did not learn to use it.
 
 ## 2. What is true today
 
@@ -38,13 +50,14 @@ contradict the rest of v3; v3 §2.4 already names the mechanism for the day P4 i
   when the slot's occupant has that profile and is visible (`environment/token_publishers.py:1189-1190`).
   The key is `(variable, name, 0, item_profile, profile)`, with no slot in it.
 - The only join between "what kind" (a variable row) and "where" (the item row) is a float match:
-  the variable row's `owner_slot` lane equals the item row's `item_slot`. The same lane name,
-  `owner_slot`, means the holder's inventory slot on the item row. The docs do not say this.
+  the variable row's `owner_slot` lane equals the item row's `item_slot`, both `s / item_capacity`
+  in float32. On the item row, the lane named `owner_slot` means the holder's inventory slot
+  instead ([items reference](../config-schemas/items.md#actions)).
 - A spawn takes the lowest free arena row (`items/manager.py:431`), and the level-start batch
-  runs in appearance-rule order (`manager.py:792-799`). So at reset, slot number follows rule
+  runs in appearance-rule order (`manager.py:770-799`). So at reset, slot number follows rule
   order, which follows type.
 - Item types cannot carry traits. The compiler refuses with "Item types carry no traits."
-  (`universe/families.py:311-319`).
+  (`universe/families.py:387`).
 - A type id appears nowhere in the token spec. The twin rule (`binding_findings`) covers
   variables, affordances and effects, and never item types.
 
@@ -70,20 +83,25 @@ equal.
   arena slots, which changes the `item_slot` lane.
 - Hidden items contribute nothing: with partial vision, a far item leaves the item rows and all
   26 item-scope variable rows at zero, and the observation equals that of a world with no item.
-- The compiler is silent on the indistinguishable cases. Across 56 packs (4 exposures, 2 vision
-  modes, 7 brains) there was no refusal, stamp or advisory for the first two rows. `check`
-  printed "No indistinguishable actions". The third row is refused under `slot_identity: none`
-  for feedforward set brains, as a variable twin (`TOKEN-IDENTITY`), and stamped `history_only`
-  for the recurrent one.
-- No observation or token hash sees the catalog. Renaming or reordering a type, or changing its
-  behaviour, moves only `items_hash` and the resume hash. `token_type_schema_hash` never moved.
+- The compiler says nothing about item types. Across 56 packs (4 exposures, 2 vision modes,
+  7 brains) no refusal, stamp or advisory names the first two rows. The linear, mean-pooled
+  brain carries its usual `sums_only` stamp on `item`, which is about sums and not about types.
+  The third row is refused under `slot_identity: none` for feedforward set brains, as a variable
+  twin (`TOKEN-IDENTITY`), and stamped `history_only` for the recurrent one.
+- `check` was run on 4 of those packs for 30 ticks and did not mention item types. Its sampled
+  walk never held an item, so this is weak evidence. It has no report for observation aliasing
+  between item types. [read]
+- No observation or token hash sees the catalog. Reordering types or changing a type's behaviour
+  moves only `items_hash` and the resume hash. Renaming a type also moves
+  `items_appearance_hash`. `token_type_schema_hash` never moved.
 
 ### 2.3 Whether a brain can use what it is given [measured]
 
 A supervised task that needs type bound to position: the target is the sum over present items of
 ±1 by type times a function of position. 6,000 real worlds, 2 to 4 items, five seeds, 3,000 Adam
-steps, error as held-out MSE over the null model's. A reader that knows how many of each type
-exist, but not which is where, scores 0.313.
+steps with the learning rate decaying to zero, error as MSE over the null model's on 709 worlds
+never seen in training. On those worlds, a reader that knows how many of each type exist, but
+not which is where, scores 0.337.
 
 | Arm | `flat_mlp` | set, `interaction_mlp` + mean | set, linear + attention |
 | --- | ---: | ---: | ---: |
@@ -92,24 +110,51 @@ exist, but not which is where, scores 0.313.
 | Marker variable per type, different descriptors, `none` | not run | 0.342 | 0.341 |
 | Type lane on the item row (simulated selector) | 0.001 | **0.0001** | 0.0002 |
 
-- **The exposed-state route does not bind for set brains at this budget.** Both set brains stop at
-  the counts-without-binding line. When the types of the items are shuffled at test time they do
+- **With today's join coordinate, the set brains do not bind a marker to its item.** Both stop
+  at the counts-without-binding line. When the items' types are shuffled at test time they do
   not notice (0.334 against the new labels, 0.340 against the old), so they are not using the
-  slot join at all. With a type lane on the item row the same networks solve the task.
-- This is an optimisation result, not a proof. At 15,000 steps the `interaction_mlp` + mean brain
-  starts to leave the plateau after about step 13,000 (0.335 and 0.271 on two seeds). The
-  attention brain was still flat at 8,000 steps on one seed.
+  slot join. With a type lane on the item row the same networks solve the task.
+- The plateau survives more budget, a constant learning rate and more width. At 12,000 steps
+  with a constant rate, five seeds give 0.349 (0.345 to 0.360). A 256-wide network gave 0.348 on
+  one seed. In the first long runs, one seed of three began to leave the plateau after about
+  13,000 steps (0.271).
 - `flat_mlp` learns from markers, by absolute row position. Moved to slots it never saw occupied,
-  its error rises to 1.17 to 1.28. The set brains with a type lane stay at 0.002 to 0.007.
-- **There is an undeclared slot-order channel.** With no exposed variable and the real reset order
-  (alpha rule first), both brains reach about 0.84, the ideal for a reader that knows only slot
-  order (0.827). Evaluated on the opposite rule order they are worse than the null (1.59 to 1.63).
-  The set brain has no row index, so it reads this from the `item_slot` lane.
+  its error rises to 1.23 to 1.28. The set brains with a type lane stay low (arm means 0.004 and
+  0.007; the worst seed 0.018).
 
-Limits: one toy target, supervised, not RL. The selector arm widens the item row outside the
-tree; it is not the built mechanism. Declaration reorder and cross-pack transfer were not run
-for the selector arm. One shipped pack has two or more item types (`configs/test/items_smoke`,
-on `flat_mlp`), so no shipped experiment depends on this today.
+Limits: one toy target, supervised, not RL, two types. The type lane is a ±1 lane added to the
+item row outside the tree under `none`; it is a proxy for the selector, not the built mechanism.
+More than two types, traits alone, declaration reorder and cross-pack transfer were not run for
+it. One shipped pack has two or more item types (`configs/test/items_smoke`, on `flat_mlp`), so
+no shipped experiment depends on this today.
+
+### 2.4 The join coordinate is the obstacle [measured, script not in the tree]
+
+The reviewer multiplied the two join lanes (`item_slot` on the item row, `owner_slot` on the
+variable row) by 13, the item capacity, so that neighbouring slots differ by 1 instead of 0.077.
+Nothing else changed. Five seeds each:
+
+| Marker variable, identical descriptors, `learned` | Error | Seeds |
+| --- | ---: | --- |
+| `interaction_mlp` + mean, today's coordinate, 12,000 steps | 0.349 | 0.345 to 0.360 |
+| `interaction_mlp` + mean, lanes ×13, 3,000 steps | 0.274 | 0.207 to 0.345; two of five still on the plateau |
+| `interaction_mlp` + mean, lanes ×13, 12,000 steps | 0.086 | 0.077 to 0.100 |
+| linear + attention, lanes ×13, 3,000 steps | 0.085 | 0.077 to 0.099 |
+
+- The join becomes learnable once the coordinate is spread out. So the failure in section 2.3
+  belongs to the `s / capacity` encoding, not to exposed state as such.
+- It is still about 800 times worse than the type lane, and it does not generalise to slots
+  unseen in training (error 1.3 to 3.0).
+- This reaches past item identity. Every exposed item variable reaches its item through this
+  join, so a set brain today probably cannot tell which item holds which value. [inferred]
+
+### 2.5 The slot-order channel [measured]
+
+With no exposed variable and the real reset order (alpha rule first), both brains reach about
+0.84. The ideal for a reader that knows only slot order is 0.827 (computed on a 1,000-world
+sample). Evaluated on the opposite rule order they are worse than the null (1.59 to 1.63). The
+set brain has no row index, so it is presumably reading the `item_slot` lane. [inferred; no
+ablation]
 
 ## 3. What the problem is
 
@@ -117,12 +162,15 @@ on `flat_mlp`), so no shipped experiment depends on this today.
    prevent it.** Type owns behaviour, and nothing exposes type. Types that share a profile cannot
    be told apart by any brain under any setting. That is a partially observed world the author
    did not choose. [measured]
-2. **The supported workaround does not work for the brains it is meant for.** A marker variable
-   per type needs one profile per type, costs one row per slot per profile, and the set brains do
-   not bind it to the item within a practical budget. [measured]
+2. **The supported workaround is weak for the brains it is meant for.** A marker variable per
+   type needs one profile per type and costs one row per slot per profile. With today's join
+   coordinate the set brains do not bind it to the item. With a rescaled coordinate they partly
+   do. [measured]
 3. **Type leaks anyway, through slot order.** The leak is undeclared, depends on appearance-rule
    order and breaks when the order changes. [measured]
 4. **Nothing reports any of this.** [measured]
+5. **The item-state join is weak for every exposed item variable**, not only for identity
+   (section 2.4). [measured for markers; inferred for other variables]
 
 Is "identity without a synthetic state variable" coherent with "a token's identity is its
 descriptor, never its name"? Partly. That principle governs the payload under `none`. `learned`
@@ -135,26 +183,44 @@ traits. The reading "the payload carries the name" is not coherent and is not pr
 | | What the author writes | Separates shared-profile types | Set brains bind it | Contract change |
 | --- | --- | --- | --- | --- |
 | A. Report only | nothing | no | no | none |
-| B. Exposed state, documented | a marker variable per type, one profile per type | no | not within budget [measured] | none |
-| C. Type selector on the item token | whether each type's identity is observed | yes | yes [measured, simulated] | layout and observation hashes of packs that use it |
+| B. Exposed state, documented | a marker variable per type, one profile per type | no | no, with today's coordinate [measured] | none |
+| C. Type selector on the item token | whether each type's identity is observed | yes | yes [measured on a proxy, two types] | layout and observation hashes of packs with item types |
 | D. Item traits | `traits: {role: [type, ...]}` in `items` | yes | needs C's lane | as C |
 | E. Descriptor lanes (`exclusive`, `duration`, `cooldown`) in the payload | nothing | only where those differ | yes [inferred] | `token_type_schema_hash`, so all token transfer |
 | F. Wait for step B groups | nothing now | then, yes | then, yes | at step B |
+| G. Re-encode the join coordinate | nothing | no | partly [measured] | observation values of every pack with items |
 
-**A** closes problem 4 only. **B** is today's answer and section 2.3 measures its failure. **E** moves the
+**A** closes problem 4 only. **B** is today's answer; section 2.3 measures its failure with
+today's coordinate, and it can never separate types that share a profile. **E** moves the
 transfer hash for every pack and still cannot separate two types with equal facts.
+
+**G** answers problem 5, not problem 1. Rescaling makes the join learnable but leaves it far
+behind a type lane and poor on unseen slots. The right encoding is an open design question: an
+integer-spaced coordinate changes meaning with capacity, and a one-hot would vary the payload
+width by pack, which the token contract forbids. Putting exposed values on the item row has the
+same width problem. G changes what every item-bearing pack's observations contain, so it needs
+an encoding version move.
 
 **C** is the effect mechanism applied to items, which v3 §2.4 names: a compact `context_index`
 lane on the `item` token selects a catalog entry, and `slot_identity: learned` gives that entry
-a learned row keyed by its declaration. The generic machinery exists
-(`catalog_selected_types`, `token_spec.py:1970`). [read]
+a learned row keyed by its declaration. Only part of the machinery is generic today
+(`catalog_selected_types`, `token_spec.py:1970`). The rest is written for effects: the input
+assembler branches on the name `effect` (`agent/token_input.py:37`), `_catalog_identity_key`
+raises for any other type (`token_spec.py:1999`), the catalog field is named
+`effect_catalog_contexts`, and the identity vocabulary has no item member. Those must be
+generalised first, or the work breaks v3's third ban. [read]
 
 **D** depends on C. A dynamic slot needs a per-row selector to gather trait membership, as effect
 traits do. Multi-hot trait lanes in the payload would vary the width by pack. D is what carries
 meaning across a rename, so C without D transfers only between packs that keep the type's id.
 
 **F** is not a different design. In step B an item type becomes a group, and "which group is this
-instance" is the same selector, needed for agent kinds as well.
+instance" is the same selector. Whether agent kinds get one too is step B's question; v3's first
+ban reserves it, and this review does not answer it.
+
+**Against v3's four bans** (C with D): no per-slot embedding (the table has one row per type);
+no slot index in a key; no single-owner assumption. The third ban, no branching on the names
+`item` or `effect`, holds only if the effect-specific code above is generalised first.
 
 ## 5. Recommendation [judgement]
 
@@ -171,10 +237,16 @@ The design:
 - **The key is the type, not the profile.** v3 §2.4 said "keyed by the declared profile".
   Behaviour hangs on the type and types share profiles, so a profile key cannot fix problem 1.
   In step B the type is the group, which is why the build belongs there.
-- **The selector is a compact lane, not a payload feature.** `token_type_schema_hash` does not
-  move, so token transfer between packs survives. The lane appears only on levels that declare
-  an observed type, as the effect duration lane does (`token_spec.py:927`), so other packs keep
-  their layout. [inferred]
+- **The selector is a compact lane, not a payload feature.** `token_type_schema_hash` hashes
+  payload features only (`universe/token_hashes.py:52-60`), so it does not move and token
+  transfer between packs survives. [read] The effect selector lane is unconditional
+  (`token_spec.py:903-910`), so the simplest build puts the lane on every item row and moves the
+  layout hash of every pack with item capacity. A lane that appears only where a type is
+  observed would spare the others, but needs a new conditional in the layout. Which one is a
+  build decision. [inferred]
+- **An interchangeable type selects one shared entry.** In a pack that mixes observed and
+  interchangeable types, every interchangeable instance selects the same catalog entry, so they
+  stay indistinguishable from one another.
 - **Under `none`, a type is known only by its traits.** Two observed types with equal traits
   follow the existing twin rule: refuse for feedforward set brains, stamp for recurrent ones.
 - **`flat_mlp` receives the catalog ordinal** and stays positional, as it is for everything else.
@@ -190,28 +262,36 @@ Intended behaviour under the issue's cases, to be confirmed by test at build:
 | Capacity change | Table carries whole. Resume refuses (`layout_hash`), as today. |
 | Rename a type | That row goes cold; its traits carry by name. |
 | Type gains or loses a trait | `observation_schema_hash` moves on that pack. `partial` transfer carries the rest. |
-| Invalidated checkpoints | Only packs that declare an observed type. All `flat_mlp` checkpoints of those packs. |
+| Invalidated checkpoints | Resume for every pack whose item layout gains the lane, and for all packs with item types (the new required field moves `items_hash`). Token transfer survives. |
 
 In 0.2.1, with no contract change:
 
-1. A compiler finding and `check` report: item types whose behaviour differs and which this brain
-   cannot tell apart.
-2. A note in the items reference that a marker variable is positional for `flat_mlp` and did not
-   bind for set brains, and that reset slot order follows appearance-rule order.
+1. A compiler finding and `check` report. Two types are **behaviourally distinct** when their
+   canonical interactions, duration, cooldown or `exclusive` differ. They are **aliased for this
+   brain** when they share a profile, or when no published row separates their profiles for it
+   under the existing twin rule. The finding lists pairs that are both.
+2. A note in the items reference that a marker variable is positional for `flat_mlp`, that set
+   brains did not bind item state to its item with today's coordinate, and that reset slot order
+   follows appearance-rule order.
 3. Documentation fixes found on the way (section 7).
 
 ### The strongest argument against deferring
 
 The gap is real and measured, 0.2.1 is unreleased, and the cost is narrower than "break
-everything again": the transfer hash does not move, the lane is conditional, and five shipped
-packs declare item types. Step B's first cut might not include item groups, which would leave
-#135 open with no date.
+everything again": the transfer hash does not move and five shipped packs declare item types.
+A44 covers item groups ("One group mechanism for agents, items and affordances",
+`planning/release-0.2.1/ACTIVITIES.md`) but has no acceptance criterion for observations and no
+date, so deferring could leave #135 open indefinitely.
 
 Why the recommendation still defers: the key is the open question step B answers. Built now, the
-selector is keyed by type id and rekeyed by group within weeks, which breaks the same packs
-twice, against the owner's rule that schema breaks are batched. No shipped pack needs it today.
-The condition is that A44's acceptance includes this selector. If item groups are not in A44's
-first cut, build C now on the type id.
+selector is keyed by type id and rekeyed by group when A44 lands, which breaks the same packs
+twice, against the owner's rule that schema breaks are batched. The join coordinate (G) should
+move in the same break. No shipped pack needs either today.
+
+The deferral is only sound if it is anchored. Add this to A44's done-check: "An instance token
+carries a selector for its group where the author declares the group's identity observed; item
+traits compile; the item-state join is re-measured on a set brain and its encoding decided
+(#135)." If item groups are not in A44's first cut, build C now on the type id.
 
 ### What would change this
 
@@ -222,10 +302,11 @@ first cut, build C now on the type id.
 
 ## 6. Decisions for the owner
 
-1. **Revise P4?** May an observer distinguish item types by authored identity, declared per type?
-   Recommended: yes.
+1. **Revise the interchangeable-items ruling (v3's P4)?** May an observer distinguish item types
+   by authored identity, declared per type? Recommended: yes.
 2. **The key.** Type (the step B group), or profile as v3 §2.4 wrote? Recommended: type.
-3. **Timing.** With A44, or now on the type id? Recommended: A44, as an acceptance criterion.
+3. **Timing.** With A44, or now on the type id? Recommended: A44, with the done-check sentence
+   in section 5 added to it.
 4. **Under `none`.** Do observed types with equal traits refuse and stamp like variable twins?
    Recommended: yes.
 5. **The slot-order channel.** Accept and document it, or remove it? Removing it means allocating
@@ -235,6 +316,10 @@ first cut, build C now on the type id.
    Recommended: no; it moves the transfer hash for a partial answer.
 7. **The 0.2.1 finding.** A report, or a refusal? Recommended: a report. A refusal would stop
    packs that are deliberately partially observed, and there is no field yet to say so.
+8. **The join coordinate.** Section 2.4 says the item-state join is weak for every exposed item
+   variable. Re-encode it, and when? Recommended: decide the encoding in A44 with a measurement
+   on real item state, and move it in the same break as the selector. This touches the q53a
+   ruling.
 
 ## 7. Found on the way
 
@@ -242,15 +327,17 @@ first cut, build C now on the type id.
   built (`token-2.1`).
 - [VFS §5.1](../architecture/VFS.md#51-tokens) cites `IdentityKey` at `token_spec.py:1881` and
   `DegradationKind` at `:2016`. They are at `:1934` and `:2070`.
-- v3 lists the item payload without `item_slot` and renders the item variable key with a
-  per-slot element. The code uses element 0 and the `profile:name` label.
-- The two meanings of the `owner_slot` lane are not documented.
+- v3 §2.1 labels the item variable key `default_item.charge`. The code's label is
+  `profile:name`.
 - `name` and `icon` on an item type enter `items_hash`; only `description` is excluded
   (`items_config.py:121-160`). A display relabel probably refuses resume. [inferred]
 
 ## 8. Not done in this review
 
-- No RL training. The evidence in section 2.3 is supervised.
+- No RL training. The evidence in sections 2.3 to 2.5 is supervised, on one toy target.
+- The join-scale runs (section 2.4) are not reproducible from the tree yet.
+- No real item state variable (one that changes) was tested through the join; only constant
+  markers were.
 - The selector, traits and the twin rule for items are not built or tested in the tree.
 - Transfer with the selector (capacity, rename, trait added or removed) is reasoned from the
   effect mechanism, not measured.

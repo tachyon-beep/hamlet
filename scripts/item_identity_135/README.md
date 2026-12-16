@@ -162,8 +162,12 @@ A quick pipeline check takes about 2 minutes: 300 worlds per mode with `--nverif
 
 ## Recorded results
 
-`results/` holds the six outputs as recorded, on CPU. The only edit is that the absolute
-output directory in `compiler.out` is written as `<out>`.
+`results/` holds the six outputs as recorded, on CPU. The only edits are that the absolute
+output directory in `compiler.out` is written as `<out>` and trailing whitespace is removed.
+
+`results/join_scale.txt` is a seventh file. It records runs of a variant of `binding_train.py`
+that multiplies the two join lanes by a scale. That variant is not in this directory, so those
+numbers cannot be reproduced from the tree yet.
 
 | File | Produced by |
 | --- | --- |
