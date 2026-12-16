@@ -186,3 +186,9 @@ includes the transfer report.
   [held-out worlds](../docs/config-schemas/evaluation.md). Use
   `--curiosity-source-world-ids` for per-world snapshots.
 - `benchmark_compact_token_observation.py` — CPU benchmark for token observation encoding.
+
+### Item identity experiments (issue #135)
+
+[`item_identity_135/`](item_identity_135/README.md) holds an observation probe and a supervised
+experiment on whether a brain can tell two item types apart and bind type to position.
+Its README gives the commands, CPU runtimes and recorded CPU-only results.
