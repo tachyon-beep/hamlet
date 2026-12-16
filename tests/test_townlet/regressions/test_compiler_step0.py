@@ -170,18 +170,18 @@ def test_nested_expression_syntax_diagnostics_have_field_lines(
 def test_compiling_item_predicate_does_not_write_onto_declaration(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, when: str | None
 ) -> None:
-    from townlet.universe.raw_configs_v21 import RawConfigsV21
+    from townlet.universe.parsed_pack import ParsedPack
 
     pack = _copy(REFERENCE, tmp_path)
     path = pack / "levels/L0_demo/items.yaml"
     text = path.read_text()
     if when is not None:
         path.write_text(text.replace("when: null", f'when: "{when}"'))
-    raw = RawConfigsV21.from_experiment_dir(pack)
+    raw = ParsedPack.from_experiment_dir(pack)
     authored = raw.levels["L0_demo"].items_appearance
     assert authored is not None
     (rule,) = authored.items
-    monkeypatch.setattr(RawConfigsV21, "from_declarations", lambda store: raw)
+    monkeypatch.setattr(ParsedPack, "from_declarations", lambda store: raw)
 
     compiled = UniverseCompiler().compile(pack, use_cache=False)
     appearance = compiled.get_level("L0_demo").spawn_program

@@ -4,7 +4,7 @@
 # occurrences, so adding another default to an existing function is visible.
 
 # Only multi-tick interactions accept a duration. They require it.
-src/townlet/config/affordances_v2_config.py::AffordanceParamConfig::::duration_ticks:CALL003
+src/townlet/config/affordances_config.py::AffordanceParamConfig::::duration_ticks:CALL003
 
 # A command must supply every field of its selected kind. Other kinds have
 # inactive slots. The validator rejects an authored value for a foreign slot.
@@ -120,7 +120,7 @@ src/townlet/universe/errors.py::CompilationErrorCollector::::hints:CALL003
 src/townlet/universe/errors.py::CompilationErrorCollector::::warnings:CALL003
 src/townlet/universe/errors.py::CompilationErrorCollector::add:DEF001
 src/townlet/universe/errors.py::CompilationErrorCollector::check_and_raise:DEF001
-src/townlet/universe/raw_configs_v21.py::RawConfigsV21::brain_for_level::brain:ASG002
+src/townlet/universe/parsed_pack.py::ParsedPack::brain_for_level::brain:ASG002
 src/townlet/universe/source_map.py::::locate:DEF001
 src/townlet/universe/symbol_table.py::UniverseSymbolTable::::affordances:CALL003
 src/townlet/universe/symbol_table.py::UniverseSymbolTable::::variables:CALL003

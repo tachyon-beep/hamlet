@@ -23,7 +23,7 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.expressions import level_namespace
 from townlet.universe.compilers.rewards import CompiledRewards, RewardTerm
 from townlet.universe.declarations import DeclarationStore
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.vfs.namespace import REWARD_TERM
 from townlet.world.expression.checked import Origin, check_expr
 
@@ -39,7 +39,7 @@ def universe() -> CompiledUniverse:
 
 def _term(term_id: str, text: str) -> RewardTerm:
     """An unconditional step shaping term, checked in the level namespace and injected into its compiled program."""
-    namespace = level_namespace(RawConfigsV21.from_declarations(DeclarationStore.discover(PACK)), LEVEL)
+    namespace = level_namespace(ParsedPack.from_declarations(DeclarationStore.discover(PACK)), LEVEL)
     expr = check_expr(text, Origin(PACK, 1, 1, f"test:{term_id}"), REWARD_TERM, namespace)
     return RewardTerm(term_id, "shaping", "step", None, None, expr, False)
 

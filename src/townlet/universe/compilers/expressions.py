@@ -18,7 +18,7 @@ from townlet.identity import identity
 from townlet.universe.compilers.effects import EFFECT_HOOKS, effect_key, interaction_pipelines
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap
 from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import (
@@ -67,11 +67,11 @@ class CheckedExpressions:
         return types
 
 
-def _registry_roster(raw: RawConfigsV21) -> list[tuple[str, VariableScope, str, tuple[int, ...]]]:
+def _registry_roster(raw: ParsedPack) -> list[tuple[str, VariableScope, str, tuple[int, ...]]]:
     return [(v.id, v.scope, v.type, variable_element_shape(v)) for v in raw.variables.declarations if v.scope != VariableScope.ITEM]
 
 
-def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
+def _function_facts(raw: ParsedPack) -> FunctionFacts:
     return FunctionFacts(
         position_rank=raw.stratum.stratum.substrate.rank,
         day_lengths={
@@ -90,7 +90,7 @@ def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
     )
 
 
-def _namespace(raw: RawConfigsV21, facts: FunctionFacts) -> Namespace:
+def _namespace(raw: ParsedPack, facts: FunctionFacts) -> Namespace:
     item_profiles = {profile: {v.id: v.type for v in raw.variables.for_item_profile(profile)} for profile in raw.variables.item_profiles}
     return Namespace(variables=_registry_roster(raw), item_profiles=item_profiles).with_function_facts(facts)
 
@@ -99,7 +99,7 @@ def _level_facts(facts: FunctionFacts, name: str) -> FunctionFacts:
     return replace(facts, deployed={name: facts.deployed[name]}, day_lengths={name: facts.day_lengths[name]})
 
 
-def level_namespace(raw: RawConfigsV21, name: str) -> Namespace:
+def level_namespace(raw: ParsedPack, name: str) -> Namespace:
     """The namespace a level's own expressions resolve in: only its deployed affordances and clock."""
     facts = _function_facts(raw)
     return _namespace(raw, _level_facts(facts, name))
@@ -134,7 +134,7 @@ def expression_origin(source_map: SourceMap | None, experiment_dir: Path, key: s
     return Origin(experiment_dir, 1, 1, key)
 
 
-def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> CheckedExpressions:
+def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> CheckedExpressions:
     """Check every authored operand in the namespace that will supply its reads."""
     errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
     roster = raw.variables.declarations

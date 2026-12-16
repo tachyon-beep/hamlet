@@ -1,7 +1,7 @@
 """Experiment-level configuration DTO.
 
-This module defines the Pydantic DTO for experiment.yaml files in the v2.1
-configuration system. An experiment names the pack and carries its schema version and
+This module defines the Pydantic DTO for experiment.yaml files.
+An experiment names the pack and carries its schema version and
 human-readable metadata. Levels are discovered from ``levels/``; the experiment
 declaration does not list them.
 """

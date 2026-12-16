@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from townlet.config.actions_config import ActionsConfig
-from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.items_config import ItemsCatalogConfig
 from townlet.config.level_config import EnabledActionsConfig
 from townlet.environment.action_labels import PRESET_LABELS, CanonicalAction, directional_preset_labels
@@ -24,7 +24,7 @@ class ActionCompiler:
         substrate: SpatialSubstrate,
         actions: ActionsConfig,
         enabled_actions: EnabledActionsConfig,
-        affordances: AffordancesV2Config,
+        affordances: AffordancesConfig,
         items: ItemsCatalogConfig | None,
         action_label_overrides: dict[int, str] | None,
         *,

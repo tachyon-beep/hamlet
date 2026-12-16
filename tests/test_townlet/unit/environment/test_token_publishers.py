@@ -22,7 +22,7 @@ import torch
 
 import townlet.environment.token_publishers as token_publishers
 from townlet.agent.token_input import TokenInputAssembler
-from townlet.config.affordances_v2_config import AffordanceParamConfig
+from townlet.config.affordances_config import AffordanceParamConfig
 from townlet.environment.observation_encoder import TokenObservationEncoder, _split_variable_element_slots, build_token_observation_encoder
 from townlet.environment.token_publishers import (
     AffordanceTokenPublisher,

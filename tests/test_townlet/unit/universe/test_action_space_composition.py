@@ -18,7 +18,7 @@ def temp_config_with_global_actions():
     with tempfile.TemporaryDirectory() as tmpdir:
         config_path = Path(tmpdir)
 
-        # Copy static v2.1 action-space test pack as the base (known to compile successfully)
+        # Copy static action-space test pack as the base (known to compile successfully)
         repo_root = Path(__file__).parent.parent.parent.parent.parent
         source_config = repo_root / "configs" / "test" / "action_space" / "grid2d"
 

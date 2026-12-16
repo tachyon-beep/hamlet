@@ -16,7 +16,7 @@ import pyparsing
 import torch
 import yaml
 
-from townlet.config.arena_config import ArenaConfig, BoxZone, GridArena
+from townlet.config.arena_config import BoxZone, GridArena
 from townlet.config.rules_config import effective_rule_sources
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.schema import CommandNode
@@ -29,6 +29,7 @@ from townlet.universe.dto import UniverseMetadata
 from townlet.universe.dto.token_spec import degraded_lines, identity_keys
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.families import (
+    LEVEL_ARENA,
     FamilyHashes,
     HashContext,
     effective_values,
@@ -37,7 +38,7 @@ from townlet.universe.families import (
     pack_hashes,
     scope_values,
 )
-from townlet.universe.raw_configs_v21 import RawConfigsV21, RawLevel
+from townlet.universe.parsed_pack import ParsedLevel, ParsedPack
 from townlet.universe.token_hashes import (
     compute_observation_schema_hash,
     compute_token_layout_hash,
@@ -76,17 +77,17 @@ from .source_map import SourceMap, locate, variable_location_key
 from .stages import CompilationStage
 from .validation.limits import (
     MAX_CACHE_FILE_SIZE,
-    validate_v21_limits,
+    validate_pack_limits,
 )
 from .validation.references import build_symbol_table, resolve_references
-from .validation.semantics import grid_zone_error, validate_level_actions, validate_v21_semantics
+from .validation.semantics import grid_zone_error, validate_level_actions, validate_pack_semantics
 
 logger = logging.getLogger(__name__)
 
 COMPILER_VERSION = "0.1.0"
 
 
-def _write_ref_location(ref: tuple[str, str | int, int], raw: RawConfigsV21, level_name: str) -> str:
+def _write_ref_location(ref: tuple[str, str | int, int], raw: ParsedPack, level_name: str) -> str:
     """``file:line`` of one write a write-order refusal names."""
     kind, owner, write_index = ref
     if kind == "action":
@@ -102,7 +103,7 @@ def _write_ref_location(ref: tuple[str, str | int, int], raw: RawConfigsV21, lev
     return locate(raw.source_map, f"rules:rules[{owner}].writes[{write_index}]")
 
 
-def _write_order_message(refusal: WriteOrderRefusal, raw: RawConfigsV21, level_name: str) -> str:
+def _write_order_message(refusal: WriteOrderRefusal, raw: ParsedPack, level_name: str) -> str:
     """The located message for one write-order refusal."""
     first_at = _write_ref_location(refusal.first_ref, raw, level_name)
     second_at = _write_ref_location(refusal.second_ref, raw, level_name)
@@ -177,17 +178,17 @@ class UniverseCompiler:
                 logger.info("Cache stale for %s (%s); recompiling.", cache_path, "; ".join(staleness))
 
         self._log_stage(CompilationStage.PARSE)
-        raw = RawConfigsV21.from_declarations(declarations)
+        raw = ParsedPack.from_declarations(declarations)
         # Discovery retains source marks outside authored mapping keys;
         # the typed declaration products never receive metadata fields.
         source_map = declarations.source_map
 
         self._log_stage(CompilationStage.LIMITS)
-        validate_v21_limits(raw, experiment_dir, source_map)
+        validate_pack_limits(raw, experiment_dir, source_map)
 
         self._log_stage(CompilationStage.SEMANTICS)
         substrates = self._build_substrates(raw)
-        validate_v21_semantics(raw, experiment_dir, source_map)
+        validate_pack_semantics(raw, experiment_dir, source_map)
         arena_errors = CompilationErrorCollector(stage=CompilationStage.SEMANTICS.label)
         for name, level in raw.levels.items():
             location = locate(source_map, f"levels/{name}/arena", f"{experiment_dir}/levels/{name}/arena.yaml:1")
@@ -312,7 +313,7 @@ class UniverseCompiler:
         )
         return compiled
 
-    def _resolve_presentation(self, raw: RawConfigsV21, source_map: SourceMap) -> None:
+    def _resolve_presentation(self, raw: ParsedPack, source_map: SourceMap) -> None:
         """Stage 5 – a presentation entry must name a variable it can draw, or an affordance the pack declares.
 
         ``presentation.meters`` lists variables to draw as bars: each names a bounded agent-scope
@@ -391,7 +392,7 @@ class UniverseCompiler:
 
     def _stage_6_prepare_shared_artifacts(
         self,
-        raw: RawConfigsV21,
+        raw: ParsedPack,
         *,
         temporal_supported: bool,
         checked: CheckedExpressions,
@@ -410,7 +411,7 @@ class UniverseCompiler:
         )
 
     @staticmethod
-    def _build_substrates(raw: RawConfigsV21) -> dict[str, SpatialSubstrate]:
+    def _build_substrates(raw: ParsedPack) -> dict[str, SpatialSubstrate]:
         substrates = {}
         for name, level in raw.levels.items():
             try:
@@ -426,7 +427,7 @@ class UniverseCompiler:
 
     def _stage_7_compile_levels(
         self,
-        raw: RawConfigsV21,
+        raw: ParsedPack,
         experiment_dir: Path,
         *,
         substrates: dict[str, SpatialSubstrate],
@@ -486,9 +487,9 @@ class UniverseCompiler:
 
     def _compile_level(
         self,
-        raw: RawConfigsV21,
+        raw: ParsedPack,
         level_name: str,
-        level: RawLevel,
+        level: ParsedLevel,
         *,
         substrate: SpatialSubstrate,
         compiled_vfs_profiles: CompiledVFSProfiles | None,
@@ -665,7 +666,7 @@ class UniverseCompiler:
 
     def _stage_8_emit_artifact(
         self,
-        raw: RawConfigsV21,
+        raw: ParsedPack,
         experiment_dir: Path,
         cache_path: Path,
         write_cache: bool,
@@ -816,8 +817,8 @@ class UniverseCompiler:
         check_origins(compiled.effect_expressions)
         for name, cached in compiled.all_levels.items():
             level = scope_values(parsed, name)
-            arena = level["arena"]
-            if isinstance(arena, ArenaConfig) and isinstance(grid := arena.arena, GridArena):
+            arena = LEVEL_ARENA.read(level)
+            if arena is not None and isinstance(grid := arena.arena, GridArena):
                 # Only expand source boxes inside the already validated artifact's grid.
                 if cached.arena is None or not isinstance(cached.arena.arena, GridArena) or grid.sizes != cached.arena.arena.sizes:
                     raise ValueError(f"Compiled universe cache grid for {name!r} disagrees with the pack")

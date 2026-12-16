@@ -16,7 +16,7 @@ from townlet.universe.compiler import UniverseCompiler
 
 
 def _copy_experiment(tmp_path: Path) -> Path:
-    """Create a temporary copy of a v2.1 experiment pack for CLI tests."""
+    """Create a temporary copy of an experiment pack for CLI tests."""
     source = Path("configs/test/model_config")
     dest = tmp_path / "model_config"
     shutil.copytree(source, dest)

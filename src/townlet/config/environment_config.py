@@ -1,7 +1,7 @@
 """Environment-level configuration DTO.
 
-This module defines the Pydantic DTO for environment.yaml files in the v2.1
-configuration system. An environment declares the pack's affordance name registry.
+This module defines the Pydantic DTO for environment.yaml files.
+An environment declares the pack's affordance name registry.
 A meter is a variable: it is declared in the pack's ``variables`` with ``bounds``.
 """
 

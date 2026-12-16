@@ -376,7 +376,7 @@ class VectorizedHamletEnv:
         Initialize vectorized environment.
 
         Args:
-            universe: CompiledUniverse artifact produced by UniverseCompiler (v2.1 hierarchical configs)
+            universe: CompiledUniverse artifact produced by UniverseCompiler
             level_name: Which level to instantiate (e.g., "L0_0_minimal")
             num_agents: Number of parallel agents to simulate
             device: PyTorch device or device string (must be provided explicitly)
@@ -450,13 +450,13 @@ class VectorizedHamletEnv:
 
         # Metadata and observation activity
         # Experiment-level label for batching/logging, derived from experiment.yaml.
-        # experiment_name is mandatory in v2.1; treat missing or empty values as a configuration error.
+        # Reject a missing or empty experiment_name.
         experiment_root = self.universe.experiment.experiment
         experiment_label = getattr(experiment_root, "experiment_name", None)
         if not experiment_label:
             raise ValueError(
                 "Missing mandatory experiment_name in experiment.yaml. "
-                "Set experiment.experiment_name in your v2.1 experiment config and recompile."
+                "Set experiment.experiment_name in your experiment config and recompile."
             )
         self.experiment_batch_label = experiment_label
         # The compiled token artifact IS the observation ABI (unit-3 Task-10 cut).

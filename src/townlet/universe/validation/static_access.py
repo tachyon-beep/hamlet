@@ -10,7 +10,7 @@ from townlet.config.effects_config import CommandConfig, EffectScope
 from townlet.config.variables_config import VariableDeclaration
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
 from townlet.vfs.schema import VariableScope
@@ -88,7 +88,7 @@ ITEM_BINDINGS = EntityBindings("an item interaction", "item", "the item", "agent
 CUSTOM_ACTION_BINDINGS = EntityBindings("a custom action", None, _NO_ENTITY, "agent", "the acting agent")
 
 
-def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | None, target_types: Mapping[str, str]) -> None:
+def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None, target_types: Mapping[str, str]) -> None:
     """Refuse known denied writes and wrong-entity references independent of runtime branch selection.
 
     Refusals cite the authored site: an undeclared effect id, a target that denies the

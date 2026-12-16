@@ -304,9 +304,9 @@ def test_yaml_comment_is_not_content(tmp_path: Path) -> None:
 
 def test_variables_hash_is_canonical_content_of_the_parsed_declaration(tmp_path: Path) -> None:
     universe = _compile(_pack(tmp_path, "base"))
-    from townlet.universe.raw_configs_v21 import RawConfigsV21
+    from townlet.universe.parsed_pack import ParsedPack
 
-    raw = RawConfigsV21.from_experiment_dir(universe.experiment_dir)
+    raw = ParsedPack.from_experiment_dir(universe.experiment_dir)
     from townlet.universe.compilers.expressions import resolve_expressions
 
     checked = resolve_expressions(raw, raw.source_map)

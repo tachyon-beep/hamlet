@@ -60,7 +60,7 @@ def test_missing_directory_returns_a_located_preflight_diagnostic(tmp_path):
 
 def test_cache_modes_do_not_confuse_read_only_with_no_access(tmp_path, monkeypatch):
     from townlet.universe.compiled import CompiledUniverse
-    from townlet.universe.raw_configs_v21 import RawConfigsV21
+    from townlet.universe.parsed_pack import ParsedPack
 
     pack = _copy(tmp_path, "token_sums_only")
     assert compile_result(pack, cache="read").universe is not None
@@ -73,7 +73,7 @@ def test_cache_modes_do_not_confuse_read_only_with_no_access(tmp_path, monkeypat
         pytest.fail("unexpected cache read or repeated lowering")
 
     with monkeypatch.context() as scoped:
-        scoped.setattr(RawConfigsV21, "from_declarations", unexpected)
+        scoped.setattr(ParsedPack, "from_declarations", unexpected)
         warm = compile_result(pack, cache="read")
         assert warm.universe is not None and warm.diagnostics == built.diagnostics
     with monkeypatch.context() as scoped:

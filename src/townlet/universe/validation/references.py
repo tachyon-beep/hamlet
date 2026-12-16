@@ -7,14 +7,14 @@ from pathlib import Path
 from townlet.config.measures_config import EpisodeLength, FinalVariable, TerminalRate
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationErrorCollector, CompilationMessage
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
 from townlet.universe.symbol_table import UniverseSymbolTable
 
 
-def build_symbol_table(raw: RawConfigsV21, source_map: SourceMap | None = None) -> UniverseSymbolTable:
-    """Collect all named v2.1 entities into a symbol table."""
+def build_symbol_table(raw: ParsedPack, source_map: SourceMap | None = None) -> UniverseSymbolTable:
+    """Collect all named entities into a symbol table."""
     errors = CompilationErrorCollector(stage=CompilationStage.SYMBOLS.label)
     table = UniverseSymbolTable()
 
@@ -46,7 +46,7 @@ def build_symbol_table(raw: RawConfigsV21, source_map: SourceMap | None = None) 
     return table
 
 
-def validate_measure_sources(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+def validate_measure_sources(raw: ParsedPack, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
     """Check each effective declaration against the terminals and per-world values it will actually read."""
     scalars = {
         variable.id for variable in raw.variables.declarations if variable.scope in ("agent", "global") and variable.type == "scalar"
@@ -96,7 +96,7 @@ def validate_measure_sources(raw: RawConfigsV21, source_map: SourceMap | None, e
             )
 
 
-def item_profile_error(raw: RawConfigsV21, position: int, source_map: SourceMap | None) -> CompilationMessage | None:
+def item_profile_error(raw: ParsedPack, position: int, source_map: SourceMap | None) -> CompilationMessage | None:
     """Resolve a type's profile at its authored binding, including during editor queries."""
     assert raw.items is not None
     item = raw.items.item_types[position]
@@ -112,7 +112,7 @@ def item_profile_error(raw: RawConfigsV21, position: int, source_map: SourceMap 
     )
 
 
-def validate_item_profiles(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+def validate_item_profiles(raw: ParsedPack, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
     """Resolve catalog profiles before expression binding, including on cache decode."""
     if raw.items is not None:
         for position in range(len(raw.items.item_types)):
@@ -121,7 +121,7 @@ def validate_item_profiles(raw: RawConfigsV21, source_map: SourceMap | None, err
 
 
 def resolve_references(
-    raw: RawConfigsV21,
+    raw: ParsedPack,
     symbol_table: UniverseSymbolTable,
     experiment_dir: Path,
     source_map: SourceMap | None = None,

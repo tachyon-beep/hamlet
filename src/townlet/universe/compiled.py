@@ -1,4 +1,4 @@
-"""Immutable CompiledUniverse artifact with multi-level support (v2.1)."""
+"""Immutable CompiledUniverse artifact with multi-level support."""
 
 from __future__ import annotations
 
@@ -13,8 +13,7 @@ from typing import Any
 import msgpack  # type: ignore[import]
 
 from townlet.config.actions_config import ActionsConfig
-from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.arena_config import ArenaConfig
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.environment_config import EnvironmentConfig
@@ -23,13 +22,12 @@ from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
-from townlet.config.level_config import AuthoredLevelConfig, LevelConfig
-from townlet.config.measures_config import MeasureConfig, MeasuresConfig
+from townlet.config.level_config import LevelConfig
+from townlet.config.measures_config import MeasureConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig, effective_rule_sources
 from townlet.config.run_config import RunConfig
 from townlet.config.stratum_config import StratumConfig
-from townlet.config.variables_config import VariablesConfig
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.programs import LevelInteractions
 from townlet.effects.schema import CommandNode
@@ -70,6 +68,11 @@ from townlet.universe.dto.token_spec import (
     identity_keys,
 )
 from townlet.universe.families import (
+    AUTHORED_LEVEL,
+    LEVEL_ARENA,
+    LEVEL_MEASURES,
+    PACK_EFFECTS,
+    PACK_VARIABLES,
     FamilyHash,
     FamilyHashes,
     FamilyValues,
@@ -88,7 +91,7 @@ from townlet.universe.families import (
     resume_gate_hash,
     scoped_families,
 )
-from townlet.universe.raw_configs_v21 import RawConfigsV21, RawLevel
+from townlet.universe.parsed_pack import ParsedLevel, ParsedPack
 from townlet.universe.source_map import SourceMap
 from townlet.universe.token_hashes import (
     compute_observation_schema_hash,
@@ -344,7 +347,9 @@ class CompiledUniverse:
     stratum = RequiredConfig("stratum", StratumConfig)
     environment = RequiredConfig("environment", EnvironmentConfig)
     actions = RequiredConfig("actions", ActionsConfig)
-    pack_brain = RequiredConfig("brain", BrainConfig)
+    declared_variables = PACK_VARIABLES
+    declared_effects = PACK_EFFECTS
+    pack_brain = OptionalConfig("brain", BrainConfig)
     _items = OptionalConfig("items", ItemsCatalogConfig)
     presentation = OptionalConfig("presentation", PresentationConfig)
 
@@ -415,17 +420,18 @@ class CompiledUniverse:
         settings: LevelConfig
 
         substrate: SpatialSubstrate
-        arena = OptionalConfig("arena", ArenaConfig)
+        authored_settings = AUTHORED_LEVEL
+        arena = LEVEL_ARENA
         arena_hash = FamilyHash("arena_hash")
 
         brain = RequiredConfig("brain", BrainConfig)
-        affordances = RequiredConfig("affordances", AffordancesV2Config)
+        affordances = RequiredConfig("affordances", AffordancesConfig)
         rules = OptionalConfig("rules", RulesConfig)
         drive = RequiredConfig("drive", DriveConfig)
         learner = RequiredConfig("learner", LearnerConfig)
         run = RequiredConfig("run", RunConfig)
         evaluation = RequiredConfig("evaluation", EvaluationConfig)
-        measures = OptionalConfig("measures", MeasuresConfig)
+        measures = LEVEL_MEASURES
 
         @property
         def progress_declaration(self) -> MeasureConfig | None:
@@ -508,8 +514,7 @@ class CompiledUniverse:
                     pack_field = family.hash_field(False)
                     if family.key not in level.replacements and digest != pack_stamps[pack_field]:
                         raise ValueError(f"Compiled universe level {name!r} inherited {family.key} disagrees with {pack_field}")
-            authored = level.family_values["level"]
-            if not isinstance(authored, AuthoredLevelConfig) or level.settings.progress_measure != authored.progress_measure:
+            if level.settings.progress_measure != level.authored_settings.progress_measure:
                 raise ValueError(f"Compiled universe level {name!r} progress_measure disagrees with its declaration")
             bind_progress_measure(level.family_values, expected, name)
             _require_hashes(level.family_hashes, expected, prefix=f"all_levels.{name}.")
@@ -663,8 +668,7 @@ class CompiledUniverse:
             _require_level_name(name, meta["level_name"])
             level_families[name] = decode_families(meta, level_field, level=True)
 
-        variables = pack_values["variables"]
-        assert isinstance(variables, VariablesConfig)
+        variables = PACK_VARIABLES.read(pack_values)
         clock_errors = CompilationErrorCollector(stage="Compiled universe clock declaration")
         clocks = collect_clock_periods(
             variables,
@@ -676,16 +680,15 @@ class CompiledUniverse:
             clock_errors.check_and_raise()
         except CompilationError as exc:
             raise ValueError(str(exc)) from exc
-        levels: dict[str, RawLevel] = {}
+        levels: dict[str, ParsedLevel] = {}
         for name, (values, _, _) in level_families.items():
-            authored = values["level"]
-            assert isinstance(authored, AuthoredLevelConfig)
+            authored = AUTHORED_LEVEL.read(values)
             try:
                 resolved = clocks.resolve(authored)
             except ValueError as exc:
                 raise ValueError(f"Compiled universe cache field 'all_levels.{name}.level': {exc}") from exc
-            levels[name] = RawLevel(name, values, resolved)
-        declarations = RawConfigsV21(
+            levels[name] = ParsedLevel(name, values, resolved)
+        declarations = ParsedPack(
             family_values=pack_values,
             levels=levels,
             experiment_dir=Path(".") if experiment_dir is None else experiment_dir,

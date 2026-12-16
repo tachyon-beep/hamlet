@@ -12,7 +12,7 @@ from townlet.universe.ast_codec import encode_ast
 from townlet.universe.dto.action_metadata import RuntimeActionSpace
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
-from townlet.universe.raw_configs_v21 import RawLevel
+from townlet.universe.parsed_pack import ParsedLevel
 from townlet.universe.source_map import SourceMap, locate
 from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import Symbol
@@ -103,7 +103,7 @@ class CompiledLegality:
 
 
 def lower_legality(
-    level: RawLevel,
+    level: ParsedLevel,
     runtime_actions: RuntimeActionSpace,
     checked: Mapping[str, Expr],
     *,

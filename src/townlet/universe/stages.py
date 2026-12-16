@@ -14,7 +14,7 @@ class CompilationStage(Enum):
     """
 
     PREFLIGHT = (0, "Preflight validation")
-    PARSE = (1, "Parse v2.1 configs")
+    PARSE = (1, "Parse pack declarations")
     LIMITS = (2, "Enforce safety limits")
     SEMANTICS = (3, "Cross-validate semantics")
     SYMBOLS = (4, "Build symbol table")

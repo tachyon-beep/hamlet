@@ -11,7 +11,7 @@ from tests.test_townlet.unit.config.fixtures import (
     make_valid_params,
 )
 from townlet.config.level_config import LevelConfig
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 
 
 class TestLevelConfigValidation:
@@ -116,7 +116,7 @@ class TestLevelConfigLoading:
                 continue
 
             # Production packs resolve authored references before constructing runtime DTOs.
-            raw = RawConfigsV21.from_experiment_dir(config_dir.parent.parent)
+            raw = ParsedPack.from_experiment_dir(config_dir.parent.parent)
             config = raw.levels[config_dir.name].settings
             assert config.active_vision in {"global", "partial"}, f"{pack_name}: invalid active_vision"
             if config.active_vision == "partial":

@@ -11,7 +11,7 @@ import yaml
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path, level_document_path
 from tests.test_townlet.unit.config.fixtures import CONFIGS_DIR
 
-# Experiment/root-level files for the v2.1 test pack skeleton.
+# Experiment/root-level files for the test pack skeleton.
 TOP_LEVEL_FILES = [
     "experiment.yaml",
     "evaluation.yaml",
@@ -39,7 +39,7 @@ LEVEL_FILES = [
 ]
 LEVEL_CONTROL_FAMILIES = ("learner", "run", "evaluation", "level")
 
-# Source skeletons: v2.1 test experiment + level template.
+# Source skeletons: test experiment + level template.
 EXPERIMENT_SRC = CONFIGS_DIR / "test" / "model_config"
 LEVEL_TEMPLATE_SRC = CONFIGS_DIR / "test" / "model_config" / "levels" / "L0_test"
 

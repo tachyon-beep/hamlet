@@ -5,7 +5,7 @@ from dataclasses import FrozenInstanceError
 import pytest
 
 from townlet.config.actions_config import ActionsConfig
-from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.level_config import EnabledActionsConfig
 from townlet.config.stratum_config import GRIDND_MIN_RANK, MAX_POSITION_RANK
 from townlet.environment.action_labels import PRESET_LABELS, ActionLabels, CanonicalAction
@@ -118,7 +118,7 @@ def _compile_labels(substrate, preset):
         substrate,
         actions,
         EnabledActionsConfig(custom=[]),
-        AffordancesV2Config(version="1.0", affordances=[], traits={}),
+        AffordancesConfig(version="1.0", affordances=[], traits={}),
         items=None,
         action_label_overrides=None,
         source_map=None,

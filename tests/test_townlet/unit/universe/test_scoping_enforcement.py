@@ -173,11 +173,15 @@ def test_brain_need_not_have_a_pack_baseline(config_dir: Path) -> None:
 
     compiled = UniverseCompiler().compile(config_dir, use_cache=False)
 
-    assert compiled.pack_brain_hash is None
-    assert compiled.get_level("L0_test").brain_hash is not None
-    assert compiled.get_level("L0_test").brain_replaced
     encoded = compiled.to_dict()
-    assert CompiledUniverse.from_dict(encoded).to_dict() == encoded
+    restored = CompiledUniverse.from_dict(encoded)
+    assert restored.to_dict() == encoded
+    for result in (compiled, restored):
+        assert result.pack_brain is None
+        assert result.pack_brain_hash is None
+        assert result.get_level("L0_test").brain == compiled.get_level("L0_test").brain
+        assert result.get_level("L0_test").brain_hash is not None
+        assert result.get_level("L0_test").brain_replaced
     checkpoint: dict = {}
     attach_universe_metadata(checkpoint, compiled, "L0_test")
     assert checkpoint["pack_brain_hash"] is None

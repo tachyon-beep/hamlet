@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.universe.compiler import UniverseCompiler
@@ -78,7 +78,7 @@ def test_a_root_without_traits_is_refused_once_at_its_wrapper(tmp_path, family):
     [
         (VariablesConfig, {"version": "1.0", "item_profiles": [], "declarations": []}),
         (EffectsConfig, {"version": "1.0", "effect_definitions": []}),
-        (AffordancesV2Config, {"version": "1.0", "affordances": []}),
+        (AffordancesConfig, {"version": "1.0", "affordances": []}),
     ],
 )
 def test_the_root_field_has_no_default(schema, payload):

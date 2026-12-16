@@ -13,7 +13,7 @@ from townlet.universe.source_map import SourceMap, locate
 from townlet.universe.stages import CompilationStage
 
 if TYPE_CHECKING:
-    from townlet.universe.raw_configs_v21 import RawConfigsV21
+    from townlet.universe.parsed_pack import ParsedPack
 
 MAX_AFFORDANCES = 100
 MAX_ACTIONS = 300
@@ -27,7 +27,7 @@ MAX_VFS_PROFILES = 200
 MAX_ACTIVE_EFFECTS_PER_SCOPE = 64
 
 
-def validate_v21_limits(raw: RawConfigsV21, experiment_dir: Path, source_map: SourceMap | None) -> None:
+def validate_pack_limits(raw: ParsedPack, experiment_dir: Path, source_map: SourceMap | None) -> None:
     """Validate hard config-pack size and resource limits over loaded DTOs."""
     errors = CompilationErrorCollector(stage=CompilationStage.LIMITS.label)
     experiment_dir = Path(experiment_dir)
@@ -56,7 +56,7 @@ def validate_v21_limits(raw: RawConfigsV21, experiment_dir: Path, source_map: So
         item_count = len(raw.items.item_types)
         if item_count > MAX_ITEM_TYPES:
             errors.add(
-                f"Item catalog item_types exceeds safety limit for v2.1 configs: found {item_count} (max {MAX_ITEM_TYPES}).",
+                f"Item catalog item_types exceeds safety limit: found {item_count} (max {MAX_ITEM_TYPES}).",
                 code=ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED,
                 location=locate(source_map, "items", str(experiment_dir / "items")),
             )
@@ -87,7 +87,7 @@ def validate_v21_limits(raw: RawConfigsV21, experiment_dir: Path, source_map: So
         axes = grid_axis_sizes(level.arena)
         if axes is not None and (grid_capacity := math.prod(axes)) > MAX_GRID_CELLS:
             errors.add(
-                f"Substrate grid size exceeds safety limit for v2.1 configs: {grid_capacity} cells (max {MAX_GRID_CELLS}).",
+                f"Substrate grid size exceeds safety limit: {grid_capacity} cells (max {MAX_GRID_CELLS}).",
                 code=ErrorCode.GRID_SIZE_LIMIT_EXCEEDED,
                 location=locate(source_map, f"levels/{level_name}/arena", str(experiment_dir / "levels" / level_name / "arena.yaml")),
             )

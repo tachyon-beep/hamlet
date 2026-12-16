@@ -1,4 +1,4 @@
-"""Tests for StratumConfig DTO (v2.1 stratum.yaml)."""
+"""Tests for StratumConfig DTO (stratum.yaml)."""
 
 from pathlib import Path
 
@@ -14,7 +14,7 @@ from townlet.config.stratum_config import (
 
 
 class TestStratumConfigLoading:
-    """Test loading StratumConfig from real v2.1 YAML."""
+    """Test loading StratumConfig from real YAML."""
 
     def test_load_from_model_config_stratum_yaml(self):
         """Load stratum.yaml from the canonical model_config pack."""

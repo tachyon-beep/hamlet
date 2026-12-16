@@ -21,7 +21,7 @@ from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.world.expression.domain import ExpressionDomainError
 from townlet.world.expression.frame import Frame
 
@@ -151,7 +151,7 @@ def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):
     universe = UniverseCompiler().compile(pack)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard", "grove"))
 
-    raw = RawConfigsV21.from_declarations(DeclarationStore.discover(pack))
+    raw = ParsedPack.from_declarations(DeclarationStore.discover(pack))
     schema = SpawnPredicateReads.namespace(
         variables=VFSCompiler().build_runtime_variables(
             raw.variables,

@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Protocol, cast, overload
 from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
 from townlet.config.actions_config import ActionsConfig
-from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.arena_config import ArenaConfig, GridArena
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
@@ -81,8 +81,12 @@ class RequiredConfig[M: BaseModel]:
     def __get__(self, instance: Any, owner: type) -> RequiredConfig[M] | M:
         if instance is None:
             return self
-        value = cast(Lookup, instance).family_values[self.key]
-        assert isinstance(value, self.schema)
+        return self.read(cast(Lookup, instance).family_values)
+
+    def read(self, values: FamilyValues) -> M:
+        value = values[self.key]
+        if not isinstance(value, self.schema):
+            raise ValueError(f"Family {self.key!r} requires {self.schema.__name__}, got {type(value).__name__}")
         return value
 
 
@@ -98,9 +102,22 @@ class OptionalConfig[M: BaseModel]:
     def __get__(self, instance: Any, owner: type) -> OptionalConfig[M] | M | None:
         if instance is None:
             return self
-        value = cast(Lookup, instance).family_values[self.key]
-        assert value is None or isinstance(value, self.schema)
+        return self.read(cast(Lookup, instance).family_values)
+
+    def read(self, values: FamilyValues) -> M | None:
+        value = values[self.key]
+        if value is not None and not isinstance(value, self.schema):
+            raise ValueError(f"Family {self.key!r} requires {self.schema.__name__} or None, got {type(value).__name__}")
         return value
+
+
+# Share each descriptor across parsed and compiled products. During decoding,
+# read the same typed value before the enclosing product can be constructed.
+PACK_VARIABLES = RequiredConfig("variables", VariablesConfig)
+PACK_EFFECTS = OptionalConfig("effects", EffectsConfig)
+AUTHORED_LEVEL = RequiredConfig("level", AuthoredLevelConfig)
+LEVEL_ARENA = OptionalConfig("arena", ArenaConfig)
+LEVEL_MEASURES = OptionalConfig("measures", MeasuresConfig)
 
 
 class HashLookup(Protocol):
@@ -484,7 +501,7 @@ FAMILIES: tuple[Family[Any], ...] = (
     Family("level", AuthoredLevelConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME, lower=_lower_level, verify_on_export=True),
     Family(
         "affordances",
-        AffordancesV2Config,
+        AffordancesConfig,
         Scope.LEVEL_WITH_PACK_DEFAULT,
         True,
         Catalog({"affordances": _field("name")}, frozenset({"version"}), frozenset({"traits"})),
@@ -592,9 +609,9 @@ def effective_values(pack: FamilyValues, level: FamilyValues) -> tuple[FamilyVal
                 result[family.key] = pack[family.key]
             else:
                 replacements.add(family.key)
-    arena = result["arena"]
-    if isinstance(arena, ArenaConfig) and isinstance(arena.arena, GridArena):
-        result["arena"] = ArenaConfig(arena=arena.arena.lower_zones())
+    arena = LEVEL_ARENA.read(result)
+    if arena is not None and isinstance(arena.arena, GridArena):
+        result[LEVEL_ARENA.key] = ArenaConfig(arena=arena.arena.lower_zones())
     return result, frozenset(replacements)
 
 
@@ -608,9 +625,9 @@ def _scope_hashes(values: FamilyValues, ctx: HashContext, *, level: bool) -> Fam
 
 def bind_progress_measure(values: FamilyValues, hashes: FamilyHashes, level_name: str | None) -> None:
     """Only the selected declaration feeds training. Reporting-only changes allow resume."""
-    selected = cast(AuthoredLevelConfig, values["level"]).progress_measure
+    selected = AUTHORED_LEVEL.read(values).progress_measure
     if selected is not None:
-        measures = cast(MeasuresConfig | None, values["measures"])
+        measures = LEVEL_MEASURES.read(values)
         if measures is None or selected not in measures.measures:
             raise ValueError(f"Missing progress_measure {selected!r} for level {level_name!r}")
         hashes["level_hash"] = identity((hashes["level_hash"], measures.measures[selected]))

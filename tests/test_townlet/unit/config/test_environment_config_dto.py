@@ -1,4 +1,4 @@
-"""Tests for EnvironmentConfig DTO (v2.1 environment.yaml)."""
+"""Tests for EnvironmentConfig DTO (environment.yaml)."""
 
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from townlet.config.environment_config import EnvironmentConfig
 
 
 class TestEnvironmentConfigLoading:
-    """Test loading EnvironmentConfig from real v2.1 YAML."""
+    """Test loading EnvironmentConfig from real YAML."""
 
     def test_load_from_model_config_environment_yaml(self):
         """Load environment.yaml from the canonical model_config pack."""

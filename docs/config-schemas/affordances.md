@@ -1,7 +1,7 @@
 # Affordances Configuration
 
 An affordance is a place an agent can INTERACT with. The DTO is `AffordanceParamConfig`
-(`src/townlet/config/affordances_v2_config.py`), and its complete field set is:
+(`src/townlet/config/affordances_config.py`), and its complete field set is:
 
 `name` · `interaction_type` · `duration_ticks` · `available_when` · `requires` · `interactions`
 

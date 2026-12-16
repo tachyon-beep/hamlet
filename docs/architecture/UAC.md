@@ -344,8 +344,8 @@ scales an interaction's benefit, never its cost. A spatial
 level places each enabled affordance in its arena (`STRATA.md`). Affordance-scope variables give
 each affordance its own state row per world, which is how a depletable stock or a per-affordance
 yield is declared (`docs/config-schemas/variables.md`, "Per-affordance initial values").
-Reference: `config/affordances_v2_config.py`; `docs/config-schemas/affordances.md` (at
-00f971ec it describes the DTO; it carried a staleness banner at 07b865072).
+The [current DTO](../../src/townlet/config/affordances_config.py) and
+[author guide](../config-schemas/affordances.md) describe the level declaration.
 
 ### 4.7 Terminals: the only ending fact
 

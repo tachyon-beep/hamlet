@@ -161,6 +161,21 @@ Validate each converted pack, recompile it and start a new training run.
 - Remove the unused checkpoint ending. Recovery validates each committed world's
   recorded ending and can still discard an incomplete suffix.
 
+#### Python API cleanup
+
+- The parser now returns `ParsedPack` and `ParsedLevel`. Use `AffordancesConfig`
+  for the current declaration type. Typed family accessors preserve the effective
+  per-level overrides and the on-disk identity of existing 0.2.1 artifacts.
+- Remove obsolete action-label helpers, unused effect cancellation and unreachable
+  validation paths.
+- `load_v21_configs`, the `raw_configs_v21` and `affordances_v2_config` modules and
+  the `validate_v21_*` functions are gone. The `ErrorCode` members
+  `TEMPORAL_DAY_LENGTH_MISSING`, `LEVEL_DRIVE_MISSING` and
+  `LEVEL_DRIVE_EXTRINSIC_MISSING` are removed; the parser already refuses those cases.
+- Stage 1 diagnostics now read "Parse pack declarations", and the limits messages
+  no longer mention v2.1. `family_schema("affordances")` titles the schema
+  `AffordancesConfig`. No hash or artifact changes.
+
 ### 0.2.0 pre-release
 
 - Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.

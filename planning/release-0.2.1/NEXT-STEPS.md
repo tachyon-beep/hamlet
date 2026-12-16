@@ -1,5 +1,11 @@
 # Hamlet 0.2.1: next steps, urgent bugs first (13 Dec 2026)
 
+**16 December 2026.** Work through A42 and part of A43 landed in #212 or earlier. We reviewed
+the 54 issues open at the start of T5 and T6. See [the integration record](WORKPLAN.md),
+[the remaining priorities](ISSUE-REVIEW.md) and [the learning results](../../docs/experiments/learning-0.2.1.md).
+The [owner decisions](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026) allow step B to start.
+The [teaching follow-up](https://github.com/tachyon-beep/hamlet/issues/213) is separate from the original 54.
+
 The order of work for 0.2.1. `ACTIVITIES.md` stays the catalogue of activities (A01-A49) and `RECONCILE.md` the evidence; where this file's order differs from ACTIVITIES.md's phases, this file wins (section D says why). Basis: `release-0.2.1` at `c155e443`, open issues #87-#178, open PRs #179-#185. Line references are at that commit; re-check before relying on them.
 
 Implementation of every package goes to Codex on the sol model; the integration agent reviews each PR, and the migration train (section C) as a whole before it lands. Everything lands on `release-0.2.1` (sub-branches merge into it, never into `main`). No CI config changes are planned; a separate agent owns those.
@@ -20,7 +26,7 @@ Implementation of every package goes to Codex on the sol model; the integration 
 | 6 | U5 Remove global and silent fallbacks (#141, #140) | urgent bug | nothing | no |
 | 7 | E1 Evaluation names terminal and outcome (A06, #176) | gap, no pack change | P0 | no |
 | 8 | T Migration train: every pack-breaking change, one break (A05, A07, A08, A10-A16, A18, A19) | gap | P0, U1 | no (Q2 decided) |
-| 9 | L Learning check on the final schema (A09) | gap | T | Q1 after it |
+| 9 | L Learning check on the final schema (A09) | gap | T | Q1 decided 16 Dec |
 | 10 | R Compare command and reference packs (A17, A20) | gap | T | no |
 | 11 | U6 Low-urgency integrity bugs (#168, #172, #169, #173) | bug | nothing | no |
 | 12 | Phases 8-10 as ACTIVITIES.md has them (A32-A43) | gap / hygiene | T | Q4 only for filing |
@@ -114,7 +120,7 @@ Tracks (parallel Codex work into the integration branch, each reviewed as its ow
 
 ### L. Learning check on the final schema (A09).
 - Run after the train lands: held-out worlds, a declared measure, declared baselines. Report L0_0, L0_5, L1 and the Delirium A/B contrast.
-- **Then the owner answers Q1** (does it gate step B).
+- [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Step B may start. Track [teaching-level quality](https://github.com/tachyon-beep/hamlet/issues/213) separately.
 
 ### R. Comparison and reference packs (A17, A20).
 - A17: compare two runs on one declared measure over the held-out worlds. A20: Zyjkl, then the A/B pair compared in CI, then #109's mechanics catalogue.
@@ -141,8 +147,8 @@ Phases 8-10 (A32-A43) as ACTIVITIES.md has them; all of them come after the trai
 
 ## F. Questions only the owner can answer
 
-1. **Q1, unchanged:** does the learning check gate step B? Asked after L, not before.
+1. **Q1.** [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Step B may start. Track [teaching-level quality](https://github.com/tachyon-beep/hamlet/issues/213) separately.
 2. **Q2, terminal timing.** [Decided 15 Dec](../../docs/architecture/OPEN_QUESTIONS.md#15-dec-2026). Keep float32 comparisons. Warn on sampled thresholds near the rounding error in `check`.
-3. **[OBVIOUS] Q3: park #135.** Unchanged; nothing in this plan waits on it.
-4. **[OBVIOUS] Q4: file issues for work with none.** Unchanged; affects only whether T1, T2, T4 and T7 get public issues.
+3. **Q3.** [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Review [item identity](https://github.com/tachyon-beep/hamlet/issues/135) now. The v3 observation rule still applies.
+4. **Q4.** [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Open only the [teaching-quality issue](https://github.com/tachyon-beep/hamlet/issues/213). Other unfiled activities stay in this plan.
 5. **Answered 13 Dec: one migration.** The owner ruled that schema changes fold into one move so packs and checkpoints break once. Consequence: held-out evaluation, measures and the learning check arrive after the whole break.

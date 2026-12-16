@@ -1,4 +1,4 @@
-"""Strict semantic helpers for v2.1 universe compilation."""
+"""Strict semantic helpers for universe compilation."""
 
 from __future__ import annotations
 
@@ -25,13 +25,13 @@ from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 from townlet.training.per_sampling import SUCCESSIVE
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector, CompilationMessage
-from townlet.universe.raw_configs_v21 import RawConfigsV21, RawLevel
+from townlet.universe.parsed_pack import ParsedLevel, ParsedPack
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
 
 
 def validate_item_placements(
-    raw: RawConfigsV21,
+    raw: ParsedPack,
     experiment_dir: Path,
     source_map: SourceMap | None,
     errors: CompilationErrorCollector,
@@ -90,7 +90,7 @@ def validate_item_placements(
                     )
 
 
-def _validate_item_arena(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+def _validate_item_arena(raw: ParsedPack, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
     """An item arena needs catalog entries and a profile to store its rows in."""
     items = raw.items
     if items is None or not items.has_arena:
@@ -199,7 +199,7 @@ def _validate_grid_capacity(
             )
 
 
-def validate_arena_placement(level: RawLevel, location: str, errors: CompilationErrorCollector, *, source_map: SourceMap | None) -> None:
+def validate_arena_placement(level: ParsedLevel, location: str, errors: CompilationErrorCollector, *, source_map: SourceMap | None) -> None:
     """Check the arena against the level roster and its own geometry."""
     if level.arena is None:
         return
@@ -302,9 +302,9 @@ def validate_arena_placement(level: RawLevel, location: str, errors: Compilation
 
 
 def validate_level_actions(
-    level: RawLevel,
+    level: ParsedLevel,
     substrate: SpatialSubstrate,
-    raw: RawConfigsV21,
+    raw: ParsedPack,
     location: str,
     errors: CompilationErrorCollector,
 ) -> None:
@@ -456,7 +456,7 @@ def validate_level_actions(
             return
 
 
-def _validate_per_affordance_initial_values(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+def _validate_per_affordance_initial_values(raw: ParsedPack, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
     """A per-affordance initial value names affordances the pack declares, and covers every one a level deploys.
 
     Keyed by affordance name, the mapping is pack scope while the rows are a level's: each
@@ -488,7 +488,7 @@ def _validate_per_affordance_initial_values(raw: RawConfigsV21, source_map: Sour
 
 
 def _learner_cross_checks(
-    level: RawLevel,
+    level: ParsedLevel,
     *,
     brain: BrainConfig,
     directory: Path,
@@ -616,7 +616,7 @@ def _learner_cross_checks(
         )
 
 
-def validate_evaluation_inputs(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+def validate_evaluation_inputs(raw: ParsedPack, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
     """Check held-out IDs and the effective protocol for both source and artifact inputs."""
     for level in raw.levels.values():
         identity = level.run.identity
@@ -641,8 +641,8 @@ def validate_evaluation_inputs(raw: RawConfigsV21, source_map: SourceMap | None,
                 )
 
 
-def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map: SourceMap | None) -> None:
-    """Validate v2.1 semantic constraints after typed config loading.
+def validate_pack_semantics(raw: ParsedPack, experiment_dir: Path, source_map: SourceMap | None) -> None:
+    """Validate semantic constraints after typed config loading.
 
     ``source_map`` upgrades declaration identities to their actual file:line
     origins. Filesystem discovery and scope validation belong to the frontend.
@@ -651,15 +651,6 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
 
     validate_evaluation_inputs(raw, source_map, errors)
     temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
-    for level_name, level in raw.levels.items():
-        day_length = level.settings.day_length
-        if temporal_supported and level.settings.active_temporal:
-            if day_length is None or day_length <= 0:
-                errors.add(
-                    "level.day_length must be >0 when temporal_support is enabled and active_temporal=true.",
-                    code=ErrorCode.TEMPORAL_DAY_LENGTH_MISSING,
-                    location=locate(source_map, f"levels/{level_name}/level", str(experiment_dir / "levels" / level_name / "level")),
-                )
 
     # A multi_tick affordance needs a tick schedule to progress through. Without
     # active temporal mechanics its interaction can be started and never completes,
@@ -749,24 +740,5 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
         validate_arena_placement(
             level, locate(source_map, f"levels/{level_name}/arena", str(level_dir / "arena")), errors, source_map=source_map
         )
-
-    for level_name, level in raw.levels.items():
-        level_path = experiment_dir / "levels" / level_name / "drive"
-        drive = getattr(level, "drive", None)
-
-        if drive is None:
-            errors.add(
-                f"drive is required for level {level_name}.",
-                code=ErrorCode.LEVEL_DRIVE_MISSING,
-                location=locate(source_map, f"levels/{level_name}/drive", str(level_path)),
-            )
-            continue
-
-        if getattr(drive, "extrinsic", None) is None:
-            errors.add(
-                f"drive.extrinsic is required for level {level_name}.",
-                code=ErrorCode.LEVEL_DRIVE_EXTRINSIC_MISSING,
-                location=locate(source_map, f"levels/{level_name}/drive", str(level_path)),
-            )
 
     errors.check_and_raise()

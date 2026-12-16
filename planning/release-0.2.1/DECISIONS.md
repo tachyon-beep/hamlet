@@ -1,6 +1,6 @@
-# Decisions for 0.2.1 (13 Dec 2026)
+# Decisions for 0.2.1
 
-Where every decision that bears on this release is written down, so the integration agent starts from one place.
+Release decisions through 16 December 2026 and links to the architecture register.
 
 ## Where the register lives
 
@@ -18,11 +18,12 @@ See [the 13 Dec release decisions](../../docs/architecture/OPEN_QUESTIONS.md#rel
 
 ## Release questions
 
-See `NEXT-STEPS.md` §F. In short:
-1. Does the learning check gate step B? Asked after the learning check (L).
+See [the release plan](NEXT-STEPS.md#f-questions-only-the-owner-can-answer) for the context.
+
+1. **Q1.** [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Step B may start. Track [teaching-level quality](https://github.com/tachyon-beep/hamlet/issues/213) separately.
 2. [Decided 15 Dec](../../docs/architecture/OPEN_QUESTIONS.md#15-dec-2026). Keep float32 terminal comparisons and warn in `check`.
-3. [OBVIOUS] Park #135 under the v3 item ruling?
-4. [OBVIOUS] File public issues for work that has none?
+3. **Q3.** [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Review [item identity](https://github.com/tachyon-beep/hamlet/issues/135) now. The v3 observation rule still applies.
+4. **Q4.** [Decided 16 Dec](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026). Open only the [teaching-quality issue](https://github.com/tachyon-beep/hamlet/issues/213). Other unfiled activities stay in this plan.
 
 ## Triage drops this plan reopens
 

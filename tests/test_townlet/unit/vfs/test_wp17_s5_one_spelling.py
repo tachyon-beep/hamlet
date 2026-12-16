@@ -507,10 +507,10 @@ def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_pa
     from townlet.universe.compilers.effects import EffectsCompiler
     from townlet.universe.compilers.vfs import VFSCompiler
     from townlet.universe.declarations import DeclarationStore
-    from townlet.universe.raw_configs_v21 import RawConfigsV21
+    from townlet.universe.parsed_pack import ParsedPack
 
     universe = _compile(ITEMS)
-    raw = RawConfigsV21.from_declarations(DeclarationStore.discover(ITEMS))
+    raw = ParsedPack.from_declarations(DeclarationStore.discover(ITEMS))
     compiled = (
         EffectsCompiler()
         .build_symbols(

@@ -16,7 +16,7 @@ from typing import Any
 HAMLET_ROOT = Path(__file__).parent.parent.parent.parent.parent
 CONFIGS_DIR = HAMLET_ROOT / "configs"
 
-# Config v2.1: Only active levels
+# Only active levels
 PRODUCTION_CONFIG_PACKS = {
     "L0_0_minimal": CONFIGS_DIR / "default_curriculum" / "levels" / "L0_0_minimal",
     "L0_5_dual_resource": CONFIGS_DIR / "default_curriculum" / "levels" / "L0_5_dual_resource",

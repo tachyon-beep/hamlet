@@ -22,7 +22,7 @@ from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.expressions import resolve_expressions
 from townlet.universe.dto import LevelSummary
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.stages import CompilationStage
 
 PACK = Path("configs/default_curriculum")
@@ -208,7 +208,7 @@ def test_every_level_checks_a_pack_operand_to_one_identity(tmp_path: Path) -> No
     (wait,) = document["actions"]["custom_actions"]
     wait["when"] = "energy > 0.1"  # reads a pack variable at every level
     actions.write_text(yaml.safe_dump(document, sort_keys=False))
-    raw = RawConfigsV21.from_experiment_dir(pack)
+    raw = ParsedPack.from_experiment_dir(pack)
     checked = resolve_expressions(raw, raw.source_map)
 
     assert "actions:WAIT:when" in checked.pack_operands
