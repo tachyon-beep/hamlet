@@ -168,6 +168,13 @@ Validate each converted pack, recompile it and start a new training run.
   per-level overrides and the on-disk identity of existing 0.2.1 artifacts.
 - Remove obsolete action-label helpers, unused effect cancellation and unreachable
   validation paths.
+- `load_v21_configs`, the `raw_configs_v21` and `affordances_v2_config` modules and
+  the `validate_v21_*` functions are gone. The `ErrorCode` members
+  `TEMPORAL_DAY_LENGTH_MISSING`, `LEVEL_DRIVE_MISSING` and
+  `LEVEL_DRIVE_EXTRINSIC_MISSING` are removed; the parser already refuses those cases.
+- Stage 1 diagnostics now read "Parse pack declarations", and the limits messages
+  no longer mention v2.1. `family_schema("affordances")` titles the schema
+  `AffordancesConfig`. No hash or artifact changes.
 
 ### 0.2.0 pre-release
 

@@ -27,9 +27,11 @@ must be refused here, with its `file:line`, before a world is built.
 
 ## Parsing a pack in 0.2.1
 
-Use [`ParsedPack.from_experiment_dir`](../../src/townlet/universe/parsed_pack.py)
-for validated declarations, including one `ParsedLevel` per level. The
-[authoring API](../config-schemas/authoring.md) returns diagnostics or a
+[`ParsedPack.from_experiment_dir`](../../src/townlet/universe/parsed_pack.py)
+parses each declaration against its schema (stage 1 only) and returns one
+`ParsedLevel` per level. It does not run preflight or the limits, semantic and
+reference checks. For a fully checked pack, use the
+[authoring API](../config-schemas/authoring.md), which returns diagnostics or a
 compiled universe. The [affordance declaration](../../src/townlet/config/affordances_config.py)
 retains its stored hash tag so changing the Python name preserves resume
 and transfer identity. The older source locations below refer to the

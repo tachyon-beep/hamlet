@@ -55,10 +55,6 @@ class ParsedLevel:
     brain = OptionalConfig("brain", BrainConfig)
     items_appearance = OptionalConfig("items_appearance", ItemsAppearanceConfig)
 
-    @property
-    def level_dir(self) -> str:
-        return self.name
-
 
 @dataclass(frozen=True)
 class ParsedPack:
