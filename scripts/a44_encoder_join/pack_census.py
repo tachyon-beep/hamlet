@@ -17,7 +17,9 @@ one 39-row block", which has the same row counts as today's pack with an arena o
 
 Part 3 [counted]. Over every pack under ``configs/``, by top-level family key in the YAML: packs
 with item types, packs that expose an item variable, packs that declare an item profile no type
-uses, packs with an affordance-scope variable, packs with a variable trait, and the encoder type.
+uses, packs with an affordance-scope variable, packs with a variable trait, the encoder type, and
+the order in which scopes appear among a pack's registry variables (all of them, and the exposed
+ones), which is what a rule for the order of member rows has to preserve.
 
 Part 4 [compiled]. For every pack that compiles and declares an item profile:
 ``compute_variable_schema_hash`` as stamped, and again with the profile mapping a group
@@ -118,9 +120,15 @@ def encoder_types(node, found):
             encoder_types(value, found)
 
 
+def runs(scopes):
+    """The scopes in order of appearance, with repeats of the same scope in a row collapsed."""
+    return tuple(scope for index, scope in enumerate(scopes) if index == 0 or scopes[index - 1] != scope)
+
+
 def declared(pack):
     fams = families(pack)
     types, profiles, exposed, scopes, traits = [], [], [], Counter(), False
+    order_all, order_exposed = [], []
     for items in fams.get("items", []):
         types += [(t["id"], t.get("item_profile")) for t in (items or {}).get("item_types") or []]
     for variables in fams.get("variables", []):
@@ -128,7 +136,12 @@ def declared(pack):
         profiles += list(variables.get("item_profiles") or [])
         traits = traits or bool(variables.get("traits"))
         for declaration in variables.get("declarations") or []:
-            scopes[declaration.get("scope")] += 1
+            scope = declaration.get("scope")
+            scopes[scope] += 1
+            if scope != "item":
+                order_all.append(scope)
+                if declaration.get("exposed_to"):
+                    order_exposed.append(scope)
             if declaration.get("scope") == "item" and declaration.get("exposed_to"):
                 exposed.append(f"{declaration.get('item_profile')}.{declaration['id']}")
     encoders = set()
@@ -141,6 +154,8 @@ def declared(pack):
         "scopes": scopes,
         "variable_traits": traits,
         "encoders": sorted(encoders),
+        "order_all": runs(order_all),
+        "order_exposed": runs(order_exposed),
     }
 
 
@@ -183,6 +198,8 @@ def part_3():
     print("packs with an affordance-scope variable", sorted(n for n, f in facts.items() if f["scopes"]["affordance"]))
     print("packs with a variable trait", sorted(n for n, f in facts.items() if f["variable_traits"]))
     print("encoder types", dict(Counter(tuple(f["encoders"]) for f in facts.values())))
+    print("scope order, exposed registry variables", dict(Counter(f["order_exposed"] for f in facts.values())))
+    print("scope order, all registry variables", dict(Counter(f["order_all"] for f in facts.values())))
     print("token_set packs with item types", sorted(set(token_set) & set(with_types)))
     print("token_set packs exposing an item variable", sorted(set(token_set) & set(exposing)))
     return facts
