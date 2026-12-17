@@ -247,3 +247,134 @@ All 200 processes together took 58,966 s. A 120,000-step fit on the larger set u
 | `representation__<level>__loss.csv` | The loss curve of every fit, one point per 250 steps. Added with `git add -f`. |
 | `representation_summary.json` | The numbers behind the findings document. |
 | `representation_timings.txt` | Seconds per data collection, fit and rollout. |
+
+## Third step: one change to exploration, trained
+
+These scripts train the declared learner on L0_5 with the learning study's own worker:
+three seeds as the study trained them and three with `learner.behaviour.decay: 0.9995`
+in a pack copy. The declaration is in
+[`docs/experiments/teaching-quality-213-training.md`](../../docs/experiments/teaching-quality-213-training.md).
+**The declared runs have not been made.** What has run is a wiring test on CPU, recorded
+in `results/training_smoke.txt`. Its numbers are not results.
+
+| File | Role |
+| --- | --- |
+| `train_experiment.py` | The whole experiment in one command: pack copies, training, evaluations, training-time behaviour, report. Resumable. |
+| `train_arm.py` | One arm and seed: the study's `prepare_pack`, the named edits, then `scripts/learning_check/train_worker.py` unchanged. |
+| `train_eval.py` | One evaluation with the stock evaluator, at the declared exploration or with an epsilon override, keeping the energy before every SLEEP. |
+| `training_behaviour.py` | Read-only. Counts SLEEPs and their energy from a run's database, event files and recording. Works on the study's existing runs. |
+| `train_report.py` | Tabulates an experiment directory, checks the control against the study and applies the declared rule. |
+
+### Run the declared experiment
+
+From the repository root, on the machine that ran the learning study, with the
+environment synced (`uv sync --locked --all-extras`):
+
+```sh
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  uv run python scripts/teaching_quality_213/train_experiment.py \
+    --design declared --out .cache/tq213-training --gpus "" --jobs 6
+```
+
+- `--design declared` is the design in the declaration: seeds 42, 43 and 44, two arms,
+  500,000 live transitions per run, a checkpoint every 100 batch episodes, a recording
+  of world 0, the study's three evaluations of ten episodes, and 50-episode evaluations
+  at the declared exploration and with exploration off. The values are in `DESIGNS` at
+  the top of the script.
+- `--gpus ""` is CPU. The study's L0_5 runs record device `cpu` with
+  `CUDA_VISIBLE_DEVICES` empty and one thread (read,
+  `docs/experiments/learning-0.2.1.json`). The declaration names the same device for
+  both arms. A device list such as `--gpus 0,1` pins each pipeline to the least-loaded
+  device, as the study's orchestrator does. The report then issues no verdict, because
+  the runs would not be the ones declared. No CUDA run has been made or tested from here.
+- `--jobs 6` runs the six arm-and-seed pipelines at once. Use fewer on a machine with
+  fewer free cores.
+- `--out` holds checkpoints, databases, recordings and pack copies. `.cache/` is ignored
+  by the repository. Allow 20 GB (inferred: a checkpoint was 20 MB with 12,000
+  transitions in replay, and replay holds 100,000).
+
+Run the same command again after an interruption. Finished steps are kept, a training
+run continues from its last checkpoint, and each run's `launches.txt` lists every launch.
+A second launcher in the same directory is refused while any worker of the first is
+alive. A directory that holds another design, device list or source revision is refused.
+
+When it finishes, `<out>/report` holds:
+
+| File | Content |
+| --- | --- |
+| `training__report.md` | Runs, pipeline checks, the control against the study, held-out tables per seed for greedy and declared exploration on both cohorts, the paired difference, the declared rule and its verdict, training-time behaviour per run. |
+| `training__summary.json` | The numbers behind the report. |
+| `training__heldout_episodes.csv` | One line per arm, seed, setting, world and episode: steps, ending, return, WAITs, SLEEPs and the lowest energy at a SLEEP. |
+| `training__<arm>__seed<N>__world_episodes.csv` | Training: one line per batch episode and world. |
+| `training__pack_diffs.txt` | Each pack copy against the shipped pack. |
+
+To record the results, copy `<out>/report/*` into `results/`, add the CSV files with
+`git add -f`, and extend the findings document with a dated Results section. The report
+files carry no absolute path. Nothing else under `<out>` belongs in the repository.
+
+### Expected wall time
+
+| Where | Training | Whole command |
+| --- | --- | --- |
+| The study's machine, `--jobs 6` | About 75 minutes. The study's L0_5 runs took 4,454 to 4,533 s each with 12 processes at once (read). | About 1.5 to 2 hours (inferred). |
+| A 4-core machine, `--jobs 3` | About 3.5 hours. 80 transitions per second per process, three at once (measured on 12,000 transitions). | About 4 hours (inferred). |
+
+The treatment plays more, shorter episodes and may train more slowly than the control;
+that was not measured beyond 12,000 transitions. A 50-episode evaluation takes about a
+minute for a policy that waits and about nine minutes for one that reaches the cap
+(inferred from the study's 200 steps per second).
+
+### Wiring test
+
+```sh
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  uv run python scripts/teaching_quality_213/train_experiment.py \
+    --design smoke --out "$(mktemp -d)/smoke" --gpus "" --jobs 3
+```
+
+Two seeds, 6,000 transitions per run, four evaluation episodes. It took under five
+minutes on four cores. Every file it writes is named `smoke__*` and says that it is not
+a result. `results/training_smoke.txt` records that it ran here, with a run killed in
+training and continued.
+
+### The study's existing training runs
+
+`training_behaviour.py` needs no checkpoint and no training. For one L0_5 run of the
+study, from the repository root (`$RUN` is the study's `<out>/L0_5_dual_resource/seed42`):
+
+```sh
+uv run python scripts/teaching_quality_213/training_behaviour.py \
+  --label study__L0_5__seed42 --level L0_5_dual_resource \
+  --db "$RUN/train/metrics.db" --tensorboard "$RUN/train/tensorboard" \
+  --recordings none --recorded-lane none \
+  --bed SLEEP --energy-terminal energy_lethal_min --health-terminal health_lethal_min \
+  --low-energy 0.3,0.2 --wait-steps 99 --blocks 10 \
+  --initial-energy 1.0 --step-drain 0.01 --move-cost 0.02 --interact-cost 0.05 \
+  --sleep-gain 0.8 --max-last-step-loss 0.067 \
+  --out .cache/tq213-study-behaviour
+```
+
+For L1, change `--label`, `--level L1_full_observability` and the run folder. The other
+arguments are the same on both levels (read from the shipped `rules.yaml`,
+`affordances.yaml`, `terminals.yaml` and `variables.yaml`): energy starts at 1.0, drains
+0.01 a step, a move costs 0.02 more and an INTERACT 0.05 more, SLEEP restores 0.8 up to
+the ceiling of 1.0, and every other affordance requires at least the energy it takes, so
+the last step of a death removes at most 0.05 + 0.01 + 0.006 + 0.001. The script opens
+the database read-only. If the event files were not kept, pass `--tensorboard none`.
+
+What a study run records, and what the script can therefore say (read from the runner
+at the study's commit and at this one):
+
+| Question | Recorded? | What the script reports |
+| --- | --- | --- |
+| Epsilon at each batch episode | Yes, in the database | The range per tenth of the run |
+| Steps, ending and extrinsic return per world | Yes, in the database | World episodes, mean steps, longer than 99 steps, ended on health |
+| Did the agent reach the bed? | Position is not recorded | Successful SLEEPs per world and batch episode, from the event files: the agent stood on the bed and chose INTERACT. Visits without an INTERACT leave no trace |
+| At what energy did it sleep? | Not recorded | A bound from the episode's energy budget: world episodes in which at least one SLEEP was certainly below 0.3 or 0.2 energy. It undercounts |
+| Without event files | | Only lane 0's pairs of consecutive interactions, from the database's `affordance_visits` table. An episode with one SLEEP leaves no row |
+
+The study declared no recording, so the exact counts that the declared experiment takes
+from world 0's recording do not exist for the study's runs. In the wiring test and one
+timing launch the bound was never below a recorded energy, over 13 episodes with a
+SLEEP. The one episode among them with a SLEEP truly below 0.3 was not certified: treat
+a zero from the bound as "not shown", not as "did not happen".
