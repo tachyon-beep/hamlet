@@ -3,7 +3,8 @@
 The pack copy is made by the study's ``prepare_pack`` (the shipped pack with ``run.identity.seed``
 set), then given the edits named on the command line and nothing else. Training is
 ``scripts/learning_check/train_worker.py``, unchanged, started with the environment the study's
-orchestrator gives its workers. Everything is written under ``--out/<arm>/seed<N>``:
+orchestrator gives its workers. ``train_experiment.py`` calls this once per arm and seed.
+Everything is written under ``--out/<arm>/seed<N>``:
 
     pack/            the pack copy
     pack.diff        the copy against the shipped pack, as ``diff -ru`` prints it
@@ -124,12 +125,14 @@ def main() -> int:
     p.add_argument("--recording-lane", required=True, help="'none', or the world index the run envelope records")
     p.add_argument("--checkpoint-interval", required=True, help="'declared', or batch episodes between checkpoints")
     p.add_argument("--on-interrupted", choices=("restart", "resume"), required=True, help="what to do with a run that has no receipt")
+    p.add_argument("--gpu", required=True, help="CUDA_VISIBLE_DEVICES for the worker; the empty string is CPU, the study's device")
+    p.add_argument("--lock-fd", required=True, help="'none', or an inherited lock descriptor to hand on to the worker")
     p.add_argument("--jobs", type=int, required=True, help="how many of these run at once; recorded with the run")
     a = p.parse_args()
 
     missing = [name for name in THREADS if os.environ.get(name) != "1"]
-    if missing or os.environ.get("CUDA_VISIBLE_DEVICES") != "":
-        raise SystemExit(f"Set {', '.join(THREADS)} to 1 and CUDA_VISIBLE_DEVICES to the empty string, as the study did")
+    if missing:
+        raise SystemExit(f"Set {', '.join(THREADS)} to 1, as the study did")
     base = (a.out / a.arm / f"seed{a.seed}").resolve()
     base.mkdir(parents=True, exist_ok=True)
     build_pack(base / "pack", a.level, a.seed, a.behaviour_decay, a.recording_lane, a.checkpoint_interval)
@@ -151,7 +154,7 @@ def main() -> int:
         env.update(
             PYTHONPATH=str(REPO / "src"),
             CUDA_DEVICE_ORDER="PCI_BUS_ID",
-            CUDA_VISIBLE_DEVICES="",
+            CUDA_VISIBLE_DEVICES=a.gpu,
             PYTHONUNBUFFERED="1",
             HAMLET_STUDY_JOBS=str(a.jobs),
         )
@@ -159,7 +162,11 @@ def main() -> int:
         argv += ["--out", str(train_dir), "--max-world-steps", str(a.max_world_steps)]
         started = time.monotonic()
         with (base / "train.log").open("a") as log:
-            done = subprocess.run([sys.executable, str(WORKER), *argv], stdout=log, stderr=subprocess.STDOUT, env=env, cwd=base)
+            # A worker that outlives its launcher keeps the launcher's lock, so a second launch waits for it.
+            keep = () if a.lock_fd == "none" else (int(a.lock_fd),)
+            done = subprocess.run(
+                [sys.executable, str(WORKER), *argv], stdout=log, stderr=subprocess.STDOUT, env=env, cwd=base, pass_fds=keep
+            )
         if done.returncode != 0:
             raise SystemExit(f"train_worker.py failed (rc={done.returncode}); see {base / 'train.log'}")
         print(f"{a.arm} seed {a.seed}: trained in {time.monotonic() - started:.0f} s", flush=True)
