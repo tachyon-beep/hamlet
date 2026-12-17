@@ -192,6 +192,16 @@ class BedCamper(Scripted):
         return self.go(View(self.static, obs), "SLEEP", mask, use=True)
 
 
+class SleepOnBed(Scripted):
+    """Interact when standing on the bed, otherwise WAIT. Never moves on its own."""
+
+    name = "sleep_on_bed"
+
+    def act(self, lane: int, obs: torch.Tensor, mask: torch.Tensor) -> int:
+        on_bed = View(self.static, obs).offset("SLEEP") == (0, 0)
+        return self.interact if on_bed and bool(mask[self.interact]) else self.wait
+
+
 class Probe(Scripted):
     """Single departures from WAIT, to place where a useful choice has to happen.
 
@@ -257,15 +267,22 @@ PROBES = ("one_move", "walk_to_bed", "sleep_on_arrival", "one_timed_sleep")
 L1_ONLY = ("priority_extended",)
 
 
+# Added after the held-out run: stand-ins for the study's trained policies under the declared
+# evaluation noise. ``eps:<base>:<epsilon>`` wraps a base policy in the evaluator's sampler.
+EMULATIONS = ("eps:wait:0.01", "eps:sleep_on_bed:0.01")
+
+
 def names(level: str) -> list[str]:
-    """Every policy the harness runs on a level, baselines first."""
+    """Every policy the default run covers on a level, baselines first."""
     variants = [name for name in VARIANTS if level.startswith("L1") or name not in L1_ONLY]
-    return ["wait", "random", *variants, "bed_camper", *(f"probe_{kind}" for kind in PROBES)]
+    return ["wait", "random", *variants, "bed_camper", *(f"probe_{kind}" for kind in PROBES), *EMULATIONS]
 
 
 def build(name: str, static: Static) -> Scripted:
     if name == "wait":
         return Wait(static)
+    if name == "sleep_on_bed":
+        return SleepOnBed(static)
     if name == "bed_camper":
         return BedCamper(static)
     if name.startswith("probe_"):

@@ -150,16 +150,28 @@ def build_world(level_name: str, cohort: str) -> World:
     )
 
 
-class UniformLegal:
-    """The evaluator's ``uniform_legal`` baseline: the same world-keyed draws and legal-rank sampler."""
+@dataclass
+class Explore:
+    """Epsilon-greedy around a base policy, with the evaluator's own sampler and world-keyed draws.
 
-    name = "random"
+    ``base=None`` with ``epsilon=1`` is the declared ``uniform_legal`` baseline. With a base
+    policy the greedy action is the base policy's choice, as if a network ranked it first.
+    """
+
+    name: str
+    base: Policy | None
+    epsilon: float
 
 
-def _random_actions(env: ViewerWorld, masks: torch.Tensor, active: torch.Tensor) -> torch.Tensor:
+def _explore_actions(env: ViewerWorld, policy: Explore, obs: torch.Tensor, masks: torch.Tensor, live: list[int]) -> torch.Tensor:
+    q_values = torch.zeros_like(masks, dtype=torch.float32)
+    if policy.base is not None:
+        for lane in live:
+            q_values[lane, policy.base.act(lane, obs[lane], masks[lane])] = 1.0
+    active = ~env.dones
     return epsilon_greedy_action_selection_eligible(
-        q_values=torch.zeros_like(masks, dtype=torch.float32),
-        epsilons=torch.ones_like(active, dtype=torch.float32),
+        q_values=q_values,
+        epsilons=torch.full_like(active, policy.epsilon, dtype=torch.float32),
         action_masks=masks,
         eligible=active,
         draws=world_selection_draws(context=env.vfs_randomness.context, decision_indices=env.step_counts),
@@ -190,8 +202,8 @@ def _chebyshev(a: list[int], b: list[int]) -> int:
     return max(abs(int(a[0]) - int(b[0])), abs(int(a[1]) - int(b[1])))
 
 
-def run_policy(world: World, policy: Policy, episodes: int, keep_rewards: bool) -> dict[str, Any]:
-    """Run ``episodes`` vector episodes from a fresh world. One record per world and episode."""
+def run_policy(world: World, policy: Policy | Explore, episodes: int, keep_rewards: bool) -> dict[str, Any]:
+    """Run ``episodes`` vector episodes from a fresh world. One record and one start per world and episode."""
     env, static = world.env, world.static
     if env.world_phase != "fresh-unbound":
         raise ValueError("Build a fresh world for every policy so each starts at episode sequence 1")
@@ -199,6 +211,7 @@ def run_policy(world: World, policy: Policy, episodes: int, keep_rewards: bool) 
     worlds = env.num_agents
     registry = env.vfs_registry
     records: list[dict[str, Any]] = []
+    starts: list[dict[str, Any]] = []
     effect_sums: dict[str, dict[str, float]] = defaultdict(lambda: dict.fromkeys(METERS, 0.0))
     effect_counts: Counter[str] = Counter()
     decode_error = 0.0
@@ -206,24 +219,28 @@ def run_policy(world: World, policy: Policy, episodes: int, keep_rewards: bool) 
     for episode in range(1, episodes + 1):
         obs = env.begin_viewer_episode()
         seqs = list(env.vfs_random_state()["world_episode_seqs"])
-        if not isinstance(policy, UniformLegal):
-            policy.reset(worlds)
+        scripted = policy.base if isinstance(policy, Explore) else policy
+        if scripted is not None:
+            scripted.reset(worlds)
         alive = torch.ones(worlds, dtype=torch.bool)
         rows: list[dict[str, Any]] = []
         for lane in range(worlds):
             spawn = env.positions[lane].tolist()
             layout = {name: [int(v) for v in place] for name, place in env.affordance_map_for_world(lane=lane).items()}
-            rows.append(
+            starts.append(
                 {
-                    "level": world.level,
-                    "cohort": world.cohort,
-                    "policy": policy.name,
                     "episode": episode,
                     "world_id": world.world_ids[lane],
                     "world_episode_seq": seqs[lane],
                     "spawn": [int(v) for v in spawn],
                     "layout": layout,
                     "spawn_distance": {name: _chebyshev(spawn, place) for name, place in layout.items()},
+                }
+            )
+            rows.append(
+                {
+                    "episode": episode,
+                    "world_id": world.world_ids[lane],
                     "steps": 0,
                     "action_counts": Counter(),
                     "legal_counts": Counter(),
@@ -234,6 +251,7 @@ def run_policy(world: World, policy: Policy, episodes: int, keep_rewards: bool) 
                     "min_energy": 1.0,
                     "energy_at_sleep": [],
                     "first_nonwait_step": None,
+                    "energy_at_first_nonwait": None,
                     "first_interaction_step": None,
                     "rewards": [],
                     "delivered": [],
@@ -245,8 +263,8 @@ def run_policy(world: World, policy: Policy, episodes: int, keep_rewards: bool) 
             before = {name: registry.get(name, reader="engine").tolist() for name in METERS}
             position_before = env.positions.clone()
             live = alive.nonzero().flatten().tolist()
-            if isinstance(policy, UniformLegal):
-                actions = _random_actions(env, masks, ~env.dones)
+            if isinstance(policy, Explore):
+                actions = _explore_actions(env, policy, obs, masks, live)
             else:
                 actions = torch.zeros(worlds, dtype=torch.long)
                 for lane in live:
@@ -276,6 +294,7 @@ def run_policy(world: World, policy: Policy, episodes: int, keep_rewards: bool) 
                     effect_sums[kind][name] += after[name][lane] - before[name][lane]
                 if action != "WAIT" and row["first_nonwait_step"] is None:
                     row["first_nonwait_step"] = row["steps"]
+                    row["energy_at_first_nonwait"] = before["energy"][lane]
                 if used is not None:
                     row["interactions"][used] += 1
                     if row["first_interaction_step"] is None:
@@ -321,6 +340,7 @@ def run_policy(world: World, policy: Policy, episodes: int, keep_rewards: bool) 
             )
             sleeps = row.pop("energy_at_sleep")
             row["mean_energy_at_sleep"] = None if not sleeps else math.fsum(sleeps) / len(sleeps)
+            row["min_energy_at_sleep"] = None if not sleeps else min(sleeps)
             row["min_energy"] = round(row["min_energy"], 6)
             for key in ("action_counts", "legal_counts", "interactions"):
                 row[key] = dict(sorted(row[key].items()))
@@ -333,4 +353,4 @@ def run_policy(world: World, policy: Policy, episodes: int, keep_rewards: bool) 
     effects = {}
     for kind, count in sorted(effect_counts.items()):
         effects[kind] = {"count": count, **{name: effect_sums[kind][name] / count for name in METERS}}
-    return {"policy": policy.name, "records": records, "action_effects": effects, "max_decode_error": decode_error}
+    return {"policy": policy.name, "starts": starts, "records": records, "action_effects": effects, "max_decode_error": decode_error}
