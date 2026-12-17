@@ -381,7 +381,7 @@ capacity is a count limit enforced at spawn.
 | Agents and affordances | The same mechanism: affordances are capacity-1 blocks today | A different mechanism. The selector design puts an `agent` selector out of scope (`item-identity-selector.md:31-32`). |
 | Set-brain forward pass | `table[key_index[slot]]` | `table[selector]` |
 | Build size on items | Larger: allocation, bindings, member rows | Smaller: the site table of the selector design |
-| Semantics kept for shipped packs | A pack with several item types loses "any mix up to N" unless every type is interchangeable | Kept |
+| Semantics kept for shipped packs | A pack with several item types keeps "any mix up to N" only by giving each type the full limit, which multiplies its rows (5.3) | Kept |
 
 For a set brain the two forward passes add the same row to the same token, so the recorded
 measurements (a learned row per type reaches 0.0004 to 0.0005; traits alias exactly the types
@@ -396,8 +396,8 @@ this is by construction, not a new run]
   two. Effects are not groups.
 - It removes two of the three questions left to A44. With no lane there is no conditional or
   unconditional lane (question 1) and no one-hot for `flat_mlp` (question 8).
-- It moves fewer identities. Nothing forces the layout hash to move on a pack with no observed
-  item group (section 4).
+- It moves fewer identities. Nothing forces the layout hash to move on a pack without item
+  groups, which is 55 of the 61 (section 4).
 - Member rows are fewer whenever groups expose members. With G groups of capacity k, m exposed
   members each and a pool of N: Design 1 publishes G·k·(1+m) rows and Design 2 publishes
   N·(1+G·m). [judgement: arithmetic on the two layouts]
@@ -568,7 +568,7 @@ the one-agent assumption. A44 touches none of them except the three callers that
 
 The lane would be unconditional, because the batch moves the resume gate on every pack anyway and
 the ruling says a conditional lane "spares nothing and costs a second selector rule" in that case
-[read: `item-identity-selector.md:393-396`]. The two `effect_` keys would be renamed. So
+[read: `docs/design/item-identity-selector.md:395-397`]. The two `effect_` keys would be renamed. So
 `layout_hash`, `observation_schema_hash` and `vfs_hash` would move on all 61 packs. The roster is
 exact: a zero-capacity type still lists its lanes (`token_hashes.py:76-85`). Everything else in
 4.1 is the same.
@@ -847,7 +847,7 @@ unchanged, and a test asserts it by compiling all 61 packs before and after.
 
 | Step | What | Identity |
 | --- | --- | --- |
-| S1 | The group table, derived from today's declarations. The capacity, binding, member-row and presence functions read it. | Preserves |
+| S1 | The group table, derived in memory from today's declarations and not yet stored in the compiled artifact. The capacity, binding, member-row and presence functions read it. | Preserves |
 | S2 | Block-aware allocation and free-row sets in the item manager and registry. One block per pack today, so nothing changes. | Preserves |
 | S3 | Group keys in the key functions and the encoder: kind `group`, the block-to-key buffer, the twin rule's group case, the trait buffer per block. Additive. | Preserves |
 | S4 | The collection storage type under `InventoryState`, built from `max_items_per_agent`. | Preserves |
@@ -974,8 +974,9 @@ Only what blocks step B1 or is expensive to reverse.
    is the costliest thing here to reverse after packs are migrated.
 2. **Declare all three kinds as groups now, in one batch that rewrites every pack (2.8)?** The
    alternative touches six packs now and all 61 again in A45. Recommended: now.
-3. **Per-group capacity replaces "any mix up to N" for item types.** A pack that wants a shared
-   limit across types must declare them interchangeable or give each type the full limit.
+3. **Per-group capacity replaces the shared item arena.** A pack that wants any mix of types up
+   to a shared limit gives each type the full limit. Its behaviour is kept, because the ground
+   cap and the bag still bound the total, and its item rows multiply by the number of types.
    Recommended: accept. It follows from question 1.
 
 ### 9.3 Can wait
