@@ -370,16 +370,15 @@ A reader with the values but no binding scores 0.1205.
 
 ### Rulings and what remains
 
-Recorded 17 December 2026. Three kinds of answer are kept apart.
+Recorded 17 December 2026.
 
 **Ruled by the owner.**
 
 - Question 5: the spelling is `identity: observed | interchangeable`.
 - The recommendation stands as a whole: the key is the item type, and v3's P4 is revised.
 
-**Settled by the standing requirements.** These follow from a rule the release already works
-under. The owner was shown them on 17 December and has not ruled on them separately, so a
-ruling would replace any of them.
+**Settled by the standing requirements, and accepted by the owner on 17 December.** These
+follow from a rule the release already works under.
 
 - Question 2: refuse. A variable in the same position is refused today, and one rule covers
   both.
