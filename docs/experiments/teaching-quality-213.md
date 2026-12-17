@@ -795,3 +795,9 @@ money as declared, the network went to the bed, slept and reached the cap in 11 
 With the money input rescaled inside the script it reached the cap in 27 to 36 of 40.
 The check ran no reinforcement learning and says nothing about what the learner would
 find.
+
+**Checks 2 and 3 are prepared and not yet run (17 December 2026).** The declaration for
+check 3, six training runs with one change to exploration, is in
+[teaching-quality-213-training.md](teaching-quality-213-training.md). It also gives the
+read-only script for check 2 and what the study's training records can and cannot
+answer. Nothing has been trained.
