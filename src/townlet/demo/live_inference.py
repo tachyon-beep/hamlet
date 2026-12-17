@@ -231,6 +231,7 @@ class LiveInferenceServer:
         self.config_dir = Path(config_dir)
         self.compiler = UniverseCompiler()
         self.compiled_universe: CompiledUniverse | None = None
+        self.run_seed: int | None = None
 
         self.device = process_device()
         self.clients: set[WebSocket] = set()
@@ -346,10 +347,25 @@ class LiveInferenceServer:
         self.is_running = False
         logger.info("Live inference server shut down")
 
+    def select_run_seed(self, seed: int) -> None:
+        """Serve a run whose training launch selected an explicit seed in place of the declared one.
+
+        Call once, before startup compiles the pack. The viewer then reads the level through the
+        same launch view the trainer used, so the run's checkpoints pass the identity gate.
+        """
+        if self.run_seed is not None or self.compiled_universe is not None:
+            raise RuntimeError("A run seed is selected once, before the viewer starts")
+        if type(seed) is not int or seed < 0:
+            raise ValueError(f"A run seed must be a non-negative integer, got {seed!r}")
+        self.run_seed = seed
+
     def _initialize_components(self):
         """Initialize environment and agent components."""
         logger.info("Compiling universe for live inference from %s", self.config_dir)
-        self._initialize_source(self.compiler.compile(self.config_dir))
+        compiled = self.compiler.compile(self.config_dir)
+        if self.run_seed is not None:
+            compiled = compiled.with_run_seed(self.level_name, self.run_seed)
+        self._initialize_source(compiled)
 
     def _initialize_source(self, compiled: CompiledUniverse) -> None:
         """Use the source run's geometry for observer validation, including offline evaluation."""

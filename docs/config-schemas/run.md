@@ -16,6 +16,7 @@ run:
 integer. Booleans, quoted counts and floating-point numbers are refused. The declared
 episode horizon controls PER beta annealing and the end-of-horizon learner
 verdict. An explicit `--episodes` changes the launch stop bound only.
+A launch can also select another seed. See [launch overrides](#launch-overrides).
 
 The compiler expands each level's `run.identity.worlds` into an ordered training
 roster. The example above has eight lanes, `w0` through `w7`. Lane 10 in a
@@ -35,6 +36,62 @@ are in `world_roster.world_ids` for the selected level or
 `levels.<level>.world_roster.world_ids` for the whole pack. Training records
 the same ordered roster in `<metrics-db>.run.json` and in the native checkpoint
 world state. Resume checks the saved roster against the compiled run.
+
+## Launch overrides
+
+`scripts/run_demo.py` takes two overrides, so a quick run on another seed or a
+shorter bound needs no pack copy. Neither edits the pack or its compiled artifact.
+
+| Flag | Replaces | Scope |
+| --- | --- | --- |
+| `--seed S` | `run.identity.seed` | The run. Resume must select the same seed. |
+| `--episodes N` | the launch stop bound | One launch. Each resume states its own. |
+
+```bash
+uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
+    --seed 7 --episodes 200 --inference-port 8766
+```
+
+`--seed S` trains the level as if its `run.yaml` declared `S`. Every seeded
+stream, the level's `run_hash`, the world execution identity and each
+checkpoint's `run_identity.seed` take `S`. The run is bit-identical to the run
+of a pack copy that declares `S`. The pack's `config_hash`, every other hash and
+`config_snapshot/` keep the declared pack. `S` must be a nonnegative integer
+other than the level's `evaluation.seed`.
+
+`--episodes N` stops the launch after `N` completed batch episodes. The
+declared horizon stays `run.identity.episodes`: it still sets PER beta annealing
+and the end-of-horizon verdict, and it stays in `run_hash`. A short launch is
+therefore the start of the declared run, not the run of a pack that declares `N`
+episodes. To get that run, edit `run.identity.episodes` in a pack copy.
+
+Every launch that trains writes one record, overridden or not. It is the
+`launch_overrides` key of the metrics database's `system_state` and a
+`Launch overrides:` line in `training.log`. The launch's first completed episode
+adds the TensorBoard text `Training/Launch_Overrides`.
+
+```json
+{"schema_version": 1,
+ "seed": {"declared": 42, "override": 7, "effective": 7},
+ "episodes": {"declared": 10000, "override": 200, "effective": 200}}
+```
+
+`override` is `null` when the launch gave no flag, and `effective` then equals
+`declared`. The database holds the latest launch's record, `training.log` holds
+every launch's. The existing `effective_telemetry` record and the HParams
+`run_hash` also carry the effective seed.
+
+Resume compares the seed the run trained on, from its checkpoint, with the seed
+the launch selects. A different seed is refused before any output changes, and
+so is a resume that leaves `--seed` out: the launch command is repeated in
+full, as for the pack. Raise `--episodes` on resume to extend the run. Without
+`--episodes` a resume continues to the declared horizon.
+
+Tools that read a checkpoint against the pack (`scripts/evaluate_policy.py`,
+`python -m townlet.demo.live_inference`, policy transfer) have no seed
+override. They compare `run_hash` with the pack's declared seed and refuse a run
+trained on another one. Give them a pack copy that declares the seed. The viewer
+that `run_demo.py` starts uses the launch's seed.
 
 ## Checkpoints and recordings
 
@@ -76,7 +133,8 @@ removes a true switch and replaces a disabled block with `recording: null`.
 A resumed segment may select a different lane. Each recording retains
 its original lane.
 
-`run_hash` covers only `run.identity`. Checkpoints retain that identity and use
+`run_hash` covers only `run.identity`, with the launch's seed when `--seed`
+selects one. Checkpoints retain that identity and use
 its `episodes` for the declared-horizon verdict. The envelope is stamped and
 does not gate resume. Checkpoint cadence and recording settings may change on
 any resume. Recovery cuts later recordings and staging files at the verified

@@ -166,6 +166,24 @@ Validate each converted pack, recompile it and start a new training run.
 - Remove the unused checkpoint ending. Recovery validates each committed world's
   recorded ending and can still discard an incomplete suffix.
 
+#### Launch overrides
+
+- `scripts/run_demo.py --seed S` trains a level on another seed than its declared
+  `run.identity.seed` without a pack copy. The run equals that of a pack declaring `S`:
+  the level's `run_hash` and each checkpoint's run identity take `S`, and the pack, its
+  `config_hash` and its artifact are unchanged. Resume must repeat `--seed`.
+  A different or missing seed is refused before any output changes.
+- Every launch records its seed and episode bound as declared, overridden and effective:
+  the `launch_overrides` key of the metrics database's `system_state`, the TensorBoard text
+  `Training/Launch_Overrides` and `training.log`. `--episodes` stays a per-launch stop
+  bound, and raising it on resume still extends the run. See
+  [launch overrides](docs/config-schemas/run.md#launch-overrides). No checkpoint,
+  run declaration or telemetry format changes.
+- Python callers: `DemoRunner.select_run_seed`, `UnifiedServer.select_run_seed` and
+  `LiveInferenceServer.select_run_seed` select the seed before start.
+  `UnifiedServer(total_episodes=None)` now means no episode override. `InferenceSession`
+  and `serve_live_viewer` take a required `run_seed`.
+
 #### Python API cleanup
 
 - The parser now returns `ParsedPack` and `ParsedLevel`. Use `AffordancesConfig`

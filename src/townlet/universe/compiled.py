@@ -26,7 +26,7 @@ from townlet.config.level_config import LevelConfig
 from townlet.config.measures_config import MeasureConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig, effective_rule_sources
-from townlet.config.run_config import RunConfig
+from townlet.config.run_config import RunConfig, RunIdentityConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.programs import LevelInteractions
@@ -539,6 +539,36 @@ class CompiledUniverse:
         if level_name not in self.all_levels:
             raise ValueError(f"Level '{level_name}' not found. Available: {list(self.all_levels.keys())}")
         return self.all_levels[level_name]
+
+    def with_run_seed(self, level_name: str, seed: int) -> CompiledUniverse:
+        """The launch view of this artifact whose selected level runs on an explicit seed.
+
+        Only that level's ``run.identity.seed`` and its ``run_hash`` change, to exactly what a
+        pack declaring this seed compiles to. Nothing is written: the pack, its ``config_hash``,
+        every other family and every other level stay as compiled. The rule that a level's
+        evaluation seed differs from its training seed is applied to the selected seed.
+        """
+        level = self.get_level(level_name)
+        declared = level.run.identity
+        if type(seed) is not int or seed < 0:
+            raise ValueError(f"A run seed must be a non-negative integer, got {seed!r}")
+        if seed == level.evaluation.seed:
+            raise ValueError(
+                f"Level '{level_name}': run seed {seed} must differ from evaluation.seed ({level.evaluation.seed}); "
+                "held-out evaluation never shares the training seed."
+            )
+        run = RunConfig(
+            identity=RunIdentityConfig(seed=seed, worlds=declared.worlds, episodes=declared.episodes),
+            envelope=level.run.envelope,
+        )
+        family = next(candidate for candidate in scoped_families(True) if candidate.key == "run")
+        field = family.hash_field(True)
+        selected = replace(
+            level,
+            family_values={**level.family_values, family.key: run},
+            family_hashes={**level.family_hashes, field: family.hash(run, HashContext({}, {}, level_name, None), level=True)},
+        )
+        return replace(self, all_levels={name: selected if name == level_name else other for name, other in self.all_levels.items()})
 
     def level_summary(self, level_name: str) -> LevelSummary:
         """The public shape of one level, derived from its compiled products."""
