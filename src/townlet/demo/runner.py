@@ -74,6 +74,7 @@ from townlet.training.checkpoint_utils import (
     load_checkpoint_publication,
     plan_checkpoint_cleanup,
     publish_next_checkpoint,
+    recorded_seed_refusal,
     rewind_checkpoint_publications,
     stamp_checkpoint_boundary,
     validate_demo_checkpoint_payload,
@@ -407,24 +408,17 @@ class DemoRunner:
 
     def _require_recorded_seed(self, checkpoint: Mapping[str, Any]) -> None:
         """A run keeps the seed it started on: refuse a launch that selects another."""
-        recorded = checkpoint["run_identity"]["seed"]
-        selected = self.level.run.identity.seed
-        if recorded == selected:
-            return
-        declared = self.declared_run.seed
-        if "seed" in self.launch_overrides:
-            source = f"an explicit override of the declared seed {declared}"
-        else:
-            source = "declared, with no override"
-        if recorded == declared:
-            remedy = "Omit the seed override to resume"
-        else:
-            remedy = f"Select seed {recorded} again to resume (select_run_seed, or --seed {recorded})"
-        raise ValueError(
-            f"Cannot resume: this run trained on seed {recorded}, but this launch selects seed {selected} "
-            f"({source}; run declared at {self.run_config_origin}), so its run_hash differs. {remedy}, "
-            "or start a new run with an unused metrics database and checkpoint directory."
+        refusal = recorded_seed_refusal(
+            checkpoint,
+            selected=self.level.run.identity.seed,
+            declared=self.declared_run.seed,
+            overridden="seed" in self.launch_overrides,
         )
+        if refusal is not None:
+            raise ValueError(
+                f"Cannot resume the run declared at {self.run_config_origin}: {refusal} to resume, "
+                "or start a new run with an unused metrics database and checkpoint directory."
+            )
 
     @property
     def world_roster(self) -> WorldRosterDeclaration:

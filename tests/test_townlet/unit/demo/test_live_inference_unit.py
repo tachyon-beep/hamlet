@@ -823,7 +823,7 @@ def test_default_launch_listens_on_loopback_only(monkeypatch, tmp_path: Path) ->
             self.app = object()
 
     monkeypatch.setattr(live_inference, "LiveInferenceServer", _Viewer)
-    live_inference.run_server("ckpts", config_dir="pack", level_name="L0", source_db_path=tmp_path / "run.db")
+    live_inference.run_server("ckpts", config_dir="pack", level_name="L0", source_db_path=tmp_path / "run.db", run_seed=None)
     assert binds == ["127.0.0.1"]
 
 

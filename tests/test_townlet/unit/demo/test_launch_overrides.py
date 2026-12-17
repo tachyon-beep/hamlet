@@ -2,7 +2,7 @@
 
 The seed override is a launch view of the compiled level: the level's run identity and
 ``run_hash`` become what a pack declaring that seed compiles to, and nothing else moves. So a
-run on ``--seed S`` is the run of a pack copy that declares ``S``, a resume has to select the
+run on ``--run-seed S`` is the run of a pack copy that declares ``S``, a resume has to select the
 same seed again, and the pack keeps its ``config_hash``. ``--episodes`` stays a per-launch stop
 bound. Every launch records both settings as declared, overridden (or not) and effective.
 """
@@ -338,8 +338,8 @@ def test_run_records_the_effective_seed_and_bound_and_whether_each_was_overridde
 @pytest.mark.parametrize(
     ("seed", "message"),
     (
-        (None, rf"trained on seed {SEED}, but this launch selects seed {DECLARED_SEED} \(declared, with no override.*--seed {SEED}\)"),
-        (9, rf"trained on seed {SEED}, but this launch selects seed 9 \(an explicit override of the declared seed.*--seed {SEED}\)"),
+        (None, rf"trained on seed {SEED}, but this launch selects seed {DECLARED_SEED} \(declared, with no override.*--run-seed {SEED}\)"),
+        (9, rf"trained on seed {SEED}, but this launch selects seed 9 \(an explicit override of the declared seed.*--run-seed {SEED}\)"),
     ),
 )
 def test_resume_refuses_another_seed_before_changing_the_run(runs, tmp_path, seed, message):
@@ -396,10 +396,27 @@ def test_resume_on_the_same_seed_extends_the_bound_and_matches_an_uninterrupted_
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("selected", (True, False))
-async def test_viewer_reads_an_override_run_only_through_the_same_seed(runs, tmp_path, monkeypatch, selected):
+@pytest.mark.parametrize(
+    ("name", "selected", "refusal"),
+    (
+        ("override", SEED, None),
+        (
+            "override",
+            None,
+            rf"on seed {SEED}, but this launch selects seed {DECLARED_SEED} \(declared, with no override\).*--run-seed {SEED}",
+        ),
+        ("override", 9, rf"on seed {SEED}, but this launch selects seed 9 \(an explicit override of the declared seed {DECLARED_SEED}\)"),
+        ("declared", SEED, rf"on seed {DECLARED_SEED}, but this launch selects seed {SEED} .*Omit the seed override"),
+    ),
+)
+async def test_viewer_is_told_the_seed_and_each_checkpoint_verifies_it(runs, tmp_path, monkeypatch, name, selected, refusal):
+    """The viewer builds its world before a checkpoint exists, so it cannot follow one: it is told.
+
+    Mutant: a viewer that skips the seed comparison still refuses, but with the generic
+    ``run_hash mismatch`` that names no seed; one that adopts the checkpoint's seed serves the run.
+    """
     monkeypatch.chdir(tmp_path)  # the viewer opens its q-value log in the working directory
-    out = runs.root / "override"
+    out = runs.root / name
     run = read_training_run(out / "run.db")
     server = LiveInferenceServer(
         out / "checkpoints",
@@ -412,18 +429,20 @@ async def test_viewer_reads_an_override_run_only_through_the_same_seed(runs, tmp
         source_run_id=run.run_id,
         source_db_path=out / "run.db",
     )
-    if selected:
-        server.select_run_seed(SEED)
+    if selected is not None:
+        server.select_run_seed(selected)
         with pytest.raises(RuntimeError, match="selected once"):
-            server.select_run_seed(SEED)
+            server.select_run_seed(selected)
     server._initialize_components()
-    assert server.compiled_universe.get_level(LEVEL).run.identity.seed == (SEED if selected else DECLARED_SEED)
-    if selected:
+    assert server.declared_run_seed == DECLARED_SEED
+    assert server.compiled_universe.get_level(LEVEL).run.identity.seed == (DECLARED_SEED if selected is None else selected)
+    if refusal is None:
         assert await server._check_and_load_checkpoint() is True
         assert server.current_checkpoint_episode == SHORT
     else:
-        with pytest.raises(ValueError, match="run_hash mismatch"):
+        with pytest.raises(ValueError, match=f"Cannot serve checkpoint_.*{refusal}"):
             await server._check_and_load_checkpoint()
+        assert server.current_checkpoint_path is None
 
 
 def test_viewer_child_selects_the_launch_seed(tmp_path, monkeypatch):
@@ -551,11 +570,11 @@ def test_cli_without_overrides_states_none(tmp_path, monkeypatch):
 
 
 def test_cli_forwards_the_seed_and_the_episode_bound(tmp_path, monkeypatch):
-    received, selected = _cli(monkeypatch, tmp_path, "--seed", str(SEED), "--episodes", "200")
+    received, selected = _cli(monkeypatch, tmp_path, "--run-seed", str(SEED), "--episodes", "200")
     assert received["total_episodes"] == 200 and selected == [SEED]
 
 
-@pytest.mark.parametrize("flag", ("--seed", "--episodes"))
+@pytest.mark.parametrize("flag", ("--run-seed", "--episodes"))
 def test_cli_refuses_a_negative_override(tmp_path, monkeypatch, capsys, flag):
     from scripts import run_demo
 
@@ -563,3 +582,43 @@ def test_cli_refuses_a_negative_override(tmp_path, monkeypatch, capsys, flag):
     with pytest.raises(SystemExit) as stopped:
         run_demo.parse_args()
     assert stopped.value.code == 2 and f"{flag} must be non-negative" in capsys.readouterr().err
+
+
+def test_cli_spells_the_run_seed_one_way(monkeypatch, capsys):
+    """``--seed`` means the evaluation seed in ``evaluate_policy.py``; the run seed is ``--run-seed`` everywhere."""
+    from scripts import run_demo
+
+    monkeypatch.setattr(sys, "argv", ["run_demo.py", "--config", "pack", "--level", LEVEL, "--inference-port", "8766", "--seed", "7"])
+    with pytest.raises(SystemExit) as stopped:
+        run_demo.parse_args()
+    assert stopped.value.code == 2 and "unrecognized arguments: --seed 7" in capsys.readouterr().err
+
+
+def test_standalone_viewer_takes_the_run_seed_by_the_same_flag(monkeypatch, tmp_path, capsys):
+    """``python -m townlet.demo.live_inference --run-seed S`` reaches the viewer's ``select_run_seed``.
+
+    Mutant: a flag that is parsed but not forwarded leaves the viewer on the declared seed.
+    """
+    import uvicorn
+
+    from townlet.demo import live_inference
+
+    launches: list[int | None] = []
+    selected: list[int] = []
+    required = ["--checkpoint-dir", "c", "--source-db", "d", "--config", "p", "--level", LEVEL]
+    with monkeypatch.context() as patched:
+        patched.setattr(live_inference, "run_server", lambda *args, **kwargs: launches.append(kwargs["run_seed"]))
+        live_inference.main(required)
+        live_inference.main([*required, "--run-seed", str(SEED)])
+        with pytest.raises(SystemExit) as stopped:
+            live_inference.main([*required, "--run-seed", "-1"])
+        assert stopped.value.code == 2 and "--run-seed must be non-negative" in capsys.readouterr().err
+    assert launches == [None, SEED]
+
+    viewer = SimpleNamespace(app=object(), allowed_origins=(), select_run_seed=selected.append)
+    monkeypatch.setattr(uvicorn, "run", lambda app, *, host, port: None)
+    monkeypatch.setattr(live_inference, "read_training_run", lambda path: SimpleNamespace(world_roster=None, run_id="run"))
+    monkeypatch.setattr(live_inference, "LiveInferenceServer", lambda *args, **kwargs: viewer)
+    for seed in (None, SEED):
+        live_inference.run_server("c", config_dir="p", level_name=LEVEL, source_db_path=tmp_path / "run.db", run_seed=seed)
+    assert selected == [SEED]

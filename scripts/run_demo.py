@@ -5,7 +5,7 @@ Usage:
     python scripts/run_demo.py --config configs/default_curriculum \
         --level L1_full_observability --episodes 10000 --inference-port 8766
 
-``--seed`` and ``--episodes`` override the level's declared ``run.identity.seed`` and this
+``--run-seed`` and ``--episodes`` override the level's declared ``run.identity.seed`` and this
 launch's episode bound without editing the pack. The run records both, overridden or not.
 """
 
@@ -50,9 +50,9 @@ Examples:
   python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
       --episodes 5000 --inference-port 8800
 
-  # A short run on another seed, without editing the pack (resume with the same --seed)
+  # A short run on another seed, without editing the pack (resume with the same --run-seed)
   python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
-      --seed 7 --episodes 200 --inference-port 8766
+      --run-seed 7 --episodes 200 --inference-port 8766
 
 Note:
   Frontend runs separately for better stability and Vue HMR support.
@@ -83,10 +83,10 @@ Note:
     )
 
     parser.add_argument(
-        "--seed",
+        "--run-seed",
         type=int,
         help="Train on this run seed in place of the level's run.identity.seed (default: the declared seed). "
-        "The pack is unchanged and the run records the override; resume with the same --seed.",
+        "The pack is unchanged and the run records the override; resume with the same --run-seed.",
     )
 
     # Optional arguments
@@ -138,8 +138,8 @@ Note:
     args = parser.parse_args()
     if args.episodes is not None and args.episodes < 0:
         parser.error("--episodes must be non-negative")
-    if args.seed is not None and args.seed < 0:
-        parser.error("--seed must be non-negative")
+    if args.run_seed is not None and args.run_seed < 0:
+        parser.error("--run-seed must be non-negative")
     missing = [option.option_strings[0] for option in inputs if getattr(args, option.dest) is None]
     if len(missing) < len(inputs):
         if missing:
@@ -190,8 +190,8 @@ def main():
     else:
         logger.info(f"Episodes: {total_episodes} (from run.identity.episodes)")
     logger.info("Authored Seed: %s", authored.seed)
-    if args.seed is not None:
-        logger.info(f"Seed: {args.seed} (from --seed flag)")
+    if args.run_seed is not None:
+        logger.info(f"Seed: {args.run_seed} (from --run-seed flag)")
     else:
         logger.info(f"Seed: {authored.seed} (from run.identity.seed)")
     if args.checkpoint_dir:
@@ -227,8 +227,8 @@ def main():
             inference_host=args.inference_host,
             inference_extra_origins=tuple(args.inference_allow_origins),
         )
-        if args.seed is not None:
-            server.select_run_seed(args.seed)
+        if args.run_seed is not None:
+            server.select_run_seed(args.run_seed)
     except Exception as e:
         logger.error(f"Failed to create UnifiedServer: {e}")
         if args.debug:

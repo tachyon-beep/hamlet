@@ -9,6 +9,9 @@ Unspecified view fields come from the selected level's declared evaluation proto
 named overrides are validated there and recorded in the report. Survival, reward components
 and end reason are reported per world. Learning quality requires comparison. The
 importable core is ``townlet.demo.policy_evaluation.evaluate_policy``.
+
+``--seed`` overrides the evaluation seed. The run seed is read from the checkpoint, so a run
+trained with ``run_demo.py --run-seed`` is evaluated against the same pack with no extra flag.
 """
 
 from __future__ import annotations
@@ -61,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--baseline", help="name in evaluation.baselines, using the checkpoint as the validated reference")
     parser.add_argument("--curiosity-source-world-ids", nargs="+", help="one explicit per-world snapshot source per held-out world")
     parser.add_argument("--episode-cap", type=int)
-    parser.add_argument("--seed", type=int)
+    parser.add_argument("--seed", type=int, help="evaluation seed (the run seed comes from the checkpoint)")
     parser.add_argument("--epsilon", type=float)
     parser.add_argument("--policy-mode")
     parser.add_argument("--reward-metric")
