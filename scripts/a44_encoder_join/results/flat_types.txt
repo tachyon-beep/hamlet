@@ -1,0 +1,8 @@
+# A44 correction of 17 December 2026. Source tree: src/ and configs/ as at f294a04a. CPU, one thread per job.
+# Data: 12 shards of 500 worlds, mode none, --nverify 400, merged by merge_shards.py.
+# Jobs: flat_types_train.py --arm {ordinal,onehot,blocks} --seed {0..4} --steps 3000 --lr 2e-3 --schedule linear --n-train 5000.
+# 1.5 CPU-minutes in training loops. Report: scripts/a44_encoder_join/flat_report.py --runs flat_types
+probe | arm | steps lr schedule | n | held-out range | per seed | train | n_train n_test input_dim
+flat_types | blocks | 3000 0.002 linear | 5 | 0.0004 to 0.0005 | s0=0.0005 s1=0.0004 s2=0.0004 s3=0.0004 s4=0.0005 | 0.0000 | 4976 883 448
+flat_types | onehot | 3000 0.002 linear | 5 | 0.0034 to 0.0044 | s0=0.0035 s1=0.0043 s2=0.0040 s3=0.0044 s4=0.0034 | 0.0007 | 4976 883 500
+flat_types | ordinal | 3000 0.002 linear | 5 | 0.2512 to 0.4855 | s0=0.4855 s1=0.2512 s2=0.3572 s3=0.2549 s4=0.3578 | 0.2302 | 4976 883 461
