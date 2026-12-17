@@ -9,18 +9,23 @@ cap on L0_5 where always waiting ends at step 99, and that the
 fitted with supervised labels, goes to the bed and sleeps at low energy. Neither step ran
 the learner.
 
-This step trains the declared learner on L0_5 six times: three seeds as the study trained
-them and three seeds with one change to exploration. All runs are CPU-only. Nothing runs
-on CUDA.
+This step declares six training runs of the declared learner on L0_5: three seeds as the
+study trained them and three seeds with one change to exploration.
+
+**Status, 17 December 2026: nothing has been trained and there are no results.** The
+six runs are to be made on the machine that ran the learning study, with one command.
+What has run so far is listed under [Cost and feasibility](#cost-and-feasibility): short
+timing launches and a wiring test, all on CPU in a development container. Nothing was
+run on CUDA, and nothing here says anything about CUDA.
 
 Each claim is marked **measured**, **read** or **inferred**, as in the earlier steps.
 
 ## Declared before the first training run (17 December 2026)
 
-This section was committed before any full training run started. What had been run by
-then is listed under [Cost and feasibility](#cost-and-feasibility): six launches of
-about 12,000 transitions each, to time a run and to test the pipeline. No checkpoint of
-theirs was evaluated.
+This section was first committed before any full training run started. It was amended
+the same day, still before any training result existed; the
+[amendments](#amendments) say what changed. What had been run by then is listed under
+[Cost and feasibility](#cost-and-feasibility).
 
 ### The question
 
@@ -62,12 +67,21 @@ Both arms train `L0_5_dual_resource` with
 [`scripts/learning_check/train_worker.py`](../../scripts/learning_check/train_worker.py),
 the study's own worker, unchanged. Each run uses a copy of `configs/default_curriculum`
 made by the study's `prepare_pack`, which sets `run.identity.seed`. The worker is
-started with the environment the study's orchestrator gives it (`CUDA_VISIBLE_DEVICES`
-empty, one thread for OpenMP, MKL and OpenBLAS). The launcher is
-[`train_arm.py`](../../scripts/teaching_quality_213/train_arm.py). The study's
-`run.py` is not used because it refuses a pack copy that it did not prepare itself. The
-`--run-seed` flag of `run_demo.py` is not used either: the study's procedure is a pack
-copy.
+started with the environment the study's orchestrator gives it. The launcher is
+[`train_experiment.py`](../../scripts/teaching_quality_213/train_experiment.py), which
+calls [`train_arm.py`](../../scripts/teaching_quality_213/train_arm.py) once per arm and
+seed. The study's `run.py` is not used because it refuses a pack copy that it did not
+prepare itself. The `--run-seed` flag of `run_demo.py` is not used either: the study's
+procedure is a pack copy.
+
+**Device.** Both arms train and evaluate on CPU with one thread for OpenMP, MKL and
+OpenBLAS: `--gpus ""`. That is what the study's records show for L0_5 (read,
+[learning-0.2.1.json](learning-0.2.1.json)): every training and evaluation worker
+recorded device `cpu` with `CUDA_VISIBLE_DEVICES` empty, the orchestrator was given an
+empty device list and 12 jobs, and the three thread variables were 1. The study's
+protocol gives the same command. Whatever GPUs that machine has, the study's runs did
+not use them. A run of this experiment on another device is not the declared
+experiment, and the report issues no verdict for it.
 
 | Arm | `learner.behaviour.decay` | Stop rule |
 | --- | --- | --- |
@@ -139,9 +153,8 @@ differ from the shipped level, identically in both arms:
 ```
 
 For seeds 43 and 44 the copy's `seed` line differs as well, as in the study's copies.
-The recording supplies the
-per-step record of one world that the training measures below need. The checkpoint
-interval lets an interrupted run continue. The envelope is not part of the run's
+The recording supplies the per-step record of one world that the training measures
+below need. The checkpoint interval lets an interrupted run continue. The envelope is not part of the run's
 identity (read, [run.md](../config-schemas/run.md)), and neither setting changed a
 single recorded value in the short launches below (measured). The `pack.diff` of every
 run is recorded with the results.
@@ -174,18 +187,24 @@ the same checkpoint.
 
 ### Measures
 
-**(a) During training.** Two sources, reported per seed and per tenth of the transition
-budget, with the batch-episode range and the epsilon range of each tenth.
+**(a) During training.** Two sources, reported per seed and per tenth of the run's
+transitions, with the batch-episode range and the epsilon range of each tenth.
 
 *All eight worlds, from what the study's worker already writes.* The metrics database
 holds, per batch episode, epsilon at entry and, per world, steps, the terminal and the
 extrinsic return. The TensorBoard events hold, per world and batch episode, the number
-of successful interactions with each affordance. Reported: world episodes; world
-episodes with at least one SLEEP; SLEEPs; world episodes longer than 99 steps; world
-episodes that ended on the health terminal; mean steps. The energy at which a SLEEP
-happened is **not** recorded for all worlds. Survival beyond 99 steps is not a
-substitute at high epsilon: under uniform random actions the first step found a SLEEP
-below 0.3 energy in 12 of 200 world episodes and none that outlasted 99 steps.
+of successful interactions with each affordance, the number of WAITs and the final
+energy. Reported: world episodes; world episodes with at least one SLEEP; SLEEPs; world
+episodes longer than 99 steps; world episodes that ended on the health terminal; mean
+steps. The energy at which a SLEEP happened is **not** recorded for all worlds. Survival
+beyond 99 steps is not a substitute at high epsilon: under uniform random actions the
+first step found a SLEEP below 0.3 energy in 12 of 200 world episodes and none that
+outlasted 99 steps. The closest thing the records allow is a bound from each world
+episode's energy budget: steps, WAITs, interactions and the final energy fix the least
+energy the SLEEPs must have restored, and a SLEEP that restores less than 0.8 hit the
+ceiling of 1.0, which fixes the energy it started from. Reported: world episodes in
+which at least one SLEEP was certainly below 0.3, and below 0.2. The bound undercounts.
+It is checked against world `w0`'s recording in every run and decides nothing.
 
 *World `w0`, from the recording.* Each step's position, meters, action, legal mask and
 Q-values. Reported:
@@ -305,8 +324,8 @@ launch trained L0_5 seed 42 for 12,000 transitions. None is a result.
 | 6, two at once | as 5, worker killed with SIGKILL after 85 s, then started again | 39 | 11,994 | 441 | 73 after the restart |
 
 - **Speed.** About 80 transitions per second per process, alone or three at once. One
-  run of 500,000 transitions should take about 1.75 hours and six runs, three at a
-  time, about 3.5 hours. That is under the 10 hours allowed for training.
+  run of 500,000 transitions should take about 1.75 hours in this container and six
+  runs, three at a time, about 3.5 hours.
 - **Memory.** The largest worker used 0.94 GB. The replay buffer was a tenth full.
 - **Determinism.** Launches 1 and 2 agree on every recorded value: per batch episode
   the clocks and the mean TD error, and per world the steps, terminal and extrinsic,
@@ -321,22 +340,90 @@ launch trained L0_5 seed 42 for 12,000 transitions. None is a result.
   after its second checkpoint and continued from batch episode 20. Its recorded values
   equal launch 1's on every row.
 - Launch 4 was used for its speed only. Its checkpoint was not evaluated and 0.9995 had
-  been chosen before it ran.
+  been chosen before it ran. No checkpoint of these six launches was evaluated.
+- **On the study's machine.** The study's L0_5 runs took 4,454 to 4,533 s each, at about
+  110 transitions per second per process with 12 processes at once (read). Six
+  pipelines at once should train in about 75 minutes there and the whole command should
+  take 1.5 to 2 hours (inferred).
+
+**Declared runs started here and stopped.** After the first commit of this declaration
+the six runs were started in the development container, three at a time. They were
+stopped about 70 seconds later, when the runs were moved to the study's machine. The
+three that had started had played 17, 18 and 19 batch episodes, about 5,500 of 500,000
+transitions each (measured). None had published a checkpoint. Their outputs were deleted
+and nothing in them was read beyond those counts. An earlier start, seconds long, was
+stopped to change how the processes were launched.
+
+**Wiring test.** `train_experiment.py --design smoke` runs every stage on two seeds with
+6,000 transitions per run and four evaluation episodes. It ran here on CPU to the end,
+with a training run killed and continued. That it ran is recorded in
+[`training_smoke.txt`](../../scripts/teaching_quality_213/results/training_smoke.txt).
+Its numbers are not results and are not reported.
 
 ### How the runs are managed
 
-- Three training processes at a time. Evaluations run one process per checkpoint and
-  setting, at most three at once.
+The whole experiment is one command, given with its expected wall time in the
+[README](../../scripts/teaching_quality_213/README.md#run-the-declared-experiment):
+
+```sh
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  uv run python scripts/teaching_quality_213/train_experiment.py \
+    --design declared --out .cache/tq213-training --gpus "" --jobs 6
+```
+
+- One pipeline per arm and seed: train, the study's three evaluations, the two long
+  evaluations and the two long baselines, then the training-time behaviour. Up to
+  `--jobs` pipelines run at once and each runs one process at a time.
 - An interrupted run is started again in place and continues from its last checkpoint.
   Every launch of every run is listed in its `launches.txt`. A run that was resumed is
   named in the results.
+- The report applies the rule above as written here. It issues no verdict if the design
+  is the wiring test, if a worker recorded a device other than `cpu`, or if the control
+  did not reproduce the study.
 - Checkpoints, databases, recordings and pack copies stay outside the repository. The
   results recorded under
   [`scripts/teaching_quality_213/results/`](../../scripts/teaching_quality_213/results/)
   carry no absolute paths.
+
+### The study's own training records
+
+The first step's second proposed check needs no training: count, from the study's
+existing L0_5 and L1 training runs, how often the agent slept and at what energy, by
+training episode, with the epsilon at each. Those runs exist only on the study's
+machine. [`training_behaviour.py`](../../scripts/teaching_quality_213/training_behaviour.py)
+does this read-only, and the
+[README](../../scripts/teaching_quality_213/README.md#the-studys-existing-training-runs)
+gives the command and what the study's records can and cannot answer. In short (read
+from the runner at the study's commit): epsilon, steps, endings and returns are in the
+database; successful SLEEPs per world are in the event files; position and the energy at
+a SLEEP are not recorded, so "reached the bed" is counted as a successful SLEEP and
+"slept at low energy" only through the energy bound described under Measures.
+
+This check can run before the experiment. It reads training records, not held-out
+results. Whatever it shows, the declaration above stands as written; a change made in
+its light would be an amendment and would say what had been seen.
 
 ### Amendments
 
 A change to anything above is committed separately and dated. If it is made before any
 held-out result it could affect has been read, it says so. If it is made after, it is
 labelled as such and its results are reported apart from the declared ones.
+
+**17 December 2026, before any training result existed.** Made after the first commit
+of this declaration and before any declared run had published a checkpoint or been
+evaluated. The arms, the one change, the seeds, the budget, the cohorts, the held-out
+measures and the decision rule are unchanged.
+
+- **Where the runs are made.** On the machine that ran the learning study, not in the
+  development container. The device is now stated: CPU, as the study's records show.
+- **The launcher.** One command, `train_experiment.py`, replaces a loop over
+  `train_arm.py`. It adds the evaluations, the behaviour extraction and the report.
+- **Jobs.** "Three training processes at a time" was a limit of the 4-core container.
+  The number of pipelines at once is now an argument. It is recorded with each run and
+  does not change what a run computes (measured for one against three at once, launches
+  1 and 2).
+- **One more training measure.** The energy bound for all eight worlds was added. It
+  decides nothing.
+- **The study's records.** The section above was added.
+- **What had been seen.** The six timing launches, the stopped starts and the wiring
+  test described under Cost and feasibility. No held-out evaluation of a declared run.
