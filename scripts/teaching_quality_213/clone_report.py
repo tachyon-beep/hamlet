@@ -399,6 +399,17 @@ def _level_report(
     ]
     parts += ["## Where the network first chose differently from the teacher, greedy, held-out", _table(header, rows)]
 
+    # What the teacher would have done on the states the network visited, greedy, by type.
+    shown = [name for name in clone.DECISION_TYPES if any(rollout["on_visited_states"]["by_type"][name]["states"] for rollout in greedy)]
+    rows = []
+    for rollout in greedy:
+        cells = rollout["on_visited_states"]["by_type"]
+        rows.append([_label(rollout), *(f"{_share(cells[name])} of {cells[name]['states']}" for name in shown)])
+    parts += [
+        "## Agreement with the teacher on the states the network visited, greedy, held-out, by the teacher's decision type",
+        _table(["Run", *(f"`{name}`" for name in shown)], rows),
+    ]
+
     # Rollouts on the correction cohort.
     rows = []
     for rollout in rollouts:

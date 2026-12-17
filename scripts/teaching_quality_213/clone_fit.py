@@ -80,6 +80,7 @@ def main() -> int:
     chunks = [_teacher_data(a.data, a.level, "dev", episodes) for episodes in a.fit_episodes]
     fit_set = {key: torch.cat([chunk[key] for chunk, _ in chunks]) for key in chunks[0][0]}
     fit_meta = {"teacher": chunks[0][1]["teacher"], "starts": [start for _, meta in chunks for start in meta["starts"]]}
+    del chunks  # the joined copy is the one in use
     validation, _ = _teacher_data(a.data, a.level, "dev", a.validation_episodes)
     heldout, heldout_meta = _teacher_data(a.data, a.level, "heldout", a.heldout_episodes)
     teacher = clone.Traced(static, fit_meta["teacher"])

@@ -153,7 +153,11 @@ def scores(network: nn.Module, obs: torch.Tensor, mask: torch.Tensor, index: int
 
 @torch.no_grad()
 def greedy(network: nn.Module, obs: torch.Tensor, mask: torch.Tensor, index: int, factor: float) -> torch.Tensor:
-    return scores(network, obs, mask, index, factor).argmax(dim=1)
+    """The population's greedy choice for every row, worked out 65,536 rows at a time to bound memory."""
+    chosen = [
+        scores(network, rows, legal, index, factor).argmax(dim=1) for rows, legal in zip(obs.split(65536), mask.split(65536), strict=True)
+    ]
+    return torch.cat(chosen) if chosen else torch.zeros(0, dtype=torch.long)
 
 
 def fit(
