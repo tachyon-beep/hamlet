@@ -195,12 +195,21 @@ allow step B to start. A44–A46 cover groups, the agent axis inside each world
 and contention. The 0.2.1 work through A43 still runs one agent per world.
 
 **Teaching-level quality is a separate open investigation, [#213](https://github.com/tachyon-beep/hamlet/issues/213).**
-Start with a hand-authored strategy on matched starts to see whether legal,
-purposeful actions can beat waiting. Check action availability and state changes
-before adjusting rewards or the training budget. Keep the original levels and
-results as controls. Report variation across episodes and cohorts, including
-decisions with exploration off. This work can proceed alongside step B.
+The first step is done and written up in
+[the probe](../../docs/experiments/teaching-quality-213.md). A hand-authored
+strategy that reads only the observation reached the step cap on every matched
+start on L0_5 and L1, where waiting ends at step 99. The levels reward the
+strategy, so they stay as they are for the next step. No learner was run, so why
+training misses the strategy is not yet measured. The next step fits the
+declared network to the strategy's actions without reinforcement learning. Keep
+the original levels and results as controls. This work can proceed alongside
+step B.
 
-[Item identity](https://github.com/tachyon-beep/hamlet/issues/135) is ready for
-design review. The existing observation and transfer contracts still apply. See
+[Item identity](https://github.com/tachyon-beep/hamlet/issues/135) has a
+[design review](../../docs/design/item-identity-review.md) whose recommendation
+was accepted on 16 December, and a
+[selector design](../../docs/design/item-identity-selector.md) with open owner
+questions. The `check` command now reports item types that differ in behaviour
+and look the same to the agent. The selector itself is built in A44. Until then
+the existing observation and transfer contracts apply. See
 [the issue review](ISSUE-REVIEW.md#fix-now) for the other priorities.
