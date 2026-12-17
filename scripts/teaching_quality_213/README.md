@@ -106,7 +106,7 @@ A policy that reaches the cap takes about 50 to 70 s for its 20 held-out world e
 | `harness_check.txt` | WAIT and the uniform baseline against the study; the two stand-ins against the trained policies. |
 | `<level>__heldout.md` | Every table for the study's cohort: policies against WAIT, per world, per episode, actions, legality, state changes, discounted returns, starts. |
 | `<level>__dev.md` | The same tables for the cohort the policies were written on. |
-| `<level>__<cohort>__episodes.csv` | One line per policy, world and episode. |
+| `<level>__<cohort>__episodes.csv` | One line per policy, world and episode. The repository ignores `*.csv`, so these four were added with `git add -f`. |
 | `<level>__dev__exploration.md` | What epsilon-greedy exploration around WAIT meets. |
 | `declarations__<level>.txt` | Output of `describe.py`. |
 | `summary.json` | The numbers behind the findings document. |
