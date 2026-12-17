@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import subprocess
 import sys
 from pathlib import Path
@@ -105,8 +106,32 @@ def test_two_training_seeds_of_one_pack_pair_worlds_and_score_the_declared_measu
     assert publications(ref_a, ref_b) == before
 
 
+def test_a_checkpoint_is_read_on_its_own_seed_whatever_seed_the_pack_declares(tmp_path, capsys, caplog):
+    """#89: evaluation follows the checkpoint's seed, so a pack that differs only in its declared seed reads it.
+
+    The report names the run and seed that were measured, and the evaluator says the seeds differ.
+    Mutant: a report that takes ``training_seed`` from the pack would claim seed 53 was measured.
+    """
+    a, b = snapshot(tmp_path / "a", 42), snapshot(tmp_path / "b", 53)
+    ref_a = publish(a, GOAL, a.parent)
+    before = publications(ref_a)
+    capsys.readouterr()
+    caplog.set_level(logging.WARNING, logger="townlet.training.checkpoint_utils")
+    assert main(arguments(a, b, GOAL, ref_a, ref_a, "fuel_left")) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert [record.getMessage() for record in caplog.records if record.getMessage().startswith("Run seed")] == [
+        f"Run seed 42, from the checkpoint; the pack declares 53. Level '{GOAL}' is read on the checkpoint's seed."
+    ]
+    assert report["family_differences"] == {}
+    for side in ("a", "b"):
+        assert report["runs"][side]["training_seed"] == 42 and report["runs"][side]["source_run_id"] == ref_a.run_id
+    assert publications(ref_a) == before
+
+
 def test_training_changes_can_pair_but_a_wrong_checkpoint_is_attributed_to_its_input(tmp_path, capsys):
     a, b = snapshot(tmp_path / "a", 42), snapshot(tmp_path / "b", 53)
+    # The declared horizon stays in run_hash and still gates; the declared seed no longer does (#89).
+    edit(b / "levels" / GOAL / "run.yaml", "run", "identity", "episodes", value=6)
     ref_a = publish(a, GOAL, a.parent)
     before = publications(ref_a)
     capsys.readouterr()

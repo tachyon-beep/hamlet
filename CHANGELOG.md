@@ -182,7 +182,9 @@ Validate each converted pack, recompile it and start a new training run.
   gate against the pack. The seed is used only after the checkpoint's digest, `run_hash`,
   saved world seed and world execution identity agree. When the seed differs from the
   declared one, the tool says so once on stderr. Reports for runs on the declared seed are
-  unchanged, and `evaluate_policy.py --seed` is still the evaluation seed. See
+  unchanged, and `evaluate_policy.py --seed` is still the evaluation seed.
+  `scripts/compare_runs.py` therefore measures a checkpoint on its own seed when the pack
+  given for it differs only in the declared seed, where it used to refuse it. See
   [which tools are told the seed](docs/config-schemas/run.md#which-tools-are-told-the-seed).
 - Every launch records its seed and episode bound as declared, overridden and effective:
   the `launch_overrides` key of the metrics database's `system_state`, the TensorBoard text
