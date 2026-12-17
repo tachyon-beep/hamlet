@@ -245,3 +245,19 @@ The addition, decided from the validation set and the loss curves:
   the two controls.
 
 A verdict reached only on the larger set is marked as such.
+
+## Added after the larger-set fits on L0_5: correction rounds for `main_big` too (17 December 2026)
+
+This note was committed after the first fits on the larger set had been seen on L0_5,
+and before any correction round ran. No larger-set result on L1 had been read.
+
+On L0_5, `money_div100_big` reached high agreement on the held-out teacher-visited
+states and the cap in 36, 36 and 33 of 40 held-out world episodes. That is not a pass,
+so step 3 applies to it as declared. `main_big` reached 0.977 to 0.979 overall and the
+cap in 14, 14 and 11 of 40. Its `to_work` agreement was 0.880 to 0.890, under the 0.90
+that "high" needs, so step 3 does not apply to it by the letter (all measured).
+
+Departure from the declared procedure: the correction rounds are run on `main_big` as
+well, under the same limits. The level's verdict is read from the run with money as
+declared, and without the rounds the two runs could not be compared like for like. The
+same is done on L1 whatever its agreement turns out to be.
