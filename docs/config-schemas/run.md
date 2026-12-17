@@ -44,15 +44,15 @@ shorter bound needs no pack copy. Neither edits the pack or its compiled artifac
 
 | Flag | Replaces | Scope |
 | --- | --- | --- |
-| `--seed S` | `run.identity.seed` | The run. Resume must select the same seed. |
+| `--run-seed S` | `run.identity.seed` | The run. Resume must select the same seed. |
 | `--episodes N` | the launch stop bound | One launch. Each resume states its own. |
 
 ```bash
 uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
-    --seed 7 --episodes 200 --inference-port 8766
+    --run-seed 7 --episodes 200 --inference-port 8766
 ```
 
-`--seed S` trains the level as if its `run.yaml` declared `S`. Every seeded
+`--run-seed S` trains the level as if its `run.yaml` declared `S`. Every seeded
 stream, the level's `run_hash`, the world execution identity and each
 checkpoint's `run_identity.seed` take `S`. The run is bit-identical to the run
 of a pack copy that declares `S`. The pack's `config_hash`, every other hash and
@@ -83,15 +83,60 @@ every launch's. The existing `effective_telemetry` record and the HParams
 
 Resume compares the seed the run trained on, from its checkpoint, with the seed
 the launch selects. A different seed is refused before any output changes, and
-so is a resume that leaves `--seed` out: the launch command is repeated in
+so is a resume that leaves `--run-seed` out: the launch command is repeated in
 full, as for the pack. Raise `--episodes` on resume to extend the run. Without
 `--episodes` a resume continues to the declared horizon.
 
-Tools that read a checkpoint against the pack (`scripts/evaluate_policy.py`,
-`python -m townlet.demo.live_inference`, policy transfer) have no seed
-override. They compare `run_hash` with the pack's declared seed and refuse a run
-trained on another one. Give them a pack copy that declares the seed. The viewer
-that `run_demo.py` starts uses the launch's seed.
+### Which tools are told the seed
+
+One rule covers every tool that meets a run trained on an overridden seed.
+
+| Tool | Learns the run seed from |
+| --- | --- |
+| `scripts/run_demo.py`: first launch, resume and the viewer it starts | `--run-seed S` |
+| `python -m townlet.demo.live_inference` | `--run-seed S` |
+| `scripts/evaluate_policy.py` | the checkpoint |
+| Policy transfer, for its source checkpoint | the checkpoint |
+
+A tool that starts before it holds a checkpoint is told the seed with
+`--run-seed`, and each checkpoint then verifies it. Training, resume and both
+viewers build their worlds before they read a checkpoint. A wrong or missing
+`--run-seed` is refused, and the message names the seed the run trained on and
+the flag to pass.
+
+A tool that already holds a checkpoint follows the checkpoint's recorded seed.
+Evaluation and policy transfer read the pack's level on the checkpoint's
+`run_identity.seed`. They take no seed flag and need no pack copy. When that
+seed differs from the pack's declared seed, the tool says so once, on stderr:
+
+```text
+Run seed 7, from the checkpoint; the pack declares 42. Level 'L0_0_minimal' is read on the checkpoint's seed.
+```
+
+The evaluation report's `seeds.training` and its `run_hash` carry the
+checkpoint's seed. The report format is unchanged, and a run on the declared
+seed gives the same report as before. `evaluate_policy.py --seed` is still the
+evaluation seed.
+
+Evaluation and transfer therefore no longer compare a checkpoint with the
+pack's declared seed. That is sound because a launch with `--run-seed S` and a
+pack that declares `S` are the same run by construction, so the declared seed
+says nothing about a checkpoint that an override could not also produce.
+Everything else still gates against the pack: the run's `worlds` and
+`episodes`, which stay in `run_hash`, and every other identity hash.
+
+The seed is trusted only after the checkpoint has been verified:
+
+- the SHA-256 sidecar matches the file;
+- `run_hash` is the hash of the checkpoint's `run_identity`;
+- the saved world's `training_seed` equals `run_identity.seed`;
+- the saved world's execution identity is the one computed from the
+  checkpoint's own hashes, its world roster and that seed.
+
+A checkpoint whose seed was changed without all of these is refused. The
+evaluation seed must still differ from the training seed: evaluation refuses a
+checkpoint whose seed equals the level's `evaluation.seed` or the `--seed`
+override.
 
 ## Checkpoints and recordings
 
@@ -133,7 +178,7 @@ removes a true switch and replaces a disabled block with `recording: null`.
 A resumed segment may select a different lane. Each recording retains
 its original lane.
 
-`run_hash` covers only `run.identity`, with the launch's seed when `--seed`
+`run_hash` covers only `run.identity`, with the launch's seed when `--run-seed`
 selects one. Checkpoints retain that identity and use
 its `episodes` for the declared-horizon verdict. The envelope is stamped and
 does not gate resume. Checkpoint cadence and recording settings may change on

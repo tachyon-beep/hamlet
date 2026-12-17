@@ -71,11 +71,17 @@ what happened so that one run can be compared with another.
    level; `resolve_launch` compiles the whole pack and returns the selected `level_name` beside it
    (`config/resolved_launch.py:38-100`), and a checkpoint stamps that level as `level_name`
    (`training/checkpoint_utils.py:84,418`);
-2. command-line limits such as `--episodes` and `--rewind-to-sequence`, and the `--seed`
-   override (`demo/runner.py`). *Landed in 0.2.1 (#89):* `--seed` selects a launch view of the
+2. command-line limits such as `--episodes` and `--rewind-to-sequence`, and the `--run-seed`
+   override (`demo/runner.py`). *Landed in 0.2.1 (#89):* `--run-seed` selects a launch view of the
    artifact whose level carries that seed and its `run_hash`
    (`CompiledUniverse.with_run_seed`). The run records the seed and the episode bound as
    declared, overridden and effective ([launch overrides](../config-schemas/run.md#launch-overrides)).
+   A launch that starts before it holds a checkpoint is told the seed this way: training,
+   resume and both viewers. Evaluation and policy transfer hold a checkpoint, so they read the
+   level on the checkpoint's recorded seed (`follow_checkpoint_seed`,
+   `training/checkpoint_utils.py`) and do not compare it with the pack's declared seed. An
+   override to `S` and a pack declaring `S` are the same run, and every other identity still
+   gates against the pack.
 3. the output directories (checkpoints, metrics database, event files, recordings).
 
 The compiled [run](../config-schemas/run.md) expands `run.identity.worlds` in numeric order,
@@ -84,7 +90,7 @@ starting with `w0`. See the roster in `inspect`. The run records it in
 
 Everything about the world, the brain, the learner and the run envelope (seed, world count,
 episode count, checkpoint interval, recording) comes from the artifact, or for the seed from
-the launch view of it that `--seed` selects. After compile, nothing
+the launch view of it that `--run-seed` selects. After compile, nothing
 in the runtime reads a pack file. This is what makes two runs comparable: two runs with the same
 artifact hashes, roster and seed are the same experiment.
 
@@ -407,9 +413,10 @@ refused, before any sink changes, when:
 - the compiled identity or a resume-gating hash family differs (`assert_checkpoint_identity`,
   `training/checkpoint_utils.py:598`);
 - the curiosity scope changed (`demo/runner.py:1034-1038`);
-- the launch selects another seed than the run trained on, by `--seed` or by leaving the
+- the launch selects another seed than the run trained on, by `--run-seed` or by leaving the
   override out (`DemoRunner._require_recorded_seed`; the hash-family gate above would refuse
-  it too, this check names both seeds);
+  it too, this check names both seeds). The viewers apply the same check to each checkpoint
+  they load (`recorded_seed_refusal`, `training/checkpoint_utils.py`);
 - the world execution identity (resume hash, roster membership, seed) differs
   (`config/world_roster.py:75-77`, `demo/runner.py:189-190`);
 - the device profile differs (`demo/runner.py:420,430`);

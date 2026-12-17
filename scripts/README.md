@@ -180,12 +180,14 @@ python scripts/run_demo.py --config configs/default_curriculum --level L1_full_o
 
 # A short run on another seed, without editing the pack
 python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
-    --seed 7 --episodes 200 --inference-port 8766
+    --run-seed 7 --episodes 200 --inference-port 8766
 ```
 
-`--seed` replaces the level's `run.identity.seed` for the run. `--episodes` sets the
+`--run-seed` replaces the level's `run.identity.seed` for the run. `--episodes` sets the
 episode count this launch stops at. The pack is unchanged, and the run records
-both settings as declared, overridden and effective. Resume with the same `--seed`.
+both settings as declared, overridden and effective. Resume with the same `--run-seed`,
+and pass it to `python -m townlet.demo.live_inference` for that run. `evaluate_policy.py`
+and policy transfer read the run seed from the checkpoint.
 Raise `--episodes` to extend the run. See [launch overrides](../docs/config-schemas/run.md#launch-overrides).
 
 The metrics database selects a persistent training run. By default it is the
