@@ -107,9 +107,12 @@ changed here, and what it checked and found correct. The probes this plan now re
 - The recorded measurement reproduces. One of its 20 jobs was re-run by the review and again for
   this correction after the script was changed: both give 0.00071 on trained slots and 0.164 on
   unseen slots [measured, toy: `results/encoder_join_slot_lanes.txt`].
-- Of 30 citation groups the review sampled, 28 were correct. One cited a removed stub
-  (`tests/test_townlet/builders.py`) and one drew the wrong conclusion from correct lines
-  (`items/manager.py:106-111`). Both are fixed.
+- The review sampled 28 groups of citations. In 22 the lines and the use made of them were
+  correct. One cited a removed stub (`tests/test_townlet/builders.py`). In five the lines were
+  quoted correctly and the plan's use of them was wrong or overstated:
+  `docs/architecture/OPEN_QUESTIONS.md:204-207`, `docs/design/item-identity-selector.md:395-397`,
+  `items/manager.py:106-111`, `vfs/registry.py:706-740` and the capacity plumbing lines in
+  `token_spec.py`. All six are corrected here.
 
 ## 0. The recommendation in short
 
@@ -306,7 +309,7 @@ Rules [judgement, except where marked]:
   [measured: `configs/test/trait_roles_a` and `configs/test/trait_roles_b`, by
   `pack_census.py`]. A trait's name does not change, so the trait vectors a checkpoint carries by
   name are not affected. Today's spelling for an item-profile variable is `profile:id`
-  (`families.py:304-309`); `group:member` extends it to every group.
+  (`families.py:303-309`); `group:member` extends it to every group.
 - **Row order.** The compiler orders registry variables as: the agent group's members, then each
   affordance group's members in group order, then `variables.declarations`. Item members follow,
   as item-profile variables do today (`token_spec.py:1557-1564`). Every shipped pack already
@@ -317,7 +320,7 @@ Rules [judgement, except where marked]:
 - A profile-qualified read such as `meal.servings` becomes group-qualified:
   `lunchbox.servings`. The `item.` and bare agent spellings do not change in A44.
 - **No lifecycle field.** The proposal in `docs/architecture/VFS.md` sketches a group with
-  `present_at_reset`, "explicit, no default" [read: `docs/architecture/VFS.md:989-990`]. A44's
+  `present_at_reset`, "explicit, no default" [read: `docs/architecture/VFS.md:993`]. A44's
   form has none: the one agent is present at reset, affordances are deployed by the level, and
   items appear by the appearance rules. A45's "leaves" (q7) is where a lifecycle field first has
   a consumer, and section 2.8 counts the rewrite it causes.
@@ -367,11 +370,11 @@ pooled arena is a different shape from that sketch. The sketch is marked "not de
   cap plus the bags is the most that can be alive [read: `items/manager.py:410-413`]. No row is
   reserved for a group that is not using it.
 - **A group's capacity** is a count limit. A spawn into a world that already holds `capacity`
-  live instances of the group is refused the way a full arena is today (`manager.py:427-428`),
+  live instances of the group is refused the way a full arena is today (`items/manager.py:427-428`),
   and the refusal is counted in the run's report. The count is computed from the world's live
   instances when it is needed. It is not stored, so nothing new has to be saved or rolled back
   (section 8).
-- A spawn takes the lowest free row of the arena, as now (`manager.py:429-432`).
+- A spawn takes the lowest free row of the arena, as now (`items/manager.py:429-432`).
 - `max_items_in_world` keeps its present meaning, the cap on items on the ground. It is a rule
   about space, and A46 owns space.
 - Agent and affordance groups have capacity 1 and one static slot each.
@@ -405,16 +408,16 @@ it is spelled `group.member`.
   comes later.
 - **Storage** is one row of `capacity` entries per agent instance, with -1 for empty. That is
   today's `InventoryState.slots`, `[batch, max_items_per_agent]` (`items/inventory.py:40-46`,
-  built at `manager.py:179`).
+  built at `items/manager.py:179`).
 - **Contents.** An entry is an instance id, not an arena row [read: `inventory.py:40, 80`]. Ids
   come from one counter per item manager, shared by every world and reset with the episode
-  [read: `manager.py:193, 289, 447, 458`]. A44 gives the tensor a declaration and does not
+  [read: `items/manager.py:193, 289, 447, 458`]. A44 gives the tensor a declaration and does not
   change what it holds.
 - **Isolation.** The registry's world-reference check range-tests arena rows
   (`registry.py:706-740`). It does not apply to the bag, which holds ids and lives outside the
   registry. The first version of this plan said it did. The bag gets its own check: every id in
   the bag of an agent of world `w` is a key of world `w`'s `held` map
-  (`manager.py:113`). It runs where the bag is written and in a test.
+  (`items/manager.py:113`). It runs where the bag is written and in a test.
 - **Identity.** A bag is not an identity and has no key. Its contents are instances of groups.
   No key and no hash payload contains a bag slot number.
 - **Actions.** `USE_SLOT_n` and `DROP_SLOT_n` exist for each `n` below the bag's capacity, as
@@ -430,8 +433,8 @@ What A44 adds on top, for #115 and #108:
   number held of one group. Proposed spelling: `count(bag)` and `count(bag, apple)`. The step
   that builds it settles the spelling against the expression function registry.
 - **Removal:** one command that removes the item in context. It calls the existing despawn path,
-  which frees the row, the bag slot and the respawn timer (`manager.py:522-580`). Section 8 says
-  what this needs from the effect rollback.
+  which frees the row, the bag slot and the respawn timer (`items/manager.py:522-580`).
+  Section 8 says what this needs from the effect rollback.
 - **Iteration:** `for_each: inventory_items` requires an inventory context
   (`effects/executor.py:542-548`), and issue #108 reports that no pipeline populates it. With the
   bag declared, the executor fills the context from it.
@@ -462,8 +465,8 @@ How a row finds its key is the selector design's mechanism, unchanged
 - The lane is transport, not payload. No payload feature is added, so
   `token_type_schema_hash` does not move [read: `item-identity-selector.md:97-101`,
   `universe/token_hashes.py:51-61`].
-- The publisher writes the lane before the visibility mask, so a hidden or empty row is all zero
-  (`token_publishers.py:775-776`).
+- The publisher must write the lane before the visibility mask, so that a hidden or empty row
+  stays all zero (`token_publishers.py:775-776`).
 
 The shared entry has one key of its own and, under `learned`, one row. The selector design left
 this to A44 as question 3. [judgement] Give it a row: every entry then has a key, the table
@@ -484,7 +487,7 @@ The four bans [read: `docs/design/token-identity-v3.md:235-244`] and how the des
 
 | Ban | How it is met |
 | --- | --- |
-| 1. No per-slot embedding for any dynamic type | One table row per catalog entry. A test builds a level with two observed groups in an arena of eight and asserts the table has three rows, and that permuting the item rows leaves the pooled output unchanged. |
+| 1. No per-slot embedding for any dynamic type | One table row per catalog entry. A test builds a level with two observed groups and one interchangeable group in an arena of eight and asserts the table has three rows, and that permuting the item rows leaves the pooled output unchanged. |
 | 2. No key that contains a slot index | The instance key is (kind `group`, name). A member row's key is (variable, member, element, owner kind `group`, owner name). |
 | 3. No branch on the names `item` or `effect` in `presence_varies` or the table builder | The selector rule is a table from token type to "always" or "when the catalog is non-empty". `effect` is "always"; `item` is "when non-empty". Today's branches are at `token_spec.py:570` and `:1998-2002`. |
 | 4. No assumption that an agent-scope variable has one owner | Owner kind is a vocabulary. Today it is `none`, `item_profile`, `affordance` (`token_spec.py:1930`). It becomes `none` and `group`. |
@@ -493,7 +496,7 @@ The four bans [read: `docs/design/token-identity-v3.md:235-244`] and how the des
 `item_slot`, its arena row divided by the arena size
 [read: `token_publishers.py:738-740, 768`]. Each of its member rows carries the same number as
 `owner_slot` in its descriptor [read: `token_spec.py:1218-1223, 1718-1719`]. q53a ruled this as
-the join between an item and its state [read: `docs/architecture/CHANGES.md:100-103`]. In a
+the join between an item and its state [read: `docs/architecture/OPEN_QUESTIONS.md:199-203`]. In a
 pooled arena the number says which row, and nothing about the group. Under a block per group it
 would say which block, so it would say which group, to every brain and under
 `slot_identity: none`. Section 2.7 counts that against blocks. Section 6.2 shows the lane is
@@ -619,7 +622,7 @@ stores the flat vector. No learning measurement with many absent rows exists in 
 
 **Hashes moved by the core design alone**, on shipped packs, with every migrated group
 interchangeable. Counts are of the 58 packs that compile; the 3 negative fixtures have no
-hashes. [read: `universe/token_hashes.py:69-86, 97-113`]
+hashes. [read: `universe/token_hashes.py:69-86, 100-118`]
 
 | | Design 1 as written | Design 1a | Design 2, keys kept and lane conditional | Design 2, keys renamed and lane unconditional |
 | --- | --- | --- | --- | --- |
@@ -744,7 +747,9 @@ reaches every pack whatever A44 does.
 | A45 | All 61: one q7 field on the agent group | All 61, structurally, plus q7 | Not for q7, if the spelling chosen now holds |
 | A46 | All 61: q33 fields on every group, and the stratum | All 61: the same | All 61: the stratum; not for the group fields, if the spellings hold |
 | Full-pack rewrites | 3 | 2, and 6 packs now | 2 at best |
-| `variables_hash` and the resume gate in A44 | Move on all 61 | Move on the 6 item packs | Move on all 61 |
+| `variables_hash` in A44 | Moves on all 61 | Does not move | Moves on all 61 |
+| `items_hash` in A44 | Moves on the 6 item packs | Moves on the 6 item packs | Moves on the 6 item packs |
+| The resume gate in A44 | Moves on all 61 | Moves on the 6 item packs | Moves on all 61 |
 | `vfs_hash` in A44 | Moves on 34 | Moves on none through this | Moves on 34 |
 | Agent group in A44 | Declared, named, with a capacity | Implicit and unnamed | Declared |
 | Spellings of "belongs to" after A44 | One | Three (`scope`, `item_profile`, registry list) | One |
@@ -861,7 +866,7 @@ recommendation. "Table" means "read the compiled group table".
 | `agent/networks.py:126-144` | A slot-to-key buffer for static types | Unchanged |
 | `agent/networks.py:153-169` | Trait membership per key for static and catalog types | Unchanged: item traits arrive as catalog entries |
 | `agent/networks.py:233-268` | A row's identity is its own slot's or its selector's | Plus the encoder-side join for item member rows (section 6) |
-| `agent/networks.py:390-401` | `flat_mlp` reads the raw compact observation | Reads the lane raw; a one-hot if question 8 says so |
+| `agent/networks.py:390-401` | `flat_mlp` reads the raw compact observation | Reads a one-hot of the lane (section 6.3) |
 | `config/brain_config.py:54-69` | `token_set` has no setting for how item state reaches its item | The declared join setting (9.2 question 5) |
 
 ### 3.4 Run time
@@ -926,7 +931,7 @@ migration cannot keep, because a profile no type uses has no group.
 | The two keys renamed and the lane unconditional (the design as ruled) | `layout_hash`, `observation_schema_hash` and `vfs_hash` move on all 58 compiling packs. `total_dims` grows by one per item row on the 6 item packs, and their observation tensors gain a column per item row. One selector rule in place of two. |
 | Design 1a, blocks amended | Nothing differs on shipped packs. Packs written later with observed groups get a different layout from the one Design 2 gives them. |
 | Design 1 as first written | `items_smoke` also moves by size: 487 to 1,423 dimensions. |
-| Declaration B | `variables_hash` and the resume gate move on the 6 item packs only. `vfs_hash`, `layout_hash` and `observation_schema_hash` do not move through the declaration. No `groups` hash; `environment` stays. |
+| Declaration B | `variables_hash` does not move. `items_hash` and the resume gate move on the 6 item packs only. `vfs_hash`, `layout_hash` and `observation_schema_hash` do not move through the declaration. No `groups` hash; `environment` stays. |
 | The join not declared | `brain_hash` moves on no pack. One shipped pack (`item_profile_rows`) changes what its brain computes with no identity but the format number to show it. |
 
 The roster is exact: a zero-capacity type still lists its lanes (`universe/token_hashes.py:76-85`),
@@ -1056,7 +1061,8 @@ item packs; that step is dropped.
 - **Experiment scripts.** `scripts/item_identity_135/packlib.py` writes packs, and its `shared`
   mode puts two types on one profile. It becomes two groups with equal rosters. The recorded
   results under `scripts/item_identity_135/results/` and `scripts/a44_encoder_join/results/`
-  stay as records of the pre-batch tree, and each README says which commit reproduces them.
+  stay as records of the pre-batch tree. The README of the first and the header of each new
+  file of the second say what produced them.
 - **Documents.** 17 files under `docs/` and the README mention `item_profile`, `scope: agent`
   or `max_items_per_agent` [measured: `grep -rlE` over `docs README.md`].
 
@@ -1099,7 +1105,7 @@ payload. The member rows stay in the pool.
 | Today's join (recorded) | 0.130, 0.128 to 0.132 | 0.1217, 0.1213 to 0.1220 |
 | Encoder join, its own projection | 0.0015, 0.0010 to 0.0022 | 0.0012, 0.0004 to 0.0018 |
 | Encoder join, the member encoder's first layer (no new parameters) | 0.0006, 0.0004 to 0.0008 | 0.0013, 0.0004 to 0.0017 |
-| The value on the item's own row (control) | 0.0004, 0.0003 to 0.0005 | [[CA_SEEN]] |
+| The value on the item's own row (control) | 0.0004, 0.0003 to 0.0005 | 0.0011, 0.0004 to 0.0013 |
 | No binding (reference) | 0.1205 | 0.1205 |
 
 **Slots never occupied in training.** Every item is moved five rows up, into rows 5 to 8.
@@ -1110,7 +1116,7 @@ payload. The member rows stay in the pool.
 | Best re-encoded coordinate (recorded) | 1.03, 0.42 to 1.62 | 1.24, 0.64 to 2.06 |
 | Encoder join, its own projection | 0.086, 0.031 to 0.129 | 0.179, 0.106 to 0.323 |
 | Encoder join, no new parameters | 0.101, 0.026 to 0.173 | 0.195, 0.078 to 0.323 |
-| The value on the item's own row (control) | 0.052, 0.005 to 0.146 | [[CA_UNSEEN]] |
+| The value on the item's own row (control) | 0.052, 0.005 to 0.146 | 0.070, 0.010 to 0.158 |
 | No binding (reference) | 0.1205 | 0.1205 |
 
 **The join with the two slot lanes zeroed.** The review added this arm; it is now an option of
@@ -1124,22 +1130,29 @@ member rows are set to zero. Range over seeds.
 | Slots never occupied in training | 0.0004 to 0.0008 | 0.0003 to 0.0022 |
 | Parameters | 34,049 | 29,889 |
 
-The recorded rows are from `scripts/item_identity_135/results/state.txt`. The control reproduces
-its recorded row to every digit shown, and the two reference lines match (0.1205, 0.4134), so
-the regenerated data is the recorded data.
+The recorded rows are from `scripts/item_identity_135/results/state.txt`. The
+`interaction_mlp` control reproduced its recorded row to every digit shown when this plan was
+first written, and the two reference lines match (0.1205, 0.4134), so the regenerated data is
+the recorded data. The attention control was run for this correction; the first version had
+none. `results/encoder_join.txt` was produced before the script had the `--slot-lanes` option
+and is what `--slot-lanes published` produces.
 
 What it shows:
 
 - **On trained slots the encoder-side join binds item state to its item on both set brains:**
-  80 to 200 times below the no-binding line, on every seed. Re-dealing the values among the
-  items moves the output to the new target (0.0006 to 0.0015) and away from the old one (0.25).
+  by the means, 80 to 200 times below the no-binding line, and 55 times below on the worst
+  seed. Re-dealing the values among the items moves the output to the new target (0.0006 to
+  0.0015) and away from the old one (0.25).
 - **The variant with no new parameters is as good as the one with its own projection.**
-- **On unseen slots, with the lanes published, no arm is reliably better than no binding.** The
-  `interaction_mlp` join arms straddle the line (0.026 to 0.173 and 0.031 to 0.129 against
-  0.1205). The attention join arms are above it on most seeds. The control's range overlaps the
-  join's almost completely, so the first version's "about two times worse than on the item's own
-  row" compared two means that the data does not separate. The join is far less bad there than
-  today's coordinate or any re-encoded one, which are 3 to 27 times the line.
+- **On unseen slots, with the lanes published, the join is not reliably better than no
+  binding.** On `interaction_mlp` the join arms straddle the line (0.026 to 0.173 and 0.031 to
+  0.129 against 0.1205), and the control's range (0.005 to 0.146) overlaps them almost
+  completely. The first version's "about two times worse than on the item's own row" compared
+  two means that the data does not separate. On attention the join arms' means are above the
+  line (0.179 and 0.195). The control is lower there: four of its five seeds are below every
+  join seed, and one is above the line (0.158).
+- The join is far less bad on unseen slots than today's coordinate or any re-encoded one, which
+  are 3 to 27 times the line.
 - **The unseen-slot error comes from the two slot lanes and from nothing else.** With them
   zeroed the error on unseen slots equals the error on trained slots, on every seed. This is by
   construction: the network then has no slot input. What the arm adds is that the join loses
@@ -1196,9 +1209,16 @@ uv run python scripts/a44_encoder_join/seed_table.py --runs "$E/control" "$E/joi
 uv run python scripts/a44_encoder_join/flat_report.py --runs "$E/flat_types" "$E/flat_spread"
 ```
 
-`results/README.md` says which of these jobs were run when, and how long they took.
+Each new results file starts with the jobs that produced it and their CPU time. The jobs
+added for this correction took 36 CPU-minutes in their training loops and 11 minutes on four
+cores. The 20 `--slot-lanes published` join jobs and the `interaction_mlp` control were run for
+the first version (36 CPU-minutes) and were not repeated, except one.
 
 ### 6.3 The three questions left to A44
+
+The selector design left its questions 1, 8 and 3 to A44
+[read: `docs/design/item-identity-selector.md:393-400`]. The numbers below are its numbers, not
+those of section 9.2.
 
 **Question 1, conditional or unconditional lane.** No measurement. The ruling's condition is
 whether A44 moves the layout hash on every pack. It does only if the two `effect_` keys are
@@ -1214,12 +1234,14 @@ renamed (section 2.7). 9.2 question 2 asks both together.
 | The type as the row's block (no lane) | 0.0004 to 0.0005 |
 | Type counts, no binding (reference) | 0.308 |
 
-The ordinal fails: three of five seeds are worse than the reader with no binding. The one-hot
-passes the 0.01 mark the first plan set. [judgement] Build the one-hot for `flat_mlp` in B2.
-Its width is the number of catalog entries, so the flat layout varies by pack, which is already
-true of `flat_mlp`. Confirmation in P3: the same task on packs built from the tree after B2,
-with four observed groups, `flat_mlp`, seeds 0 to 4. *Decides:* error at or below 0.01 on every
-seed closes the question.
+The reference is the selector design's, from its run of the same task on the full held-out set
+[read: `docs/design/item-identity-selector.md:267`]; this probe drops the worlds in which one
+type has more than three items, which a three-row block cannot hold. The ordinal fails: three
+of five seeds are above that reference. The one-hot passes the 0.01 mark the first plan set.
+[judgement] Build the one-hot for `flat_mlp` in B2. Its width is the number of catalog entries,
+so the flat layout varies by pack, which is already true of `flat_mlp`. Confirmation in P3: the
+same task on packs built from the tree after B2, with four observed groups, `flat_mlp`, seeds 0
+to 4. *Decides:* error at or below 0.01 on every seed closes the question.
 
 **Question 3, a learned row for the shared entry.** A design choice (2.5). No run separates the
 options.
@@ -1449,8 +1471,8 @@ pack.
 
 **Not re-run for this correction.** The 20 recorded join jobs other than one, and the
 `interaction_mlp` control, are as first recorded. The compiler CLI census (58 valid, 83 levels)
-is quoted from the work plan; `pack_census.py` compiled the 34 packs with an item profile and
-the six item packs, not all 58.
+is quoted from the work plan; `pack_census.py` compiled the 34 packs that declare an item
+profile, which include the six item packs, and not all 58.
 
 **To verify on CUDA later.** None of this has been run there.
 
