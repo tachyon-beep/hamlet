@@ -618,7 +618,7 @@ def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path
     declare_training_run(db_path, world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))))
 
     def serve():
-        serve_live_viewer(tmp_path / "ckpts", SOURCE_PACK, LEVEL, 1, 8766, db_path, "127.0.0.1", (), on_ready=lambda port: None)
+        serve_live_viewer(tmp_path / "ckpts", SOURCE_PACK, LEVEL, 1, 8766, db_path, "127.0.0.1", (), None, on_ready=lambda port: None)
 
     # Control leg: serve() completes normally WITH a successful startup — no shutdown.
     async def _serve_started(self: uvicorn.Server) -> None:

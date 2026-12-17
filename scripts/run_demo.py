@@ -4,6 +4,9 @@
 Usage:
     python scripts/run_demo.py --config configs/default_curriculum \
         --level L1_full_observability --episodes 10000 --inference-port 8766
+
+``--seed`` and ``--episodes`` override the level's declared ``run.identity.seed`` and this
+launch's episode bound without editing the pack. The run records both, overridden or not.
 """
 
 import argparse
@@ -47,6 +50,10 @@ Examples:
   python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
       --episodes 5000 --inference-port 8800
 
+  # A short run on another seed, without editing the pack (resume with the same --seed)
+  python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
+      --seed 7 --episodes 200 --inference-port 8766
+
 Note:
   Frontend runs separately for better stability and Vue HMR support.
   Start frontend with: cd frontend && npm run dev
@@ -71,7 +78,15 @@ Note:
     parser.add_argument(
         "--episodes",
         type=int,
-        help="Total number of training episodes to run (default: read from config YAML)",
+        help="Stop this launch after this many completed episodes (default: the level's run.identity.episodes). "
+        "The declared horizon is unchanged; pass a larger value on resume to extend the run.",
+    )
+
+    parser.add_argument(
+        "--seed",
+        type=int,
+        help="Train on this run seed in place of the level's run.identity.seed (default: the declared seed). "
+        "The pack is unchanged and the run records the override; resume with the same --seed.",
     )
 
     # Optional arguments
@@ -123,6 +138,8 @@ Note:
     args = parser.parse_args()
     if args.episodes is not None and args.episodes < 0:
         parser.error("--episodes must be non-negative")
+    if args.seed is not None and args.seed < 0:
+        parser.error("--seed must be non-negative")
     missing = [option.option_strings[0] for option in inputs if getattr(args, option.dest) is None]
     if len(missing) < len(inputs):
         if missing:
@@ -153,7 +170,8 @@ def main():
     config_dir = resolved.root
     level_name = resolved.level_name
     run_origin = resolved.declaration_origins[f"levels/{level_name}/run"]
-    authored_episodes = resolved.compiled.get_level(resolved.level_name).run.identity.episodes
+    authored = resolved.compiled.get_level(resolved.level_name).run.identity
+    authored_episodes = authored.episodes
     # Preserve the explicit runtime request without changing the authored DTO.
     total_episodes = args.episodes
     if total_episodes is None:
@@ -171,6 +189,11 @@ def main():
         logger.info(f"Episodes: {total_episodes} (from --episodes flag)")
     else:
         logger.info(f"Episodes: {total_episodes} (from run.identity.episodes)")
+    logger.info("Authored Seed: %s", authored.seed)
+    if args.seed is not None:
+        logger.info(f"Seed: {args.seed} (from --seed flag)")
+    else:
+        logger.info(f"Seed: {authored.seed} (from run.identity.seed)")
     if args.checkpoint_dir:
         logger.info(f"Checkpoint Dir: {args.checkpoint_dir}")
     else:
@@ -193,7 +216,8 @@ def main():
             )
         server = UnifiedServer(
             config_dir=str(config_dir),
-            total_episodes=total_episodes,
+            # None when --episodes was not given: the run records that nothing was overridden.
+            total_episodes=args.episodes,
             checkpoint_dir=args.checkpoint_dir,
             inference_port=args.inference_port,
             level_name=level_name,
@@ -203,6 +227,8 @@ def main():
             inference_host=args.inference_host,
             inference_extra_origins=tuple(args.inference_allow_origins),
         )
+        if args.seed is not None:
+            server.select_run_seed(args.seed)
     except Exception as e:
         logger.error(f"Failed to create UnifiedServer: {e}")
         if args.debug:

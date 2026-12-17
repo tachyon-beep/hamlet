@@ -57,7 +57,7 @@ class UnifiedServer:
     def __init__(
         self,
         config_dir: str,
-        total_episodes: int,
+        total_episodes: int | None,
         checkpoint_dir: str | None = None,
         inference_port: int = 8766,
         level_name: str = "L1_full_observability",
@@ -73,7 +73,8 @@ class UnifiedServer:
 
         Args:
             config_dir: Authored experiment root or direct levels/<name> directory.
-            total_episodes: Total number of episodes to train
+            total_episodes: Explicit episode bound for this launch; None stops at the level's
+                declared ``run.identity.episodes``.
             checkpoint_dir: Directory for checkpoints (auto-generated if None)
             inference_port: Port for inference WebSocket server
             rewind_to_sequence: Discard later checkpoints and outputs before resuming.
@@ -100,9 +101,15 @@ class UnifiedServer:
             self.config_dir = entry
             self.level_name = level_name
         self._install_resolved_launch(resolve_launch(entry, level_name=level_name))
-        self.total_episodes = total_episodes
-        # This is the required constructor request, not evidence of a CLI flag.
+        if total_episodes is not None and (type(total_episodes) is not int or total_episodes < 0):
+            raise ValueError("total_episodes must be a non-negative integer or None")
+        # The explicit request as given: None means the launch overrides nothing.
         self.launch_request = MappingProxyType({"total_episodes": total_episodes})
+        # The bound this launch stops at; the viewer's progress gauge reads it.
+        self.total_episodes = self._load_run_config().identity.episodes
+        if total_episodes is not None:
+            self.total_episodes = total_episodes
+        self.run_seed: int | None = None
         self.checkpoint_dir = Path(checkpoint_dir) if checkpoint_dir else None
         self.metrics_db = metrics_db
         self.rewind_to_sequence = rewind_to_sequence
@@ -142,6 +149,18 @@ class UnifiedServer:
         self.run_config_path = Path(source_path)
         self.run_config_origin = origin
         self.resolved_launch = resolved
+
+    def select_run_seed(self, seed: int) -> None:
+        """Train this launch, and serve its viewer, on an explicit seed in place of the declared one.
+
+        Call once, before ``start()``. The pack and its snapshot keep the declared seed; the
+        run's launch record states the override (see ``DemoRunner.select_run_seed``).
+        """
+        if self.run_seed is not None or self.training_thread is not None:
+            raise RuntimeError("A run seed is selected once, before the server starts")
+        # Refuse an invalid seed here, before any thread or output exists.
+        self.resolved_launch.compiled.with_run_seed(self.level_name, seed)
+        self.run_seed = seed
 
     def _persist_config_snapshot(self, run_root: Path) -> Path:
         """Publish the launch declarations atomically, preserving earlier configurations."""
@@ -388,10 +407,12 @@ class UnifiedServer:
                 level_name=self.level_name,
                 db_path=self.metrics_db,
                 checkpoint_dir=str(self.checkpoint_dir),
-                max_episodes=self.total_episodes,
+                max_episodes=self.launch_request["total_episodes"],
                 rewind_to_sequence=self.rewind_to_sequence,
                 transfer=self.transfer,
             ) as runner:
+                if self.run_seed is not None:
+                    runner.select_run_seed(self.run_seed)
                 if runner.compiled.metadata.config_hash != self.resolved_launch.compiled.metadata.config_hash:
                     raise ValueError("Config changed between server and training launch")
                 self.runner = runner
@@ -432,6 +453,7 @@ class UnifiedServer:
             self.metrics_db,
             host=self.inference_host,
             extra_origins=self.inference_extra_origins,
+            run_seed=self.run_seed,
         )
         # Published before spawning, so a concurrent stop() reaps the child whatever state it is in.
         self.inference_session = session

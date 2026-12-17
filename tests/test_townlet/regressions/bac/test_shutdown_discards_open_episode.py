@@ -39,7 +39,11 @@ def _configure_checkpoint_each_episode(data):
 
 
 # Written once per process start or stop, not per episode.
-RUN_LIFECYCLE_TAGS = {"Training/Effective_Settings/text_summary", "Owned/Terminal_Status/text_summary"}
+RUN_LIFECYCLE_TAGS = {
+    "Training/Effective_Settings/text_summary",
+    "Training/Launch_Overrides/text_summary",
+    "Owned/Terminal_Status/text_summary",
+}
 
 
 def _event_points(root: Path) -> Counter:
