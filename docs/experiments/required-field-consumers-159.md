@@ -238,6 +238,12 @@ that the analysis converges.
    analysed. Some of its readers format it into a `site=` string, and what reads
    that string was not traced.
 
+**For 0.2.1, recorded 17 December 2026.** Neither field changes in this release.
+Declaration schema 4.0.0 is frozen, and removing or renaming a field moves it. This
+is a deferral and not a finding that the fields are wanted: a required field with no
+behavioural consumer is what the compiler check planned under A48 is meant to
+refuse. Items 1 to 4 go to that work.
+
 ## Not done
 
 - Only `rules` was analysed.

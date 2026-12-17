@@ -279,6 +279,13 @@ with today's coordinate; A44 re-decides that encoding. The part of the recommend
 that changes no contract is built: `check` reports
 [aliased item types](../config-schemas/items.md#what-the-brain-sees-of-an-item-type).
 
+On 17 December the owner confirmed the acceptance was of the recommendation as a
+whole. That revises the v3 rule that the observation carries no item-type fact:
+identity is keyed by item type, and the declared spelling is
+`identity: observed | interchangeable`. The
+[selector design](../design/item-identity-selector.md#rulings-and-what-remains)
+lists what is ruled and what waits for A44.
+
 ### Public issue scope
 
 > Open one teaching-quality issue only

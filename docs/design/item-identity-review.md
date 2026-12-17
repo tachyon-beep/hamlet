@@ -1,9 +1,9 @@
 # Item identity in observations: design review for #135
 
-Status: **recommendation accepted by the owner on 16 December 2026; detailed design in
-progress.** The individual decisions in section 6 stand as recommended until the detailed
-design confirms or revises them. The three 0.2.1 items of section 5 are built (the `check`
-report, the items-reference note and the documentation fixes). Nothing else in this document is
+Status: **recommendation accepted by the owner on 16 December 2026 and confirmed as a whole on
+17 December, including the reversal of v3's P4 and the key (type, not profile).** The
+[selector design](item-identity-selector.md) carries the detail. The three 0.2.1 items of
+section 5 are built (the `check` report, the items-reference note and the documentation fixes). Nothing else in this document is
 built, and no contract has changed. Basis: `release-0.2.1` at `4ce88bea` (declaration schema
 4.0.0, compiled schema 1.94, checkpoint format 36, encoding `token-2.1`). Written 16 December
 2026; sections 2 to 4 describe the basis commit, before the report existed.
@@ -342,6 +342,13 @@ traits compile; the item-state join is re-measured on a set brain and its encodi
    variable. Re-encode it, and when? Recommended: decide the encoding in A44 with a measurement
    on real item state, and move it in the same break as the selector. This touches the q53a
    ruling.
+
+**Ruled, 17 December 2026.** The owner confirmed that accepting the recommendation was meant
+as a whole. Decisions 1 to 8 stand as recommended: P4 is revised, the key is the type, the
+build goes with A44, observed types with equal traits are refused and stamped like variable
+twins, the slot-order channel is documented and reported now and settled in A44, descriptor
+lanes stay out of the payload, the 0.2.1 finding is a report, and the join encoding is decided
+in A44 with a measurement.
 
 ## 7. Found on the way
 

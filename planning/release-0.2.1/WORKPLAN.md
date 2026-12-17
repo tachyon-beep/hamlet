@@ -203,7 +203,9 @@ strategy, so they stay as they are for the next step. No learner was run, so why
 training misses the strategy is not yet measured. The next step fits the
 declared network to the strategy's actions without reinforcement learning. Keep
 the original levels and results as controls. This work can proceed alongside
-step B.
+step B. On 17 December the owner allowed new training where a stated question
+needs it. Declare the question, cohorts, measures and rule before each run, and
+keep runs few.
 
 [Item identity](https://github.com/tachyon-beep/hamlet/issues/135) has a
 [design review](../../docs/design/item-identity-review.md) whose recommendation

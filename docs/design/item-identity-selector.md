@@ -1,7 +1,8 @@
 # Item type identity: selector design for #135
 
 Status: **design, not built.** It implements the recommendation of the
-[item identity review](item-identity-review.md), which the owner accepted on 16 December 2026.
+[item identity review](item-identity-review.md), which the owner accepted on 16 December 2026 and confirmed as a whole on 17 December.
+Section 12 records what is ruled and what waits for A44.
 Basis: `release-0.2.1` at `4ce88bea` (declaration schema 4.0.0, compiled schema 1.94,
 checkpoint format 36, encoding `token-2.1`). Paths are under `src/townlet/`.
 
@@ -366,3 +367,35 @@ A reader with the values but no binding scores 0.1205.
 8. **`flat_mlp` and the ordinal:** accept a weak signal for that brain, as for effects, or give
    it a one-hot of the catalog index? A one-hot varies the flat layout by pack, which is already
    true of `flat_mlp`. Recommended: accept the ordinal now and measure a one-hot in A44.
+
+### Rulings and what remains
+
+Recorded 17 December 2026. Three kinds of answer are kept apart.
+
+**Ruled by the owner.**
+
+- Question 5: the spelling is `identity: observed | interchangeable`.
+- The recommendation stands as a whole: the key is the item type, and v3's P4 is revised.
+
+**Settled by the standing requirements.** These follow from a rule the release already works
+under. The owner was shown them on 17 December and has not ruled on them separately, so a
+ruling would replace any of them.
+
+- Question 2: refuse. A variable in the same position is refused today, and one rule covers
+  both.
+- Question 4: keep the two `effect_`-prefixed hash keys until A44. Renaming them moves hashes
+  on every pack with no change in behaviour.
+- Question 6: do not re-encode the join now. It bumps the encoding version, which breaks token
+  transfer, on evidence from supervised toy tasks alone. Until A44 measures an encoder-side
+  join, assume set brains do not bind item state to its item.
+- Question 7: report trait-membership changes on transfer, for effects too. They are silent
+  today.
+
+**Left to A44.**
+
+- Question 1: a conditional lane is right only if the selector is built before A44. If A44
+  moves the layout hash on every pack anyway, a conditional lane spares nothing and costs a
+  second selector rule. Decide it inside A44.
+- Question 8: needs the one-hot measurement.
+- Question 3: the shared entry gets a learned row unless A44's measurements argue against it.
+  This is a design choice and no rule decides it.
