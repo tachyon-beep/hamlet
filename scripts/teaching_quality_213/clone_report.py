@@ -479,6 +479,26 @@ def main() -> int:
         for file_name, text in files.items():
             (a.out / file_name).write_text(text)
         print(f"{level}: " + ", ".join(f"{key} {value['verdict']}" for key, value in numbers["verdicts"].items()))
+    lines = ["CPU only, one torch thread per process. Up to four processes ran at once on a 4-core machine that another job kept busy", ""]
+    lines[0] += " for part of the time, so the seconds are wall time under load."
+    total = 0.0
+    for path in sorted(a.data.glob("teacher__*.json")):
+        meta = json.loads(path.read_text())
+        total += meta["seconds"]
+        lines.append(f"{path.stem}: {meta['states']} states in {meta['seconds']} s (WAIT and the teacher)")
+    for fit in fits:
+        total += fit["seconds"]
+        steps = sum(count for count, _ in fit["phases"])
+        name = f"fit {fit['level']} {fit['tag']} seed {fit['seed']} round {fit['round']}"
+        lines.append(
+            f"{name}: {steps} steps on {fit['states']['trained_on']} states in {fit['fit_seconds']} s, {fit['seconds']} s with measures"
+        )
+    for rollout in rollouts:
+        total += rollout["seconds"]
+        name = f"rollout {rollout['level']} {rollout['tag']} seed {rollout['seed']} round {rollout['round']} {rollout['cohort']}"
+        lines.append(f"{name} epsilon {rollout['epsilon']:g}: {len(rollout['records'])} world episodes in {rollout['seconds']} s")
+    lines += ["", f"sum over all processes: {total:.0f} s"]
+    (a.out / "representation_timings.txt").write_text("\n".join(lines) + "\n")
     (a.out / "representation_summary.json").write_text(json.dumps(summary, indent=1, sort_keys=True, allow_nan=False) + "\n")
     return 0
 

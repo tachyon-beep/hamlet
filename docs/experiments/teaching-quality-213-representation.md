@@ -261,3 +261,25 @@ Departure from the declared procedure: the correction rounds are run on `main_bi
 well, under the same limits. The level's verdict is read from the run with money as
 declared, and without the rounds the two runs could not be compared like for like. The
 same is done on L1 whatever its agreement turns out to be.
+
+## Added after correction round 1 on L0_5: a larger correction cohort for rounds 2 and 3 (17 December 2026)
+
+This note was committed after round 1 had been seen for four of the six L0_5 runs, and
+before any round 2 ran. No round 1 result on L1 had been read.
+
+Round 1 as declared did not move the closed loop (measured, held-out world episodes at
+the cap, round 0 then round 1): `money_div100_big` 36 then 35, 36 then 36 and 33 then
+32 for seeds 1 to 3; `main_big` seed 1, 14 then 9.
+
+The correction cohort was declared when the fit set held 256 world episodes. Its 64
+world episodes were a quarter of that. They are a twentieth of the larger fit set, and a
+round added 42,000 to 63,000 states to 1,280,000.
+
+Departure from the declared procedure: rounds 2 and 3 roll the previous round's network
+out on training-roster sequences 1 to 32 (256 world episodes, a fifth of the larger fit
+set) in place of sequences 1 to 8. Everything else is as declared: the states of every
+earlier round stay in the fit set, the refit starts from the same seed with the same
+budget, there are at most three rounds, and rounds stop when the level passes. Round 1
+on L1 runs as declared. This choice was made after held-out results of round 1 were
+seen, so rounds 2 and 3 are not a clean pre-declared test. Their held-out results are
+reported in full either way.

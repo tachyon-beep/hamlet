@@ -1,7 +1,7 @@
 """Fit the declared brain to the teacher's labels for one level, seed and round, and measure agreement.
 
 Round 0 fits to the teacher's own rollouts on the fit cohort. Round ``r`` adds the states the
-networks of rounds 0 to ``r - 1`` visited on the correction cohort, labelled by the teacher
+networks of rounds 0 to ``r - 1`` visited on their correction cohorts, labelled by the teacher
 (``clone_rollout.py`` writes them), and refits from the same seed.
 
 Writes ``fit__<level>__<tag>__s<seed>__r<round>.pt`` (the weights) and a ``.json`` beside it:
@@ -63,7 +63,7 @@ def main() -> int:
     )
     p.add_argument("--validation-episodes", type=span, required=True, help="first-last on the training roster")
     p.add_argument("--heldout-episodes", type=span, required=True, help="first-last on the evaluation roster")
-    p.add_argument("--correction-episodes", type=span, required=True, help="first-last on the training roster; read only when round > 0")
+    p.add_argument("--correction-episodes", type=spans, required=True, help="first-last on the training roster, one per earlier round")
     p.add_argument(
         "--money-factor", type=float, required=True, help="multiplies the money input at the network; 1.0 outside the diagnostic"
     )
@@ -92,8 +92,10 @@ def main() -> int:
         trained = clone.shuffle_within_masks(fit_set["mask"], fit_set["label"], a.seed)
     obs, mask = fit_set["obs"], fit_set["mask"]
     correction_states = []
+    if len(a.correction_episodes) < a.round:
+        raise SystemExit("Give one correction range for each earlier round")
     for earlier in range(a.round):
-        name = rollout_stem(a.level, a.tag, a.seed, earlier, "dev", *a.correction_episodes, 0.0)
+        name = rollout_stem(a.level, a.tag, a.seed, earlier, "dev", *a.correction_episodes[earlier], 0.0)
         extra = torch.load(a.out / f"{name}.pt")
         correction_states.append(int(extra["label"].shape[0]))
         obs = torch.cat([obs, extra["obs"]])
@@ -149,7 +151,7 @@ def main() -> int:
             "fit": [list(episodes) for episodes in a.fit_episodes],
             "validation": list(a.validation_episodes),
             "heldout": list(a.heldout_episodes),
-            "correction": list(a.correction_episodes),
+            "correction": [list(episodes) for episodes in a.correction_episodes[: a.round]],
         },
         "states": {
             "fit": int(fit_set["label"].shape[0]),

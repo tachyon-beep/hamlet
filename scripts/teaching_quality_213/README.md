@@ -111,3 +111,101 @@ A policy that reaches the cap takes about 50 to 70 s for its 20 held-out world e
 | `declarations__<level>.txt` | Output of `describe.py`. |
 | `summary.json` | The numbers behind the findings document. |
 | `timings.txt` | Seconds per policy and per command. |
+
+## Second step: fitting the declared brain to `priority`
+
+These scripts ask whether the declared network can reproduce `priority` from supervised
+labels. They run no reinforcement learning and load no checkpoint. The declaration, the
+results and their limits are in
+[`docs/experiments/teaching-quality-213-representation.md`](../../docs/experiments/teaching-quality-213-representation.md).
+The cohorts, measures and decision rule there were committed before the first fit.
+
+| File | Role |
+| --- | --- |
+| `clone.py` | Builds the declared brain with `NetworkFactory.build`, fits it by cross-entropy over the legal outputs, measures agreement and the money pairs. |
+| `clone_data.py` | Rolls the teacher out on one cohort and keeps every state with its label and decision type. Runs WAIT on the same starts. |
+| `clone_fit.py` | One fit for a level, seed and round, with agreement on the fit, validation and held-out teacher-visited states. |
+| `clone_rollout.py` | Rolls a fitted network out in closed loop, greedy over the legal actions or at an exploration rate, and labels every visited state with the teacher. |
+| `clone_report.py` | Tabulates fits and rollouts and applies the declared rule. |
+
+`harness.run_policy` gained a `first_episode` argument for this step, and `harness.World`
+carries the level's compiled brain. `run.py` passes `first_episode=1`. WAIT, the uniform
+baseline and `sleep_only` on the study's cohort gave the same lengths and returns after
+the change as before it.
+
+### Reproduce
+
+Run every command from the repository root. `$OUT` holds about 1.9 GB of teacher states
+and the fitted weights, so choose a directory outside the checkout.
+
+```sh
+OUT=$(mktemp -d)
+PY="uv run python scripts/teaching_quality_213"
+BIG=1-32,41-72,73-104,105-136,137-168
+for LEVEL in L0_5_dual_resource L1_full_observability; do
+  for FIRST in 1 41 73 105 137; do
+    $PY/clone_data.py --level $LEVEL --cohort dev --first-episode $FIRST --episodes 32 --teacher priority --out $OUT/data
+  done
+  $PY/clone_data.py --level $LEVEL --cohort dev --first-episode 33 --episodes 8 --teacher priority --out $OUT/data
+  $PY/clone_data.py --level $LEVEL --cohort heldout --first-episode 11 --episodes 20 --teacher priority --out $OUT/data
+done
+```
+
+One run is a level, a tag, a seed and a round. `fit_and_roll` below is the whole of it:
+for a round above 0, the previous round's network is first rolled out on the correction
+cohort and its states are kept.
+
+```sh
+fit_and_roll() {  # LEVEL TAG LABELS SEED ROUND PHASES MONEY_FACTOR FIT_EPISODES
+  if [ "$5" -gt 0 ]; then
+    $PY/clone_rollout.py --level $1 --tag $2 --seed $4 --round $(($5 - 1)) --cohort dev \
+      --first-episode 1 --episodes 8 --epsilon 0 --keep-states yes --out $OUT/fits
+  fi
+  $PY/clone_fit.py --level $1 --tag $2 --labels $3 --seed $4 --round $5 --phases $6 --batch 1024 \
+    --log-every 250 --fit-episodes $8 --validation-episodes 33-40 --heldout-episodes 11-30 \
+    --correction-episodes 1-8 --money-factor $7 --data $OUT/data --out $OUT/fits
+  $PY/clone_rollout.py --level $1 --tag $2 --seed $4 --round $5 --cohort heldout \
+    --first-episode 11 --episodes 20 --epsilon 0 --keep-states no --out $OUT/fits
+}
+SHORT=20000:1e-3,10000:1e-4
+LONG=80000:1e-3,40000:1e-4
+```
+
+The runs, each for both levels and seeds 1, 2 and 3:
+
+| Tag | Call | Rounds |
+| --- | --- | --- |
+| `main` | `fit_and_roll $LEVEL main teacher $SEED 0 $SHORT 1.0 1-32` | 0 |
+| `wait_labels` | `fit_and_roll $LEVEL wait_labels wait $SEED 0 $SHORT 1.0 1-32` | 0 |
+| `shuffled_labels` | `fit_and_roll $LEVEL shuffled_labels shuffled $SEED 0 $SHORT 1.0 1-32` | 0 |
+| `money_div100` | `fit_and_roll $LEVEL money_div100 teacher $SEED 0 $SHORT 9999.99 1-32` | 0 |
+| `main_long` | `fit_and_roll $LEVEL main_long teacher $SEED 0 $LONG 1.0 1-32` | 0 |
+| `money_div100_long` | `fit_and_roll $LEVEL money_div100_long teacher $SEED 0 $LONG 9999.99 1-32` | 0 |
+| `main_big` | `fit_and_roll $LEVEL main_big teacher $SEED $ROUND $LONG 1.0 $BIG` | ROUNDS_MAIN |
+| `money_div100_big` | `fit_and_roll $LEVEL money_div100_big teacher $SEED $ROUND $LONG 9999.99 $BIG` | ROUNDS_MONEY |
+
+Then the final networks at the declared evaluation exploration, and the report:
+
+```sh
+EXPLORE_COMMANDS
+$PY/clone_report.py --data $OUT/data --fits $OUT/fits --out $OUT/report
+```
+
+`clone_report.py` writes what `results/` holds under `representation`. Fits are
+deterministic for a seed on one machine; a different CPU or torch build can change the
+last digits of a fit and, through them, single episodes.
+
+### Runtimes
+
+RUNTIMES
+
+### Results
+
+| File | Content |
+| --- | --- |
+| `representation__<level>.md` | Cohorts, the network, every fit, agreement by decision type and action, closed loop per run, the declared rule, steps and returns per world and episode, money, first departures, correction rollouts. |
+| `representation__<level>__episodes.csv` | One line per run, round, seed, exploration rate, world and episode. Added with `git add -f`. |
+| `representation__<level>__agreement.csv` | Agreement per run, round, seed, set and group. Added with `git add -f`. |
+| `representation__<level>__loss.csv` | The loss curve of every fit, one point per 250 steps. Added with `git add -f`. |
+| `representation_summary.json` | The numbers behind the findings document. |
+| `representation_timings.txt` | Seconds per data collection, fit and rollout. |
