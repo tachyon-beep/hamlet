@@ -166,7 +166,9 @@ uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_mini
 `L0_0_minimal` is the smallest level: a 3×3 room with one bed, where only energy moves. Twenty
 episodes take about a minute on CPU and run several hundred optimizer updates. The run exits
 when it reaches the episode count. Without `--episodes`, a run uses the level's declared
-`run.identity.episodes` (10,000 for `L0_0_minimal`).
+`run.identity.episodes` (10,000 for `L0_0_minimal`). `--seed S` trains on another seed than
+the declared `run.identity.seed` without editing the pack. The run records both
+[launch overrides](docs/config-schemas/run.md#launch-overrides).
 
 Outputs go under `runs/<output_subdir>/<timestamp>/`: `checkpoints/` (each checkpoint with a
 SHA-256 sidecar), `metrics.db`, its roster record `metrics.db.run.json`, `tensorboard/`, `training.log` and
@@ -237,7 +239,8 @@ uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_mini
 ```
 
 Repeating the same total loads the checkpoint, trains nothing and exits. Omitting `--episodes`
-on resume continues towards the declared `run.identity.episodes`. Resume refuses if anything
+on resume continues towards the declared `run.identity.episodes`. A run started with
+[`--seed`](docs/config-schemas/run.md#launch-overrides) resumes with the same `--seed`. Resume refuses if anything
 that defines the world, the reward or the brain has changed; see [Reproducibility](#reproducibility).
 `--rewind-to-sequence N` resumes from an earlier checkpoint and discards everything after it.
 
