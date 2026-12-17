@@ -214,8 +214,11 @@ went to the bed, slept at low energy and outlasted the 180-step mark in 33 to 40
 of 40 held-out episodes per seed, so the observation and the network's capacity
 do not explain policies that wait. Money at its declared scale did not change
 the fitted network's action. No learner has been run, so why training misses
-the strategy is not yet measured. The next step is one declared training
-experiment on L0_5 that tests exploration. Keep
+the strategy is not yet measured. The next step is one
+[declared training experiment](../../docs/experiments/teaching-quality-213-training.md)
+on L0_5 that tests exploration: the study's procedure as control against one
+slower epsilon decay, three seeds each, on CPU as the study ran. It is declared
+and packaged as one resumable command. No declared run has been made. Keep
 the original levels and results as controls. This work can proceed alongside
 step B. On 17 December the owner allowed new training where a stated question
 needs it. Declare the question, cohorts, measures and rule before each run, and
