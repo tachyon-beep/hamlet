@@ -31,6 +31,10 @@ def span(text: str) -> tuple[int, int]:
     return int(first), int(last)
 
 
+def spans(text: str) -> list[tuple[int, int]]:
+    return [span(part) for part in text.split(",")]
+
+
 def fit_stem(level: str, tag: str, seed: int, round_: int) -> str:
     return f"fit__{level}__{tag}__s{seed}__r{round_}"
 
@@ -54,7 +58,9 @@ def main() -> int:
     p.add_argument("--phases", required=True, help="steps:learning-rate in order, for example 20000:1e-3,10000:1e-4")
     p.add_argument("--batch", type=int, required=True)
     p.add_argument("--log-every", type=int, required=True, help="steps per point of the loss curve")
-    p.add_argument("--fit-episodes", type=span, required=True, help="first-last on the training roster")
+    p.add_argument(
+        "--fit-episodes", type=spans, required=True, help="first-last on the training roster; several, comma-separated, are joined"
+    )
     p.add_argument("--validation-episodes", type=span, required=True, help="first-last on the training roster")
     p.add_argument("--heldout-episodes", type=span, required=True, help="first-last on the evaluation roster")
     p.add_argument("--correction-episodes", type=span, required=True, help="first-last on the training roster; read only when round > 0")
@@ -71,7 +77,9 @@ def main() -> int:
     static = world.static
     index = clone.money_index(static)
     wait = static.action_names.index("WAIT")
-    fit_set, fit_meta = _teacher_data(a.data, a.level, "dev", a.fit_episodes)
+    chunks = [_teacher_data(a.data, a.level, "dev", episodes) for episodes in a.fit_episodes]
+    fit_set = {key: torch.cat([chunk[key] for chunk, _ in chunks]) for key in chunks[0][0]}
+    fit_meta = {"teacher": chunks[0][1]["teacher"], "starts": [start for _, meta in chunks for start in meta["starts"]]}
     validation, _ = _teacher_data(a.data, a.level, "dev", a.validation_episodes)
     heldout, heldout_meta = _teacher_data(a.data, a.level, "heldout", a.heldout_episodes)
     teacher = clone.Traced(static, fit_meta["teacher"])
@@ -138,7 +146,7 @@ def main() -> int:
         "observation_dim": world.env.observation_dim,
         "action_names": list(static.action_names),
         "episodes": {
-            "fit": list(a.fit_episodes),
+            "fit": [list(episodes) for episodes in a.fit_episodes],
             "validation": list(a.validation_episodes),
             "heldout": list(a.heldout_episodes),
             "correction": list(a.correction_episodes),

@@ -207,3 +207,41 @@ result is void.
 One torch thread per process. A fit of 30,000 steps is expected to take about two
 minutes and a 40-episode closed-loop rollout that reaches the cap about two minutes.
 Dataset sizes, fit steps and wall time are recorded with the results.
+
+## Added after the first results: a larger fit set (17 December 2026)
+
+This section was committed after the 30,000-step fits and their held-out results had
+been seen, and before any fit on the larger set was run. The 120,000-step fits of step 1
+were running and no result of theirs had been read.
+
+What had been seen (measured, three seeds each, 30,000 steps, 256 fit world episodes):
+
+| Level | Run | Fit-set agreement | Validation | Held-out | Held-out world episodes at the cap | Money pairs right on both members |
+| --- | --- | --- | --- | --- | --- | --- |
+| L0_5 | money as declared | 0.954 to 0.956 | 0.928 to 0.932 | 0.925 to 0.928 | 0 of 40, every seed | 0 of 7,371, every seed |
+| L0_5 | money divided by 100 | 0.953 to 0.961 | 0.929 to 0.938 | 0.925 to 0.934 | 0 of 40, every seed | 362 to 406 of 7,371 |
+| L1 | money as declared | 0.942 to 0.944 | 0.845 to 0.872 | 0.856 to 0.866 | 0 of 40, every seed | 0 of 8,530, every seed |
+| L1 | money divided by 100 | 0.947 to 0.950 | 0.854 to 0.865 | 0.860 to 0.862 | 0 of 40, every seed | 151 to 229 of 8,530 |
+
+The loss was still falling when the learning rate dropped, so step 1 applies to both the
+main fit and the diagnostic. Validation agreement was below fit-set agreement in every
+fit, by 2 to 3 points on L0_5 and 7 to 10 on L1. The fit set holds 256 layouts. The
+study's learner met about 830 to 850 batch episodes of eight worlds on these levels,
+several thousand layouts (read from the first step). Step 2 of the declared procedure
+would therefore stop this check at "a shortage of data", a limit of this design.
+
+The addition, decided from the validation set and the loss curves:
+
+- **Larger fit set.** Training-roster sequences 1 to 32 and 41 to 168: 1,280 world
+  episodes, five times the first set. Sequences 33 to 40 stay the validation set. The
+  held-out cohort is unchanged.
+- **Runs.** `main_big` with money as declared, and `money_div100_big` with the money
+  input multiplied by 9,999.99. Seeds 1, 2 and 3. Both at the longer budget of step 1:
+  80,000 steps at 1e-3, then 40,000 at 1e-4.
+- **Rule.** The declared rule, conventions and steps apply to these runs unchanged,
+  including the correction rounds on the correction cohort (sequences 1 to 8).
+- The runs declared before the first fit are all still reported: the 30,000-step fits,
+  the 120,000-step refits of the main fit and of the diagnostic on the first fit set, and
+  the two controls.
+
+A verdict reached only on the larger set is marked as such.
