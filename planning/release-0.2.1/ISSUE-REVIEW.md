@@ -2,8 +2,9 @@
 
 At the 16 December handoff, 43 of the original 54 issues had closed on
 `release-0.2.1` through [#212](https://github.com/tachyon-beep/hamlet/pull/212).
-[#214](https://github.com/tachyon-beep/hamlet/pull/214) closed three more, so 46 are closed.
-Three remain **fix now** and five **fix later**. The new [teaching-level
+[#214](https://github.com/tachyon-beep/hamlet/pull/214) closed three more and
+[#215](https://github.com/tachyon-beep/hamlet/pull/215) two more, so 48 are closed.
+One remains **fix now** and five **fix later**. The new [teaching-level
 investigation](https://github.com/tachyon-beep/hamlet/issues/213) is tracked separately.
 
 ## Fix now
@@ -12,20 +13,20 @@ investigation](https://github.com/tachyon-beep/hamlet/issues/213) is tracked sep
 
 [#101](https://github.com/tachyon-beep/hamlet/issues/101), [#160](https://github.com/tachyon-beep/hamlet/issues/160) and [#162](https://github.com/tachyon-beep/hamlet/issues/162) landed
 through [#214](https://github.com/tachyon-beep/hamlet/pull/214). The changes cover obsolete
-compiler paths, type names and typed family lookups. The one remaining check is a full
+compiler paths, type names and typed family lookups.
+[#89](https://github.com/tachyon-beep/hamlet/issues/89) and [#159](https://github.com/tachyon-beep/hamlet/issues/159) landed through
+[#215](https://github.com/tachyon-beep/hamlet/pull/215). The one remaining check is a full
 CUDA run; see the [handoff](WORKPLAN.md#handoff).
 
 ### Next priorities
 
-Review item identity now. The other two tasks can proceed without a new agent
-model. [Step B can start](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026)
+Item identity is designed and its selector is built with step B's groups (A44).
+[Step B can start](../../docs/architecture/OPEN_QUESTIONS.md#16-dec-2026)
 independently of the teaching investigation.
 
 | Issue | Plan | Remaining work |
 | --- | --- | --- |
 | [#135](https://github.com/tachyon-beep/hamlet/issues/135) | Q3, A44 | The [design review](../../docs/design/item-identity-review.md) is done and its recommendation accepted on 16 December: an author declares per item type whether its identity is observed. The [selector design](../../docs/design/item-identity-selector.md) is drafted with open owner questions. The build goes with A44. For 0.2.1, `check` reports item types that differ in behaviour and look the same to the agent, and the items reference explains it. No contract has changed. |
-| [#89](https://github.com/tachyon-beep/hamlet/issues/89) | A47 | `run_demo.py --run-seed` runs a level on another seed without a pack copy, bit-identical to a pack that declares it. Each launch records the declared, overridden and effective seed and episode bound. Resume refuses another seed and still extends the run with a larger `--episodes`. Evaluation and policy transfer read a checkpoint on its own recorded seed, so they work on such runs; the training launch, resume and both viewers are told the seed with `--run-seed` and each checkpoint verifies it. The owner accepted on 17 December that no horizon override changing run identity is added. See [launch overrides](../../docs/config-schemas/run.md#launch-overrides). |
-| [#159](https://github.com/tachyon-beep/hamlet/issues/159) | A48 | A [prototype report](../../docs/experiments/required-field-consumers-159.md) traces required fields to their consumers and has run on the `rules` family. It classes `telemetry_label` on rule writes and `version` as read only by messages or identity, and both were confirmed by hand. The tracer is static and fragile, so it points a reviewer at a field and is not a gate. Both fields stay for 0.2.1 because the declaration schema is frozen. The compiler check and the fate of the two fields go to A48. |
 
 ## Fix later
 
@@ -44,6 +45,8 @@ The other issues need a template design or a decision about error handling.
 
 | Issues | Implementation | Evidence |
 | --- | --- | --- |
+| [#89](https://github.com/tachyon-beep/hamlet/issues/89) | [#215](https://github.com/tachyon-beep/hamlet/pull/215) | `run_demo.py --run-seed` runs a level on another seed, bit-identical to a pack that declares it. Each launch records its declared, overridden and effective seed and episode bound. Resume refuses another seed. Evaluation and transfer read a checkpoint on its own recorded seed. No horizon override that changes run identity was added. |
+| [#159](https://github.com/tachyon-beep/hamlet/issues/159) | [#215](https://github.com/tachyon-beep/hamlet/pull/215) | A [prototype report](../../docs/experiments/required-field-consumers-159.md) traces required fields to their consumers, with fixtures for used, unused and metadata-only fields. On `rules` it found two fields with no behavioural consumer, confirmed by hand. It is not a gate. The compiler check and the two fields go to A48. |
 | [#150](https://github.com/tachyon-beep/hamlet/issues/150) | [#207](https://github.com/tachyon-beep/hamlet/pull/207) | One spelling for the empty action set. Migration preserves IDs and movement and item masks. |
 | [#117](https://github.com/tachyon-beep/hamlet/issues/117), [#139](https://github.com/tachyon-beep/hamlet/issues/139) | [#207](https://github.com/tachyon-beep/hamlet/pull/207) | Filtered reductions use a typed empty value and respect finished worlds. Only `perlin_noise` remains for the gradient kernel. |
 | [#88](https://github.com/tachyon-beep/hamlet/issues/88) | [#207](https://github.com/tachyon-beep/hamlet/pull/207) | Uniform legal actions and a constant action run on the same held-out roster as the checkpoint. |

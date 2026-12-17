@@ -183,6 +183,14 @@ and the changed stage-1 message in the CHANGELOG. On the CPU candidate:
 - The seven process-isolated parent-custody cases each passed in a fresh process
   with a verified receipt.
 
+[#215](https://github.com/tachyon-beep/hamlet/pull/215) then landed the launch
+overrides (#89), the aliased item types report and the item identity design (#135),
+the required-field report prototype (#159) and the first two teaching-quality steps
+(#213). It closes #89 and #159. With a seed override, a level's `run_hash` and its
+checkpoints' seed take the values of a pack that declares that seed. No schema, format
+or other hash moved. On the CPU candidate, 15,056 tests passed with 286 skips, the
+gates above were clean and the seven process-isolated cases passed.
+
 **Still to run on a CUDA host:** one full suite with CUDA available. The cloud
 environment had no GPU, so the CUDA-only tests were among the skips. The 12 study
 checkpoints have already been evaluated with this source and configuration, so no
