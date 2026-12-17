@@ -199,9 +199,15 @@ The first step is done and written up in
 [the probe](../../docs/experiments/teaching-quality-213.md). A hand-authored
 strategy that reads only the observation reached the step cap on every matched
 start on L0_5 and L1, where waiting ends at step 99. The levels reward the
-strategy, so they stay as they are for the next step. No learner was run, so why
-training misses the strategy is not yet measured. The next step fits the
-declared network to the strategy's actions without reinforcement learning. Keep
+strategy, so they stay as they are for the next step. A [second step](../../docs/experiments/teaching-quality-213-representation.md)
+fitted the declared network to the strategy's actions with supervised labels.
+No run met its declared rule. With money as declared, the fitted network still
+went to the bed, slept at low energy and outlasted the 180-step mark in 33 to 40
+of 40 held-out episodes per seed, so the observation and the network's capacity
+do not explain policies that wait. Money at its declared scale did not change
+the fitted network's action. No learner has been run, so why training misses
+the strategy is not yet measured. The next step is one declared training
+experiment on L0_5 that tests exploration. Keep
 the original levels and results as controls. This work can proceed alongside
 step B. On 17 December the owner allowed new training where a stated question
 needs it. Declare the question, cohorts, measures and rule before each run, and
