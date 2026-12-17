@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -114,7 +115,7 @@ def main() -> int:
     steps = sorted(record["steps"] for record in played["records"])
     capped = sum(record["band"] == "cap" for record in played["records"])
     print(
-        f"{name}: cap in {capped}/{len(steps)}, steps min {steps[0]} median {steps[len(steps) // 2]} max {steps[-1]}, "
+        f"{name}: cap in {capped}/{len(steps)}, steps min {steps[0]} median {statistics.median(steps):g} max {steps[-1]}, "
         f"agreement on visited states {result['on_visited_states']['overall']['share']:.4f}, {result['seconds']} s",
         flush=True,
     )
