@@ -133,6 +133,19 @@ python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.
 
 See [README-no-defaults-lint.md](README-no-defaults-lint.md).
 
+### `required_field_consumers.py`
+
+Prototype report, not a gate: lists each required field of one declaration family and
+says whether any execution path uses it. `required_field_consumers_runtime.py` checks
+the report against the reads that execute on a real pack. Both run on the CPU.
+
+```bash
+uv run python scripts/required_field_consumers.py --family rules --format text --sites 4
+```
+
+See [README-required-field-consumers.md](README-required-field-consumers.md) for the method
+and its limits.
+
 ### `gen_expression_functions_doc.py`
 
 Renders the function table in `docs/config-schemas/expressions.md` from the registry;
