@@ -786,3 +786,12 @@ For any of these, the scripted results give three reference marks to declare in 
 1,000 for one that has solved both. Report the greedy and the declared exploration
 settings side by side, as the issue's fourth item asks, and report results per seed,
 world and episode.
+
+**Check 1 has been run (17 December 2026).** It is written up in
+[teaching-quality-213-representation.md](teaching-quality-213-representation.md). No run
+passed its declared rule (measured). Fitted on 1,280 training-roster world episodes with
+money as declared, the network went to the bed, slept and reached the cap in 11 to 14 of
+40 held-out world episodes per seed, and its choices did not depend on the money input.
+With the money input rescaled inside the script it reached the cap in 27 to 36 of 40.
+The check ran no reinforcement learning and says nothing about what the learner would
+find.

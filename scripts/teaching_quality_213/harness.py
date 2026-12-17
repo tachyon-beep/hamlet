@@ -69,6 +69,7 @@ class World:
     program: Any
     world_identity: str | None
     learner: dict[str, Any]
+    brain: Any  # the level's compiled brain declaration
 
 
 def _static(env: ViewerWorld, level: Any, level_name: str, money_scale: float) -> Static:
@@ -147,6 +148,7 @@ def build_world(level_name: str, cohort: str) -> World:
         program=level.reward_program,
         world_identity=world_identity,
         learner=learner,
+        brain=level.brain,
     )
 
 
@@ -202,8 +204,13 @@ def _chebyshev(a: list[int], b: list[int]) -> int:
     return max(abs(int(a[0]) - int(b[0])), abs(int(a[1]) - int(b[1])))
 
 
-def run_policy(world: World, policy: Policy | Explore, episodes: int, keep_rewards: bool) -> dict[str, Any]:
-    """Run ``episodes`` vector episodes from a fresh world. One record and one start per world and episode."""
+def run_policy(world: World, policy: Policy | Explore, episodes: int, keep_rewards: bool, first_episode: int) -> dict[str, Any]:
+    """Run ``episodes`` vector episodes from a fresh world. One record and one start per world and episode.
+
+    The run covers episode sequences ``first_episode`` to ``first_episode + episodes - 1``.
+    Earlier sequences are opened and closed without a step: a start is drawn from the seed,
+    the world ID and the episode sequence, not from what earlier episodes did.
+    """
     env, static = world.env, world.static
     if env.world_phase != "fresh-unbound":
         raise ValueError("Build a fresh world for every policy so each starts at episode sequence 1")
@@ -216,9 +223,16 @@ def run_policy(world: World, policy: Policy | Explore, episodes: int, keep_rewar
     effect_counts: Counter[str] = Counter()
     decode_error = 0.0
     illegal = 0
-    for episode in range(1, episodes + 1):
+    if first_episode < 1:
+        raise ValueError("Episode sequences start at 1")
+    for _ in range(first_episode - 1):
+        env.begin_viewer_episode()
+        env.end_viewer_episode()
+    for episode in range(first_episode, first_episode + episodes):
         obs = env.begin_viewer_episode()
         seqs = list(env.vfs_random_state()["world_episode_seqs"])
+        if seqs != [episode] * worlds:
+            raise ValueError(f"Expected episode sequence {episode} in every world, got {seqs}")
         scripted = policy.base if isinstance(policy, Explore) else policy
         if scripted is not None:
             scripted.reset(worlds)
