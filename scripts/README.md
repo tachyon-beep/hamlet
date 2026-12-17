@@ -133,6 +133,19 @@ python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.
 
 See [README-no-defaults-lint.md](README-no-defaults-lint.md).
 
+### `required_field_consumers.py`
+
+Prototype report, not a gate: lists each required field of one declaration family and
+says whether any execution path uses it. `required_field_consumers_runtime.py` checks
+the report against the reads that execute on a real pack. Both run on the CPU.
+
+```bash
+uv run python scripts/required_field_consumers.py --family rules --format text --sites 4
+```
+
+See [README-required-field-consumers.md](README-required-field-consumers.md) for the method
+and its limits.
+
 ### `gen_expression_functions_doc.py`
 
 Renders the function table in `docs/config-schemas/expressions.md` from the registry;
@@ -164,7 +177,18 @@ python scripts/run_demo.py --config configs/default_curriculum --level L1_full_o
 # Custom inference port
 python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
     --episodes 5000 --inference-port 8800
+
+# A short run on another seed, without editing the pack
+python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
+    --run-seed 7 --episodes 200 --inference-port 8766
 ```
+
+`--run-seed` replaces the level's `run.identity.seed` for the run. `--episodes` sets the
+episode count this launch stops at. The pack is unchanged, and the run records
+both settings as declared, overridden and effective. Resume with the same `--run-seed`,
+and pass it to `python -m townlet.demo.live_inference` for that run. `evaluate_policy.py`
+and policy transfer read the run seed from the checkpoint.
+Raise `--episodes` to extend the run. See [launch overrides](../docs/config-schemas/run.md#launch-overrides).
 
 The metrics database selects a persistent training run. By default it is the
 `metrics.db` beside the checkpoint directory. Use `--metrics-db` to select a
@@ -186,3 +210,9 @@ includes the transfer report.
   [held-out worlds](../docs/config-schemas/evaluation.md). Use
   `--curiosity-source-world-ids` for per-world snapshots.
 - `benchmark_compact_token_observation.py` — CPU benchmark for token observation encoding.
+
+### Item identity experiments (issue #135)
+
+[`item_identity_135/`](item_identity_135/README.md) holds an observation probe and a supervised
+experiment on whether a brain can tell two item types apart and bind type to position.
+Its README gives the commands, CPU runtimes and recorded CPU-only results.

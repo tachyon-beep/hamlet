@@ -1,0 +1,37 @@
+task | arm | brain | join | steps lr schedule | n | INTER mean±sd [min,max] | SHIFT mean±sd [min,max] | train | sec/job | refs
+state | join | attn | fourier4 | 3000 0.002 linear | 5 | 0.0042±0.0027 [0.0012,0.0081] | 1.817±1.439 [0.568,4.030] | 0.0034 | 152 | n_test=709 values_without_binding=0.1205 positions_only=0.4134
+      probe_redeal_vs_new: mean 0.004139 max 0.007905 min 0.001164
+      probe_redeal_vs_old: mean 0.2487 max 0.255 min 0.2406
+      input columns constant over the training set: 490/526
+state | join | attn | identity | 3000 0.002 linear | 5 | 0.1217±0.0003 [0.1213,0.1220] | 0.570±0.194 [0.334,0.832] | 0.1293 | 109 | n_test=709 values_without_binding=0.1205 positions_only=0.4134
+      probe_redeal_vs_new: mean 0.1277 max 0.1287 min 0.1271
+      probe_redeal_vs_old: mean 0.1219 max 0.1222 min 0.1213
+      input columns constant over the training set: 490/526
+state | join | attn | xC | 3000 0.002 linear | 5 | 0.0646±0.0174 [0.0445,0.0916] | 1.238±0.556 [0.638,2.064] | 0.0621 | 110 | n_test=709 values_without_binding=0.1205 positions_only=0.4134
+      probe_redeal_vs_new: mean 0.06826 max 0.09621 min 0.05059
+      probe_redeal_vs_old: mean 0.1787 max 0.196 min 0.1509
+      input columns constant over the training set: 490/526
+state | join | flat | identity | 3000 0.002 linear | 5 | 0.0051±0.0003 [0.0047,0.0055] | 2.144±0.556 [1.489,2.871] | 0.0019 | 4 | n_test=709 values_without_binding=0.1205 positions_only=0.4134
+      probe_redeal_vs_new: mean 0.005234 max 0.005766 min 0.004575
+      probe_redeal_vs_old: mean 0.2494 max 0.2537 min 0.2473
+      input columns constant over the training set: 490/526
+state | join | imlp | binary8 | 12000 0.001 constant | 5 | 0.0082±0.0025 [0.0058,0.0121] | 1.067±0.650 [0.213,2.028] | 0.0060 | 95 | n_test=709 values_without_binding=0.1205 positions_only=0.4134
+      probe_redeal_vs_new: mean 0.008514 max 0.01334 min 0.005843
+      probe_redeal_vs_old: mean 0.2514 max 0.2527 min 0.25
+      input columns constant over the training set: 490/526
+state | join | imlp | fourier8 | 12000 0.001 constant | 5 | 0.0035±0.0010 [0.0025,0.0047] | 1.026±0.504 [0.423,1.616] | 0.0025 | 99 | n_test=709 values_without_binding=0.1205 positions_only=0.4134
+      probe_redeal_vs_new: mean 0.003484 max 0.004937 min 0.002562
+      probe_redeal_vs_old: mean 0.2506 max 0.2535 min 0.2479
+      input columns constant over the training set: 490/526
+state | join | imlp | identity | 12000 0.001 constant | 5 | 0.1302±0.0015 [0.1282,0.1321] | 1.957±0.797 [1.341,3.262] | 0.1316 | 92 | n_test=709 values_without_binding=0.1205 positions_only=0.4134
+      probe_redeal_vs_new: mean 0.1347 max 0.1368 min 0.1322
+      probe_redeal_vs_old: mean 0.1314 max 0.1334 min 0.1296
+      input columns constant over the training set: 490/526
+state | join | imlp | xC | 12000 0.001 constant | 5 | 0.0805±0.0047 [0.0726,0.0846] | 2.133±2.382 [0.449,5.812] | 0.0637 | 96 | n_test=709 values_without_binding=0.1205 positions_only=0.4134
+      probe_redeal_vs_new: mean 0.07546 max 0.07862 min 0.07042
+      probe_redeal_vs_old: mean 0.1876 max 0.2024 min 0.173
+      input columns constant over the training set: 490/526
+state | on_row | imlp | identity | 3000 0.002 linear | 5 | 0.0004±0.0001 [0.0003,0.0005] | 0.052±0.058 [0.005,0.146] | 0.0004 | 24 | n_test=709 values_without_binding=0.1205 positions_only=0.4134
+      probe_redeal_vs_new: mean 0.0004015 max 0.0004936 min 0.0002701
+      probe_redeal_vs_old: mean 0.2555 max 0.257 min 0.2542
+      input columns constant over the training set: 499/539

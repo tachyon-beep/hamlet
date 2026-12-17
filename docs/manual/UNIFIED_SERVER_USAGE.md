@@ -16,7 +16,7 @@ uv run python scripts/run_demo.py \
   --metrics-db runs/l1-demo/metrics.db --checkpoint-dir runs/l1-demo/checkpoints
 ```
 
-The training configuration supplies the episode budget. Use `--episodes N` to override it. Use `--debug` for detailed logging. When you omit both output arguments, the supervisor creates a timestamped directory using the pack’s configured output subdirectory.
+The level's `run.yaml` supplies the seed and the episode budget. Use `--episodes N` to stop the launch after `N` episodes and `--run-seed S` to train on another seed. Neither edits the pack, and the run records both as declared, overridden and effective. See [launch overrides](../config-schemas/run.md#launch-overrides). Use `--debug` for detailed logging. When you omit both output arguments, the supervisor creates a timestamped directory using the pack’s configured output subdirectory.
 
 In a second terminal, run `npm run dev` from `frontend/` and open the URL printed by the development server. Use `tensorboard --logdir runs/l1-demo/tensorboard` to inspect training metrics.
 
@@ -32,7 +32,12 @@ the active snapshot. A failed copy or verification stops launch before a rewind 
 remove earlier output.
 
 Repeat the launch command with the same metrics database, checkpoint root and configuration
-to continue from the latest publication. The run declaration beside the database records the
+to continue from the latest publication. Repeat `--run-seed` too: a run keeps the seed it
+started on, and resume refuses a launch that selects another or leaves the override out.
+The standalone viewer (`python -m townlet.demo.live_inference`) takes the same `--run-seed`.
+Evaluation and policy transfer take no seed flag: they read the run seed from the checkpoint.
+See [which tools are told the seed](../config-schemas/run.md#which-tools-are-told-the-seed).
+`--episodes` is the total for the run. Raise it to extend the run. The run declaration beside the database records the
 persistent run ID and ordered world roster. Resume checks those worlds against the compiled
 run. When moving a run, keep the declaration, database, checkpoints and SHA-256 sidecars
 together. If recording is enabled, keep the recording index beside the database for replay.

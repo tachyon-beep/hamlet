@@ -621,6 +621,52 @@ def assert_checkpoint_vfs_hash(checkpoint: Mapping[str, Any], universe: Compiled
     raise ValueError(message)
 
 
+def follow_checkpoint_seed(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> CompiledUniverse:
+    """Read the pack's level on the run seed a verified checkpoint records.
+
+    A tool that holds a checkpoint follows the checkpoint's seed, not the pack's declared one: a
+    launch that overrides the seed to S is the run of a pack that declares S, so the declared
+    seed says nothing about the checkpoint. Every run takes this path; a run on the declared
+    seed gets the declared level back.
+
+    Call this only with a checkpoint, or its projection, that ``_validate_source`` accepted.
+    That check binds ``run_identity.seed`` to ``run_hash``, to the native world's
+    ``training_seed`` and to its execution identity. The identity gates still compare
+    everything else with the pack, the run's worlds and episodes included, because the view
+    keeps the pack's values for them.
+    """
+    seed = checkpoint["run_identity"]["seed"]
+    declared = universe.get_level(level_name).run.identity.seed
+    if seed != declared:
+        logger.warning(
+            "Run seed %d, from the checkpoint; the pack declares %d. Level '%s' is read on the checkpoint's seed.",
+            seed,
+            declared,
+            level_name,
+        )
+    return universe.with_run_seed(level_name, seed)
+
+
+def recorded_seed_refusal(checkpoint: Mapping[str, Any], *, selected: int, declared: int, overridden: bool) -> str | None:
+    """Explain a launch that was told another seed than the checkpoint's run trained on.
+
+    A launch that starts before it holds a checkpoint is told its seed and each checkpoint
+    verifies it. Returns None when they agree, otherwise the finding and what to select instead.
+    """
+    recorded = checkpoint["run_identity"]["seed"]
+    if recorded == selected:
+        return None
+    if overridden:
+        source = f"an explicit override of the declared seed {declared}"
+    else:
+        source = "declared, with no override"
+    if recorded == declared:
+        remedy = "Omit the seed override"
+    else:
+        remedy = f"Select seed {recorded} (select_run_seed, or --run-seed {recorded})"
+    return f"this run trained on seed {recorded}, but this launch selects seed {selected} ({source}), so its run_hash differs. {remedy}"
+
+
 def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> bool:
     """The single identity gate every checkpoint consumer routes through.
 

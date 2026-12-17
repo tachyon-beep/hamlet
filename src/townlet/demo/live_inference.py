@@ -39,6 +39,7 @@ from townlet.recording.replay import ReplayManager
 from townlet.substrate.description import SubstrateDescription
 from townlet.training.checkpoint_utils import (
     assert_checkpoint_identity,
+    recorded_seed_refusal,
     validate_demo_checkpoint_payload,
     validate_demo_checkpoint_runtime_fields,
     validate_demo_continuation_fields,
@@ -231,6 +232,9 @@ class LiveInferenceServer:
         self.config_dir = Path(config_dir)
         self.compiler = UniverseCompiler()
         self.compiled_universe: CompiledUniverse | None = None
+        self.run_seed: int | None = None
+        # The pack's declared run seed, once this viewer has compiled the pack itself.
+        self.declared_run_seed: int | None = None
 
         self.device = process_device()
         self.clients: set[WebSocket] = set()
@@ -346,10 +350,27 @@ class LiveInferenceServer:
         self.is_running = False
         logger.info("Live inference server shut down")
 
+    def select_run_seed(self, seed: int) -> None:
+        """Serve a run whose training launch selected an explicit seed in place of the declared one.
+
+        Call once, before startup compiles the pack. The viewer builds its world before any
+        checkpoint exists, so it is told the seed (``--run-seed``) and reads the level through the
+        same launch view the trainer used. Each checkpoint then verifies the selection.
+        """
+        if self.run_seed is not None or self.compiled_universe is not None:
+            raise RuntimeError("A run seed is selected once, before the viewer starts")
+        if type(seed) is not int or seed < 0:
+            raise ValueError(f"A run seed must be a non-negative integer, got {seed!r}")
+        self.run_seed = seed
+
     def _initialize_components(self):
         """Initialize environment and agent components."""
         logger.info("Compiling universe for live inference from %s", self.config_dir)
-        self._initialize_source(self.compiler.compile(self.config_dir))
+        compiled = self.compiler.compile(self.config_dir)
+        self.declared_run_seed = compiled.get_level(self.level_name).run.identity.seed
+        if self.run_seed is not None:
+            compiled = compiled.with_run_seed(self.level_name, self.run_seed)
+        self._initialize_source(compiled)
 
     def _initialize_source(self, compiled: CompiledUniverse) -> None:
         """Use the source run's geometry for observer validation, including offline evaluation."""
@@ -545,6 +566,15 @@ class LiveInferenceServer:
             raise RuntimeError("curriculum is None: _initialize_components() must run before a checkpoint can be validated.")
 
         validate_demo_checkpoint_payload(checkpoint)
+        selected = self.compiled_universe.get_level(self.level_name).run.identity.seed
+        refusal = recorded_seed_refusal(
+            checkpoint,
+            selected=selected,
+            declared=selected if self.declared_run_seed is None else self.declared_run_seed,
+            overridden=self.run_seed is not None,
+        )
+        if refusal is not None:
+            raise ValueError(f"Cannot serve {latest_checkpoint.name}: {refusal} when starting the viewer.")
         assert_checkpoint_identity(checkpoint, self.compiled_universe, self.level_name)
 
         # Validate every outer and nested runtime-bound value before the serving
@@ -1410,6 +1440,7 @@ def run_server(
     level_name: str | None = None,
     *,
     source_db_path: Path | str,
+    run_seed: int | None,
     viewer_overrides: Mapping[str, object] | None = None,
     host: str = LOOPBACK_HOST,
     extra_origins: Sequence[str] = (),
@@ -1424,6 +1455,8 @@ def run_server(
         config_dir: Config directory (compiled universe source)
         level_name: Explicit level to run
         source_db_path: The run's metrics database (checkpoint identity, recording index and roots)
+        run_seed: The seed the run's training launch selected with ``--run-seed``, or None when
+            it trained on the declared seed
         host: Interface to listen on; loopback unless a caller explicitly asks for another
         extra_origins: Browser origins allowed by CORS besides ``FRONTEND_DEV_ORIGINS``
     """
@@ -1450,6 +1483,8 @@ def run_server(
         config_dir=config_dir,
         extra_origins=extra_origins,
     )
+    if run_seed is not None:
+        server.select_run_seed(run_seed)
 
     logger.info("Starting live inference server on %s:%s", host, port)
     logger.info("Allowed origins: %s", ", ".join(server.allowed_origins))
@@ -1472,6 +1507,12 @@ def main(argv: Sequence[str] | None) -> None:
     parser.add_argument("--source-db", required=True, type=Path)
     parser.add_argument("--config", required=True)
     parser.add_argument("--level", required=True)
+    parser.add_argument(
+        "--run-seed",
+        type=int,
+        help="The seed the run's training launch selected with --run-seed (default: the level's declared run.identity.seed). "
+        "The viewer builds its world before any checkpoint exists, so it is told the seed; each checkpoint verifies it.",
+    )
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument(
         "--host",
@@ -1499,6 +1540,8 @@ def main(argv: Sequence[str] | None) -> None:
         "--viewer-curiosity-source-world-ids", nargs="+", help="per_world source_snapshot: one source world ID per viewer world, in order"
     )
     args = parser.parse_args(argv)
+    if args.run_seed is not None and args.run_seed < 0:
+        parser.error("--run-seed must be non-negative")
     overrides = {key.removeprefix("viewer_"): value for key, value in vars(args).items() if key.startswith("viewer_") and value is not None}
     run_server(
         args.checkpoint_dir,
@@ -1508,6 +1551,7 @@ def main(argv: Sequence[str] | None) -> None:
         args.config,
         args.level,
         source_db_path=args.source_db,
+        run_seed=args.run_seed,
         viewer_overrides=overrides,
         host=args.host,
         extra_origins=tuple(args.allow_origins),

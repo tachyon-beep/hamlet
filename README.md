@@ -166,7 +166,9 @@ uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_mini
 `L0_0_minimal` is the smallest level: a 3×3 room with one bed, where only energy moves. Twenty
 episodes take about a minute on CPU and run several hundred optimizer updates. The run exits
 when it reaches the episode count. Without `--episodes`, a run uses the level's declared
-`run.identity.episodes` (10,000 for `L0_0_minimal`).
+`run.identity.episodes` (10,000 for `L0_0_minimal`). `--run-seed S` trains on another seed than
+the declared `run.identity.seed` without editing the pack. The run records both
+[launch overrides](docs/config-schemas/run.md#launch-overrides).
 
 Outputs go under `runs/<output_subdir>/<timestamp>/`: `checkpoints/` (each checkpoint with a
 SHA-256 sidecar), `metrics.db`, its roster record `metrics.db.run.json`, `tensorboard/`, `training.log` and
@@ -199,7 +201,8 @@ uv run scripts/run_demo.py --config configs/test/token_transfer_c --level L0_tra
 For an existing source, pass the exact checkpoint path. Keep the digest beside it
 and the `.run.json` declaration beside the source metrics database. Use the pack
 snapshot and level that produced the checkpoint. Supply all six transfer options
-together and choose both policies explicitly.
+together and choose both policies explicitly. A source trained with `--run-seed` needs
+no extra option: transfer reads the source run's seed from the checkpoint.
 
 | Option | Choices |
 | --- | --- |
@@ -237,7 +240,8 @@ uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_mini
 ```
 
 Repeating the same total loads the checkpoint, trains nothing and exits. Omitting `--episodes`
-on resume continues towards the declared `run.identity.episodes`. Resume refuses if anything
+on resume continues towards the declared `run.identity.episodes`. A run started with
+[`--run-seed`](docs/config-schemas/run.md#launch-overrides) resumes with the same `--run-seed`. Resume refuses if anything
 that defines the world, the reward or the brain has changed; see [Reproducibility](#reproducibility).
 `--rewind-to-sequence N` resumes from an earlier checkpoint and discards everything after it.
 
@@ -261,8 +265,11 @@ uv run python -m townlet.demo.live_inference \
     --config configs/default_curriculum --level L0_0_minimal
 ```
 
+For a run trained with `--run-seed S`, add the same `--run-seed S`.
+
 To measure one checkpoint on the experiment's held-out worlds, run the evaluator.
-Use the run directory and filename from your own checkpoint store.
+Use the run directory and filename from your own checkpoint store. The evaluator reads the
+run seed from the checkpoint, so a run trained with `--run-seed` needs no extra flag.
 It writes each world's actions, duration, terminal outcome and reward components to JSON.
 
 ```bash

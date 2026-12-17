@@ -31,11 +31,13 @@ def serve_live_viewer(
     source_db_path: Path,
     host: str,
     extra_origins: Sequence[str],
+    run_seed: int | None,
     on_ready: Callable[[int], None],
 ) -> None:
     """Build and serve the viewer on ``host``; call ``on_ready`` with the bound port once it listens.
 
     ``extra_origins`` are browser origins allowed by CORS besides the frontend dev server's.
+    ``run_seed`` is the training launch's explicit seed override, or None when it used the declared seed.
     """
     import uvicorn
 
@@ -55,6 +57,8 @@ def serve_live_viewer(
         source_db_path=source_db_path,
         extra_origins=extra_origins,
     )
+    if run_seed is not None:
+        viewer.select_run_seed(run_seed)
     server = uvicorn.Server(uvicorn.Config(viewer.app, host=host, port=port, log_level="warning"))
 
     async def serve() -> None:
@@ -71,7 +75,7 @@ def serve_live_viewer(
     asyncio.run(serve())
 
 
-def _child_main(connection: Connection, args: tuple[Path, Path, str, int, int, Path, str, tuple[str, ...]]) -> None:
+def _child_main(connection: Connection, args: tuple[Path, Path, str, int, int, Path, str, tuple[str, ...], int | None]) -> None:
     def exit_with_parent() -> None:
         try:
             connection.recv()
@@ -101,6 +105,7 @@ class InferenceSession:
         *,
         host: str,
         extra_origins: Sequence[str],
+        run_seed: int | None,
     ):
         self._args = (
             Path(checkpoint_dir),
@@ -111,6 +116,7 @@ class InferenceSession:
             Path(source_db_path),
             host,
             tuple(extra_origins),
+            run_seed,
         )
         self.process: BaseProcess | None = None
         self._connection: Connection | None = None

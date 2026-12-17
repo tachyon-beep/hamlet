@@ -21,6 +21,9 @@ python -m townlet.demo.live_inference \
     --config configs/default_curriculum --level L1_full_observability
 ```
 
+For a run trained with `run_demo.py --run-seed S`, add `--run-seed S`: the viewer is told
+the seed and each checkpoint verifies it.
+
 Every admitted root shares that one base, so the list covers recordings from every root the run
 has written to (a resumed run may have moved `output_dir`).
 

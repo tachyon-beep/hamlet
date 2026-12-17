@@ -29,6 +29,7 @@ from townlet.training.checkpoint_utils import (
     _validate_source,
     assert_checkpoint_transfer_families,
     attach_universe_metadata,
+    follow_checkpoint_seed,
     load_token_network_state_by_type_with_policy,
 )
 from townlet.training.load_modes import checkpoint_path, digest_identity, filename_boundary
@@ -202,7 +203,7 @@ def _emit_transfer_projection(run_id: str, expected_digest: str) -> None:
         checkpoint = torch.load(snapshot, weights_only=True, map_location="cpu")
     _validate_native_tree(checkpoint)
     boundary = _validate_source(checkpoint, run_id=run_id)
-    fields = {"level_name", "action_dim", "agent_state_names"}
+    fields = {"level_name", "action_dim", "agent_state_names", "run_identity"}
     header = {k: v for k, v in checkpoint.items() if k in fields or k.endswith("_hash")}
     header["execution_identity"] = checkpoint["native_boundary"]["world_state"]["execution_identity"]
     # Only the saved target policy describes transferred head units. Running
@@ -217,7 +218,11 @@ def _emit_transfer_projection(run_id: str, expected_digest: str) -> None:
 
 @dataclass(frozen=True, slots=True, init=False, eq=False)
 class TransferArtifact:
-    """An owned parameter snapshot extracted from a verified, selected-run local checkpoint."""
+    """An owned parameter snapshot extracted from a verified, selected-run local checkpoint.
+
+    The source level is read on the checkpoint's recorded run seed, so a source launched with a
+    seed override transfers from the pack it was launched from.
+    """
 
     provenance: TransferProvenance
     identity: TransferIdentity
@@ -248,6 +253,9 @@ class TransferArtifact:
         checkpoint, state, sequence, next_episode = torch.load(io.BytesIO(process.stdout), weights_only=True, map_location="cpu")
         if (sequence, next_episode) != (expected_sequence, expected_episode):
             raise ValueError("transfer checkpoint boundary disagrees with filename sequence or next episode")
+        # The child verified the publication, so its recorded seed is the source run's. Read the
+        # source level on it: the source pack's declared seed does not gate the checkpoint.
+        source_universe = follow_checkpoint_seed(checkpoint, source_universe, source_level)
         identity, source_universe = TransferIdentity._validated(source_universe, source_level)
         expected: dict[str, Any] = {}
         attach_universe_metadata(expected, source_universe, source_level)

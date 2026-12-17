@@ -719,6 +719,39 @@ on the apple type and each of its state variables.
 | `hammer` | `durable` | `item.durability` |
 | `apple` | `consumable` | `item.freshness` |
 
+### What the brain sees of an item type
+
+An item type owns what acting on an item does: its `on_pickup`, `on_use` and `on_drop`
+commands, its custom verbs, `duration`, `cooldown` and `exclusive`. The `item` token carries
+none of that, and no type or profile. A type reaches the brain only through the
+`variable_element` rows of the variables its profile exposes.
+
+So two types can give the same observation while acting on them differs. This holds for types
+that share a profile, whatever it exposes, and for types whose profiles expose nothing.
+`python -m townlet.universe check` lists each such pair as
+[aliased item types](declarations.md#checking-pack-behavior). It is a report: the pack compiles the same
+with or without it, and a world that is partially observed on purpose needs no change. A custom
+verb's action is named by its type (`ITEM_LOCAL_<TYPE>_<VERB>`, `ITEM_INVENTORY_<TYPE>_<VERB>`),
+so the action mask can still separate two types where either declares one.
+
+To let the brain tell two types apart today, give each its own profile and expose a variable on
+it (a marker). What that buys depends on the brain:
+
+- **`flat_mlp`** reads the marker's rows by position, so it separates the types. It does not
+  carry that to slots it never saw occupied in training.
+- **`token_set`** sees that a row of that profile is present. In the measurements behind the
+  [item identity review](../design/item-identity-review.md#23-whether-a-brain-can-use-what-it-is-given-measured)
+  (sections 2.3 and 2.4), set brains did not learn to bind such a row to its item through
+  today's slot coordinate (`item_slot` on the item row, `owner_slot` on the variable row). They
+  learned how many items of each type exist, not which item is which. The same join carries
+  every exposed item variable, so a set brain probably cannot tell which item holds which value
+  either (inferred, not measured).
+
+Slot number also correlates with type at reset. A spawn takes the lowest free arena slot, and
+the level-start spawns run in appearance-rule order, so the first rule's items hold the lowest
+slots. A brain can read that through `item_slot` (or, on `flat_mlp`, through row position). It
+is not a declared signal, and it changes when the rules are reordered.
+
 ---
 
 ## Lifecycle

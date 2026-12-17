@@ -478,11 +478,22 @@ under `slot_identity: none` (`TOKEN-IDENTITY`).
 
 *Landed since (#121, 12 Dec; 00f971ec):* the per-level twin rule above is built
 (`binding_findings`, `universe/compilers/observation.py:240`), with the stamps
-(`DegradationKind = Literal["sums_only", "history_only"]`, `universe/dto/token_spec.py:2016`)
-recorded in every run record a comparison reads (the run database, TensorBoard, checkpoints,
-evaluation reports and the regression benchmark) and recomputed on load. `slot_identity: learned`
-is keyed by the declaration it binds (`IdentityKey`, `token_spec.py:1881`), and effects get their
-own table. `check` reports what a level's brain cannot bind, and near-twins.
+(`DegradationKind = Literal["sums_only", "history_only"]`, `universe/dto/token_spec.py:2070` at
+`release-0.2.1` 4ce88bea) recorded in every run record a comparison reads (the run database,
+TensorBoard, checkpoints, evaluation reports and the regression benchmark) and recomputed on
+load. `slot_identity: learned` is keyed by the declaration it binds (`IdentityKey`,
+`token_spec.py:1934` at 4ce88bea), and effects get their own table. `check` reports what a
+level's brain cannot bind, and near-twins.
+
+*Landed since (0.2.1, after the [item identity review](../design/item-identity-review.md)):*
+`check` also reports aliased item types (report R9; `aliased_item_types` in
+`universe/compilers/observation.py`). An item type owns what acting on an item does, and the
+`item` token carries no type (§9.2), so two types can give the same observation while the
+consequence of an action differs. The report lists each pair of catalogued types whose
+commands, custom verbs, `duration`, `cooldown` or `exclusive` differ and that the level's brain
+cannot tell apart: types that share a profile, types whose profiles expose nothing and, under
+`slot_identity: none`, types whose profiles expose variables with equal signatures and traits.
+It is a report only. It refuses nothing, stamps nothing, and enters no artifact field or hash.
 
 > **John's ruling (12 Dec 2026, v3 with ruling D):** declared traits are one root mapping per
 > family (`variables`, `effects`, `affordances`), naming each role and the entities that play it:

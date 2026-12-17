@@ -1,0 +1,545 @@
+Required-field consumer report: family `rules` (prototype, not a gate)
+Scan root: src/townlet (235 files). Fixed point: 10 round(s), converged.
+
+| Class | Field | Class of consumption | Basis | Evidence | Reaches hash sink | Untyped same-name reads | String mentions |
+|---|---|---|---|---|---|---|---|
+| RulesConfig | version | identity/metadata only | identity | identity 1 | yes | 2 | 32 |
+| RulesConfig | rules | behavioural | branch test or sort key | control 2563, identity 59, log 43, message 526, opaque 879, order 8 | yes | 1 | 5 |
+| TransitionRuleConfig | id | behavioural | branch test or sort key | control 22, identity 3, log 1, message 16, opaque 12 | yes | 29 | 13 |
+| TransitionRuleConfig | phase | behavioural | branch test or sort key | control 42, identity 6, log 1, message 11, opaque 5, order 1 | yes | 5 | 6 |
+| TransitionRuleConfig | condition | behavioural | branch test or sort key | control 2564, identity 56, log 42, message 525, opaque 877, order 6 | yes | 0 | 8 |
+| TransitionRuleConfig | writes | behavioural | branch test or sort key | control 2564, identity 59, log 43, message 527, opaque 881, order 8 | yes | 0 | 2 |
+| TransitionRuleConfig | priority | behavioural | branch test or sort key | control 2565, identity 59, log 43, message 526, opaque 879, order 8 | yes | 9 | 1 |
+| TransitionRuleWriteConfig | variable_id | behavioural | branch test or sort key | control 2559, identity 56, log 42, message 526, opaque 877, order 6 | yes | 1 | 0 |
+| TransitionRuleWriteConfig | expression | behavioural | branch test or sort key | control 2561, identity 56, log 42, message 525, opaque 877, order 6 | yes | 7 | 7 |
+| TransitionRuleWriteConfig | composition | behavioural | branch test or sort key | control 30, identity 3, message 8, opaque 2 | yes | 0 | 5 |
+| TransitionRuleWriteConfig | condition | behavioural | branch test or sort key | control 2565, identity 56, log 42, message 525, opaque 877, order 6 | yes | 0 | 8 |
+| TransitionRuleWriteConfig | clamp | behavioural | branch test or sort key | control 2565, identity 56, log 42, message 525, opaque 877, order 6 | yes | 0 | 17 |
+| TransitionRuleWriteConfig | phase | behavioural | branch test or sort key | control 41, identity 6, log 1, message 11, opaque 5, order 1 | yes | 5 | 6 |
+| TransitionRuleWriteConfig | priority | behavioural | branch test or sort key | control 2564, identity 59, log 43, message 526, opaque 879, order 8 | yes | 9 | 1 |
+| TransitionRuleWriteConfig | telemetry_label | identity/metadata only | message | message 6 | no (marked identity: False) | 0 | 0 |
+
+Fields with a default, not analysed: none.
+
+## RulesConfig.version (config/rules_config.py:152): identity/metadata only
+Basis: identity.
+- identity: 1 site(s)
+  - universe/families.py:286 declared sink identity.py::resolve_value
+
+## RulesConfig.rules (config/rules_config.py:154): behavioural
+Basis: branch test or sort key.
+Copied into: CheckedExpressions.levels, CheckedExpressions.pack_operands, CompiledVTCTransitionRule.priority, CompiledVTCTransitionRule.source_index, CompiledVTCTransitionRule.authored_expression, VTCWriteRefusal.message, CommandListChecker.check, CommandListChecker.locate, Origin.pointer, Expr.origin, CompiledLevelBundle.all_levels, HashContext.level. Reaches 766 further field(s) from there.
+- control: 2563 site(s)
+  - universe/compilers/expressions.py:119 branch test
+  - universe/compilers/expressions.py:121 branch test
+  - universe/compilers/expressions.py:229 branch test
+  - universe/compilers/expressions.py:287 branch test
+  - ... 2559 more
+- identity: 59 site(s)
+  - universe/compilers/expressions.py:126 declared sink identity.py::identity
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - universe/compiler.py:592 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - universe/families.py:286 declared sink identity.py::resolve_value (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - ... 55 more
+- log: 43 site(s)
+  - universe/__main__.py:119 print via Origin.pointer (universe/compilers/expressions.py:134) -> CompiledUniverse.all_levels (universe/compiled.py:947)
+  - universe/__main__.py:122 print via Origin.pointer (universe/compilers/expressions.py:134) -> CompiledUniverse.all_levels (universe/compiled.py:947)
+  - universe/__main__.py:198 print via Origin.pointer (universe/compilers/expressions.py:134) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - universe/__main__.py:203 print via Origin.pointer (universe/compilers/expressions.py:134) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - ... 39 more
+- message: 526 site(s)
+  - universe/compilers/expressions.py:126 assert message
+  - universe/errors.py:131 declared sink CompilationMessage
+  - effects/compiler.py:117 AssertionError(...) via Origin.pointer (universe/compilers/expressions.py:134)
+  - effects/compiler.py:134 TypeCheckError(...) via Origin.pointer (universe/compilers/expressions.py:134)
+  - ... 522 more
+- opaque: 879 site(s)
+  - universe/compilers/expressions.py:368 MappingProxyType()
+  - universe/compilers/expressions.py:373 MappingProxyType()
+  - universe/source_map.py:81 .sub()
+  - world/expression/checked.py:55 local callable cls()
+  - ... 875 more
+- order: 8 site(s)
+  - vfs/vtc.py:2177 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - universe/ast_codec.py:93 sort key via Origin.pointer (universe/compilers/expressions.py:134) -> Symbol.name (universe/ast_codec.py:150)
+  - vfs/vtc.py:314 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674)
+  - vfs/vtc.py:2652 sort key via Origin.pointer (universe/compilers/expressions.py:134) -> CompiledVTCInteractionCompletionBonus.rule_id (vfs/vtc.py:2629)
+  - ... 4 more
+- open: returned by a function with no resolved caller: agent/networks.py::QNetwork.forward, agent/networks.py::QNetwork.token_type_names, agent/networks.py::StackedLSTM.forward, agent/networks.py::TokenSetEncoder.forward, config/exploration_policy.py::ExplorationRuntime.failure_diagnostic_state, curriculum/completion.py::CompletionCurriculum.checkpoint_state, curriculum/static.py::StaticCurriculum.get_stage_info, demo/policy_evaluation.py::evaluate_policy, environment/token_publishers.py::AffordanceVariableElementPublisher.claimed_slots, environment/token_publishers.py::CompiledValueNormalizer.width_used, environment/token_publishers.py::ItemArenaVariableElementPublisher.claimed_slots, environment/token_publishers.py::RegistryVariableElementPublisher.claimed_slots, environment/vectorized_env.py::VectorizedHamletEnv._calculate_shaped_rewards, environment/vectorized_env.py::VectorizedHamletEnv._execute_actions, environment/vectorized_env.py::VectorizedHamletEnv._handle_instant_interactions, environment/vectorized_env.py::VectorizedHamletEnv._physical_reward, environment/vectorized_env.py::VectorizedHamletEnv.install_world_restore, exploration/adaptive_intrinsic.py::AdaptiveIntrinsicExploration.select_actions, exploration/icm.py::ICMExploration.compute_transition_novelty, exploration/scoped_curiosity.py::CuriosityBank.checkpoint_state, exploration/scoped_curiosity.py::CuriosityBank.commit_completion, exploration/scoped_curiosity.py::CuriosityBank.diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.failure_diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.state_lineage, items/inventory.py::InventoryState.count_items, items/inventory.py::InventoryState.is_full, population/runtime_registry.py::AgentRuntimeRegistry.get_owned_batch, population/runtime_registry.py::verify_owned_sink_reconciliation, population/vectorized.py::VectorizedPopulation.select_greedy_actions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.__len__, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer._replay_inventory, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.retained_transitions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.sample, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.size, training/replay_buffer.py::ReplayBuffer.__len__, training/replay_buffer.py::ReplayBuffer._replay_inventory, training/replay_buffer.py::ReplayBuffer.retained_transitions, training/replay_buffer.py::ReplayBuffer.sample, training/sequential_replay_buffer.py::SequentialReplayBuffer.__len__, training/sequential_replay_buffer.py::SequentialReplayBuffer._replay_inventory, training/sequential_replay_buffer.py::SequentialReplayBuffer.sample_sequences, training/state.py::BatchedAgentState.batch_size, training/transfer.py::TransferIdentity.from_universe, universe/authoring.py::expression_symbols, universe/compilers/legality.py::Predicate.evaluate, universe/compilers/observation.py::TokenIdentityReports.lines, universe/errors.py::CompilationErrorCollector.errors, vfs/vtc.py::VTCActionWriteProgram._compose_effect, vfs/vtc.py::VTCTransitionRuleProgram._compose_effect, world/affordance_layout.py::AffordanceLayout.__getitem__, world/expression/context.py::ExecutionContext@world/expression/context.py.get, world/expression/functions.py::_active_clock, world/expression/functions.py::_eval_abs, world/expression/functions.py::_eval_acted, world/expression/functions.py::_eval_acted_movement, world/expression/functions.py::_eval_all, world/expression/functions.py::_eval_any, world/expression/functions.py::_eval_argmax, world/expression/functions.py::_eval_argmin, world/expression/functions.py::_eval_clamp, world/expression/functions.py::_eval_clamp01, world/expression/functions.py::_eval_completed, world/expression/functions.py::_eval_cos, world/expression/functions.py::_eval_count_where, world/expression/functions.py::_eval_delta, world/expression/functions.py::_eval_distance, world/expression/functions.py::_eval_ema, world/expression/functions.py::_eval_falling_edge, world/expression/functions.py::_eval_fraction, world/expression/functions.py::_eval_interacted, world/expression/functions.py::_eval_interaction_progress, world/expression/functions.py::_eval_is_null, world/expression/functions.py::_eval_lag, world/expression/functions.py::_eval_lerp, world/expression/functions.py::_eval_manhattan_distance, world/expression/functions.py::_eval_max, world/expression/functions.py::_eval_max_all, world/expression/functions.py::_eval_mean, world/expression/functions.py::_eval_min, world/expression/functions.py::_eval_min_all, world/expression/functions.py::_eval_moving_average, world/expression/functions.py::_eval_nearest, world/expression/functions.py::_eval_normal_dist, world/expression/functions.py::_eval_normalize, world/expression/functions.py::_eval_perlin_noise, world/expression/functions.py::_eval_product, world/expression/functions.py::_eval_rate_of_change, world/expression/functions.py::_eval_rising_edge, world/expression/functions.py::_eval_sigmoid, world/expression/functions.py::_eval_sign, world/expression/functions.py::_eval_sin, world/expression/functions.py::_eval_smoothstep, world/expression/functions.py::_eval_step, world/expression/functions.py::_eval_sum, world/expression/functions.py::_eval_tanh, world/expression/functions.py::_eval_threshold, world/expression/functions.py::_eval_time_in_window, world/expression/functions.py::_eval_uniform, world/expression/functions.py::_eval_variance, world/expression/functions.py::_eval_within_radius, world/expression/functions.py::_eval_xor, world/expression/type_checker.py::TypeChecker.visit_function_call, world/expression/type_checker.py::TypeChecker.visit_if_then_else, world/expression/type_checker.py::TypeChecker.visit_path_access, world/expression/type_checker.py::TypeChecker.visit_variable
+
+## TransitionRuleConfig.id (config/rules_config.py:108): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.rule_id, CompiledVTCTransitionRule.draw_site, CompiledVTCTransitionRule.telemetry_label, VTCWriteRefusal.message, VTCWriteRefusal.origin_key. Reaches 13 further field(s) from there.
+- control: 22 site(s)
+  - config/rules_config.py:162 branch test
+  - universe/behavior_check.py:589 comprehension filter via CompiledVTCTransitionRule.rule_id (vfs/vtc.py:2151)
+  - universe/source_map.py:79 branch test via VTCWriteRefusal.origin_key (vfs/vtc.py:1995)
+  - universe/source_map.py:82 branch test via VTCWriteRefusal.origin_key (vfs/vtc.py:1995)
+  - ... 18 more
+- identity: 3 site(s)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.rule_id (vfs/vtc.py:2151)
+  - universe/compiler.py:592 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.rule_id (vfs/vtc.py:2151)
+  - universe/families.py:286 declared sink identity.py::resolve_value (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.rule_id (vfs/vtc.py:2151)
+- log: 1 site(s)
+  - universe/__main__.py:439 print via CompiledVTCTransitionRule.rule_id (vfs/vtc.py:2151) -> CheckFindings.rule_conditions_never_held (universe/behavior_check.py:581)
+- message: 16 site(s)
+  - config/rules_config.py:136 ValueError(...)
+  - config/rules_config.py:163 DuplicateIdentifierError(...)
+  - universe/compiler.py:571 declared sink CompilationMessage via VTCWriteRefusal.message (vfs/vtc.py:1995)
+  - vfs/random_draws.py:225 RuntimeError(...) via CompiledVTCTransitionRule.draw_site (vfs/vtc.py:2151)
+  - ... 12 more
+- opaque: 12 site(s)
+  - universe/behavior_check.py:404 .fromkeys() via CompiledVTCTransitionRule.rule_id (vfs/vtc.py:2151)
+  - universe/source_map.py:81 .sub() via VTCWriteRefusal.origin_key (vfs/vtc.py:1995)
+  - vfs/random_draws.py:67 .blake2b() via CompiledVTCTransitionRule.rule_id (vfs/vtc.py:2151) -> DrawStream._shared_site (vfs/random_draws.py:229)
+  - vfs/random_draws.py:67 .from_bytes() via CompiledVTCTransitionRule.rule_id (vfs/vtc.py:2151) -> DrawStream._shared_site (vfs/random_draws.py:229)
+  - ... 8 more
+
+## TransitionRuleConfig.phase (config/rules_config.py:113): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.phase, VTCWriteRefusal.message. Reaches 22 further field(s) from there.
+- control: 42 site(s)
+  - vfs/vtc.py:808 branch test
+  - vfs/vtc.py:869 branch test
+  - vfs/vtc.py:871 branch test
+  - vfs/vtc.py:1993 branch test
+  - ... 38 more
+- identity: 6 site(s)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151)
+  - universe/compiler.py:592 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151)
+  - universe/families.py:286 declared sink identity.py::resolve_value (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole VTCTransitionRuleProgram) via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176)
+  - ... 2 more
+- log: 1 site(s)
+  - universe/__main__.py:439 print via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176) -> CheckFindings.rule_conditions_never_held (universe/behavior_check.py:581)
+- message: 11 site(s)
+  - vfs/transition_graph.py:94 ValueError(...)
+  - universe/compiler.py:571 declared sink CompilationMessage via VTCWriteRefusal.message (vfs/vtc.py:1995)
+  - vfs/vtc.py:844 exception message via VTCWriteRefusal.message (vfs/vtc.py:1995)
+  - universe/compiled.py:831 ValueError(...) via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> WriteOrderRefusal.first (vfs/transition_schedule.py:376)
+  - ... 7 more
+- opaque: 5 site(s)
+  - universe/behavior_check.py:404 .fromkeys() via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176)
+  - universe/source_map.py:81 .sub() via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> WriteOrderRefusal.first_ref (vfs/transition_schedule.py:376)
+  - vfs/vtc.py:797 .fromkeys() via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176)
+  - universe/errors.py:62 .fromkeys() via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176) -> VTCWriteRefusalError.refusals (vfs/vtc.py:843) -> CompilationError.issues (universe/errors.py:60) -> CompilationError.diagnostics (universe/errors.py:64) -> CompilationMessage.message (universe/authoring.py:221) -> CompilationError.hints (universe/errors.py:65)
+  - ... 1 more
+- order: 1 site(s)
+  - vfs/vtc.py:2177 sort key via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151)
+- open: returned by a function with no resolved caller: universe/errors.py::CompilationErrorCollector.errors
+
+## TransitionRuleConfig.condition (config/rules_config.py:118): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.condition, VTCWriteRefusal.message, Expr.ast, Expr.reads, Expr.type, ExpressionCheckError.refused, ExpressionCheckError.problems, TypeChecker._inferred, AuthoredTerminal.predicate. Reaches 762 further field(s) from there.
+- control: 2564 site(s)
+  - universe/compilers/expressions.py:312 branch test
+  - vfs/namespace.py:520 branch test
+  - vfs/namespace.py:527 branch test
+  - vfs/namespace.py:531 branch test
+  - ... 2560 more
+- identity: 56 site(s)
+  - identity.py:42 declared sink identity.py::resolve_values (whole Expr) via Expr.ast (world/expression/checked.py:347)
+  - training/transfer.py:58 declared sink identity.py::resolve_values (whole Expr) via Expr.ast (world/expression/checked.py:347)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole Expr) via Expr.ast (world/expression/checked.py:347)
+  - universe/compiler.py:592 declared sink identity.py::identity (whole Expr) via Expr.ast (world/expression/checked.py:347)
+  - ... 52 more
+- log: 42 site(s)
+  - universe/__main__.py:119 print via Expr.ast (world/expression/checked.py:347) -> CompiledUniverse.all_levels (universe/compiled.py:947)
+  - universe/__main__.py:122 print via Expr.ast (world/expression/checked.py:347) -> CompiledUniverse.all_levels (universe/compiled.py:947)
+  - universe/__main__.py:198 print via Expr.ast (world/expression/checked.py:347) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - universe/__main__.py:203 print via Expr.ast (world/expression/checked.py:347) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - ... 38 more
+- message: 525 site(s)
+  - world/expression/checked.py:78 exception message
+  - world/expression/checked.py:222 AssertionError(...)
+  - effects/compiler.py:117 AssertionError(...) via Expr.ast (world/expression/checked.py:347)
+  - effects/compiler.py:216 TypeCheckError(...) via Expr.type (world/expression/checked.py:347)
+  - ... 521 more
+- opaque: 877 site(s)
+  - world/expression/checked.py:276 .parse()
+  - world/expression/checked.py:341 .fromkeys()
+  - config/world_roster.py:20 .sha256() via Expr.ast (world/expression/checked.py:347)
+  - config/world_roster.py:24 .dumps() via Expr.ast (world/expression/checked.py:347)
+  - ... 873 more
+- order: 6 site(s)
+  - universe/ast_codec.py:93 sort key via Reference.name (world/expression/references.py:131)
+  - vfs/vtc.py:2652 sort key via Expr.ast (world/expression/checked.py:347) -> CompiledVTCInteractionCompletionBonus.rule_id (vfs/vtc.py:2629)
+  - vfs/vtc.py:2658 sort key via Expr.ast (world/expression/checked.py:347) -> CompiledVTCInteractionCompletionBonus.rule_id (vfs/vtc.py:2629)
+  - universe/compilers/observation.py:705 sort key via Expr.ast (world/expression/checked.py:347) -> SlotBinding.filler_ref (universe/compiled.py:1293) -> IdentityKey.label (universe/dto/token_spec.py:2010)
+  - ... 2 more
+- open: returned by a function with no resolved caller: agent/networks.py::QNetwork.forward, agent/networks.py::QNetwork.token_type_names, agent/networks.py::StackedLSTM.forward, agent/networks.py::TokenSetEncoder.forward, config/exploration_policy.py::ExplorationRuntime.failure_diagnostic_state, curriculum/completion.py::CompletionCurriculum.checkpoint_state, curriculum/static.py::StaticCurriculum.get_stage_info, demo/policy_evaluation.py::evaluate_policy, environment/token_publishers.py::AffordanceVariableElementPublisher.claimed_slots, environment/token_publishers.py::CompiledValueNormalizer.width_used, environment/token_publishers.py::ItemArenaVariableElementPublisher.claimed_slots, environment/token_publishers.py::RegistryVariableElementPublisher.claimed_slots, environment/vectorized_env.py::VectorizedHamletEnv._calculate_shaped_rewards, environment/vectorized_env.py::VectorizedHamletEnv._execute_actions, environment/vectorized_env.py::VectorizedHamletEnv._handle_instant_interactions, environment/vectorized_env.py::VectorizedHamletEnv._physical_reward, environment/vectorized_env.py::VectorizedHamletEnv.install_world_restore, exploration/adaptive_intrinsic.py::AdaptiveIntrinsicExploration.select_actions, exploration/icm.py::ICMExploration.compute_transition_novelty, exploration/scoped_curiosity.py::CuriosityBank.checkpoint_state, exploration/scoped_curiosity.py::CuriosityBank.commit_completion, exploration/scoped_curiosity.py::CuriosityBank.diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.failure_diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.state_lineage, items/inventory.py::InventoryState.count_items, items/inventory.py::InventoryState.is_full, population/runtime_registry.py::AgentRuntimeRegistry.get_owned_batch, population/runtime_registry.py::verify_owned_sink_reconciliation, population/vectorized.py::VectorizedPopulation.select_greedy_actions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.__len__, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer._replay_inventory, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.retained_transitions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.sample, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.size, training/replay_buffer.py::ReplayBuffer.__len__, training/replay_buffer.py::ReplayBuffer._replay_inventory, training/replay_buffer.py::ReplayBuffer.retained_transitions, training/replay_buffer.py::ReplayBuffer.sample, training/sequential_replay_buffer.py::SequentialReplayBuffer.__len__, training/sequential_replay_buffer.py::SequentialReplayBuffer._replay_inventory, training/sequential_replay_buffer.py::SequentialReplayBuffer.sample_sequences, training/state.py::BatchedAgentState.batch_size, training/transfer.py::TransferIdentity.from_universe, universe/authoring.py::expression_symbols, universe/compilers/legality.py::Predicate.evaluate, universe/compilers/observation.py::TokenIdentityReports.lines, universe/errors.py::CompilationErrorCollector.errors, vfs/vtc.py::VTCActionWriteProgram._compose_effect, vfs/vtc.py::VTCTransitionRuleProgram._compose_effect, world/affordance_layout.py::AffordanceLayout.__getitem__, world/expression/context.py::ExecutionContext@world/expression/context.py.get, world/expression/functions.py::_active_clock, world/expression/functions.py::_eval_abs, world/expression/functions.py::_eval_acted, world/expression/functions.py::_eval_acted_movement, world/expression/functions.py::_eval_all, world/expression/functions.py::_eval_any, world/expression/functions.py::_eval_argmax, world/expression/functions.py::_eval_argmin, world/expression/functions.py::_eval_clamp, world/expression/functions.py::_eval_clamp01, world/expression/functions.py::_eval_completed, world/expression/functions.py::_eval_cos, world/expression/functions.py::_eval_count_where, world/expression/functions.py::_eval_delta, world/expression/functions.py::_eval_distance, world/expression/functions.py::_eval_ema, world/expression/functions.py::_eval_falling_edge, world/expression/functions.py::_eval_fraction, world/expression/functions.py::_eval_interacted, world/expression/functions.py::_eval_interaction_progress, world/expression/functions.py::_eval_is_null, world/expression/functions.py::_eval_lag, world/expression/functions.py::_eval_lerp, world/expression/functions.py::_eval_manhattan_distance, world/expression/functions.py::_eval_max, world/expression/functions.py::_eval_max_all, world/expression/functions.py::_eval_mean, world/expression/functions.py::_eval_min, world/expression/functions.py::_eval_min_all, world/expression/functions.py::_eval_moving_average, world/expression/functions.py::_eval_nearest, world/expression/functions.py::_eval_normal_dist, world/expression/functions.py::_eval_normalize, world/expression/functions.py::_eval_perlin_noise, world/expression/functions.py::_eval_product, world/expression/functions.py::_eval_rate_of_change, world/expression/functions.py::_eval_rising_edge, world/expression/functions.py::_eval_sigmoid, world/expression/functions.py::_eval_sign, world/expression/functions.py::_eval_sin, world/expression/functions.py::_eval_smoothstep, world/expression/functions.py::_eval_step, world/expression/functions.py::_eval_sum, world/expression/functions.py::_eval_tanh, world/expression/functions.py::_eval_threshold, world/expression/functions.py::_eval_time_in_window, world/expression/functions.py::_eval_uniform, world/expression/functions.py::_eval_variance, world/expression/functions.py::_eval_within_radius, world/expression/functions.py::_eval_xor, world/expression/type_checker.py::TypeChecker.visit_function_call, world/expression/type_checker.py::TypeChecker.visit_if_then_else, world/expression/type_checker.py::TypeChecker.visit_path_access, world/expression/type_checker.py::TypeChecker.visit_variable
+
+## TransitionRuleConfig.writes (config/rules_config.py:122): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.priority, CompiledVTCTransitionRule.source_index, CheckedExpressions.levels, CheckedExpressions.pack_operands, CompiledVTCTransitionRule.authored_expression, CompiledVTCTransitionRule.draw_site, VTCWriteRefusal.message, PhaseWrite.order, VTCTransitionRuleProgram.rules, WriteOrderRefusal.composition. Reaches 770 further field(s) from there.
+- control: 2564 site(s)
+  - config/rules_config.py:135 branch test
+  - universe/compilers/expressions.py:119 branch test
+  - universe/compilers/expressions.py:121 branch test
+  - universe/compilers/expressions.py:304 branch test
+  - ... 2560 more
+- identity: 59 site(s)
+  - universe/compilers/expressions.py:126 declared sink identity.py::identity
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - universe/compiler.py:592 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - universe/families.py:286 declared sink identity.py::resolve_value (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - ... 55 more
+- log: 43 site(s)
+  - universe/__main__.py:119 print via CheckedExpressions.levels (universe/compilers/expressions.py:372) -> CompiledLevelBundle.all_levels (universe/compiler.py:482) -> CompiledUniverse.all_levels (universe/compiler.py:684)
+  - universe/__main__.py:122 print via CheckedExpressions.levels (universe/compilers/expressions.py:372) -> CompiledLevelBundle.all_levels (universe/compiler.py:482) -> CompiledUniverse.all_levels (universe/compiler.py:684)
+  - universe/__main__.py:198 print via CheckedExpressions.levels (universe/compilers/expressions.py:372) -> CompiledLegality.actions (universe/compilers/legality.py:202) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - universe/__main__.py:203 print via CheckedExpressions.levels (universe/compilers/expressions.py:372) -> CompiledLegality.actions (universe/compilers/legality.py:202) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - ... 39 more
+- message: 527 site(s)
+  - config/rules_config.py:136 ValueError(...)
+  - universe/compilers/expressions.py:126 assert message
+  - universe/errors.py:131 declared sink CompilationMessage
+  - universe/compiler.py:571 declared sink CompilationMessage via VTCWriteRefusal.message (vfs/vtc.py:2081)
+  - ... 523 more
+- opaque: 881 site(s)
+  - universe/compilers/expressions.py:368 MappingProxyType()
+  - universe/compilers/expressions.py:373 MappingProxyType()
+  - world/expression/checked.py:55 local callable cls()
+  - universe/compiler.py:635 .LevelMetadata() via CheckedExpressions.levels (universe/compilers/expressions.py:372)
+  - ... 877 more
+- order: 8 site(s)
+  - vfs/vtc.py:2177 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - vfs/vtc.py:314 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674)
+  - universe/ast_codec.py:93 sort key via CheckedExpressions.levels (universe/compilers/expressions.py:372) -> CompiledLegality.actions (universe/compilers/legality.py:202) -> Symbol.name (universe/ast_codec.py:150)
+  - vfs/vtc.py:2652 sort key via CheckedExpressions.levels (universe/compilers/expressions.py:372) -> CompiledLegality.actions (universe/compilers/legality.py:202) -> CompiledVTCInteractionCompletionBonus.rule_id (vfs/vtc.py:2629)
+  - ... 4 more
+- open: returned by a function with no resolved caller: agent/networks.py::QNetwork.forward, agent/networks.py::QNetwork.token_type_names, agent/networks.py::StackedLSTM.forward, agent/networks.py::TokenSetEncoder.forward, config/exploration_policy.py::ExplorationRuntime.failure_diagnostic_state, curriculum/completion.py::CompletionCurriculum.checkpoint_state, curriculum/static.py::StaticCurriculum.get_stage_info, demo/policy_evaluation.py::evaluate_policy, environment/token_publishers.py::AffordanceVariableElementPublisher.claimed_slots, environment/token_publishers.py::CompiledValueNormalizer.width_used, environment/token_publishers.py::ItemArenaVariableElementPublisher.claimed_slots, environment/token_publishers.py::RegistryVariableElementPublisher.claimed_slots, environment/vectorized_env.py::VectorizedHamletEnv._calculate_shaped_rewards, environment/vectorized_env.py::VectorizedHamletEnv._execute_actions, environment/vectorized_env.py::VectorizedHamletEnv._handle_instant_interactions, environment/vectorized_env.py::VectorizedHamletEnv._physical_reward, environment/vectorized_env.py::VectorizedHamletEnv.install_world_restore, exploration/adaptive_intrinsic.py::AdaptiveIntrinsicExploration.select_actions, exploration/icm.py::ICMExploration.compute_transition_novelty, exploration/scoped_curiosity.py::CuriosityBank.checkpoint_state, exploration/scoped_curiosity.py::CuriosityBank.commit_completion, exploration/scoped_curiosity.py::CuriosityBank.diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.failure_diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.state_lineage, items/inventory.py::InventoryState.count_items, items/inventory.py::InventoryState.is_full, population/runtime_registry.py::AgentRuntimeRegistry.get_owned_batch, population/runtime_registry.py::verify_owned_sink_reconciliation, population/vectorized.py::VectorizedPopulation.select_greedy_actions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.__len__, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer._replay_inventory, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.retained_transitions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.sample, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.size, training/replay_buffer.py::ReplayBuffer.__len__, training/replay_buffer.py::ReplayBuffer._replay_inventory, training/replay_buffer.py::ReplayBuffer.retained_transitions, training/replay_buffer.py::ReplayBuffer.sample, training/sequential_replay_buffer.py::SequentialReplayBuffer.__len__, training/sequential_replay_buffer.py::SequentialReplayBuffer._replay_inventory, training/sequential_replay_buffer.py::SequentialReplayBuffer.sample_sequences, training/state.py::BatchedAgentState.batch_size, training/transfer.py::TransferIdentity.from_universe, universe/authoring.py::expression_symbols, universe/compilers/legality.py::Predicate.evaluate, universe/compilers/observation.py::TokenIdentityReports.lines, universe/errors.py::CompilationErrorCollector.errors, vfs/vtc.py::VTCActionWriteProgram._compose_effect, vfs/vtc.py::VTCTransitionRuleProgram._compose_effect, world/affordance_layout.py::AffordanceLayout.__getitem__, world/expression/context.py::ExecutionContext@world/expression/context.py.get, world/expression/functions.py::_active_clock, world/expression/functions.py::_eval_abs, world/expression/functions.py::_eval_acted, world/expression/functions.py::_eval_acted_movement, world/expression/functions.py::_eval_all, world/expression/functions.py::_eval_any, world/expression/functions.py::_eval_argmax, world/expression/functions.py::_eval_argmin, world/expression/functions.py::_eval_clamp, world/expression/functions.py::_eval_clamp01, world/expression/functions.py::_eval_completed, world/expression/functions.py::_eval_cos, world/expression/functions.py::_eval_count_where, world/expression/functions.py::_eval_delta, world/expression/functions.py::_eval_distance, world/expression/functions.py::_eval_ema, world/expression/functions.py::_eval_falling_edge, world/expression/functions.py::_eval_fraction, world/expression/functions.py::_eval_interacted, world/expression/functions.py::_eval_interaction_progress, world/expression/functions.py::_eval_is_null, world/expression/functions.py::_eval_lag, world/expression/functions.py::_eval_lerp, world/expression/functions.py::_eval_manhattan_distance, world/expression/functions.py::_eval_max, world/expression/functions.py::_eval_max_all, world/expression/functions.py::_eval_mean, world/expression/functions.py::_eval_min, world/expression/functions.py::_eval_min_all, world/expression/functions.py::_eval_moving_average, world/expression/functions.py::_eval_nearest, world/expression/functions.py::_eval_normal_dist, world/expression/functions.py::_eval_normalize, world/expression/functions.py::_eval_perlin_noise, world/expression/functions.py::_eval_product, world/expression/functions.py::_eval_rate_of_change, world/expression/functions.py::_eval_rising_edge, world/expression/functions.py::_eval_sigmoid, world/expression/functions.py::_eval_sign, world/expression/functions.py::_eval_sin, world/expression/functions.py::_eval_smoothstep, world/expression/functions.py::_eval_step, world/expression/functions.py::_eval_sum, world/expression/functions.py::_eval_tanh, world/expression/functions.py::_eval_threshold, world/expression/functions.py::_eval_time_in_window, world/expression/functions.py::_eval_uniform, world/expression/functions.py::_eval_variance, world/expression/functions.py::_eval_within_radius, world/expression/functions.py::_eval_xor, world/expression/type_checker.py::TypeChecker.visit_function_call, world/expression/type_checker.py::TypeChecker.visit_if_then_else, world/expression/type_checker.py::TypeChecker.visit_path_access, world/expression/type_checker.py::TypeChecker.visit_variable
+
+## TransitionRuleConfig.priority (config/rules_config.py:127): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.priority, WriteOrderRefusal.composition, WriteOrderRefusal.first, WriteOrderRefusal.first_ref, WriteOrderRefusal.phase, WriteOrderRefusal.second, WriteOrderRefusal.second_ref, WriteOrderRefusal.target. Reaches 769 further field(s) from there.
+- control: 2565 site(s)
+  - config/rules_config.py:133 branch test
+  - config/rules_config.py:135 branch test
+  - vfs/transition_schedule.py:343 branch test
+  - vfs/transition_schedule.py:357 branch test
+  - ... 2561 more
+- identity: 59 site(s)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - universe/compiler.py:592 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - universe/families.py:286 declared sink identity.py::resolve_value (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole VTCTransitionRuleProgram) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176)
+  - ... 55 more
+- log: 43 site(s)
+  - universe/__main__.py:439 print via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176) -> CheckFindings.rule_conditions_never_held (universe/behavior_check.py:581)
+  - demo/runner.py:1898 logger.info() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> BatchedAgentState.dones (training/state.py:57)
+  - demo/runner.py:2198 logger.info() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.survival_time (population/vectorized.py:1940)
+  - demo/runner.py:2236 logger.info() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.survival_time (population/vectorized.py:1940)
+  - ... 39 more
+- message: 526 site(s)
+  - universe/compiled.py:831 ValueError(...) via WriteOrderRefusal.first (vfs/transition_schedule.py:376)
+  - universe/compiler.py:584 declared sink CompilationMessage via WriteOrderRefusal.first (vfs/transition_schedule.py:376)
+  - vfs/bounds.py:32 ValueError(...) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674)
+  - vfs/random_draws.py:225 RuntimeError(...) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674)
+  - ... 522 more
+- opaque: 879 site(s)
+  - universe/source_map.py:81 .sub() via WriteOrderRefusal.first_ref (vfs/transition_schedule.py:376)
+  - vfs/vtc.py:1838 .full() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - vfs/vtc.py:1840 .where() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - vfs/vtc.py:1841 .apply_masked_candidate() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - ... 875 more
+- order: 8 site(s)
+  - vfs/vtc.py:2177 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - vfs/vtc.py:314 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674)
+  - demo/runner.py:781 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.agent_idx (population/vectorized.py:1940)
+  - population/vectorized.py:1661 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.agent_idx (population/vectorized.py:1940)
+  - ... 4 more
+- open: returned by a function with no resolved caller: agent/networks.py::QNetwork.forward, agent/networks.py::QNetwork.token_type_names, agent/networks.py::StackedLSTM.forward, agent/networks.py::TokenSetEncoder.forward, config/exploration_policy.py::ExplorationRuntime.failure_diagnostic_state, curriculum/completion.py::CompletionCurriculum.checkpoint_state, curriculum/static.py::StaticCurriculum.get_stage_info, demo/policy_evaluation.py::evaluate_policy, environment/token_publishers.py::AffordanceVariableElementPublisher.claimed_slots, environment/token_publishers.py::CompiledValueNormalizer.width_used, environment/token_publishers.py::ItemArenaVariableElementPublisher.claimed_slots, environment/token_publishers.py::RegistryVariableElementPublisher.claimed_slots, environment/vectorized_env.py::VectorizedHamletEnv._calculate_shaped_rewards, environment/vectorized_env.py::VectorizedHamletEnv._execute_actions, environment/vectorized_env.py::VectorizedHamletEnv._handle_instant_interactions, environment/vectorized_env.py::VectorizedHamletEnv._physical_reward, environment/vectorized_env.py::VectorizedHamletEnv.install_world_restore, exploration/adaptive_intrinsic.py::AdaptiveIntrinsicExploration.select_actions, exploration/icm.py::ICMExploration.compute_transition_novelty, exploration/scoped_curiosity.py::CuriosityBank.checkpoint_state, exploration/scoped_curiosity.py::CuriosityBank.commit_completion, exploration/scoped_curiosity.py::CuriosityBank.diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.failure_diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.state_lineage, items/inventory.py::InventoryState.count_items, items/inventory.py::InventoryState.is_full, population/runtime_registry.py::AgentRuntimeRegistry.get_owned_batch, population/runtime_registry.py::verify_owned_sink_reconciliation, population/vectorized.py::VectorizedPopulation.select_greedy_actions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.__len__, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer._replay_inventory, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.retained_transitions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.sample, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.size, training/replay_buffer.py::ReplayBuffer.__len__, training/replay_buffer.py::ReplayBuffer._replay_inventory, training/replay_buffer.py::ReplayBuffer.retained_transitions, training/replay_buffer.py::ReplayBuffer.sample, training/sequential_replay_buffer.py::SequentialReplayBuffer.__len__, training/sequential_replay_buffer.py::SequentialReplayBuffer._replay_inventory, training/sequential_replay_buffer.py::SequentialReplayBuffer.sample_sequences, training/state.py::BatchedAgentState.batch_size, training/transfer.py::TransferIdentity.from_universe, universe/authoring.py::expression_symbols, universe/compilers/legality.py::Predicate.evaluate, universe/compilers/observation.py::TokenIdentityReports.lines, universe/errors.py::CompilationErrorCollector.errors, vfs/vtc.py::VTCActionWriteProgram._compose_effect, vfs/vtc.py::VTCTransitionRuleProgram._compose_effect, world/affordance_layout.py::AffordanceLayout.__getitem__, world/expression/context.py::ExecutionContext@world/expression/context.py.get, world/expression/functions.py::_active_clock, world/expression/functions.py::_eval_abs, world/expression/functions.py::_eval_acted, world/expression/functions.py::_eval_acted_movement, world/expression/functions.py::_eval_all, world/expression/functions.py::_eval_any, world/expression/functions.py::_eval_argmax, world/expression/functions.py::_eval_argmin, world/expression/functions.py::_eval_clamp, world/expression/functions.py::_eval_clamp01, world/expression/functions.py::_eval_completed, world/expression/functions.py::_eval_cos, world/expression/functions.py::_eval_count_where, world/expression/functions.py::_eval_delta, world/expression/functions.py::_eval_distance, world/expression/functions.py::_eval_ema, world/expression/functions.py::_eval_falling_edge, world/expression/functions.py::_eval_fraction, world/expression/functions.py::_eval_interacted, world/expression/functions.py::_eval_interaction_progress, world/expression/functions.py::_eval_is_null, world/expression/functions.py::_eval_lag, world/expression/functions.py::_eval_lerp, world/expression/functions.py::_eval_manhattan_distance, world/expression/functions.py::_eval_max, world/expression/functions.py::_eval_max_all, world/expression/functions.py::_eval_mean, world/expression/functions.py::_eval_min, world/expression/functions.py::_eval_min_all, world/expression/functions.py::_eval_moving_average, world/expression/functions.py::_eval_nearest, world/expression/functions.py::_eval_normal_dist, world/expression/functions.py::_eval_normalize, world/expression/functions.py::_eval_perlin_noise, world/expression/functions.py::_eval_product, world/expression/functions.py::_eval_rate_of_change, world/expression/functions.py::_eval_rising_edge, world/expression/functions.py::_eval_sigmoid, world/expression/functions.py::_eval_sign, world/expression/functions.py::_eval_sin, world/expression/functions.py::_eval_smoothstep, world/expression/functions.py::_eval_step, world/expression/functions.py::_eval_sum, world/expression/functions.py::_eval_tanh, world/expression/functions.py::_eval_threshold, world/expression/functions.py::_eval_time_in_window, world/expression/functions.py::_eval_uniform, world/expression/functions.py::_eval_variance, world/expression/functions.py::_eval_within_radius, world/expression/functions.py::_eval_xor, world/expression/type_checker.py::TypeChecker.visit_function_call, world/expression/type_checker.py::TypeChecker.visit_if_then_else, world/expression/type_checker.py::TypeChecker.visit_path_access, world/expression/type_checker.py::TypeChecker.visit_variable
+
+## TransitionRuleWriteConfig.variable_id (config/rules_config.py:55): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.telemetry_label, VTCWriteRefusal.message, Reference.name, Symbol.name, Symbol.type. Reaches 766 further field(s) from there.
+- control: 2559 site(s)
+  - vfs/namespace.py:507 branch test
+  - vfs/namespace.py:527 branch test
+  - vfs/namespace.py:531 branch test
+  - vfs/namespace.py:534 branch test
+  - ... 2555 more
+- identity: 56 site(s)
+  - identity.py:42 declared sink identity.py::resolve_values (whole Symbol) via Symbol.name (vfs/namespace.py:556)
+  - training/transfer.py:58 declared sink identity.py::resolve_values (whole Symbol) via Symbol.name (vfs/namespace.py:556)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole Symbol) via Symbol.name (vfs/namespace.py:556)
+  - universe/compiler.py:592 declared sink identity.py::identity (whole Symbol) via Symbol.name (vfs/namespace.py:556)
+  - ... 52 more
+- log: 42 site(s)
+  - universe/__main__.py:119 print via Reference.name (world/expression/references.py:131) -> CompiledUniverse.all_levels (universe/compiled.py:947)
+  - universe/__main__.py:122 print via Reference.name (world/expression/references.py:131) -> CompiledUniverse.all_levels (universe/compiled.py:947)
+  - universe/__main__.py:198 print via Reference.name (world/expression/references.py:131) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - universe/__main__.py:203 print via Reference.name (world/expression/references.py:131) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - ... 38 more
+- message: 526 site(s)
+  - vfs/namespace.py:508 SpellingError(...)
+  - vfs/namespace.py:510 SpellingError(...)
+  - vfs/namespace.py:512 SpellingError(...)
+  - effects/compiler.py:117 AssertionError(...) via Reference.name (world/expression/references.py:131)
+  - ... 522 more
+- opaque: 877 site(s)
+  - config/world_roster.py:20 .sha256() via Reference.name (world/expression/references.py:131)
+  - config/world_roster.py:24 .dumps() via Reference.name (world/expression/references.py:131)
+  - effects/executor.py:454 .rand() via Reference.name (world/expression/references.py:131)
+  - effects/executor.py:459 .randn() via Reference.name (world/expression/references.py:131)
+  - ... 873 more
+- order: 6 site(s)
+  - universe/ast_codec.py:93 sort key via Reference.name (world/expression/references.py:131)
+  - vfs/vtc.py:2652 sort key via Reference.name (world/expression/references.py:131) -> CompiledVTCInteractionCompletionBonus.rule_id (vfs/vtc.py:2629)
+  - vfs/vtc.py:2658 sort key via Reference.name (world/expression/references.py:131) -> CompiledVTCInteractionCompletionBonus.rule_id (vfs/vtc.py:2629)
+  - universe/compilers/observation.py:705 sort key via Reference.name (world/expression/references.py:131) -> SlotBinding.filler_ref (universe/compiled.py:1293) -> IdentityKey.label (universe/dto/token_spec.py:2010)
+  - ... 2 more
+- open: returned by a function with no resolved caller: agent/networks.py::QNetwork.forward, agent/networks.py::QNetwork.token_type_names, agent/networks.py::StackedLSTM.forward, agent/networks.py::TokenSetEncoder.forward, config/exploration_policy.py::ExplorationRuntime.failure_diagnostic_state, curriculum/completion.py::CompletionCurriculum.checkpoint_state, curriculum/static.py::StaticCurriculum.get_stage_info, demo/policy_evaluation.py::evaluate_policy, environment/token_publishers.py::AffordanceVariableElementPublisher.claimed_slots, environment/token_publishers.py::CompiledValueNormalizer.width_used, environment/token_publishers.py::ItemArenaVariableElementPublisher.claimed_slots, environment/token_publishers.py::RegistryVariableElementPublisher.claimed_slots, environment/vectorized_env.py::VectorizedHamletEnv._calculate_shaped_rewards, environment/vectorized_env.py::VectorizedHamletEnv._execute_actions, environment/vectorized_env.py::VectorizedHamletEnv._handle_instant_interactions, environment/vectorized_env.py::VectorizedHamletEnv._physical_reward, environment/vectorized_env.py::VectorizedHamletEnv.install_world_restore, exploration/adaptive_intrinsic.py::AdaptiveIntrinsicExploration.select_actions, exploration/icm.py::ICMExploration.compute_transition_novelty, exploration/scoped_curiosity.py::CuriosityBank.checkpoint_state, exploration/scoped_curiosity.py::CuriosityBank.commit_completion, exploration/scoped_curiosity.py::CuriosityBank.diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.failure_diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.state_lineage, items/inventory.py::InventoryState.count_items, items/inventory.py::InventoryState.is_full, population/runtime_registry.py::AgentRuntimeRegistry.get_owned_batch, population/runtime_registry.py::verify_owned_sink_reconciliation, population/vectorized.py::VectorizedPopulation.select_greedy_actions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.__len__, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer._replay_inventory, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.retained_transitions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.sample, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.size, training/replay_buffer.py::ReplayBuffer.__len__, training/replay_buffer.py::ReplayBuffer._replay_inventory, training/replay_buffer.py::ReplayBuffer.retained_transitions, training/replay_buffer.py::ReplayBuffer.sample, training/sequential_replay_buffer.py::SequentialReplayBuffer.__len__, training/sequential_replay_buffer.py::SequentialReplayBuffer._replay_inventory, training/sequential_replay_buffer.py::SequentialReplayBuffer.sample_sequences, training/state.py::BatchedAgentState.batch_size, training/transfer.py::TransferIdentity.from_universe, universe/authoring.py::expression_symbols, universe/compilers/legality.py::Predicate.evaluate, universe/compilers/observation.py::TokenIdentityReports.lines, universe/errors.py::CompilationErrorCollector.errors, vfs/vtc.py::VTCActionWriteProgram._compose_effect, vfs/vtc.py::VTCTransitionRuleProgram._compose_effect, world/affordance_layout.py::AffordanceLayout.__getitem__, world/expression/context.py::ExecutionContext@world/expression/context.py.get, world/expression/functions.py::_active_clock, world/expression/functions.py::_eval_abs, world/expression/functions.py::_eval_acted, world/expression/functions.py::_eval_acted_movement, world/expression/functions.py::_eval_all, world/expression/functions.py::_eval_any, world/expression/functions.py::_eval_argmax, world/expression/functions.py::_eval_argmin, world/expression/functions.py::_eval_clamp, world/expression/functions.py::_eval_clamp01, world/expression/functions.py::_eval_completed, world/expression/functions.py::_eval_cos, world/expression/functions.py::_eval_count_where, world/expression/functions.py::_eval_delta, world/expression/functions.py::_eval_distance, world/expression/functions.py::_eval_ema, world/expression/functions.py::_eval_falling_edge, world/expression/functions.py::_eval_fraction, world/expression/functions.py::_eval_interacted, world/expression/functions.py::_eval_interaction_progress, world/expression/functions.py::_eval_is_null, world/expression/functions.py::_eval_lag, world/expression/functions.py::_eval_lerp, world/expression/functions.py::_eval_manhattan_distance, world/expression/functions.py::_eval_max, world/expression/functions.py::_eval_max_all, world/expression/functions.py::_eval_mean, world/expression/functions.py::_eval_min, world/expression/functions.py::_eval_min_all, world/expression/functions.py::_eval_moving_average, world/expression/functions.py::_eval_nearest, world/expression/functions.py::_eval_normal_dist, world/expression/functions.py::_eval_normalize, world/expression/functions.py::_eval_perlin_noise, world/expression/functions.py::_eval_product, world/expression/functions.py::_eval_rate_of_change, world/expression/functions.py::_eval_rising_edge, world/expression/functions.py::_eval_sigmoid, world/expression/functions.py::_eval_sign, world/expression/functions.py::_eval_sin, world/expression/functions.py::_eval_smoothstep, world/expression/functions.py::_eval_step, world/expression/functions.py::_eval_sum, world/expression/functions.py::_eval_tanh, world/expression/functions.py::_eval_threshold, world/expression/functions.py::_eval_time_in_window, world/expression/functions.py::_eval_uniform, world/expression/functions.py::_eval_variance, world/expression/functions.py::_eval_within_radius, world/expression/functions.py::_eval_xor, world/expression/type_checker.py::TypeChecker.visit_function_call, world/expression/type_checker.py::TypeChecker.visit_if_then_else, world/expression/type_checker.py::TypeChecker.visit_path_access, world/expression/type_checker.py::TypeChecker.visit_variable
+
+## TransitionRuleWriteConfig.expression (config/rules_config.py:60): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.expression, CheckedExpressions.levels, CheckedExpressions.pack_operands, VTCWriteRefusal.message, CommandListChecker.check, Expr.ast, Expr.reads, Expr.type, CompiledLevelBundle.all_levels, HashContext.level, ExpressionCheckError.refused, ExpressionCheckError.problems. Reaches 759 further field(s) from there.
+- control: 2561 site(s)
+  - universe/compilers/expressions.py:119 branch test
+  - universe/compilers/expressions.py:121 branch test
+  - universe/compilers/expressions.py:292 branch test
+  - universe/compilers/expressions.py:304 branch test
+  - ... 2557 more
+- identity: 56 site(s)
+  - universe/compilers/expressions.py:126 declared sink identity.py::identity
+  - identity.py:42 declared sink identity.py::resolve_values (whole Expr) via Expr.ast (world/expression/checked.py:347)
+  - training/transfer.py:58 declared sink identity.py::resolve_values (whole Expr) via Expr.ast (world/expression/checked.py:347)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole Expr) via Expr.ast (world/expression/checked.py:347)
+  - ... 52 more
+- log: 42 site(s)
+  - universe/__main__.py:119 print via Expr.ast (world/expression/checked.py:347) -> CompiledUniverse.all_levels (universe/compiled.py:947)
+  - universe/__main__.py:122 print via Expr.ast (world/expression/checked.py:347) -> CompiledUniverse.all_levels (universe/compiled.py:947)
+  - universe/__main__.py:198 print via Expr.ast (world/expression/checked.py:347) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - universe/__main__.py:203 print via Expr.ast (world/expression/checked.py:347) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - ... 38 more
+- message: 525 site(s)
+  - universe/compilers/expressions.py:126 assert message
+  - universe/errors.py:131 declared sink CompilationMessage
+  - world/expression/checked.py:78 exception message
+  - world/expression/checked.py:222 AssertionError(...)
+  - ... 521 more
+- opaque: 877 site(s)
+  - universe/compilers/expressions.py:368 MappingProxyType()
+  - universe/compilers/expressions.py:373 MappingProxyType()
+  - world/expression/checked.py:276 .parse()
+  - world/expression/checked.py:341 .fromkeys()
+  - ... 873 more
+- order: 6 site(s)
+  - universe/ast_codec.py:93 sort key via Reference.name (world/expression/references.py:131)
+  - vfs/vtc.py:2652 sort key via Expr.ast (world/expression/checked.py:347) -> CompiledVTCInteractionCompletionBonus.rule_id (vfs/vtc.py:2629)
+  - vfs/vtc.py:2658 sort key via Expr.ast (world/expression/checked.py:347) -> CompiledVTCInteractionCompletionBonus.rule_id (vfs/vtc.py:2629)
+  - universe/compilers/observation.py:705 sort key via Expr.ast (world/expression/checked.py:347) -> SlotBinding.filler_ref (universe/compiled.py:1293) -> IdentityKey.label (universe/dto/token_spec.py:2010)
+  - ... 2 more
+- open: returned by a function with no resolved caller: agent/networks.py::QNetwork.forward, agent/networks.py::QNetwork.token_type_names, agent/networks.py::StackedLSTM.forward, agent/networks.py::TokenSetEncoder.forward, config/exploration_policy.py::ExplorationRuntime.failure_diagnostic_state, curriculum/completion.py::CompletionCurriculum.checkpoint_state, curriculum/static.py::StaticCurriculum.get_stage_info, demo/policy_evaluation.py::evaluate_policy, environment/token_publishers.py::AffordanceVariableElementPublisher.claimed_slots, environment/token_publishers.py::CompiledValueNormalizer.width_used, environment/token_publishers.py::ItemArenaVariableElementPublisher.claimed_slots, environment/token_publishers.py::RegistryVariableElementPublisher.claimed_slots, environment/vectorized_env.py::VectorizedHamletEnv._calculate_shaped_rewards, environment/vectorized_env.py::VectorizedHamletEnv._execute_actions, environment/vectorized_env.py::VectorizedHamletEnv._handle_instant_interactions, environment/vectorized_env.py::VectorizedHamletEnv._physical_reward, environment/vectorized_env.py::VectorizedHamletEnv.install_world_restore, exploration/adaptive_intrinsic.py::AdaptiveIntrinsicExploration.select_actions, exploration/icm.py::ICMExploration.compute_transition_novelty, exploration/scoped_curiosity.py::CuriosityBank.checkpoint_state, exploration/scoped_curiosity.py::CuriosityBank.commit_completion, exploration/scoped_curiosity.py::CuriosityBank.diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.failure_diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.state_lineage, items/inventory.py::InventoryState.count_items, items/inventory.py::InventoryState.is_full, population/runtime_registry.py::AgentRuntimeRegistry.get_owned_batch, population/runtime_registry.py::verify_owned_sink_reconciliation, population/vectorized.py::VectorizedPopulation.select_greedy_actions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.__len__, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer._replay_inventory, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.retained_transitions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.sample, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.size, training/replay_buffer.py::ReplayBuffer.__len__, training/replay_buffer.py::ReplayBuffer._replay_inventory, training/replay_buffer.py::ReplayBuffer.retained_transitions, training/replay_buffer.py::ReplayBuffer.sample, training/sequential_replay_buffer.py::SequentialReplayBuffer.__len__, training/sequential_replay_buffer.py::SequentialReplayBuffer._replay_inventory, training/sequential_replay_buffer.py::SequentialReplayBuffer.sample_sequences, training/state.py::BatchedAgentState.batch_size, training/transfer.py::TransferIdentity.from_universe, universe/authoring.py::expression_symbols, universe/compilers/legality.py::Predicate.evaluate, universe/compilers/observation.py::TokenIdentityReports.lines, universe/errors.py::CompilationErrorCollector.errors, vfs/vtc.py::VTCActionWriteProgram._compose_effect, vfs/vtc.py::VTCTransitionRuleProgram._compose_effect, world/affordance_layout.py::AffordanceLayout.__getitem__, world/expression/context.py::ExecutionContext@world/expression/context.py.get, world/expression/functions.py::_active_clock, world/expression/functions.py::_eval_abs, world/expression/functions.py::_eval_acted, world/expression/functions.py::_eval_acted_movement, world/expression/functions.py::_eval_all, world/expression/functions.py::_eval_any, world/expression/functions.py::_eval_argmax, world/expression/functions.py::_eval_argmin, world/expression/functions.py::_eval_clamp, world/expression/functions.py::_eval_clamp01, world/expression/functions.py::_eval_completed, world/expression/functions.py::_eval_cos, world/expression/functions.py::_eval_count_where, world/expression/functions.py::_eval_delta, world/expression/functions.py::_eval_distance, world/expression/functions.py::_eval_ema, world/expression/functions.py::_eval_falling_edge, world/expression/functions.py::_eval_fraction, world/expression/functions.py::_eval_interacted, world/expression/functions.py::_eval_interaction_progress, world/expression/functions.py::_eval_is_null, world/expression/functions.py::_eval_lag, world/expression/functions.py::_eval_lerp, world/expression/functions.py::_eval_manhattan_distance, world/expression/functions.py::_eval_max, world/expression/functions.py::_eval_max_all, world/expression/functions.py::_eval_mean, world/expression/functions.py::_eval_min, world/expression/functions.py::_eval_min_all, world/expression/functions.py::_eval_moving_average, world/expression/functions.py::_eval_nearest, world/expression/functions.py::_eval_normal_dist, world/expression/functions.py::_eval_normalize, world/expression/functions.py::_eval_perlin_noise, world/expression/functions.py::_eval_product, world/expression/functions.py::_eval_rate_of_change, world/expression/functions.py::_eval_rising_edge, world/expression/functions.py::_eval_sigmoid, world/expression/functions.py::_eval_sign, world/expression/functions.py::_eval_sin, world/expression/functions.py::_eval_smoothstep, world/expression/functions.py::_eval_step, world/expression/functions.py::_eval_sum, world/expression/functions.py::_eval_tanh, world/expression/functions.py::_eval_threshold, world/expression/functions.py::_eval_time_in_window, world/expression/functions.py::_eval_uniform, world/expression/functions.py::_eval_variance, world/expression/functions.py::_eval_within_radius, world/expression/functions.py::_eval_xor, world/expression/type_checker.py::TypeChecker.visit_function_call, world/expression/type_checker.py::TypeChecker.visit_if_then_else, world/expression/type_checker.py::TypeChecker.visit_path_access, world/expression/type_checker.py::TypeChecker.visit_variable
+
+## TransitionRuleWriteConfig.composition (config/rules_config.py:65): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.composition, VTCWriteRefusal.message. Reaches 10 further field(s) from there.
+- control: 30 site(s)
+  - vfs/vtc.py:618 branch test
+  - vfs/vtc.py:691 branch test
+  - vfs/vtc.py:707 branch test
+  - vfs/vtc.py:721 branch test
+  - ... 26 more
+- identity: 3 site(s)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.composition (vfs/vtc.py:2151)
+  - universe/compiler.py:592 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.composition (vfs/vtc.py:2151)
+  - universe/families.py:286 declared sink identity.py::resolve_value (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.composition (vfs/vtc.py:2151)
+- message: 8 site(s)
+  - universe/compiler.py:571 declared sink CompilationMessage via VTCWriteRefusal.message (vfs/vtc.py:2081)
+  - vfs/vtc.py:657 AssertionError(...) via CompiledVTCTransitionRule.composition (vfs/vtc.py:2151)
+  - vfs/vtc.py:844 exception message via VTCWriteRefusal.message (vfs/vtc.py:2081)
+  - world/expression/domain.py:15 exception message via CompiledVTCTransitionRule.composition (vfs/vtc.py:2151)
+  - ... 4 more
+- opaque: 2 site(s)
+  - vfs/vtc.py:655 .get() via CompiledVTCTransitionRule.composition (vfs/vtc.py:2151)
+  - universe/source_map.py:81 .sub() via CompiledVTCTransitionRule.composition (vfs/vtc.py:2151) -> WriteOrderRefusal.first_ref (vfs/transition_schedule.py:376)
+
+## TransitionRuleWriteConfig.condition (config/rules_config.py:79): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.condition, CheckedExpressions.levels, CheckedExpressions.pack_operands, VTCWriteRefusal.message, CommandListChecker.check, Expr.ast, Expr.reads, Expr.type, CompiledLevelBundle.all_levels, HashContext.level, ExpressionCheckError.refused, ExpressionCheckError.problems. Reaches 759 further field(s) from there.
+- control: 2565 site(s)
+  - universe/compilers/expressions.py:119 branch test
+  - universe/compilers/expressions.py:121 branch test
+  - universe/compilers/expressions.py:292 branch test
+  - universe/compilers/expressions.py:304 branch test
+  - ... 2561 more
+- identity: 56 site(s)
+  - universe/compilers/expressions.py:126 declared sink identity.py::identity
+  - identity.py:42 declared sink identity.py::resolve_values (whole Expr) via Expr.ast (world/expression/checked.py:347)
+  - training/transfer.py:58 declared sink identity.py::resolve_values (whole Expr) via Expr.ast (world/expression/checked.py:347)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole Expr) via Expr.ast (world/expression/checked.py:347)
+  - ... 52 more
+- log: 42 site(s)
+  - universe/__main__.py:119 print via Expr.ast (world/expression/checked.py:347) -> CompiledUniverse.all_levels (universe/compiled.py:947)
+  - universe/__main__.py:122 print via Expr.ast (world/expression/checked.py:347) -> CompiledUniverse.all_levels (universe/compiled.py:947)
+  - universe/__main__.py:198 print via Expr.ast (world/expression/checked.py:347) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - universe/__main__.py:203 print via Expr.ast (world/expression/checked.py:347) -> TokenTypeSchema.capacity (universe/compiled.py:1328)
+  - ... 38 more
+- message: 525 site(s)
+  - universe/compilers/expressions.py:126 assert message
+  - universe/errors.py:131 declared sink CompilationMessage
+  - world/expression/checked.py:78 exception message
+  - world/expression/checked.py:222 AssertionError(...)
+  - ... 521 more
+- opaque: 877 site(s)
+  - universe/compilers/expressions.py:368 MappingProxyType()
+  - universe/compilers/expressions.py:373 MappingProxyType()
+  - world/expression/checked.py:276 .parse()
+  - world/expression/checked.py:341 .fromkeys()
+  - ... 873 more
+- order: 6 site(s)
+  - universe/ast_codec.py:93 sort key via Reference.name (world/expression/references.py:131)
+  - vfs/vtc.py:2652 sort key via Expr.ast (world/expression/checked.py:347) -> CompiledVTCInteractionCompletionBonus.rule_id (vfs/vtc.py:2629)
+  - vfs/vtc.py:2658 sort key via Expr.ast (world/expression/checked.py:347) -> CompiledVTCInteractionCompletionBonus.rule_id (vfs/vtc.py:2629)
+  - universe/compilers/observation.py:705 sort key via Expr.ast (world/expression/checked.py:347) -> SlotBinding.filler_ref (universe/compiled.py:1293) -> IdentityKey.label (universe/dto/token_spec.py:2010)
+  - ... 2 more
+- open: returned by a function with no resolved caller: agent/networks.py::QNetwork.forward, agent/networks.py::QNetwork.token_type_names, agent/networks.py::StackedLSTM.forward, agent/networks.py::TokenSetEncoder.forward, config/exploration_policy.py::ExplorationRuntime.failure_diagnostic_state, curriculum/completion.py::CompletionCurriculum.checkpoint_state, curriculum/static.py::StaticCurriculum.get_stage_info, demo/policy_evaluation.py::evaluate_policy, environment/token_publishers.py::AffordanceVariableElementPublisher.claimed_slots, environment/token_publishers.py::CompiledValueNormalizer.width_used, environment/token_publishers.py::ItemArenaVariableElementPublisher.claimed_slots, environment/token_publishers.py::RegistryVariableElementPublisher.claimed_slots, environment/vectorized_env.py::VectorizedHamletEnv._calculate_shaped_rewards, environment/vectorized_env.py::VectorizedHamletEnv._execute_actions, environment/vectorized_env.py::VectorizedHamletEnv._handle_instant_interactions, environment/vectorized_env.py::VectorizedHamletEnv._physical_reward, environment/vectorized_env.py::VectorizedHamletEnv.install_world_restore, exploration/adaptive_intrinsic.py::AdaptiveIntrinsicExploration.select_actions, exploration/icm.py::ICMExploration.compute_transition_novelty, exploration/scoped_curiosity.py::CuriosityBank.checkpoint_state, exploration/scoped_curiosity.py::CuriosityBank.commit_completion, exploration/scoped_curiosity.py::CuriosityBank.diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.failure_diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.state_lineage, items/inventory.py::InventoryState.count_items, items/inventory.py::InventoryState.is_full, population/runtime_registry.py::AgentRuntimeRegistry.get_owned_batch, population/runtime_registry.py::verify_owned_sink_reconciliation, population/vectorized.py::VectorizedPopulation.select_greedy_actions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.__len__, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer._replay_inventory, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.retained_transitions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.sample, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.size, training/replay_buffer.py::ReplayBuffer.__len__, training/replay_buffer.py::ReplayBuffer._replay_inventory, training/replay_buffer.py::ReplayBuffer.retained_transitions, training/replay_buffer.py::ReplayBuffer.sample, training/sequential_replay_buffer.py::SequentialReplayBuffer.__len__, training/sequential_replay_buffer.py::SequentialReplayBuffer._replay_inventory, training/sequential_replay_buffer.py::SequentialReplayBuffer.sample_sequences, training/state.py::BatchedAgentState.batch_size, training/transfer.py::TransferIdentity.from_universe, universe/authoring.py::expression_symbols, universe/compilers/legality.py::Predicate.evaluate, universe/compilers/observation.py::TokenIdentityReports.lines, universe/errors.py::CompilationErrorCollector.errors, vfs/vtc.py::VTCActionWriteProgram._compose_effect, vfs/vtc.py::VTCTransitionRuleProgram._compose_effect, world/affordance_layout.py::AffordanceLayout.__getitem__, world/expression/context.py::ExecutionContext@world/expression/context.py.get, world/expression/functions.py::_active_clock, world/expression/functions.py::_eval_abs, world/expression/functions.py::_eval_acted, world/expression/functions.py::_eval_acted_movement, world/expression/functions.py::_eval_all, world/expression/functions.py::_eval_any, world/expression/functions.py::_eval_argmax, world/expression/functions.py::_eval_argmin, world/expression/functions.py::_eval_clamp, world/expression/functions.py::_eval_clamp01, world/expression/functions.py::_eval_completed, world/expression/functions.py::_eval_cos, world/expression/functions.py::_eval_count_where, world/expression/functions.py::_eval_delta, world/expression/functions.py::_eval_distance, world/expression/functions.py::_eval_ema, world/expression/functions.py::_eval_falling_edge, world/expression/functions.py::_eval_fraction, world/expression/functions.py::_eval_interacted, world/expression/functions.py::_eval_interaction_progress, world/expression/functions.py::_eval_is_null, world/expression/functions.py::_eval_lag, world/expression/functions.py::_eval_lerp, world/expression/functions.py::_eval_manhattan_distance, world/expression/functions.py::_eval_max, world/expression/functions.py::_eval_max_all, world/expression/functions.py::_eval_mean, world/expression/functions.py::_eval_min, world/expression/functions.py::_eval_min_all, world/expression/functions.py::_eval_moving_average, world/expression/functions.py::_eval_nearest, world/expression/functions.py::_eval_normal_dist, world/expression/functions.py::_eval_normalize, world/expression/functions.py::_eval_perlin_noise, world/expression/functions.py::_eval_product, world/expression/functions.py::_eval_rate_of_change, world/expression/functions.py::_eval_rising_edge, world/expression/functions.py::_eval_sigmoid, world/expression/functions.py::_eval_sign, world/expression/functions.py::_eval_sin, world/expression/functions.py::_eval_smoothstep, world/expression/functions.py::_eval_step, world/expression/functions.py::_eval_sum, world/expression/functions.py::_eval_tanh, world/expression/functions.py::_eval_threshold, world/expression/functions.py::_eval_time_in_window, world/expression/functions.py::_eval_uniform, world/expression/functions.py::_eval_variance, world/expression/functions.py::_eval_within_radius, world/expression/functions.py::_eval_xor, world/expression/type_checker.py::TypeChecker.visit_function_call, world/expression/type_checker.py::TypeChecker.visit_if_then_else, world/expression/type_checker.py::TypeChecker.visit_path_access, world/expression/type_checker.py::TypeChecker.visit_variable
+
+## TransitionRuleWriteConfig.clamp (config/rules_config.py:83): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.clamp, VTCWriteRefusal.message. Reaches 770 further field(s) from there.
+- control: 2565 site(s)
+  - vfs/vtc.py:697 branch test
+  - vfs/vtc.py:702 branch test
+  - vfs/vtc.py:704 branch test
+  - vfs/vtc.py:707 branch test
+  - ... 2561 more
+- identity: 56 site(s)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151)
+  - universe/compiler.py:592 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151)
+  - universe/families.py:286 declared sink identity.py::resolve_value (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151)
+  - universe/families.py:633 declared sink identity.py::identity via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151) -> PhaseWrite.clamp (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> CompiledLegality.actions (universe/compilers/legality.py:202)
+  - ... 52 more
+- log: 42 site(s)
+  - demo/runner.py:1898 logger.info() via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151) -> PhaseWrite.clamp (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> BatchedAgentState.dones (training/state.py:57)
+  - demo/runner.py:2198 logger.info() via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151) -> PhaseWrite.clamp (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.survival_time (population/vectorized.py:1940)
+  - demo/runner.py:2236 logger.info() via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151) -> PhaseWrite.clamp (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.survival_time (population/vectorized.py:1940)
+  - demo/runner.py:2237 logger.info() via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151) -> PhaseWrite.clamp (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> LaneOutcome.reward_composition (population/vectorized.py:1957)
+  - ... 38 more
+- message: 525 site(s)
+  - universe/compiler.py:571 declared sink CompilationMessage via VTCWriteRefusal.message (vfs/vtc.py:2081)
+  - vfs/vtc.py:844 exception message via VTCWriteRefusal.message (vfs/vtc.py:2081)
+  - world/expression/domain.py:15 exception message via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151)
+  - universe/compiled.py:831 ValueError(...) via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151) -> WriteOrderRefusal.first (vfs/transition_schedule.py:376)
+  - ... 521 more
+- opaque: 877 site(s)
+  - vfs/vtc.py:889 .iinfo() via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151)
+  - vfs/vtc.py:890 .clamp() via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151)
+  - vfs/vtc.py:891 .clamp() via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151)
+  - vfs/vtc.py:1820 .apply_masked_candidate() via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151)
+  - ... 873 more
+- order: 6 site(s)
+  - demo/runner.py:781 sort key via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151) -> PhaseWrite.clamp (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.agent_idx (population/vectorized.py:1940)
+  - population/vectorized.py:1661 sort key via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151) -> PhaseWrite.clamp (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.agent_idx (population/vectorized.py:1940)
+  - universe/ast_codec.py:93 sort key via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151) -> PhaseWrite.clamp (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> CompiledLegality.actions (universe/compilers/legality.py:202) -> Symbol.name (universe/ast_codec.py:150)
+  - vfs/vtc.py:2652 sort key via CompiledVTCTransitionRule.clamp (vfs/vtc.py:2151) -> PhaseWrite.clamp (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> CompiledLegality.actions (universe/compilers/legality.py:202) -> CompiledVTCInteractionCompletionBonus.rule_id (vfs/vtc.py:2629)
+  - ... 2 more
+- open: returned by a function with no resolved caller: agent/networks.py::QNetwork.forward, agent/networks.py::QNetwork.token_type_names, agent/networks.py::StackedLSTM.forward, agent/networks.py::TokenSetEncoder.forward, config/exploration_policy.py::ExplorationRuntime.failure_diagnostic_state, curriculum/completion.py::CompletionCurriculum.checkpoint_state, curriculum/static.py::StaticCurriculum.get_stage_info, demo/policy_evaluation.py::evaluate_policy, environment/token_publishers.py::AffordanceVariableElementPublisher.claimed_slots, environment/token_publishers.py::CompiledValueNormalizer.width_used, environment/token_publishers.py::ItemArenaVariableElementPublisher.claimed_slots, environment/token_publishers.py::RegistryVariableElementPublisher.claimed_slots, environment/vectorized_env.py::VectorizedHamletEnv._calculate_shaped_rewards, environment/vectorized_env.py::VectorizedHamletEnv._execute_actions, environment/vectorized_env.py::VectorizedHamletEnv._handle_instant_interactions, environment/vectorized_env.py::VectorizedHamletEnv._physical_reward, environment/vectorized_env.py::VectorizedHamletEnv.install_world_restore, exploration/adaptive_intrinsic.py::AdaptiveIntrinsicExploration.select_actions, exploration/icm.py::ICMExploration.compute_transition_novelty, exploration/scoped_curiosity.py::CuriosityBank.checkpoint_state, exploration/scoped_curiosity.py::CuriosityBank.commit_completion, exploration/scoped_curiosity.py::CuriosityBank.diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.failure_diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.state_lineage, items/inventory.py::InventoryState.count_items, items/inventory.py::InventoryState.is_full, population/runtime_registry.py::AgentRuntimeRegistry.get_owned_batch, population/runtime_registry.py::verify_owned_sink_reconciliation, population/vectorized.py::VectorizedPopulation.select_greedy_actions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.__len__, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer._replay_inventory, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.retained_transitions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.sample, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.size, training/replay_buffer.py::ReplayBuffer.__len__, training/replay_buffer.py::ReplayBuffer._replay_inventory, training/replay_buffer.py::ReplayBuffer.retained_transitions, training/replay_buffer.py::ReplayBuffer.sample, training/sequential_replay_buffer.py::SequentialReplayBuffer.__len__, training/sequential_replay_buffer.py::SequentialReplayBuffer._replay_inventory, training/sequential_replay_buffer.py::SequentialReplayBuffer.sample_sequences, training/state.py::BatchedAgentState.batch_size, training/transfer.py::TransferIdentity.from_universe, universe/authoring.py::expression_symbols, universe/compilers/legality.py::Predicate.evaluate, universe/compilers/observation.py::TokenIdentityReports.lines, universe/errors.py::CompilationErrorCollector.errors, vfs/vtc.py::VTCActionWriteProgram._compose_effect, vfs/vtc.py::VTCTransitionRuleProgram._compose_effect, world/affordance_layout.py::AffordanceLayout.__getitem__, world/expression/context.py::ExecutionContext@world/expression/context.py.get, world/expression/functions.py::_active_clock, world/expression/functions.py::_eval_abs, world/expression/functions.py::_eval_acted, world/expression/functions.py::_eval_acted_movement, world/expression/functions.py::_eval_all, world/expression/functions.py::_eval_any, world/expression/functions.py::_eval_argmax, world/expression/functions.py::_eval_argmin, world/expression/functions.py::_eval_clamp, world/expression/functions.py::_eval_clamp01, world/expression/functions.py::_eval_completed, world/expression/functions.py::_eval_cos, world/expression/functions.py::_eval_count_where, world/expression/functions.py::_eval_delta, world/expression/functions.py::_eval_distance, world/expression/functions.py::_eval_ema, world/expression/functions.py::_eval_falling_edge, world/expression/functions.py::_eval_fraction, world/expression/functions.py::_eval_interacted, world/expression/functions.py::_eval_interaction_progress, world/expression/functions.py::_eval_is_null, world/expression/functions.py::_eval_lag, world/expression/functions.py::_eval_lerp, world/expression/functions.py::_eval_manhattan_distance, world/expression/functions.py::_eval_max, world/expression/functions.py::_eval_max_all, world/expression/functions.py::_eval_mean, world/expression/functions.py::_eval_min, world/expression/functions.py::_eval_min_all, world/expression/functions.py::_eval_moving_average, world/expression/functions.py::_eval_nearest, world/expression/functions.py::_eval_normal_dist, world/expression/functions.py::_eval_normalize, world/expression/functions.py::_eval_perlin_noise, world/expression/functions.py::_eval_product, world/expression/functions.py::_eval_rate_of_change, world/expression/functions.py::_eval_rising_edge, world/expression/functions.py::_eval_sigmoid, world/expression/functions.py::_eval_sign, world/expression/functions.py::_eval_sin, world/expression/functions.py::_eval_smoothstep, world/expression/functions.py::_eval_step, world/expression/functions.py::_eval_sum, world/expression/functions.py::_eval_tanh, world/expression/functions.py::_eval_threshold, world/expression/functions.py::_eval_time_in_window, world/expression/functions.py::_eval_uniform, world/expression/functions.py::_eval_variance, world/expression/functions.py::_eval_within_radius, world/expression/functions.py::_eval_xor, world/expression/type_checker.py::TypeChecker.visit_function_call, world/expression/type_checker.py::TypeChecker.visit_if_then_else, world/expression/type_checker.py::TypeChecker.visit_path_access, world/expression/type_checker.py::TypeChecker.visit_variable
+
+## TransitionRuleWriteConfig.phase (config/rules_config.py:87): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.phase, VTCWriteRefusal.message. Reaches 22 further field(s) from there.
+- control: 41 site(s)
+  - vfs/vtc.py:808 branch test
+  - vfs/vtc.py:869 branch test
+  - vfs/vtc.py:871 branch test
+  - vfs/vtc.py:2007 branch test
+  - ... 37 more
+- identity: 6 site(s)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151)
+  - universe/compiler.py:592 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151)
+  - universe/families.py:286 declared sink identity.py::resolve_value (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole VTCTransitionRuleProgram) via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176)
+  - ... 2 more
+- log: 1 site(s)
+  - universe/__main__.py:439 print via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176) -> CheckFindings.rule_conditions_never_held (universe/behavior_check.py:581)
+- message: 11 site(s)
+  - vfs/transition_graph.py:94 ValueError(...)
+  - universe/compiler.py:571 declared sink CompilationMessage via VTCWriteRefusal.message (vfs/vtc.py:2009)
+  - vfs/vtc.py:844 exception message via VTCWriteRefusal.message (vfs/vtc.py:2009)
+  - universe/compiled.py:831 ValueError(...) via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> WriteOrderRefusal.first (vfs/transition_schedule.py:376)
+  - ... 7 more
+- opaque: 5 site(s)
+  - universe/behavior_check.py:404 .fromkeys() via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176)
+  - universe/source_map.py:81 .sub() via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> WriteOrderRefusal.first_ref (vfs/transition_schedule.py:376)
+  - vfs/vtc.py:797 .fromkeys() via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176)
+  - universe/errors.py:62 .fromkeys() via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176) -> VTCWriteRefusalError.refusals (vfs/vtc.py:843) -> CompilationError.issues (universe/errors.py:60) -> CompilationError.diagnostics (universe/errors.py:64) -> CompilationMessage.message (universe/authoring.py:221) -> CompilationError.hints (universe/errors.py:65)
+  - ... 1 more
+- order: 1 site(s)
+  - vfs/vtc.py:2177 sort key via CompiledVTCTransitionRule.phase (vfs/vtc.py:2151)
+- open: returned by a function with no resolved caller: universe/errors.py::CompilationErrorCollector.errors
+
+## TransitionRuleWriteConfig.priority (config/rules_config.py:92): behavioural
+Basis: branch test or sort key.
+Copied into: CompiledVTCTransitionRule.priority, WriteOrderRefusal.composition, WriteOrderRefusal.first, WriteOrderRefusal.first_ref, WriteOrderRefusal.phase, WriteOrderRefusal.second, WriteOrderRefusal.second_ref, WriteOrderRefusal.target. Reaches 769 further field(s) from there.
+- control: 2564 site(s)
+  - config/rules_config.py:135 branch test
+  - vfs/transition_schedule.py:343 branch test
+  - vfs/transition_schedule.py:357 branch test
+  - vfs/transition_schedule.py:374 branch test
+  - ... 2560 more
+- identity: 59 site(s)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - universe/compiler.py:592 declared sink identity.py::identity (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - universe/families.py:286 declared sink identity.py::resolve_value (whole CompiledVTCTransitionRule) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - universe/compiled.py:1147 declared sink identity.py::identity (whole VTCTransitionRuleProgram) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176)
+  - ... 55 more
+- log: 43 site(s)
+  - universe/__main__.py:439 print via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> VTCTransitionRuleProgram.rules (vfs/vtc.py:2176) -> CheckFindings.rule_conditions_never_held (universe/behavior_check.py:581)
+  - demo/runner.py:1898 logger.info() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> BatchedAgentState.dones (training/state.py:57)
+  - demo/runner.py:2198 logger.info() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.survival_time (population/vectorized.py:1940)
+  - demo/runner.py:2236 logger.info() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.survival_time (population/vectorized.py:1940)
+  - ... 39 more
+- message: 526 site(s)
+  - universe/compiled.py:831 ValueError(...) via WriteOrderRefusal.first (vfs/transition_schedule.py:376)
+  - universe/compiler.py:584 declared sink CompilationMessage via WriteOrderRefusal.first (vfs/transition_schedule.py:376)
+  - vfs/bounds.py:32 ValueError(...) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674)
+  - vfs/random_draws.py:225 RuntimeError(...) via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674)
+  - ... 522 more
+- opaque: 879 site(s)
+  - universe/source_map.py:81 .sub() via WriteOrderRefusal.first_ref (vfs/transition_schedule.py:376)
+  - vfs/vtc.py:1838 .full() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - vfs/vtc.py:1840 .where() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - vfs/vtc.py:1841 .apply_masked_candidate() via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - ... 875 more
+- order: 8 site(s)
+  - vfs/vtc.py:2177 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151)
+  - vfs/vtc.py:314 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674)
+  - demo/runner.py:781 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.agent_idx (population/vectorized.py:1940)
+  - population/vectorized.py:1661 sort key via CompiledVTCTransitionRule.priority (vfs/vtc.py:2151) -> PhaseWrite.order (vfs/vtc.py:1674) -> Frame.rows (vfs/vtc.py:1744) -> RewardStep.delivered (universe/compilers/rewards.py:354) -> EpisodeCompletion.agent_idx (population/vectorized.py:1940)
+  - ... 4 more
+- open: returned by a function with no resolved caller: agent/networks.py::QNetwork.forward, agent/networks.py::QNetwork.token_type_names, agent/networks.py::StackedLSTM.forward, agent/networks.py::TokenSetEncoder.forward, config/exploration_policy.py::ExplorationRuntime.failure_diagnostic_state, curriculum/completion.py::CompletionCurriculum.checkpoint_state, curriculum/static.py::StaticCurriculum.get_stage_info, demo/policy_evaluation.py::evaluate_policy, environment/token_publishers.py::AffordanceVariableElementPublisher.claimed_slots, environment/token_publishers.py::CompiledValueNormalizer.width_used, environment/token_publishers.py::ItemArenaVariableElementPublisher.claimed_slots, environment/token_publishers.py::RegistryVariableElementPublisher.claimed_slots, environment/vectorized_env.py::VectorizedHamletEnv._calculate_shaped_rewards, environment/vectorized_env.py::VectorizedHamletEnv._execute_actions, environment/vectorized_env.py::VectorizedHamletEnv._handle_instant_interactions, environment/vectorized_env.py::VectorizedHamletEnv._physical_reward, environment/vectorized_env.py::VectorizedHamletEnv.install_world_restore, exploration/adaptive_intrinsic.py::AdaptiveIntrinsicExploration.select_actions, exploration/icm.py::ICMExploration.compute_transition_novelty, exploration/scoped_curiosity.py::CuriosityBank.checkpoint_state, exploration/scoped_curiosity.py::CuriosityBank.commit_completion, exploration/scoped_curiosity.py::CuriosityBank.diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.failure_diagnostic_state, exploration/scoped_curiosity.py::CuriosityBank.state_lineage, items/inventory.py::InventoryState.count_items, items/inventory.py::InventoryState.is_full, population/runtime_registry.py::AgentRuntimeRegistry.get_owned_batch, population/runtime_registry.py::verify_owned_sink_reconciliation, population/vectorized.py::VectorizedPopulation.select_greedy_actions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.__len__, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer._replay_inventory, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.retained_transitions, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.sample, training/prioritized_replay_buffer.py::PrioritizedReplayBuffer.size, training/replay_buffer.py::ReplayBuffer.__len__, training/replay_buffer.py::ReplayBuffer._replay_inventory, training/replay_buffer.py::ReplayBuffer.retained_transitions, training/replay_buffer.py::ReplayBuffer.sample, training/sequential_replay_buffer.py::SequentialReplayBuffer.__len__, training/sequential_replay_buffer.py::SequentialReplayBuffer._replay_inventory, training/sequential_replay_buffer.py::SequentialReplayBuffer.sample_sequences, training/state.py::BatchedAgentState.batch_size, training/transfer.py::TransferIdentity.from_universe, universe/authoring.py::expression_symbols, universe/compilers/legality.py::Predicate.evaluate, universe/compilers/observation.py::TokenIdentityReports.lines, universe/errors.py::CompilationErrorCollector.errors, vfs/vtc.py::VTCActionWriteProgram._compose_effect, vfs/vtc.py::VTCTransitionRuleProgram._compose_effect, world/affordance_layout.py::AffordanceLayout.__getitem__, world/expression/context.py::ExecutionContext@world/expression/context.py.get, world/expression/functions.py::_active_clock, world/expression/functions.py::_eval_abs, world/expression/functions.py::_eval_acted, world/expression/functions.py::_eval_acted_movement, world/expression/functions.py::_eval_all, world/expression/functions.py::_eval_any, world/expression/functions.py::_eval_argmax, world/expression/functions.py::_eval_argmin, world/expression/functions.py::_eval_clamp, world/expression/functions.py::_eval_clamp01, world/expression/functions.py::_eval_completed, world/expression/functions.py::_eval_cos, world/expression/functions.py::_eval_count_where, world/expression/functions.py::_eval_delta, world/expression/functions.py::_eval_distance, world/expression/functions.py::_eval_ema, world/expression/functions.py::_eval_falling_edge, world/expression/functions.py::_eval_fraction, world/expression/functions.py::_eval_interacted, world/expression/functions.py::_eval_interaction_progress, world/expression/functions.py::_eval_is_null, world/expression/functions.py::_eval_lag, world/expression/functions.py::_eval_lerp, world/expression/functions.py::_eval_manhattan_distance, world/expression/functions.py::_eval_max, world/expression/functions.py::_eval_max_all, world/expression/functions.py::_eval_mean, world/expression/functions.py::_eval_min, world/expression/functions.py::_eval_min_all, world/expression/functions.py::_eval_moving_average, world/expression/functions.py::_eval_nearest, world/expression/functions.py::_eval_normal_dist, world/expression/functions.py::_eval_normalize, world/expression/functions.py::_eval_perlin_noise, world/expression/functions.py::_eval_product, world/expression/functions.py::_eval_rate_of_change, world/expression/functions.py::_eval_rising_edge, world/expression/functions.py::_eval_sigmoid, world/expression/functions.py::_eval_sign, world/expression/functions.py::_eval_sin, world/expression/functions.py::_eval_smoothstep, world/expression/functions.py::_eval_step, world/expression/functions.py::_eval_sum, world/expression/functions.py::_eval_tanh, world/expression/functions.py::_eval_threshold, world/expression/functions.py::_eval_time_in_window, world/expression/functions.py::_eval_uniform, world/expression/functions.py::_eval_variance, world/expression/functions.py::_eval_within_radius, world/expression/functions.py::_eval_xor, world/expression/type_checker.py::TypeChecker.visit_function_call, world/expression/type_checker.py::TypeChecker.visit_if_then_else, world/expression/type_checker.py::TypeChecker.visit_path_access, world/expression/type_checker.py::TypeChecker.visit_variable
+
+## TransitionRuleWriteConfig.telemetry_label (config/rules_config.py:96): identity/metadata only
+Basis: message.
+Copied into: CompiledVTCTransitionRule.telemetry_label, VTCWriteRefusal.message. Reaches 0 further field(s) from there.
+- message: 6 site(s)
+  - universe/compiler.py:571 declared sink CompilationMessage via VTCWriteRefusal.message (vfs/vtc.py:2009)
+  - vfs/storage_dtype.py:84 ValueError(...) via CompiledVTCTransitionRule.telemetry_label (vfs/vtc.py:2151)
+  - vfs/vtc.py:844 exception message via VTCWriteRefusal.message (vfs/vtc.py:2009)
+  - vfs/vtc.py:1739 assert message via CompiledVTCTransitionRule.telemetry_label (vfs/vtc.py:2151)
+  - vfs/vtc.py:1915 ValueError(...) via CompiledVTCTransitionRule.telemetry_label (vfs/vtc.py:2151)
+  - vfs/vtc.py:1942 assert message via CompiledVTCTransitionRule.telemetry_label (vfs/vtc.py:2151)
+
+## Whole objects handed to code the tracer cannot follow
+- Expr: 7 site(s)
+  - identity.py:78 _freeze()
+  - universe/compiled.py:603 deepcopy()
+  - universe/compiled.py:882 .LevelMetadata()
+  - universe/compilers/artifact.py:97 _require_sites()
+  - ... 3 more
+- HashContext: 5 site(s)
+  - universe/compiled.py:504 .hash()
+  - universe/compiled.py:511 .hash()
+  - universe/compiled.py:569 .hash()
+  - universe/compiled.py:850 .hash()
+  - ... 1 more
+- TypeChecker: 3 site(s)
+  - world/expression/type_checker.py:95 accept()
+  - world/expression/type_checker.py:132 accept()
+  - world/expression/type_checker.py:178 accept()
+- VTCWriteRefusal: 2 site(s)
+  - universe/compiler.py:586 _write_order_message()
+  - vfs/vtc.py:797 .fromkeys()

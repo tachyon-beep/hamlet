@@ -36,7 +36,7 @@ settings remains open. See the [reference experiment audit](REFERENCE_EXPERIMENT
 | Curriculum clock and curiosity annealing read a declared measure (q19) | Built | [Clock](../config-schemas/measures.md#measure-progress), [annealing](../config-schemas/learner.md#annealing) |
 | Declared episode measures (user tier, q16) | Built for training, evaluation and `check` | [Measure declarations](../config-schemas/measures.md) |
 | Comparing two experiments of similar design | Built for two runs and one declared measure | [Comparison command](../config-schemas/comparison.md) |
-| Settings tiers (define / operator config / user settings) | Target, not built: every setting is a pack declaration | COMPILER.md §11.2 |
+| Settings tiers (define / operator config / user settings) | Target, not built: every setting is a pack declaration. A launch may override the run seed and its episode bound, recorded in the run (#89) | COMPILER.md §11.2; [launch overrides](../config-schemas/run.md#launch-overrides) |
 | Starter tier for brain, learner, evaluation and run | Target, not built | REFERENCE_EXPERIMENTS.md §1 ("The honest count") |
 | Changing the experiment during a run (CAC, a sixth pillar, q45) | Target, not built | none in `src/`; `StaticCurriculum` never leaves stage 0 (RUNTIME.md §7); CAC.md |
 | Evolutionary primitives (selection, mutation, elitism; set ruled in q21, built after per-brain learners) | Target, not built | `population/base.py:4-5` promises them; nothing implements them |
@@ -200,7 +200,10 @@ can see and name.
 
 Training and evaluation record all declared measures. Only the one selected for
 progress gates resume (§3). The broader settings tier mechanism is pending.
-The pack and its level replacements supply the settings. In 0.2.1 action
+The pack and its level replacements supply the settings. A training launch may
+replace two of them without a pack copy, the run seed and its episode bound, and
+the run records each as declared, overridden and effective
+([launch overrides](../config-schemas/run.md#launch-overrides), #89). In 0.2.1 action
 bindings, writes, item behavior, priorities and rule write overrides must
 be explicit. [Q heads](../config-schemas/brain.md) specify activation,
 layer normalization and dropout (q57). The [source check](../../scripts/README-no-defaults-lint.md)

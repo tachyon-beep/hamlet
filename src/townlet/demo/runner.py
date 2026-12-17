@@ -33,7 +33,13 @@ from townlet.demo.database import (
     read_checkpoint_frontier,
     read_metrics_identity,
 )
-from townlet.demo.effective_telemetry import HPARAMS_SCHEMA_VERSION, effective_training_hparams, encode_effective_telemetry
+from townlet.demo.effective_telemetry import (
+    HPARAMS_SCHEMA_VERSION,
+    LAUNCH_OVERRIDES_KEY,
+    effective_training_hparams,
+    encode_effective_telemetry,
+    encode_launch_overrides,
+)
 from townlet.demo.policy_transfer import PolicyTransfer
 from townlet.demo.run_identity import (
     TrainingRun,
@@ -68,6 +74,7 @@ from townlet.training.checkpoint_utils import (
     load_checkpoint_publication,
     plan_checkpoint_cleanup,
     publish_next_checkpoint,
+    recorded_seed_refusal,
     rewind_checkpoint_publications,
     stamp_checkpoint_boundary,
     validate_demo_checkpoint_payload,
@@ -307,6 +314,8 @@ class DemoRunner:
         self.level_name = self.resolved_launch.level_name
         self.compiled: CompiledUniverse = self.resolved_launch.compiled
         self.level = self.compiled.get_level(self.level_name)
+        # What the level declares. `select_run_seed` replaces `compiled` and `level` with the launch view.
+        self.declared_run = self.level.run.identity
         self.run_config_origin = self.resolved_launch.declaration_origins[f"levels/{self.level_name}/run"]
         overrides = {}
         if max_episodes is not None:
@@ -370,6 +379,46 @@ class DemoRunner:
         # Shutdown flag; run() owns the process signal handlers only while it runs.
         self.should_shutdown = False
         self._previous_signal_handlers: dict[int, Any] = {}
+
+    def select_run_seed(self, seed: int) -> None:
+        """Train this launch on an explicit seed in place of the level's declared one.
+
+        Call once, before ``run()``. The launch then equals one of a pack that declares this seed:
+        every seeded stream, the level's ``run_hash`` and the checkpoints' run identity use it.
+        The pack, its artifact and its ``config_hash`` are unchanged, and the launch record
+        states the override. Resuming the run selects the same seed again.
+        """
+        with self._lifecycle_lock:
+            if "seed" in self.launch_overrides or self._run_lock_held or self.env is not None or self._closed:
+                raise RuntimeError("A run seed is selected once, before the run starts")
+            self.compiled = self.compiled.with_run_seed(self.level_name, seed)
+            self.level = self.compiled.get_level(self.level_name)
+            self.launch_overrides = MappingProxyType({**self.launch_overrides, "seed": seed})
+
+    def _launch_overrides_record(self) -> str:
+        """State this launch's seed and episode bound as declared, overridden and effective."""
+        overrides: dict[str, int | None] = {"seed": None, "max_episodes": None, **self.launch_overrides}
+        return encode_launch_overrides(
+            declared=self.declared_run,
+            seed_override=overrides["seed"],
+            episodes_override=overrides["max_episodes"],
+            seed=self.level.run.identity.seed,
+            episodes=self.max_episodes,
+        )
+
+    def _require_recorded_seed(self, checkpoint: Mapping[str, Any]) -> None:
+        """A run keeps the seed it started on: refuse a launch that selects another."""
+        refusal = recorded_seed_refusal(
+            checkpoint,
+            selected=self.level.run.identity.seed,
+            declared=self.declared_run.seed,
+            overridden="seed" in self.launch_overrides,
+        )
+        if refusal is not None:
+            raise ValueError(
+                f"Cannot resume the run declared at {self.run_config_origin}: {refusal} to resume, "
+                "or start a new run with an unused metrics database and checkpoint directory."
+            )
 
     @property
     def world_roster(self) -> WorldRosterDeclaration:
@@ -1074,6 +1123,7 @@ class DemoRunner:
         observed, checkpoint = load_checkpoint_publication(latest.path, source_run_id=latest.run_id, requested_mode="learned_fresh_episode")
         if observed != latest:
             raise ValueError(f"Checkpoint changed before restore: {latest.path}")
+        self._require_recorded_seed(checkpoint)
         try:
             saved = WorldCuriosityDescriptor.from_dict(checkpoint["population_state"]["exploration_state"]["bank"]["descriptor"])
         except (KeyError, TypeError) as error:
@@ -1542,6 +1592,7 @@ class DemoRunner:
         level = self.level
         run = level.run
         seed_all(run.identity.seed)
+        launch_overrides = self._launch_overrides_record()
         logger.info(f"Starting demo runner: {self.max_episodes} episodes")
         logger.info(f"Database: {self.db_path}")
         logger.info(f"Checkpoints: {self.checkpoint_dir}")
@@ -1716,6 +1767,10 @@ class DemoRunner:
             logger.info("Episode recording disabled")
 
         self.db.set_system_state("effective_telemetry", effective_telemetry)
+        # What this launch runs on beside what the level declares; written on every launch.
+        # Logged here, after admission, so the run's own log holds it.
+        self.db.set_system_state(LAUNCH_OVERRIDES_KEY, launch_overrides)
+        logger.info("Launch overrides: %s", launch_overrides)
         # What this level's brain cannot bind: recorded on every run, `[]` when nothing.
         degraded = degraded_lines(level.binding_degradations)
         self.db.set_system_state("binding_degradations", json.dumps(list(degraded)))
@@ -2214,6 +2269,7 @@ class DemoRunner:
                     # A stop can advance the checkpoint sequence without advancing
                     # the episode. Only an actual completion owns these events.
                     self.tb_logger.writer.add_text("Training/Effective_Settings", effective_telemetry, self.current_episode)
+                    self.tb_logger.writer.add_text("Training/Launch_Overrides", launch_overrides, self.current_episode)
                     if degraded:
                         self.tb_logger.writer.add_text("Training/Degraded", "\n".join(degraded), self.current_episode)
                     self.tb_logger.log_in_stream_hparams(hparams=self.hparams, metrics={}, step=2 * self.current_episode)

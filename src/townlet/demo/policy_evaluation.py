@@ -11,6 +11,10 @@ world's reward is also broken down by drive term id (``reward_terms``): every ex
 shaping term (potential terms included) from the same per-step term contributions the
 reward program delivered, plus the weighted intrinsic term.
 
+The level is read on the checkpoint's recorded run seed, not the pack's declared one, so a run
+launched with a seed override is evaluated against the pack it was launched from. Everything
+else in the checkpoint's identity still gates against the pack.
+
 The evaluator restores caller RNG state on return. Use its own process
 (``scripts/evaluate_policy.py``) for concurrent training and evaluation.
 """
@@ -36,7 +40,7 @@ from townlet.environment.reward_ledger import accumulate, derive_composition
 from townlet.environment.viewer_world import ViewerWorld
 from townlet.exploration.action_selection import epsilon_greedy_action_selection_eligible, world_selection_draws
 from townlet.measures import EpisodeMeasures, WorldEnding, measure_episode
-from townlet.training.checkpoint_utils import load_checkpoint_publication
+from townlet.training.checkpoint_utils import follow_checkpoint_seed, load_checkpoint_publication
 from townlet.training.episode import completion_success
 from townlet.training.reward_identity import learner_reward_parameters
 from townlet.universe.dto.token_spec import degraded_lines
@@ -196,17 +200,21 @@ def evaluate_policy(
     if type(episodes) is not int or episodes < 1:
         raise ValueError("episodes must be a positive integer")
     launch = resolve_launch(Path(config), level_name=level)
-    selected = launch.compiled.get_level(launch.level_name)
-    roster = selected.run.identity.world_roster
+    baselines = launch.compiled.get_level(launch.level_name).evaluation.baselines
     policy = None
     if baseline is not None:
-        if baseline not in selected.evaluation.baselines:
-            raise ValueError(f"Unknown evaluation baseline {baseline!r}. Declared choices: {sorted(selected.evaluation.baselines)}")
+        if baseline not in baselines:
+            raise ValueError(f"Unknown evaluation baseline {baseline!r}. Declared choices: {sorted(baselines)}")
         if {"epsilon", "policy_mode"} & overrides.keys():
             raise ValueError("A declared baseline has no epsilon or policy_mode override")
-        policy = selected.evaluation.baselines[baseline]
+        policy = baselines[baseline]
     path = Path(checkpoint).resolve()
     ref, payload = load_checkpoint_publication(path, source_run_id=None, requested_mode="inference")
+    # The loader verified the publication, so the checkpoint's own seed is the run's. Read the
+    # level on it: the pack's declared seed does not gate a checkpoint the tool already holds.
+    compiled = follow_checkpoint_seed(payload, launch.compiled, launch.level_name)
+    selected = compiled.get_level(launch.level_name)
+    roster = selected.run.identity.world_roster
     server = LiveInferenceServer(
         path.parent.parent,
         config_dir=launch.root,
@@ -216,7 +224,7 @@ def evaluate_policy(
         viewer_overrides=overrides,
     )
     try:
-        server._initialize_source(launch.compiled)
+        server._initialize_source(compiled)
         if server.evaluation_view.seed == selected.run.identity.seed:
             raise ValueError("Evaluation seed must differ from run.identity.seed")
         seed_all(server.evaluation_view.seed)
@@ -243,9 +251,7 @@ def evaluate_policy(
         epsilon = None
     # Pair the physical worlds independently of the learner. Curiosity and the
     # potential discount can change delivered rewards on the very same trajectory.
-    reward_identity = canonical_hash(
-        {"drive": selected.drive_hash, "learner": learner_reward_parameters(launch.compiled, launch.level_name)}
-    )
+    reward_identity = canonical_hash({"drive": selected.drive_hash, "learner": learner_reward_parameters(compiled, launch.level_name)})
     evaluation_identity = canonical_hash(
         {
             "schema": "held-out-evaluation-v1",
@@ -265,7 +271,7 @@ def evaluate_policy(
         "evaluation_hash": view.evaluation_hash,
         "evaluation_identity": evaluation_identity,
         "reward_identity": reward_identity,
-        "evaluation_worlds_hash": launch.compiled.evaluation_worlds_hash,
+        "evaluation_worlds_hash": compiled.evaluation_worlds_hash,
         "curiosity": curiosity,
         # What the evaluated level's brain cannot bind, from the compiled level; `[]` when nothing.
         "degraded": list(degraded_lines(selected.binding_degradations)) if policy is None else [],
@@ -288,8 +294,8 @@ def evaluate_policy(
             "source_run_id": ref.run_id,
             "config_root": str(launch.root),
             "level": launch.level_name,
-            "family_hashes": launch.compiled.resume_family_hashes_for_level(launch.level_name),
-            "world_ids": list(launch.compiled.evaluation_worlds.world_ids),
+            "family_hashes": compiled.resume_family_hashes_for_level(launch.level_name),
+            "world_ids": list(compiled.evaluation_worlds.world_ids),
             "training_world_ids": list(roster.world_ids),
             "world_identity": view.world_identity,
         },

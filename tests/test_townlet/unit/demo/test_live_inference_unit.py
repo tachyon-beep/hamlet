@@ -823,7 +823,7 @@ def test_default_launch_listens_on_loopback_only(monkeypatch, tmp_path: Path) ->
             self.app = object()
 
     monkeypatch.setattr(live_inference, "LiveInferenceServer", _Viewer)
-    live_inference.run_server("ckpts", config_dir="pack", level_name="L0", source_db_path=tmp_path / "run.db")
+    live_inference.run_server("ckpts", config_dir="pack", level_name="L0", source_db_path=tmp_path / "run.db", run_seed=None)
     assert binds == ["127.0.0.1"]
 
 
@@ -865,7 +865,7 @@ def test_spawned_viewer_listens_on_the_host_it_is_given(monkeypatch, tmp_path: P
     monkeypatch.setattr(run_identity, "read_training_run", lambda path: SimpleNamespace(world_roster=None, run_id="run"))
     monkeypatch.setattr(live_inference, "LiveInferenceServer", lambda **kwargs: SimpleNamespace(app=object()))
     with pytest.raises(RuntimeError, match="failed to start"):
-        inference_worker.serve_live_viewer(tmp_path, tmp_path, "L0", 1, 0, tmp_path / "run.db", "127.0.0.1", (), on_ready=print)
+        inference_worker.serve_live_viewer(tmp_path, tmp_path, "L0", 1, 0, tmp_path / "run.db", "127.0.0.1", (), None, on_ready=print)
     assert hosts == ["127.0.0.1"]
 
     sessions: list[dict[str, object]] = []
@@ -884,9 +884,9 @@ def test_spawned_viewer_listens_on_the_host_it_is_given(monkeypatch, tmp_path: P
     server = UnifiedServer.__new__(UnifiedServer)
     server.checkpoint_dir, server.config_dir, server.metrics_db = tmp_path, tmp_path, tmp_path / "run.db"
     server.level_name, server.total_episodes, server.inference_port = "L0", 1, 0
-    server.inference_host, server.inference_extra_origins = "127.0.0.1", ()
+    server.inference_host, server.inference_extra_origins, server.run_seed = "127.0.0.1", (), None
     server._start_inference()
-    assert sessions == [{"host": "127.0.0.1", "extra_origins": ()}]
+    assert sessions == [{"host": "127.0.0.1", "extra_origins": (), "run_seed": None}]
 
 
 @pytest.mark.asyncio

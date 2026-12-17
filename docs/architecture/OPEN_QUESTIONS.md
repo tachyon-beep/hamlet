@@ -199,7 +199,8 @@ John's rulings of 13 Dec, made after checking the 66 against main 00f971ec (PRs 
 - **Item join (q53a, v3 §2.4):** v3's premise does not hold in code. The `item` token's
   `owner_slot` is the holder's inventory slot (-1 on the ground); an item's `variable_element`
   rows carry the item's own slot. Ruled: the item token gets its own slot field beside the
-  holder's slot (option a). Not built.
+  holder's slot (option a). Built in 0.2.1 as `item_slot`, with encoding `token-2.1`
+  ([items reference](../config-schemas/items.md#actions)).
 - **One more schema move:** q57, q30, the item slot field and the leftover hidden defaults (q18)
   go in one move, so packs and checkpoints break once. Standing rule (his words): "schema
   changes are pre-approved if they're for sound technical reasons (under the same no tech debt
@@ -268,6 +269,22 @@ under release question Q3. The [v3 observation rule](VFS.md#92-proposed-shape)
 remains in force. A slot links an instance to its exposed state. It does not
 identify the authored type. The review must consider what a policy can distinguish
 and what survives transfer to a pack with different types or capacity.
+
+The [review](../design/item-identity-review.md) reported on 16 December. The owner
+accepted its recommendation and asked for the detailed design to start: item type
+identity becomes observable where the author declares it, built with step B's
+groups (A44). Until that lands the v3 rule stays in force and no contract changes.
+The review also measured that set brains do not learn the item-to-state slot join
+with today's coordinate; A44 re-decides that encoding. The part of the recommendation
+that changes no contract is built: `check` reports
+[aliased item types](../config-schemas/items.md#what-the-brain-sees-of-an-item-type).
+
+On 17 December the owner confirmed the acceptance was of the recommendation as a
+whole. That revises the v3 rule that the observation carries no item-type fact:
+identity is keyed by item type, and the declared spelling is
+`identity: observed | interchangeable`. The
+[selector design](../design/item-identity-selector.md#rulings-and-what-remains)
+lists what is ruled and what waits for A44.
 
 ### Public issue scope
 

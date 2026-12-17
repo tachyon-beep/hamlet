@@ -467,6 +467,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
         print(twins.text)
     for line in findings.traits:
         print(line)
+    for aliased in findings.aliased_item_types:
+        print(aliased.text)
     for line in findings.degraded:
         print(line)
     if not findings.indistinguishable:

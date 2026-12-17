@@ -104,6 +104,11 @@ Validate each converted pack, recompile it and start a new training run.
 - `python -m townlet.universe check` warns when a sampled scalar change leaves a value
   close to a literal terminal threshold. The advisory leaves float32 comparisons, episode
   timing and the command's exit status unchanged.
+- `python -m townlet.universe check` reports aliased item types: two catalogued types whose
+  commands, custom verbs, `duration`, `cooldown` or `exclusive` differ and whose observations
+  the level's brain cannot tell apart, because the `item` token carries no type. The report
+  changes no artifact, hash, checkpoint or exit status. See
+  [what the brain sees of an item type](docs/config-schemas/items.md#what-the-brain-sees-of-an-item-type).
 
 #### Comparisons and examples
 
@@ -160,6 +165,38 @@ Validate each converted pack, recompile it and start a new training run.
   and its state within one publication.
 - Remove the unused checkpoint ending. Recovery validates each committed world's
   recorded ending and can still discard an incomplete suffix.
+
+#### Launch overrides
+
+- `scripts/run_demo.py --run-seed S` trains a level on another seed than its declared
+  `run.identity.seed` without a pack copy. The run equals that of a pack declaring `S`:
+  the level's `run_hash` and each checkpoint's run identity take `S`, and the pack, its
+  `config_hash` and its artifact are unchanged. Resume must repeat `--run-seed`.
+  A different or missing seed is refused before any output changes. The standalone viewer
+  (`python -m townlet.demo.live_inference`) takes the same `--run-seed`, and each checkpoint
+  it loads verifies it.
+- `scripts/evaluate_policy.py` and policy transfer read the run seed from the checkpoint they
+  hold, so a run trained with `--run-seed` needs no flag and no pack copy. They no longer
+  compare a checkpoint with the pack's declared seed: an override to `S` and a pack declaring
+  `S` are the same run. The run's worlds and episodes and every other identity hash still
+  gate against the pack. The seed is used only after the checkpoint's digest, `run_hash`,
+  saved world seed and world execution identity agree. When the seed differs from the
+  declared one, the tool says so once on stderr. Reports for runs on the declared seed are
+  unchanged, and `evaluate_policy.py --seed` is still the evaluation seed.
+  `scripts/compare_runs.py` therefore reads a checkpoint on its own seed when the pack
+  given for it differs only in the declared seed. Because the declared seed no longer tells
+  two runs apart, it refuses one checkpoint given for both sides. See
+  [which tools are told the seed](docs/config-schemas/run.md#which-tools-are-told-the-seed).
+- Every launch records its seed and episode bound as declared, overridden and effective:
+  the `launch_overrides` key of the metrics database's `system_state`, the TensorBoard text
+  `Training/Launch_Overrides` and `training.log`. `--episodes` stays a per-launch stop
+  bound, and raising it on resume still extends the run. See
+  [launch overrides](docs/config-schemas/run.md#launch-overrides). No checkpoint,
+  run declaration, evaluation report or telemetry format changes.
+- Python callers: `DemoRunner.select_run_seed`, `UnifiedServer.select_run_seed` and
+  `LiveInferenceServer.select_run_seed` select the seed before start.
+  `UnifiedServer(total_episodes=None)` now means no episode override. `InferenceSession`,
+  `serve_live_viewer` and `live_inference.run_server` take a required `run_seed`.
 
 #### Python API cleanup
 

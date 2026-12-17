@@ -9,9 +9,10 @@ leaves this compiler as a located ``CompilationError`` carrying its error code.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections import Counter
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Literal
 
 from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.brain_config import BrainConfig, TokenSetConfig
@@ -19,6 +20,7 @@ from townlet.config.effects_config import EffectsConfig
 from townlet.config.items_config import ItemsCatalogConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.effects.catalog import EffectCatalog
+from townlet.effects.programs import CompiledItemType, item_behavior
 from townlet.substrate.base import SpatialSubstrate
 from townlet.universe.dto.token_spec import (
     AFFORDANCE_SIGNATURE_WIDTH,
@@ -451,6 +453,46 @@ class UnpublishedTraitReport:
         return f"Trait nothing published carries: {self.trait}."
 
 
+#: Why a brain's observation cannot tell two item types apart: they use one profile; neither
+#: profile exposes a variable; or (a set encoder under ``slot_identity: none``) their profiles
+#: expose variables whose tokens are equal.
+ItemAliasCause = Literal["shared_profile", "nothing_exposed", "equal_rows"]
+
+
+@dataclass(frozen=True)
+class AliasedItemTypesReport:
+    """Two item types that act differently and that this level's brain observes as the same."""
+
+    types: tuple[str, str]
+    #: The authored fields in which what the two types do differs.
+    differs: tuple[str, ...]
+    profiles: tuple[str, str]
+    cause: ItemAliasCause
+    set_encoder: bool
+
+    @property
+    def text(self) -> str:
+        if self.cause == "shared_profile":
+            cause = f"both use item profile {self.profiles[0]}"
+        elif self.cause == "nothing_exposed":
+            cause = f"neither item profile ({', '.join(self.profiles)}) exposes a variable"
+        else:
+            cause = f"item profiles {', '.join(self.profiles)} expose variables equal in every declared parameter and trait"
+        if self.set_encoder:
+            separation = (
+                "On a set brain, an exposed variable separates them by row presence only: set brains did not learn to bind "
+                "such a row to its item with today's slot coordinate (measured in docs/design/item-identity-review.md, "
+                "sections 2.3 and 2.4)."
+            )
+        else:
+            separation = "On flat_mlp, an exposed variable on a profile only one of them uses separates them by row position."
+        return (
+            f"Aliased item types: {', '.join(self.types)} differ in what they do ({', '.join(self.differs)}), and this "
+            f"brain's observation cannot tell them apart: an item token carries no type, and {cause}. Custom-verb action "
+            f"names are per type, so the action mask may still separate them where either declares one. {separation}"
+        )
+
+
 @dataclass(frozen=True)
 class TokenIdentityReports:
     """What a level's set encoder cannot bind, and what its traits do, read from the compiled level."""
@@ -699,6 +741,56 @@ def _anonymous_affordances(
                 groups[signature] = []
             groups[signature].append(name)
     return tuple(AnonymousAffordancesReport(tuple(names)) for names in groups.values() if len(names) >= 2)
+
+
+def aliased_item_types(
+    item_types: Sequence[CompiledItemType], brain: BrainConfig, identities: Iterable[TokenIdentity]
+) -> tuple[AliasedItemTypesReport, ...]:
+    """Pairs of catalogued item types that act differently and that this brain observes as the same.
+
+    An item type owns what acting on an item does (``item_behavior``); the ``item`` token carries
+    no type, so a type reaches the brain only through the variables its profile exposes. Two
+    types are aliased:
+
+    - for a set encoder under ``slot_identity: none``, when the tokens their profiles' exposed
+      variables publish are equal as a multiset: each variable's static signature and traits, as
+      ``token_identities`` builds them. That covers one shared profile and two profiles that
+      expose nothing;
+    - for a set encoder under ``slot_identity: learned`` and for ``flat_mlp``, which key a
+      variable's row by its declaration or its position, when they share a profile or neither
+      profile exposes a variable.
+
+    Every catalogued type is compared, whether or not this level places or spawns it. A report,
+    never a refusal or a stamp: a pack may be partially observed on purpose."""
+    # Per profile a catalogued type uses, the tokens its exposed variables publish.
+    rows: dict[str, Counter[tuple[object, ...]]] = {item_type.item_profile: Counter() for item_type in item_types}
+    for declaration in identities:
+        profile = declaration.subject.item_profile
+        if declaration.subject.kind == "variable" and profile in rows:
+            rows[profile][declaration.signature] += 1
+
+    encoder = brain.encoder
+    set_encoder = isinstance(encoder, TokenSetConfig)
+    by_signature = isinstance(encoder, TokenSetConfig) and encoder.slot_identity == "none"
+    behaviors = [item_behavior(item_type) for item_type in item_types]
+    reports: list[AliasedItemTypesReport] = []
+    for index, (first, first_behavior) in enumerate(zip(item_types, behaviors, strict=True)):
+        for second, second_behavior in zip(item_types[index + 1 :], behaviors[index + 1 :], strict=True):
+            differs = tuple(field for field, value in first_behavior.items() if value != second_behavior[field])
+            if not differs:
+                continue
+            profiles = (first.item_profile, second.item_profile)
+            cause: ItemAliasCause
+            if first.item_profile == second.item_profile:
+                cause = "shared_profile"
+            elif not rows[first.item_profile] and not rows[second.item_profile]:
+                cause = "nothing_exposed"
+            elif by_signature and rows[first.item_profile] == rows[second.item_profile]:
+                cause = "equal_rows"
+            else:
+                continue
+            reports.append(AliasedItemTypesReport((first.id, second.id), differs, profiles, cause, set_encoder))
+    return tuple(reports)
 
 
 def declared_traits(variables: VariablesConfig, effects: EffectsConfig | None, affordances: AffordancesConfig) -> DeclaredTraits:

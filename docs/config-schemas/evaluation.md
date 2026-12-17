@@ -65,6 +65,9 @@ identity and any requested curiosity snapshot. Every policy uses the same
 observations, masks, reward program, terminal rules and declared measures.
 Choose `extrinsic`, `intrinsic`, `shaping` or `total` for `reward_metric`.
 The CLI accepts `--reward-metric`, `--seed` and `--episode-cap` overrides.
+`--seed` is the evaluation seed. The training seed comes from the checkpoint, so
+a run trained with [`run_demo.py --run-seed`](run.md#which-tools-are-told-the-seed)
+is evaluated against the same pack with no extra flag.
 The cap otherwise comes from `level.episode.time_limit`.
 
 ## Pairing and isolation
