@@ -56,6 +56,14 @@ def _run(report: dict[str, Any], name: str) -> dict[str, Any]:
 
 
 def _compare(a: dict[str, Any], b: dict[str, Any], name: str) -> dict[str, Any]:
+    # A checkpoint is read on its own run seed whatever seed each pack declares, so the pack no
+    # longer tells two runs apart. One checkpoint given for both sides is a comparison with itself.
+    digest = a["policy"]["checkpoint"]["sha256"]
+    if digest == b["policy"]["checkpoint"]["sha256"]:
+        raise ValueError(
+            f"Runs a and b are the same checkpoint (sha256 {digest}, run {a['run']['source_run_id']}, "
+            f"training seed {a['seeds']['training']}). Give each side its own run's checkpoint."
+        )
     declaration = a["measure_declarations"][name]
     if declaration != b["measure_declarations"][name]:
         raise ValueError(f"Different declarations for measure {name!r}")

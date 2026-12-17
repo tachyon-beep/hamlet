@@ -126,9 +126,11 @@ Everything else still gates against the pack: the run's `worlds` and
 `episodes`, which stay in `run_hash`, and every other identity hash.
 
 `scripts/compare_runs.py` evaluates each side this way. A checkpoint given for a
-pack that differs from its own only in the declared seed is measured on the
-checkpoint's seed, not refused. Each side's `training_seed` and `source_run_id`
-in the comparison report name the run that was measured.
+pack that differs from its own only in the declared seed is read on the
+checkpoint's seed. The declared seed therefore no longer tells two runs apart,
+so the comparison refuses one checkpoint given for both sides and names its run
+and training seed. Each side's `training_seed` and `source_run_id` in the
+comparison report name the run that was measured.
 
 The seed is trusted only after the checkpoint has been verified:
 

@@ -106,25 +106,28 @@ def test_two_training_seeds_of_one_pack_pair_worlds_and_score_the_declared_measu
     assert publications(ref_a, ref_b) == before
 
 
-def test_a_checkpoint_is_read_on_its_own_seed_whatever_seed_the_pack_declares(tmp_path, capsys, caplog):
-    """#89: evaluation follows the checkpoint's seed, so a pack that differs only in its declared seed reads it.
+def test_one_checkpoint_for_both_sides_is_refused_whatever_seed_each_pack_declares(tmp_path, capsys, caplog):
+    """#89: evaluation follows the checkpoint's seed, so the declared seed no longer tells two runs apart.
 
-    The report names the run and seed that were measured, and the evaluator says the seeds differ.
-    Mutant: a report that takes ``training_seed`` from the pack would claim seed 53 was measured.
+    A pack that differs only in its declared seed reads the checkpoint on the checkpoint's seed and says
+    so. The comparison then refuses one checkpoint given twice and names the run and seed it measured.
+    Mutants: without the same-checkpoint check this is a zero-difference report; a refusal that took the
+    seed from the pack would name 53.
     """
     a, b = snapshot(tmp_path / "a", 42), snapshot(tmp_path / "b", 53)
     ref_a = publish(a, GOAL, a.parent)
     before = publications(ref_a)
     capsys.readouterr()
     caplog.set_level(logging.WARNING, logger="townlet.training.checkpoint_utils")
-    assert main(arguments(a, b, GOAL, ref_a, ref_a, "fuel_left")) == 0
-    report = json.loads(capsys.readouterr().out)
+    with pytest.raises(SystemExit) as error:
+        main(arguments(a, b, GOAL, ref_a, ref_a, "fuel_left"))
+    assert error.value.code == 2
+    captured = capsys.readouterr()
     assert [record.getMessage() for record in caplog.records if record.getMessage().startswith("Run seed")] == [
         f"Run seed 42, from the checkpoint; the pack declares 53. Level '{GOAL}' is read on the checkpoint's seed."
     ]
-    assert report["family_differences"] == {}
-    for side in ("a", "b"):
-        assert report["runs"][side]["training_seed"] == 42 and report["runs"][side]["source_run_id"] == ref_a.run_id
+    assert not captured.out and "Runs a and b are the same checkpoint" in captured.err
+    assert f"run {ref_a.run_id}, training seed 42" in captured.err
     assert publications(ref_a) == before
 
 
