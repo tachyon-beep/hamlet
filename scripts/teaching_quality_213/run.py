@@ -65,7 +65,7 @@ def main() -> int:
     for name in chosen:
         started = time.perf_counter()
         world = harness.build_world(a.level, a.cohort)
-        result = harness.run_policy(world, _policy(name, world.static), a.episodes, keep_rewards=name == "wait")
+        result = harness.run_policy(world, _policy(name, world.static), a.episodes, keep_rewards=name == "wait", first_episode=1)
         met = result.pop("starts")
         if starts and met != starts:
             raise SystemExit(f"{name} did not meet the same starts as {chosen[0]}")
