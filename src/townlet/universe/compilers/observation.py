@@ -863,7 +863,8 @@ class ObservationCompiler:
     ) -> tuple[TokenSpec, tuple[str, ...], tuple[BindingDegradation, ...]]:
         """Compile the TokenSpec for one level (token-obs spec §§1–2).
 
-        Capacities follow the spec §2 table through ``token_spec.py``'s derivations:
+        Capacities follow the spec §2 table through ``token_spec.py``'s derivations, which read
+        the level's group table (``group_table.py``), derived here once:
 
         - ``effect``: Σ per-scope declared budget × denominator; the budget is required
           by the effects DTO whenever any effect is declared (No-Defaults).
@@ -871,9 +872,9 @@ class ObservationCompiler:
           canonical registry and item variables with authored ``exposed_to``.
           Exposure-rule failures (unbounded kind, ``one_hot``, ``rank_scaled``, missing
           normalization) are compile refusals.
-        - ``agent``: 0 — no shared-world declaration surface exists; ``num_agents`` is
-          a batch of independent worlds and must never size this (plan Global
-          Constraints).
+        - ``agent``: the agent group's rows less the observer, which is 0 while the group
+          holds one agent; ``num_agents`` is a batch of independent worlds and must never
+          size this (plan Global Constraints).
 
         What the level's EFFECTIVE brain cannot bind is decided by ``binding_findings``:
         twins (declarations of one kind with equal static identity) enter it as affordances

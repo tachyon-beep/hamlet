@@ -179,7 +179,7 @@ class VariableRegistry:
             variables: List of variable definitions
             num_agents: Number of agents in the environment
             device: PyTorch device (cpu or cuda)
-            items_per_world: Item-arena rows per world (`token_spec.item_capacity`)
+            items_per_world: Item-arena rows per world (the group table's `arena_rows`)
             item_profiles: Compiled item profiles (profile_name → CompiledItemProfile)
             day_length: Resolved period of the active level clock, in ticks, or None without a clock
             num_affordances: Affordances per world (affordance-scope storage is [num_worlds, num_affordances, ...])

@@ -230,7 +230,7 @@ class ItemsCatalogConfig(BaseModel):
         """Declared item types need an arena.
 
         The item arena is `max_items_in_world + max_items_per_agent × agents_per_world`
-        (`token_spec.item_capacity`). Both terms are >= 0 and agents_per_world is >= 1, so the
+        (the group table's `arena_rows`). Both terms are >= 0 and agents_per_world is >= 1, so the
         arena is empty exactly when both capacities are 0. Either capacity alone may be 0: items
         on the ground with no inventory, or inventories with nothing on the ground, are both
         legitimate shapes. Item types declared into an empty arena are refused here, never

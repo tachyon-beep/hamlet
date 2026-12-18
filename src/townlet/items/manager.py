@@ -148,7 +148,7 @@ class ItemManager:
 
         Args:
             catalog: Lowered item catalog with device-independent interaction programs
-            items_per_world: Arena rows per world (`token_spec.item_capacity`)
+            items_per_world: Arena rows per world (the group table's `arena_rows`)
             world_context: Environment-owned training seed, lane binding and episode sequences
             substrate: The world's substrate; placement and co-location ask it
             device: PyTorch device
