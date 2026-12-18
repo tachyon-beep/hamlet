@@ -265,6 +265,25 @@ class TestDerivation:
             assert [env.vfs_registry.item_world(world * arena) for world in range(len(worlds))] == list(range(len(worlds)))
             assert [env.vfs_registry.item_world(world * arena + arena - 1) for world in range(len(worlds))] == list(range(len(worlds)))
 
+    def test_the_item_subsystem_is_built_whenever_the_arena_has_rows(self):
+        # No pack compiles to an item program without types, so one is built by hand: the
+        # arena's rows alone are then what says the level has items.
+        universe = _compile(ITEMS_SMOKE)
+        level = universe.get_level("L0_smoke")
+        typeless = dataclasses.replace(level.interactions.items, item_types=())
+        altered = dataclasses.replace(
+            universe,
+            all_levels={
+                **universe.all_levels,
+                "L0_smoke": dataclasses.replace(level, interactions=dataclasses.replace(level.interactions, items=typeless)),
+            },
+        )
+
+        env = create_world_environment(altered, level="L0_smoke", worlds=("w0",), device="cpu")
+
+        assert env.items_per_world == altered.group_table("L0_smoke").rows("item") == 13
+        assert env.item_manager is not None
+
 
 class TestDeclarationRefusals:
     """A declaration the table cannot be built from is refused in the author's terms.
