@@ -63,7 +63,7 @@ def test_item_vfs_profile_driven_end_to_end():
     catalog = env.universe.items_catalog
     # One agent per world: the ground cap plus one bag.
     expected_slots = catalog.max_items_in_world + catalog.max_items_per_agent
-    assert env.universe.group_table(env.level_name).arena_rows == expected_slots
+    assert env.universe.group_table(env.level_name).rows("item") == expected_slots
     assert env.items_per_world == expected_slots == env.token_spec.get_type("item").capacity
     assert (
         env.vfs_registry.item_vfs.shape[0] == env.num_agents * expected_slots

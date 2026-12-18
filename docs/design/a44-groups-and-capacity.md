@@ -1,10 +1,11 @@
 # A44 groups and capacity: design and implementation plan
 
 Status: **ruled on 18 December 2026. S1 is built; nothing after it is.** This is the plan for
-activity A44, the first track of step B (several agents per world). It does not implement anything. It was corrected on
-17 December 2026 after an independent review; the next section says what changed. The owner
-accepted the five recommendations of section 9.2 on 18 December
-([rulings](#rulings-18-december-2026)). Building follows the staging of section 7.
+activity A44, the first track of step B (several agents per world). It was written before any of
+it was built, and section 7.2 marks each step as it is built. It was corrected on 17 December
+2026 after an independent review; the next section says what changed. The owner accepted the
+five recommendations of section 9.2 on 18 December ([rulings](#rulings-18-december-2026)).
+Building follows the staging of section 7.
 
 Basis: the release line at `f294a04a` (declaration schema 4.0.0, compiled schema 1.94,
 checkpoint format 36, encoding `token-2.1`, transport `compact-1`). Paths are under

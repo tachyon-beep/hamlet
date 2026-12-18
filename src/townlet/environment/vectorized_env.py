@@ -867,7 +867,7 @@ class VectorizedHamletEnv:
         # Items are per world (S1). One world's arena is its ground slots plus its agents'
         # carried slots, read from the level's group table (the same count that sizes the
         # `item` token); the registry holds one such block per world, flat: row = world * C + slot.
-        self.items_per_world = universe.group_table(self.level_name).arena_rows
+        self.items_per_world = universe.group_table(self.level_name).rows("item")
         item_profiles = None
         if universe.compiled_vfs_profiles is not None:
             item_profiles = universe.compiled_vfs_profiles.item_profiles
@@ -909,7 +909,7 @@ class VectorizedHamletEnv:
         self.item_handler: ItemActionHandler | None = None
 
         item_program = self.level.interactions.items
-        if item_program is None or not (item_program.item_types or item_program.max_items_in_world or item_program.max_items_per_agent):
+        if item_program is None or not (item_program.item_types or self.items_per_world):
             return
 
         if universe.compiled_vfs_profiles is None or not universe.compiled_vfs_profiles.item_profiles:

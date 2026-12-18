@@ -60,7 +60,6 @@ from townlet.universe.dto.token_spec import (
     TokenSpec,
     TokenSubject,
     TokenTypeSchema,
-    affordance_capacity,
     agent_capacity,
     bounds_vector,
     describe_variable,
@@ -68,7 +67,6 @@ from townlet.universe.dto.token_spec import (
     effect_slot_refs,
     effect_static_payload,
     encode_bound,
-    item_capacity,
     mean_census_advisory,
     normalize_declared_scalar,
     require_exposure_normalization,
@@ -453,17 +451,19 @@ class TestCapacity:
     def test_self(self):
         assert self_capacity() == 1
 
-    def test_affordance_capacity_is_one_row_per_affordance_group(self):
+    def test_affordance_rows_are_one_per_affordance_group(self):
         names = tuple(f"A{index}" for index in range(14))
-        assert affordance_capacity(bare_table(agents=1, arena_rows=0, rosters={}, affordances=names)) == 14
+        assert bare_table(agents=1, arena_rows=0, rosters={}, affordances=names).rows("affordance") == 14
 
     def test_agent_capacity_is_the_agent_groups_capacity_less_the_observer(self):
         assert agent_capacity(bare_table(agents=1, arena_rows=0, rosters={}, affordances=())) == 0
         assert agent_capacity(bare_table(agents=4, arena_rows=0, rosters={}, affordances=())) == 3
 
-    def test_item_capacity_is_the_arena(self):
-        assert item_capacity(bare_table(agents=1, arena_rows=2, rosters={}, affordances=())) == 2
-        assert item_capacity(bare_table(agents=4, arena_rows=22, rosters={}, affordances=())) == 22
+    def test_item_rows_are_the_arena(self):
+        # How the arena is sized from the capacities and the agent count is the table's
+        # derivation, tested with the table.
+        assert bare_table(agents=1, arena_rows=2, rosters={}, affordances=()).rows("item") == 2
+        assert bare_table(agents=4, arena_rows=22, rosters={}, affordances=()).rows("item") == 22
 
     def test_effect_capacity_per_scope_budget_times_denominator(self):
         budgets = {"global": 2, "agent": 3, "item": 1, "affordance": 1}

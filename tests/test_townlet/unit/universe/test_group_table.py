@@ -8,12 +8,14 @@ packs, what it refuses, and that its readers agree with it.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import yaml
 
 from tests.test_townlet.helpers.group_tables import bare_table
 from tests.test_townlet.helpers.manual_episode import create_world_environment
@@ -21,14 +23,13 @@ from tests.test_townlet.unit.universe.test_aliased_item_types import DRAIN_HEALT
 from townlet.config.affordances_config import AffordanceParamConfig, AffordancesConfig
 from townlet.config.items_config import ItemsCatalogConfig
 from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.dto import group_table
 from townlet.universe.dto.group_table import Group, GroupRoster, GroupTable, derive_group_table
 from townlet.universe.dto.token_spec import (
-    affordance_capacity,
     affordance_slot_bindings,
     canonical_token_bindings,
     exposed_variable_declarations,
     group_affordances,
-    item_capacity,
     variable_element_bindings,
 )
 from townlet.vfs.schema import NormalizationSpec, VariableScope
@@ -116,6 +117,69 @@ class TestDerivation:
             "arena_rows": 13,
         }
 
+    def test_the_arena_has_one_bag_for_each_agent_of_the_group(self, monkeypatch):
+        # No pack declares an agent count yet, so the count stands in a constant. Four agents
+        # are four bags: 10 on the ground and 3 in each bag.
+        monkeypatch.setattr(group_table, "IMPLICIT_AGENT_CAPACITY", 4)
+
+        table = derive_group_table(
+            affordances=_affordances(),
+            items_catalog=_catalog(_item_type("apple", "food"), ground=10, bag=3),
+            compiled_vfs_profiles=_profiles(food=[]),
+        )
+
+        assert table.agent.capacity == 4
+        assert table.rows("item") == 10 + 3 * 4
+        assert table.group("item", "apple").capacity == 22
+
+    def test_member_rows_follow_the_order_the_profiles_are_declared_in(self):
+        # Declared out of alphabetical order, so that neither a sort nor a reversal passes.
+        table = derive_group_table(
+            affordances=_affordances(),
+            items_catalog=_catalog(_item_type("gem", "zeta"), _item_type("ore", "alpha"), ground=1, bag=1),
+            compiled_vfs_profiles=_profiles(zeta=[_member("shine"), _member("cut")], middle=[_member("age")], alpha=[_member("purity")]),
+        )
+
+        assert [roster.name for roster in table.rosters] == ["zeta", "middle", "alpha"]
+        assert [declaration.id for declaration in exposed_variable_declarations(table, ())] == [
+            "zeta.shine",
+            "zeta.cut",
+            "middle.age",
+            "alpha.purity",
+        ]
+        assert [binding.filler_ref for binding in variable_element_bindings(table, ())] == [
+            "zeta.shine[0]",
+            "zeta.shine[1]",
+            "zeta.cut[0]",
+            "zeta.cut[1]",
+            "middle.age[0]",
+            "middle.age[1]",
+            "alpha.purity[0]",
+            "alpha.purity[1]",
+        ]
+
+    def test_a_compiled_pack_publishes_member_rows_in_the_order_its_profiles_are_declared_in(self, tmp_path):
+        pack = _pack(
+            tmp_path,
+            "flat",
+            _item_type("gem", "zeta"),
+            _item_type("ore", "alpha", on_use=DRAIN_HEALTH),
+            exposed={"zeta": 100.0, "alpha": 50.0},
+            traits={},
+        )
+        variables_file = pack / "variables.yaml"
+        variables = yaml.safe_load(variables_file.read_text())
+        variables["variables"]["item_profiles"] = ["zeta", "alpha"]
+        variables_file.write_text(yaml.safe_dump(variables, sort_keys=False))
+        universe = _compile(pack)
+
+        assert [roster.name for roster in universe.group_table(LEVEL).rosters] == ["zeta", "alpha"]
+        spec = universe.get_level(LEVEL).token_spec
+        item_rows = [
+            binding.filler_ref for binding in spec.get_type("variable_element").slot_bindings if binding.scope is VariableScope.ITEM
+        ]
+        assert item_rows == [f"zeta.charge[{slot}]" for slot in range(13)] + [f"alpha.charge[{slot}]" for slot in range(13)]
+
     def test_two_item_types_on_one_shared_profile_are_two_groups_and_one_roster(self):
         table = derive_group_table(
             affordances=_affordances(),
@@ -177,8 +241,8 @@ class TestDerivation:
         assert table.arena_rows == 13
         # The stored token spec was built from the same table: its counts are the table's.
         spec = universe.get_level("L0_smoke").token_spec
-        assert spec.census["item"] == item_capacity(table) == 13
-        assert spec.census["affordance"] == affordance_capacity(table) == 1
+        assert spec.census["item"] == table.rows("item") == 13
+        assert spec.census["affordance"] == table.rows("affordance") == 1
         assert spec.census["agent"] == 0
         # `max_active_effects.item: 4` on each of the 13 arena rows.
         assert spec.census["effect"] == 4 * table.rows("item")
@@ -191,7 +255,7 @@ class TestDerivation:
 
     def test_the_table_is_per_world_and_the_batch_of_worlds_does_not_size_it(self):
         universe = _compile(ITEMS_SMOKE)
-        arena = universe.group_table("L0_smoke").arena_rows
+        arena = universe.group_table("L0_smoke").rows("item")
 
         for worlds in (("w0",), ("w0", "w1", "w2")):
             env = create_world_environment(universe, level="L0_smoke", worlds=worlds, device="cpu")
@@ -202,8 +266,75 @@ class TestDerivation:
             assert [env.vfs_registry.item_world(world * arena + arena - 1) for world in range(len(worlds))] == list(range(len(worlds)))
 
 
+class TestDeclarationRefusals:
+    """A declaration the table cannot be built from is refused in the author's terms.
+
+    The pack loader refuses each of these states before a table is derived, so they are built
+    here by changing a validated declaration in place.
+    """
+
+    def _derive(self, catalog: ItemsCatalogConfig, profiles: SimpleNamespace | None) -> GroupTable:
+        return derive_group_table(affordances=_affordances(), items_catalog=catalog, compiled_vfs_profiles=profiles)
+
+    @pytest.mark.parametrize(("ground", "bag"), [(-1, 3), (3, -1), (-2, -2)])
+    def test_a_negative_item_capacity(self, ground: int, bag: int):
+        catalog = _catalog(_item_type("apple", "food"), ground=1, bag=1).model_copy(
+            update={"max_items_in_world": ground, "max_items_per_agent": bag}
+        )
+        message = f"item capacities must be >= 0: the items declaration has max_items_in_world={ground} and max_items_per_agent={bag}"
+        with pytest.raises(ValueError, match=re.escape(message)):
+            self._derive(catalog, _profiles(food=[]))
+
+    def test_item_types_in_an_empty_arena(self):
+        catalog = _catalog(_item_type("apple", "food"), ground=1, bag=1).model_copy(
+            update={"max_items_in_world": 0, "max_items_per_agent": 0}
+        )
+        with pytest.raises(ValueError, match=re.escape("items declares 1 item type(s) but max_items_in_world + max_items_per_agent")):
+            self._derive(catalog, _profiles(food=[]))
+
+    def test_an_item_type_declared_twice(self):
+        catalog = _catalog(_item_type("apple", "food"), ground=1, bag=1)
+        twice = catalog.model_copy(update={"item_types": [*catalog.item_types, *catalog.item_types]})
+        message = "The items declaration contains duplicate item type ids ['apple']; an item type's id is unique"
+        with pytest.raises(ValueError, match=re.escape(message)):
+            self._derive(twice, _profiles(food=[]))
+
+    @pytest.mark.parametrize(
+        ("profiles", "declared"),
+        [(None, "[]"), (_profiles(), "[]"), (_profiles(medical=[], currency=[]), "['currency', 'medical']")],
+        ids=["no profiles", "no item profiles", "other profiles"],
+    )
+    def test_an_item_type_whose_profile_is_not_declared(self, profiles: SimpleNamespace | None, declared: str):
+        message = (
+            "Item type 'apple' binds item_profile 'food', which the pack's variables declaration does not declare "
+            f"(declared item profiles: {declared})."
+        )
+        with pytest.raises(ValueError, match=re.escape(message)):
+            self._derive(_catalog(_item_type("apple", "food"), ground=1, bag=1), profiles)
+
+    def test_an_affordance_declared_twice(self):
+        message = "The affordances declaration contains duplicate names ['EAT']; affordance token identity must be unique"
+        declared = _affordances("EAT", "SLEEP")
+        twice = declared.model_copy(update={"affordances": [*declared.affordances, declared.affordances[0]]})
+        with pytest.raises(ValueError, match=re.escape(message)):
+            derive_group_table(affordances=twice, items_catalog=None, compiled_vfs_profiles=None)
+
+    def test_a_world_whose_item_profiles_were_removed_is_refused_in_the_same_terms(self):
+        universe = _compile(ITEMS_SMOKE)
+        profiles = universe.compiled_vfs_profiles
+        assert profiles is not None
+        stripped = dataclasses.replace(universe, compiled_vfs_profiles=dataclasses.replace(profiles, item_profiles={}))
+
+        with pytest.raises(ValueError, match=re.escape("Item type 'apple' binds item_profile 'food', which the pack's variables")):
+            create_world_environment(stripped, level="L0_smoke", worlds=("w0",), device="cpu")
+
+
 class TestRefusals:
-    """A table that cannot be read consistently is refused where it is built."""
+    """A table that cannot be read consistently is refused where it is built.
+
+    These are reached only by building a table directly: `derive_group_table` refuses the
+    declarations that would lead here, in the author's terms.
+    """
 
     def _refused(self, message: str, **fields: Any) -> None:
         table: dict[str, Any] = {"groups": (AGENT,), "rosters": (), "arena_rows": 0}

@@ -1435,20 +1435,10 @@ def self_capacity() -> int:
     return 1
 
 
-def affordance_capacity(groups: GroupTable) -> int:
-    """One row per affordance instance of the level."""
-    return groups.rows("affordance")
-
-
 def agent_capacity(groups: GroupTable) -> int:
     """Rows for the other agents of the observer's world: 0 while a world holds one agent, and
     the type is then absent."""
     return groups.rows("agent") - 1
-
-
-def item_capacity(groups: GroupTable) -> int:
-    """One row per row of the pooled item arena."""
-    return groups.rows("item")
 
 
 def _effect_scope_owners(groups: GroupTable) -> dict[str, int]:
@@ -1629,7 +1619,7 @@ def _variable_element_artifacts(
     """Derive variable bindings and their complete fixed payloads in one pass. An exposed
     affordance-scope variable binds one row per affordance token slot, and an exposed roster
     member one row per row of the item arena."""
-    item_capacity_value = item_capacity(groups)
+    item_capacity_value = groups.rows("item")
     affordance_bindings = affordance_slot_bindings(groups)
     declarations = exposed_variable_declarations(groups, vfs_variables)
     item_declarations = [exposed for exposed in declarations if exposed.item_profile is not None]
@@ -1760,8 +1750,6 @@ def canonical_token_bindings(
     )
 
     affordance_bindings = affordance_slot_bindings(groups)
-    if len(affordance_bindings) != affordance_capacity(groups):
-        raise ValueError("Affordance token slot layout disagrees with the group table's affordance rows")
 
     other_agents = agent_capacity(groups)
     if other_agents != 0:
@@ -1771,8 +1759,7 @@ def canonical_token_bindings(
         )
 
     item_bindings = tuple(
-        SlotBinding(slot_index=index, filler_kind="dynamic", filler_ref=f"item:{index}", scope=None)
-        for index in range(item_capacity(groups))
+        SlotBinding(slot_index=index, filler_kind="dynamic", filler_ref=f"item:{index}", scope=None) for index in range(groups.rows("item"))
     )
 
     if compiled_effect_catalog is not None:
@@ -1855,7 +1842,7 @@ def lower_token_contexts(
     # Geometry is observer-dependent. Fixed coordinates here would reveal hidden cells.
     structure_contexts = tuple(_fixed_payload("structure", rank_context) for _ in structure_regions)
 
-    item_contexts = tuple(_fixed_payload("item", rank_context) for _ in range(item_capacity(groups)))
+    item_contexts = tuple(_fixed_payload("item", rank_context) for _ in range(groups.rows("item")))
 
     _variable_bindings, variable_contexts = _variable_element_artifacts(groups, vfs_variables)
 
@@ -2134,7 +2121,6 @@ __all__ = [
     "TokenSubject",
     "TokenType",
     "TokenTypeSchema",
-    "affordance_capacity",
     "affordance_rows",
     "affordance_slot_bindings",
     "affordance_signature",
@@ -2162,7 +2148,6 @@ __all__ = [
     "identity_table_types",
     "slot_key_rows",
     "catalog_selected_types",
-    "item_capacity",
     "mean_census_advisory",
     "normalization_param_vector",
     "normalize_declared_scalar",

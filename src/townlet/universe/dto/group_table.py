@@ -17,7 +17,7 @@ compiled artifact. Until a pack declares its groups, three things hold:
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, Literal, get_args
@@ -50,6 +50,11 @@ IMPLICIT_AGENT_CAPACITY: Final[int] = 1
 
 #: Instances of one affordance per world: an affordance is deployed once or not at all.
 AFFORDANCE_GROUP_CAPACITY: Final[int] = 1
+
+
+def _repeated(names: Iterable[str]) -> list[str]:
+    """The names that occur more than once, sorted."""
+    return sorted(name for name, count in Counter(names).items() if count > 1)
 
 
 @dataclass(frozen=True)
@@ -89,6 +94,9 @@ class GroupTable:
 
     A roster that no group names is kept: an item profile still publishes its exposed variables
     whether or not an item type uses it.
+
+    ``arena_rows`` is what the table stores. A reader asks ``rows(kind)``, which answers for
+    every kind, so that no reader needs to know which kinds live in the arena.
     """
 
     groups: tuple[Group, ...]
@@ -101,7 +109,7 @@ class GroupTable:
         if self.arena_rows < 0:
             raise ValueError(f"The group table's arena has {self.arena_rows} rows; an arena has 0 or more")
         roster_names = [roster.name for roster in self.rosters]
-        repeated_rosters = sorted(name for name, count in Counter(roster_names).items() if count > 1)
+        repeated_rosters = _repeated(roster_names)
         if repeated_rosters:
             raise ValueError(f"The group table holds more than one roster named {repeated_rosters}; a roster's name is unique")
         for group in self.groups:
@@ -182,20 +190,51 @@ def derive_group_table(
     One agent group. One group per catalogued item type, whose roster is the type's item
     profile. One group per affordance of the level, in declaration order. The arena has the
     ground cap plus one bag per agent: a live item is on the ground or in a bag.
+
+    The declarations are checked here, before the table is built, so that a refusal names the
+    declaration an author must change. The pack loader refuses each of these states first; they
+    are reached here only by a caller that built its declarations by hand.
     """
     agent = Group(name=IMPLICIT_AGENT_GROUP, kind="agent", capacity=IMPLICIT_AGENT_CAPACITY, roster=None)
+
+    repeated_affordances = _repeated(affordance.name for affordance in affordances.affordances)
+    if repeated_affordances:
+        raise ValueError(
+            f"The affordances declaration contains duplicate names {repeated_affordances}; affordance token identity must be unique"
+        )
 
     rosters: tuple[GroupRoster, ...] = ()
     if compiled_vfs_profiles is not None and compiled_vfs_profiles.item_profiles is not None:
         rosters = tuple(GroupRoster(name=name, members=profile.variables) for name, profile in compiled_vfs_profiles.item_profiles.items())
+    declared_profiles = [roster.name for roster in rosters]
 
     arena_rows = 0
     item_groups: tuple[Group, ...] = ()
     if items_catalog is not None:
-        arena_rows = items_catalog.max_items_in_world + items_catalog.max_items_per_agent * agent.capacity
+        ground, bag = items_catalog.max_items_in_world, items_catalog.max_items_per_agent
+        if ground < 0 or bag < 0:
+            raise ValueError(
+                f"item capacities must be >= 0: the items declaration has max_items_in_world={ground} and max_items_per_agent={bag}"
+            )
+        arena_rows = ground + bag * agent.capacity
+        item_types = items_catalog.item_types
+        if item_types and arena_rows == 0:
+            raise ValueError(
+                f"items declares {len(item_types)} item type(s) but "
+                "max_items_in_world + max_items_per_agent × agents_per_world is 0: there is no item arena "
+                "for them. Give at least one capacity a positive value, or delete the item types."
+            )
+        repeated_item_types = _repeated(item_type.id for item_type in item_types)
+        if repeated_item_types:
+            raise ValueError(f"The items declaration contains duplicate item type ids {repeated_item_types}; an item type's id is unique")
+        for item_type in item_types:
+            if item_type.item_profile not in declared_profiles:
+                raise ValueError(
+                    f"Item type '{item_type.id}' binds item_profile '{item_type.item_profile}', which the pack's variables "
+                    f"declaration does not declare (declared item profiles: {sorted(declared_profiles)})."
+                )
         item_groups = tuple(
-            Group(name=item_type.id, kind="item", capacity=arena_rows, roster=item_type.item_profile)
-            for item_type in items_catalog.item_types
+            Group(name=item_type.id, kind="item", capacity=arena_rows, roster=item_type.item_profile) for item_type in item_types
         )
 
     affordance_groups = tuple(
