@@ -160,7 +160,6 @@ src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::__init__::torch_
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::__init__::compiled_labels:ASG001
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::__init__::effect_manager:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::__init__::slot_refs:ASG002
-src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_initialize_vfs_subsystem::items_per_world:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_initialize_item_subsystem::token_capacity:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_effect_slot_batch:CALL001
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_effect_slot_batch::scope:ASG002

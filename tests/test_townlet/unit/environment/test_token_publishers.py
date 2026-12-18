@@ -21,6 +21,7 @@ import pytest
 import torch
 
 import townlet.environment.token_publishers as token_publishers
+from tests.test_townlet.helpers.group_tables import bare_table
 from townlet.agent.token_input import TokenInputAssembler
 from townlet.config.affordances_config import AffordanceParamConfig
 from townlet.environment.observation_encoder import TokenObservationEncoder, _split_variable_element_slots, build_token_observation_encoder
@@ -1546,13 +1547,14 @@ def test_token_binding_derivation_refuses_mutated_exposure_policy(item_scope):
         )
         variable.readable_by = ("engine",)
         profile = CompiledItemProfile(profile_name="food", variables=[variable])
-        products = SimpleNamespace(item_profiles={"food": profile})
+        rosters = {"food": profile.variables}
         registry_variables = ()
     else:
-        products = None
+        rosters = {}
         registry_variables = (_var("temp").model_copy(update={"readable_by": ["engine"]}),)
+    groups = bare_table(agents=1, arena_rows=1, rosters=rosters, affordances=())
     with pytest.raises(ValueError, match="exposure requires read"):
-        _variable_element_artifacts(products, registry_variables, item_capacity_value=1, affordance_bindings=())
+        _variable_element_artifacts(groups, registry_variables)
 
 
 def test_item_slot_partition_does_not_reinterpret_mutated_exposure_lists():

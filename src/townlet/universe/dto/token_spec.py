@@ -41,6 +41,7 @@ from townlet.config.effects_config import EffectScope, ReapplyPolicy
 from townlet.config.interaction_type import InteractionType
 from townlet.config.stratum_config import MAX_POSITION_RANK
 from townlet.numeric import require_float32
+from townlet.universe.dto.group_table import GROUP_KINDS, GroupTable
 from townlet.universe.error_codes import ErrorCode
 from townlet.vfs.access_policy import validate_static_access
 from townlet.vfs.schema import NormalizationSpec, VariableDef, VariableScope, variable_element_shape
@@ -49,9 +50,7 @@ from townlet.vfs.semantic_type import SemanticType
 if TYPE_CHECKING:
     from townlet.config.affordances_config import AffordancesConfig
     from townlet.config.arena_config import GridRegion
-    from townlet.config.items_config import ItemsCatalogConfig
     from townlet.effects.catalog import EffectCatalog
-    from townlet.universe.compiled import CompiledVFSProfiles
 
 # --------------------------------------------------------------------------- refusals
 
@@ -1295,10 +1294,10 @@ _IDENTITY_TOKEN_TYPE: Final[Mapping[str, str]] = {"variable": "variable_element"
 def token_identities(
     *,
     affordances: AffordancesConfig,
+    groups: GroupTable,
     enabled_affordances: Collection[str],
     position_rank: int,
     compiled_effect_catalog: EffectCatalog | None,
-    compiled_vfs_profiles: CompiledVFSProfiles | None,
     vfs_variables: tuple[VariableDef, ...],
     traits: DeclaredTraits,
 ) -> tuple[TokenIdentity, ...]:
@@ -1312,8 +1311,8 @@ def token_identities(
     affordance-scope variable's rows carry the variable's traits."""
     identities: list[TokenIdentity] = []
     deployed = set(enabled_affordances)
-    bindings = affordance_slot_bindings(affordances)
-    for var in exposed_variable_declarations(compiled_vfs_profiles, vfs_variables):
+    bindings = affordance_slot_bindings(groups)
+    for var in exposed_variable_declarations(groups, vfs_variables):
         entity = var.reference
         carried = _trait_signature(traits.of("variables", entity))
         if var.scope != VariableScope.AFFORDANCE.value:
@@ -1326,7 +1325,7 @@ def token_identities(
                 signature = ("variable", *static_payload_signature(row, owner_capacity=None), carried)
                 identities.append(TokenIdentity(var.subject, signature, binding.filler_ref))
     if position_rank == 0:
-        for affordance in affordances.affordances:
+        for affordance in group_affordances(affordances, groups):
             if affordance.name not in deployed:
                 continue
             signature = affordance_signature(affordance)
@@ -1427,52 +1426,31 @@ def effect_static_payload(effect: EffectDeclaration) -> tuple[float, ...]:
 # --------------------------------------------------------------------------- capacity (spec §2 table)
 
 
+# Every count below is read from the level's group table. `num_agents` is a batch of independent
+# worlds and never sizes a token type.
+
+
 def self_capacity() -> int:
+    """The observer's own row."""
     return 1
 
 
-def affordance_capacity(*, affordance_count: int) -> int:
-    """Count of affordance instances — the runtime count from `level_summary(name).affordance_count`
-    (affordances.yaml), the only authority for affordance-scope rows."""
-    if affordance_count < 0:
-        raise ValueError("affordance_count must be >= 0")
-    return affordance_count
+def agent_capacity(groups: GroupTable) -> int:
+    """Rows for the other agents of the observer's world: 0 while a world holds one agent, and
+    the type is then absent."""
+    return groups.rows("agent") - 1
 
 
-def _agents_per_world(declared_agents_per_world: int | None) -> int:
-    """`num_agents` is a batch of independent worlds, never a shared-world population (Global
-    Constraints). Absent a declared shared-world count, one agent occupies each world."""
-    if declared_agents_per_world is None:
-        return 1
-    if declared_agents_per_world < 1:
-        raise ValueError(f"declared agents-per-world must be >= 1, got {declared_agents_per_world}")
-    return declared_agents_per_world
+def _effect_scope_owners(groups: GroupTable) -> dict[str, int]:
+    """Per effect scope, how many owners one world holds: the world itself, then the rows of
+    each group kind."""
+    return {"global": 1, **{kind: groups.rows(kind) for kind in GROUP_KINDS}}
 
 
-def agent_capacity(*, declared_agents_per_world: int | None) -> int:
-    """Declared agents-per-world − 1; 0 where no shared-world declaration exists (the type is
-    then structurally absent — every shipped pack today)."""
-    return _agents_per_world(declared_agents_per_world) - 1
-
-
-def item_capacity(*, max_items_in_world: int, max_items_per_agent: int, declared_agents_per_world: int | None) -> int:
-    """`max_items_in_world + max_items_per_agent × agents_per_world` (items.yaml, required fields)."""
-    if max_items_in_world < 0 or max_items_per_agent < 0:
-        raise ValueError("item capacities must be >= 0")
-    return max_items_in_world + max_items_per_agent * _agents_per_world(declared_agents_per_world)
-
-
-def effect_capacity(
-    *,
-    max_active_effects: Mapping[str, int] | None,
-    declared_effect_count: int,
-    declared_agents_per_world: int | None,
-    item_capacity_value: int,
-    affordance_capacity_value: int,
-) -> int:
-    """Σ over EffectScope of declared per-scope budget × that scope's denominator (world = 1,
-    agents-per-world, item capacity, affordance capacity). The budget is REQUIRED (No-Defaults)
-    whenever any effect is declared; with no effects declared the capacity is 0."""
+def effect_capacity(*, max_active_effects: Mapping[str, int] | None, declared_effect_count: int, groups: GroupTable) -> int:
+    """Σ over EffectScope of declared per-scope budget × that scope's owners in one world (the
+    world itself, then each group kind's rows). The budget is REQUIRED (No-Defaults) whenever
+    any effect is declared; with no effects declared the capacity is 0."""
     if declared_effect_count < 0:
         raise ValueError("declared_effect_count must be >= 0")
     if declared_effect_count == 0:
@@ -1487,12 +1465,7 @@ def effect_capacity(
             "required if any effects are declared (spec §2 capacity table, No-Defaults).",
             related=None,
         )
-    denominators = {
-        "global": 1,
-        "agent": _agents_per_world(declared_agents_per_world),
-        "item": item_capacity_value,
-        "affordance": affordance_capacity_value,
-    }
+    denominators = _effect_scope_owners(groups)
     missing = [s for s in EFFECT_SCOPE_VOCABULARY if s not in max_active_effects]
     unknown = [s for s in max_active_effects if s not in EFFECT_SCOPE_VOCABULARY]
     if missing or unknown:
@@ -1529,17 +1502,9 @@ def variable_element_capacity(variables: Iterable[ExposedVariable]) -> int:
 # --------------------------------------------------------------------------- canonical slot bindings
 
 
-def variable_element_bindings(
-    compiled_vfs_profiles: CompiledVFSProfiles | None,
-    vfs_variables: tuple[VariableDef, ...],
-    *,
-    item_capacity_value: int,
-    affordance_bindings: tuple[SlotBinding, ...],
-) -> tuple[SlotBinding, ...]:
+def variable_element_bindings(groups: GroupTable, vfs_variables: tuple[VariableDef, ...]) -> tuple[SlotBinding, ...]:
     """Derive variable-element bindings in registry declaration order."""
-    bindings, _contexts = _variable_element_artifacts(
-        compiled_vfs_profiles, vfs_variables, item_capacity_value=item_capacity_value, affordance_bindings=affordance_bindings
-    )
+    bindings, _contexts = _variable_element_artifacts(groups, vfs_variables)
     return bindings
 
 
@@ -1554,13 +1519,11 @@ _ITEM_VAR_TYPE_TO_TOKEN_TYPE: Final[Mapping[str, str]] = {
 }
 
 
-def exposed_variable_declarations(
-    compiled_vfs_profiles: CompiledVFSProfiles | None,
-    vfs_variables: tuple[VariableDef, ...],
-) -> tuple[ExposedVariable, ...]:
+def exposed_variable_declarations(groups: GroupTable, vfs_variables: tuple[VariableDef, ...]) -> tuple[ExposedVariable, ...]:
     """Every exposed declaration as the token derivations see it: registry variables in
-    declaration order, then item-profile variables (``owner_slot`` None — one declaration,
-    however many item slots it will bind against). Access policy is checked for every
+    declaration order, then the members of each roster of the group table in table order
+    (``owner_slot`` None: one declaration, however many arena rows it will bind against). A
+    roster is listed once, however many groups name it. Access policy is checked for every
     variable, exposed or not."""
     declarations: list[ExposedVariable] = []
     for var_def in vfs_variables:
@@ -1604,36 +1567,35 @@ def exposed_variable_declarations(
             )
         )
 
-    if compiled_vfs_profiles is not None:
-        for profile_name, item_profile in (compiled_vfs_profiles.item_profiles or {}).items():
-            for compiled_var in item_profile.variables:
-                subject = TokenSubject("variable", compiled_var.name, profile_name)
-                _require_static_access(subject, compiled_var.readable_by, compiled_var.writable_by, compiled_var.exposed_to)
-                if not compiled_var.exposed_to:
-                    continue
-                mapped_type = _ITEM_VAR_TYPE_TO_TOKEN_TYPE.get(compiled_var.type)
-                if mapped_type is None:
-                    raise TokenSpecRefusalError(
-                        ErrorCode.TOKEN_EXPOSURE,
-                        subject,
-                        f"{subject.display} declares type {compiled_var.type!r}, which has no token dtype landing yet — "
-                        "supported compiled item types are float (authored scalar), bool, and *_ref.",
-                        related=None,
-                    )
-                declarations.append(
-                    ExposedVariable(
-                        f"{profile_name}.{compiled_var.name}",
-                        "item",
-                        str(compiled_var.semantic_type),
-                        mapped_type,
-                        compiled_var.lifetime,
-                        compiled_var.initial_value,
-                        (),
-                        compiled_var.normalization,
-                        compiled_var.bounds,
-                        item_profile=profile_name,
-                    )
+    for roster in groups.rosters:
+        for compiled_var in roster.members:
+            subject = TokenSubject("variable", compiled_var.name, roster.name)
+            _require_static_access(subject, compiled_var.readable_by, compiled_var.writable_by, compiled_var.exposed_to)
+            if not compiled_var.exposed_to:
+                continue
+            mapped_type = _ITEM_VAR_TYPE_TO_TOKEN_TYPE.get(compiled_var.type)
+            if mapped_type is None:
+                raise TokenSpecRefusalError(
+                    ErrorCode.TOKEN_EXPOSURE,
+                    subject,
+                    f"{subject.display} declares type {compiled_var.type!r}, which has no token dtype landing yet — "
+                    "supported compiled item types are float (authored scalar), bool, and *_ref.",
+                    related=None,
                 )
+            declarations.append(
+                ExposedVariable(
+                    f"{roster.name}.{compiled_var.name}",
+                    "item",
+                    str(compiled_var.semantic_type),
+                    mapped_type,
+                    compiled_var.lifetime,
+                    compiled_var.initial_value,
+                    (),
+                    compiled_var.normalization,
+                    compiled_var.bounds,
+                    item_profile=roster.name,
+                )
+            )
     return tuple(declarations)
 
 
@@ -1652,15 +1614,14 @@ def _require_static_access(
 
 
 def _variable_element_artifacts(
-    compiled_vfs_profiles: CompiledVFSProfiles | None,
-    vfs_variables: tuple[VariableDef, ...],
-    *,
-    item_capacity_value: int,
-    affordance_bindings: tuple[SlotBinding, ...],
+    groups: GroupTable, vfs_variables: tuple[VariableDef, ...]
 ) -> tuple[tuple[SlotBinding, ...], tuple[tuple[float, ...], ...]]:
     """Derive variable bindings and their complete fixed payloads in one pass. An exposed
-    affordance-scope variable binds one row per affordance token slot."""
-    declarations = exposed_variable_declarations(compiled_vfs_profiles, vfs_variables)
+    affordance-scope variable binds one row per affordance token slot, and an exposed roster
+    member one row per row of the item arena."""
+    item_capacity_value = groups.rows("item")
+    affordance_bindings = affordance_slot_bindings(groups)
+    declarations = exposed_variable_declarations(groups, vfs_variables)
     item_declarations = [exposed for exposed in declarations if exposed.item_profile is not None]
     if item_declarations and item_capacity_value <= 0:
         names = ", ".join(exposed.reference for exposed in item_declarations)
@@ -1721,22 +1682,11 @@ def _variable_element_artifacts(
     return tuple(bindings), tuple(contexts)
 
 
-def effect_slot_refs(
-    *,
-    max_active_effects: Mapping[str, int] | None,
-    declared_agents_per_world: int | None,
-    item_capacity_value: int,
-    affordance_capacity_value: int,
-) -> tuple[str, ...]:
+def effect_slot_refs(*, max_active_effects: Mapping[str, int] | None, groups: GroupTable) -> tuple[str, ...]:
     """Derive the exact scope-blocked effect slot references."""
     if max_active_effects is None:
         return ()
-    denominators = {
-        "global": 1,
-        "agent": _agents_per_world(declared_agents_per_world),
-        "item": item_capacity_value,
-        "affordance": affordance_capacity_value,
-    }
+    denominators = _effect_scope_owners(groups)
     refs: list[str] = []
     for scope in EFFECT_SCOPE_VOCABULARY:
         block = max_active_effects[scope] * denominators[scope]
@@ -1744,16 +1694,34 @@ def effect_slot_refs(
     return tuple(refs)
 
 
-def affordance_slot_bindings(affordances: AffordancesConfig) -> tuple[SlotBinding, ...]:
-    """The affordance token's slot bindings: one static slot per declared affordance, in
-    declaration order. Every affordance-bound row (an affordance-scope variable's) reuses them."""
-    affordance_names = [affordance.name for affordance in affordances.affordances]
-    if len(set(affordance_names)) != len(affordance_names):
-        raise ValueError("The affordances declaration contains duplicate names; affordance token identity must be unique")
+def affordance_slot_bindings(groups: GroupTable) -> tuple[SlotBinding, ...]:
+    """The affordance token's slot bindings: one static slot per affordance group, in table
+    order. Every affordance-bound row (an affordance-scope variable's) reuses them. The table
+    refuses two affordance groups of one name, so each slot's reference is unique."""
+    affordance_groups = groups.of_kind("affordance")
+    for group in affordance_groups:
+        if group.capacity != 1:
+            raise ValueError(
+                f"The affordance group {group.name!r} has capacity {group.capacity}; several instances of one affordance are "
+                "not built, so its slot would have no single owner"
+            )
     return tuple(
-        SlotBinding(slot_index=index, filler_kind="static", filler_ref=affordance.name, scope=None)
-        for index, affordance in enumerate(affordances.affordances)
+        SlotBinding(slot_index=index, filler_kind="static", filler_ref=group.name, scope=None)
+        for index, group in enumerate(affordance_groups)
     )
+
+
+def group_affordances(affordances: AffordancesConfig, groups: GroupTable) -> tuple[AffordanceParamConfig, ...]:
+    """Each affordance group's declared parameters, in table order. The group table says which
+    affordances a level has; their parameters stay in the affordances declaration."""
+    declared = {affordance.name: affordance for affordance in affordances.affordances}
+    names = tuple(group.name for group in groups.of_kind("affordance"))
+    if len(declared) != len(affordances.affordances) or set(names) != set(declared):
+        raise ValueError(
+            f"The group table's affordance groups {list(names)} are not the affordances declaration's "
+            f"{[affordance.name for affordance in affordances.affordances]}; both must come from one level"
+        )
+    return tuple(declared[name] for name in names)
 
 
 def structure_ref(region: GridRegion) -> str:
@@ -1766,34 +1734,32 @@ def structure_ref(region: GridRegion) -> str:
 def canonical_token_bindings(
     *,
     structure_regions: tuple[GridRegion, ...],
-    affordances: AffordancesConfig,
-    items_catalog: ItemsCatalogConfig | None,
+    groups: GroupTable,
     compiled_effect_catalog: EffectCatalog | None,
-    compiled_vfs_profiles: CompiledVFSProfiles | None,
     vfs_variables: tuple[VariableDef, ...],
 ) -> tuple[tuple[TokenType, tuple[SlotBinding, ...]], ...]:
     """Derive every token type's complete slot bindings from persisted authorities.
 
     This is the single compiler/loader boundary for token capacity, binding order,
-    references, and static signatures. It never reads an existing ``TokenSpec``.
+    references, and static signatures. Every count of instances comes from the level's group
+    table. It never reads an existing ``TokenSpec``.
     """
     structure_bindings = tuple(
         SlotBinding(slot_index=index, filler_kind="static", filler_ref=structure_ref(region), scope=None)
         for index, region in enumerate(structure_regions)
     )
 
-    affordance_bindings = affordance_slot_bindings(affordances)
+    affordance_bindings = affordance_slot_bindings(groups)
 
-    if items_catalog is None:
-        item_capacity_value = 0
-    else:
-        item_capacity_value = item_capacity(
-            max_items_in_world=items_catalog.max_items_in_world,
-            max_items_per_agent=items_catalog.max_items_per_agent,
-            declared_agents_per_world=None,
+    other_agents = agent_capacity(groups)
+    if other_agents != 0:
+        raise ValueError(
+            f"The agent group {groups.agent.name!r} has capacity {groups.agent.capacity}, which needs {other_agents} `agent` "
+            "token row(s) for the other agents of a world; those rows are not built"
         )
+
     item_bindings = tuple(
-        SlotBinding(slot_index=index, filler_kind="dynamic", filler_ref=f"item:{index}", scope=None) for index in range(item_capacity_value)
+        SlotBinding(slot_index=index, filler_kind="dynamic", filler_ref=f"item:{index}", scope=None) for index in range(groups.rows("item"))
     )
 
     if compiled_effect_catalog is not None:
@@ -1803,18 +1769,9 @@ def canonical_token_bindings(
         declared_effect_count = 0
         max_active_effects = None
     expected_effect_capacity = effect_capacity(
-        max_active_effects=max_active_effects,
-        declared_effect_count=declared_effect_count,
-        declared_agents_per_world=None,
-        item_capacity_value=item_capacity_value,
-        affordance_capacity_value=len(affordance_bindings),
+        max_active_effects=max_active_effects, declared_effect_count=declared_effect_count, groups=groups
     )
-    effect_refs = effect_slot_refs(
-        max_active_effects=max_active_effects if declared_effect_count else None,
-        declared_agents_per_world=None,
-        item_capacity_value=item_capacity_value,
-        affordance_capacity_value=len(affordance_bindings),
-    )
+    effect_refs = effect_slot_refs(max_active_effects=max_active_effects if declared_effect_count else None, groups=groups)
     if len(effect_refs) != expected_effect_capacity:
         raise ValueError(
             "Effect token slot layout disagrees with its declared capacity; canonical effect derivations must "
@@ -1830,9 +1787,7 @@ def canonical_token_bindings(
         "agent": (),
         "item": item_bindings,
         "effect": effect_bindings,
-        "variable_element": variable_element_bindings(
-            compiled_vfs_profiles, vfs_variables, item_capacity_value=item_capacity_value, affordance_bindings=affordance_bindings
-        ),
+        "variable_element": variable_element_bindings(groups, vfs_variables),
         "structure": structure_bindings,
     }
     return tuple((type_name, by_type[type_name]) for type_name in TOKEN_TYPE_ROSTER)
@@ -1866,12 +1821,12 @@ def lower_token_contexts(
     position_rank: int,
     structure_regions: tuple[GridRegion, ...],
     affordances: AffordancesConfig,
-    items_catalog: ItemsCatalogConfig | None,
+    groups: GroupTable,
     compiled_effect_catalog: EffectCatalog | None,
-    compiled_vfs_profiles: CompiledVFSProfiles | None,
     vfs_variables: tuple[VariableDef, ...],
 ) -> tuple[tuple[TokenType, tuple[tuple[float, ...], ...], tuple[TokenContext, ...]], ...]:
-    """Derive each type's immutable fixed payload table from persisted declarations."""
+    """Derive each type's immutable fixed payload table from persisted declarations. The group
+    table says which rows exist; ``affordances`` supplies each affordance group's parameters."""
     rank = require_position_rank(position_rank, substrate_type="compiled TokenSpec")
     rank_value = rank / MAX_POSITION_RANK
     rank_context = {"position_rank": rank_value}
@@ -1881,28 +1836,15 @@ def lower_token_contexts(
     )
     affordance_contexts = tuple(
         _fixed_payload("affordance", rank_context | dict(zip(affordance_static_features, affordance_signature(affordance), strict=True)))
-        for affordance in affordances.affordances
+        for affordance in group_affordances(affordances, groups)
     )
 
     # Geometry is observer-dependent. Fixed coordinates here would reveal hidden cells.
     structure_contexts = tuple(_fixed_payload("structure", rank_context) for _ in structure_regions)
 
-    if items_catalog is None:
-        item_capacity_value = 0
-    else:
-        item_capacity_value = item_capacity(
-            max_items_in_world=items_catalog.max_items_in_world,
-            max_items_per_agent=items_catalog.max_items_per_agent,
-            declared_agents_per_world=None,
-        )
-    item_contexts = tuple(_fixed_payload("item", rank_context) for _ in range(item_capacity_value))
+    item_contexts = tuple(_fixed_payload("item", rank_context) for _ in range(groups.rows("item")))
 
-    _variable_bindings, variable_contexts = _variable_element_artifacts(
-        compiled_vfs_profiles,
-        vfs_variables,
-        item_capacity_value=item_capacity_value,
-        affordance_bindings=affordance_slot_bindings(affordances),
-    )
+    _variable_bindings, variable_contexts = _variable_element_artifacts(groups, vfs_variables)
 
     effect_contexts = tuple(
         TokenContext(
@@ -2179,7 +2121,6 @@ __all__ = [
     "TokenSubject",
     "TokenType",
     "TokenTypeSchema",
-    "affordance_capacity",
     "affordance_rows",
     "affordance_slot_bindings",
     "affordance_signature",
@@ -2195,6 +2136,7 @@ __all__ = [
     "element_coordinate_block",
     "encode_bound",
     "exposed_variable_declarations",
+    "group_affordances",
     "degraded_lines",
     "identity_keys",
     "trait_entity",
@@ -2206,7 +2148,6 @@ __all__ = [
     "identity_table_types",
     "slot_key_rows",
     "catalog_selected_types",
-    "item_capacity",
     "mean_census_advisory",
     "normalization_param_vector",
     "normalize_declared_scalar",

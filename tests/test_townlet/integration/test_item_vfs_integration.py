@@ -6,7 +6,6 @@ import torch
 
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.dto.token_spec import item_capacity
 
 
 def test_item_vfs_profile_driven_end_to_end():
@@ -62,11 +61,9 @@ def test_item_vfs_profile_driven_end_to_end():
     # carried slots, the same per-world capacity the token spec allocates; items are per
     # world, S1); max_vars_across_profiles = 1 (food and medical both have 1 var)
     catalog = env.universe.items_catalog
-    expected_slots = item_capacity(
-        max_items_in_world=catalog.max_items_in_world,
-        max_items_per_agent=catalog.max_items_per_agent,
-        declared_agents_per_world=None,
-    )
+    # One agent per world: the ground cap plus one bag.
+    expected_slots = catalog.max_items_in_world + catalog.max_items_per_agent
+    assert env.universe.group_table(env.level_name).rows("item") == expected_slots
     assert env.items_per_world == expected_slots == env.token_spec.get_type("item").capacity
     assert (
         env.vfs_registry.item_vfs.shape[0] == env.num_agents * expected_slots

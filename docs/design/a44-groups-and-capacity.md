@@ -1,10 +1,11 @@
 # A44 groups and capacity: design and implementation plan
 
-Status: **ruled on 18 December 2026, not built.** This is the plan for activity A44, the first
-track of step B (several agents per world). It does not implement anything. It was corrected on
-17 December 2026 after an independent review; the next section says what changed. The owner
-accepted the five recommendations of section 9.2 on 18 December
-([rulings](#rulings-18-december-2026)). Building follows the staging of section 7.
+Status: **ruled on 18 December 2026. S1 is built; nothing after it is.** This is the plan for
+activity A44, the first track of step B (several agents per world). It was written before any of
+it was built, and section 7.2 marks each step as it is built. It was corrected on 17 December
+2026 after an independent review; the next section says what changed. The owner accepted the
+five recommendations of section 9.2 on 18 December ([rulings](#rulings-18-december-2026)).
+Building follows the staging of section 7.
 
 Basis: the release line at `f294a04a` (declaration schema 4.0.0, compiled schema 1.94,
 checkpoint format 36, encoding `token-2.1`, transport `compact-1`). Paths are under
@@ -1327,8 +1328,8 @@ Each step is one PR and passes all of:
 - `uv run ruff check .`
 - `uv run black --check src tests scripts`
 - `uv run mypy src/townlet`
-- the no-defaults lint at its ceiling of 262 (`scripts/no_defaults_lint.py`); the ceiling does
-  not rise
+- the no-defaults lint at its ceiling (`scripts/no_defaults_lint.py`; 262 at the basis, 261
+  after S1); the ceiling does not rise
 - compiler CLI validation of all 61 packs: 58 valid covering 83 levels, 3 negative fixtures
   failing as expected (`scripts/validate_compiler_cli.py`)
 - the full test suite on CPU
@@ -1345,7 +1346,7 @@ unchanged, and a test asserts it by compiling all 61 packs before and after.
 
 | Step | What | Identity |
 | --- | --- | --- |
-| S1 | The group table, derived in memory from today's declarations and not yet stored in the compiled artifact. The capacity, binding, member-row and presence functions read it. A group's roster is its profile, and two groups may share one until B1. | Preserves |
+| S1 | The group table, derived in memory from today's declarations and not yet stored in the compiled artifact. The capacity, binding, member-row and presence functions read it. A group's roster is its profile, and two groups may share one until B1. **Built** (`universe/dto/group_table.py`), except that the presence functions still read the compiled spec, which carries all they need until B2. | Preserves |
 | S2 | The catalog made general, as step 2 of the selector design: the Python field becomes `catalog_contexts`; the selector rule is a table; the name branches go; the `_identity_key` fall-through becomes an error. The compiled artifact key and the two hash keys keep their names. | Preserves |
 | S3 | The collection storage type under `InventoryState`, built from `max_items_per_agent`, with the bag's isolation check. | Preserves |
 | M1 | The join measurement of 6.3, in `scripts/`. | Preserves |

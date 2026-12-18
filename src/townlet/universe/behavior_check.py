@@ -281,16 +281,17 @@ def _aliased_item_types(universe: CompiledUniverse, level: CompiledUniverse.Leve
     items = level.interactions.items
     if items is None:
         return ()
+    groups = universe.group_table(level.level_name)
     identities = token_identities(
         affordances=level.affordances,
+        groups=groups,
         enabled_affordances=level.settings.enabled_affordances,
         position_rank=level.token_spec.position_rank,
         compiled_effect_catalog=universe.compiled_effect_catalog,
-        compiled_vfs_profiles=universe.compiled_vfs_profiles,
         vfs_variables=level.vfs_variables,
         traits=declared_traits(universe.declared_variables, universe.declared_effects, level.affordances),
     )
-    return aliased_item_types(items.item_types, level.brain, identities)
+    return aliased_item_types(groups, items.item_types, level.brain, identities)
 
 
 def _stored_variables(variables: Mapping[str, VariableDef]) -> tuple[str, ...]:

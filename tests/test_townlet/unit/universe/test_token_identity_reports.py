@@ -22,6 +22,7 @@ from townlet.universe.compilers.observation import (
     presence_varies,
     token_identity_reports,
 )
+from townlet.universe.dto.group_table import derive_group_table
 from townlet.universe.dto.token_spec import (
     PAYLOAD_SCHEMAS,
     TOKEN_TRANSPORT_VERSION,
@@ -111,12 +112,11 @@ def _declared_spec(
     """A token spec derived from declarations the way the observation compiler derives it (walls on a 3x3 grid)."""
     config = AffordancesConfig(version="1.0", traits={}, affordances=list(affordances))
     regions = blocked_regions(walls, (3, 3), ("clamp", "clamp"))
+    groups = derive_group_table(affordances=config, items_catalog=None, compiled_vfs_profiles=None)
     bindings = canonical_token_bindings(
         structure_regions=regions,
-        affordances=config,
-        items_catalog=None,
+        groups=groups,
         compiled_effect_catalog=None,
-        compiled_vfs_profiles=None,
         vfs_variables=variables,
     )
     contexts = {
@@ -125,9 +125,8 @@ def _declared_spec(
             position_rank=rank,
             structure_regions=regions,
             affordances=config,
-            items_catalog=None,
+            groups=groups,
             compiled_effect_catalog=None,
-            compiled_vfs_profiles=None,
             vfs_variables=variables,
         )
     }

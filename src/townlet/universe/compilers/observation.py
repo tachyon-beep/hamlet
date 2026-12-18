@@ -22,6 +22,7 @@ from townlet.config.variables_config import VariablesConfig
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.programs import CompiledItemType, item_behavior
 from townlet.substrate.base import SpatialSubstrate
+from townlet.universe.dto.group_table import GroupTable, derive_group_table
 from townlet.universe.dto.token_spec import (
     AFFORDANCE_SIGNATURE_WIDTH,
     PAYLOAD_SCHEMAS,
@@ -744,13 +745,14 @@ def _anonymous_affordances(
 
 
 def aliased_item_types(
-    item_types: Sequence[CompiledItemType], brain: BrainConfig, identities: Iterable[TokenIdentity]
+    groups: GroupTable, item_types: Sequence[CompiledItemType], brain: BrainConfig, identities: Iterable[TokenIdentity]
 ) -> tuple[AliasedItemTypesReport, ...]:
     """Pairs of catalogued item types that act differently and that this brain observes as the same.
 
     An item type owns what acting on an item does (``item_behavior``); the ``item`` token carries
-    no type, so a type reaches the brain only through the variables its profile exposes. Two
-    types are aliased:
+    no type, so a type reaches the brain only through the variables its profile exposes. Which
+    profile that is comes from the group table: a type is an item group and the profile is its
+    roster. Two types are aliased:
 
     - for a set encoder under ``slot_identity: none``, when the tokens their profiles' exposed
       variables publish are equal as a multiset: each variable's static signature and traits, as
@@ -762,8 +764,13 @@ def aliased_item_types(
 
     Every catalogued type is compared, whether or not this level places or spawns it. A report,
     never a refusal or a stamp: a pack may be partially observed on purpose."""
+    type_profiles: list[str] = []
+    for item_type in item_types:
+        roster = groups.group("item", item_type.id).roster
+        assert roster is not None
+        type_profiles.append(roster)
     # Per profile a catalogued type uses, the tokens its exposed variables publish.
-    rows: dict[str, Counter[tuple[object, ...]]] = {item_type.item_profile: Counter() for item_type in item_types}
+    rows: dict[str, Counter[tuple[object, ...]]] = {profile: Counter() for profile in type_profiles}
     for declaration in identities:
         profile = declaration.subject.item_profile
         if declaration.subject.kind == "variable" and profile in rows:
@@ -774,18 +781,20 @@ def aliased_item_types(
     by_signature = isinstance(encoder, TokenSetConfig) and encoder.slot_identity == "none"
     behaviors = [item_behavior(item_type) for item_type in item_types]
     reports: list[AliasedItemTypesReport] = []
-    for index, (first, first_behavior) in enumerate(zip(item_types, behaviors, strict=True)):
-        for second, second_behavior in zip(item_types[index + 1 :], behaviors[index + 1 :], strict=True):
+    for index, (first, first_behavior, first_profile) in enumerate(zip(item_types, behaviors, type_profiles, strict=True)):
+        for second, second_behavior, second_profile in zip(
+            item_types[index + 1 :], behaviors[index + 1 :], type_profiles[index + 1 :], strict=True
+        ):
             differs = tuple(field for field, value in first_behavior.items() if value != second_behavior[field])
             if not differs:
                 continue
-            profiles = (first.item_profile, second.item_profile)
+            profiles = (first_profile, second_profile)
             cause: ItemAliasCause
-            if first.item_profile == second.item_profile:
+            if first_profile == second_profile:
                 cause = "shared_profile"
-            elif not rows[first.item_profile] and not rows[second.item_profile]:
+            elif not rows[first_profile] and not rows[second_profile]:
                 cause = "nothing_exposed"
-            elif by_signature and rows[first.item_profile] == rows[second.item_profile]:
+            elif by_signature and rows[first_profile] == rows[second_profile]:
                 cause = "equal_rows"
             else:
                 continue
@@ -854,7 +863,8 @@ class ObservationCompiler:
     ) -> tuple[TokenSpec, tuple[str, ...], tuple[BindingDegradation, ...]]:
         """Compile the TokenSpec for one level (token-obs spec §§1–2).
 
-        Capacities follow the spec §2 table through ``token_spec.py``'s derivations:
+        Capacities follow the spec §2 table through ``token_spec.py``'s derivations, which read
+        the level's group table (``group_table.py``), derived here once:
 
         - ``effect``: Σ per-scope declared budget × denominator; the budget is required
           by the effects DTO whenever any effect is declared (No-Defaults).
@@ -862,9 +872,9 @@ class ObservationCompiler:
           canonical registry and item variables with authored ``exposed_to``.
           Exposure-rule failures (unbounded kind, ``one_hot``, ``rank_scaled``, missing
           normalization) are compile refusals.
-        - ``agent``: 0 — no shared-world declaration surface exists; ``num_agents`` is
-          a batch of independent worlds and must never size this (plan Global
-          Constraints).
+        - ``agent``: the agent group's rows less the observer, which is 0 while the group
+          holds one agent; ``num_agents`` is a batch of independent worlds and must never
+          size this (plan Global Constraints).
 
         What the level's EFFECTIVE brain cannot bind is decided by ``binding_findings``:
         twins (declarations of one kind with equal static identity) enter it as affordances
@@ -912,13 +922,13 @@ class ObservationCompiler:
 
         position_rank = require_position_rank(substrate.position_dim, substrate_type=type(substrate).__name__)
         structure_regions = substrate.blocked_regions()
+        # The one source of instance counts, rosters and the arena's size for everything below.
+        groups = derive_group_table(affordances=affordances, items_catalog=items_catalog, compiled_vfs_profiles=compiled_vfs_profiles)
 
         bindings = canonical_token_bindings(
             structure_regions=structure_regions,
-            affordances=affordances,
-            items_catalog=items_catalog,
+            groups=groups,
             compiled_effect_catalog=compiled_effect_catalog,
-            compiled_vfs_profiles=compiled_vfs_profiles,
             vfs_variables=vfs_variables,
         )
         contexts = {
@@ -927,9 +937,8 @@ class ObservationCompiler:
                 position_rank=position_rank,
                 structure_regions=structure_regions,
                 affordances=affordances,
-                items_catalog=items_catalog,
+                groups=groups,
                 compiled_effect_catalog=compiled_effect_catalog,
-                compiled_vfs_profiles=compiled_vfs_profiles,
                 vfs_variables=vfs_variables,
             )
         }
@@ -965,10 +974,10 @@ class ObservationCompiler:
                 brain,
                 token_identities(
                     affordances=affordances,
+                    groups=groups,
                     enabled_affordances=enabled_affordances,
                     position_rank=position_rank,
                     compiled_effect_catalog=compiled_effect_catalog,
-                    compiled_vfs_profiles=compiled_vfs_profiles,
                     vfs_variables=vfs_variables,
                     traits=traits,
                 ),

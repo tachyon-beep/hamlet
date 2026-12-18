@@ -114,8 +114,8 @@ items:
 ```
 
 **Item arena.** The number of item slots a universe can hold is
-`max_items_in_world + max_items_per_agent × agents_per_world` (`token_spec.item_capacity`; one
-agent per world until a shared-world count is declared). Either capacity alone may be 0:
+`max_items_in_world + max_items_per_agent × agents_per_world` (the group table's `arena_rows`,
+`universe/dto/group_table.py`; one agent per world until a shared-world count is declared). Either capacity alone may be 0:
 `max_items_per_agent: 0` is a world with items on the ground and no inventory (no `GET`,
 `USE_SLOT_*` or `DROP_SLOT_*` actions are composed), and `max_items_in_world: 0` is inventories
 with nothing on the ground. A catalog that declares item types with **both** capacities 0 has no

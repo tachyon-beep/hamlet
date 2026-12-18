@@ -1,5 +1,6 @@
 """Tests for profile-driven item VFS storage."""
 
+import pytest
 import torch
 
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
@@ -158,3 +159,10 @@ def test_registry_item_storage_has_correct_shape():
     assert registry.item_vfs.shape == (40, 2)  # 4 worlds x 10 rows, 2 vars (max across profiles)
     assert registry.max_items == 40
     assert [registry.item_world(row) for row in (0, 9, 10, 39)] == [0, 0, 1, 3]
+
+
+@pytest.mark.parametrize("item_profiles", [None, {}], ids=["none", "empty"])
+def test_registry_refuses_an_item_arena_without_item_profiles(item_profiles):
+    """Arena rows need a profile to give their columns a meaning."""
+    with pytest.raises(ValueError, match=r"Item VFS requested \(max_items>0\) but no item_profiles were provided\."):
+        VariableRegistry(variables=[], num_agents=2, device=torch.device("cpu"), items_per_world=3, item_profiles=item_profiles)
