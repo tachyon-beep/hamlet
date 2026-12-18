@@ -58,7 +58,7 @@ from townlet.environment.token_publishers import (
 from townlet.items import InventoryState, ItemActionHandler, ItemManager
 from townlet.universe.compilers.legality import Gate
 from townlet.universe.dto import RuntimeActionSpace
-from townlet.universe.dto.token_spec import encode_effect_duration, item_capacity
+from townlet.universe.dto.token_spec import encode_effect_duration
 from townlet.vfs.evaluator import VFSEvaluator
 from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace
 from townlet.vfs.profiles import CompiledGlobalProfile
@@ -865,17 +865,9 @@ class VectorizedHamletEnv:
         self.vfs_variables: list[VariableDef] = list(self.level.vfs_variables)
 
         # Items are per world (S1). One world's arena is its ground slots plus its agents'
-        # carried slots (`item_capacity`, the same count that sizes the `item` token); the
-        # registry holds one such block per world, flat: row = world * C + slot.
-        self.items_per_world = (
-            item_capacity(
-                max_items_in_world=universe.items_catalog.max_items_in_world,
-                max_items_per_agent=universe.items_catalog.max_items_per_agent,
-                declared_agents_per_world=None,
-            )
-            if universe.items_catalog
-            else 0
-        )
+        # carried slots, read from the level's group table (the same count that sizes the
+        # `item` token); the registry holds one such block per world, flat: row = world * C + slot.
+        self.items_per_world = universe.group_table(self.level_name).arena_rows
         item_profiles = None
         if universe.compiled_vfs_profiles is not None:
             item_profiles = universe.compiled_vfs_profiles.item_profiles

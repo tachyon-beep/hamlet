@@ -53,6 +53,7 @@ from townlet.universe.dto import (
     RuntimeActionSpace,
     UniverseMetadata,
 )
+from townlet.universe.dto.group_table import GroupTable, derive_group_table
 from townlet.universe.dto.token_spec import (
     EFFECT_SCOPE_VOCABULARY,
     MAX_POSITION_RANK,
@@ -539,6 +540,15 @@ class CompiledUniverse:
         if level_name not in self.all_levels:
             raise ValueError(f"Level '{level_name}' not found. Available: {list(self.all_levels.keys())}")
         return self.all_levels[level_name]
+
+    def group_table(self, level_name: str) -> GroupTable:
+        """The level's group table, derived from the stored declarations. The artifact does not
+        store it; the compiler derives the same table from the same declarations."""
+        return derive_group_table(
+            affordances=self.get_level(level_name).affordances,
+            items_catalog=self.items_catalog,
+            compiled_vfs_profiles=self.compiled_vfs_profiles,
+        )
 
     def with_run_seed(self, level_name: str, seed: int) -> CompiledUniverse:
         """The launch view of this artifact whose selected level runs on an explicit seed.
