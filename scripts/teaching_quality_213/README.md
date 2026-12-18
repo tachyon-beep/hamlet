@@ -267,8 +267,9 @@ in `results/training_smoke.txt`. Its numbers are not results.
 
 ### Run the declared experiment
 
-From the repository root, on the machine that ran the learning study, with the
-environment synced (`uv sync --locked --all-extras`):
+From the repository root, with the environment synced (`uv sync --locked --all-extras`).
+The declaration's amendment of 18 December makes the runs in a 4-core container with
+`--jobs 3`; the command below is the one for a machine with six free cores:
 
 ```sh
 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \

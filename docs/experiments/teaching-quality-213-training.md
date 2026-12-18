@@ -12,8 +12,9 @@ the learner.
 This step declares six training runs of the declared learner on L0_5: three seeds as the
 study trained them and three seeds with one change to exploration.
 
-**Status, 17 December 2026: nothing has been trained and there are no results.** The
-six runs are to be made on the machine that ran the learning study, with one command.
+**Status, 18 December 2026: nothing has been trained and there are no results.** The
+six runs are to be made in the development container, with one command (see the
+[amendment of 18 December](#amendments)).
 What has run so far is listed under [Cost and feasibility](#cost-and-feasibility): short
 timing launches and a wiring test, all on CPU in a development container. Nothing was
 run on CUDA, and nothing here says anything about CUDA.
@@ -427,3 +428,24 @@ measures and the decision rule are unchanged.
 - **The study's records.** The section above was added.
 - **What had been seen.** The six timing launches, the stopped starts and the wiring
   test described under Cost and feasibility. No held-out evaluation of a declared run.
+
+**18 December 2026, before any training result existed.** Made before any declared run
+was started again. The arms, the one change, the seeds, the budget, the cohorts, the
+held-out measures and the decision rule are unchanged.
+
+- **Where the runs are made.** In the 4-core development container, not on the machine
+  that ran the learning study. That machine was in use by other work and the owner chose
+  not to wait for it. The device is still CPU with one thread per process.
+- **Jobs.** `--jobs 3` in place of `--jobs 6`. The expected wall time is about 4 hours
+  (inferred, from the timing launches above).
+- **What this changes about the control.** The control arm's check against the study
+  now compares runs made on a different machine. The check is the tolerance rule
+  declared above, not bit equality, and it is unchanged. If a control seed fails it, the
+  finding is the one already declared: the study's L0_5 outcome does not repeat on this
+  machine and code. A different CPU is then one possible cause among others, and the
+  result does not separate them.
+- **The study's records.** The read-only count from the study's existing training runs
+  has not been made, because those runs exist only on the study's machine. It stays a
+  separate check and decides nothing here.
+- **What had been seen.** Nothing new since the amendment of 17 December. No declared
+  run has published a checkpoint or been evaluated.
