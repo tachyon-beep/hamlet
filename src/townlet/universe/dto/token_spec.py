@@ -1532,7 +1532,7 @@ _ITEM_VAR_TYPE_TO_TOKEN_TYPE: Final[Mapping[str, str]] = {
 def exposed_variable_declarations(groups: GroupTable, vfs_variables: tuple[VariableDef, ...]) -> tuple[ExposedVariable, ...]:
     """Every exposed declaration as the token derivations see it: registry variables in
     declaration order, then the members of each roster of the group table in table order
-    (``owner_slot`` None — one declaration, however many arena rows it will bind against). A
+    (``owner_slot`` None: one declaration, however many arena rows it will bind against). A
     roster is listed once, however many groups name it. Access policy is checked for every
     variable, exposed or not."""
     declarations: list[ExposedVariable] = []
