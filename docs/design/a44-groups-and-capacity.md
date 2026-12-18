@@ -1,8 +1,10 @@
 # A44 groups and capacity: design and implementation plan
 
-Status: **design and plan, not built.** This is the plan for activity A44, the first track of
-step B (several agents per world). It does not implement anything. It was corrected on
-17 December 2026 after an independent review; the next section says what changed.
+Status: **ruled on 18 December 2026, not built.** This is the plan for activity A44, the first
+track of step B (several agents per world). It does not implement anything. It was corrected on
+17 December 2026 after an independent review; the next section says what changed. The owner
+accepted the five recommendations of section 9.2 on 18 December
+([rulings](#rulings-18-december-2026)). Building follows the staging of section 7.
 
 Basis: the release line at `f294a04a` (declaration schema 4.0.0, compiled schema 1.94,
 checkpoint format 36, encoding `token-2.1`, transport `compact-1`). Paths are under
@@ -1576,6 +1578,21 @@ Only what blocks the first step or is expensive to reverse.
 - *Cost to reverse.* Removing the field later moves `brain_hash` on the same 13 packs again.
 - *Evidence.* Section 4.3; `docs/design/item-identity-selector.md:346-349`;
   `universe/families.py:456-465`.
+
+### Rulings (18 December 2026)
+
+The owner accepted all five recommendations of 9.2 as written.
+
+| Question | Ruled |
+| --- | --- |
+| 1 | (a): one pooled item arena, a selector lane on the item row, capacity as a limit on live instances. |
+| 2 | (a): the two `effect_`-prefixed hash keys keep their names; the lane is conditional. |
+| 3 | (a): a `groups` family now, in all 61 packs; A45 and A46 each add a field. |
+| 4 | (b), if M1 confirms the join and the zeroed arm on rollouts; otherwise (a). M1 decides which, and its result is recorded here. |
+| 5 | (a): the join is a declared, required setting of the `token_set` encoder. |
+
+Question 4 is the only ruling that waits on a measurement. The entries of 9.3 are not ruled and
+are decided at the step that needs them.
 
 ### 9.3 Can wait
 

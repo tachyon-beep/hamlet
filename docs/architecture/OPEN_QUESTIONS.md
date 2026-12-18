@@ -293,3 +293,26 @@ lists what is ruled and what waits for A44.
 For this round of release question Q4, track the teaching-level investigation in
 [#213](https://github.com/tachyon-beep/hamlet/issues/213). Keep the rest of the
 unfiled work in the [activity catalogue](../../planning/release-0.2.1/ACTIVITIES.md).
+
+## 18 Dec 2026
+
+### A44 groups and capacity
+
+> Accept all five recommendations of the corrected A44 plan
+
+The [A44 plan](../design/a44-groups-and-capacity.md#rulings-18-december-2026) was
+corrected after an independent review on 17 December. The owner accepted its five
+recommendations as written:
+
+1. One pooled item arena with a selector lane on the item row. A group's capacity is
+   a limit on live instances. The design ruled on 17 December stands; a block of rows
+   per group is not built.
+2. The two `effect_`-prefixed hash keys keep their names in A44, and the lane is
+   present only where a level has an observed item group. This sets aside the part of
+   the 17 December ruling that had A44 rename them.
+3. A `groups` family is declared now, in all 61 packs. A45 and A46 each add a required
+   field to it.
+4. `item_slot` and `owner_slot` stay published. A `token_set` encoder that joins item
+   state does not read them, if the A44 join measurement confirms the join and the
+   zeroed arm on rollouts. Otherwise they are read as now.
+5. The encoder-side join is a declared, required setting of the `token_set` encoder.

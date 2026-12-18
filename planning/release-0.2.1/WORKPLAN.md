@@ -230,5 +230,9 @@ was accepted on 16 December, and a
 [selector design](../../docs/design/item-identity-selector.md) with open owner
 questions. The `check` command now reports item types that differ in behaviour
 and look the same to the agent. The selector itself is built in A44. Until then
-the existing observation and transfer contracts apply. See
+the existing observation and transfer contracts apply. The
+[A44 plan](../../docs/design/a44-groups-and-capacity.md) was reviewed and corrected
+on 17 December and the owner accepted its five recommendations on 18 December.
+Nothing of A44 is built yet; its first step is the group table derived in memory,
+which moves no artifact identity. See
 [the issue review](ISSUE-REVIEW.md#fix-now) for the other priorities.
