@@ -10,6 +10,7 @@ from pathlib import Path
 import msgpack
 import pytest
 
+from tests.test_townlet.helpers.group_tables import NO_GROUPS
 from tests.test_townlet.helpers.token_widths import fixed_width_for
 from townlet.universe.compiled import COMPILED_SCHEMA_VERSION, CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -393,7 +394,7 @@ class TestVariableElementBindings:
             _variable_def("temp", normalization=_BOUNDED),
             _variable_def("wind", dims=3, normalization=NormalizationSpec(kind="minmax", min=0.0, max=10.0, clip=True)),
         )
-        bindings = variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
+        bindings = variable_element_bindings(NO_GROUPS, defs)
         assert [b.filler_ref for b in bindings] == ["temp", "wind[0]", "wind[1]", "wind[2]"]
         assert [b.slot_index for b in bindings] == [0, 1, 2, 3]
         assert all(b.filler_kind == "static" for b in bindings)
@@ -412,17 +413,17 @@ class TestVariableElementBindings:
     def test_unnormalized_variable_refuses(self):
         defs = (_variable_def("raw_var", normalization=None),)
         with pytest.raises(ValueError, match="declares no normalization"):
-            variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
+            variable_element_bindings(NO_GROUPS, defs)
 
     def test_unbounded_kind_refuses_with_the_boundedness_rule(self):
         defs = (_variable_def("z", normalization=NormalizationSpec(kind="zscore", mean=0.0, std=1.0)),)
         with pytest.raises(ValueError, match="bounded normalization kind"):
-            variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
+            variable_element_bindings(NO_GROUPS, defs)
 
     def test_rank_scaled_refuses_at_exposure(self):
         defs = (_variable_def("r", normalization=NormalizationSpec(kind="rank_scaled")),)
         with pytest.raises(ValueError, match="rank_scaled"):
-            variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
+            variable_element_bindings(NO_GROUPS, defs)
 
     def test_indistinguishable_pair_binds_slots_and_refuses_only_as_an_identity(self):
         # Identical declarations apart from the id: identical static signatures. Binding
@@ -432,16 +433,16 @@ class TestVariableElementBindings:
         from townlet.universe.dto.token_spec import DeclaredTraits, token_identities, twin_groups
 
         defs = (_variable_def("twin_a", normalization=_BOUNDED), _variable_def("twin_b", normalization=_BOUNDED))
-        assert [b.filler_ref for b in variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())] == [
+        assert [b.filler_ref for b in variable_element_bindings(NO_GROUPS, defs)] == [
             "twin_a",
             "twin_b",
         ]
         identities = token_identities(
             affordances=AffordancesConfig(version="1.0", traits={}, affordances=[]),
+            groups=NO_GROUPS,
             enabled_affordances=(),
             position_rank=2,
             compiled_effect_catalog=None,
-            compiled_vfs_profiles=None,
             vfs_variables=defs,
             traits=DeclaredTraits.from_roles(variables={}, effects={}, affordances={}),
         )
@@ -452,13 +453,13 @@ class TestVariableElementBindings:
     def test_unexposed_variable_binds_nothing(self):
         # Empty exposure is explicit on the canonical variable and occupies no slot.
         defs = (_variable_def("hidden", normalization=None, exposed_to=()),)
-        assert variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=()) == ()
+        assert variable_element_bindings(NO_GROUPS, defs) == ()
 
     def test_exposed_variable_without_explicit_default_refuses(self):
         defs = (_variable_def("implicit", normalization=_BOUNDED, default=None),)
 
         with pytest.raises(ValueError, match=r"implicit.*explicit declared default"):
-            variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
+            variable_element_bindings(NO_GROUPS, defs)
 
     @pytest.mark.parametrize(
         ("mode", "params"),
@@ -483,7 +484,7 @@ class TestVariableElementBindings:
         )
 
         with pytest.raises(ValueError, match=r"parallel_init.*initial_value_mode.*initial_value_params"):
-            variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
+            variable_element_bindings(NO_GROUPS, defs)
 
 
 class TestMeanCensusAdvisoryWiring:

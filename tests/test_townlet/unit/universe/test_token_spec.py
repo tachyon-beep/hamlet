@@ -18,11 +18,13 @@ from typing import get_args
 import pytest
 import torch
 
+from tests.test_townlet.helpers.group_tables import NO_GROUPS, bare_table
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from tests.test_townlet.helpers.token_widths import fixed_width_for
 from townlet.config.effects_config import EffectScope, ReapplyPolicy
 from townlet.config.interaction_type import InteractionType
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.dto.group_table import GroupTable
 from townlet.universe.dto.token_spec import (
     _VARIABLE_TYPE_DTYPE,
     AFFORDANCE_DURATION_FEATURES,
@@ -63,6 +65,7 @@ from townlet.universe.dto.token_spec import (
     bounds_vector,
     describe_variable,
     effect_capacity,
+    effect_slot_refs,
     effect_static_payload,
     encode_bound,
     item_capacity,
@@ -445,63 +448,48 @@ class TestIndistinguishability:
 
 
 class TestCapacity:
+    """Every count is read from the level's group table."""
+
     def test_self(self):
         assert self_capacity() == 1
 
-    def test_affordance_from_metadata_count(self):
-        assert affordance_capacity(affordance_count=14) == 14
+    def test_affordance_capacity_is_one_row_per_affordance_group(self):
+        names = tuple(f"A{index}" for index in range(14))
+        assert affordance_capacity(bare_table(agents=1, arena_rows=0, rosters={}, affordances=names)) == 14
 
-    def test_agent_capacity_zero_without_shared_world_declaration(self):
-        assert agent_capacity(declared_agents_per_world=None) == 0
-        assert agent_capacity(declared_agents_per_world=1) == 0
-        assert agent_capacity(declared_agents_per_world=4) == 3
+    def test_agent_capacity_is_the_agent_groups_capacity_less_the_observer(self):
+        assert agent_capacity(bare_table(agents=1, arena_rows=0, rosters={}, affordances=())) == 0
+        assert agent_capacity(bare_table(agents=4, arena_rows=0, rosters={}, affordances=())) == 3
 
-    def test_item_capacity_arithmetic(self):
-        assert item_capacity(max_items_in_world=1, max_items_per_agent=1, declared_agents_per_world=None) == 2
-        assert item_capacity(max_items_in_world=10, max_items_per_agent=3, declared_agents_per_world=4) == 22
+    def test_item_capacity_is_the_arena(self):
+        assert item_capacity(bare_table(agents=1, arena_rows=2, rosters={}, affordances=())) == 2
+        assert item_capacity(bare_table(agents=4, arena_rows=22, rosters={}, affordances=())) == 22
 
     def test_effect_capacity_per_scope_budget_times_denominator(self):
         budgets = {"global": 2, "agent": 3, "item": 1, "affordance": 1}
-        total = effect_capacity(
-            max_active_effects=budgets,
-            declared_effect_count=5,
-            declared_agents_per_world=None,
-            item_capacity_value=2,
-            affordance_capacity_value=14,
-        )
+        names = tuple(f"A{index}" for index in range(14))
+        groups = bare_table(agents=1, arena_rows=2, rosters={}, affordances=names)
+        total = effect_capacity(max_active_effects=budgets, declared_effect_count=5, groups=groups)
         assert total == 2 * 1 + 3 * 1 + 1 * 2 + 1 * 14
+
+    def test_effect_capacity_scales_the_agent_budget_by_the_agent_groups_capacity(self):
+        budgets = {"global": 2, "agent": 3, "item": 1, "affordance": 1}
+        groups = bare_table(agents=4, arena_rows=2, rosters={}, affordances=("EAT",))
+        assert effect_capacity(max_active_effects=budgets, declared_effect_count=5, groups=groups) == 2 * 1 + 3 * 4 + 1 * 2 + 1 * 1
+        refs = effect_slot_refs(max_active_effects=budgets, groups=groups)
+        assert len(refs) == 17
+        assert [ref for ref in refs if ref.startswith("effect:agent:")] == [f"effect:agent:{index}" for index in range(12)]
 
     def test_effect_capacity_budget_required_when_effects_declared(self):
         with pytest.raises(ValueError, match="max_active_effects"):
-            effect_capacity(
-                max_active_effects=None,
-                declared_effect_count=1,
-                declared_agents_per_world=None,
-                item_capacity_value=0,
-                affordance_capacity_value=0,
-            )
+            effect_capacity(max_active_effects=None, declared_effect_count=1, groups=NO_GROUPS)
 
     def test_effect_capacity_zero_when_no_effects_declared(self):
-        assert (
-            effect_capacity(
-                max_active_effects=None,
-                declared_effect_count=0,
-                declared_agents_per_world=None,
-                item_capacity_value=0,
-                affordance_capacity_value=0,
-            )
-            == 0
-        )
+        assert effect_capacity(max_active_effects=None, declared_effect_count=0, groups=NO_GROUPS) == 0
 
     def test_effect_budget_must_cover_every_scope(self):
         with pytest.raises(ValueError, match="item"):
-            effect_capacity(
-                max_active_effects={"global": 1, "agent": 1, "affordance": 1},
-                declared_effect_count=1,
-                declared_agents_per_world=None,
-                item_capacity_value=0,
-                affordance_capacity_value=0,
-            )
+            effect_capacity(max_active_effects={"global": 1, "agent": 1, "affordance": 1}, declared_effect_count=1, groups=NO_GROUPS)
 
     def test_variable_element_capacity_sums_elements(self):
         scalar = _var("a")
@@ -822,8 +810,8 @@ class TestCensusAdvisory:
 # --------------------------------------------------------------------------- item-profile exposure refusals
 
 
-def _compiled_item_profiles(profile_name: str, var_name: str, var_type: str) -> SimpleNamespace:
-    """Minimal CompiledVFSProfiles stand-in with one exposed item-profile variable."""
+def _item_roster_table(profile_name: str, var_name: str, var_type: str, *, arena_rows: int) -> GroupTable:
+    """A group table with one roster of one exposed item variable over ``arena_rows``."""
     item_var = SimpleNamespace(
         name=var_name,
         semantic_type="custom",
@@ -836,11 +824,7 @@ def _compiled_item_profiles(profile_name: str, var_name: str, var_type: str) -> 
         initial_value=0.0,
         normalization=_minmax(),
     )
-    return SimpleNamespace(
-        global_profile=None,
-        agent_profile=None,
-        item_profiles={profile_name: SimpleNamespace(variables=[item_var])},
-    )
+    return bare_table(agents=1, arena_rows=arena_rows, rosters={profile_name: [item_var]}, affordances=())
 
 
 class TestItemProfileExposureRefusals:
@@ -849,24 +833,24 @@ class TestItemProfileExposureRefusals:
     previously reachable only through a full compiler run; these hit them directly."""
 
     def test_exposed_item_variable_without_agent_read_access_refuses(self):
-        compiled_vfs_profiles = _compiled_item_profiles("medical", "durability", "float")
-        compiled_vfs_profiles.item_profiles["medical"].variables[0].readable_by = ["engine"]
+        groups = _item_roster_table("medical", "durability", "float", arena_rows=1)
+        groups.roster("medical").members[0].readable_by = ["engine"]
         with pytest.raises(ValueError, match=r"medical:durability.*exposure requires read access"):
-            variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=1, affordance_bindings=())
+            variable_element_bindings(groups, ())
 
     def test_exposed_item_variable_with_zero_item_capacity_refuses(self):
         # token_spec.py:1436-1442: an exposed item-profile variable declares
         # `exposed_to`, but this universe's compiled `item` token capacity is 0 (no
         # items.yaml, or the item-count arithmetic sums to 0) — there is no item-arena
         # slot to bind it against.
-        compiled_vfs_profiles = _compiled_item_profiles("medical", "durability", "float")
+        groups = _item_roster_table("medical", "durability", "float", arena_rows=0)
         with pytest.raises(ValueError, match=r"medical:durability.*compiled `item` token capacity is 0"):
-            variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=0, affordance_bindings=())
+            variable_element_bindings(groups, ())
 
     @pytest.mark.parametrize("var_type", ["int", "vec2i", "vec3i"])
     def test_exposed_item_variable_with_unmapped_type_refuses(self, var_type):
         # These types cannot be produced by canonical scalar-like item declarations.
         # Invalid internal products must refuse rather than acquire a compatibility landing.
-        compiled_vfs_profiles = _compiled_item_profiles("medical", "durability", var_type)
+        groups = _item_roster_table("medical", "durability", var_type, arena_rows=1)
         with pytest.raises(ValueError, match=rf"medical:durability.*'{var_type}'.*no token dtype landing yet"):
-            variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=1, affordance_bindings=())
+            variable_element_bindings(groups, ())

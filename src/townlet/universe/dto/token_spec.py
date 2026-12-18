@@ -1771,7 +1771,8 @@ def canonical_token_bindings(
         )
 
     item_bindings = tuple(
-        SlotBinding(slot_index=index, filler_kind="dynamic", filler_ref=f"item:{index}", scope=None) for index in range(item_capacity(groups))
+        SlotBinding(slot_index=index, filler_kind="dynamic", filler_ref=f"item:{index}", scope=None)
+        for index in range(item_capacity(groups))
     )
 
     if compiled_effect_catalog is not None:

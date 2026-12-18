@@ -111,7 +111,9 @@ class GroupTable:
                 if self.arena_rows == 0:
                     raise ValueError(f"The {group.kind} group {group.name!r} has no arena row to live in: the arena has 0 rows")
                 if group.roster is None:
-                    raise ValueError(f"The {group.kind} group {group.name!r} names no roster; its instances need one to store their members")
+                    raise ValueError(
+                        f"The {group.kind} group {group.name!r} names no roster; its instances need one to store their members"
+                    )
                 if group.roster not in roster_names:
                     raise ValueError(
                         f"The {group.kind} group {group.name!r} names roster {group.roster!r}, which the table does not hold "
@@ -192,7 +194,8 @@ def derive_group_table(
     if items_catalog is not None:
         arena_rows = items_catalog.max_items_in_world + items_catalog.max_items_per_agent * agent.capacity
         item_groups = tuple(
-            Group(name=item_type.id, kind="item", capacity=arena_rows, roster=item_type.item_profile) for item_type in items_catalog.item_types
+            Group(name=item_type.id, kind="item", capacity=arena_rows, roster=item_type.item_profile)
+            for item_type in items_catalog.item_types
         )
 
     affordance_groups = tuple(
