@@ -67,7 +67,7 @@ class GridNDSubstrate(DiscreteGridSubstrate):
         # Warn at N≥10 (action space grows large)
         if num_dims >= 10:
             warnings.warn(
-                f"GridND with {num_dims} dimensions has {2 * num_dims + 2} actions. "
+                f"GridND with {num_dims} dimensions has {2 * num_dims + 1} substrate actions. "
                 f"Large action spaces may be challenging to train. "
                 f"Verify this is intentional for your research.",
                 UserWarning,

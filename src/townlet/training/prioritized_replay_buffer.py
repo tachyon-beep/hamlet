@@ -1,9 +1,8 @@
 """Prioritized replay with matching estimators and stable handles.
 
-Physical-slot sample/update addresses the external NumPy
-stream. Qualified batches use persisted sampler configuration and monotonic
-IDs scoped to this buffer/checkpoint history. Only the current wire format may
-restore active rows.
+Both sample APIs share one owned, checkpointed NumPy generator.
+Qualified batches use monotonic IDs scoped to this buffer/checkpoint history.
+Only the current wire format may restore active rows.
 """
 
 from __future__ import annotations
@@ -29,7 +28,6 @@ from townlet.training.replay_contract import (
     ReplayPrefix,
     ReplayReadiness,
     ReplayRequest,
-    SamplingReceipt,
     StagedReplayData,
     clone_transport,
     replay_device_prepare,
@@ -106,7 +104,7 @@ class _SamplerConfiguration:
     origin: str
     objective_unit: str
     weight_rule: str
-    rng: np.random.Generator | None
+    rng: np.random.Generator
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,12 +231,22 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 retained,
                 size=self.size_current,
                 mode=self._sampler.mode,
-                with_replacement=route == "sample_batch" and self._sampler.mode == "independent_with_replacement",
+                with_replacement=self._sampler.mode == per_sampling.INDEPENDENT,
                 strict=False,
             )
         return None, retained
 
-    def __init__(self, capacity: int, alpha: float, beta: float, beta_annealing: bool, device: torch.device):
+    def __init__(
+        self,
+        capacity: int,
+        alpha: float,
+        beta: float,
+        beta_annealing: bool,
+        device: torch.device,
+        *,
+        sampling_mode: str,
+        rng: np.random.Generator,
+    ):
         self.capacity, self.alpha, self.beta = capacity, alpha, beta
         self.beta_initial, self.beta_annealing, self.device = beta, beta_annealing, device
         self.observations: torch.Tensor | None = None
@@ -256,20 +264,19 @@ class PrioritizedReplayBuffer(ReplayCustody):
         self.unit_ids = np.full(capacity, -1, dtype=np.int64)
         self.next_unit_id = 0
         self._id_to_slot: dict[int, int] = {}
-        self._sampler = self._external_sampler("legacy-constructor")
+        self._sampler = self._make_sampler(sampling_mode=sampling_mode, rng=rng, origin="authored")
         self._installation_identity = object()
         self._init_custody(device)
-
-    @staticmethod
-    def _external_sampler(origin: str) -> _SamplerConfiguration:
-        mode = per_sampling.SUCCESSIVE
-        return _SamplerConfiguration(mode, origin, "transition", per_sampling.WEIGHT_RULES[mode], None)
 
     @replay_mutation
     def configure_sampling(self, *, sampling_mode: str, rng: np.random.Generator, origin: str) -> None:
         """Own an explicit configured Generator without advancing the caller's RNG."""
+        self._sampler = self._make_sampler(sampling_mode=sampling_mode, rng=rng, origin=origin)
+
+    @classmethod
+    def _make_sampler(cls, *, sampling_mode: str, rng: np.random.Generator, origin: str) -> _SamplerConfiguration:
         if not isinstance(rng, np.random.Generator):
-            raise ValueError("PER configure_sampling requires an explicit numpy.random.Generator")
+            raise ValueError("PER sampling requires an explicit numpy.random.Generator")
         state = {
             "sampling_mode": sampling_mode,
             "sampling_origin": origin,
@@ -281,8 +288,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 "state": copy.deepcopy(rng.bit_generator.state),
             },
         }
-        sampler = self._validate_sampler(state)
-        self._sampler = sampler
+        return cls._validate_sampler(state)
 
     @staticmethod
     def _closed_mapping(value: object, keys: tuple[str, ...], field: str, *, prefix: ReplayPrefix) -> Mapping[str, Any]:
@@ -358,7 +364,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         mode, origin = state["sampling_mode"], state["sampling_origin"]
         if type(mode) is not str or mode not in per_sampling.WEIGHT_RULES:
             raise ValueError("PER sampling_mode is unsupported")
-        if type(origin) is not str or origin not in ("authored", "legacy-constructor"):
+        if type(origin) is not str or origin != "authored":
             raise ValueError("PER sampling_origin is unsupported")
         if type(state["sampling_objective_unit"]) is not str or state["sampling_objective_unit"] != "transition":
             raise ValueError("PER sampling_objective_unit must be transition")
@@ -368,21 +374,9 @@ class PrioritizedReplayBuffer(ReplayCustody):
         ownership = descriptor["ownership"]
         if type(ownership) is not str:
             raise ValueError("PER sampling_rng ownership must be a string")
-        if ownership == "numpy_global_legacy":
-            if (
-                mode != per_sampling.SUCCESSIVE
-                or origin != "legacy-constructor"
-                or descriptor["bit_generator"] is not None
-                or descriptor["state"] is not None
-            ):
-                raise ValueError("PER external-global sampler ownership/configuration contradicts its metadata")
-            rng = None
-        elif ownership == "owned_numpy_generator":
-            if origin != "authored":
-                raise ValueError("PER owned Generator requires authored sampling_origin")
-            rng = cls._restore_generator(descriptor["bit_generator"], descriptor["state"], prefix=prefix)
-        else:
+        if ownership != "owned_numpy_generator":
             raise ValueError("PER sampling_rng ownership is unsupported")
+        rng = cls._restore_generator(descriptor["bit_generator"], descriptor["state"], prefix=prefix)
         prefix.finish()
         return _SamplerConfiguration(mode, origin, "transition", per_sampling.WEIGHT_RULES[mode], rng)
 
@@ -392,13 +386,11 @@ class PrioritizedReplayBuffer(ReplayCustody):
 
     @staticmethod
     def _sampler_metadata(sampler: _SamplerConfiguration) -> dict[str, Any]:
-        descriptor: dict[str, Any] = {"ownership": "numpy_global_legacy", "bit_generator": None, "state": None}
-        if sampler.rng is not None:
-            descriptor = {
-                "ownership": "owned_numpy_generator",
-                "bit_generator": type(sampler.rng.bit_generator).__name__,
-                "state": copy.deepcopy(sampler.rng.bit_generator.state),
-            }
+        descriptor = {
+            "ownership": "owned_numpy_generator",
+            "bit_generator": type(sampler.rng.bit_generator).__name__,
+            "state": copy.deepcopy(sampler.rng.bit_generator.state),
+        }
         return {
             "sampling_mode": sampler.mode,
             "sampling_origin": sampler.origin,
@@ -466,7 +458,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
     def push(
         self, observations: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_observations: torch.Tensor, dones: torch.Tensor
     ) -> None:
-        """Retain the explicitly unconstrained public adapter and legacy sample."""
+        """Retain the explicitly unconstrained public adapter and dictionary sample."""
         masks = None
         if self.action_dim is not None:
             masks = torch.ones((*dones.shape, self.action_dim), dtype=torch.bool, device=dones.device)
@@ -582,23 +574,24 @@ class PrioritizedReplayBuffer(ReplayCustody):
         else:
             self.legality_mode = "recorded"
 
-    def _draw(self, batch_size: int) -> SamplingReceipt:
-        return per_sampling.sample_legacy_units(
-            self.priorities[: self.size_current].astype(np.float64), alpha=self.alpha, beta=self.beta, batch_size=batch_size
-        )
-
     @replay_device_sample
     def sample(self, batch_size: int, *, lineage: RNGOperation | None) -> dict:
-        """Global NumPy successive sampling with physical indices and float32 weights."""
+        """Draw physical indices and float32 weights using the configured sampler."""
         if (
             not isinstance(batch_size, (bool, np.bool_))
             and isinstance(batch_size, (int, np.integer))
             and batch_size > 0
+            and self._sampler.mode == per_sampling.SUCCESSIVE
             and self.size_current < batch_size
         ):
             raise ValueError(f"Buffer size ({self.size_current}) < batch_size ({batch_size})")
-        receipt = per_sampling.sample_legacy_float32_units(
-            self.priorities[: self.size_current].astype(np.float64), alpha=self.alpha, beta=self.beta, batch_size=batch_size
+        receipt = per_sampling.sample_float32_units(
+            self.priorities[: self.size_current].astype(np.float64),
+            alpha=self.alpha,
+            beta=self.beta,
+            batch_size=batch_size,
+            mode=self._sampler.mode,
+            rng=self._sampler.rng,
         )
         indices = receipt.indices.copy()
         # Retain the existing dictionary dtype without silently overflowing a
@@ -607,7 +600,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
             weights = receipt.weights.astype(np.float32)
         if not np.isfinite(weights).all() or np.any(weights <= 0):
             position = int(np.flatnonzero(~np.isfinite(weights) | (weights <= 0))[0])
-            raise ValueError(f"PER legacy sample weight at physical index {indices[position]} is not positive finite representable float32")
+            raise ValueError(f"PER weight at physical index {indices[position]} is not positive finite representable float32")
         selected = torch.tensor(indices, dtype=torch.long, device=self._effective_replay_device)
         select_rows = replay_row_selector(selected, transport=False)
         result: dict[str, torch.Tensor | np.ndarray] = {
@@ -653,17 +646,14 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 f"prioritized replay unavailable: {ready.reason}; "
                 f"retained={ready.retained_transitions}, sampleable={ready.sampleable_units}"
             )
-        if self._sampler.rng is None:
-            receipt = self._draw(request.batch_size)
-        else:
-            receipt = per_sampling.sample_units(
-                self.priorities[: self.size_current].astype(np.float64),
-                alpha=self.alpha,
-                beta=self.beta,
-                batch_size=request.batch_size,
-                mode=self._sampler.mode,
-                rng=self._sampler.rng,
-            )
+        receipt = per_sampling.sample_units(
+            self.priorities[: self.size_current].astype(np.float64),
+            alpha=self.alpha,
+            beta=self.beta,
+            batch_size=request.batch_size,
+            mode=self._sampler.mode,
+            rng=self._sampler.rng,
+        )
         indices, weights = receipt.indices, receipt.weights
         selected = torch.tensor(indices, dtype=torch.int64, device=self._effective_replay_device)
         select_rows = replay_row_selector(selected, transport=True)

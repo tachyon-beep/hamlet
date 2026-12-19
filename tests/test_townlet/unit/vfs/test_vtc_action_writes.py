@@ -90,6 +90,7 @@ def test_vtc_action_writes_applies_write_only_to_selected_active_agents() -> Non
     program = compile_vtc_action_writes([action], _agent_scopes(action))
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([2, 0, 2]),
         vfs_state={"energy": torch.tensor([0.1, 0.2, 0.3])},
         active_mask=torch.tensor([True, True, False]),
@@ -118,6 +119,7 @@ def test_vtc_action_writes_combines_action_mask_with_condition() -> None:
     program = compile_vtc_action_writes([action], _agent_scopes(action))
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([3, 3, 3]),
         vfs_state={"energy": torch.tensor([0.2, 0.8, 0.4])},
         active_mask=torch.tensor([True, True, True]),
@@ -148,6 +150,7 @@ def test_vtc_action_writes_can_target_meter_bars() -> None:
     )
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([11, 0]),
         vfs_state={"energy": torch.tensor([0.2, 0.3])},
         active_mask=torch.tensor([True, True]),
@@ -209,6 +212,7 @@ def test_vtc_action_writes_composes_additive_and_multiplicative_writes() -> None
     program = compile_vtc_action_writes([action], _agent_scopes(action))
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([4, 0]),
         vfs_state={"energy": torch.tensor([0.7, 0.7]), "fatigue": torch.tensor([2.0, 2.0])},
         active_mask=torch.tensor([True, True]),
@@ -224,7 +228,7 @@ def test_vtc_action_writes_composes_additive_and_multiplicative_writes() -> None
     assert torch.allclose(updated["fatigue"], torch.tensor([0.8, 2.0]))
 
 
-def test_vtc_action_writes_composes_min_max_and_clamp_writes() -> None:
+def test_vtc_action_writes_composes_min_max_and_clamped_overwrite() -> None:
     action = _action(
         action_id=5,
         name="BOUNDS",
@@ -247,7 +251,7 @@ def test_vtc_action_writes_composes_min_max_and_clamp_writes() -> None:
                 variable_id="energy",
                 expression="energy + 0.5",
                 condition=None,
-                composition="clamp",
+                composition="overwrite",
                 clamp=(0.0, 1.0),
             ),
         ],
@@ -256,6 +260,7 @@ def test_vtc_action_writes_composes_min_max_and_clamp_writes() -> None:
     program = compile_vtc_action_writes([action], _agent_scopes(action))
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([5, 0]),
         vfs_state={
             "floor_value": torch.tensor([0.2, 0.2]),
@@ -300,7 +305,7 @@ def test_a_claim_on_an_agent_row_refuses_at_compile(composition: str) -> None:
         compile_vtc_action_writes([action], _agent_scopes(action))
 
 
-def test_vtc_action_writes_resolves_priority_and_last_write_wins() -> None:
+def test_vtc_action_writes_resolves_priority_and_ordered_overwrites() -> None:
     action = _action(
         action_id=6,
         name="CONFLICT",
@@ -329,7 +334,7 @@ def test_vtc_action_writes_resolves_priority_and_last_write_wins() -> None:
                 variable_id="status",
                 expression="0.2",
                 condition=None,
-                composition="last_write_wins",
+                composition="overwrite",
                 phase="after_interactions",
                 priority=0,
                 clamp=None,
@@ -339,7 +344,7 @@ def test_vtc_action_writes_resolves_priority_and_last_write_wins() -> None:
                 variable_id="status",
                 expression="0.7",
                 condition=None,
-                composition="last_write_wins",
+                composition="overwrite",
                 phase="after_interactions",
                 priority=10,
                 clamp=None,
@@ -351,6 +356,7 @@ def test_vtc_action_writes_resolves_priority_and_last_write_wins() -> None:
     program = compile_vtc_action_writes([action], _agent_scopes(action))
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([6, 0]),
         vfs_state={"winner": torch.tensor([0.0, 0.0]), "status": torch.tensor([0.0, 0.0])},
         active_mask=torch.tensor([True, True]),
@@ -393,6 +399,7 @@ def test_vtc_action_writes_reads_phase_snapshot_before_committing_writes() -> No
     program = compile_vtc_action_writes([action], _agent_scopes(action))
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([7]),
         vfs_state={"energy": torch.tensor([1.0]), "satiation": torch.tensor([0.0])},
         active_mask=torch.tensor([True]),
@@ -469,6 +476,7 @@ def test_vtc_action_writes_uses_spec_phase_order_not_lexical_order() -> None:
     program = compile_vtc_action_writes([action], _agent_scopes(action))
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([8]),
         vfs_state={"energy": torch.tensor([1.0])},
         active_mask=torch.tensor([True]),
@@ -511,6 +519,7 @@ def test_vtc_action_writes_accepts_configured_transition_phase_order() -> None:
     program = compile_vtc_action_writes_with_phase_graph([action], _agent_scopes(action), phase_graph)
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([9]),
         vfs_state={"energy": torch.tensor([1.0])},
         active_mask=torch.tensor([True]),
@@ -597,4 +606,12 @@ def test_vtc_action_write_at_a_renamed_phase_refuses_naming_the_new_name(old: st
     )
 
     with pytest.raises(VTCWriteRefusalError, match=f"unknown phase '{old}', which is not a transition phase; write '{new}'"):
+        compile_vtc_action_writes([action], _agent_scopes(action))
+
+
+def test_action_compiler_revalidates_typed_writes() -> None:
+    write = _write(variable_id="energy", expression="0.25", condition=None, composition="overwrite", clamp=None)
+    action = _action(action_id=2, name="REST", writes=[write])
+    action.writes[0].composition = "clamp"
+    with pytest.raises(ValueError, match="composition"):
         compile_vtc_action_writes([action], _agent_scopes(action))

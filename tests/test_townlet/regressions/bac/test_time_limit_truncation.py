@@ -19,7 +19,6 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority, with_sequences
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.population.vectorized import VectorizedPopulation
@@ -36,7 +35,7 @@ def _pack(root: Path, mode: str) -> Path:
     level_dir = pack / "levels" / LEVEL
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = len(WORLDS)
-    document["curriculum"]["episode"]["time_limit"] = CAP
+    document["level"]["episode"]["time_limit"] = CAP
     if mode == "per":
         with_priority(document["learner"], alpha=0.6, beta=0.4, annealing=False, sampling_mode="successive_without_replacement")
     elif mode == "recurrent":
@@ -54,9 +53,10 @@ def _pack(root: Path, mode: str) -> Path:
                     "token_embed_dim": 16,
                     "aggregator": {"type": "mean"},
                     "slot_identity": "learned",
+                    "item_join": "coordinates",
                 },
                 "memory": {"type": "lstm", "hidden_size": 16, "num_layers": 1, "dropout": 0.0},
-                "head": {"type": "q", "hidden": [16]},
+                "head": {"type": "q", "hidden": [16], "activation": "relu", "layer_norm": True, "dropout": 0.0},
             }
         )
     brain_path.write_text(yaml.safe_dump({"brain": brain}, sort_keys=False))
@@ -108,7 +108,6 @@ def test_episode_cap_is_a_truncation_with_the_declared_reward(tmp_path: Path, mo
         config_dir=_pack(tmp_path, mode),
         db_path=tmp_path / "run.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(WORLDS),
         level_name=LEVEL,
         max_episodes=2,
     ) as runner:
@@ -155,10 +154,11 @@ def test_episode_cap_is_a_truncation_with_the_declared_reward(tmp_path: Path, mo
         assert torch.equal(replay.next_action_masks[row].cpu(), cap_tick["masks"][0].cpu())
         assert replay.next_action_masks[row].any()
 
-    # A lane that reaches the cap is a full-survival outcome for the curriculum.
+    # The selected duration measure counts every live transition up to the cap.
     for info in stage_info:
         assert info["completion_reason"] == "cap"
-        assert info["survival_rate"] == 1.0
+        assert info["measure_value"] == CAP
+        assert info["success"] == 0.0
 
 
 def test_a_budget_spent_on_the_cap_tick_still_ends_the_lanes_at_the_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -181,7 +181,6 @@ def test_a_budget_spent_on_the_cap_tick_still_ends_the_lanes_at_the_cap(tmp_path
         config_dir=_pack(tmp_path, "flat"),
         db_path=tmp_path / "run.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(WORLDS),
         level_name=LEVEL,
         max_episodes=2,
         max_environment_steps=len(WORLDS) * CAP,
@@ -218,7 +217,6 @@ def test_a_shutdown_requested_on_the_cap_tick_still_ends_the_lanes_at_the_cap(tm
         config_dir=_pack(tmp_path, "flat"),
         db_path=tmp_path / "run.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(WORLDS),
         level_name=LEVEL,
         max_episodes=3,
     ) as runner:

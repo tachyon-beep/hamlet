@@ -126,9 +126,9 @@ class TestRegistryInitialization:
         registry.set("episode_score", torch.tensor([7.0, 8.0]), writer="engine")
         registry.set("persistent_counter", torch.tensor([9.0, 4.0]), writer="engine")
 
-        registry.reset_tick_scoped(registry_draws(registry))
+        registry.reset_tick_scoped(registry_draws(registry), live=torch.tensor([True, False]))
 
-        assert registry.get("tick_flag", reader="engine").tolist() == [False, False]
+        assert registry.get("tick_flag", reader="engine").tolist() == [False, True]
         assert torch.equal(registry.get("episode_score", reader="engine"), torch.tensor([7.0, 8.0]))
         assert registry.get("persistent_counter", reader="engine").tolist() == [9.0, 4.0]
 
@@ -404,6 +404,30 @@ class TestRegistryAccessControl:
 
         value = registry.get("energy", reader="engine")
         assert value is not None
+
+    def test_single_world_read_uses_the_same_access_policy_and_reads_exactly_one_scalar(self):
+        from townlet.vfs.registry import VariableRegistry
+        from townlet.vfs.schema import VariableDef
+
+        declaration = VariableDef(
+            computed=False,
+            bounds=None,
+            id="fuel",
+            scope="agent",
+            type="scalar",
+            lifetime="episode",
+            readable_by=["engine"],
+            writable_by=["engine"],
+            default=1.0,
+        )
+        registry = VariableRegistry(variables=[declaration], num_agents=4, device=torch.device("cpu"))
+        registry.set("fuel", torch.tensor([2.0, 4.0, 6.0, 8.0]), writer="engine")
+        assert registry.read_world_scalar("fuel", world=2, reader="engine") == 6.0
+        with pytest.raises(PermissionError):
+            registry.read_world_scalar("fuel", world=2, reader="agent")
+        for invalid in (-1, 4, False):
+            with pytest.raises(ValueError):
+                registry.read_world_scalar("fuel", world=invalid, reader="engine")
 
     def test_read_denied(self):
         """Read variable when reader is NOT in readable_by list."""

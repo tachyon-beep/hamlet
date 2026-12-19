@@ -21,6 +21,7 @@ from tests.test_townlet._fixtures.brain_configs import token_brain
 from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from tests.test_townlet.helpers.config_builder import set_meter_tick_rates
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.helpers.meter_variables import declared_meters, keep_pack_meters_text
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.networks import QNetwork, TokenSetEncoder
 from townlet.config.brain_config import (
@@ -38,7 +39,6 @@ _VARIABLES = """
 variables:
   version: '1.0'
   traits: {}
-  item_profiles: []
   declarations:
   - id: deficit_energy
     readable_by: [engine, agent]
@@ -47,6 +47,7 @@ variables:
     type: scalar
     lifetime: tick
     semantic_type: custom
+    expression: null
     exposed_to: [agent]
     initial_value: 0.0
     bounds: null
@@ -59,6 +60,7 @@ variables:
     type: scalar
     lifetime: tick
     semantic_type: custom
+    expression: null
     exposed_to: [agent]
     initial_value: 0.0
     bounds: null
@@ -71,6 +73,7 @@ variables:
     type: tensor2d
     lifetime: episode
     semantic_type: custom
+    expression: null
     exposed_to: [agent]
     initial_value_mode: zeros
     bounds: null
@@ -83,7 +86,7 @@ variables:
     scope: agent
     type: vecNf
     lifetime: tick
-    semantic_type: custom
+    expression: null
     exposed_to: []
     initial_value: [0.0, 0.0]
     bounds: null
@@ -144,13 +147,10 @@ def authored_pair(tmp_path_factory: pytest.TempPathFactory) -> AuthoredPair:
     pack = tmp_path_factory.mktemp("token_binding") / "pack"
     shutil.copytree(base, pack)
     # The pack's meters (its bounded variables) lead the roster, ahead of this fixture's own variables.
-    meters = [d for d in yaml.safe_load((pack / "variables.yaml").read_text())["variables"]["declarations"] if d["bounds"] is not None]
-    variables = yaml.safe_load(_VARIABLES)
-    variables["variables"]["declarations"][:0] = meters
-    (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
-    # Still meters: zero every meter's tick rates.
+    meters = declared_meters(pack)
+    (pack / "variables.yaml").write_text(keep_pack_meters_text(pack, _VARIABLES))
     for meter in meters:
-        set_meter_tick_rates(pack / "levels" / "L0_test", meter["id"], passive=0.0, natural=0.0)
+        set_meter_tick_rates(pack / "levels" / "L0_test", meter, passive=0.0, natural=0.0)
     brain_path = pack / "brain.yaml"
     document = yaml.safe_load(brain_path.read_text())["brain"]
     document["encoder"]["row_encoder"] = {"mode": "interaction_mlp", "hidden_width": 1}
@@ -242,7 +242,7 @@ def _toy_spec() -> TokenSpec:
         "variable_element",
         (SlotBinding(0, "static", "witness_low", "global"), SlotBinding(1, "static", "witness_high", "global")),
         slot_context_payloads=contexts,
-        effect_catalog_contexts=(),
+        catalog_contexts=(),
     )
     return TokenSpec(types=(schema,), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION, traits={})
 

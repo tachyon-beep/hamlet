@@ -28,6 +28,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
 from tests.test_townlet.unit.vfs.test_vtc_affordance_occupancy import _affordance_action, _write
@@ -55,7 +56,7 @@ def _declaration(var_id: str, scope: str, initial: float) -> dict[str, Any]:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -74,15 +75,13 @@ def _edit(path: Path, edit: Any) -> None:
 def universe(tmp_path_factory: pytest.TempPathFactory):
     pack = tmp_path_factory.mktemp("affordance_per_world") / "pack"
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    _edit(
-        pack / "variables.yaml",
-        lambda v: v["variables"]["declarations"].extend(
-            [
-                _declaration("pressure", "global", 0.0),
-                _declaration("wear", "affordance", 0.0),
-                _declaration("occupied_by", "affordance", -1.0),
-            ]
-        ),
+    append_members(
+        pack,
+        [
+            _declaration("pressure", "global", 0.0),
+            _declaration("wear", "affordance", 0.0),
+            _declaration("occupied_by", "affordance", -1.0),
+        ],
     )
     claim = {
         "name": "CLAIM_SLEEP",
@@ -105,14 +104,15 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
     }
     _edit(pack / "actions.yaml", lambda a: a["actions"]["custom_actions"].append(claim))
     _edit(
-        pack / "levels" / LEVEL / "curriculum.yaml",
-        lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("CLAIM_SLEEP"),
+        pack / "levels" / LEVEL / "level.yaml",
+        lambda doc: doc["level"]["enabled_actions"]["custom"].append("CLAIM_SLEEP"),
     )
     include_end_lane_action(pack, LEVEL)
     # Wear grows by its world's pressure (a global read, refused before S1-per-world
     # affordance state) and by one where its world's bed is claimed.
     rule = {
         "id": "wear_from_pressure",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -122,7 +122,9 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
                 "composition": "additive_delta",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -140,9 +142,9 @@ PRESSURE = torch.tensor([0.5, 1.0, 1.5, 2.0])
 def _first_pressure_step(env, advance, actions):
     execute = env._action_executor.move
 
-    def publish_pressure(decisions):
+    def publish_pressure(decisions, selections):
         env.vfs_registry.set("pressure", PRESSURE.clone(), writer="engine")
-        return execute(decisions)
+        return execute(decisions, selections)
 
     with patch.object(env._action_executor, "move", publish_pressure):
         return advance(actions)
@@ -217,9 +219,21 @@ _RULE_TARGETS = {
 def _wear_rule(expression: str, condition: str | None = None, target: str = "wear") -> dict:
     return {
         "id": "wear_from_pressure",
+        "priority": None,
         "phase": "after_effects",
         "condition": condition,
-        "writes": [{"variable_id": target, "expression": expression, "composition": "additive_delta"}],
+        "writes": [
+            {
+                "variable_id": target,
+                "expression": expression,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
+                "clamp": None,
+                "condition": None,
+                "composition": "additive_delta",
+            }
+        ],
     }
 
 
@@ -231,6 +245,7 @@ def test_an_affordance_rule_reading_a_global_reads_its_own_world(expression: str
     pressure = torch.tensor([0.0, 1.0, 2.0])
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"wear": torch.zeros(3, 3), "pressure": pressure},
         active_mask=torch.tensor([True, True, True]),
         device=torch.device("cpu"),
@@ -269,6 +284,7 @@ def test_a_failed_claim_is_still_an_attempt_and_moves_nothing() -> None:
     held = torch.tensor([[0.0], [1.0]])
     result = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([20, 0]),
         vfs_state={"occupied_by": held.clone()},
         active_mask=torch.tensor([True, True]),

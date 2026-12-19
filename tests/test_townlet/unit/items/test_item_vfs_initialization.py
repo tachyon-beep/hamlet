@@ -2,10 +2,9 @@
 
 import torch
 
-from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.helpers.item_catalog import smoke_item_catalog
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
-from townlet.config.items_config import ItemsCatalogConfig
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.vfs.registry import VariableRegistry
 
@@ -13,8 +12,8 @@ from townlet.vfs.registry import VariableRegistry
 def test_spawn_item_initializes_vfs_state():
     """Spawning item should allocate VFS profile storage (profile-driven)."""
     # Create item profile with durability variable
-    food_profile = CompiledItemProfile(
-        profile_name="food",
+    apple_profile = CompiledItemProfile(
+        profile_name="apple",
         variables=[
             CompiledVariable(
                 bounds=None,
@@ -37,11 +36,11 @@ def test_spawn_item_initializes_vfs_state():
         num_agents=4,
         items_per_world=10,
         device=torch.device("cpu"),
-        item_profiles={"food": food_profile},
+        item_profiles={"apple": apple_profile},
     )
 
     # Create ItemManager with VFS registry
-    catalog = ItemsCatalogConfig.model_validate(yaml_document("configs/test/items_smoke/items.yaml")["items"])
+    catalog = smoke_item_catalog()
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(vfs_registry.num_worlds),
@@ -57,11 +56,11 @@ def test_spawn_item_initializes_vfs_state():
 
     assert item is not None
     assert item.vfs_index == 0  # First VFS slot
-    assert item.vfs_profile == "food"  # Profile from config
+    assert item.item_profile == "apple"  # Profile from config
 
     # Verify VFS profile mapping was created during initialization
-    assert "food" in vfs_registry.item_profile_map
-    assert "durability" in vfs_registry.item_profile_map["food"]
+    assert "apple" in vfs_registry.item_profile_map
+    assert "durability" in vfs_registry.item_profile_map["apple"]
 
     # Verify VFS tensor was allocated (unified storage)
     assert vfs_registry.item_vfs is not None
@@ -71,8 +70,8 @@ def test_spawn_item_initializes_vfs_state():
 def test_despawn_item_does_not_clear_vfs_state():
     """Despawning item should free VFS slot but not clear profile storage."""
     # Create item profile with durability variable
-    food_profile = CompiledItemProfile(
-        profile_name="food",
+    apple_profile = CompiledItemProfile(
+        profile_name="apple",
         variables=[
             CompiledVariable(
                 bounds=None,
@@ -95,10 +94,10 @@ def test_despawn_item_does_not_clear_vfs_state():
         num_agents=4,
         items_per_world=10,
         device=torch.device("cpu"),
-        item_profiles={"food": food_profile},
+        item_profiles={"apple": apple_profile},
     )
 
-    catalog = ItemsCatalogConfig.model_validate(yaml_document("configs/test/items_smoke/items.yaml")["items"])
+    catalog = smoke_item_catalog()
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(vfs_registry.num_worlds),
@@ -121,8 +120,8 @@ def test_despawn_item_does_not_clear_vfs_state():
     assert vfs_index in manager.worlds[0].free_rows
 
     # VFS profile mapping should still exist (not cleared on despawn)
-    assert "food" in vfs_registry.item_profile_map
-    assert "durability" in vfs_registry.item_profile_map["food"]
+    assert "apple" in vfs_registry.item_profile_map
+    assert "durability" in vfs_registry.item_profile_map["apple"]
 
     # VFS tensor should still be allocated (batch storage persists)
     assert vfs_registry.item_vfs is not None

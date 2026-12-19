@@ -19,7 +19,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto, yaml_document
+from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
 from townlet.exploration import rng_custody
 from townlet.exploration import world_curiosity_state as world_state
@@ -40,7 +40,8 @@ def _policy() -> ResolvedExplorationPolicy:
         declare_intrinsic("count_based", scope="per_world"),
         behaviour=learner_dto(level).behaviour,
         worlds=run_dto(level).identity.worlds,
-        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+        progress_measure="episode_length",
+        progress_better="higher",
     )
 
 

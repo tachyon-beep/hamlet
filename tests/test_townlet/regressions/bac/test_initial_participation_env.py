@@ -106,10 +106,11 @@ class ComponentPopulation:
         self.curriculum.initialize_population(len(IDS))
         self.curriculum_issuer = WorldReceiptIssuer(owner=self.curriculum)
         policy = resolve_exploration_policy(
-            drive_intrinsic=declare_intrinsic("none", scope="shared"),
+            learner_intrinsic=declare_intrinsic("none", scope="shared"),
             behaviour=learner.behaviour,
             worlds=len(IDS),
-            max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+            progress_measure="episode_length",
+            progress_better="higher",
         )
         self.policy = policy
         descriptor = WorldCuriosityDescriptor.from_policy(
@@ -895,9 +896,9 @@ def test_claim_cleanup_cannot_resume_physics(compiled: Any, monkeypatch: Any, wi
         calls.append("registry")
         return reset_tick(draws)
 
-    def observed_execute(actions: Any) -> Any:
+    def observed_execute(actions: Any, selections: tuple) -> Any:
         calls.append("physics")
-        return execute(actions)
+        return execute(actions, selections)
 
     def observed_reward(**kwargs: Any) -> Any:
         calls.append("reward")
@@ -1173,6 +1174,9 @@ def reading_phase(compiled: Any, phase: str) -> ComponentPopulation:
         reward_shaping=shaping,
         reward_composition=derive_composition(total, extrinsic, intrinsic, shaping),
         policy_entropy=0.0,  # The real component control always chooses WAIT, not a Q policy.
+        progress_measure="episode_length",
+        progress_better="higher",
+        progress_value=1.0,
         world_id=IDS[0],
         world_episode_seq=rig.accepted.world_episode_seqs[0],
     )

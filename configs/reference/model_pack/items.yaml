@@ -1,27 +1,68 @@
 items:
   version: '1.0'
+  arena_capacity: 8
+  projection: bag
+  actions:
+  - name: GET
+    description: null
+    source:
+      type: ground
+      at: here
+    where: count(bag) < capacity(bag) and not contains(bag, item)
+    run: take
+  - name: USE_SLOT_0
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 0
+    where: 'true'
+    run: use
+  - name: DROP_SLOT_0
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 0
+    where: 'true'
+    run: release
+  - name: USE_SLOT_1
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 1
+    where: 'true'
+    run: use
+  - name: DROP_SLOT_1
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 1
+    where: 'true'
+    run: release
   item_types:
   - id: apple
-    exclusive: true
-    vfs_profile: default_item
     description: Restores energy when used
     duration: null
     cooldown: null
-    interactions:
-      on_pickup:
-      - modify: inventory_weight
-        value: inventory_weight + 0.5
-      on_use:
-      # Effects-command grammar: `spawn_effect: <id>` with sibling keys. Inside an item
-      # command `target` is the agent using the item; `intensity` must be a float literal
-      # (an expression is not representable in the effect's compiled identity).
-      - spawn_effect: ate_food
-        target: target
-        intensity: 1.0
-      on_drop: []
+    programs:
+      take:
+        - {insert: item, into: bag, slot: null}
+        - {attach: item, to: target}
+        - modify: inventory_weight
+          value: inventory_weight + 0.5
+      use:
+        # Effects-command grammar: `spawn_effect: <id>` with sibling keys. Inside an item
+        # command `target` is the agent using the item; `intensity` must be a float literal
+        # (an expression is not representable in the effect's compiled identity).
+        - spawn_effect: ate_food
+          target: target
+          intensity: 1.0
+      release:
+        - {discard: item, from: bag}
+        - {place: item, position: target}
     name: Apple
     icon: "\U0001F34E"
-    tags:
-    - apple
-  max_items_per_agent: 2
   max_items_in_world: 6

@@ -35,26 +35,31 @@ def test_authored_terminal_drop_preserves_inventory(tmp_path: Path) -> None:
     _, _, dones, terminal = _step(env, advance, ["WAIT", "WAIT"])
     assert dones.tolist() == [True, False]
     assert terminal["newly_terminal"].tolist() == [True, False]
-    assert env.item_inventory is not None
-    inventory = env.item_inventory.slots.clone()
+    inventory = env.item_manager.collections.slots("bag", owner_group=None).clone()
     assert (inventory != -1).all()
     _, rewards, _, info = _step(env, advance, ["DROP_SLOT_0", "WAIT"])
     assert info["active_on_entry"].tolist() == [False, True]
     assert info["step_counts"].tolist() == [2, 3]
     assert rewards[0] == 0
     assert not info["newly_terminal"].any()
-    assert torch.equal(env.item_inventory.slots, inventory)
+    assert torch.equal(env.item_manager.collections.slots("bag", owner_group=None), inventory)
 
 
 def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bool):
     pack = _write_pack(tmp_path, only_get=False, terminal=False, lifespan=6)
     items = yaml.safe_load((pack / "items.yaml").read_text())
     token = items["items"]["item_types"][0]
-    token["exclusive"] = exclusive
-    effect = [{"modify": "money", "value": "money + 1.0"}]
-    token["interactions"]["on_use"] = effect
-    token["interactions"]["inventory_commands"] = [{"name": "POLISH", "effects": effect}]
-    token["interactions"]["local_commands"] = [{"name": "TOUCH", "effects": effect}]
+    programs = token["programs"]
+    if not exclusive:
+        programs["take"] = [cmd for cmd in programs["take"] if "attach" not in cmd]
+        programs["release"] = [cmd for cmd in programs["release"] if "place" not in cmd]
+    programs["use"] = [{"modify": "money", "value": "money + 1.0"}]
+    items["items"]["actions"].extend(
+        [
+            dict(name="POLISH", description=None, source=dict(type="collection", path="bag", slot=None), where="true", run="use"),
+            dict(name="TOUCH", description=None, source=dict(type="ground", at="here"), where="true", run="use"),
+        ]
+    )
     _write(pack / "items.yaml", items)
     level = pack / "levels" / "L0"
     documents = read_level_documents(level)
@@ -75,12 +80,13 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
             level / "arena.yaml",
             {
                 "arena": {
+                    "max_structure_regions": 0,
                     "blocked": [],
                     "axes": [{"size": 8, "boundary": "clamp"}] * 2,
                     "zones": {},
                     "placement": {
                         "resample": "every_episode",
-                        "affordances": {name: {"type": "random", "zone": None} for name in documents["curriculum"]["enabled_affordances"]},
+                        "affordances": {name: {"type": "random", "zone": None} for name in documents["level"]["enabled_affordances"]},
                     },
                     "spawn": {"type": "random", "zone": None, "avoid_affordances": True},
                 }
@@ -93,6 +99,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
             [
                 {
                     "id": "authored_early_death",
+                    "priority": None,
                     "phase": "after_effects",
                     "condition": "(agent_id < 2) and (tick >= 1)",
                     "writes": [
@@ -102,7 +109,9 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
                             "composition": "overwrite",
                             "condition": None,
                             "clamp": None,
-                            "effect": None,
+                            "phase": None,
+                            "priority": None,
+                            "telemetry_label": None,
                         }
                     ],
                 }
@@ -113,15 +122,20 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
 
 
 def _snapshot(env: VectorizedHamletEnv, rows: slice) -> tuple:
-    assert env.item_inventory is not None
     assert env.item_manager is not None
     indices = range(*rows.indices(env.num_agents))
     items = tuple(
-        (world, item.instance_id, tuple(item.position), env.item_manager.holder_of(item))
+        (world, item.instance_id, tuple(item.position), env.item_manager.spatial_origin(item))
         for world in indices
         for item in env.item_manager.items_in_world(world)
     )
-    tensors = (env._get_observations(), env.vfs_registry.agent_state(), env.positions, env._velocity, env.item_inventory.slots)
+    tensors = (
+        env._get_observations(),
+        env.vfs_registry.agent_state(),
+        env.positions,
+        env._velocity,
+        env.item_manager.collections.slots("bag", owner_group=None),
+    )
     return tuple(value[rows].clone() for value in tensors), items
 
 
@@ -132,20 +146,11 @@ def _assert_snapshot(env: VectorizedHamletEnv, rows: slice, expected: tuple) -> 
     assert items == expected[1]
 
 
-def _item_action(env: VectorizedHamletEnv, name: str) -> str:
-    if name not in {"POLISH", "TOUCH"}:
-        return name
-    assert env.item_handler is not None
-    matches = [action for action in env.item_handler.custom_action_specs if name in action]
-    assert len(matches) == 1
-    return matches[0]
-
-
 @pytest.mark.parametrize("exclusive", [True, False], ids=["exclusive", "shared"])
 @pytest.mark.parametrize("name", ["WAIT", "GET", "DROP_SLOT_0", "USE_SLOT_0", "POLISH", "TOUCH"])
 def test_inactive_item_intent_freezes_world_and_live_actions_work(tmp_path: Path, exclusive: bool, name: str) -> None:
     env, advance = _environment(tmp_path, spatial=False, exclusive=exclusive, terminal=True)
-    action = _item_action(env, name)
+    action = name
     initial = "WAIT" if name in {"GET", "TOUCH"} else "GET"
     _step(env, advance, [initial] * 4)
     _, _, dones, terminal = _step(env, advance, ["WAIT"] * 4)
@@ -154,7 +159,6 @@ def test_inactive_item_intent_freezes_world_and_live_actions_work(tmp_path: Path
     assert terminal["newly_terminal"].tolist() == [True, True, False, False]
     frozen = _snapshot(env, slice(0, 2))
     historical = terminal["successor_action_masks"].clone()
-    assert env.item_inventory is not None
     _, rewards, _, info = _step(env, advance, [action] * 4)
     assert info["active_on_entry"].tolist() == [False, False, True, True]
     assert info["step_counts"].tolist() == [2, 2, 3, 3]
@@ -164,9 +168,9 @@ def test_inactive_item_intent_freezes_world_and_live_actions_work(tmp_path: Path
     if name in {"USE_SLOT_0", "POLISH", "TOUCH"}:
         assert env.vfs_registry.agent_state()[2:, env.vfs_registry.agent_state_columns["money"]].tolist() == [1.0, 1.0]
     if name == "GET":
-        assert (env.item_inventory.slots[2:] != -1).all()
+        assert (env.item_manager.collections.slots("bag", owner_group=None)[2:] != -1).all()
     if name == "DROP_SLOT_0":
-        assert (env.item_inventory.slots[2:] == -1).all()
+        assert (env.item_manager.collections.slots("bag", owner_group=None)[2:] == -1).all()
     for _ in range(3):
         _, _, _, info = _step(env, advance, [action, action, "WAIT", "WAIT"])
         _assert_snapshot(env, slice(0, 2), frozen)
@@ -218,16 +222,15 @@ def test_movement_and_velocity_freeze_after_eligible_final_action(tmp_path: Path
 @pytest.mark.parametrize("name", ["GET", "DROP_SLOT_0", "USE_SLOT_0", "POLISH", "TOUCH"])
 def test_terminal_causing_item_action_executes_once(tmp_path: Path, name: str) -> None:
     env, advance = _environment(tmp_path, spatial=False, exclusive=True, terminal=True)
-    action = _item_action(env, name)
+    action = name
     _step(env, advance, ["WAIT" if name in {"GET", "TOUCH"} else "GET"] * 4)
     _, _, _, info = _step(env, advance, [action] * 4)
     assert info["active_on_entry"].all()
     assert info["newly_terminal"].tolist() == [True, True, False, False]
-    assert env.item_inventory is not None
     if name == "GET":
-        assert (env.item_inventory.slots != -1).all()
+        assert (env.item_manager.collections.slots("bag", owner_group=None) != -1).all()
     elif name == "DROP_SLOT_0":
-        assert (env.item_inventory.slots == -1).all()
+        assert (env.item_manager.collections.slots("bag", owner_group=None) == -1).all()
     else:
         assert env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["money"]].tolist() == [1.0] * 4
     frozen = _snapshot(env, slice(0, 2))

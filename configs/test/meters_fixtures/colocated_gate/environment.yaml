@@ -1,5 +1,0 @@
-environment:
-  version: '1.0'
-  affordances:
-  - {name: PREMIUM}
-  - {name: BASIC}

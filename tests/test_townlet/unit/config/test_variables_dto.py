@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
+from tests.test_townlet.helpers.group_declarations import append_members
 from townlet.config.variables_config import VariableDeclaration, VariablesConfig
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 
@@ -11,7 +12,7 @@ def variable(**changes):
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
@@ -54,10 +55,37 @@ def test_removed_aliases_refuse(field, value):
         VariableDeclaration.model_validate(variable(**{field: value}))
 
 
-@pytest.mark.parametrize("kind", ["float", "int", "vector"])
+@pytest.mark.parametrize("kind", ["float", "integer", "int64", "vector"])
 def test_public_type_has_one_spelling(kind):
     with pytest.raises(ValidationError):
-        VariableDeclaration.model_validate(variable(type=kind))
+        VariableDeclaration.model_validate(variable(type=kind, initial_value=0))
+
+
+@pytest.mark.parametrize("initial", [-(1 << 63), 0, (1 << 63) - 1])
+def test_int_accepts_a_signed_64_bit_literal_without_float_conversion(initial):
+    declaration = VariableDeclaration.model_validate(variable(type="int", initial_value=initial))
+    assert type(declaration.initial_value) is int and declaration.initial_value == initial
+
+
+@pytest.mark.parametrize("initial", [None, True, False, 1.0, 1.5, "3", [3], -(1 << 63) - 1, 1 << 63])
+def test_int_initial_value_must_be_an_exact_integer(initial):
+    with pytest.raises(ValidationError, match="int64"):
+        VariableDeclaration.model_validate(variable(type="int", initial_value=initial))
+
+
+@pytest.mark.parametrize(
+    ("fields", "reason"),
+    [
+        ({"scope": "item", "item_profile": "food"}, "item-arena"),
+        ({"exposed_to": ["agent"], "semantic_type": "custom", "normalization": {"kind": "none"}}, "float32"),
+        ({"bounds": [0, 4]}, "bounds"),
+        ({"dims": 2}, "dims"),
+        ({"shape": [1]}, "shape"),
+    ],
+)
+def test_int_requires_single_value_integer_storage(fields, reason):
+    with pytest.raises(ValidationError, match=reason):
+        VariableDeclaration.model_validate(variable(type="int", initial_value=0, **fields))
 
 
 @pytest.mark.parametrize("scope", ["affordance"])
@@ -67,19 +95,57 @@ def test_unimplemented_expression_scopes_refuse(scope):
 
 
 def test_item_group_and_runtime_limits_are_explicit():
-    accepted = VariableDeclaration.model_validate(variable(scope="item", profile="food"))
-    assert accepted.profile == "food"
-    for changes in [{"profile": None}, {"lifetime": "persistent"}, {"expression": "tick"}, {"type": "vec2f", "initial_value": [0.0, 0.0]}]:
+    accepted = VariableDeclaration.model_validate(variable(scope="item", item_profile="food"))
+    assert accepted.item_profile == "food"
+    for changes in [
+        {"item_profile": None},
+        {"lifetime": "persistent"},
+        {"expression": "tick"},
+        {"type": "vec2f", "initial_value": [0.0, 0.0]},
+    ]:
         with pytest.raises(ValidationError):
-            VariableDeclaration.model_validate(variable(**{"scope": "item", "profile": "food", **changes}))
+            VariableDeclaration.model_validate(variable(**{"scope": "item", "item_profile": "food", **changes}))
+
+
+@pytest.mark.parametrize("profile", ["food", None])
+def test_non_item_variables_omit_item_profile(profile):
+    with pytest.raises(ValidationError, match="item_profile"):
+        VariableDeclaration.model_validate(variable(item_profile=profile))
 
 
 def test_normalization_is_consumed_exactly_at_exposure():
     with pytest.raises(ValidationError, match="normalization"):
-        VariableDeclaration.model_validate(variable(exposed_to=["agent"]))
+        VariableDeclaration.model_validate(variable(semantic_type="custom", exposed_to=["agent"]))
     with pytest.raises(ValidationError, match="normalization"):
         VariableDeclaration.model_validate(variable(normalization={"kind": "minmax", "min": 0, "max": 1, "clip": True}))
-    VariableDeclaration.model_validate(variable(exposed_to=["agent"], normalization={"kind": "minmax", "min": 0, "max": 1, "clip": True}))
+    VariableDeclaration.model_validate(
+        variable(semantic_type="custom", exposed_to=["agent"], normalization={"kind": "minmax", "min": 0, "max": 1, "clip": True})
+    )
+
+
+@pytest.mark.parametrize("scope", ["agent", "global", "affordance", "item"])
+@pytest.mark.parametrize("label", ["custom", "temporal", None])
+def test_hidden_declarations_omit_semantic_type_even_when_agent_readable(scope, label):
+    payload = variable(scope=scope, **({"item_profile": "food"} if scope == "item" else {}))
+    declaration = VariableDeclaration.model_validate(payload)
+    assert declaration.semantic_type is None
+    assert "semantic_type" not in declaration.model_dump(exclude_unset=True)
+    with pytest.raises(ValidationError, match="semantic_type"):
+        VariableDeclaration.model_validate({**payload, "semantic_type": label})
+
+
+@pytest.mark.parametrize("scope", ["agent", "global", "affordance", "item"])
+def test_exposed_declarations_require_a_real_semantic_type(scope):
+    payload = variable(
+        scope=scope,
+        exposed_to=["agent"],
+        normalization={"kind": "minmax", "min": 0, "max": 1, "clip": True},
+        **({"item_profile": "food"} if scope == "item" else {}),
+    )
+    for changes in ({}, {"semantic_type": None}, {"semantic_type": "typo"}):
+        with pytest.raises(ValidationError, match="semantic_type"):
+            VariableDeclaration.model_validate({**payload, **changes})
+    assert VariableDeclaration.model_validate({**payload, "semantic_type": "custom"}).semantic_type == "custom"
 
 
 def test_empty_item_profile_remains_a_real_binding_target():
@@ -136,23 +202,18 @@ def _reset_compiled_env(compiled, level_name, world_ids):
 def test_item_reference_null_initializes_actual_arena_as_unbound(tmp_path):
     import shutil
 
-    import yaml
-
     from townlet.universe.compiled import CompiledUniverse
     from townlet.universe.compiler import UniverseCompiler
 
     directory = tmp_path / "pack"
     shutil.copytree("configs/test/items_smoke", directory)
-    path = directory / "variables.yaml"
-    payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"].append(variable(id="claimant", scope="item", profile="food", type="agent_ref", initial_value=None))
-    path.write_text(yaml.safe_dump(payload))
+    append_members(directory, [variable(id="claimant", scope="item", item_profile="apple", type="agent_ref", initial_value=None)])
     compiled = UniverseCompiler().compile(directory, use_cache=False)
     for universe in (compiled, CompiledUniverse.from_dict(compiled.to_dict())):
         env = _reset_compiled_env(universe, "L0_smoke", ("unbound-item",))
         item = env.item_manager.spawn_item(0, item_type="apple", position=(0, 0), current_tick=0)
         assert item is not None
-        assert env.vfs_registry.read_item("food", "claimant", item.vfs_index, reader="engine") == -1
+        assert env.vfs_registry.read_item("apple", "claimant", item.vfs_index, reader="engine") == -1
 
 
 @pytest.mark.parametrize("key,value", [("evaluation_mode", "eager"), ("evaluation_mode", "mark_and_sweep"), ("debug_logging", False)])
@@ -170,7 +231,9 @@ def test_deleted_evaluation_settings_refuse_as_extra_fields(key, value):
 def test_registry_exposure_refuses_non_float_storage_before_construction(dtype, initial, extra):
     with pytest.raises(ValidationError, match="float32"):
         VariableDeclaration.model_validate(
-            variable(type=dtype, initial_value=initial, exposed_to=["agent"], normalization={"kind": "none"}, **extra)
+            variable(
+                type=dtype, initial_value=initial, semantic_type="custom", exposed_to=["agent"], normalization={"kind": "none"}, **extra
+            )
         )
 
 
@@ -178,26 +241,24 @@ def test_registry_exposure_refuses_non_float_storage_before_construction(dtype, 
 def test_float_vector_exposure_preserves_actual_declared_element_axes(tmp_path, dtype, width, extra):
     import shutil
 
-    import yaml
-
     from townlet.universe.compiler import UniverseCompiler
     from townlet.vfs.schema import variable_element_shape
 
     directory = tmp_path / "pack"
     shutil.copytree("configs/simple", directory)
-    path = directory / "variables.yaml"
-    payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"] = [
-        *(meter for meter in payload["variables"]["declarations"] if meter["bounds"] is not None),  # the pack's meters
-        variable(
-            type=dtype,
-            initial_value=[0.0] * width,
-            exposed_to=["agent"],
-            normalization={"kind": "minmax", "min": 0, "max": 1, "clip": True},
-            **extra,
-        ),
-    ]
-    path.write_text(yaml.safe_dump(payload))
+    append_members(
+        directory,
+        [
+            variable(
+                type=dtype,
+                initial_value=[0.0] * width,
+                semantic_type="custom",
+                exposed_to=["agent"],
+                normalization={"kind": "minmax", "min": 0, "max": 1, "clip": True},
+                **extra,
+            ),
+        ],
+    )
     compiled = UniverseCompiler().compile(directory, use_cache=False)
     descriptor = next(v for v in compiled.get_level("L0_simple").vfs_variables if v.id == "state")
     assert variable_element_shape(descriptor) == (width,)
@@ -288,7 +349,11 @@ def test_per_affordance_initial_values_refuse_outside_their_contract(changes, re
 
 
 def test_affordance_scope_exposes_only_a_scalar():
-    exposed = {"exposed_to": ["agent"], "normalization": {"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True}}
+    exposed = {
+        "semantic_type": "custom",
+        "exposed_to": ["agent"],
+        "normalization": {"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True},
+    }
     assert VariableDeclaration.model_validate(variable(scope="affordance", **exposed)).exposed_to == ["agent"]
     with pytest.raises(ValidationError, match="only type scalar can be exposed"):
         VariableDeclaration.model_validate(variable(scope="affordance", type="vec2f", initial_value=[0.0, 0.0], **exposed))

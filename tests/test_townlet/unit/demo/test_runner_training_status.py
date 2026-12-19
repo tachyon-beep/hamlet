@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 import townlet.demo.runner as runner_module
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner, resolve_training_status
 from townlet.population.vectorized import VectorizedPopulation
 
@@ -42,7 +41,6 @@ def test_loop_exit_without_terminal_cause_refuses() -> None:
 def test_budget_completion_records_completed(tmp_path: Path) -> None:
     runner = DemoRunner(
         config_dir=Path("configs/test/model_config"),
-        world_roster=WorldRosterDeclaration(tuple(f"world-{i}" for i in range(8))),
         db_path=tmp_path / "demo.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=1,
@@ -56,7 +54,6 @@ def test_budget_completion_records_completed(tmp_path: Path) -> None:
 def test_graceful_stop_before_budget_records_interrupted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runner = DemoRunner(
         config_dir=Path("configs/test/model_config"),
-        world_roster=WorldRosterDeclaration(tuple(f"world-{i}" for i in range(8))),
         db_path=tmp_path / "demo.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=1,
@@ -83,7 +80,6 @@ def test_graceful_stop_before_budget_records_interrupted(tmp_path: Path, monkeyp
 def test_training_error_records_failed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runner = DemoRunner(
         config_dir=Path("configs/test/model_config"),
-        world_roster=WorldRosterDeclaration(tuple(f"world-{i}" for i in range(8))),
         db_path=tmp_path / "demo.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=1,

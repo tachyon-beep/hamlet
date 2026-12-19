@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 import torch
 from torch import Tensor
 
-from townlet.config.drive_config import INTRINSIC_CONFIG_ADAPTER, CuriosityScope, IntrinsicStrategyConfig
+from townlet.config.intrinsic_config import INTRINSIC_CONFIG_ADAPTER, CuriosityScope, IntrinsicStrategyConfig
 from townlet.config.learner_config import EpsilonGreedyConfig
 
 if TYPE_CHECKING:
@@ -62,12 +62,13 @@ def _identity(value: Any) -> str:
 
 @dataclass(frozen=True)
 class ResolvedExplorationPolicy:
-    """Executable epsilon schedule and the selected drive's immutable declaration."""
+    """Executable epsilon schedule and the selected learner's immutable declaration."""
 
     epsilon_start: float
     epsilon_end: float
     epsilon_decay: float
-    max_episode_length: int
+    progress_measure: str | None
+    progress_better: Literal["higher", "lower"] | None
     authored_parameters: Mapping[str, Any]
     predictor_cardinality: int | None
 
@@ -76,11 +77,15 @@ class ResolvedExplorationPolicy:
             _number(getattr(self, name), name, False, 0.0)
         if self.epsilon_end > self.epsilon_start or self.epsilon_start > 1 or not 0 < self.epsilon_decay < 1:
             raise ValueError("invalid exploration epsilon schedule")
-        _number(self.max_episode_length, "max_episode_length", True, 1)
-        if not isinstance(self.authored_parameters, Mapping) or set(self.authored_parameters) != {"drive_intrinsic"}:
-            raise ValueError("authored_parameters requires exactly the drive intrinsic declaration")
-        intrinsic = INTRINSIC_CONFIG_ADAPTER.validate_python(_portable(self.authored_parameters["drive_intrinsic"]))
-        object.__setattr__(self, "authored_parameters", _freeze({"drive_intrinsic": intrinsic.model_dump()}))
+        if not isinstance(self.authored_parameters, Mapping) or set(self.authored_parameters) != {"learner_intrinsic"}:
+            raise ValueError("authored_parameters requires exactly the learner intrinsic declaration")
+        intrinsic = INTRINSIC_CONFIG_ADAPTER.validate_python(_portable(self.authored_parameters["learner_intrinsic"]))
+        object.__setattr__(self, "authored_parameters", _freeze({"learner_intrinsic": intrinsic.model_dump()}))
+        if self.progress_measure is None:
+            if self.progress_better is not None or self.strategy == "adaptive_rnd":
+                raise ValueError("adaptive_rnd and progress direction require a progress_measure")
+        elif not isinstance(self.progress_measure, str) or not self.progress_measure or self.progress_better not in ("higher", "lower"):
+            raise ValueError("Progress requires a measure name and an explicit direction")
         if self.strategy in ("rnd", "adaptive_rnd", "icm"):
             _number(self.predictor_cardinality, "predictor_cardinality", True, 1)
             if self.curiosity_scope == "per_world" and self.predictor_cardinality != 1:
@@ -90,7 +95,7 @@ class ResolvedExplorationPolicy:
 
     @property
     def _intrinsic(self) -> Mapping[str, Any]:
-        return cast(Mapping[str, Any], self.authored_parameters["drive_intrinsic"])
+        return cast(Mapping[str, Any], self.authored_parameters["learner_intrinsic"])
 
     @property
     def strategy(self) -> Strategy:
@@ -141,7 +146,7 @@ class ResolvedExplorationPolicy:
         return 0.0 if self.strategy == "none" else self._intrinsic["initial_weight"]
 
     @property
-    def drive_base_weight(self) -> float:
+    def intrinsic_base_weight(self) -> float:
         return 0.0 if self.strategy == "none" else self._intrinsic["base_weight"]
 
     @property
@@ -157,11 +162,11 @@ class ResolvedExplorationPolicy:
 
     @property
     def policy_identity(self) -> str:
-        """Hash executable values without authoring metadata or inactive horizon."""
+        """Hash executable values without authoring metadata or inactive progress settings."""
         payload = self.to_dict()
         if self.strategy != "adaptive_rnd":
-            del payload["max_episode_length"]
-        return _identity({"schema": "exploration-policy-v3", **payload})
+            del payload["progress_measure"], payload["progress_better"]
+        return _identity({"schema": "exploration-policy-v4", **payload})
 
     def ownership_telemetry(self) -> dict[str, str]:
         return {
@@ -175,7 +180,8 @@ class ResolvedExplorationPolicy:
             "epsilon_start": self.epsilon_start,
             "epsilon_end": self.epsilon_end,
             "epsilon_decay": self.epsilon_decay,
-            "max_episode_length": self.max_episode_length,
+            "progress_measure": self.progress_measure,
+            "progress_better": self.progress_better,
             "authored_parameters": _portable(self.authored_parameters),
             "predictor_cardinality": self.predictor_cardinality,
         }
@@ -293,20 +299,26 @@ def _number(value: Any, location: str, integer: bool, minimum: float) -> None:
 
 
 def resolve_exploration_policy(
-    drive_intrinsic: IntrinsicStrategyConfig, *, behaviour: EpsilonGreedyConfig, worlds: int, max_episode_length: int
+    learner_intrinsic: IntrinsicStrategyConfig,
+    *,
+    behaviour: EpsilonGreedyConfig,
+    worlds: int,
+    progress_measure: str | None,
+    progress_better: Literal["higher", "lower"] | None,
 ) -> ResolvedExplorationPolicy:
-    """Project drive parameters with learner behaviour and world geometry."""
+    """Project learner curiosity with learner behaviour and world geometry."""
     cardinality = None
-    if drive_intrinsic.strategy in ("rnd", "adaptive_rnd", "icm"):
+    if learner_intrinsic.strategy in ("rnd", "adaptive_rnd", "icm"):
         cardinality = 1
-        if drive_intrinsic.scope == "shared":
+        if learner_intrinsic.scope == "shared":
             cardinality = worlds
     return ResolvedExplorationPolicy(
         epsilon_start=behaviour.start,
         epsilon_end=behaviour.end,
         epsilon_decay=behaviour.decay,
-        max_episode_length=max_episode_length,
-        authored_parameters={"drive_intrinsic": drive_intrinsic.model_dump()},
+        progress_measure=progress_measure,
+        progress_better=progress_better,
+        authored_parameters={"learner_intrinsic": learner_intrinsic.model_dump()},
         predictor_cardinality=cardinality,
     )
 

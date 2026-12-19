@@ -14,7 +14,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import terminal_pay_terms
+from tests.test_townlet.helpers.config_builder import mutate_level_documents, terminal_pay_terms
 from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo import live_inference
@@ -376,7 +376,7 @@ async def test_manual_refresh_waits_for_suspended_episode_after_pause(live_serve
         # The loader must discover the directory after the episode ends.
         folder = run_directory(live_server.checkpoint_dir, live_server.source_run_id)
         folder.mkdir()
-        (folder / "checkpoint_epinvalid.pt").touch()
+        (folder / "checkpoint_saveinvalid.pt").touch()
     finally:
         finish.set()
         await episode
@@ -571,7 +571,6 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
             {"id": "alive", "kind": "step", "when": "true", "value": f"({float(base)!r}) * ({float(multiplier)!r})"},
             *terminal_pay_terms(pack / "levels/L0_test"),
         ],
-        "intrinsic": {"strategy": "none"},
         "shaping": [
             {
                 "id": "approach",
@@ -582,6 +581,7 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
         ],
     }
     path.write_text(yaml.safe_dump(document))
+    mutate_level_documents(path.parent, lambda data: data["learner"].update(intrinsic={"strategy": "none"}))
     server = LiveInferenceServer(
         source_run_id="rounded-viewer",
         checkpoint_dir=tmp_path,
@@ -823,7 +823,7 @@ def test_default_launch_listens_on_loopback_only(monkeypatch, tmp_path: Path) ->
             self.app = object()
 
     monkeypatch.setattr(live_inference, "LiveInferenceServer", _Viewer)
-    live_inference.run_server("ckpts", config_dir="pack", level_name="L0", source_db_path=tmp_path / "run.db")
+    live_inference.run_server("ckpts", config_dir="pack", level_name="L0", source_db_path=tmp_path / "run.db", run_seed=None)
     assert binds == ["127.0.0.1"]
 
 
@@ -865,7 +865,7 @@ def test_spawned_viewer_listens_on_the_host_it_is_given(monkeypatch, tmp_path: P
     monkeypatch.setattr(run_identity, "read_training_run", lambda path: SimpleNamespace(world_roster=None, run_id="run"))
     monkeypatch.setattr(live_inference, "LiveInferenceServer", lambda **kwargs: SimpleNamespace(app=object()))
     with pytest.raises(RuntimeError, match="failed to start"):
-        inference_worker.serve_live_viewer(tmp_path, tmp_path, "L0", 1, 0, tmp_path / "run.db", "127.0.0.1", (), on_ready=print)
+        inference_worker.serve_live_viewer(tmp_path, tmp_path, "L0", 1, 0, tmp_path / "run.db", "127.0.0.1", (), None, on_ready=print)
     assert hosts == ["127.0.0.1"]
 
     sessions: list[dict[str, object]] = []
@@ -884,9 +884,9 @@ def test_spawned_viewer_listens_on_the_host_it_is_given(monkeypatch, tmp_path: P
     server = UnifiedServer.__new__(UnifiedServer)
     server.checkpoint_dir, server.config_dir, server.metrics_db = tmp_path, tmp_path, tmp_path / "run.db"
     server.level_name, server.total_episodes, server.inference_port = "L0", 1, 0
-    server.inference_host, server.inference_extra_origins = "127.0.0.1", ()
+    server.inference_host, server.inference_extra_origins, server.run_seed = "127.0.0.1", (), None
     server._start_inference()
-    assert sessions == [{"host": "127.0.0.1", "extra_origins": ()}]
+    assert sessions == [{"host": "127.0.0.1", "extra_origins": (), "run_seed": None}]
 
 
 @pytest.mark.asyncio

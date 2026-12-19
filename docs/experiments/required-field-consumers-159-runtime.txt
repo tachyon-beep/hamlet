@@ -1,0 +1,49 @@
+Runtime read check: family `rules`, pack configs/simple, level L0_simple, 60 steps, CPU.
+Instrumented classes: RulesConfig, TransitionRuleConfig, TransitionRuleWriteConfig, CompiledVTCTransitionRule, VTCTransitionRuleProgram, VTCWriteRefusal.
+
+| Class | Field | Executed read sites | Resolved by the tracer | Not resolved |
+|---|---|---|---|---|
+| RulesConfig | version | 1 | 1 | 0 |
+| RulesConfig | rules | 3 | 3 | 0 |
+| TransitionRuleConfig | id | 8 | 8 | 0 |
+| TransitionRuleConfig | phase | 2 | 2 | 0 |
+| TransitionRuleConfig | condition | 4 | 4 | 0 |
+| TransitionRuleConfig | writes | 4 | 4 | 0 |
+| TransitionRuleConfig | priority | 3 | 3 | 0 |
+| TransitionRuleWriteConfig | variable_id | 8 | 8 | 0 |
+| TransitionRuleWriteConfig | expression | 9 | 9 | 0 |
+| TransitionRuleWriteConfig | composition | 3 | 3 | 0 |
+| TransitionRuleWriteConfig | condition | 3 | 3 | 0 |
+| TransitionRuleWriteConfig | clamp | 2 | 2 | 0 |
+| TransitionRuleWriteConfig | phase | 1 | 1 | 0 |
+| TransitionRuleWriteConfig | priority | 2 | 2 | 0 |
+| TransitionRuleWriteConfig | telemetry_label | 1 | 1 | 0 |
+| CompiledVTCTransitionRule | rule_id | 6 | 5 | 1 |
+| CompiledVTCTransitionRule | variable_id | 8 | 7 | 1 |
+| CompiledVTCTransitionRule | expression | 0 | 0 | 0 |
+| CompiledVTCTransitionRule | expression_ast | 4 | 4 | 0 |
+| CompiledVTCTransitionRule | condition | 0 | 0 | 0 |
+| CompiledVTCTransitionRule | condition_ast | 5 | 5 | 0 |
+| CompiledVTCTransitionRule | composition | 4 | 3 | 1 |
+| CompiledVTCTransitionRule | phase | 4 | 3 | 1 |
+| CompiledVTCTransitionRule | priority | 3 | 2 | 1 |
+| CompiledVTCTransitionRule | clamp | 3 | 2 | 1 |
+| CompiledVTCTransitionRule | telemetry_label | 1 | 1 | 0 |
+| CompiledVTCTransitionRule | source_index | 1 | 1 | 0 |
+| CompiledVTCTransitionRule | target_scope | 3 | 2 | 1 |
+| CompiledVTCTransitionRule | authored_expression | 1 | 0 | 1 |
+| CompiledVTCTransitionRule | authored_condition_ast | 1 | 0 | 1 |
+| CompiledVTCTransitionRule | draw_site | 3 | 2 | 1 |
+| CompiledVTCTransitionRule | rule_condition_draws | 1 | 0 | 1 |
+| CompiledVTCTransitionRule | reads | 0 | 0 | 0 |
+| VTCTransitionRuleProgram | rules | 6 | 5 | 1 |
+| VTCTransitionRuleProgram | symbols | 1 | 1 | 0 |
+| VTCWriteRefusal | origin_key | 0 | 0 | 0 |
+| VTCWriteRefusal | kind | 0 | 0 | 0 |
+| VTCWriteRefusal | message | 0 | 0 | 0 |
+| VTCWriteRefusal | origin | 0 | 0 | 0 |
+
+Executed read sites: 109. Resolved by the tracer: 97. Not resolved: 12.
+
+Executed reads the tracer did not resolve, by line:
+- identity.py:113 (12 field(s)): CompiledVTCTransitionRule.authored_condition_ast, CompiledVTCTransitionRule.authored_expression, CompiledVTCTransitionRule.clamp, CompiledVTCTransitionRule.composition, CompiledVTCTransitionRule.draw_site, CompiledVTCTransitionRule.phase, CompiledVTCTransitionRule.priority, CompiledVTCTransitionRule.rule_condition_draws, CompiledVTCTransitionRule.rule_id, CompiledVTCTransitionRule.target_scope, CompiledVTCTransitionRule.variable_id, VTCTransitionRuleProgram.rules

@@ -6,6 +6,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
 from townlet.vfs.transition_schedule import VTCTransitionState
 
@@ -16,7 +17,7 @@ def _declaration(identifier, scope, lifetime, writers):
         scope=scope,
         lifetime=lifetime,
         type="scalar",
-        semantic_type="custom",
+        expression=None,
         bounds=None,
         initial_value=3.0,
         readable_by=["engine"],
@@ -28,10 +29,7 @@ def _declaration(identifier, scope, lifetime, writers):
 def _parent(tmp_path, declarations):
     pack = tmp_path / "pack"
     shutil.copytree("configs/simple", pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "variables.yaml"
-    payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"].extend(declarations)
-    path.write_text(yaml.safe_dump(payload))
+    append_members(pack, declarations)
     path = pack / "levels" / "L0_simple" / "run.yaml"
     training = yaml.safe_load(path.read_text())
     training["run"]["identity"]["worlds"] = 2

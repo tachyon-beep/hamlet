@@ -46,7 +46,7 @@ def test_continuousnd_asymmetric_bounds():
 
 def test_continuousnd_warns_at_10_dimensions():
     """ContinuousND should emit warning at N≥10."""
-    with pytest.warns(UserWarning, match="10 dimensions"):
+    with pytest.warns(UserWarning, match="10 dimensions has 21 substrate actions"):
         substrate = ContinuousNDSubstrate(
             bounds=[(0.0, 10.0)] * 10,
             boundary="clamp",

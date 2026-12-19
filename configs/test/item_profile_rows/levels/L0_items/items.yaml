@@ -2,6 +2,8 @@ items_appearance:
   version: "1.0"
   items:
     - item_type: battery
+      max_total: null
+      when: null
       spawn_count: 2
       placement:
         mode: random

@@ -88,7 +88,7 @@ def test_parser_if_command():
 
 def test_parser_spawn_item_command():
     """Parser converts spawn_item CommandConfig to CommandNode."""
-    config = CommandConfig(spawn_item="health_potion", position="random", quantity=2)
+    config = CommandConfig(spawn_item="health_potion", position="random", quantity=2, do=[])
 
     parser = CommandParser()
     node = parser.parse_command(config)
@@ -99,6 +99,22 @@ def test_parser_spawn_item_command():
     assert node.position_expr == "random"
     assert node.quantity == 2
     assert node.initial_state is None
+
+
+def test_parser_preserves_the_commands_for_each_spawned_item():
+    config = CommandConfig.model_validate(
+        {
+            "spawn_item": "seed",
+            "position": "target",
+            "quantity": 2,
+            "do": [{"insert": "item", "into": "shelf", "slot": None}, {"attach": "item", "to": "self"}],
+        }
+    )
+    node = CommandParser().parse_command(config)
+    assert node.type == CommandType.SPAWN_ITEM
+    assert [child.type for child in node.body] == [CommandType.INSERT, CommandType.ATTACH]
+    assert node.body[0].collection == "shelf"
+    assert node.body[1].target == "self"
 
 
 def test_parser_for_each_all_agents_is_a_resolver_collection():

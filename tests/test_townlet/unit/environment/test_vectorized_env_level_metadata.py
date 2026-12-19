@@ -47,6 +47,8 @@ def _build_two_level_pack(tmp_path: Path, config_pack_factory) -> Path:
                 "name": name,
                 "description": description,
                 "when": "true",
+                "source_affordance": None,
+                "writes": [],
                 "commands": [],
             }
         )
@@ -65,14 +67,11 @@ def _build_two_level_pack(tmp_path: Path, config_pack_factory) -> Path:
     set_meter_tick_rates(dest_level, "energy", passive=0.0125, natural=0.0)
 
     # Enable an extra custom action (MEDITATE) in L1_alt.
-    training_path = dest_level / "curriculum.yaml"
+    training_path = dest_level / "level.yaml"
     training_data = yaml.safe_load(training_path.read_text())
-    enabled_actions = training_data["curriculum"].get("enabled_actions", {}) or {}
-    custom_actions = enabled_actions.get("custom", [])
+    custom_actions = training_data["level"]["enabled_actions"]["custom"]
     if "MEDITATE" not in custom_actions:
         custom_actions.append("MEDITATE")
-    enabled_actions["custom"] = custom_actions
-    training_data["curriculum"]["enabled_actions"] = enabled_actions
     training_path.write_text(yaml.safe_dump(training_data, sort_keys=False))
 
     # Reverse affordance order in L1_alt to force a different mask column layout.
@@ -84,11 +83,11 @@ def _build_two_level_pack(tmp_path: Path, config_pack_factory) -> Path:
 
     # Turn on temporal mechanics for L1_alt so temporal masks are exercised. The level keeps
     # its opening hours, which require a 24-tick day (compiler re-review A4).
-    curriculum_path = dest_level / "curriculum.yaml"
-    curriculum_data = yaml.safe_load(curriculum_path.read_text())
-    curriculum_data.setdefault("curriculum", {})["active_temporal"] = True
-    curriculum_data["curriculum"]["day_length"] = 24
-    curriculum_path.write_text(yaml.safe_dump(curriculum_data, sort_keys=False))
+    level_path = dest_level / "level.yaml"
+    level_data = yaml.safe_load(level_path.read_text())
+    level_data.setdefault("level", {})["active_temporal"] = True
+    level_data["level"]["day_length"] = 24
+    level_path.write_text(yaml.safe_dump(level_data, sort_keys=False))
 
     return pack_dir
 

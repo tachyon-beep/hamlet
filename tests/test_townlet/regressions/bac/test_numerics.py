@@ -130,9 +130,9 @@ def test_infinite_override_refused(pack, value, location):
         ("learner", ("optimizer", "rmsprop_eps")),
         ("learner", ("optimizer", "weight_decay")),
         ("learner", ("loss", "huber_delta")),
-        ("drive", ("intrinsic", "rnd_config", "learning_rate")),
-        ("drive", ("intrinsic", "adaptive_config", "threshold")),
-        ("drive", ("intrinsic", "initial_weight")),
+        ("learner", ("intrinsic", "rnd_config", "learning_rate")),
+        ("learner", ("intrinsic", "adaptive_config", "threshold")),
+        ("learner", ("intrinsic", "initial_weight")),
         ("learner", ("update", "max_grad_norm")),
     ],
 )

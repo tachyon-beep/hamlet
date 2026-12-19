@@ -17,6 +17,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs.transition_graph import INTERACTION_PHASE, MOVEMENT_PHASE, TransitionPhaseGraph
@@ -31,6 +32,7 @@ WITNESS_LEVEL = "L0_simple"
 def _write_rule(rule_id: str, phase: str, variable_id: str, expression: str) -> dict[str, Any]:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": phase,
         "condition": None,
         "writes": [
@@ -40,7 +42,9 @@ def _write_rule(rule_id: str, phase: str, variable_id: str, expression: str) -> 
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -101,16 +105,15 @@ def _witness_with_probes(tmp_path: Path) -> Path:
         _write_rule("after_movement", MOVEMENT_PHASE, "energy_after_movement", "energy"),
         _write_rule("at_interaction", INTERACTION_PHASE, "energy_at_interaction", "energy"),
     )
-    path = pack / "variables.yaml"
+    path = pack / "groups.yaml"
     payload = yaml.safe_load(path.read_text())
     for variable_id in ("energy_before_movement", "energy_after_movement", "energy_at_interaction"):
-        payload["variables"]["declarations"].append(
+        agent_members(payload).append(
             {
                 "id": variable_id,
-                "scope": "agent",
                 "type": "scalar",
                 "lifetime": "episode",
-                "semantic_type": "custom",
+                "expression": None,
                 "readable_by": ["engine"],
                 "writable_by": ["engine"],
                 "exposed_to": [],

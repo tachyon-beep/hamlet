@@ -1,0 +1,166 @@
+# Migrating Townlet packs for 0.2.1
+
+Run these commands from the repository root. The source can be a pack or a
+directory containing packs. Choose a new destination outside that tree.
+The migration edits a private copy and publishes it only after all stages
+succeed. The source stays intact and compiled caches are excluded.
+
+For the complete 0.2.0 to 0.2.1 migration, including the groups change, run
+
+```sh
+.venv/bin/python -m scripts.migration_0_2_1 old-packs new-packs
+```
+
+For packs already on configuration schema 4, run only the schema 4 to 5 stage
+
+```sh
+.venv/bin/python -m scripts.migration_0_2_1 --from-schema 4 old-packs new-packs
+```
+
+The corresponding Python functions are `migrate(source, destination)` and
+`migrate_4_to_5(source, destination)` from `scripts.migration_0_2_1`. Both
+arguments are `pathlib.Path` objects. After either migration validate each
+pack with `.venv/bin/python -m townlet.universe validate new-packs/example`.
+
+## What changes in schema 5
+
+- The new `groups.yaml` declares one observed agent and each affordance.
+  Scoped variables move to the owning groups. World variables stay under
+  `variables.declarations`. Traits follow the variables they name.
+- Each item type gets its own interchangeable group and takes its former
+  profile's members. Capacity equals the previous ground limit plus bag
+  size. A positive bag size becomes a collection on the agent. The item
+  behaviour and ground limit stay under `items`. The order of used profiles
+  determines the new item groups and their observation rows. The original
+  item type order determines behaviour and `bag.holds`.
+- A per-affordance initial value moves to the named group's member. Where
+  no level deploys a group, an omitted value becomes the old compiler's
+  padding value, clipped to the member's bounds.
+- Every `token_set` encoder explicitly declares `item_join: coordinates`,
+  including level-specific encoders and standalone brain templates in a collection.
+
+Review warnings about discarded unused profiles. Only trait carriers on the
+discarded profiles are removed. A trait with no remaining carrier disappears.
+Dropping exposed members on an unused profile reduces the observation width,
+even if those rows were always empty. The converter names each affected member.
+If two item types share a profile, give each type an independent roster
+first. Resolve colliding group names, names outside the expression identifier
+grammar and affordances named `item` or `self` before retrying. The functions
+`count`, `capacity`, `contains`, `occupied`, `located` and `placed` reserve
+those group names and bare variable names. An item member such as `item.count` remains valid.
+A pack receiving an agent collection must make the bare name `bag`
+available. This applies to variables and command-local `let` bindings.
+The six function names above are also reserved for every command list.
+If the migrator reports a conflicting `let`, rename it and its uses
+in the source pack and retry. A group named `bag`, a qualified
+`item.bag` member and a bare variable or local in a pack without this
+collection are all valid.
+
+The compiler publishes exposed registry variables in agent, affordance,
+then world order. If the old pack interleaves those scopes, the tool names
+the first pair whose columns would move and stops before publishing. Reorder
+the exposed declarations in a copy of the source, then verify that layout
+change before migrating it. Hidden declarations do not affect this check.
+A failed migration publishes no destination.
+
+## Item actions and collections
+
+The item catalog declares `arena_capacity` as the sum of the former ground
+limit and slot count. `max_items_in_world` keeps the ground limit.
+`projection` names the agent's `bag` when it has slots and is null otherwise.
+The generated names are ordinary pack declarations. A different pack can
+choose its own collection, programs and actions.
+
+An authored `unplace` command removes spatial presence without attaching the
+object. A subsequent migration preserves this choice.
+
+Packs with ground space and slots keep the exact former action order.
+
+1. `GET` selects a local ground item if `count(bag) < capacity(bag) and not
+   contains(bag, item)`. Its `take` program inserts the item into the first
+   free slot. A formerly exclusive item then follows the actor through
+   `{attach: item, to: target}`. The former pickup commands follow those
+   operations. A nonexclusive item stays at its physical ground coordinates.
+   The projected member only publishes a slot. It cannot move the object.
+2. Each slot has `USE_SLOT_n` and `DROP_SLOT_n`, in that order. The `use`
+   program runs the former use commands. The `release` program discards the
+   item from the bag, places a formerly exclusive item at the actor's
+   position and runs the former drop commands.
+3. Each item contributes its local and held verbs in catalog order, with
+   the original public names and descriptions. Each has its own program.
+   A null collection slot selects the first eligible slot.
+
+Only the program identifier needs the expression alphabet. For example,
+the public action `ITEM_INVENTORY_LUNCHBOX_DÉJEUNER` keeps its name and
+runs the program `ITEM_INVENTORY_LUNCHBOX_D_u00C9_JEUNER`. Leave the
+original action name in `enabled_actions`.
+
+**Check shared pickup.** The converter warns for each item type that
+`GET` can select with `exclusive: false`. Schema 4 kept these items on
+the ground for local actions, yet displayed them at the actor's position
+and used that position for spawns while held. A migrated reference now
+keeps the ground position for all three. `GET` skips existing references
+and can select another eligible object in the same cell.
+
+- In a direct use or held verb, choose `spawn_item` with `position: target`
+  to spawn at the actor. `position: self` and the origin of `random` use
+  the referenced object's location. Nested loops can bind a different target.
+- To make the object travel instead, put `{attach: item, to: target}` after
+  `insert` in `take` and `{place: item, position: target}` after `discard` in
+  `release`. It leaves the ground while attached.
+
+A catalog with no slots keeps the authored commands in dormant programs.
+It receives no collection operations or selectable actions. An empty item
+catalog declares the arena, projection and action list explicitly too.
+The migration rewrites `for_each: inventory_items` to `for_each: bag` and
+refuses this loop if the pack has no such collection.
+
+An old `spawn_item` receives `do: []` to preserve its behaviour after creation.
+This includes nested commands and each file of a split declaration. An existing
+success block is kept, including its own nested spawns.
+
+Both commands can finish a partly migrated pack with groups and legacy
+interactions. The only supported legacy collection is a single agent bag.
+An item type outside its `holds` list keeps a dormant `pickup` program and
+cannot provide `take`. The converter refuses unreachable custom held verbs,
+ambiguous projections, mixed old and new catalog fields, and colliding
+action names. Fully migrated catalogs pass through unchanged.
+
+The command converts authored declarations. It does not rewrite checkpoints,
+recordings or previously compiled artifacts.
+
+## Recheck the shipped migration
+
+Run the comparison in a source checkout with the test dependencies installed.
+
+```sh
+.venv/bin/python -m scripts.migration_0_2_1.verify
+```
+
+This cold-compiles the shipped packs, reloads each valid artifact and compares
+the results with [the schema 4 baseline](schema4-rollouts.json). Each level
+runs in three CPU worlds for up to 24 ticks, ending early when all three finish.
+The digest includes the initial observation, arena size and each step's action
+mask, chosen actions, observations, rewards and done flags. Tensors include
+their dtype, shape and exact bytes. The action sampler uses seed 187 and
+PyTorch uses seed 233. Invalid fixtures must still fail with the same ordered
+diagnostic codes.
+
+A second trace on each item level checks the complete ordered action names
+and the frequency of actions played. It prefers legal pickup, held custom
+verbs or use, then drop. It falls back to the seeded sampler and stops at
+the episode limit or 24 steps, whichever comes first. These checks sample
+behaviour and cannot establish equivalence for every state or training seed.
+
+To also exercise the migration itself, pass `--before /path/to/schema-4-checkout`.
+Only use a trusted checkout. The verifier executes its compiler, environment and
+test helpers in a separate interpreter using the same dependencies. It checks
+the old rollouts against the baseline, runs both migration paths on private
+copies, then compares all YAML paths and bytes with the shipped declarations.
+
+The pre-migration run used schema 4 after the group-table refactor. Both routes
+reproduced 1,233 YAML files. The 58 valid packs covered 83 levels and 1,848
+steps. Six extra item traces covered 130 steps. Three negative fixtures
+preserved their codes. The schema change
+intentionally changes compiled and resume identities even for these matching
+rollouts. See [the pinned schema 5 identities](../../tests/test_townlet/unit/universe/test_shipped_pack_identities.py).

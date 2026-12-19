@@ -1,8 +1,8 @@
 """An affordance's cost, scaling and schedule are written with its expressions and commands.
 
 ``costs``, ``costs_per_tick``, ``opening_hours`` and ``modulations`` are not fields: each
-refuses, naming what is written instead. ``time_in_window`` takes its period; the
-three-argument form refuses, naming the four-argument one. A mistyped command target is
+refuses, naming what is written instead. ``time_in_window`` uses the level clock.
+The four-argument form refuses, naming the three-argument one. A mistyped command target is
 reported once, at its line, by name.
 """
 
@@ -16,7 +16,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig, AffordancesV2Config
+from townlet.config.affordances_config import AffordanceParamConfig, AffordancesConfig
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -44,7 +44,7 @@ def _affordance(**fields: Any) -> dict[str, Any]:
         (
             "opening_hours",
             {"enabled": True, "schedule": [{"start": 9, "end": 17}]},
-            ("available_when", "time_in_window(<clock>, start, end, <period>)"),
+            ("available_when", "time_in_window(<clock>, start, end)"),
         ),
     ],
 )
@@ -60,7 +60,7 @@ def test_a_replaced_affordance_key_refuses_naming_its_replacement(key: str, valu
 def test_modulations_refuse_naming_the_let() -> None:
     modulation = {"bar": "energy", "affordances": ["SHOP"], "type": "linear_multiplier", "threshold": 0.3, "min_multiplier": 0.5}
     with pytest.raises(ValidationError) as caught:
-        AffordancesV2Config.model_validate({"version": "1.0", "affordances": [_affordance()], "modulations": [modulation]})
+        AffordancesConfig.model_validate({"version": "1.0", "affordances": [_affordance()], "modulations": [modulation]})
     message = str(caught.value)
     assert "`modulations` is not an affordances field" in message
     assert "let: eff" in message
@@ -90,21 +90,21 @@ def _refusal(pack: Path) -> CompilationError:
     return caught.value
 
 
-def test_a_three_argument_time_in_window_refuses_naming_the_four_argument_form(tmp_path: Path) -> None:
+def test_explicit_period_refuses_naming_the_three_argument_form(tmp_path: Path) -> None:
+    pack = _copy(tmp_path)
+    path = _edit_affordance(pack, "NAP", available_when="time_in_window(tick, 9, 17, 24)")
+    message = str(_refusal(pack))
+    assert "Function 'time_in_window' expects at most 3 args, got 4: write time_in_window(time, start, end)" in message
+    assert f"{path}:{_line(path, 'time_in_window(tick, 9, 17, 24)')}" in message
+    assert message.count("expects at most 3 args") == 1
+
+
+def test_a_temporally_inactive_level_refuses_windows_at_the_use_site(tmp_path: Path) -> None:
     pack = _copy(tmp_path)
     path = _edit_affordance(pack, "NAP", available_when="time_in_window(tick, 9, 17)")
-    error = _refusal(pack)
-    message = str(error)
-    assert "Function 'time_in_window' expects at least 4 args, got 3: write time_in_window(time, start, end, period)" in message
+    message = str(_refusal(pack))
+    assert "day_length" in message and "time_in_window" in message
     assert f"{path}:{_line(path, 'time_in_window(tick, 9, 17)')}" in message
-    assert message.count("expects at least 4 args") == 1
-
-
-@pytest.mark.parametrize("period", ["0", "-24", "day", "true"])
-def test_a_period_that_is_not_a_positive_number_literal_refuses(tmp_path: Path, period: str) -> None:
-    pack = _copy(tmp_path)
-    _edit_affordance(pack, "NAP", available_when=f"time_in_window(tick, 9, 17, {period})")
-    assert "takes its period as a positive number literal" in str(_refusal(pack))
 
 
 def test_a_mistyped_command_target_is_reported_once_at_its_line_by_name(tmp_path: Path) -> None:

@@ -2,21 +2,27 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 import torch
 
 from townlet.vfs.registry import VariableRegistry
-from townlet.vfs.storage_dtype import storage_dtype
+from townlet.vfs.storage_dtype import storage_dtype, to_storage_dtype
 from townlet.world.affordance_layout import AffordanceLayout
-from townlet.world.expression.references import Reference, ReferenceKind, parse_reference
+from townlet.world.expression.references import ENTITY_SELF, Reference, ReferenceKind, parse_reference, split_collection_path
 
 if TYPE_CHECKING:
     from townlet.effects.streams import CommandStreams
+    from townlet.items.instance import ItemInstance
     from townlet.substrate.base import SpatialSubstrate
+    from townlet.world.expression.context import CollectionRead
 
 __all__ = ["ExecutionContext"]
+
+
+class DepartedCollectionOwnerError(Exception):
+    """A command needs the original owner's collection after that owner left."""
 
 
 class _NullEffectManager:
@@ -55,7 +61,8 @@ class ExecutionContext:
     interrupt_reason: str | None = None
     current_tick: int = 0
     target_is_item: bool = False
-    inventory: Any | None = None
+    # An inner agent loop rebinds target. The closest outer item loop still binds item.
+    enclosing_item_row: int | None = None
     scheduler: Any | None = None  # Scheduler for delay commands
     rng: torch.Generator | None = None
     # The environment's per-world command streams: the bound world's is the pipeline's stream.
@@ -65,17 +72,106 @@ class ExecutionContext:
     # The slot of the affordance whose own pipeline this is (None outside one): an
     # affordance-scope read there is that affordance's row.
     affordance_row: int | None = None
+    # An expiring or replaced owner can finish its immediate commands but
+    # cannot enqueue delays, even if a command changes its timer.
+    effect_ending: bool = False
+    _self_instance: ItemInstance | None = field(init=False, repr=False, compare=False)
+    _target_instance: ItemInstance | None = field(init=False, repr=False, compare=False)
+    _enclosing_instance: ItemInstance | None = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        from townlet.items.manager import ItemManager
+
+        self._self_instance = self._target_instance = self._enclosing_instance = None
         if self.effect_manager is None:
             self.effect_manager = _NullEffectManager()
         if self.item_manager is None:
             self.item_manager = _NullItemManager()
+        elif isinstance(self.item_manager, ItemManager):
+            # A loop can bind item.<x> to a new target while self remains the
+            # original item. Either row can be reused before the loop ends.
+            if self.enclosing_item_row is not None:
+                self._enclosing_instance = self.item_manager.item_at_row(self.enclosing_item_row)
+            if self.self_is_item and self.self_index is not None:
+                self._self_instance = self.item_manager.item_at_row(self.self_index)
+            if self.target_is_item and self.target_index is not None:
+                if self.self_is_item and self.target_index == self.self_index:
+                    self._target_instance = self._self_instance
+                else:
+                    self._target_instance = self.item_manager.item_at_row(self.target_index)
+
+    @property
+    def _bound_instance(self) -> ItemInstance | None:
+        if self.target_is_item and self.target_index is not None:
+            return self._target_instance
+        if self.enclosing_item_row is not None:
+            return self._enclosing_instance
+        return self._self_instance
+
+    def _instance_is_live(self, item: ItemInstance | None) -> bool:
+        assert self.item_manager is not None
+        return item is None or self.item_manager.live_items.get(item.instance_id) is item
+
+    def bound_item_is_live(self) -> bool:
+        """An item pipeline ends when its instance leaves, even if its row is immediately reused."""
+        return self._instance_is_live(self._bound_instance)
+
+    def self_item_is_live(self) -> bool:
+        """A loop can still act on its live target after its original owner leaves."""
+        return self._instance_is_live(self._self_instance)
+
+    def collection_read(self) -> CollectionRead | None:
+        """Use the original instances even when an arena row has been reused."""
+        from townlet.items.manager import ItemManager
+        from townlet.vfs.collection_reads import world_collection_read
+
+        if not isinstance(self.item_manager, ItemManager):
+            return None
+        read = world_collection_read(self.item_manager, world=self.world_row(), item=self._bound_instance, self_item=self._self_instance)
+        if read is None or self.self_item_is_live():
+            return read
+
+        def read_surviving(operation: str, path: str, argument: str | int | None) -> torch.Tensor:
+            if self.owner_departed(path):
+                raise DepartedCollectionOwnerError(path)
+            return read(operation, path, argument)
+
+        return read_surviving
+
+    def owner_departed(self, path: str) -> bool:
+        return split_collection_path(path)[0] == ENTITY_SELF and not self.self_item_is_live()
+
+    def collection_address(self, path: str) -> tuple[str, ItemInstance | None]:
+        from townlet.vfs.collection_reads import resolve_collection_path
+
+        if self.owner_departed(path):
+            raise DepartedCollectionOwnerError(path)
+        return resolve_collection_path(path, item=self._bound_instance, self_item=self._self_instance)
+
+    def object_target(self, operation: str) -> ItemInstance:
+        """Resolve the exact instance captured when this context was bound."""
+        item = self._bound_instance
+        if item is None or not self.bound_item_is_live():
+            raise ValueError(f"{operation} requires a live bound item")
+        assert self.item_manager is not None
+        self.require_same_world(f"{operation} row {item.vfs_index}", self.item_manager.world_of(item))
+        return item
 
     def copy(self, **overrides: Any) -> ExecutionContext:
         """Shallow copy with field overrides for child contexts."""
-
-        return replace(self, **overrides)
+        child = replace(self, **overrides)
+        # Narrowing a mask or entering a branch keeps the captured instance.
+        # Only rebinding the item (for instance to a loop element) acquires another.
+        if child.item_manager is self.item_manager:
+            if child.self_is_item == self.self_is_item and child.self_index == self.self_index:
+                child._self_instance = self._self_instance
+            if child.target_is_item == self.target_is_item and child.target_index == self.target_index:
+                child._target_instance = self._target_instance
+            if child.enclosing_item_row == self.enclosing_item_row:
+                child._enclosing_instance = self._enclosing_instance
+            elif self.target_is_item and self.target_index == child.enclosing_item_row:
+                child._enclosing_instance = self._target_instance
+        return child
 
     # -- write mask ---------------------------------------------------------------------
 
@@ -143,6 +239,8 @@ class ExecutionContext:
         """The item-arena row ``item.<x>`` names: the innermost bound item (a loop's element first)."""
         if self.target_index is not None and self.target_is_item:
             return self.target_index
+        if self.enclosing_item_row is not None:
+            return self.enclosing_item_row
         if self.self_index is not None and self.self_is_item:
             return self.self_index
         return None
@@ -245,5 +343,5 @@ class ExecutionContext:
         if self.vfs_registry is None:
             raise RuntimeError("VFS registry is not configured; cannot write VFS variable")
         batch = self.vfs_registry.get(var_name, reader="engine")
-        batch[index] = value
+        batch[index] = to_storage_dtype(value, batch.dtype, f"Command value for '{var_name}'")
         self.vfs_registry.set(var_name, batch, writer="engine")

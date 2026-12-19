@@ -33,10 +33,10 @@ def _apply_config_overrides(config_data: dict[str, Any], overrides: dict[str, An
 
 @pytest.fixture(scope="session")
 def test_config_pack_path() -> Path:
-    """Path to the canonical v2.1 test config pack.
+    """Path to the canonical test config pack.
 
     This points at configs/test/model_config, which is a stable,
-    minimally-sized experiment pack kept in sync with the v2.1
+    minimally-sized experiment pack kept in sync with the
     configuration schema for tests.
     """
 

@@ -123,8 +123,8 @@ def _make(
     def training_edit(data):
         learner = data["learner"]
         data["run"]["identity"].update(seed=42, worlds=n, episodes=20)
-        data["curriculum"]["episode"]["time_limit"] = 100
-        data["curriculum"]["enabled_actions"]["custom"] = ["WAIT"] if global_illegal else ["WAIT", "REST", "MEDITATE"]
+        data["level"]["episode"]["time_limit"] = 100
+        data["level"]["enabled_actions"]["custom"] = ["WAIT"] if global_illegal else ["WAIT", "REST", "MEDITATE"]
         learner["loss"] = {"type": "huber", "huber_delta": 0.25}
         learner["algorithm"].update(gamma=gamma, double=double, target_sync_updates=1000)
         learner["replay"].update(capacity=capacity, batch_size=batch, min_size=minimum)
@@ -143,10 +143,11 @@ def _make(
             if family == "recurrent" and options.objective == "window_mean":
                 learner["replay"]["sequence_objective"]["priority_reduction"] = options.sequence_objective.priority_reduction
 
+        learner["intrinsic"] = {"strategy": "none"}
+
     def drive_edit(data):
         d = data["drive"]
         d["extrinsic"] = author_test_extrinsic(pack, reward) + terminal_pay_terms(pack / "levels" / LEVEL)
-        d["intrinsic"] = {"strategy": "none"}
         d["shaping"] = []
 
     _yaml_edit(pack / "brain.yaml", brain_edit)
@@ -934,14 +935,14 @@ def test_load_before_first_step_adopts_current_replay_and_clocks(tmp_path, monke
 @pytest.mark.parametrize("kind", ("none", "rnd", "adaptive_rnd", "count_based", "icm"))
 def test_all_providers_select_only_true_eligible_rows(tmp_path, monkeypatch, kind):
     pack = copy_authored_config(tmp_path / "pack", lifespan=10, num_agents=2)
-    drive_path = pack / "levels" / LEVEL_NAME / "drive.yaml"
+    learner_path = pack / "levels" / LEVEL_NAME / "learner.yaml"
 
     def select_provider(data):
-        drive = data["drive"]
+        learner = data["learner"]
         if kind == "adaptive_rnd":
             return
         if kind == "none":
-            drive["intrinsic"] = {"strategy": "none"}
+            learner["intrinsic"] = {"strategy": "none"}
             return
         variants = {
             "rnd": {"rnd_config": {"feature_dim": 128, "learning_rate": 0.0001, "predictor_batch_size": 32}},
@@ -957,7 +958,7 @@ def test_all_providers_select_only_true_eligible_rows(tmp_path, monkeypatch, kin
             },
             "count_based": {"count_config": {"quantization_width": 0.0625, "max_entries": 100000}},
         }
-        drive["intrinsic"] = {
+        learner["intrinsic"] = {
             "strategy": kind,
             "base_weight": 0.0,
             "weight": "1.0",
@@ -966,7 +967,7 @@ def test_all_providers_select_only_true_eligible_rows(tmp_path, monkeypatch, kin
             **variants[kind],
         }
 
-    _yaml_edit(drive_path, select_provider)
+    _yaml_edit(learner_path, select_provider)
     parent = build_authored_parent(pack, ("ending-world", "surviving-world"))
     assert parent.bank.policy.strategy == kind
     parent.enter()
@@ -1006,7 +1007,7 @@ def test_all_providers_select_only_true_eligible_rows(tmp_path, monkeypatch, kin
     parent.complete()
     if kind == "adaptive_rnd":
         native = parent.bank.checkpoint_state()["shared_backend"]["native"]
-        assert native["survival_history"] == [1, 2]
+        assert native["measure_history"] == [1, 2]
 
 
 def test_eligible_empty_mask_refuses_before_provider_rng(tmp_path, monkeypatch):
@@ -1102,7 +1103,7 @@ def test_flat_population_refuses_ordinary_beta_clock_rewind(tmp_path):
     _same(replay, pop.replay_buffer.serialize())
 
 
-def test_constructor_inspection_preserves_nullable_limits_and_global_per_role(tmp_path):
+def test_constructor_inspection_preserves_nullable_limits_and_owns_per_stream(tmp_path):
     pop = _make(tmp_path, per=True, limits=(None, None))
     assert pop.select_greedy_actions(pop.env).shape == (pop.num_agents,)
     # Explicit unconstrained inspection adapter, never presented as constrained capture.
@@ -1110,7 +1111,9 @@ def test_constructor_inspection_preserves_nullable_limits_and_global_per_role(tm
     pop.replay_buffer.push(pop.current_obs, torch.full((2,), _id(pop, "WAIT")), rewards, pop.current_obs, torch.zeros(2, dtype=torch.bool))
     pop.replay_buffer.declare_unconstrained_action_dim(action_dim=pop.action_dim)
     before = copy.deepcopy(np.random.get_state())
+    seeded = np.random.PCG64(pop.run_config.identity.seed).state
+    assert pop.replay_buffer.serialize()["sampling_rng"]["state"] == seeded
     batch = pop.replay_buffer.sample_batch(replace(_request(pop), batch_size=1), lineage=None)
-    after = np.random.get_state()
-    assert before[2] != after[2] or not np.array_equal(before[1], after[1]), "constructor inspection keeps the external-global sampler"
+    _same(before, np.random.get_state())
+    assert pop.replay_buffer.serialize()["sampling_rng"]["state"] != seeded
     assert batch.observations.shape[0] == 1 and pop.training_step_counter == pop.total_steps == 0

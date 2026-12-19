@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 import torch
 
@@ -27,13 +28,12 @@ from townlet.config.items_config import (
     ScriptedItemPlacement,
     ScriptedSpawnEvent,
     TimeWindowSchedule,
-    build_item_command_action_name,
 )
 from townlet.config.world_roster import canonical_bytes
 from townlet.effects.programs import ItemCatalogProgram
-from townlet.items.instance import ItemInstance
-from townlet.items.inventory import InventoryState
+from townlet.items.instance import ItemInstance, SpatialParent
 from townlet.substrate.grid_geometry import DiscreteGridSubstrate
+from townlet.vfs.collections import CollectionStore
 from townlet.vfs.namespace import SPAWN_PREDICATE, Namespace, bind_reads
 from townlet.vfs.registry import item_row_world
 from townlet.vfs.schema import VariableDef, VariableScope
@@ -93,7 +93,9 @@ class SpawnPredicateReads:
             None,
             substrate=None,
             variable_bounds=registry.variable_bounds,
+            day_length=registry.day_length,
             interactions=None,
+            collection_read=None,
         )
 
 
@@ -108,8 +110,11 @@ class WorldItemState:
     """
 
     free_rows: set[int]
-    active: dict[int, ItemInstance] = field(default_factory=dict)  # on the ground (and held shared items)
-    held: dict[int, ItemInstance] = field(default_factory=dict)  # lifted exclusive items, in an inventory
+    next_instance_ordinal: int
+    capacity_refusals: Counter[str]
+    by_row: dict[int, ItemInstance]  # every live instance, including unplaced objects
+    attachments: dict[int, SpatialParent]  # child instance ID to its current spatial parent
+    active: dict[int, ItemInstance] = field(default_factory=dict)  # placed, by instance id in placement order
     position_index: dict[tuple[int, ...] | tuple[float, ...], set[int]] = field(default_factory=dict)
     cooldown_until: dict[str, int] = field(default_factory=dict)
     respawn_timers: dict[str, int] = field(default_factory=dict)
@@ -125,10 +130,9 @@ class ItemManager:
 
     Items are per world (S1, 2026-10-25): world `w` owns arena rows
     `[w * items_per_world, (w + 1) * items_per_world)` and its own `WorldItemState`.
-    A pickup, spawn, despawn, cooldown or respawn timer in one world never touches
-    another. Instance ids stay globally unique (`InventoryState.purge_instance` masks
-    every inventory row by id). Under S1 world `w`'s one agent is agent `w`
-    (`world_of_agent`); a holder is an agent index, its world is derived.
+    Placement and collection membership are independent. Each live object owns a
+    row until despawn. References use its unique episode instance id, so they
+    cannot follow that row into its next occupant.
     """
 
     def __init__(
@@ -147,7 +151,7 @@ class ItemManager:
 
         Args:
             catalog: Lowered item catalog with device-independent interaction programs
-            items_per_world: Arena rows per world (`token_spec.item_capacity`)
+            items_per_world: Arena rows per world (the group table's `arena_rows`)
             world_context: Environment-owned training seed, lane binding and episode sequences
             substrate: The world's substrate; placement and co-location ask it
             device: PyTorch device
@@ -155,12 +159,13 @@ class ItemManager:
             scheduler: The environment's delayed-work scheduler; an item's pending blocks
                 are cancelled when it despawns
 
-        The manager owns its worlds' inventory (`self.inventory`, one row per world's
-        agent): a held item that despawns (expiry, effect) is purged from its slot in
-        the same call, so no slot ever names a dead item.
+        Despawning an instance clears incoming references and its own collection
+        members before its row is released.
         """
         if items_per_world < 0:
             raise ValueError(f"items_per_world must be >= 0, got {items_per_world}")
+        if items_per_world != catalog.arena_capacity:
+            raise ValueError(f"ItemManager arena size {items_per_world} disagrees with catalog capacity {catalog.arena_capacity}")
         num_worlds = len(world_context.world_ids)
         if vfs_registry is not None and (vfs_registry.items_per_world, vfs_registry.num_worlds) != (items_per_world, num_worlds):
             raise ValueError(
@@ -175,24 +180,16 @@ class ItemManager:
         self.vfs_registry = vfs_registry  # Store VFS registry
         self.effect_manager = effect_manager
         self.scheduler = scheduler
-        self.inventory = InventoryState(batch_size=num_worlds, max_items_per_agent=catalog.max_items_per_agent, device=str(self.device))
         self._debug_items = os.getenv("HAMLET_DEBUG_ITEMS", "").strip().lower() in {"1", "true", "yes", "on"}
         self._logger = logging.getLogger("hamlet.items")
 
         self.compiled_item_types = catalog.item_types
-        self.custom_action_specs: list[tuple[str, str, Literal["local", "inventory"], str]] = []
-        for item_type in self.compiled_item_types:
-            for name in item_type.compiled_local_commands:
-                action_name = build_item_command_action_name(item_type.id, name, "local")
-                self.custom_action_specs.append((action_name, item_type.id, "local", name))
-            for name in item_type.compiled_inventory_commands:
-                action_name = build_item_command_action_name(item_type.id, name, "inventory")
-                self.custom_action_specs.append((action_name, item_type.id, "inventory", name))
-
-        self.next_instance_id = 0
-        # Every live instance (any world, ground or held), by globally unique id.
+        # Every live instance in this episode, across worlds, by unique id.
         self.live_items: dict[int, ItemInstance] = {}
         self.worlds: list[WorldItemState] = [self._fresh_world(world) for world in range(num_worlds)]
+        self.collections = CollectionStore(self, catalog.collections, world_context)
+        if catalog.projection is not None and self.collections.spec(0, catalog.projection, owner=None).kind != "agent":
+            raise ValueError("An item projection requires an agent collection")
         self.world_rngs = self._world_generators(world_context)
 
         # Appearance config for periodic respawning (shared rules; state is per world).
@@ -217,7 +214,13 @@ class ItemManager:
 
     def _fresh_world(self, world: int) -> WorldItemState:
         base = world * self.items_per_world
-        return WorldItemState(free_rows=set(range(base, base + self.items_per_world)))
+        return WorldItemState(
+            free_rows=set(range(base, base + self.items_per_world)),
+            next_instance_ordinal=0,
+            capacity_refusals=Counter(),
+            by_row={},
+            attachments={},
+        )
 
     def _log_items(self, message: str, **kwargs: Any) -> None:
         """Emit debug logs when HAMLET_DEBUG_ITEMS is enabled."""
@@ -242,27 +245,62 @@ class ItemManager:
         return self.worlds[world]
 
     def items_in_world(self, world: int) -> list[ItemInstance]:
-        """Every live item of `world` (ground and held), in arena-row order."""
-        state = self.world_state(world)
-        return sorted([*state.active.values(), *state.held.values()], key=lambda item: item.vfs_index)
+        """Every live item of `world`, placed or unplaced, in arena-row order."""
+        by_row = self.world_state(world).by_row
+        return [by_row[row] for row in sorted(by_row)]
+
+    def capacity_refusals(self) -> Counter[tuple[int, str]]:
+        """Episode telemetry, including spawns refused during level initialization."""
+        return Counter(
+            {(world, group): count for world, state in enumerate(self.worlds) for group, count in state.capacity_refusals.items()}
+        )
 
     def item_at_row(self, vfs_index: int) -> ItemInstance | None:
         """The live instance holding arena row `vfs_index`, if any."""
-        state = self.world_state(item_row_world(vfs_index, self.items_per_world))
-        for items in (state.active, state.held):
-            for item in items.values():
-                if item.vfs_index == vfs_index:
-                    return item
+        if not 0 <= vfs_index < self.num_worlds * self.items_per_world:
+            raise IndexError(f"Item row {vfs_index} is outside the arena")
+        return self.world_state(item_row_world(vfs_index, self.items_per_world)).by_row.get(vfs_index)
+
+    def is_placed(self, item: ItemInstance) -> bool:
+        """Whether this exact instance participates in spatial selection."""
+        return self.world_state(self.world_of(item)).active.get(item.instance_id) is item
+
+    def projected_slot(self, item: ItemInstance) -> int | None:
+        """The slot exposed for this instance by the declared agent collection."""
+        projection = self.catalog.projection
+        if projection is None:
+            return None
+        return self.collections.slot_of(self.world_of(item), projection, item, owner=None)
+
+    def _spatial_root(self, world: int, item: ItemInstance, *, child: ItemInstance | None) -> ItemInstance | int | None:
+        """Return a live root, including a detached one. Reject cycles and foreign links."""
+        state = self.worlds[world]
+        # A valid path visits at most one more object than there are attachment edges.
+        for _ in range(len(state.attachments) + 1):
+            if item is child or state.by_row.get(item.vfs_index) is not item or self.live_items.get(item.instance_id) is not item:
+                return None
+            parent = state.attachments.get(item.instance_id)
+            if parent is None:
+                return item
+            if parent.kind == "agent":
+                return world if parent.identifier == world else None
+            ancestor = self.live_items.get(parent.identifier)
+            if ancestor is None:
+                return None
+            item = ancestor
         return None
 
-    def holder_of(self, item: ItemInstance) -> int | None:
-        """The agent carrying `item` in its own world (lowest index), or None on the ground."""
-        world = self.world_of(item)
-        holders = sorted(h for h in item.holder_agent_ids if self.world_of_agent(h) == world)
-        return holders[0] if holders else None
+    def spatial_origin(self, item: ItemInstance) -> tuple[int, ...] | tuple[float, ...] | int | None:
+        """Resolve current coordinates, the moving agent's row, or no spatial origin."""
+        if self.live_items.get(item.instance_id) is not item:
+            return None
+        root = self._spatial_root(self.world_of(item), item, child=None)
+        if isinstance(root, ItemInstance):
+            return root.position if self.is_placed(root) else None
+        return root
 
     def items_at(self, world: int, position: torch.Tensor) -> list[ItemInstance]:
-        """Active items of `world` co-located with `position`, in spawn order.
+        """Placed items of `world` co-located with `position`, in placement order.
 
         Co-location is the substrate's own predicate (`is_on_position`): exact on a grid,
         within the interaction radius on a continuous space, always on aspatial.
@@ -280,12 +318,11 @@ class ItemManager:
         """Clear item state and start the streams for the incoming episode."""
         self.world_rngs = self._world_generators(world_context)
         self.live_items.clear()
-        self.inventory.reset()  # every held item left with the episode
+        self.collections.reset(world_context)
         self.worlds = [self._fresh_world(world) for world in range(self.num_worlds)]
         self.appearance_config = None
         self._rule_keys.clear()
         self._scripts.clear()
-        self.next_instance_id = 0
 
         if self.vfs_registry is not None:
             self.vfs_registry.item_vfs_index_to_profile.clear()
@@ -371,8 +408,8 @@ class ItemManager:
         if item_def is None:
             raise KeyError(f"Unknown item type: {item_type}")
         overrides: dict[str, float] = {}
-        if self.vfs_registry is not None and item_def.vfs_profile:
-            profile_name = item_def.vfs_profile
+        if self.vfs_registry is not None and item_def.item_profile:
+            profile_name = item_def.item_profile
             if profile_name not in self.vfs_registry.item_profile_map:
                 raise ValueError(f"VFS profile '{profile_name}' not found in registry")
             if self.vfs_registry.item_vfs is None:
@@ -406,19 +443,23 @@ class ItemManager:
             ItemInstance if spawned, None if the world is at capacity or on cooldown
         """
         state = self.world_state(world)
+        item_def = next((t for t in self.catalog.item_types if t.id == item_type), None)
+        if item_def is None:
+            raise KeyError(f"Unknown item type: {item_type}")
+        # One row per live object, however many references point to it.
+        live = sum(item.item_type == item_type for item in state.by_row.values())
+        if live >= item_def.capacity:
+            state.capacity_refusals[item_type] += 1
+            return None
+
         # Ground capacity is the declared max_items_in_world; the arena (free_rows,
-        # checked below) also holds the world's carried items.
+        # checked below) also holds the world's unplaced items.
         if len(state.active) >= self.catalog.max_items_in_world:
             return None
 
         # Check cooldown
         if item_type in state.cooldown_until and current_tick < state.cooldown_until[item_type]:
             return None  # Still on cooldown
-
-        # Get item type definition
-        item_def = next((t for t in self.catalog.item_types if t.id == item_type), None)
-        if item_def is None:
-            raise KeyError(f"Unknown item type: {item_type}")
 
         overrides = self._authorize_spawn_state(item_type, initial_state)
 
@@ -431,8 +472,8 @@ class ItemManager:
         state.free_rows.remove(vfs_index)
 
         # Initialize item VFS state from profile defaults + initial_state overrides
-        if self.vfs_registry is not None and item_def.vfs_profile:
-            profile_name = item_def.vfs_profile
+        if self.vfs_registry is not None and item_def.item_profile:
+            profile_name = item_def.item_profile
 
             self.vfs_registry._initialize_item_row(profile_name, vfs_index)
             self.vfs_registry.register_item_instance(vfs_index, profile_name)
@@ -441,24 +482,26 @@ class ItemManager:
             for var_name, value in overrides.items():
                 self.vfs_registry.write_item(profile_name, var_name, value, vfs_index, writer="engine")
 
+        # Interleave the worlds' disjoint ID sequences. A spawn in another
+        # world cannot change a collection reference or an attachment here.
         instance = ItemInstance(
             item_type=item_type,
-            instance_id=self.next_instance_id,
+            instance_id=state.next_instance_ordinal * self.num_worlds + world,
             position=self._position_key(position),
             vfs_index=vfs_index,
-            vfs_profile=item_def.vfs_profile,  # Assign VFS profile from item type
+            item_profile=item_def.item_profile,  # Assign VFS profile from item type
             name=item_def.name,
             icon=item_def.icon,
-            tags=tuple(item_def.tags),
             spawn_tick=current_tick,
             duration_total=item_def.duration,
             duration_remaining=item_def.duration,
-            exclusive=item_def.exclusive,
         )
-        self.next_instance_id += 1
+        state.next_instance_ordinal += 1
 
         state.active[instance.instance_id] = instance
+        state.by_row[instance.vfs_index] = instance
         self.live_items[instance.instance_id] = instance
+        self.collections.register(instance)
         self._index_position(state, instance)
 
         self._log_items(
@@ -471,27 +514,35 @@ class ItemManager:
         )
         return instance
 
-    def lift_item(self, instance_id: int) -> ItemInstance | None:
-        """Move an item from its world's ground to held state (pickup).
+    def attach_item(self, instance_id: int, *, index: int, is_item: bool) -> ItemInstance | None:
+        """Follow a live parent in this world. A rejected reparenting leaves the old origin intact."""
+        item = self.live_items.get(instance_id)
+        if item is None or type(index) is not int:
+            return None
+        world = self.world_of(item)
+        state = self.worlds[world]
+        if is_item:
+            parent = state.by_row.get(index)
+            if parent is None or self._spatial_root(world, parent, child=item) is None:
+                return None
+            link = SpatialParent("item", parent.instance_id)
+        else:
+            if index != world:
+                return None
+            link = SpatialParent("agent", index)
+        self.unplace(instance_id)
+        state.attachments[instance_id] = link
+        return item
 
-        Preserves item identity and VFS state. Item continues to tick.
-
-        Returns:
-            ItemInstance if lifted, None if not on the ground
-        """
+    def unplace(self, instance_id: int) -> ItemInstance | None:
+        """Disconnect an object's origin without changing its lifetime or references."""
         item = self.live_items.get(instance_id)
         if item is None:
             return None
         state = self.worlds[self.world_of(item)]
-        if instance_id not in state.active:
-            return None
-        if not item.exclusive:
-            # Shared items stay in the world even when held.
-            return item
-
-        # Move from active to held (do NOT free the arena row - item still exists)
-        state.held[instance_id] = state.active.pop(instance_id)
-        self._unindex_position(state, item)
+        state.attachments.pop(instance_id, None)
+        if state.active.pop(instance_id, None) is not None:
+            self._unindex_position(state, item)
         return item
 
     def place_item(
@@ -499,51 +550,43 @@ class ItemManager:
         instance_id: int,
         position: Iterable[Any] | torch.Tensor,
     ) -> ItemInstance | None:
-        """Move an item from held state back to its world's ground (drop).
-
-        Preserves item identity and VFS state.
-
-        Returns:
-            ItemInstance if placed, None if not held
-        """
+        """Place or reposition an existing instance. Spawn limits apply only to creation."""
         item = self.live_items.get(instance_id)
         if item is None:
             return None
         state = self.worlds[self.world_of(item)]
-        if instance_id not in state.held:
-            return None
-
-        state.active[instance_id] = state.held.pop(instance_id)
-        item.position = self._position_key(position)
-        item.holder_agent_ids.clear()
+        destination = self._position_key(position)
+        state.attachments.pop(instance_id, None)
+        if instance_id in state.active:
+            self._unindex_position(state, item)
+        state.active[instance_id] = item
+        item.position = destination
         self._index_position(state, item)
         return item
 
     def despawn_item(self, instance_id: int, current_tick: int) -> None:
-        """Despawn an item from its world (ground or held).
+        """Despawn an item from its world (placed or unplaced).
 
         Args:
             instance_id: Item instance ID to despawn
             current_tick: Current tick (for cooldown tracking)
         """
-        item = self.live_items.pop(instance_id, None)
+        item = self.live_items.get(instance_id)
         if item is None:
             return  # Item not found
         world = self.world_of(item)
         state = self.worlds[world]
-        if instance_id in state.active:
-            del state.active[instance_id]
-            self._unindex_position(state, item)
-        else:
-            del state.held[instance_id]
+        self.collections.purge(item)
+        self.unplace(instance_id)
+        for child, parent in tuple(state.attachments.items()):
+            if parent.kind == "item" and parent.identifier == instance_id:
+                del state.attachments[child]
+        del self.live_items[instance_id]
+        del state.by_row[item.vfs_index]
 
         # Unregister item instance from VFS registry
         if self.vfs_registry is not None:
             self.vfs_registry.unregister_item_instance(item.vfs_index)
-
-        # A held item leaves its holder's slot with it (a stale slot would run a dead
-        # item's on_use and kill the batch).
-        self.inventory.purge_instance(instance_id)
 
         # Discard the item's live effects and delayed work before its row is freed: an
         # effect or a delayed block outliving its item would read an unregistered row (and
@@ -623,7 +666,7 @@ class ItemManager:
                 nor expire.
         """
         live_worlds = self._live_worlds(live)
-        # Ground and held items both expire (collected BEFORE ticking).
+        # Placed and unplaced items both expire (collected BEFORE ticking).
         expired = [instance_id for instance_id, item in self.live_items.items() if self.world_of(item) in live_worlds and item.is_expired()]
         for instance_id in expired:
             self.despawn_item(instance_id, current_tick)
@@ -637,10 +680,6 @@ class ItemManager:
         if tuple(live.shape) != (self.num_worlds,):
             raise ValueError(f"live mask has shape {tuple(live.shape)}, expected ({self.num_worlds},)")
         return frozenset(int(world) for world in torch.nonzero(live, as_tuple=False).flatten().tolist())
-
-    def get_custom_action_specs(self) -> list[tuple[str, str, Literal["local", "inventory"], str]]:
-        """Return (action_name, item_type, scope, command_name) tuples for custom item verbs."""
-        return list(self.custom_action_specs)
 
     # -- spawn rules ------------------------------------------------------------------
 
@@ -764,10 +803,6 @@ class ItemManager:
         live = torch.ones(self.num_worlds, dtype=torch.bool, device=self.device)
         predicate: dict[int, list[bool]] = {}
         for index, rule in enumerate(appearance_config.items):
-            # Validate item type exists in catalog
-            if not any(t.id == rule.item_type for t in self.catalog.item_types):
-                # Skip unknown item types (e.g., energy_drink in test config)
-                continue
             if isinstance(rule.placement, ScriptedItemPlacement):
                 for world in range(self.num_worlds):
                     self._fire_script(world, rule, current_tick, predicate=predicate, live=live)
@@ -811,6 +846,10 @@ class ItemManager:
         types = [rule.item_type for rule in appearance_config.items]
         if len(types) != len(set(types)):
             raise ValueError(f"Appearance rules must name distinct item types (one rule per type); got {types}")
+        catalog_ids = {item.id for item in self.compiled_item_types}
+        for item_type in types:
+            if item_type not in catalog_ids:
+                raise ValueError(f"Appearance rule names item type {item_type!r} absent from the compiled catalog")
         self.appearance_config = appearance_config
         self._rule_keys = {id(rule): f"rule_{idx}_{rule.item_type}" for idx, rule in enumerate(appearance_config.items)}
         self._scripts = {

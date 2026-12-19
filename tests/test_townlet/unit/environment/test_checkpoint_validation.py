@@ -35,7 +35,7 @@ class TestActionLabelLoading:
         them at runtime.
         """
         config_dir = tmp_path / "custom_labels_config"
-        # Use model_config as v2.1-compatible base pack.
+        # Use model_config as the base pack.
         shutil.copytree(Path("configs/test/model_config"), config_dir)
 
         action_labels_config = {

@@ -68,7 +68,7 @@ def _publishers(capacity: int = 2):
     state slot i exposes `food.nutrition` of the item in owner slot i."""
     registry = _item_profile_registry()
     item_schema = _dynamic_type("item", capacity)
-    item_publisher = ItemTokenPublisher(item_schema, _layout(item_schema), _substrate(), owner_slot_capacity=2)
+    item_publisher = ItemTokenPublisher(item_schema, _layout(item_schema), _substrate(), owner_slot_capacity=2, device=DEVICE)
     bindings = [
         SlotBinding(slot_index=i, filler_kind="static", filler_ref=f"food.nutrition[{i}]", scope=VariableScope.ITEM)
         for i in range(capacity)
@@ -195,10 +195,10 @@ def _item_row(env, obs: torch.Tensor, slot_index: int, world: int) -> list[float
 
 def _partial_items_pack(tmp_path: Path) -> Path:
     pack = copy_config_pack(ITEMS_SMOKE, tmp_path, name="items_partial")
-    curriculum_yaml = pack / "levels" / LEVEL / "curriculum.yaml"
-    data = yaml.safe_load(curriculum_yaml.read_text())
-    data["curriculum"].update({"active_vision": "partial", "vision_range": VISION_RANGE})
-    curriculum_yaml.write_text(yaml.safe_dump(data, sort_keys=False))
+    level_yaml = pack / "levels" / LEVEL / "level.yaml"
+    data = yaml.safe_load(level_yaml.read_text())
+    data["level"].update({"active_vision": "partial", "vision_range": VISION_RANGE})
+    level_yaml.write_text(yaml.safe_dump(data, sort_keys=False))
     return pack
 
 
@@ -223,8 +223,8 @@ def test_r3_item_state_row_follows_item_token_under_partial_vision(tmp_path: Pat
 
     seen_item = _item_row(env, obs, slots[0], world=0)
     hidden_item = _item_row(env, obs, slots[1], world=1)
-    seen_state = _element_row(env, obs, f"medical.durability[{slots[0]}]", world=0)
-    hidden_state = _element_row(env, obs, f"medical.durability[{slots[1]}]", world=1)
+    seen_state = _element_row(env, obs, f"medkit.durability[{slots[0]}]", world=0)
+    hidden_state = _element_row(env, obs, f"medkit.durability[{slots[1]}]", world=1)
     assert seen_item[0] == 1.0
     assert hidden_item[0] == 0.0
     assert seen_state[0] == 1.0
@@ -253,6 +253,6 @@ def test_r3_full_observability_publishes_state_regardless_of_distance(tmp_path: 
     obs = env._get_observations()
     for world in range(2):
         assert _item_row(env, obs, slots[world], world)[0] == 1.0
-        row = _element_row(env, obs, f"medical.durability[{slots[world]}]", world)
+        row = _element_row(env, obs, f"medkit.durability[{slots[world]}]", world)
         assert row[0] == 1.0
         assert row[1] == pytest.approx(1.0)

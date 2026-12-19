@@ -26,22 +26,23 @@ from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from tests.test_townlet.utils.builders import command_streams, item_world_context, make_grid2d_substrate, make_vectorized_env_from_pack
 from townlet.config.items_config import (
+    GroundSource,
     ItemAppearanceRuleConfig,
-    ItemInteractionsConfig,
     ItemsAppearanceConfig,
     ItemsCatalogConfig,
     ItemTypeConfig,
+    ObjectAction,
 )
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.items.action_handlers import ItemActionHandler
-from townlet.items.inventory import InventoryState
-from townlet.items.manager import ItemManager
 from townlet.substrate.continuous import ContinuousSubstrate
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
 from townlet.universe.validation.semantics import validate_item_placements
+from townlet.vfs.collections import CollectionSpec
+from townlet.vfs.namespace import CommandSymbols, Namespace
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.vfs.random_draws import VFSWorldContext
 from townlet.vfs.registry import VariableRegistry
@@ -55,22 +56,34 @@ LEVEL = "L0_smoke"
 # --------------------------------------------------------------------------- fixtures
 
 
-def _catalog(*, exclusive: bool = True, max_items_in_world: int = 3, max_items_per_agent: int = 1) -> ItemsCatalogConfig:
+def _catalog() -> ItemsCatalogConfig:
     return ItemsCatalogConfig(
+        collections=(CollectionSpec("agent", "agent", "pouch", 1, ("gem",)),),
+        projection="pouch",
+        actions=[
+            ObjectAction(
+                name="GRAB",
+                description=None,
+                source=GroundSource(type="ground", at="here"),
+                where="count(pouch) < capacity(pouch)",
+                run="take",
+            )
+        ],
         version="1.0",
         item_types=[
             ItemTypeConfig(
+                capacity=4,
                 id="gem",
                 name="Gem",
                 icon="g",
-                tags=["gem"],
-                exclusive=exclusive,
-                vfs_profile="gem",
-                interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                item_profile="gem",
+                duration=None,
+                cooldown=None,
+                programs={"take": [{"insert": "item", "into": "pouch", "slot": None}, {"unplace": "item"}]},
             )
         ],
-        max_items_per_agent=max_items_per_agent,
-        max_items_in_world=max_items_in_world,
+        arena_capacity=4,
+        max_items_in_world=3,
     )
 
 
@@ -98,9 +111,18 @@ def _registry(num_worlds: int, items_per_world: int) -> VariableRegistry:
     return VariableRegistry([], num_worlds, DEVICE, items_per_world=items_per_world, item_profiles={"gem": _profile()})
 
 
-def _manager(*, num_worlds: int = 2, items_per_world: int = 4, registry: VariableRegistry | None = None, substrate=None, **catalog):
+def _manager(*, num_worlds: int = 2, items_per_world: int = 4, registry: VariableRegistry | None = None, substrate=None, actions=False):
+    catalog = _catalog()
+    symbols = None
+    if actions:
+        registry = _registry(num_worlds, items_per_world)
+        namespace = Namespace(variables=[], item_profiles={"gem": {"shine": "scalar"}}).with_collections(
+            collections=catalog.collections, item_groups=("gem",)
+        )
+        symbols = CommandSymbols(namespace=namespace, expressions={}, time_enabled=True)
     return make_item_manager(
-        catalog=_catalog(**catalog),
+        catalog=catalog,
+        symbols=symbols,
         items_per_world=items_per_world,
         world_context=item_world_context(num_worlds),
         substrate=substrate if substrate is not None else make_grid2d_substrate(width=5, height=5),
@@ -123,22 +145,26 @@ def test_item_streams_use_each_worlds_own_episode_cursor() -> None:
     assert [rng.initial_seed() for rng in manager.world_rngs] == before
 
 
-def _handler(manager: ItemManager) -> tuple[ItemActionHandler, InventoryState]:
-    inventory = manager.inventory
-    manager.inventory = inventory
-    handler = ItemActionHandler(
+def _handler(manager, position: torch.Tensor) -> ItemActionHandler:
+    spatial = no_position_reads(manager.num_worlds)
+    return ItemActionHandler(
         manager=manager,
+        enabled=frozenset(action.name for action in manager.catalog.actions),
         command_executor=CommandExecutor(),
         vfs_registry=manager.vfs_registry,
+        effect_manager=None,
         streams=command_streams(manager.num_worlds),
         scheduler=manager.scheduler,
-        **no_position_reads(manager.num_worlds),
+        substrate=manager.substrate,
+        agent_positions=lambda: position.expand(manager.num_worlds, -1),
+        affordance_layout=spatial["affordance_layout"],
     )
-    return handler, inventory
 
 
 def _appearance(**rule) -> ItemsAppearanceConfig:
-    return ItemsAppearanceConfig(version="1.0", items=[ItemAppearanceRuleConfig(item_type="gem", **{"schedule": None, **rule})])
+    return ItemsAppearanceConfig(
+        version="1.0", items=[ItemAppearanceRuleConfig(item_type="gem", **{"schedule": None, "max_total": None, "when": None, **rule})]
+    )
 
 
 def _row_of(env, obs: torch.Tensor, type_name: str, slot_index: int, world: int) -> list[float]:
@@ -164,22 +190,23 @@ def _lane(env, type_name: str, feature: str) -> int:
 # --------------------------------------------------------------------------- pickup
 
 
-def test_world_0_picking_up_an_exclusive_item_leaves_world_1s_item_on_the_ground() -> None:
-    manager = _manager()
-    handler, inventory = _handler(manager)
+def test_unplacing_a_referenced_item_leaves_world_1s_item_on_the_ground() -> None:
+    manager = _manager(actions=True)
     gem0 = manager.spawn_item(0, "gem", (2, 2), current_tick=0)
     gem1 = manager.spawn_item(1, "gem", (2, 2), current_tick=0)
     assert gem0 is not None and gem1 is not None
     here = torch.tensor([2, 2])
 
-    assert handler.handle_get_action(agent_idx=0, agent_position=here, current_tick=0) is True
-    assert inventory.has_item(0, gem0.instance_id)
-    assert manager.worlds[0].active == {} and manager.worlds[0].held == {gem0.instance_id: gem0}
+    assert manager.items_at(0, here) == [gem0]
+    handler = _handler(manager, here)
+    assert handler.execute("GRAB", world=0, current_tick=0)
+    assert manager.projected_slot(gem0) == 0 and manager.spatial_origin(gem0) is None
+    assert manager.worlds[0].active == {} and manager.worlds[0].by_row == {gem0.vfs_index: gem0}
     # World 1's own gem is untouched and still on its ground, so world 1's agent can take it.
     assert manager.worlds[1].active == {gem1.instance_id: gem1}
     assert manager.items_at(1, here) == [gem1]
-    assert handler.handle_get_action(agent_idx=1, agent_position=here, current_tick=0) is True
-    assert inventory.has_item(1, gem1.instance_id) and not inventory.has_item(1, gem0.instance_id)
+    assert handler.execute("GRAB", world=1, current_tick=0)
+    assert manager.collections.contains(1, "pouch", gem1, owner=None) and not manager.collections.contains(1, "pouch", gem0, owner=None)
 
 
 def test_every_world_spawns_its_own_level_start_items() -> None:
@@ -315,7 +342,7 @@ def test_an_item_effect_in_world_0_never_touches_world_1(tmp_path: Path) -> None
     medkits = [env.item_manager.spawn_item(world, "medkit", (4, 4), current_tick=0) for world in range(2)]
     assert all(medkit is not None for medkit in medkits)
     rows = [medkit.vfs_index for medkit in medkits]
-    durability = [env.vfs_registry.read_item("medical", "condition", row, reader="engine") for row in rows]
+    durability = [env.vfs_registry.read_item("medkit", "condition", row, reader="engine") for row in rows]
     env.effect_manager.spawn_effect(
         "wear_and_tear",
         rows[0],
@@ -326,7 +353,7 @@ def test_an_item_effect_in_world_0_never_touches_world_1(tmp_path: Path) -> None
     )
     wait = next(i for i, action in enumerate(env.action_space.actions) if action.name == "WAIT")
     obs = step(torch.tensor([wait, wait])).observations
-    after = [env.vfs_registry.read_item("medical", "condition", row, reader="engine") for row in rows]
+    after = [env.vfs_registry.read_item("medkit", "condition", row, reader="engine") for row in rows]
     assert after[0] < durability[0]
     assert after[1] == pytest.approx(durability[1])
 
@@ -351,22 +378,24 @@ def _free_cell(env, world: int, preferred: tuple[int, int]) -> tuple[int, int]:
     return next(cell for cell in cells if env.item_manager.items_at(world, torch.tensor(cell)) == [])
 
 
-def _carry(env, item_type: str, world: int, position: tuple[int, int]):
+def _carry(env, item_type: str, world: int, position: tuple[int, int], *, keep_placed: bool):
     position = _free_cell(env, world, position)
     item = env.item_manager.spawn_item(world, item_type, position, current_tick=0)
     assert item is not None
     assert env.item_manager.items_at(world, torch.tensor(position)) == [item]
-    assert item is not None
     env.positions[world] = torch.tensor(position, dtype=env.positions.dtype)
-    assert env.item_handler.handle_get_action(agent_idx=world, agent_position=env.positions[world], current_tick=0)
+    if keep_placed:
+        assert env.item_manager.collections.add(world, "bag", item, slot=None, owner=None)
+    else:
+        assert env.item_handler.execute("GET", world=world, current_tick=0)
     return item
 
 
-def test_a_carried_exclusive_item_has_a_token_and_a_state_row_at_its_holder() -> None:
+def test_an_attached_projected_item_has_a_token_and_a_state_row_at_its_parent() -> None:
     env = make_vectorized_env_from_pack(ITEMS_SMOKE, level_name=LEVEL, num_agents=2, device=DEVICE)
     start_manual_episode(env)
-    medkit = _carry(env, "medkit", world=0, position=(1, 1))
-    assert medkit.instance_id in env.item_manager.worlds[0].held
+    medkit = _carry(env, "medkit", world=0, position=(1, 1), keep_placed=False)
+    assert not env.item_manager.is_placed(medkit) and env.item_manager.spatial_origin(medkit) == 0
     env.positions[0] = torch.tensor([3, 2], dtype=env.positions.dtype)  # the holder walks off
     obs = env._get_observations()
 
@@ -377,7 +406,7 @@ def test_a_carried_exclusive_item_has_a_token_and_a_state_row_at_its_holder() ->
     assert row[_lane(env, "item", "owner_slot_applicable")] == 1.0
     pos0 = _lane(env, "item", "position_0")
     assert row[pos0 : pos0 + 2] == pytest.approx([3 / 4, 2 / 4])  # the holder's cell on the 5x5 grid
-    state = _element_row(env, obs, f"medical.durability[{slot}]", world=0)
+    state = _element_row(env, obs, f"medkit.durability[{slot}]", world=0)
     assert state[0] == 1.0
     # The medkit is world 0's alone: world 1's row at that slot is present exactly when
     # world 1 spawned its own item there.
@@ -385,21 +414,79 @@ def test_a_carried_exclusive_item_has_a_token_and_a_state_row_at_its_holder() ->
     assert _row_of(env, obs, "item", slot, world=1)[0] == (1.0 if slot in world1_rows else 0.0)
 
 
-def test_a_shared_carried_item_reports_its_holders_position() -> None:
+def test_a_placed_projected_item_keeps_its_physical_position() -> None:
     env = make_vectorized_env_from_pack(ITEMS_SMOKE, level_name=LEVEL, num_agents=2, device=DEVICE)
     start_manual_episode(env)
-    for item_type in env.item_manager.catalog.item_types:
-        item_type.exclusive = False
-    coin = _carry(env, "coin", world=1, position=(0, 4))
+    coin = _carry(env, "coin", world=1, position=(0, 4), keep_placed=True)
     assert coin.instance_id in env.item_manager.worlds[1].active  # shared: stays on the ground
     env.positions[1] = torch.tensor([4, 0], dtype=env.positions.dtype)
     obs = env._get_observations()
 
     slot = coin.vfs_index - env.items_per_world
     row = _row_of(env, obs, "item", slot, world=1)
-    assert row[0] == 1.0 and row[_lane(env, "item", "carried")] == 1.0
+    assert row[0] == 1.0 and row[_lane(env, "item", "carried")] == 0.0
+    assert row[_lane(env, "item", "owner_slot_applicable")] == 1.0
     pos0 = _lane(env, "item", "position_0")
-    assert row[pos0 : pos0 + 2] == pytest.approx([1.0, 0.0])  # the holder's (4, 0), not the ground (0, 4)
+    assert row[pos0 : pos0 + 2] == pytest.approx([axis / 4 for axis in coin.position])
+
+
+def test_projection_alone_publishes_neither_a_detached_item_nor_its_member_rows() -> None:
+    env = make_vectorized_env_from_pack(ITEMS_SMOKE, level_name=LEVEL, num_agents=2, device=DEVICE)
+    start_manual_episode(env)
+    medkit = _carry(env, "medkit", world=1, position=(0, 4), keep_placed=True)
+    assert env.item_manager.unplace(medkit.instance_id) is medkit
+    assert env.item_manager.projected_slot(medkit) == 0
+    obs = env._get_observations()
+    slot = medkit.vfs_index - env.items_per_world
+    assert _row_of(env, obs, "item", slot, world=1)[0] == 0.0
+    assert _element_row(env, obs, f"medkit.durability[{slot}]", world=1)[0] == 0.0
+
+
+def test_attached_unprojected_item_follows_its_parent_without_collection_metadata() -> None:
+    env = make_vectorized_env_from_pack(ITEMS_SMOKE, level_name=LEVEL, num_agents=2, device=DEVICE)
+    start_manual_episode(env)
+    manager = env.item_manager
+    coin = manager.spawn_item(1, "coin", (0, 4), current_tick=0)
+    kit = manager.spawn_item(1, "medkit", (1, 3), current_tick=0)
+    assert coin is not None and kit is not None
+    assert manager.attach_item(coin.instance_id, index=kit.vfs_index, is_item=True) is coin
+    slot = coin.vfs_index - env.items_per_world
+    pos0 = _lane(env, "item", "position_0")
+    row = _row_of(env, env._get_observations(), "item", slot, world=1)
+    assert row[0] == 1.0 and row[pos0 : pos0 + 2] == pytest.approx([1 / 4, 3 / 4])
+    assert manager.attach_item(kit.instance_id, index=1, is_item=False) is kit
+    env.positions[1] = torch.tensor([4, 0], dtype=env.positions.dtype)
+    row = _row_of(env, env._get_observations(), "item", slot, world=1)
+    assert row[0] == 1.0 and row[pos0 : pos0 + 2] == pytest.approx([1.0, 0.0])
+    assert row[_lane(env, "item", "carried")] == 1.0
+    assert row[_lane(env, "item", "owner_slot_applicable")] == 0.0
+
+
+def test_item_owned_loop_attaches_each_bound_item_to_the_original_owner(tmp_path: Path) -> None:
+    pack = copy_config_pack(ITEMS_SMOKE, tmp_path)
+    groups_path = pack / "groups.yaml"
+    groups = yaml.safe_load(groups_path.read_text())
+    medkit = next(owner for owner in groups["groups"]["groups"] if owner["name"] == "medkit")
+    medkit["members"].append({"id": "contents", "type": "collection", "capacity": 2, "holds": ["coin"]})
+    groups_path.write_text(yaml.safe_dump(groups, sort_keys=False))
+    items_path = pack / "items.yaml"
+    items = yaml.safe_load(items_path.read_text())
+    behavior = next(entry for entry in items["items"]["item_types"] if entry["id"] == "medkit")
+    behavior["programs"]["use"] = [{"for_each": "item.contents", "do": [{"attach": "item", "to": "self"}]}]
+    items_path.write_text(yaml.safe_dump(items, sort_keys=False))
+    env = make_vectorized_env_from_pack(pack, level_name=LEVEL, num_agents=2, device=DEVICE)
+    start_manual_episode(env)
+    manager = env.item_manager
+    kit = manager.spawn_item(1, "medkit", (3, 4), current_tick=0)
+    assert kit is not None and manager.collections.add(1, "bag", kit, slot=0, owner=None)
+    children = [manager.spawn_item(1, "coin", (index, 0), current_tick=0) for index in range(2)]
+    for child in children:
+        assert child is not None and manager.collections.add(1, "item.contents", child, slot=None, owner=kit)
+    assert env.item_handler.execute("USE_SLOT_0", world=1, current_tick=0)
+    assert manager.collections.items(1, "item.contents", owner=kit) == tuple(children)
+    assert all(not manager.is_placed(child) and manager.spatial_origin(child) == (3, 4) for child in children)
+    manager.place_item(kit.instance_id, (0, 2))
+    assert all(manager.spatial_origin(child) == (0, 2) for child in children)
 
 
 # --------------------------------------------------------------------------- substrates
@@ -417,8 +504,7 @@ def _continuous() -> ContinuousSubstrate:
 
 
 def test_items_spawn_and_are_picked_up_on_a_continuous_substrate() -> None:
-    manager = _manager(substrate=_continuous(), items_per_world=4)
-    handler, inventory = _handler(manager)
+    manager = _manager(substrate=_continuous(), items_per_world=4, actions=True)
     manager.spawn_initial_items(_appearance(spawn_count=3, placement={"mode": "random"}), current_tick=0)
     for world in range(2):
         items = manager.items_in_world(world)
@@ -429,8 +515,8 @@ def test_items_spawn_and_are_picked_up_on_a_continuous_substrate() -> None:
     target = manager.items_in_world(0)[0]
     near = torch.tensor(target.position) + torch.tensor([0.3, 0.3])  # inside the interaction radius
     assert target in manager.items_at(0, near)
-    assert handler.handle_get_action(agent_idx=0, agent_position=near, current_tick=0) is True
-    assert inventory.count_items(0) == 1
+    assert _handler(manager, near).execute("GRAB", world=0, current_tick=0)
+    assert manager.collections.count(0, "pouch", group=None, owner=None) == 1
 
 
 def _pack_with_apple_placement(tmp_path: Path, placement: dict) -> Path:
@@ -507,11 +593,14 @@ def test_continuous_item_pickup_at_seam_is_world_local(mode, reachable):
     space = ContinuousSubstrate(
         dimensions=2, bounds=[(-5, 5), (0, 8)], boundary=mode, movement_delta=0.25, interaction_radius=0.5, distance_metric="euclidean"
     )
-    manager = _manager(substrate=space)
-    handler, inventory = _handler(manager)
+    manager = _manager(substrate=space, actions=True)
     item = manager.spawn_item(0, "gem", (-4.75, 1.0), current_tick=0)
     assert item is not None
     position = torch.tensor([4.75, 1.0])
-    assert not handler.handle_get_action(1, position, current_tick=0)
-    assert handler.handle_get_action(0, position, current_tick=0) == reachable
-    assert inventory.get_item(0, 0) == (item.instance_id if reachable else None)
+    assert manager.items_at(1, position) == []
+    candidates = manager.items_at(0, position)
+    assert candidates == ([item] if reachable else [])
+    handler = _handler(manager, position)
+    assert not handler.execute("GRAB", world=1, current_tick=0)
+    assert handler.execute("GRAB", world=0, current_tick=0) == reachable
+    assert manager.collections.get(0, "pouch", 0, owner=None) is (item if reachable else None)

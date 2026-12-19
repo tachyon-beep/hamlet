@@ -7,7 +7,6 @@ from typing import Any
 
 import pytest
 import torch
-import yaml
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.checkpoint_publication import copy_episode_publication, episode_publication
@@ -20,7 +19,7 @@ from townlet.exploration.rnd import RNDExploration
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training import checkpoint_utils
 
-IDS = ("short-lived-world", "surviving-world")
+IDS = ("w0", "w1")
 
 
 def _pack(directory: Path, episodes: int) -> Path:
@@ -31,33 +30,29 @@ def _pack(directory: Path, episodes: int) -> Path:
     document["run"]["identity"]["worlds"] = 2
     document["learner"]["replay"].update(capacity=128, batch_size=4, min_size=4)
     document["run"]["identity"]["episodes"] = episodes
-    document["curriculum"]["episode"]["time_limit"] = 3
+    document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1 if episodes == 3 else episodes
-    write_level_documents(level_dir, document)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"] = declare_intrinsic(
+    document["learner"]["intrinsic"] = declare_intrinsic(
         "adaptive_rnd",
         scope="per_world",
         initial_weight=0.8,
         predictor_batch_size=4,
-        survival_window=10,
-        min_survival_fraction=0.8,
+        measure_window=10,
+        target=2.0,
         decay_rate=0.5,
         threshold=100.0,
         min_weight=0.01,
     ).model_dump()
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    write_level_documents(level_dir, document)
     return pack
 
 
-def _run(pack: Path, directory: Path, ids: tuple[str, ...], episodes: int) -> Any:
+def _run(pack: Path, directory: Path, episodes: int) -> Any:
     with DemoRunner(
         config_dir=pack,
         db_path=directory / "run.db",
         checkpoint_dir=directory / "checkpoints",
-        world_roster=WorldRosterDeclaration(ids),
         level_name="L0_0_minimal",
         max_episodes=episodes,
     ) as runner:
@@ -109,7 +104,12 @@ def test_real_population_uses_stable_world_ids(tmp_path: Path, monkeypatch: pyte
     monkeypatch.setattr(VectorizedPopulation, "step_population", observe)
     for index, ids in enumerate((IDS, IDS[::-1])):
         directory = tmp_path / f"population-{index}"
-        _run(pack, directory, ids, episodes)
+        # Exercise a lane permutation below the training launcher. Production
+        # launches always use the order derived from the declared world count.
+        with monkeypatch.context() as binding:
+            if ids != IDS:
+                binding.setattr(DemoRunner, "world_roster", WorldRosterDeclaration(ids))
+            _run(pack, directory, episodes)
         checkpoint = _checkpoint(directory, episodes)
         bank = checkpoint["population_state"]["exploration_state"]["bank"]
         assert tuple(bank["descriptor"]["world_ids"]) == ids
@@ -118,7 +118,7 @@ def test_real_population_uses_stable_world_ids(tmp_path: Path, monkeypatch: pyte
         for wid, steps in zip(IDS, (1, 3), strict=True):
             world = worlds[wid]
             assert world["cursor"]["cumulative_service_position"] == episodes * steps
-            assert world["backend"]["backend"]["survival_history"] == [steps] * 10
+            assert world["backend"]["backend"]["measure_history"] == [steps] * 10
         assert len(weights[ids]) == episodes
         assert weights[ids][0][IDS[0]] == weights[ids][0][IDS[1]]
         assert weights[ids][-1][IDS[0]] > weights[ids][-1][IDS[1]] > 0
@@ -176,7 +176,7 @@ def test_inactive_world_gets_no_curiosity_call(tmp_path: Path, monkeypatch: pyte
     monkeypatch.setattr(RNDExploration, "compute_intrinsic_rewards", observe_reward)
     monkeypatch.setattr(RNDExploration, "admit_and_service_at", observe_service)
     monkeypatch.setattr(VectorizedPopulation, "step_population", observe_step)
-    _run(pack, tmp_path / "mixed", IDS, 1)
+    _run(pack, tmp_path / "mixed", 1)
     assert entries == [[True, True], [False, True], [False, True]]
 
 
@@ -184,7 +184,7 @@ def test_inactive_world_gets_no_curiosity_call(tmp_path: Path, monkeypatch: pyte
 def test_private_ordinary_runner_checkpoint_smoke(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, foreign_owner: bool) -> None:
     pack = _pack(tmp_path, 3)
     original, resumed = tmp_path / "original", tmp_path / "resumed"
-    source_runtime = _run(pack, original, IDS, 3)
+    source_runtime = _run(pack, original, 3)
     saved, expected = _checkpoint(original, 2), _checkpoint(original, 3)
     copy_episode_publication(original, resumed, 2)
     adapter = checkpoint_utils.prepare_scoped_curiosity_payload
@@ -205,11 +205,11 @@ def test_private_ordinary_runner_checkpoint_smoke(tmp_path: Path, monkeypatch: p
     monkeypatch.setattr(checkpoint_utils, "prepare_scoped_curiosity_payload", observe)
     if foreign_owner:
         with pytest.raises(ValueError, match="actual BANK owner"):
-            _run(pack, resumed, IDS, 3)
+            _run(pack, resumed, 3)
         with pytest.raises(AssertionError, match="No publication for episode 3"):
             episode_publication(resumed, 3)
     else:
-        _run(pack, resumed, IDS, 3)
+        _run(pack, resumed, 3)
         actual = _checkpoint(resumed, 3)
         for key in (
             "native_boundary",
@@ -241,7 +241,7 @@ def test_private_ordinary_runner_checkpoint_smoke(tmp_path: Path, monkeypatch: p
 def test_completed_private_bank_cannot_claim_initialization_by_changing_phase(tmp_path: Path) -> None:
     pack = _pack(tmp_path, 2)
     original = tmp_path / "ordinary"
-    runtime = _run(pack, original, IDS, 2)
+    runtime = _run(pack, original, 2)
     state = _checkpoint(original, 2)["population_state"]["exploration_state"]
     before = runtime.checkpoint_state()
     assert state["bank"]["bank_phase"] == "completed_boundary"

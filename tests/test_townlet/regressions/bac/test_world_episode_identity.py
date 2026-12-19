@@ -74,7 +74,7 @@ def _selected_inputs(compiled, *, family, scope):
 
     selected = compiled.get_level("L0_test")
     return {
-        "drive_intrinsic": declare_intrinsic(family, scope=scope, base_weight=0.4, min_survival_fraction=0.01, max_entries=4),
+        "learner_intrinsic": declare_intrinsic(family, scope=scope, base_weight=0.4, target=0.0, max_entries=4),
         "learner_input": selected.learner,
     }
 
@@ -151,7 +151,7 @@ class _Sink:
 
 
 class _Run:
-    def __init__(self, env, bootstrap=True, *, drive_intrinsic, learner_input):
+    def __init__(self, env, bootstrap=True, *, learner_intrinsic, learner_input):
         from townlet.agent.network_factory import NetworkFactory
         from townlet.agent.optimizer_factory import OptimizerFactory
         from townlet.config.exploration_policy import build_exploration, resolve_exploration_policy
@@ -176,10 +176,11 @@ class _Run:
         self.curriculum = build_curriculum()
         self.curriculum.initialize_population(env.num_agents)
         self.policy = resolve_exploration_policy(
-            drive_intrinsic=drive_intrinsic,
+            learner_intrinsic=learner_intrinsic,
             behaviour=learner.behaviour,
             worlds=env.num_agents,
-            max_episode_length=20,
+            progress_measure="episode_length",
+            progress_better="higher",
         )
         descriptor = WorldCuriosityDescriptor.from_policy(
             self.policy,
@@ -582,6 +583,9 @@ class _Run:
                     *(float(self.reward_totals[name][row]) for name in ("total", "extrinsic", "intrinsic", "shaping"))
                 ),
                 policy_entropy=0.0,
+                progress_measure="episode_length",
+                progress_better="higher",
+                progress_value=float(self._counts[row]),
                 world_id=wid,
                 world_episode_seq=self.accepted.world_episode_seqs[row],
             )
@@ -738,8 +742,8 @@ class _Run:
         )
 
 
-def _restore(compiled, state, order, *, runtime_state, component_ledger, component_state, drive_intrinsic, learner_input):
-    run = _Run(_env(compiled, order), bootstrap=False, drive_intrinsic=drive_intrinsic, learner_input=learner_input)
+def _restore(compiled, state, order, *, runtime_state, component_ledger, component_state, learner_intrinsic, learner_input):
+    run = _Run(_env(compiled, order), bootstrap=False, learner_intrinsic=learner_intrinsic, learner_input=learner_input)
     prepared = run.env.prepare_world_restore(
         kind=state["kind"],
         state=state,
@@ -1595,8 +1599,8 @@ def test_component_restore_rejects_unearned_cadence_or_ledger_before_publication
     targets, preparations, installations = [], [], []
     original_init = _Run.__init__
 
-    def observed_init(run, env, bootstrap=True, *, drive_intrinsic, learner_input):
-        original_init(run, env, bootstrap=bootstrap, drive_intrinsic=drive_intrinsic, learner_input=learner_input)
+    def observed_init(run, env, bootstrap=True, *, learner_intrinsic, learner_input):
+        original_init(run, env, bootstrap=bootstrap, learner_intrinsic=learner_intrinsic, learner_input=learner_input)
         targets.append((run, _state(env), run.ledger))
         prepare_world = env.prepare_world_restore
         install_child, install_world = run.runtime.install_restore, env.install_world_restore

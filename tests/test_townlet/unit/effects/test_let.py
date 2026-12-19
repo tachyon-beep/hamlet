@@ -228,11 +228,17 @@ def test_a_name_is_bound_once(tmp_path: Path, commands: list[dict]) -> None:
         ("tick", "a name the engine binds"),
         ("intensity", "a name the engine binds"),
         ("self", "a name the engine binds"),
+        ("count", "a name the engine binds"),
+        ("occupied", "a name the engine binds"),
     ],
 )
 def test_a_let_takes_a_name_of_its_own(tmp_path: Path, name: str, reason: str) -> None:
     message = _refusal(tmp_path, sleep_on_start=[{"let": name, "value": "1.0"}])
     assert f"let '{name}' is {reason}" in message and f"{_at(tmp_path, SLEEP, f'let: {name}')} - " in message
+
+
+def test_a_let_can_use_a_name_that_no_collection_or_variable_declares(tmp_path: Path) -> None:
+    _compile(_pack(tmp_path, sleep_on_start=[{"let": "bag", "value": "1.0"}, {"modify": "energy", "value": "bag"}]))
 
 
 def test_a_let_binds_a_number_or_a_bool(tmp_path: Path) -> None:

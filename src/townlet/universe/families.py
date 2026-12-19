@@ -8,20 +8,21 @@ from enum import Enum, auto
 from itertools import chain
 from typing import TYPE_CHECKING, Any, Protocol, cast, overload
 
-from pydantic import BaseModel, ConfigDict, StrictInt
+from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
 from townlet.config.actions_config import ActionsConfig
-from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.arena_config import ArenaConfig
+from townlet.config.affordances_config import AffordancesConfig
+from townlet.config.arena_config import ArenaConfig, GridArena
 from townlet.config.brain_config import BrainConfig
-from townlet.config.curriculum_config import AuthoredCurriculumConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
-from townlet.config.environment_config import EnvironmentConfig
-from townlet.config.evaluation_config import EvaluationConfig
+from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
-from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
+from townlet.config.groups_config import GroupsConfig, WorldVariablesConfig
+from townlet.config.items_config import AuthoredItemsConfig, ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
+from townlet.config.level_config import AuthoredLevelConfig
+from townlet.config.measures_config import MeasuresConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
@@ -29,7 +30,7 @@ from townlet.config.stratum_config import StratumConfig
 from townlet.config.terminals_config import TerminalsConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.identity import ResolvedValue, identity, resolve_value
-from townlet.universe.source_map import variable_location_key
+from townlet.universe.source_map import validation_pointer, variable_location_key
 
 if TYPE_CHECKING:
     from townlet.universe.declarations import Decl, DeclarationStore
@@ -80,8 +81,12 @@ class RequiredConfig[M: BaseModel]:
     def __get__(self, instance: Any, owner: type) -> RequiredConfig[M] | M:
         if instance is None:
             return self
-        value = cast(Lookup, instance).family_values[self.key]
-        assert isinstance(value, self.schema)
+        return self.read(cast(Lookup, instance).family_values)
+
+    def read(self, values: FamilyValues) -> M:
+        value = values[self.key]
+        if not isinstance(value, self.schema):
+            raise ValueError(f"Family {self.key!r} requires {self.schema.__name__}, got {type(value).__name__}")
         return value
 
 
@@ -97,9 +102,35 @@ class OptionalConfig[M: BaseModel]:
     def __get__(self, instance: Any, owner: type) -> OptionalConfig[M] | M | None:
         if instance is None:
             return self
-        value = cast(Lookup, instance).family_values[self.key]
-        assert value is None or isinstance(value, self.schema)
+        return self.read(cast(Lookup, instance).family_values)
+
+    def read(self, values: FamilyValues) -> M | None:
+        value = values[self.key]
+        if value is not None and not isinstance(value, self.schema):
+            raise ValueError(f"Family {self.key!r} requires {self.schema.__name__} or None, got {type(value).__name__}")
         return value
+
+
+# Share each descriptor across parsed and compiled products. During decoding,
+# read the same typed value before the enclosing product can be constructed.
+PACK_GROUPS = RequiredConfig("groups", GroupsConfig)
+WORLD_VARIABLES = RequiredConfig("variables", WorldVariablesConfig)
+ITEM_BEHAVIORS = OptionalConfig("items", AuthoredItemsConfig)
+
+
+def lowered_variables(values: FamilyValues) -> VariablesConfig:
+    return PACK_GROUPS.read(values).lower_variables(WORLD_VARIABLES.read(values))
+
+
+def lowered_items(values: FamilyValues) -> ItemsCatalogConfig | None:
+    catalog = PACK_GROUPS.read(values).lower_items(ITEM_BEHAVIORS.read(values))
+    return catalog if catalog is not None and catalog.has_arena else None
+
+
+PACK_EFFECTS = OptionalConfig("effects", EffectsConfig)
+AUTHORED_LEVEL = RequiredConfig("level", AuthoredLevelConfig)
+LEVEL_ARENA = OptionalConfig("arena", ArenaConfig)
+LEVEL_MEASURES = OptionalConfig("measures", MeasuresConfig)
 
 
 class HashLookup(Protocol):
@@ -127,13 +158,24 @@ Identity = Callable[[Any], str | tuple[str, str] | None]
 
 
 @dataclass(frozen=True)
+class MemberIdentity:
+    """Resolve one member and identify the field to mark on a collision (None for a scalar)."""
+
+    field: str | None
+    identify: Identity
+
+    def __call__(self, value: Any) -> str | tuple[str, str] | None:
+        return self.identify(value)
+
+
+@dataclass(frozen=True)
 class Catalog:
     """Declare how each list independently identifies and merges its members.
 
     ``keyed`` names mappings that every fragment writes and that merge by key: a key in two
     fragments is refused, naming both."""
 
-    identity: Mapping[str, Identity]
+    identity: Mapping[str, MemberIdentity]
     headers: frozenset[str]
     keyed: frozenset[str]
 
@@ -171,7 +213,7 @@ class Family[M: BaseModel]:
     ) = None
     validate_input: Callable[[Decl[Mapping[str, Any]], DeclarationStore], None] | None = None
     entity_key: Callable[[str | tuple[str, str]], str] | None = None
-    aliases: Mapping[str, Identity] | None = None
+    aliases: Mapping[str, MemberIdentity] | None = None
     stamp_checkpoint: bool = True
 
     def __post_init__(self) -> None:
@@ -222,7 +264,7 @@ class Family[M: BaseModel]:
         return {self.key: payload} if self.dto_wrapper else dict(payload)
 
     @property
-    def member_identities(self) -> Mapping[str, Identity]:
+    def member_identities(self) -> Mapping[str, MemberIdentity]:
         if self.merge is not None:
             return self.merge.identity
         return self.aliases if self.aliases is not None else {}
@@ -233,15 +275,22 @@ class CustomActionLabels(BaseModel):
     custom: dict[StrictInt, str]
 
 
-def _field(name: str) -> Identity:
-    def identify(value: Any) -> str | None:
-        if isinstance(value, Mapping):
-            field = value.get(name)
-            if isinstance(field, str) and field:
-                return field
-        return None
+def _field_value(value: Any, name: str) -> str | None:
+    if isinstance(value, Mapping):
+        field = value.get(name)
+        if isinstance(field, str) and field:
+            return field
+    return None
 
-    return identify
+
+def _field(name: str) -> MemberIdentity:
+    return MemberIdentity(name, lambda value: _field_value(value, name))
+
+
+def _rule_id(value: Any) -> str | None:
+    # TransitionRuleConfig strips whitespace before binding the rule to its writes.
+    name = _field_value(value, "id")
+    return name.strip() if name else None
 
 
 def _resolved_rule_identity(value: RulesConfig, ctx: HashContext) -> ResolvedValue:
@@ -250,34 +299,12 @@ def _resolved_rule_identity(value: RulesConfig, ctx: HashContext) -> ResolvedVal
     return resolve_value((value.version, ctx.rule_program), site="", operands={})
 
 
-def _variable(value: Any) -> str | tuple[str, str] | None:
-    identity = _field("id")(value)
-    if isinstance(identity, str) and value.get("scope") == "item" and isinstance(value.get("profile"), str):
-        return value["profile"], identity
-    return identity
-
-
-def _profile(value: Any) -> str | None:
-    return value if isinstance(value, str) else None
-
-
-def _variable_entity(value: Any) -> str | None:
-    """How a trait names a variable: its id, or ``profile:id`` for an item-profile variable."""
-    identity = _variable(value)
-    if isinstance(identity, tuple):
-        return f"{identity[0]}:{identity[1]}"
-    return identity
-
-
-#: Family -> (what it declares, the list declaring it, how a trait names one of them). Item types
-#: carry no traits; they are here so a trait that names one is told so.
 _TRAIT_ENTITIES: Mapping[str, tuple[str, str, Identity]] = {
-    "variables": ("variable", "declarations", _variable_entity),
+    "variables": ("variable", "declarations", _field("id")),
     "effects": ("effect", "effect_definitions", _field("id")),
     "affordances": ("affordance", "affordances", _field("name")),
-    "items": ("item type", "item_types", _field("id")),
+    "groups": ("group", "groups", _field("name")),
 }
-_TRAITED = frozenset({"variables", "effects", "affordances"})
 
 
 def _entities(key: str, value: Mapping[str, Any]) -> list[str]:
@@ -285,6 +312,8 @@ def _entities(key: str, value: Mapping[str, Any]) -> list[str]:
     members = value.get(field)
     if not isinstance(members, list):
         return []
+    if key == "groups":
+        members = [member for member in members if isinstance(member, Mapping) and member.get("kind") == "item"]
     return [name for name in map(entity, members) if isinstance(name, str)]
 
 
@@ -298,17 +327,49 @@ def _article(noun: str) -> str:
     return "an" if noun[0] in "aeiou" else "a"
 
 
+def _group_trait_targets(store: DeclarationStore) -> tuple[list[str], set[str]]:
+    """Names come from group membership, even for a variable hidden from observations."""
+    qualified: list[str] = []
+    interchangeable: set[str] = set()
+    groups = store.raw_decl("groups", None)
+    if groups is None or not isinstance(rows := groups.value.get("groups"), list):
+        return qualified, interchangeable
+    for row in rows:
+        if not isinstance(row, Mapping) or (owner := _field_value(row, "name")) is None:
+            continue
+        if row.get("kind") == "item" and row.get("identity") == "interchangeable":
+            interchangeable.add(owner)
+        if isinstance(members := row.get("members"), list):
+            for member in members:
+                if isinstance(member, Mapping) and member.get("type") != "collection" and (name := _field_value(member, "id")) is not None:
+                    qualified.append(f"{owner}:{name}")
+    return qualified, interchangeable
+
+
 def _check_traits(declaration: Decl[Mapping[str, Any]], store: DeclarationStore) -> None:
-    """Every trait is an identifier listing, once each, at least one entity this declaration declares."""
+    """Check names at their original list positions, before the DTO canonicalizes order."""
+    _check_trait_mapping(declaration, store, "traits")
+    if declaration.family.key == "groups":
+        _check_trait_mapping(declaration, store, "member_traits")
+
+
+def _check_trait_mapping(declaration: Decl[Mapping[str, Any]], store: DeclarationStore, field: str) -> None:
     from townlet.universe.error_codes import ErrorCode
     from townlet.world.expression.references import IDENTIFIER_GRAMMAR, is_identifier
 
     family = declaration.family.key
-    noun = _TRAIT_ENTITIES[family][0]
-    traits = declaration.value.get("traits")
-    if not isinstance(traits, Mapping):
+    traits = declaration.value.get(field)
+    if not isinstance(traits, Mapping) or not traits:
         return  # The schema reports a missing or malformed mapping.
-    own = _entities(family, declaration.value)
+    qualified, interchangeable = _group_trait_targets(store)
+    if field == "member_traits":
+        noun = "member"
+        own = qualified
+    else:
+        noun = _TRAIT_ENTITIES[family][0]
+        own = _entities(family, declaration.value)
+        if family == "groups":
+            own = [name for name in own if name not in interchangeable]
     elsewhere = {
         name: other
         for (_scope, other), raw in store.declarations.items()
@@ -320,10 +381,10 @@ def _check_traits(declaration: Decl[Mapping[str, Any]], store: DeclarationStore)
         store.errors.add(message, code=ErrorCode.TRAIT_DECLARATION, location=declaration.at(pointer).location)
 
     for trait, members in traits.items():
-        pointer = f"traits.{trait}"
-        where = f"Trait '{trait}' in {family}.traits"
+        pointer = f"{field}.{trait}"
+        where = f"Trait '{trait}' in {family}.{field}"
         if not isinstance(trait, str) or not is_identifier(trait):
-            refuse(f"Trait {trait!r} in {family}.traits is not an identifier ({IDENTIFIER_GRAMMAR}).", pointer)
+            refuse(f"Trait {trait!r} in {family}.{field} is not an identifier ({IDENTIFIER_GRAMMAR}).", pointer)
             continue
         if not isinstance(members, list):
             continue  # The schema reports a list that is not one.
@@ -340,20 +401,27 @@ def _check_traits(declaration: Decl[Mapping[str, Any]], store: DeclarationStore)
             seen.add(member)
             if member in own:
                 continue
+            if family == "groups" and field == "traits" and member in interchangeable:
+                refuse(f"{where} names interchangeable group '{member}'. Use identity: observed.", at)
+                continue
             if (other := elsewhere.get(member)) is not None:
                 other_noun = _TRAIT_ENTITIES[other][0]
-                if other in _TRAITED:
-                    remedy = f"Name it under {other}.traits."
-                else:
-                    remedy = f"{other_noun.capitalize()}s carry no traits."
+                remedy = f"Name it under {other}.traits."
+                if other == "groups" and member in interchangeable:
+                    remedy = "Only observed item groups carry group traits. Use groups.traits with identity: observed."
                 refuse(
                     f"{where} names '{member}', which is {_article(other_noun)} {other_noun}, not {_article(noun)} {noun}. {remedy}",
                     at,
                 )
-            elif family == "variables" and (spelled := member.replace(".", ":", 1)) in own:
-                refuse(f"{where} names '{member}'; an item-profile variable is named '{spelled}'.", at)
             else:
-                refuse(f"{where} names '{member}', which is not a declared {noun}. Declared {noun}s: {_listing(own)}.", at)
+                matches = [entry for entry in qualified if member in (entry, entry.replace(":", "."), entry.split(":", 1)[1])]
+                if len(matches) == 1:
+                    remedy = f"Write '{matches[0]}'"
+                    if field != "member_traits":
+                        remedy += " under groups.member_traits"
+                    refuse(f"{where} names '{member}'. {remedy}.", at)
+                else:
+                    refuse(f"{where} names '{member}', which is not a declared {noun}. Declared {noun}s: {_listing(own)}.", at)
 
 
 def _variable_key(identity: str | tuple[str, str]) -> str:
@@ -382,27 +450,26 @@ def _label_collisions(declaration: Decl[Mapping[str, Any]], store: DeclarationSt
             seen[identity] = origin
 
 
-def _lower_curriculum(
+def _lower_level(
     store: DeclarationStore,
     parsed: Mapping[tuple[str | None, str], Decl[BaseModel]],
 ) -> dict[tuple[str | None, str], Decl[BaseModel]]:
-    from townlet.universe.clocks import lower_curriculum
+    from townlet.universe.clocks import lower_level
 
-    return lower_curriculum(store, parsed)
+    return lower_level(store, parsed)
 
 
 FAMILIES: tuple[Family[Any], ...] = (
     Family("experiment", ExperimentConfig, Scope.PACK, True, SINGLETON, Role.RECORDED, dto_wrapper=True),
     Family("stratum", StratumConfig, Scope.PACK, True, SINGLETON, Role.GATES_RESUME, dto_wrapper=True),
     Family(
-        "environment",
-        EnvironmentConfig,
+        "groups",
+        GroupsConfig,
         Scope.PACK,
         True,
-        SINGLETON,
+        Catalog({"groups": _field("name")}, frozenset({"version"}), frozenset({"traits", "member_traits"})),
         Role.GATES_RESUME,
-        dto_wrapper=True,
-        aliases={"affordances": _field("name")},
+        validate_input=_check_traits,
     ),
     Family(
         "actions",
@@ -426,20 +493,28 @@ FAMILIES: tuple[Family[Any], ...] = (
     ),
     Family(
         "items",
-        ItemsCatalogConfig,
+        AuthoredItemsConfig,
         Scope.PACK,
         False,
-        Catalog({"item_types": _field("id")}, frozenset({"version", "max_items_in_world", "max_items_per_agent"}), frozenset()),
+        Catalog(
+            {"item_types": _field("id"), "actions": _field("name")},
+            frozenset({"version", "max_items_in_world", "arena_capacity", "projection"}),
+            frozenset(),
+        ),
         Role.GATES_RESUME,
         pack_field="items_catalog",
-        project_identity=lambda value, _: value if value.has_arena else None,
+        project_identity=lambda value, _: value if value.item_types or value.arena_capacity else None,
     ),
     Family(
         "variables",
-        VariablesConfig,
+        WorldVariablesConfig,
         Scope.PACK,
         True,
-        Catalog({"declarations": _variable, "item_profiles": _profile}, frozenset({"version"}), frozenset({"traits"})),
+        Catalog(
+            {"declarations": _field("id")},
+            frozenset({"version"}),
+            frozenset({"traits"}),
+        ),
         Role.GATES_RESUME,
         entity_key=_variable_key,
         validate_input=_check_traits,
@@ -455,19 +530,10 @@ FAMILIES: tuple[Family[Any], ...] = (
     ),
     Family("action_labels", CustomActionLabels, Scope.PACK, False, SINGLETON, Role.NONE, validate_input=_label_collisions),
     Family("presentation", PresentationConfig, Scope.PACK, False, SINGLETON, Role.NONE),
-    Family(
-        "curriculum",
-        AuthoredCurriculumConfig,
-        Scope.LEVEL_WITH_PACK_DEFAULT,
-        True,
-        SINGLETON,
-        Role.GATES_RESUME,
-        dto_wrapper=True,
-        lower=_lower_curriculum,
-    ),
+    Family("level", AuthoredLevelConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME, lower=_lower_level, verify_on_export=True),
     Family(
         "affordances",
-        AffordancesV2Config,
+        AffordancesConfig,
         Scope.LEVEL_WITH_PACK_DEFAULT,
         True,
         Catalog({"affordances": _field("name")}, frozenset({"version"}), frozenset({"traits"})),
@@ -479,7 +545,7 @@ FAMILIES: tuple[Family[Any], ...] = (
         RulesConfig,
         Scope.LEVEL_WITH_PACK_DEFAULT,
         False,
-        Catalog({"rules": _field("id")}, frozenset({"version"}), frozenset()),
+        Catalog({"rules": MemberIdentity("id", _rule_id)}, frozenset({"version"}), frozenset()),
         Role.GATES_RESUME,
         project_identity=_resolved_rule_identity,
     ),
@@ -500,12 +566,33 @@ FAMILIES: tuple[Family[Any], ...] = (
         verify_on_export=True,
     ),
     Family(
+        "evaluation_worlds",
+        EvaluationWorlds,
+        Scope.PACK,
+        True,
+        SINGLETON,
+        Role.RECORDED,
+        stamp_checkpoint=False,
+        verify_on_export=True,
+    ),
+    Family(
         "evaluation",
         EvaluationConfig,
         Scope.LEVEL_WITH_PACK_DEFAULT,
         True,
         SINGLETON,
         Role.RECORDED,
+        stamp_checkpoint=False,
+        verify_on_export=True,
+    ),
+    Family(
+        "measures",
+        MeasuresConfig,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
+        False,
+        SINGLETON,
+        Role.RECORDED,
+        dto_wrapper=True,
         stamp_checkpoint=False,
         verify_on_export=True,
     ),
@@ -545,6 +632,7 @@ def typed_decl[M: BaseModel](declaration: Decl[BaseModel], model: type[M]) -> De
 
 
 def effective_values(pack: FamilyValues, level: FamilyValues) -> tuple[FamilyValues, frozenset[str]]:
+    """Project validated declarations to the level representation carried by the artifact."""
     result = dict(level)
     replacements = set()
     for family in scoped_families(True):
@@ -553,6 +641,9 @@ def effective_values(pack: FamilyValues, level: FamilyValues) -> tuple[FamilyVal
                 result[family.key] = pack[family.key]
             else:
                 replacements.add(family.key)
+    arena = LEVEL_ARENA.read(result)
+    if arena is not None and isinstance(arena.arena, GridArena):
+        result[LEVEL_ARENA.key] = ArenaConfig(arena=arena.arena.lower_zones())
     return result, frozenset(replacements)
 
 
@@ -564,8 +655,20 @@ def _scope_hashes(values: FamilyValues, ctx: HashContext, *, level: bool) -> Fam
     }
 
 
+def bind_progress_measure(values: FamilyValues, hashes: FamilyHashes, level_name: str | None) -> None:
+    """Only the selected declaration feeds training. Reporting-only changes allow resume."""
+    selected = AUTHORED_LEVEL.read(values).progress_measure
+    if selected is not None:
+        measures = LEVEL_MEASURES.read(values)
+        if measures is None or selected not in measures.measures:
+            raise ValueError(f"Missing progress_measure {selected!r} for level {level_name!r}")
+        hashes["level_hash"] = identity((hashes["level_hash"], measures.measures[selected]))
+
+
 def level_hashes(values: FamilyValues, ctx: HashContext) -> FamilyHashes:
-    return _scope_hashes(values, ctx, level=True)
+    hashes = _scope_hashes(values, ctx, level=True)
+    bind_progress_measure(values, hashes, ctx.level_name)
+    return hashes
 
 
 def pack_hashes(pack: FamilyValues, ctx: HashContext) -> FamilyHashes:
@@ -601,9 +704,8 @@ def _cache_value(value: Any) -> Any:
     return value
 
 
-def encode_families(
+def encode_declarations(
     values: FamilyValues,
-    hashes: FamilyHashes,
     replacements: frozenset[str],
     *,
     level: bool,
@@ -619,6 +721,17 @@ def encode_families(
             encoded[family.field(level)] = _cache_value(value.model_dump(by_alias=True, exclude_unset=True))
         if level and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
             encoded[replacement_field(family)] = family.key in replacements
+    return encoded
+
+
+def encode_families(
+    values: FamilyValues,
+    hashes: FamilyHashes,
+    replacements: frozenset[str],
+    *,
+    level: bool,
+) -> dict[str, Any]:
+    encoded = encode_declarations(values, replacements, level=level)
     return {**encoded, **{key: hashes[key] for key, _ in artifact_hash_fields(level)}}
 
 
@@ -636,7 +749,17 @@ def decode_families(
         data = payload[field]
         value = None
         if data is not None:
-            value = family.schema.model_validate(data)
+            try:
+                value = family.schema.model_validate(data)
+            except ValidationError as exc:
+                errors = []
+                for issue in exc.errors(include_url=False):
+                    pointer = validation_pointer(data, issue["loc"], issue)
+                    location = f"{field_name}.{field}"
+                    if pointer:
+                        location += f":{pointer}"
+                    errors.append(f"Compiled universe cache field '{location}': {issue['msg']}")
+                raise ValueError("\n".join(errors)) from exc
         if value is None and family.required_at(level):
             raise ValueError(f"{field_name}.{field}: required declaration cannot be null")
         values[family.key] = value

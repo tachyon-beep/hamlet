@@ -1,13 +1,11 @@
-from pathlib import Path
-
 import pytest
 import torch
 
-from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.helpers.item_catalog import smoke_item_catalog
 from tests.test_townlet.helpers.meter_registry import meter_def, meter_registry
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
-from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsAppearanceConfig, ItemsCatalogConfig
+from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsAppearanceConfig
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.world.expression import ExpressionParser
@@ -33,7 +31,7 @@ def _appearance(items):
 
 
 def test_spawn_initial_items_gated_by_bar_condition() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
 
     appearance = _appearance(
         items=[
@@ -42,6 +40,7 @@ def test_spawn_initial_items_gated_by_bar_condition() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "energy > 0.5",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -51,7 +50,7 @@ def test_spawn_initial_items_gated_by_bar_condition() -> None:
     _compile_when(rule, {"energy": "float"})
 
     # Spawn predicates read the energy meter from registry state.
-    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
+    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"apple": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(1),
@@ -71,13 +70,14 @@ def test_spawn_initial_items_gated_by_bar_condition() -> None:
 
 
 def test_process_respawns_respects_condition() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
 
     appearance = _appearance(
         items=[
             {
                 "item_type": "apple",
                 "spawn_count": 1,
+                "max_total": None,
                 "schedule": {"type": "periodic", "period": 1},
                 "placement": {"mode": "random"},
                 "when": "energy > 0.5",
@@ -89,7 +89,7 @@ def test_process_respawns_respects_condition() -> None:
     _compile_when(rule, {"energy": "float"})
 
     # Spawn predicates read the energy meter from registry state.
-    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
+    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"apple": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(1),
@@ -112,7 +112,7 @@ def test_process_respawns_respects_condition() -> None:
 
 
 def test_vfs_condition_gates_spawn() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
 
     appearance = _appearance(
         items=[
@@ -121,6 +121,7 @@ def test_vfs_condition_gates_spawn() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "is_raining",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -150,7 +151,7 @@ def test_vfs_condition_gates_spawn() -> None:
         num_agents=2,
         device=torch.device("cpu"),
         items_per_world=5,
-        item_profiles={"food": _DummyProfile()},
+        item_profiles={"apple": _DummyProfile()},
     )
 
     manager = make_item_manager(
@@ -176,7 +177,7 @@ def test_vfs_condition_gates_spawn() -> None:
 
 def test_engine_tick_condition_and_boolean_logic() -> None:
     """The engine clock is a global registry variable, read as `tick` like any other."""
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     appearance = _appearance(
         items=[
             {
@@ -184,6 +185,7 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "is_raining and tick > 5",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -224,7 +226,7 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
         num_agents=1,
         device=torch.device("cpu"),
         items_per_world=5,
-        item_profiles={"food": _DummyProfile()},
+        item_profiles={"apple": _DummyProfile()},
     )
 
     manager = make_item_manager(
@@ -251,7 +253,7 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
 
 def test_comparison_variants_evaluate_per_world() -> None:
     """A per-world predicate gates each world on its own value: no cross-world reduction (S1)."""
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     appearance = _appearance(
         items=[
             {
@@ -259,6 +261,7 @@ def test_comparison_variants_evaluate_per_world() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "energy >= 0.5",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -268,7 +271,7 @@ def test_comparison_variants_evaluate_per_world() -> None:
     _compile_when(rule, {"energy": "float"})
 
     # Spawn predicates read the energy meter from registry state.
-    registry, _ = meter_registry({"energy": torch.zeros(2)}, items_per_world=5, item_profiles={"food": _NoItemState()})
+    registry, _ = meter_registry({"energy": torch.zeros(2)}, items_per_world=5, item_profiles={"apple": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(2),
@@ -291,6 +294,7 @@ def test_unknown_symbol_rejected_at_compile_time() -> None:
         spawn_count=1,
         placement={"mode": "random"},
         when="unknown_flag",
+        max_total=None,
         schedule=None,
     )
 
@@ -299,7 +303,7 @@ def test_unknown_symbol_rejected_at_compile_time() -> None:
 
 
 def test_missing_ast_raises_runtime_error() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
@@ -307,13 +311,14 @@ def test_missing_ast_raises_runtime_error() -> None:
                 spawn_count=1,
                 placement={"mode": "random"},
                 when="energy > 0.5",
+                max_total=None,
                 schedule=None,
             )
         ]
     )
 
     # Spawn predicates read the energy meter from registry state.
-    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
+    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"apple": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(1),
@@ -330,7 +335,7 @@ def test_missing_ast_raises_runtime_error() -> None:
 
 def test_equality_and_inequality_operators() -> None:
     """Test == and != comparison operators."""
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
 
     # Test == operator
     appearance_eq = _appearance(
@@ -340,6 +345,7 @@ def test_equality_and_inequality_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "mode == 1",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -368,7 +374,7 @@ def test_equality_and_inequality_operators() -> None:
         num_agents=1,
         device=torch.device("cpu"),
         items_per_world=5,
-        item_profiles={"food": _DummyProfile()},
+        item_profiles={"apple": _DummyProfile()},
     )
 
     manager = make_item_manager(
@@ -400,6 +406,7 @@ def test_equality_and_inequality_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "mode != 0",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -420,7 +427,7 @@ def test_equality_and_inequality_operators() -> None:
 
 def test_or_and_not_boolean_operators() -> None:
     """Test OR and NOT boolean logic."""
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
 
     # Test OR operator
     appearance_or = _appearance(
@@ -430,6 +437,7 @@ def test_or_and_not_boolean_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "is_day or is_special",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -469,7 +477,7 @@ def test_or_and_not_boolean_operators() -> None:
         num_agents=1,
         device=torch.device("cpu"),
         items_per_world=5,
-        item_profiles={"food": _DummyProfile()},
+        item_profiles={"apple": _DummyProfile()},
     )
 
     manager = make_item_manager(
@@ -502,6 +510,7 @@ def test_or_and_not_boolean_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "not is_day",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -522,7 +531,7 @@ def test_or_and_not_boolean_operators() -> None:
 
 def test_less_than_operators() -> None:
     """Test < and <= comparison operators."""
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
 
     # Test < operator
     appearance_lt = _appearance(
@@ -532,6 +541,7 @@ def test_less_than_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "energy < 0.3",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -540,7 +550,7 @@ def test_less_than_operators() -> None:
     _compile_when(rule_lt, {"energy": "float"})
 
     # Spawn predicates read the energy meter from registry state.
-    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
+    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"apple": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(1),
@@ -569,6 +579,7 @@ def test_less_than_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "energy <= 0.3",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -584,7 +595,7 @@ def test_less_than_operators() -> None:
 
 def test_unconditional_spawn_has_no_overhead() -> None:
     """Verify that spawns without conditions don't evaluate expressions."""
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
 
     # Unconditional spawn rule (no when field)
     appearance = _appearance(
@@ -594,13 +605,15 @@ def test_unconditional_spawn_has_no_overhead() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 # No 'when' field,
+                "max_total": None,
+                "when": None,
                 "schedule": None,
             }
         ]
     )
 
     # Spawn predicates read the energy meter from registry state.
-    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
+    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"apple": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(1),

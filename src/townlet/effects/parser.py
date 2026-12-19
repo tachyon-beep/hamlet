@@ -61,7 +61,22 @@ class CommandParser:
                 position=config.position,
                 position_expr=config.position,
                 quantity=config.quantity,
+                body=[self.parse_command(cmd) for cmd in config.do],
             )
+
+        elif config.insert is not None:
+            return CommandNode(type=CommandType.INSERT, collection=config.into, slot=config.slot)
+        elif config.discard is not None:
+            return CommandNode(type=CommandType.DISCARD, collection=config.from_)
+        elif config.attach is not None:
+            return CommandNode(type=CommandType.ATTACH, target=config.to)
+        elif config.unplace is not None:
+            return CommandNode(type=CommandType.UNPLACE)
+        elif config.place is not None:
+            return CommandNode(type=CommandType.PLACE, position=config.position)
+
+        elif config.remove_item is not None:
+            return CommandNode(type=CommandType.REMOVE_ITEM)
 
         elif config.sample is not None:
             distribution = config.sample

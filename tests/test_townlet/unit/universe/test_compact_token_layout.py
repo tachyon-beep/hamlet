@@ -34,6 +34,82 @@ from townlet.universe.dto.token_spec import (
 )
 
 
+def test_item_catalog_gathers_by_selected_group_without_a_slot_key():
+    slots = tuple(SlotBinding(i, "dynamic", f"item:{i}", None) for i in range(5))
+    contexts = tuple(
+        _context(context_ref=f"group:{name}", fixed_payload=_fixed_payload("item", {"position_rank": value}))
+        for name, value in (("apple", 0.25), ("pear", 0.5), ("*", 0.75))
+    )
+    item = build_token_type("item", slots, slot_context_payloads=(), catalog_contexts=contexts)
+    spec = _token_spec(types=(item,), position_rank=2)
+    layout = spec.compact_layout().get_type("item")
+    assert layout.dynamic_features[-1] == "context_index"
+    keys = token_spec_module.identity_table_keys(spec)["item"]
+    assert [(key.kind, key.name) for key in keys] == [("group", "apple"), ("group", "pear"), ("group", "*")]
+    data = torch.zeros((1, 5, layout.compact_row_width))
+    data[0, :4, 0] = 1
+    data[0, :, -1] = torch.tensor([2, 0, 1, 0, 99])
+    assembler = _assembler(spec)
+    expanded = assembler.expand_type("item", data)
+    assert torch.equal(expanded[0, :, 1 + PAYLOAD_SCHEMAS["item"].index("position_rank")], torch.tensor([0.75, 0.25, 0.5, 0.25, 0.0]))
+    assert expanded[0, 4].count_nonzero() == 0
+    data[0, 0, -1] = 3
+    with pytest.raises(ValueError, match="item.*in range"):
+        assembler.expand_type("item", data)
+
+
+def test_empty_agent_catalog_leaves_the_positional_layout_unchanged():
+    agent = build_token_type("agent", (), slot_context_payloads=(), catalog_contexts=())
+    spec = _token_spec(types=(agent,), position_rank=2)
+    assert not token_spec_module.catalog_selected_types(spec)
+    assert token_spec_module.identity_keys(spec)["agent"] == ()
+
+
+def test_three_agents_share_other_member_keys_but_the_observer_keeps_its_own_keys():
+    from townlet.vfs.schema import VariableScope
+
+    agents = tuple(SlotBinding(i, "dynamic", "group:villager", None) for i in range(2))
+    variables = tuple(
+        SlotBinding(i, "static", name, VariableScope.AGENT)
+        for i, name in enumerate(("energy", "villager.energy", "villager.energy", "villager.wind[1]", "villager.wind[1]"))
+    )
+    other = build_token_type("agent", agents, slot_context_payloads=(_fixed_payload("agent"),) * 2, catalog_contexts=())
+    members = build_token_type(
+        "variable_element", variables, slot_context_payloads=(_fixed_payload("variable_element"),) * len(variables), catalog_contexts=()
+    )
+    spec = _token_spec(types=(other, members), position_rank=2)
+    keys = token_spec_module.identity_keys(spec)
+    first, second = keys["agent"]
+    assert first == second and (first.kind, first.name) == ("group", "villager")
+    own, left, right, wind1, wind2 = keys["variable_element"]
+    assert (own.owner_kind, own.owner, own.name) == ("none", "", "energy")
+    assert left == right and (left.owner_kind, left.owner, left.name) == ("group", "villager", "energy")
+    assert wind1 == wind2 and wind1.element == 1
+    assert token_spec_module.slot_key_rows(spec) == {"agent": (0, 0), "variable_element": (0, 1, 1, 2, 2)}
+
+
+@pytest.mark.parametrize("refs", [("group:villager", "agent:1"), ("group:", "group:villager")])
+def test_partial_agent_keys_cannot_misalign_the_slot_table(refs):
+    slots = tuple(SlotBinding(i, "dynamic", name, None) for i, name in enumerate(refs))
+    other = build_token_type("agent", slots, slot_context_payloads=(_fixed_payload("agent"),) * 2, catalog_contexts=())
+    with pytest.raises(ValueError, match="every other instance"):
+        token_spec_module.identity_keys(_token_spec(types=(other,), position_rank=2))
+
+
+def test_unselected_arena_rows_cannot_create_group_keys_from_their_slot_reference():
+    slots = (SlotBinding(0, "dynamic", "group:unexpected", None),)
+    arena = build_token_type("item", slots, slot_context_payloads=(_fixed_payload("item"),), catalog_contexts=())
+    assert token_spec_module.identity_keys(_token_spec(types=(arena,), position_rank=2))["item"] == ()
+
+
+def test_unknown_identity_subject_is_never_keyed_as_an_effect():
+    from townlet.universe.compilers.observation import _identity_key
+
+    identity = token_spec_module.TokenIdentity(token_spec_module.TokenSubject("future", "test", None), ())
+    with pytest.raises(ValueError, match="future"):
+        _identity_key(identity)
+
+
 @pytest.fixture(scope="module")
 def l1_token_spec() -> TokenSpec:
     universe = UniverseCompiler().compile(
@@ -88,13 +164,13 @@ def _build_token_type(
     slot_bindings: tuple[SlotBinding, ...],
     *,
     slot_context_payloads: tuple[tuple[float, ...], ...] = (),
-    effect_catalog_contexts: tuple[Any, ...] = (),
+    catalog_contexts: tuple[Any, ...] = (),
 ) -> TokenTypeSchema:
     return build_token_type(
         type_name,
         slot_bindings,
         slot_context_payloads=slot_context_payloads,
-        effect_catalog_contexts=effect_catalog_contexts,
+        catalog_contexts=catalog_contexts,
     )
 
 
@@ -125,7 +201,7 @@ def _single_type_spec(type_name: str, *, capacity: int = 2, effect_catalog_size:
     )
     if type_name == "effect":
         slot_context_payloads: tuple[tuple[float, ...], ...] = ()
-        effect_catalog_contexts = tuple(
+        catalog_contexts = tuple(
             _context(
                 context_ref=f"effect:catalog:{index}",
                 fixed_payload=tuple((index + 1) * 0.125 for _ in PAYLOAD_SCHEMAS[type_name]),
@@ -134,7 +210,7 @@ def _single_type_spec(type_name: str, *, capacity: int = 2, effect_catalog_size:
         )
     else:
         slot_context_payloads = tuple(tuple((slot + 1) * 0.125 for _ in PAYLOAD_SCHEMAS[type_name]) for slot in range(capacity))
-        effect_catalog_contexts = ()
+        catalog_contexts = ()
     return _token_spec(
         position_rank=2,
         types=(
@@ -142,7 +218,7 @@ def _single_type_spec(type_name: str, *, capacity: int = 2, effect_catalog_size:
                 type_name,
                 bindings,
                 slot_context_payloads=slot_context_payloads,
-                effect_catalog_contexts=effect_catalog_contexts,
+                catalog_contexts=catalog_contexts,
             ),
         ),
     )
@@ -153,7 +229,7 @@ def test_immutable_context_is_schema_owned_without_duplicating_non_effect_identi
         "static_signature" not in SlotBinding.__dataclass_fields__
     ), "SlotBinding is slot assignment only; immutable fixed payloads belong to TokenTypeSchema"
     assert "slot_context_payloads" in TokenTypeSchema.__dataclass_fields__
-    assert "effect_catalog_contexts" in TokenTypeSchema.__dataclass_fields__
+    assert "catalog_contexts" in TokenTypeSchema.__dataclass_fields__
     assert "context_rows" not in TokenTypeSchema.__dataclass_fields__
     assert "effect_catalog_signatures" not in TokenSpec.__dataclass_fields__
 
@@ -164,16 +240,16 @@ def test_immutable_context_is_schema_owned_without_duplicating_non_effect_identi
 
     for type_schema in l1_token_spec.types:
         assert isinstance(type_schema.slot_context_payloads, tuple)
-        assert isinstance(type_schema.effect_catalog_contexts, tuple)
+        assert isinstance(type_schema.catalog_contexts, tuple)
         if type_schema.type_name == "effect":
             assert type_schema.slot_context_payloads == ()
         else:
-            assert type_schema.effect_catalog_contexts == ()
+            assert type_schema.catalog_contexts == ()
             assert len(type_schema.slot_context_payloads) == type_schema.capacity
         for payload in type_schema.slot_context_payloads:
             assert isinstance(payload, tuple)
             assert len(payload) == len(PAYLOAD_SCHEMAS[type_schema.type_name])
-        for row in type_schema.effect_catalog_contexts:
+        for row in type_schema.catalog_contexts:
             assert isinstance(row, context_type)
             assert isinstance(row.fixed_payload, tuple)
             assert len(row.fixed_payload) == len(PAYLOAD_SCHEMAS[type_schema.type_name])
@@ -242,6 +318,7 @@ def test_compact_l1_rows_exclude_descriptors_and_fixed_rank_padding(l1_token_spe
             "egocentric_0",
             "egocentric_1",
             "carried",
+            "item_slot",
             "owner_slot",
             "owner_slot_applicable",
         ),
@@ -254,7 +331,18 @@ def test_compact_l1_rows_exclude_descriptors_and_fixed_rank_padding(l1_token_spe
             "owner_slot_applicable",
         ),
         "variable_element": ("presence", "value_0", "value_1"),
-        "structure": ("presence", "egocentric_0", "egocentric_1"),
+        "structure": (
+            "presence",
+            "position_0",
+            "position_1",
+            "egocentric_0",
+            "egocentric_1",
+            "extent_min_0",
+            "extent_min_1",
+            "extent_max_0",
+            "extent_max_1",
+            "log_visible_cells",
+        ),
     }
     serialized_features = {feature for features in dynamic_features_by_type.values() for feature in features}
     assert "position_rank" not in serialized_features
@@ -399,7 +487,7 @@ def test_effect_context_selector_assembles_world_specific_static_identity_withou
             _build_token_type(
                 "effect",
                 (SlotBinding(slot_index=0, filler_kind="dynamic", filler_ref="effect:0", scope=None),),
-                effect_catalog_contexts=tuple(
+                catalog_contexts=tuple(
                     _context(context_ref=f"effect:{declaration.id}", fixed_payload=fixed_payload)
                     for declaration, fixed_payload in zip(declarations, fixed_payloads, strict=True)
                 ),
@@ -472,7 +560,7 @@ def test_each_compact_token_type_expands_one_type_at_a_time(type_name: str) -> N
 
     expected = torch.zeros((1, schema.capacity, schema.fixed_row_width), dtype=torch.float32)
     for slot in range(schema.capacity):
-        context = schema.effect_catalog_contexts[slot].fixed_payload if type_name == "effect" else schema.slot_context_payloads[slot]
+        context = schema.catalog_contexts[slot].fixed_payload if type_name == "effect" else schema.slot_context_payloads[slot]
         expected[0, slot, 1:] = torch.tensor(context, dtype=torch.float32)
         for lane, fixed_index in enumerate(type_layout.fixed_scatter_indices):
             if fixed_index is not None:

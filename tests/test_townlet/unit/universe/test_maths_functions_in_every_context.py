@@ -21,6 +21,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
@@ -47,7 +48,7 @@ def _variable(var_id: str, scope: str, expression: str | None) -> dict:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -66,13 +67,29 @@ def _edit(path: Path, edit: Callable[[dict], None]) -> None:
 
 
 def _declare(pack: Path, *declarations: dict) -> None:
-    _edit(pack / "variables.yaml", lambda p: p["variables"]["declarations"].extend(declarations))
+    for declaration in declarations:
+        row = declaration.copy()
+        scope = row.pop("scope")
+        if scope == "global":
+            _edit(pack / "variables.yaml", lambda p, member=row: p["variables"]["declarations"].append(member))
+        else:
+            assert scope == "agent"
+            _edit(pack / "groups.yaml", lambda p, member=row: agent_members(p).append(member))
 
 
 def _rule(pack: Path, number: str) -> None:
     _declare(pack, _variable("scratch", "agent", None))
-    write = {"variable_id": "scratch", "expression": number, "composition": "overwrite", "condition": None, "clamp": None, "effect": None}
-    rule = {"id": "maths", "phase": "after_effects", "condition": None, "writes": [write]}
+    write = {
+        "variable_id": "scratch",
+        "expression": number,
+        "composition": "overwrite",
+        "condition": None,
+        "clamp": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
+    }
+    rule = {"id": "maths", "priority": None, "phase": "after_effects", "condition": None, "writes": [write]}
     append_rules(pack, [rule])
 
 
@@ -185,10 +202,10 @@ def test_the_same_seed_gives_the_same_trace(tmp_path: Path) -> None:
     pack = _pack(tmp_path, sorted(CONTEXTS))
 
     def rich(payload: dict) -> None:
-        (gold,) = (d for d in payload["variables"]["declarations"] if d["id"] == "gold")
+        (gold,) = (d for d in agent_members(payload) if d["id"] == "gold")
         gold["initial_value"] = 50.0  # so BUY, and its write, runs in the trace
 
-    _edit(pack / "variables.yaml", rich)
+    _edit(pack / "groups.yaml", rich)
     universe = _compile(pack)
     first = _trace(universe, seed=11)
     assert _trace(universe, seed=11) == first

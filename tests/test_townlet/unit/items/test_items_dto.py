@@ -3,148 +3,104 @@
 import pytest
 from pydantic import ValidationError
 
+from tests.test_townlet.helpers.item_catalog import smoke_item_catalog
 from townlet.config.items_config import (
+    AuthoredItemsConfig,
+    CollectionSource,
+    GroundSource,
     ItemAppearanceRuleConfig,
-    ItemCustomCommand,
-    ItemInteractionsConfig,
     ItemsAppearanceConfig,
     ItemsCatalogConfig,
     ItemTypeConfig,
-    build_item_command_action_name,
+    ObjectAction,
 )
+from townlet.vfs.collections import CollectionSpec
+
+
+def _apple(**overrides):
+    return ItemTypeConfig.model_validate(
+        {
+            "capacity": 13,
+            "id": "apple",
+            "name": "Apple",
+            "icon": "🍎",
+            "item_profile": "apple",
+            "duration": None,
+            "cooldown": None,
+            "programs": {},
+            **overrides,
+        }
+    )
 
 
 def test_item_type_minimal():
-    """ItemTypeConfig requires id, vfs_profile, interactions."""
-    item = ItemTypeConfig(
-        exclusive=True,
-        id="apple",
-        name="Apple",
-        icon="🍎",
-        tags=["food"],
-        vfs_profile="food",
-        interactions=ItemInteractionsConfig(
-            on_pickup=[],
-            on_use=[],
-            on_drop=[],
-        ),
-    )
-
+    item = _apple()
     assert item.id == "apple"
-    assert item.vfs_profile == "food"
-    assert item.interactions.on_pickup == []
+    assert item.item_profile == "apple"
+    assert item.programs == {}
 
 
 def test_item_type_with_lifecycle():
-    """ItemTypeConfig supports duration and cooldown."""
-    item = ItemTypeConfig(
-        exclusive=True,
-        id="mushroom",
-        name="Mushroom",
-        icon="🍄",
-        tags=["food"],
-        vfs_profile="food",
-        interactions=ItemInteractionsConfig(
-            on_pickup=[],
-            on_use=[{"modify": "health", "value": "0.5"}],
-            on_drop=[],
-        ),
-        duration=100,  # Despawns after 100 ticks
-        cooldown=50,  # Can't spawn again for 50 ticks
-    )
-
+    item = _apple(duration=100, cooldown=50)
     assert item.duration == 100
     assert item.cooldown == 50
 
 
-def test_item_interactions_use_effects_syntax():
-    """Item interactions use Effects command syntax."""
-    interactions = ItemInteractionsConfig(
-        on_pickup=[{"modify": "has_food", "value": "true"}],
-        on_use=[
-            {"modify": "energy", "value": "energy + 0.3"},
-            {"spawn_effect": "ate_food", "target": "self", "intensity": 1.0},
-        ],
-        on_drop=[{"modify": "has_food", "value": "false"}],
+def test_item_programs_use_effects_syntax():
+    item = _apple(
+        programs={
+            "store": [{"modify": "has_food", "value": "true"}],
+            "eat": [
+                {"modify": "energy", "value": "energy + 0.3"},
+                {"spawn_effect": "ate_food", "target": "self", "intensity": 1.0},
+            ],
+            "empty": [{"modify": "has_food", "value": "false"}],
+        }
     )
+    assert len(item.programs["eat"]) == 2
+    assert item.programs["eat"][0].modify == "energy"
+    assert item.programs["eat"][1].spawn_effect == "ate_food"
 
-    assert len(interactions.on_use) == 2
-    assert interactions.on_use[0]["modify"] == "energy"
 
-
-def test_item_type_rejects_custom_commands():
-    """Custom item commands are supported via ItemCustomCommand."""
-    cfg = ItemTypeConfig(
-        exclusive=True,
-        id="umbrella",
-        name="Umbrella",
-        icon="☂️",
-        tags=["tool"],
-        vfs_profile="tool",
-        interactions=ItemInteractionsConfig(
-            on_pickup=[],
-            on_use=[],
-            on_drop=[],
-            local_commands=[ItemCustomCommand(name="OPEN_UMBRELLA", description=None, effects=[{"modify": "energy", "value": "1.0"}])],
-        ),
+def test_custom_program_does_not_implicitly_publish_an_action():
+    catalog = ItemsCatalogConfig(
+        collections=(),
+        projection=None,
+        actions=[],
+        version="1.0",
+        item_types=[_apple(programs={"unwrap": [{"modify": "energy", "value": "1.0"}]})],
+        arena_capacity=13,
+        max_items_in_world=10,
     )
-    assert cfg.interactions.local_commands[0].name == "OPEN_UMBRELLA"
+    assert catalog.action_names() == ()
+    assert tuple(catalog.item_types[0].programs) == ("unwrap",)
 
 
 def test_items_catalog_minimal():
-    """ItemsCatalogConfig requires item_types list and explicit limits/version."""
     catalog = ItemsCatalogConfig(
+        collections=(),
+        projection=None,
+        actions=[],
         version="1.0",
-        item_types=[
-            ItemTypeConfig(
-                exclusive=True,
-                id="apple",
-                name="Apple",
-                icon="🍎",
-                tags=["food"],
-                vfs_profile="food",
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[{"modify": "energy", "value": "0.3"}],
-                    on_drop=[],
-                ),
-            ),
-        ],
-        max_items_per_agent=3,
+        item_types=[_apple()],
+        arena_capacity=13,
         max_items_in_world=10,
     )
-
-    assert len(catalog.item_types) == 1
-    assert catalog.max_items_per_agent == 3
+    assert catalog.item_types[0].id == "apple"
     assert catalog.max_items_in_world == 10
+    assert catalog.arena_capacity == 13
+    assert catalog.projection is None
+    assert not catalog.collections
 
 
 def test_items_catalog_rejects_duplicate_ids():
-    """ItemsCatalogConfig validates unique item type IDs."""
     with pytest.raises(ValidationError, match="Duplicate item type IDs"):
-        ItemsCatalogConfig(
+        AuthoredItemsConfig(
+            projection=None,
+            actions=[],
             version="1.0",
-            item_types=[
-                ItemTypeConfig(
-                    exclusive=True,
-                    id="apple",
-                    name="Apple",
-                    icon="🍎",
-                    tags=["food"],
-                    vfs_profile="food",
-                    interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
-                ),
-                ItemTypeConfig(
-                    exclusive=True,
-                    id="apple",
-                    name="Apple2",
-                    icon="🍏",
-                    tags=["food"],
-                    vfs_profile="food",
-                    interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
-                ),  # Duplicate
-            ],
-            max_items_per_agent=3,
+            item_types=[_apple(), _apple(duration=100)],
+            arena_capacity=13,
             max_items_in_world=10,
         )
 
@@ -158,6 +114,7 @@ def test_items_appearance_minimal():
                 item_type="apple",
                 spawn_count=3,
                 placement={"mode": "random"},
+                max_total=None,
                 schedule={"type": "periodic", "period": 100},
                 when=None,
             ),
@@ -177,6 +134,7 @@ def test_items_appearance_accepts_when():
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
+                max_total=None,
                 schedule=None,
                 when="energy > 0.5",
                 placement={"mode": "random"},
@@ -196,16 +154,11 @@ def test_items_appearance_empty_allowed():
 
 def test_items_catalog_from_yaml():
     """Load items catalog from YAML file."""
-    from pathlib import Path
-
-    import yaml
-
-    catalog_path = Path("configs/test/items_smoke/items.yaml")
-    with open(catalog_path) as f:
-        data = yaml.safe_load(f)
-
-    catalog = ItemsCatalogConfig(**data["items"])
-
+    catalog = smoke_item_catalog()
+    assert catalog.collections == (CollectionSpec("agent", "agent", "bag", 3, ("apple", "medkit", "coin")),)
+    assert catalog.projection == "bag"
+    assert catalog.arena_capacity == 13
+    assert all(item.capacity == 13 and item.item_profile == item.id for item in catalog.item_types)
     assert len(catalog.item_types) == 3
     assert catalog.item_types[0].id == "apple"
     assert catalog.item_types[0].duration is None  # Permanent
@@ -234,76 +187,56 @@ def test_items_appearance_from_yaml():
     assert appearance.items[0].schedule.period == 100
 
 
-def test_items_catalog_requires_version_and_limits():
-    """Missing version or limits should fail validation."""
-    with pytest.raises(ValidationError):
-        ItemsCatalogConfig(
-            item_types=[
-                ItemTypeConfig(
-                    exclusive=True,
-                    id="apple",
-                    name="Apple",
-                    icon="🍎",
-                    tags=["food"],
-                    vfs_profile="food",
-                    interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
-                )
-            ],
-            max_items_in_world=10,
-        )
-    with pytest.raises(ValidationError):
-        ItemsCatalogConfig(
-            version="1.0",
-            item_types=[
-                ItemTypeConfig(
-                    exclusive=True,
-                    id="apple",
-                    name="Apple",
-                    icon="🍎",
-                    tags=["food"],
-                    vfs_profile="food",
-                    interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
-                )
-            ],
-            max_items_per_agent=3,
-        )
+@pytest.mark.parametrize("key", ["version", "max_items_in_world", "arena_capacity", "actions", "projection", "collections"])
+def test_items_catalog_requires_version_limits_and_bindings(key):
+    fields = smoke_item_catalog().model_dump(by_alias=True, exclude_unset=True)
+    del fields[key]
+    with pytest.raises(ValidationError) as error:
+        ItemsCatalogConfig.model_validate(fields)
+    assert error.value.errors()[0]["loc"] == (key,)
+    assert error.value.errors()[0]["type"] == "missing"
 
 
-def test_items_catalog_rejects_unknown_fields():
-    """Unknown fields are forbidden on ItemsCatalogConfig."""
+@pytest.mark.parametrize("extra", ["bogus", "max_items_per_agent", "bag_holds"])
+def test_items_catalog_rejects_unknown_fields(extra):
+    fields = smoke_item_catalog().model_dump(by_alias=True, exclude_unset=True)
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
-        ItemsCatalogConfig(
-            version="1.0",
-            item_types=[],
-            max_items_per_agent=1,
-            max_items_in_world=1,
-            unknown_field=123,  # type: ignore[arg-type]
-        )
+        ItemsCatalogConfig.model_validate({**fields, extra: 123})
 
 
-def test_item_custom_commands_schema_and_naming():
-    """Custom commands accept effects and generate stable action names."""
-    cmd = ItemCustomCommand(
-        name="OPEN_UMBRELLA",
-        description="Open it",
-        effects=[{"modify": "energy", "value": "1.0"}],
+@pytest.mark.parametrize("extra", ["interactions", "exclusive"])
+def test_item_types_reject_implicit_interactions(extra):
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        _apple(**{extra: True})
+
+
+def test_named_actions_bind_ground_or_a_specific_slot_without_renaming():
+    actions = [
+        ObjectAction(name="CHECK", description=None, source=GroundSource(type="ground", at="anywhere"), where="true", run="inspect"),
+        ObjectAction(
+            name="OPEN", description=None, source=CollectionSource(type="collection", path="drawer", slot=1), where="true", run="inspect"
+        ),
+    ]
+    catalog = ItemsCatalogConfig(
+        collections=(CollectionSpec("agent", "agent", "drawer", 2, ("apple",)),),
+        projection=None,
+        actions=actions,
+        version="1.0",
+        item_types=[_apple(programs={"inspect": []})],
+        arena_capacity=13,
+        max_items_in_world=10,
     )
-    interactions = ItemInteractionsConfig(
-        on_pickup=[],
-        on_use=[],
-        on_drop=[],
-        local_commands=[cmd],
-        inventory_commands=[],
-    )
-    assert interactions.local_commands[0].name == "OPEN_UMBRELLA"
-    assert build_item_command_action_name("umbrella", "OPEN_UMBRELLA", "local") == "ITEM_LOCAL_UMBRELLA_OPEN_UMBRELLA"
+    assert catalog.action_names() == ("CHECK", "OPEN")
+    assert catalog.candidates(actions[0]) == catalog.candidates(actions[1]) == ("apple",)
+    with pytest.raises(ValidationError, match="Duplicate object action names"):
+        ItemsCatalogConfig.model_validate({**catalog.model_dump(by_alias=True, exclude_unset=True), "actions": [actions[0], actions[0]]})
 
 
-def test_item_interactions_reject_distribution_alias():
+def test_programs_reject_distribution_alias():
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
-        ItemInteractionsConfig(on_pickup=[{"distribution": "uniform"}], on_use=[], on_drop=[])
+        _apple(programs={"roll": [{"distribution": "uniform"}]})
 
 
-def test_item_custom_commands_reject_distribution_alias():
-    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
-        ItemCustomCommand(name="ROLL", effects=[{"distribution": "uniform"}])
+def test_program_name_must_be_an_identifier():
+    with pytest.raises(ValidationError, match="identifier"):
+        _apple(programs={"not a name": []})

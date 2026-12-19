@@ -1,0 +1,13 @@
+level:
+  progress_measure: dispatch_rate
+  active_vision: global
+  vision_range: null
+  active_temporal: false
+  day_length: null
+  episode: {time_limit: 1}
+  enabled_affordances: []
+  enabled_actions: {custom: [SHIP, SORT]}
+
+run:
+  identity: {seed: 42, worlds: 4, episodes: 32}
+  envelope: {checkpoint_interval: 32, recording: null, output_subdir: dispatch_a}

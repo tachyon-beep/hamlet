@@ -2801,7 +2801,8 @@ def rng():
 
 try:
     owners.append(flat.ReplayBuffer(4, torch.device("cpu")))
-    owners.append(per.PrioritizedReplayBuffer(4, 1.0, 0.0, False, torch.device("cpu")))
+    owners.append(per.PrioritizedReplayBuffer(4, 1.0, 0.0, False, torch.device("cpu"),
+                                              sampling_mode="successive_without_replacement", rng=np.random.default_rng(10)))
     assert cache() == [] and cuda_calls == [0]
     for owner, module, class_name in zip(owners, (flat, per), ("ReplayBuffer", "PrioritizedReplayBuffer")):
         assert type(owner) is getattr(module, class_name)

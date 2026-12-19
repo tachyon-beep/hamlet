@@ -2,24 +2,28 @@
 """Train on one level of a config pack and serve the live viewer's WebSocket backend.
 
 Usage:
-    python scripts/run_demo.py --world-roster world-roster.json --config configs/default_curriculum \
+    python scripts/run_demo.py --config configs/default_curriculum \
         --level L1_full_observability --episodes 10000 --inference-port 8766
+
+``--run-seed`` and ``--episodes`` override the level's declared ``run.identity.seed`` and this
+launch's episode bound without editing the pack. The run records both, overridden or not.
 """
 
 import argparse
-import json
 import logging
 import signal
 import sys
 from pathlib import Path
+from typing import get_args
 
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from townlet.config.resolved_launch import resolve_launch
-from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.demo.policy_transfer import PolicyTransfer
 from townlet.demo.unified_server import UnifiedServer
 from townlet.demo.viewer_access import FRONTEND_DEV_ORIGINS, LOOPBACK_HOST
+from townlet.training.transfer import ParameterPolicy, StatePolicy
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
@@ -34,17 +38,21 @@ def parse_args() -> argparse.Namespace:
         epilog="""
 Examples:
   # Start training + inference (then run frontend separately) for a given level
-  python run_demo.py --world-roster world-roster.json --config configs/default_curriculum \\
+  python run_demo.py --config configs/default_curriculum \\
       --level L1_full_observability --episodes 10000 --inference-port 8766
   # In another terminal: cd frontend && npm run dev
 
   # Resume from checkpoint
-  python run_demo.py --world-roster world-roster.json --config configs/default_curriculum --level L1_full_observability \\
+  python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
       --checkpoint-dir "$CHECKPOINT_ROOT" --metrics-db "$METRICS_DB" --inference-port 8766
 
   # Custom inference port
-  python run_demo.py --world-roster world-roster.json --config configs/default_curriculum --level L1_full_observability \\
+  python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
       --episodes 5000 --inference-port 8800
+
+  # A short run on another seed, without editing the pack (resume with the same --run-seed)
+  python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
+      --run-seed 7 --episodes 200 --inference-port 8766
 
 Note:
   Frontend runs separately for better stability and Vue HMR support.
@@ -53,12 +61,6 @@ Note:
     )
 
     # Required arguments
-    parser.add_argument(
-        "--world-roster",
-        type=Path,
-        required=True,
-        help="Authored world-roster-v1 JSON declaration for the selected training run",
-    )
     parser.add_argument(
         "--config",
         type=str,
@@ -76,7 +78,15 @@ Note:
     parser.add_argument(
         "--episodes",
         type=int,
-        help="Total number of training episodes to run (default: read from config YAML)",
+        help="Stop this launch after this many completed episodes (default: the level's run.identity.episodes). "
+        "The declared horizon is unchanged; pass a larger value on resume to extend the run.",
+    )
+
+    parser.add_argument(
+        "--run-seed",
+        type=int,
+        help="Train on this run seed in place of the level's run.identity.seed (default: the declared seed). "
+        "The pack is unchanged and the run records the override; resume with the same --run-seed.",
     )
 
     # Optional arguments
@@ -116,7 +126,27 @@ Note:
     )
     parser.add_argument("--debug", action="store_true", help="Enable debug-level logging for troubleshooting")
 
-    return parser.parse_args()
+    transfer = parser.add_argument_group("Policy transfer", "Supply all six options to start a new run with a trusted local policy.")
+    inputs = (
+        transfer.add_argument("--transfer-checkpoint", type=Path, help="Published source checkpoint (.pt) with its SHA-256 sidecar"),
+        transfer.add_argument("--source-db", type=Path, help="Source metrics database with its run declaration"),
+        transfer.add_argument("--source-config", type=Path, help="Source pack or config_snapshot directory"),
+        transfer.add_argument("--source-level", help="Level that produced the checkpoint"),
+        transfer.add_argument("--parameter-policy", choices=get_args(ParameterPolicy), help="Require a full match or allow partial loads"),
+        transfer.add_argument("--state-policy", choices=get_args(StatePolicy), help="Reset or retain compatible receiving learner state"),
+    )
+    args = parser.parse_args()
+    if args.episodes is not None and args.episodes < 0:
+        parser.error("--episodes must be non-negative")
+    if args.run_seed is not None and args.run_seed < 0:
+        parser.error("--run-seed must be non-negative")
+    missing = [option.option_strings[0] for option in inputs if getattr(args, option.dest) is None]
+    if len(missing) < len(inputs):
+        if missing:
+            parser.error(f"policy transfer also requires {', '.join(missing)}")
+        if args.rewind_to_sequence is not None:
+            parser.error("policy transfer starts a new training run and cannot use --rewind-to-sequence")
+    return args
 
 
 def main():
@@ -130,7 +160,6 @@ def main():
 
     # The compiler owns declaration transport and located selection diagnostics.
     try:
-        world_roster = WorldRosterDeclaration.from_dict(json.loads(args.world_roster.read_bytes()))
         resolved = resolve_launch(Path(args.config), level_name=args.level)
     except Exception as error:
         logger.error("Failed to resolve launch: %s", error)
@@ -141,7 +170,8 @@ def main():
     config_dir = resolved.root
     level_name = resolved.level_name
     run_origin = resolved.declaration_origins[f"levels/{level_name}/run"]
-    authored_episodes = resolved.compiled.get_level(resolved.level_name).run.identity.episodes
+    authored = resolved.compiled.get_level(resolved.level_name).run.identity
+    authored_episodes = authored.episodes
     # Preserve the explicit runtime request without changing the authored DTO.
     total_episodes = args.episodes
     if total_episodes is None:
@@ -159,6 +189,11 @@ def main():
         logger.info(f"Episodes: {total_episodes} (from --episodes flag)")
     else:
         logger.info(f"Episodes: {total_episodes} (from run.identity.episodes)")
+    logger.info("Authored Seed: %s", authored.seed)
+    if args.run_seed is not None:
+        logger.info(f"Seed: {args.run_seed} (from --run-seed flag)")
+    else:
+        logger.info(f"Seed: {authored.seed} (from run.identity.seed)")
     if args.checkpoint_dir:
         logger.info(f"Checkpoint Dir: {args.checkpoint_dir}")
     else:
@@ -169,18 +204,31 @@ def main():
 
     # Create unified server
     try:
+        transfer = None
+        if args.transfer_checkpoint is not None:
+            transfer = PolicyTransfer(
+                checkpoint=args.transfer_checkpoint,
+                source_db=args.source_db,
+                source_config=args.source_config,
+                source_level=args.source_level,
+                parameter_policy=args.parameter_policy,
+                state_policy=args.state_policy,
+            )
         server = UnifiedServer(
             config_dir=str(config_dir),
-            total_episodes=total_episodes,
+            # None when --episodes was not given: the run records that nothing was overridden.
+            total_episodes=args.episodes,
             checkpoint_dir=args.checkpoint_dir,
             inference_port=args.inference_port,
             level_name=level_name,
-            world_roster=world_roster,
             metrics_db=args.metrics_db,
             rewind_to_sequence=args.rewind_to_sequence,
+            transfer=transfer,
             inference_host=args.inference_host,
             inference_extra_origins=tuple(args.inference_allow_origins),
         )
+        if args.run_seed is not None:
+            server.select_run_seed(args.run_seed)
     except Exception as e:
         logger.error(f"Failed to create UnifiedServer: {e}")
         if args.debug:

@@ -15,19 +15,3 @@ drive:
     when: "true"
     value: "0.0"
   shaping: []
-  intrinsic:
-    strategy: adaptive_rnd
-    base_weight: 0.1
-    weight: 'where(energy >= 0.2, 1.0, 0.0)'
-    scope: shared
-    initial_weight: 1.0
-    rnd_config:
-      feature_dim: 64
-      learning_rate: 0.0001
-      predictor_batch_size: 10
-    adaptive_config:
-      threshold: 100.0
-      decay_rate: 0.995
-      min_weight: 0.01
-      min_survival_fraction: 0.4
-      survival_window: 100

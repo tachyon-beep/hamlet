@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 import torch
@@ -34,7 +34,7 @@ from townlet.universe.errors import CompilationError
 from townlet.vfs import compile_vtc_transition_rules
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef, VariableScope, WriteSpec
-from townlet.vfs.vtc import RULE_WRITE_COMPOSITIONS, VTCWriteTarget
+from townlet.vfs.vtc import VTCWriteTarget
 
 REPO = Path(__file__).resolve().parents[4]
 L5 = REPO / "configs" / "L5_multi_agent"
@@ -49,7 +49,7 @@ def _declaration(variable_id: str, scope: str, **extra: Any) -> dict[str, Any]:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -110,7 +110,7 @@ def test_pack_declaring_a_deleted_scope_fails_at_parse_with_its_location(tmp_pat
     message = str(excinfo.value)
     assert "Stage 1" in message
     assert f"{variables_path}:" in message
-    assert "scope" in message and SURVIVING_SCOPES in message
+    assert "Remove scope" in message and "groups.groups[].members" in message
 
 
 def test_append_event_composition_refuses_at_parse() -> None:
@@ -133,7 +133,9 @@ def test_append_event_composition_refuses_at_parse() -> None:
             composition="append_event",  # type: ignore[arg-type]
             condition=None,
             clamp=None,
-            effect=None,
+            phase=None,
+            priority=None,
+            telemetry_label=None,
         )
 
 
@@ -146,21 +148,35 @@ def test_occupancy_claim_compositions_are_action_write_only(composition: str) ->
     """
     with pytest.raises(ValidationError, match="composition"):
         TransitionRuleWriteConfig(
-            variable_id="state", expression="1.0", composition=composition, condition=None, clamp=None, effect=None  # type: ignore[arg-type]
+            variable_id="state",
+            expression="1.0",
+            composition=composition,
+            condition=None,
+            clamp=None,
+            phase=None,
+            priority=None,
+            telemetry_label=None,  # type: ignore[arg-type]
         )
     rule = {
         "id": "claim",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
-        "writes": [{"variable_id": "state", "expression": "1.0", "composition": composition}],
+        "writes": [
+            {
+                "variable_id": "state",
+                "expression": "1.0",
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
+                "clamp": None,
+                "condition": None,
+                "composition": composition,
+            }
+        ],
     }
-    with pytest.raises(ValueError, match=f"composition '{composition}' is not one of"):
+    with pytest.raises(ValueError, match="composition"):
         compile_vtc_transition_rules([rule], {"state": VTCWriteTarget(VariableScope.AGENT, "scalar", (), bounds=None, expression=None)})
-
-
-def test_rule_composition_vocabulary_has_one_definition() -> None:
-    literal = get_args(TransitionRuleWriteConfig.model_fields["composition"].annotation)
-    assert literal == RULE_WRITE_COMPOSITIONS
 
 
 # --- agent + readable_by is the privacy agent_private offered, with no override --------

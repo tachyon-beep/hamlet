@@ -36,6 +36,7 @@ POPULATION_CHECKPOINT_KEYS = {
     "training_step_counter",
     "optimizer_parameter_updates",
     "optimizer_update_origin",
+    "reward_transform",
     "clock_ledger",
     "vector_step_progress",
     "replay_buffer",
@@ -164,7 +165,7 @@ def simple_brain_config():
             description="Test brain config",
             encoder=dict(type="flat_mlp", hidden=[128, 64], activation="relu", dropout=0.0, layer_norm=False),
             memory=dict(type="none"),
-            head=dict(type="q", hidden=[]),
+            head=dict(type="q", hidden=[], activation="relu", layer_norm=True, dropout=0.0),
         )
     )
 
@@ -505,12 +506,14 @@ class TestPopulationCheckpointSchema:
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
 
-    def test_per_wrong_kind_refuses_before_any_population_mutation(
+    @pytest.mark.parametrize("mode", ["successive_without_replacement", "independent_with_replacement"])
+    def test_direct_per_checkpoint_owns_run_seed_and_refuses_wrong_kind_before_mutation(
         self,
         basic_env,
         static_curriculum,
         cpu_device,
         minimal_brain_config,
+        mode,
     ) -> None:
         learner = basic_env.level.learner
         replay_config = PrioritizedReplayConfig(
@@ -519,7 +522,7 @@ class TestPopulationCheckpointSchema:
             priority_alpha=0.6,
             priority_beta=0.4,
             priority_beta_annealing=True,
-            sampling_mode="successive_without_replacement",
+            sampling_mode=mode,
         )
         population = _make_authored_population(
             env=basic_env,
@@ -533,6 +536,9 @@ class TestPopulationCheckpointSchema:
         replay_state = checkpoint["replay_buffer"]
         assert replay_state["format_version"] == PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
         assert replay_state["replay_kind"] == "prioritized"
+        assert replay_state["sampling_mode"] == mode
+        assert replay_state["sampling_rng"]["ownership"] == "owned_numpy_generator"
+        assert replay_state["sampling_rng"]["state"] == np.random.PCG64(basic_env.level.run.identity.seed).state
         replay_state["replay_kind"] = "standard"
         before = _population_runtime_snapshot(population)
 

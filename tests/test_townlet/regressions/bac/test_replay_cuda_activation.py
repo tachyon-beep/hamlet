@@ -81,7 +81,9 @@ def owners() -> Iterator[Any]:
         if family in ("flat", "sequence"):
             owner = cls(4, torch.device("cpu"))
         else:
-            owner = cls(4, 1.0, 0.0, False, torch.device("cpu"))
+            owner = cls(
+                4, 1.0, 0.0, False, torch.device("cpu"), sampling_mode="successive_without_replacement", rng=np.random.default_rng(10)
+            )
         retained.append(owner)
         participants.append(owner.rng_participant)
         return owner
@@ -230,7 +232,9 @@ def test_resolved_policy_does_not_pin_retired_canonical_owner(family: str, monke
     if family == "flat":
         owner = ReplayBuffer(4, torch.device("cpu"))
     else:
-        owner = PrioritizedReplayBuffer(4, 1.0, 0.0, False, torch.device("cpu"))
+        owner = PrioritizedReplayBuffer(
+            4, 1.0, 0.0, False, torch.device("cpu"), sampling_mode="successive_without_replacement", rng=np.random.default_rng(10)
+        )
     domain = custody.process_rng_domain()
     participant = owner.rng_participant
     reference = weakref.ref(owner)

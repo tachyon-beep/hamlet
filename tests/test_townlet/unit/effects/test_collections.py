@@ -21,7 +21,6 @@ class MockContext:
     self_index: int | None = None
     agent_positions: torch.Tensor | None = None
     substrate: Any = None
-    inventory: Any = None
     effect_manager: Any = None
     world: int | None = None
 
@@ -55,28 +54,12 @@ def test_nearby_agents_is_not_a_collection():
         resolve_collection("nearby_agents", MockContext(self_index=0, world=0))
 
 
-# --- inventory_items resolver tests ---
-
-
-def test_inventory_items_requires_inventory():
-    """inventory_items raises if inventory is None."""
-    ctx = MockContext(self_index=0, inventory=None)
-
-    with pytest.raises(ValueError, match="inventory required"):
-        resolve_collection("inventory_items", ctx)
-
-
-def test_inventory_items_returns_non_negative_slots():
-    """inventory_items returns indices of items in inventory slots."""
-    mock_inventory = MagicMock()
-    mock_inventory.slots = torch.tensor([[1, -1, 3], [2, 4, -1]])  # batch_size=2, max_items=3
-
-    ctx = MockContext(self_index=0, inventory=mock_inventory)
-
-    result = resolve_collection("inventory_items", ctx)
-
-    # Agent 0 has items at indices 1 and 3 (slot values >= 0)
-    assert result == [1, 3]
+@pytest.mark.parametrize("name", ["inventory_items", "bag", "catalogue"])
+def test_authored_collection_names_have_no_implicit_resolver(name: str):
+    """Item lists are declared on groups and selected from the live store."""
+    assert name not in COLLECTION_RESOLVERS
+    with pytest.raises(ValueError, match="Unknown collection type"):
+        resolve_collection(name, MockContext(self_index=0, world=0))
 
 
 # --- active_effects is refused ---

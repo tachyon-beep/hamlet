@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-MAX_COLLECTION_SIZE = 256
+from townlet.vfs.collections import MAX_COLLECTION_SIZE as MAX_COLLECTION_SIZE
 
 CollectionResolver = Callable[..., list[int]]
 
@@ -13,18 +13,6 @@ CollectionResolver = Callable[..., list[int]]
 def _resolve_all_agents(context: Any, **_: Any) -> list[int]:
     """The one agent in the pipeline's world."""
     return [context.world_row()]
-
-
-def _resolve_inventory_items(context: Any, **_: Any) -> list[int]:
-    inventory = getattr(context, "inventory", None)
-    if inventory is None:
-        raise ValueError("inventory required for 'inventory_items' collection")
-    item_indices: list[int] = []
-    for slot in inventory.slots[context.self_index]:
-        value = int(slot.item()) if hasattr(slot, "item") else int(slot)
-        if value >= 0:
-            item_indices.append(value)
-    return item_indices
 
 
 REFUSED_COLLECTIONS: dict[str, str] = {
@@ -38,7 +26,6 @@ REFUSED_COLLECTIONS: dict[str, str] = {
 
 COLLECTION_RESOLVERS: dict[str, CollectionResolver] = {
     "all_agents": _resolve_all_agents,
-    "inventory_items": _resolve_inventory_items,
 }
 
 

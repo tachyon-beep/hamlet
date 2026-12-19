@@ -18,6 +18,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.determinism import seed_all
 from townlet.universe.compiler import UniverseCompiler
@@ -36,7 +37,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", **extra: 
         "scope": scope,
         "type": type_,
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -50,6 +51,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", **extra: 
 def _rule(rule_id: str, variable_id: str, expression: str) -> dict:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -59,7 +61,9 @@ def _rule(rule_id: str, variable_id: str, expression: str) -> dict:
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -75,10 +79,7 @@ def _pack(
 ) -> Path:
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "variables.yaml"
-    payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"] += declarations
-    path.write_text(yaml.safe_dump(payload, sort_keys=False))
+    append_members(pack, declarations)
     if rules is not None:
         append_rules(pack, rules)
     if advance_writes is not None:
@@ -130,7 +131,7 @@ def _variable_rows(env, observation: torch.Tensor) -> tuple[torch.Tensor, int, l
 @pytest.fixture(scope="module")
 def spatial_universe(tmp_path_factory: pytest.TempPathFactory):
     declarations = [
-        _decl("food_dist", expression='distance_to_affordance("SLEEP")', exposed_to=["agent"], normalization=DIST),
+        _decl("food_dist", expression='distance_to_affordance("SLEEP")', semantic_type="custom", exposed_to=["agent"], normalization=DIST),
         _decl("near_food", type_="bool", expression='in_range("SLEEP", 2.0)'),
         _decl("nearest_care", expression='min(distance_to_affordance("SLEEP"), distance_to_affordance("DOCTOR"))'),
     ]
@@ -225,7 +226,7 @@ def test_a_vector_variable_may_not_carry_an_expression(tmp_path: Path) -> None:
             ],
         )
     )
-    assert "an expression variable is scalar or bool" in message
+    assert "an expression variable is scalar, int or bool" in message
     assert "distance, within_radius, gather" in message
 
 
@@ -236,13 +237,15 @@ def test_a_position_function_in_a_global_expression_refuses_and_names_scope_agen
     message = _refusal(_pack(tmp_path, [_decl("food", scope="global", expression='distance_to_affordance("SLEEP")')]))
     assert "Variable 'food' is global-scope but its expression" in message
     assert "agent-shaped" in message
-    assert "scope: agent" in message
+    assert "Move 'food' to the agent group's members" in message
+    assert "scope: agent" not in message
 
 
 def test_an_agent_expression_over_world_state_only_refuses_and_names_scope_global(tmp_path: Path) -> None:
-    message = _refusal(_pack(tmp_path, [_decl("night", type_="bool", expression="time_in_window(tick, 2, 6, 24)")]))
+    message = _refusal(_pack(tmp_path, [_decl("night", type_="bool", expression="tick >= 2 and tick < 6")]))
     assert "Variable 'night' is agent-scope but its expression" in message
-    assert "scope: global" in message
+    assert "Move 'night' to variables.declarations" in message
+    assert "scope: global" not in message
 
 
 def test_a_stacked_function_joins_a_literal_with_a_per_agent_argument(tmp_path: Path) -> None:
@@ -259,7 +262,7 @@ def test_a_position_function_in_a_rule_refuses_at_the_rule_and_names_the_express
     assert "rules.yaml" in message
     assert "'distance_to_affordance', which needs agent and affordance positions on the context" in message
     assert "a transition rule does not carry" in message
-    assert "Declare the quantity as a global or agent expression variable and read it by name" in message
+    assert "agent expression variable" in message and "global or agent" not in message
 
 
 def test_a_rule_reads_a_position_expression_variable_by_its_stored_value(tmp_path: Path) -> None:

@@ -16,6 +16,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
 from townlet.universe.compiled import CompiledUniverse
@@ -38,10 +39,9 @@ def _dump(path: Path, payload: Any) -> None:
 def _variable(variable_id: str) -> dict:
     return {
         "id": variable_id,
-        "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -66,18 +66,25 @@ def pack(tmp_path_factory: pytest.TempPathFactory) -> Path:
     pack = tmp_path_factory.mktemp("draws") / "pack"
     shutil.copytree(SOURCE, pack, ignore=shutil.ignore_patterns(".compiled"))
     assert not any("effects" in (_yaml(path) or {}) for path in pack.rglob("*.yaml"))
-    variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"].extend(_variable(name) for name in ("scratch", *DRAWN))
-    _dump(pack / "variables.yaml", variables)
+    variables = _yaml(pack / "groups.yaml")
+    agent_members(variables).extend(_variable(name) for name in ("scratch", *DRAWN))
+    _dump(pack / "groups.yaml", variables)
     actions = _yaml(pack / "actions.yaml")
     actions["actions"]["custom_actions"].append(
-        {"name": "ROLL", "when": "true", "description": "Draw", "writes": [], "commands": _draws("rolled", "rolled_fn")}
+        {
+            "name": "ROLL",
+            "when": "true",
+            "description": "Draw",
+            "writes": [],
+            "source_affordance": None,
+            "commands": _draws("rolled", "rolled_fn"),
+        }
     )
     _dump(pack / "actions.yaml", actions)
     level = pack / "levels" / LEVEL
-    curriculum = _yaml(level / "curriculum.yaml")
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "ROLL"]}
-    _dump(level / "curriculum.yaml", curriculum)
+    level_doc = _yaml(level / "level.yaml")
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "ROLL"]}
+    _dump(level / "level.yaml", level_doc)
     affordances = _yaml(level / "affordances.yaml")
     bed = next(entry for entry in affordances["affordances"]["affordances"] if entry["name"] == "BED")
     bed["interactions"]["on_start"] = _draws("rested", "rested_fn")
@@ -187,16 +194,16 @@ def test_a_resumed_run_draws_what_an_uninterrupted_run_draws(pack: Path) -> None
 
 def test_an_item_command_draws_from_its_worlds_stream(tmp_path: Path) -> None:
     """``items_smoke`` without its effects declaration: ``DROP_COIN`` spawns a coin on the
-    actor and ``GET`` picks it up, whose ``on_pickup`` draws. Each world's draw is its own."""
+    actor and ``GET`` picks it up, whose ``take`` draws. Each world's draw is its own."""
     pack = tmp_path / "items"
     shutil.copytree(CONFIGS / "test" / "items_smoke", pack, ignore=shutil.ignore_patterns(".compiled"))
     (pack / "effects.yaml").unlink()
-    variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"].extend(_variable(name) for name in ("scratch", "found", "found_fn"))
-    _dump(pack / "variables.yaml", variables)
+    variables = _yaml(pack / "groups.yaml")
+    agent_members(variables).extend(_variable(name) for name in ("scratch", "found", "found_fn"))
+    _dump(pack / "groups.yaml", variables)
     items = _yaml(pack / "items.yaml")
     coin = next(entry for entry in items["items"]["item_types"] if entry["id"] == "coin")
-    coin["interactions"]["on_pickup"] = _draws("found", "found_fn")
+    coin["programs"]["take"] += _draws("found", "found_fn")
     _dump(pack / "items.yaml", items)
     actions = _yaml(pack / "actions.yaml")
     actions["actions"]["custom_actions"].append(
@@ -205,7 +212,8 @@ def test_an_item_command_draws_from_its_worlds_stream(tmp_path: Path) -> None:
             "when": "true",
             "description": "Drop a coin here",
             "writes": [],
-            "commands": [{"spawn_item": "coin", "position": "target", "quantity": 1}],
+            "source_affordance": None,
+            "commands": [{"spawn_item": "coin", "position": "target", "quantity": 1, "do": []}],
         }
     )
     _dump(pack / "actions.yaml", actions)
@@ -214,9 +222,9 @@ def test_an_item_command_draws_from_its_worlds_stream(tmp_path: Path) -> None:
     for entry in appearance["items_appearance"]["items"]:
         entry["spawn_count"] = 0  # the only item on the floor is the dropped coin
     _dump(pack / "levels" / level / "items.yaml", appearance)
-    curriculum = _yaml(pack / "levels" / level / "curriculum.yaml")
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "DROP_COIN"]}
-    _dump(pack / "levels" / level / "curriculum.yaml", curriculum)
+    level_doc = _yaml(pack / "levels" / level / "level.yaml")
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "DROP_COIN"]}
+    _dump(pack / "levels" / level / "level.yaml", level_doc)
     universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_vector_action_episode(universe, level=level, worlds=("coin-0", "coin-1"))
     assert env.effect_manager is None

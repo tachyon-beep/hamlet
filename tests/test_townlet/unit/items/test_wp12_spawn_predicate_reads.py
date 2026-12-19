@@ -21,7 +21,7 @@ from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.world.expression.domain import ExpressionDomainError
 from townlet.world.expression.frame import Frame
 
@@ -35,10 +35,9 @@ def _global(identifier: str, *, initial: float = 0.0, expression: str | None = N
         "id": identifier,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
-        "scope": "global",
         "type": "scalar",
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         "initial_value": initial,
@@ -66,10 +65,10 @@ def _pack(tmp_path: Path, when: str, extra_variables: tuple[dict, ...] = (), *, 
         stratum = yaml.safe_load(stratum_path.read_text())
         stratum["stratum"]["temporal_support"] = "enabled"
         stratum_path.write_text(yaml.safe_dump(stratum, sort_keys=False))
-        curriculum_path = pack / "levels" / LEVEL / "curriculum.yaml"
-        curriculum = yaml.safe_load(curriculum_path.read_text())
-        curriculum["curriculum"].update({"active_temporal": True, "day_length": 24})
-        curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+        level_path = pack / "levels" / LEVEL / "level.yaml"
+        level_doc = yaml.safe_load(level_path.read_text())
+        level_doc["level"].update({"active_temporal": True, "day_length": 24})
+        level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     return pack
 
 
@@ -151,12 +150,12 @@ def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):
     universe = UniverseCompiler().compile(pack)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard", "grove"))
 
-    raw = RawConfigsV21.from_declarations(DeclarationStore.discover(pack))
+    raw = ParsedPack.from_declarations(DeclarationStore.discover(pack))
     schema = SpawnPredicateReads.namespace(
         variables=VFSCompiler().build_runtime_variables(
             raw.variables,
             affordances=[a.name for a in raw.levels[LEVEL].affordances.affordances],
-            deployed=raw.levels[LEVEL].curriculum.curriculum.enabled_affordances,
+            deployed=raw.levels[LEVEL].settings.enabled_affordances,
         ),
     ).schema(SpawnPredicateReads.CONTEXT)
     context = SpawnPredicateReads.context(frame=Frame(env.num_agents, ()), registry=env.vfs_registry, device=env.device)

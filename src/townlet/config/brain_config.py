@@ -60,6 +60,9 @@ class TokenSetConfig(_BrainDeclaration):
     encoder, ahead of its ReLU; after a ``linear`` row projection, ahead of ``attention``). What
     each brain can do with either, and what the compiler refuses, depends on the level (which
     tokens' presence varies), so the compiler decides it per level, not this declaration.
+
+    Both ``item_join`` settings keep the published slot coordinates. ``members`` also
+    combines exposed member values with their owner's row before pooling.
     """
 
     type: Literal["token_set"]
@@ -67,6 +70,7 @@ class TokenSetConfig(_BrainDeclaration):
     token_embed_dim: Width
     aggregator: SetAggregatorConfig
     slot_identity: SlotIdentity
+    item_join: Literal["coordinates", "members"]
 
     @model_validator(mode="after")
     def validate_attention_geometry(self) -> TokenSetConfig:
@@ -97,6 +101,9 @@ class LSTMConfig(_BrainDeclaration):
 class QHeadConfig(_BrainDeclaration):
     type: Literal["q"]
     hidden: list[Width]
+    activation: Activation
+    dropout: float = Field(ge=0.0, lt=1.0)
+    layer_norm: bool
 
 
 class DuelingStreamConfig(_BrainDeclaration):

@@ -52,14 +52,16 @@ def _edit(path: Path, edit: Any) -> None:
 def _pack(tmp_path: Path, *, initial: Any, encoder: dict[str, Any]) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    _edit(
-        pack / "variables.yaml",
-        lambda doc: next(d for d in doc["variables"]["declarations"] if d["id"] == "yield_amount").update(initial_value=initial),
-    )
-    _edit(
-        pack / "variables.yaml",
-        lambda doc: next(d for d in doc["variables"]["declarations"] if d["id"] == "money").update(initial_value=0.7),
-    )
+
+    def edit_members(doc: dict) -> None:
+        for group in doc["groups"]["groups"]:
+            for member in group["members"]:
+                if member["id"] == "yield_amount":
+                    member["initial_value"] = initial[group["name"]] if isinstance(initial, dict) else initial
+                if member["id"] == "money":
+                    member["initial_value"] = 0.7
+
+    _edit(pack / "groups.yaml", edit_members)
     _edit(pack / "brain.yaml", lambda doc: doc["brain"].update(encoder=encoder))
     return pack
 
@@ -68,6 +70,7 @@ def _set(row_encoder: dict[str, Any], aggregator: dict[str, Any], slot_identity:
     return {
         "type": "token_set",
         "slot_identity": slot_identity,
+        "item_join": "coordinates",
         "row_encoder": row_encoder,
         "token_embed_dim": 16,
         "aggregator": aggregator,
@@ -90,8 +93,8 @@ def _refusal(pack: Path) -> str:
     return str(refused.value)
 
 
-DISTINCT = {"SLEEP": 0.2, "WORK": 0.4, "DOCTOR": 0.6}
-EQUAL_PAIR = {"SLEEP": 0.3, "WORK": 0.3, "DOCTOR": 0.6}
+DISTINCT = {"SLEEP": 0.2, "WORK": 0.4, "DOCTOR": 0.6, "COOK": 0.0}
+EQUAL_PAIR = {"SLEEP": 0.3, "WORK": 0.3, "DOCTOR": 0.6, "COOK": 0.0}
 
 
 def test_uniform_rows_refuse_under_none_on_linear_mean_naming_only_ways_out_that_work(tmp_path: Path) -> None:
@@ -106,7 +109,7 @@ def test_uniform_rows_refuse_under_none_on_linear_mean_naming_only_ways_out_that
         "interaction_mlp, hidden_width: <n>}` or `aggregator: {type: attention, num_heads: <n>}`." in message
     )
     assert "Do not change a declared parameter to make them differ" in message
-    assert "variables.yaml" in message
+    assert "groups.yaml" in message
 
 
 @pytest.mark.parametrize(("row_encoder", "aggregator"), [(_MLP, _MEAN), (_LINEAR, _ATTENTION)])
@@ -123,7 +126,7 @@ def test_equal_mapped_rows_refuse_under_none_and_name_learned_where_it_binds(tmp
 
 def test_rows_that_clip_to_one_declared_initial_are_one_identity(tmp_path: Path) -> None:
     # Normalization is minmax over [0, 1] with clip: 1.5 and 2.0 both read as 1.0.
-    message = _refusal(_pack(tmp_path, initial={"SLEEP": 1.5, "WORK": 2.0, "DOCTOR": 0.6}, encoder=_set(_MLP, _MEAN, "none")))
+    message = _refusal(_pack(tmp_path, initial={"SLEEP": 1.5, "WORK": 2.0, "DOCTOR": 0.6, "COOK": 0.0}, encoder=_set(_MLP, _MEAN, "none")))
     assert "(the row of affordance 'SLEEP') and Variable 'yield_amount' (the row of affordance 'WORK')" in message
 
 
@@ -137,7 +140,7 @@ def test_distinct_rows_compile_under_none(tmp_path: Path, row_encoder, aggregato
 
 def test_an_undeployed_row_is_padding_not_a_twin(tmp_path: Path) -> None:
     # COOK is deployed nowhere, so its padding row never aliases a deployed one.
-    _compile(_pack(tmp_path, initial={"SLEEP": 0.0, "WORK": 0.4, "DOCTOR": 0.6}, encoder=_set(_MLP, _MEAN, "none")))
+    _compile(_pack(tmp_path, initial={"SLEEP": 0.0, "WORK": 0.4, "DOCTOR": 0.6, "COOK": 0.0}, encoder=_set(_MLP, _MEAN, "none")))
 
 
 def test_a_flat_mlp_compiles_uniform_rows_unchanged(tmp_path: Path) -> None:

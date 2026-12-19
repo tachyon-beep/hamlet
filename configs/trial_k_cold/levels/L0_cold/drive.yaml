@@ -22,5 +22,3 @@ drive:
     kind: step
     when: 'true'
     value: 'clamp(0.01 * (1.0 - distance_to_affordance("HEARTH") / 7.0), 0.0, 0.01)'
-  intrinsic:
-    strategy: none

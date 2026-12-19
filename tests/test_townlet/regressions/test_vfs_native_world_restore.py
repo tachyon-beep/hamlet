@@ -4,6 +4,7 @@ from pathlib import Path
 
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     LEVEL_NAME,
     build_compiled_parent,
@@ -19,16 +20,15 @@ from townlet.universe.compiler import UniverseCompiler
 def test_native_checkpoint_rebinds_persistent_world_values_and_references(tmp_path: Path) -> None:
     roster = WorldRosterDeclaration(("alpha", "beta"))
     pack = copy_authored_config(tmp_path / "pack", lifespan=5, num_agents=2)
-    path = pack / "variables.yaml"
+    path = pack / "groups.yaml"
     variables = yaml.safe_load(path.read_text())
     for name, kind, initial in (("balance", "scalar", 0.0), ("claimant", "agent_ref", None)):
-        variables["variables"]["declarations"].append(
+        agent_members(variables).append(
             dict(
                 id=name,
                 type=kind,
-                scope="agent",
                 lifetime="persistent",
-                semantic_type="custom",
+                expression=None,
                 readable_by=["engine"],
                 writable_by=["engine"],
                 exposed_to=[],

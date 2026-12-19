@@ -1,6 +1,6 @@
 # Primitives and templates: the language and its standard library
 
-Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
+Written 11 December 2026. Updated 20 December for the 0.2.1 collection design.
 Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
 [OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
 New document. §1 records John's words (11-12 Dec 2026). Decided since: the primitive test (q10),
@@ -65,8 +65,20 @@ Two tests follow from that:
 2. **Does it widen what a pack can mean, or only shorten what a pack must say?** Widening is a
    primitive; shortening is a template.
 
-Speed is not a reason to make something a primitive on its own. A template that compiles to slow
-code is a compiler optimisation problem, unless the slowness changes what can be run at all.
+**Authoring test, 20 December 2026.** Start with what the author wants to express.
+Write the smallest faithful pack. Change its policy and try the same operations
+in a second setting. Neither exercise should require Python, changes to the engine,
+or special names. If an author needs code, has to duplicate a rule for each
+instance, or cannot run a faithful composition efficiently, investigate the gap.
+First check whether the compiler can optimise the existing composition. Where
+semantics are missing, add the smallest reusable operation that supplies them.
+
+For example, a collection can index objects that stay where they are. An
+inventory can also attach each member to the actor so it moves with them.
+Conflating membership with location would make the first policy impossible.
+The [editable examples](../../examples/collections/README.md) use the same
+world with no collection, a satchel and a watchlist. They are ordinary pack
+files. The versioned import and expansion mechanism in §4 remains a design.
 
 > **John's ruling (12 Dec 2026, molecules):** a template (John's proposed name: a **molecule**)
 > is made only of primitives (**atoms**) and adds no behaviour of its own. Users can write their
@@ -89,11 +101,11 @@ code is a compiler optimisation problem, unless the slowness changes what can be
 | Space | stratum family, topology, boundary, distance (STRATA.md) | Built | Primitive |
 | Space | arena: extent, walls, zones, placement (STRATA.md §2) | Built | Primitive |
 | State | variable: type, bounds, scope, lifetime, access, exposure, normalisation (VFS.md §3) | Built | Primitive |
-| State | variable group with instancing (VFS.md §9; AGENTS.md §3) | Target | Primitive |
-| State | **object** (an instance of a group) and **object array** (a bounded collection of objects held as state) | Items are objects today (`items/instance.py`); there is no general object array | **Primitive (John's ruling)** |
-| State | item as an entity type (`items` catalog) | Built | Core (John: "items is fine"); proposal: an item type becomes a brainless group |
+| State | Instanced group with fixed capacity ([VFS §9](VFS.md#9-variable-groups-and-instancing)) | Built in A44. One agent per world. | Primitive |
+| State | **Object** (a group instance) and **object array** (a bounded collection) | A44 implements named, bounded collections of item references on agents, affordances and items. See [VFS §9](VFS.md#9-variable-groups-and-instancing). | **Primitive (John's ruling)** |
+| State | Item group and matching behaviour in `items` | Built in A44 | Core |
 | Expressions | operators, functions, domain errors (VFS.md §7) | Built | Primitive |
-| Expressions | reductions over group instances and object arrays, with `where:` and `empty:` (VFS.md §10) | Target (q27). *Not built yet:* main 00f971ec has unfiltered `sum_agents` and family (`world/expression/functions.py:2092-2150`, #123, against q27), to be replaced | Primitive |
+| Expressions | reductions with `where:` and `empty:` (VFS.md §10) | Built in 0.2.1 for the world's one agent. Filtering across named groups and object arrays remains pending (q27). | Primitive |
 | Change | action writes, legality (`available_when`), named rule phases (UAC.md §4.4-4.5) | Built | Primitive |
 | Change | timed effects with scope and budget (UAC.md §5) | Built | Primitive (timing and budget need runtime support) |
 | Change | affordance: a brainless group an agent acts on, with multi-tick progress (UAC.md §4.6; its costs became `requires` conjuncts and commands in #121) | Built | Template, with multi-tick progress the primitive part (q13) |
@@ -101,19 +113,20 @@ code is a compiler optimisation problem, unless the slowness changes what can be
 | Reward | drive terms: step, terminal, potential, intrinsic (UAC.md §4.8) | Built | Primitive |
 | Mind | brain slots, learner (BAC.md §2) | Built | Primitive |
 | Mind | bindings of brains to agents (AGENTS.md §4) | Target | Primitive |
-| Experiment | measures (EXPERIMENTS.md §3) | Target | Primitive |
+| Experiment | [Episode measures](../config-schemas/measures.md) (EXPERIMENTS.md §3) | Built in 0.2.1 | Primitive |
 | Experiment | evolution operators (EXPERIMENTS.md §6) | Target, not decided | Primitive (users can't write Python, so the box must hold them) |
 
-Value-add that sits in core today and, by the ruling in §1, belongs in the template layer:
+These examples show which parts of each concept an author can already compose.
 
 | Concept | Where it lives today | What it would be built from |
 | --- | --- | --- |
-| **Inventory**: an agent holding a collection of items; GET, USE_SLOT_N, DROP_SLOT_N; `max_items_per_agent`; DENY_PICKUP when full; carried items in the item token | `items/inventory.py` (`InventoryState`, 162 lines), `items/action_handlers.py:1, 153, 178, 323`, `config/items_config.py:242-253` | an object array member on the agent group, custom actions whose writes move an object between the world's array and the agent's, and legality from a reduction (`count_over(...) < cap`) |
+| **Inventory** with pickup, use and drop | [Pack declarations](../config-schemas/items.md#inventory-management) select objects, name programs, check predicates and state what changes. | A collection, selection, membership edits, spatial placement, ordinary writes and optional removal. No verb or member name is reserved for inventory. |
 | **Needs with decay** (the bars vocabulary: per-move and per-interact rates, `recovery`, `lethal_*` bounds, cascades that fire below a threshold) | `config/bars_v2_config.py`; cascades and modulations lowered in `vfs/vtc.py`. *Landed since (#121):* the `bars` family is deleted from core (`universe/declarations.py:23-29`, 00f971ec); packs write the rates and cascades as `rules` and the lethal bounds as `terminals` by hand (`configs/default_curriculum/rules.yaml`) | bounded variables, per-tick and per-action rule writes, and terminals. The `std/needs` template that gives the vocabulary back (q12) is *not built* |
-| **Opening hours** (24-lane schedule; 24-tick day) | `universe/validation/semantics.py:497-505`; `world/expression/functions.py:1290`. *Landed since (#121):* `opening_hours` is deleted from core; hours are an `available_when` conjunct, `time_in_window(time, start, end, period)` (`world/expression/functions.py:2408-2420`, 00f971ec) | `available_when` over a clock variable. q32 rules that the period comes from `day_length`; main takes it as an argument (against the ruling; *not built yet* as ruled) |
+| **Opening hours** | An `available_when` conjunct such as `time_in_window(tick, 9, 17)` | The active level's `day_length` supplies the period (q32). |
 
-Weight, splitting stacks and similar inventory features are not built today; by the ruling they
-would arrive only as template content.
+Weight and stack splitting are author policies. Before proposing a template,
+check that it can express the required constraints, including what happens
+when there is no room for another instance.
 
 > **Open question for John:** is an object array a member of a group (an agent's `bag`), a group of
 > its own with an owner reference, or either? VFS.md §9.2 sketched items with an `owner:

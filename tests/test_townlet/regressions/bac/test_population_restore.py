@@ -11,7 +11,6 @@ import yaml
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.population.vectorized import VectorizedPopulation
@@ -25,24 +24,23 @@ def pack(tmp_path):
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 2
     config["run"]["identity"]["episodes"] = 3
-    config["curriculum"]["episode"]["time_limit"] = 5
+    config["level"]["episode"]["time_limit"] = 5
     config["learner"]["update"]["train_frequency"] = 1
     config["learner"]["replay"].update(capacity=128, min_size=4, batch_size=4)
     config["run"]["envelope"]["checkpoint_interval"] = 1
     write_level_documents(level_dir, config)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 4
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path = level_dir / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 4
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     return target
 
 
-def runner(pack, root, episodes, ids=("left", "right")):
+def runner(pack, root, episodes):
     return DemoRunner(
         config_dir=pack,
         db_path=root / "run.db",
         checkpoint_dir=root / "checkpoints",
-        world_roster=WorldRosterDeclaration(ids),
         level_name="L0_0_minimal",
         max_episodes=episodes,
     )
@@ -310,7 +308,6 @@ def test_uncertain_native_publication_quarantines_receiver(pack, tmp_path):
 
 
 def test_current_boundary_warmup_count_17_tick_50(pack, tmp_path, monkeypatch):
-    ids = tuple(f"warmup-{i}" for i in range(30))
     level = pack / "levels/L0_0_minimal"
     documents = read_level_documents(level)
     learner = documents["learner"]
@@ -318,9 +315,9 @@ def test_current_boundary_warmup_count_17_tick_50(pack, tmp_path, monkeypatch):
     learner["algorithm"]["target_sync_updates"] = 18
     learner["replay"].update(capacity=1600, min_size=1000, batch_size=4)
     learner["update"]["train_frequency"] = 1
-    documents["run"]["identity"].update(worlds=len(ids), episodes=17)
+    documents["run"]["identity"].update(worlds=30, episodes=17)
     documents["run"]["envelope"]["checkpoint_interval"] = 10
-    documents["curriculum"]["episode"]["time_limit"] = 5
+    documents["level"]["episode"]["time_limit"] = 5
     write_level_documents(level, documents)
     root = tmp_path / "ordinary"
     initial, observed = {}, []
@@ -349,14 +346,14 @@ def test_current_boundary_warmup_count_17_tick_50(pack, tmp_path, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(VectorizedPopulation, "step_population", remember_initial)
         patch.setattr(DemoRunner, "_capture_native_boundary", record_current_data)
-        with runner(pack, root, 10, ids=ids) as source:
+        with runner(pack, root, 10) as source:
             source.run()
             saved = source.population.capture_native_checkpoint_data(mode="completed_boundary")
             assert saved["replay_buffer"]["size"] == 0
             assert_equal(
                 {k: v for k, v in saved.items() if k != "replay_buffer"}, {k: v for k, v in learned.items() if k != "replay_buffer"}
             )
-    with runner(pack, root, 10, ids=ids) as reopened:
+    with runner(pack, root, 10) as reopened:
         reopened.run()
         assert_equal(reopened.population.capture_native_checkpoint_data(mode="completed_boundary"), saved)
 
@@ -419,7 +416,7 @@ def test_current_boundary_warmup_count_17_tick_50(pack, tmp_path, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(VectorizedHamletEnv, "_reset_world_state", first_short)
         patch.setattr(VectorizedPopulation, "step_population", observe)
-        with runner(pack, root, 17, ids=ids) as resumed:
+        with runner(pack, root, 17) as resumed:
             resumed.run()
     assert [row[:3] for row in observed if row[0] in (970, 1000)] == [(970, 17, 17), (1000, 18, 18)]
 
@@ -496,10 +493,10 @@ def test_native_reopen_rejects_corrupt_component_before_mutation(pack, tmp_path,
     + [(family, scope) for family in ("count_based", "rnd", "adaptive_rnd", "icm") for scope in ("shared", "per_world")],
 )
 def test_actual_service_ledger_matches_selected_provider(pack, tmp_path, family, scope):
-    drive_path = pack / "levels/L0_0_minimal/drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"] = declare_intrinsic(family, scope=scope).model_dump()
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path = pack / "levels/L0_0_minimal/learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"] = declare_intrinsic(family, scope=scope).model_dump()
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     root = tmp_path / "run"
     with runner(pack, root, 2) as source:
         source.run()
@@ -509,7 +506,7 @@ def test_actual_service_ledger_matches_selected_provider(pack, tmp_path, family,
         population = target.population
         state = population.capture_native_checkpoint_data(mode="completed_boundary")
         assert_equal(state, expected)
-        assert state["exploration_state"]["bank"]["policy"]["authored_parameters"]["drive_intrinsic"]["strategy"] == family
+        assert state["exploration_state"]["bank"]["policy"]["authored_parameters"]["learner_intrinsic"]["strategy"] == family
         ledger = state["clock_ledger"]
         if family in ("none", "count_based"):
             assert ledger["predictor_admitted_rows"] == ledger["predictor_consumed_minibatches"] == 0

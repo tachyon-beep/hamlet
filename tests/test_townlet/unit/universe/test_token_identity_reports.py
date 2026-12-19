@@ -13,7 +13,9 @@ from typing import Any
 
 import pytest
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig, AffordancesV2Config
+from tests.test_townlet.helpers.group_tables import bare_table
+from townlet.config.affordances_config import AffordanceParamConfig, AffordancesConfig
+from townlet.config.arena_config import blocked_regions
 from townlet.config.brain_config import BrainConfig
 from townlet.universe.compilers.observation import (
     NEAR_TWIN_DISTANCE,
@@ -55,14 +57,15 @@ def _brain(*, row_encoder: str, aggregator: str, slot_identity: str = "none") ->
                 "token_embed_dim": 8,
                 "aggregator": pool,
                 "slot_identity": slot_identity,
+                "item_join": "coordinates",
             },
             "memory": {"type": "none"},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     )
 
 
-NO_TRAITS = DeclaredTraits.from_roles(variables={}, effects={}, affordances={})
+NO_TRAITS = DeclaredTraits.from_roles(variables={}, effects={}, affordances={}, groups={})
 BINDING = _brain(row_encoder="interaction_mlp", aggregator="mean")
 LINEAR_MEAN = _brain(row_encoder="linear", aggregator="mean")
 
@@ -108,30 +111,29 @@ def _declared_spec(
     walls: tuple[tuple[int, int], ...] = (),
 ) -> TokenSpec:
     """A token spec derived from declarations the way the observation compiler derives it (walls on a 3x3 grid)."""
-    config = AffordancesV2Config(version="1.0", traits={}, affordances=list(affordances))
+    config = AffordancesConfig(version="1.0", traits={}, affordances=list(affordances))
+    regions = blocked_regions(walls, (3, 3), ("clamp", "clamp"))
+    groups = bare_table(agents=1, arena_rows=0, rosters={}, affordances=tuple(a.name for a in affordances))
     bindings = canonical_token_bindings(
-        structure_cells=walls,
-        affordances=config,
-        items_catalog=None,
+        structure_regions=regions,
+        groups=groups,
         compiled_effect_catalog=None,
-        compiled_vfs_profiles=None,
         vfs_variables=variables,
     )
     contexts = {
         name: (payloads, catalog)
         for name, payloads, catalog in lower_token_contexts(
             position_rank=rank,
-            structure_positions=tuple((x / 2, y / 2) for x, y in walls),
+            structure_regions=regions,
             affordances=config,
-            items_catalog=None,
+            groups=groups,
             compiled_effect_catalog=None,
-            compiled_vfs_profiles=None,
             vfs_variables=variables,
         )
     }
     return TokenSpec(
         types=tuple(
-            build_token_type(name, type_bindings, slot_context_payloads=contexts[name][0], effect_catalog_contexts=contexts[name][1])
+            build_token_type(name, type_bindings, slot_context_payloads=contexts[name][0], catalog_contexts=contexts[name][1])
             for name, type_bindings in bindings
         ),
         position_rank=rank,
@@ -155,9 +157,9 @@ def _lane_spec(rows: dict[str, dict[str, float]]) -> TokenSpec:
                 "self",
                 (SlotBinding(slot_index=0, filler_kind="static", filler_ref="self", scope=None),),
                 slot_context_payloads=((0.0,) * len(PAYLOAD_SCHEMAS["self"]),),
-                effect_catalog_contexts=(),
+                catalog_contexts=(),
             ),
-            build_token_type("variable_element", bindings, slot_context_payloads=payloads, effect_catalog_contexts=()),
+            build_token_type("variable_element", bindings, slot_context_payloads=payloads, catalog_contexts=()),
         ),
         position_rank=0,
         transport_version=TOKEN_TRANSPORT_VERSION,
@@ -275,8 +277,8 @@ class TestNearTwins:
 
 
 def test_walls_are_never_near_twins():
-    """Walls differ only by position, by construction: three in a row are not three near-twins."""
-    spec = _declared_spec((), (), rank=2, walls=((0, 0), (1, 0), (2, 0)))
+    """Three separate blocked regions have different locations even with the same static context."""
+    spec = _declared_spec((), (), rank=2, walls=((0, 0), (1, 1), (2, 0)))
     assert spec.census["structure"] == 3
     reports = token_identity_reports(
         spec, BINDING, deployed=(), random_placement=(), observable_effects=(), declared=NO_TRAITS, partial_vision=False
@@ -412,7 +414,7 @@ class TestPresenceVaries:
 
     def test_an_affordance_row_follows_its_affordance(self):
         row = SlotBinding(slot_index=0, filler_kind="static", filler_ref="stock[1]", scope=VariableScope.AFFORDANCE)
-        key = IdentityKey("variable", "stock", 0, "affordance", "SLEEP", "stock@SLEEP")
+        key = IdentityKey("variable", "stock", 0, "group", "SLEEP", "stock@SLEEP")
         assert presence_varies("variable_element", row, key, partial_vision=True, deployed=("SLEEP",))
         assert not presence_varies("variable_element", row, key, partial_vision=False, deployed=("SLEEP",))
         assert not presence_varies("variable_element", row, key, partial_vision=True, deployed=("EAT",))
@@ -445,10 +447,10 @@ class TestIdentityKeys:
                         SlotBinding(slot_index=i, filler_kind="static", filler_ref=n, scope=None) for i, n in enumerate(("EAT", "SLEEP"))
                     ),
                     slot_context_payloads=((0.0,) * len(PAYLOAD_SCHEMAS["affordance"]),) * 2,
-                    effect_catalog_contexts=(),
+                    catalog_contexts=(),
                 ),
                 build_token_type(
-                    "variable_element", (item, item_again, row), slot_context_payloads=((0.0,) * width,) * 3, effect_catalog_contexts=()
+                    "variable_element", (item, item_again, row), slot_context_payloads=((0.0,) * width,) * 3, catalog_contexts=()
                 ),
             ),
             position_rank=0,
@@ -457,5 +459,5 @@ class TestIdentityKeys:
         )
         first, second, affordance_row = identity_keys(spec)["variable_element"]
         assert first == second
-        assert (first.name, first.owner_kind, first.owner, first.label) == ("charge", "item_profile", "crate", "crate:charge")
-        assert (affordance_row.owner_kind, affordance_row.owner, affordance_row.label) == ("affordance", "SLEEP", "stock@SLEEP")
+        assert (first.name, first.owner_kind, first.owner, first.label) == ("charge", "group", "crate", "crate:charge")
+        assert (affordance_row.owner_kind, affordance_row.owner, affordance_row.label) == ("group", "SLEEP", "stock@SLEEP")

@@ -1,14 +1,8 @@
-"""Cancelling an effect cancels exactly its own delayed work.
-
-Delayed work was keyed by the effect's (scope, entity) only, and every global effect in a
-world shares the key ('global', w): cancelling one dropped the other's delayed work. And
-`cancel_effect` cancelled delayed work only when the effect had an `on_interrupt`
-pipeline, so a cancelled effect without one still ran its delayed commands later. Delayed
-work now also carries its effect instance, and cancelling always cancels it.
-"""
+"""Replacing an effect cancels only the old instance's delayed work."""
 
 from __future__ import annotations
 
+import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
@@ -40,7 +34,7 @@ def _global(effect_id: str, bar: str, *, on_interrupt: list[CommandNode]) -> Com
         id=effect_id,
         scope="global",
         duration=50,
-        reapply_policy="stack",
+        reapply_policy="replace",
         observable=False,
         on_spawn=[_delayed_set(bar)],
         on_tick=[],
@@ -66,38 +60,36 @@ def _manager(*, interrupt: bool) -> tuple[EffectManager, VariableRegistry, dict[
     return manager, store, bars
 
 
-def _run(interrupt: bool) -> dict[str, torch.Tensor]:
-    manager, store, bars = _manager(interrupt=interrupt)
-    first = manager.spawn_effect("first", 0, 1.0, 0, vfs_registry=store, world=0)
-    manager.spawn_effect("second", 0, 1.0, 0, vfs_registry=store, world=0)
-    manager.cancel_effect(first.instance_id, vfs_registry=store, current_step=0)
-    for step in range(4):
-        tick_with_delays(manager, vfs_registry=store, current_step=step)
-    return bars
-
-
-def test_cancelling_one_global_effect_keeps_the_other_ones_delayed_work() -> None:
-    bars = _run(interrupt=True)
-    assert bars["a"].tolist() == [0.0, 0.0]  # the cancelled effect's delayed write never ran
-    assert bars["b"].tolist() == [5.0, 0.0]  # the other effect in the same world still ran its own
-
-
-def test_cancelling_an_effect_without_on_interrupt_still_cancels_its_delayed_work() -> None:
-    bars = _run(interrupt=False)
-    assert bars["a"].tolist() == [0.0, 0.0]
-    assert bars["b"].tolist() == [5.0, 0.0]
-
-
-def test_effect_identity_and_delayed_work_are_world_local() -> None:
-    baseline, store, bars = _manager(interrupt=False)
-    expected = baseline.spawn_effect("second", 1, 1.0, 0, vfs_registry=store, world=1)
-
+def test_delayed_capacity_is_per_world_even_for_global_effects(monkeypatch):
+    monkeypatch.setattr("townlet.effects.scheduler.MAX_SCHEDULED_ITEMS", 1)
     manager, store, bars = _manager(interrupt=False)
     first = manager.spawn_effect("first", 0, 1.0, 0, vfs_registry=store, world=0)
-    second = manager.spawn_effect("second", 1, 1.0, 0, vfs_registry=store, world=1)
-    assert second.instance_id == expected.instance_id
-    manager.cancel_effect(first.instance_id, vfs_registry=store, current_step=0)
-    for step in range(4):
+    peer = manager.spawn_effect("second", 1, 1.0, 0, vfs_registry=store, world=1)
+    assert [entry.effect_instance for entry in manager.scheduler.pending[2]] == [first.instance_id, peer.instance_id]
+    with pytest.raises(RuntimeError, match="exceed cap"):
+        manager.scheduler.schedule([], 5, scope="agent", entity_id=0, world=0)
+    for step in range(3):
+        tick_with_delays(manager, vfs_registry=store, current_step=step)
+    assert bars["a"].tolist() == [5.0, 0.0]
+    assert bars["b"].tolist() == [0.0, 5.0]
+    assert manager.spawn_effect("second", 0, 1.0, 3, vfs_registry=store, world=0) is not None
+
+
+@pytest.mark.parametrize("interrupt", [True, False])
+@pytest.mark.parametrize("peer_world", [0, 1], ids=["same-world", "other-world"])
+def test_replacing_one_global_effect_only_cancels_its_own_delayed_write(interrupt, peer_world):
+    manager, store, bars = _manager(interrupt=interrupt)
+    original = manager.spawn_effect("first", 0, 1.0, 0, vfs_registry=store, world=0)
+    peer = manager.spawn_effect("second", peer_world, 1.0, 0, vfs_registry=store, world=peer_world)
+    assert peer.instance_id == (manager.world_ids[peer_world], 0 if peer_world else 1)
+    tick_with_delays(manager, vfs_registry=store, current_step=0)
+
+    replacement = manager.spawn_effect("first", 0, 1.0, 1, vfs_registry=store, world=0)
+    assert replacement.instance_id != original.instance_id
+    for step in (1, 2):
         tick_with_delays(manager, vfs_registry=store, current_step=step)
     assert bars["a"].tolist() == [0.0, 0.0]
-    assert bars["b"].tolist() == [0.0, 5.0]
+    assert bars["b"].tolist() == ([0.0, 5.0] if peer_world else [5.0, 0.0])
+
+    tick_with_delays(manager, vfs_registry=store, current_step=3)
+    assert bars["a"].tolist() == [5.0, 0.0]

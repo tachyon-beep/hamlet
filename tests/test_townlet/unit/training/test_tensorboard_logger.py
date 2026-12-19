@@ -143,7 +143,9 @@ def test_log_curriculum_transitions_handles_add_text(temp_test_dir, has_add_text
                     "batch_episode": 42,
                     "from_stage": 1,
                     "to_stage": 2,
-                    "survival_rate": 0.8,
+                    "measure_name": "effort",
+                    "measure_better": "lower",
+                    "measure_value": 0.8,
                     "learning_progress": 0.9,
                     "entropy": 0.5,
                     "reason": "advance",
@@ -154,7 +156,7 @@ def test_log_curriculum_transitions_handles_add_text(temp_test_dir, has_add_text
 
     assert _chart_writes(writer) == [
         ("town-world-0/Curriculum/Stage", 42, DT_INT64, 2),
-        ("town-world-0/Curriculum/Survival_Rate", 42, DT_DOUBLE, 0.8),
+        ("town-world-0/Curriculum/Measures/effort", 42, DT_DOUBLE, 0.8),
         ("town-world-0/Curriculum/Learning_Progress", 42, DT_DOUBLE, 0.9),
         ("town-world-0/Curriculum/Entropy", 42, DT_DOUBLE, 0.5),
     ]
@@ -268,7 +270,7 @@ def test_canonical_episode_refuses_bad_later_row_without_partial_publication(tem
         assert logger.episodes_logged == 0
 
 
-@pytest.mark.parametrize("reason", ["authored_terminal", "cap", "budget", "shutdown", "checkpoint"])
+@pytest.mark.parametrize("reason", ["authored_terminal", "cap", "budget", "shutdown"])
 def test_canonical_episode_forwards_components_and_shared_reason(temp_test_dir, reason):
     data = {**_canonical_agent(), "completion_reason": reason}
     with logger_with_writer(temp_test_dir) as (logger, writer, _):

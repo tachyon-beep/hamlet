@@ -10,7 +10,6 @@ The same check now covers affordances and catalogued effects.
 from __future__ import annotations
 
 import copy
-import re
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -19,6 +18,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members, group, object_catalog, simple_behavior
 from townlet.config.brain_config import BrainConfig
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import identity_keys, identity_table_types
@@ -69,9 +69,9 @@ def _separate_twin_meters(pack: Path) -> None:
 
     def separate(payload: dict[str, Any]) -> None:
         seen: set[tuple[Any, ...]] = set()
-        for declaration in payload["variables"]["declarations"]:
+        for declaration in agent_members(payload):
             bounds = declaration.get("bounds")
-            if declaration.get("scope") != "agent" or bounds is None or "agent" not in declaration.get("exposed_to", []):
+            if bounds is None or "agent" not in declaration.get("exposed_to", []):
                 continue
 
             def key(initial: float, declaration: dict[str, Any] = declaration) -> tuple[Any, ...]:
@@ -83,7 +83,7 @@ def _separate_twin_meters(pack: Path) -> None:
                 declaration["initial_value"] = low + (high - low) * next(fractions)
             seen.add(key(declaration["initial_value"]))
 
-    _edit(pack / "variables.yaml", separate)
+    _edit(pack / "groups.yaml", separate)
 
 
 def _pack(tmp_path: Path, *, token_brain: bool, base: Path = WITNESS_PACK) -> Path:
@@ -98,9 +98,9 @@ def _pack(tmp_path: Path, *, token_brain: bool, base: Path = WITNESS_PACK) -> Pa
 def _declaration(var_id: str) -> dict[str, Any]:
     return {
         "id": var_id,
-        "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
@@ -115,9 +115,9 @@ def _twin_variables(pack: Path) -> None:
     """Hunger and thirst, equal in every declared parameter, driven by different writes."""
 
     def add(payload: dict[str, Any]) -> None:
-        payload["variables"]["declarations"].extend([_declaration("hunger"), _declaration("thirst")])
+        agent_members(payload).extend([_declaration("hunger"), _declaration("thirst")])
 
-    _edit(pack / "variables.yaml", add)
+    _edit(pack / "groups.yaml", add)
 
     def writes(payload: dict[str, Any]) -> None:
         advance = next(action for action in payload["actions"]["custom_actions"] if action["name"] == "ADVANCE")
@@ -151,17 +151,17 @@ def _twin_affordances(pack: Path, *, level: str = LEVEL, original: str = "SLEEP"
     _edit(pack / "levels" / level / "affordances.yaml", add)
 
     def declare(payload: dict[str, Any]) -> None:
-        payload["environment"]["affordances"].append({"name": twin_name})
+        payload["groups"]["groups"].append(group(twin_name, "affordance", []))
 
-    _edit(pack / "environment.yaml", declare)
+    _edit(pack / "groups.yaml", declare)
 
     if enable:
 
         def deploy(payload: dict[str, Any]) -> None:
-            payload["curriculum"]["enabled_affordances"].append(twin_name)
+            payload["level"]["enabled_affordances"].append(twin_name)
 
         level_dir = pack / "levels" / level
-        _edit(level_dir / "curriculum.yaml", deploy)
+        _edit(level_dir / "level.yaml", deploy)
         arena_path = level_dir / "arena.yaml"
         if arena_path.exists():
             _edit(arena_path, lambda doc: doc["arena"]["placement"]["affordances"].update({twin_name: {"type": "random", "zone": None}}))
@@ -216,12 +216,12 @@ def test_r10_twin_variables_refuse_under_a_token_brain_with_code_and_both_locati
     pack = _pack(tmp_path, token_brain=True)
     _twin_variables(pack)
     message = _refusal(pack)
-    variables_yaml = pack / "variables.yaml"
+    variables_yaml = pack / "groups.yaml"
     thirst_line = _line_of(variables_yaml, "id: thirst")
     hunger_line = _line_of(variables_yaml, "id: hunger")
 
     assert "[TOKEN-IDENTITY]" in message
-    assert f"variables.yaml:{thirst_line} - Variable 'hunger' and Variable 'thirst'" in message
+    assert f"groups.yaml:{thirst_line} - Variable 'hunger' and Variable 'thirst'" in message
     assert f"Variable 'hunger' is declared at {variables_yaml}:{hunger_line}" in message
     # The message says what the encoder sees and why only a set-pooling brain cares; it
     # never tells the author to change a behavioural parameter to satisfy the compiler.
@@ -249,10 +249,10 @@ def test_r10_twin_variables_compile_under_a_token_brain_once_one_parameter_diffe
     _twin_variables(pack)
 
     def retype(payload: dict[str, Any]) -> None:
-        thirst = next(entry for entry in payload["variables"]["declarations"] if entry["id"] == "thirst")
+        thirst = next(entry for entry in agent_members(payload) if entry["id"] == "thirst")
         thirst["lifetime"] = "tick"
 
-    _edit(pack / "variables.yaml", retype)
+    _edit(pack / "groups.yaml", retype)
     _compile(pack)
 
 
@@ -300,7 +300,7 @@ def test_twin_affordances_on_an_aspatial_substrate_compile_when_the_twin_is_not_
     pack = _pack(tmp_path, token_brain=True, base=ASPATIAL_PACK)
     _twin_affordances(pack, level=ASPATIAL_LEVEL, original="Bed", twin_name="Cot", enable=False)
     universe = _compile(pack)
-    assert "Cot" not in universe.get_level(ASPATIAL_LEVEL).curriculum.curriculum.enabled_affordances
+    assert "Cot" not in universe.get_level(ASPATIAL_LEVEL).settings.enabled_affordances
 
 
 def test_twin_affordances_on_an_aspatial_substrate_compile_under_a_flat_brain(tmp_path: Path) -> None:
@@ -337,7 +337,7 @@ def test_twin_effects_compile_under_a_flat_brain(tmp_path: Path) -> None:
     pack = _pack(tmp_path, token_brain=False)
     _twin_effects(pack)
     universe = _compile(pack)
-    contexts = universe.get_level(LEVEL).token_spec.get_type("effect").effect_catalog_contexts
+    contexts = universe.get_level(LEVEL).token_spec.get_type("effect").catalog_contexts
     assert [context.context_ref for context in contexts] == ["effect:regen", "effect:second_wind"]
 
 
@@ -367,6 +367,7 @@ def test_slot_identity_is_required_on_a_token_set_encoder_and_refused_on_flat_ml
         "dropout": 0.0,
         "layer_norm": False,
         "slot_identity": "none",
+        "item_join": "coordinates",
     }
     with pytest.raises(ValueError, match="slot_identity"):
         BrainConfig.model_validate(payload)
@@ -475,11 +476,11 @@ def test_exposure_refusals_carry_code_and_the_variable_line(
     pack = _pack(tmp_path, token_brain=False)
 
     def mutate(payload: dict[str, Any]) -> None:
-        next(d for d in payload["variables"]["declarations"] if d["id"] == "public_state")["normalization"] = normalization
+        next(d for d in agent_members(payload) if d["id"] == "public_state")["normalization"] = normalization
 
-    _edit(pack / "variables.yaml", mutate)
+    _edit(pack / "groups.yaml", mutate)
     message = _refusal(pack)
-    variables_yaml = pack / "variables.yaml"
+    variables_yaml = pack / "groups.yaml"
     assert "[TOKEN-EXPOSURE]" in message, label
     assert f"{variables_yaml}:{_line_of(variables_yaml, 'id: public_state')} - Variable 'public_state'" in message
     assert fragment in message
@@ -489,27 +490,15 @@ def test_exposed_item_variable_without_item_capacity_is_a_located_capacity_refus
     pack = _pack(tmp_path, token_brain=False)
 
     def mutate(payload: dict[str, Any]) -> None:
-        payload["variables"]["item_profiles"] = ["food"]
-        payload["variables"]["declarations"].append(
-            {
-                "id": "freshness",
-                "scope": "item",
-                "profile": "food",
-                "type": "scalar",
-                "lifetime": "episode",
-                "semantic_type": "custom",
-                "readable_by": ["engine", "agent"],
-                "writable_by": ["engine"],
-                "exposed_to": ["agent"],
-                "bounds": None,
-                "initial_value": 1.0,
-                "normalization": dict(MINMAX),
-            }
-        )
+        payload["groups"]["groups"].append(group("food", "item", [_declaration("freshness")], identity="interchangeable"))
 
-    _edit(pack / "variables.yaml", mutate)
-    message = _refusal(pack)
-    variables_yaml = pack / "variables.yaml"
-    assert "[TOKEN-CAPACITY]" in message
-    assert f"{variables_yaml}:{_line_of(variables_yaml, 'id: freshness')} - Item-profile variable(s) food:freshness" in message
-    assert re.search(r"`item` token capacity is 0", message)
+    _edit(pack / "groups.yaml", mutate)
+    _dump(pack / "items.yaml", {"items": object_catalog([simple_behavior("food")], ground=0, arena=0, projection=None)})
+    with pytest.raises(CompilationError) as excinfo:
+        _compile(pack)
+    assert excinfo.value.stage.startswith("Stage 1")
+    message = str(excinfo.value)
+    path = pack / "groups.yaml"
+    capacity_line = max(n for n, line in enumerate(path.read_text().splitlines(), start=1) if "capacity: 1" in line)
+    assert f"{path}:{capacity_line} - Item group 'food'" in message
+    assert "capacity 1 above the pooled arena size 0" in message

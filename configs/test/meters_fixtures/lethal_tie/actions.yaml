@@ -1,8 +1,9 @@
 actions:
   version: '1.0'
   custom_actions:
-  - {name: WAIT, when: 'true', description: Do nothing, commands: []}
+  - {source_affordance: null, writes: [], name: WAIT, when: 'true', description: Do nothing, commands: []}
   - name: ADVANCE
+    source_affordance: null
     when: 'true'
     description: One step toward the goal
     writes:

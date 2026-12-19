@@ -50,7 +50,7 @@ def _type(type_name: str, bindings: tuple[SlotBinding, ...]):
         type_name,
         bindings,
         slot_context_payloads=tuple((0.0,) * len(PAYLOAD_SCHEMAS[type_name]) for _ in bindings),
-        effect_catalog_contexts=(),
+        catalog_contexts=(),
     )
 
 
@@ -269,18 +269,39 @@ class TestTokenSetConfig:
     def test_aggregator_declaration_requires_only_selected_fields(self, aggregator):
         with pytest.raises(ValueError, match="num_heads"):
             TokenSetConfig(
-                type="token_set", slot_identity="none", row_encoder={"mode": "linear"}, token_embed_dim=16, aggregator=aggregator
+                type="token_set",
+                slot_identity="none",
+                item_join="coordinates",
+                row_encoder={"mode": "linear"},
+                token_embed_dim=16,
+                aggregator=aggregator,
             )
 
     def test_unknown_aggregator_refuses(self):
         with pytest.raises(ValueError, match="aggregator"):
             TokenSetConfig(
-                type="token_set", slot_identity="none", row_encoder={"mode": "linear"}, token_embed_dim=16, aggregator={"type": "max"}
+                type="token_set",
+                slot_identity="none",
+                item_join="coordinates",
+                row_encoder={"mode": "linear"},
+                token_embed_dim=16,
+                aggregator={"type": "max"},
             )
 
     def test_all_fields_required(self):
         with pytest.raises(ValueError, match="token_embed_dim"):
-            TokenSetConfig(type="token_set", slot_identity="none", row_encoder={"mode": "linear"}, aggregator={"type": "mean"})
+            TokenSetConfig(
+                type="token_set", slot_identity="none", item_join="coordinates", row_encoder={"mode": "linear"}, aggregator={"type": "mean"}
+            )
+
+    def test_item_join_requires_an_explicit_supported_mode(self):
+        base = dict(type="token_set", slot_identity="none", row_encoder={"mode": "linear"}, token_embed_dim=16, aggregator={"type": "mean"})
+        with pytest.raises(ValueError, match="item_join"):
+            TokenSetConfig.model_validate(base)
+        with pytest.raises(ValueError, match="item_join"):
+            TokenSetConfig.model_validate({**base, "item_join": "implicit"})
+        for setting in ("coordinates", "members"):
+            assert TokenSetConfig.model_validate({**base, "item_join": setting}).item_join == setting
 
     def test_attention_geometry_validated_at_config(self):
         with pytest.raises(ValueError, match="divisible"):
@@ -290,6 +311,7 @@ class TestTokenSetConfig:
                 token_embed_dim=16,
                 aggregator={"type": "attention", "num_heads": 3},
                 slot_identity="none",
+                item_join="coordinates",
             )
 
     def test_legacy_set_encoder_network_is_deleted(self):

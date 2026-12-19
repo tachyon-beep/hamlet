@@ -1,0 +1,65 @@
+# Three boxes can coexist. Each starts with three ticks of freshness.
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+  - name: lunchbox
+    kind: item
+    identity: interchangeable
+    capacity: 3
+    members:
+    - id: servings
+      type: scalar
+      lifetime: episode
+      expression: null
+      initial_value: 1.0
+      bounds: [0.0, 1.0]
+      readable_by: [engine, agent]
+      writable_by: [engine]
+      exposed_to: [agent]
+      semantic_type: custom
+      normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    - id: freshness
+      type: scalar
+      lifetime: episode
+      expression: null
+      initial_value: 3.0
+      bounds: [0.0, 3.0]
+      readable_by: [engine, agent]
+      writable_by: [engine]
+      exposed_to: [agent]
+      semantic_type: custom
+      normalization: {kind: minmax, clip: true, min: 0.0, max: 3.0}
+
+effects:
+  version: "1.0"
+  traits: {}
+  max_active_effects: {global: 0, agent: 2, item: 0, affordance: 0}
+  effect_definitions:
+  - id: nourished
+    scope: agent
+    duration: 3
+    reapply_policy: renew
+    observable: true
+    on_spawn: []
+    on_tick:
+    - {modify: energy, value: 'energy + 1.0'}
+    on_despawn: []
+    on_interrupt: []
+  - id: age_contents
+    scope: agent
+    duration: 10
+    reapply_policy: renew
+    observable: false
+    on_spawn: []
+    on_tick:
+    - for_each: satchel
+      do:
+      - {modify: item.freshness, value: 'item.freshness - 1.0'}
+      - if: 'item.freshness <= 0.0'
+        then:
+        - {remove_item: item}
+        else: []
+    on_despawn: []
+    on_interrupt: []

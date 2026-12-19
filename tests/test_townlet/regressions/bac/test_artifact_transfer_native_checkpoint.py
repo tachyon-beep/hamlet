@@ -11,10 +11,9 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet._fixtures.curiosity import set_transfer_curiosity
 from tests.test_townlet.helpers.config_builder import mutate_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import with_sequences
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.training.transfer import TransferArtifact
@@ -38,22 +37,15 @@ def _publish(root, scope):
 
     def training_update(config):
         training = config["learner"]
-        config["curriculum"]["episode"]["time_limit"] = 3
+        config["level"]["episode"]["time_limit"] = 3
         training["update"]["train_frequency"] = 1
         training["replay"].update(batch_size=2, min_size=2)
         with_sequences(training, length=1, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
 
     _update(pack / "brain.yaml", brain_update)
     mutate_level_documents(level, training_update)
-    _update(
-        level / "drive.yaml",
-        lambda doc: doc["drive"].update(
-            intrinsic=declare_intrinsic("adaptive_rnd", scope=scope, base_weight=0.2, initial_weight=0.2).model_dump()
-        ),
-    )
-    runner = DemoRunner(
-        pack, root / "run.db", root / "checkpoints", world_roster=WorldRosterDeclaration(("w0",)), level_name=LEVEL, max_episodes=2
-    )
+    set_transfer_curiosity(level, scope)
+    runner = DemoRunner(pack, root / "run.db", root / "checkpoints", level_name=LEVEL, max_episodes=2)
     captured = []
     stamp = DemoRunner._stamp_capture
 

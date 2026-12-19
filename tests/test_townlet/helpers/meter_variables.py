@@ -1,7 +1,7 @@
 """Edit a meter's declaration in a copied pack.
 
 A meter is a bounded agent variable: its initial value, bounds and normalization live on its
-declaration in the pack's ``variables``; its dynamics are ``rules`` and its lethal bounds are
+declaration in the pack's agent group; its dynamics are ``rules`` and its lethal bounds are
 ``terminals``.
 """
 
@@ -13,35 +13,32 @@ from typing import Any
 
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members, write_roster
 from townlet.vfs.schema import VariableScope
 
 
 def edit_meter_variable(pack: Path, name: str, **fields: Any) -> None:
-    """Update the declaration of variable ``name`` in ``pack/variables.yaml`` with ``fields``."""
-    path = pack / "variables.yaml"
+    """Update the declaration of variable ``name`` in ``pack/groups.yaml`` with ``fields``."""
+    path = pack / "groups.yaml"
     document = yaml.safe_load(path.read_text())
-    declaration = next(d for d in document["variables"]["declarations"] if d["id"] == name)
+    declaration = next(d for d in agent_members(document) if d["id"] == name)
     declaration.update(fields)
+    if fields.get("exposed_to") == []:
+        del declaration["semantic_type"]
     path.write_text(yaml.safe_dump(document, sort_keys=False))
 
 
 def declared_meters(pack: Path) -> tuple[str, ...]:
-    """The meters ``pack/variables.yaml`` declares: its bounded agent-scope scalars, in order."""
-    declarations = yaml.safe_load((pack / "variables.yaml").read_text())["variables"]["declarations"]
-    return tuple(d["id"] for d in declarations if d.get("scope") == "agent" and d.get("type") == "scalar" and d.get("bounds") is not None)
+    """The meters ``pack/groups.yaml`` declares: its bounded agent-scope scalars, in order."""
+    declarations = agent_members(yaml.safe_load((pack / "groups.yaml").read_text()))
+    return tuple(d["id"] for d in declarations if d.get("type") == "scalar" and d.get("bounds") is not None)
 
 
 def keep_pack_meters(pack: Path, payload: dict[str, Any]) -> dict[str, Any]:
-    """``payload`` (a ``variables`` document) with the pack's meters ahead of its declarations.
-
-    A test that replaces the pack's ``variables`` with its own roster keeps the pack's meters:
-    every bounded variable the pack declares that ``payload`` does not.
-    """
-    current = yaml.safe_load((pack / "variables.yaml").read_text())["variables"]["declarations"]
+    """Place a scoped test roster into its groups, retaining the pack's meters."""
     root = payload["variables"]
-    declared = {declaration["id"] for declaration in root["declarations"]}
-    meters = [d for d in current if d.get("bounds") is not None and d["id"] not in declared]
-    return {**payload, "variables": {**root, "declarations": [*meters, *root["declarations"]]}}
+    world = write_roster(pack, root["declarations"], retain_meters=True)
+    return {**payload, "variables": {"version": root["version"], "traits": root["traits"], "declarations": world}}
 
 
 def keep_pack_meters_text(pack: Path, text: str) -> str:

@@ -1,4 +1,4 @@
-"""Strict semantic helpers for v2.1 universe compilation."""
+"""Strict semantic helpers for universe compilation."""
 
 from __future__ import annotations
 
@@ -24,14 +24,14 @@ from townlet.substrate.base import SpatialSubstrate
 from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 from townlet.training.per_sampling import SUCCESSIVE
 from townlet.universe.error_codes import ErrorCode
-from townlet.universe.errors import CompilationErrorCollector
-from townlet.universe.raw_configs_v21 import CurriculumLevel, RawConfigsV21
+from townlet.universe.errors import CompilationErrorCollector, CompilationMessage
+from townlet.universe.parsed_pack import ParsedLevel, ParsedPack
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
 
 
 def validate_item_placements(
-    raw: RawConfigsV21,
+    raw: ParsedPack,
     experiment_dir: Path,
     source_map: SourceMap | None,
     errors: CompilationErrorCollector,
@@ -90,28 +90,23 @@ def validate_item_placements(
                     )
 
 
-def _validate_item_arena(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
-    """An item arena needs catalog entries and a profile to store its rows in."""
+def _validate_item_arena(raw: ParsedPack, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """A positive arena capacity requires both item behaviour and item groups."""
     items = raw.items
     if items is None or not items.has_arena:
         return
-    if items.max_items_in_world > 0:
-        arena_size = "max_items_in_world"
-    else:
-        arena_size = "max_items_per_agent"
-    location = locate(source_map, f"items:{arena_size}", locate(source_map, "items"))
+    location = locate(source_map, "items:arena_capacity", locate(source_map, "items"))
     if not items.item_types:
         errors.add(
-            f"items.{arena_size} is positive but item_types is empty. Declare an item type, set both arena sizes to 0, "
-            "or omit the item catalog.",
+            "items.arena_capacity is positive but item_types is empty. Declare matching item types and item groups, "
+            "set arena_capacity and max_items_in_world to 0, or omit the item catalog.",
             code=ErrorCode.ITEM_ARENA_CATALOG_EMPTY,
             location=location,
         )
-    if not raw.variables.item_profiles:
+    if not raw.groups.of_kind("item"):
         errors.add(
-            f"The item catalog declares an item arena (max_items_in_world={items.max_items_in_world}, "
-            f"max_items_per_agent={items.max_items_per_agent}) but variables.item_profiles is empty; item rows have no "
-            "profile to store their state in. Declare at least one item profile, or set both arena sizes to 0.",
+            f"The catalog requests {items.arena_capacity} arena slots but the pack has no item group. "
+            "Declare a group of kind item with its matching behaviour, or set arena_capacity and max_items_in_world to 0.",
             code=ErrorCode.ITEM_ARENA_PROFILE_MISSING,
             location=location,
         )
@@ -146,7 +141,7 @@ def _fixed_position_error(arena: GridArena | ContinuousArena, placement: FixedPl
     return None
 
 
-def _grid_zone_error(arena: GridArena, box: GridBox) -> str | None:
+def grid_zone_error(arena: GridArena, box: GridBox) -> str | None:
     low, high = box
     sizes = arena.sizes
     if len(low) != len(sizes) or len(high) != len(sizes):
@@ -158,7 +153,8 @@ def _grid_zone_error(arena: GridArena, box: GridBox) -> str | None:
     return None
 
 
-def _grid_cell_error(cell: GridCell, sizes: GridCell) -> str | None:
+def grid_cell_error(cell: GridCell, sizes: GridCell) -> str | None:
+    """Check a declared coordinate before enumerating regions or placing entities."""
     if len(cell) != len(sizes):
         return f"must have rank {len(sizes)}"
     if any(not 0 <= coordinate < size for coordinate, size in zip(cell, sizes, strict=True)):
@@ -198,36 +194,56 @@ def _validate_grid_capacity(
             )
 
 
-def validate_arena_placement(level: CurriculumLevel, location: str, errors: CompilationErrorCollector) -> None:
+def validate_arena_placement(level: ParsedLevel, location: str, errors: CompilationErrorCollector, *, source_map: SourceMap | None) -> None:
     """Check the arena against the level roster and its own geometry."""
     if level.arena is None:
         return
     arena = level.arena.arena
     entries = arena.placement.affordances
-    enabled = set(level.curriculum.curriculum.enabled_affordances)
+    enabled = set(level.settings.enabled_affordances)
     declared = {affordance.name for affordance in level.affordances.affordances}
-    for names, description in (
-        (enabled - entries.keys(), "missing enabled affordances"),
-        (entries.keys() - declared, "undeclared affordances"),
-        ((entries.keys() & declared) - enabled, "affordances not enabled"),
-    ):
-        if names:
-            errors.add(f"Arena placement {description}: {sorted(names)}.", code=ErrorCode.ARENA_PLACEMENT_ROSTER, location=location)
+    roster = f"levels/{level.name}/arena:placement.affordances"
+    if missing := (enabled & declared) - entries.keys():
+        errors.add(
+            f"Arena placement missing enabled affordances: {sorted(missing)}.",
+            code=ErrorCode.ARENA_PLACEMENT_ROSTER,
+            location=locate(source_map, roster, location),
+        )
+    for name in entries:
+        if name not in declared:
+            description = "undeclared affordances"
+        elif name not in enabled:
+            description = "affordances not enabled"
+        else:
+            continue
+        errors.add(
+            f"Arena placement {description}: {[name]}.",
+            code=ErrorCode.ARENA_PLACEMENT_ROSTER,
+            location=locate(source_map, f"{roster}.{name}", location),
+        )
 
     grid_valid = True
     if isinstance(arena, GridArena):
         for cell in arena.blocked:
-            if message := _grid_cell_error(cell, arena.sizes):
+            if message := grid_cell_error(cell, arena.sizes):
                 errors.add(f"Blocked cell {list(cell)} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
                 grid_valid = False
+        if grid_valid and (count := len(arena.blocked_regions())) > arena.max_structure_regions:
+            errors.add(
+                f"Grid has {count} blocked region{'s' if count != 1 else ''}, "
+                f"exceeding arena.max_structure_regions={arena.max_structure_regions}.",
+                code=ErrorCode.GRID_CAPACITY_EXCEEDED,
+                location=locate(source_map, f"levels/{level.name}/arena:max_structure_regions", location),
+            )
+            grid_valid = False
         for zone, declaration in arena.zones.items():
             if isinstance(declaration, BoxZone):
-                if message := _grid_zone_error(arena, declaration.box):
+                if message := grid_zone_error(arena, declaration.box):
                     errors.add(f"Grid zone {zone} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
                     grid_valid = False
             else:
                 for cell in declaration.cells:
-                    if message := _grid_cell_error(cell, arena.sizes):
+                    if message := grid_cell_error(cell, arena.sizes):
                         errors.add(f"Grid zone {zone} cell {list(cell)} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
                         grid_valid = False
     else:
@@ -280,24 +296,36 @@ def validate_arena_placement(level: CurriculumLevel, location: str, errors: Comp
             )
 
 
-def validate_arena_reachability(
-    level: CurriculumLevel,
+def validate_level_actions(
+    level: ParsedLevel,
     substrate: SpatialSubstrate,
-    custom_action_names: set[str],
+    raw: ParsedPack,
     location: str,
     errors: CompilationErrorCollector,
 ) -> None:
-    """Check the spawn's two-way component over the level's enabled moves."""
+    """Resolve names before interpreting a complete set or checking grid reachability."""
+    actions = substrate.get_default_actions()
+    enabled_actions = level.settings.enabled_actions
+    custom_names = {action.name for action in raw.actions.actions.custom_actions}
+    vocabulary = custom_names | {action.name for action in actions}
+    if raw.items is not None:
+        vocabulary.update(raw.items.action_names())
+    unknown = [(i, name) for i, name in enumerate(enabled_actions.custom) if name not in vocabulary]
+    for index, name in unknown:
+        errors.add(
+            f"Unknown action {name!r} in level.enabled_actions.custom. Available actions: {sorted(vocabulary)}.",
+            code=ErrorCode.ENABLED_ACTIONS_INVALID,
+            location=locate(raw.source_map, f"levels/{level.name}/level:enabled_actions.custom[{index}]"),
+        )
+    if unknown:
+        return
+    enabled = enabled_actions.complete_set(custom_names)
+
     if level.arena is None or not isinstance(level.arena.arena, GridArena):
         return
     arena = level.arena.arena
     assert isinstance(substrate, DiscreteGridSubstrate)
-
-    enabled_actions = level.curriculum.curriculum.enabled_actions
-    enabled = None
-    if enabled_actions is not None:
-        enabled = enabled_actions.complete_set(custom_action_names)
-    full_movement = [action for action in substrate.get_default_actions() if action.type == "movement"]
+    full_movement = [action for action in actions if action.type == "movement"]
     moves = [action.delta for action in full_movement if enabled is None or action.name in enabled]
     if not arena.blocked and len(moves) == len(full_movement):
         return
@@ -404,6 +432,8 @@ def validate_arena_reachability(
     # Random items can use any free cell; grid items can only use their spacing lattice.
     pocket = free_set - reachable
     for rule in rules:
+        if rule.spawn_count == 0:
+            continue
         placement = rule.placement
         if placement.mode == "random":
             eligible = pocket
@@ -421,7 +451,7 @@ def validate_arena_reachability(
             return
 
 
-def _validate_per_affordance_initial_values(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+def _validate_per_affordance_initial_values(raw: ParsedPack, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
     """A per-affordance initial value names affordances the pack declares, and covers every one a level deploys.
 
     Keyed by affordance name, the mapping is pack scope while the rows are a level's: each
@@ -442,7 +472,7 @@ def _validate_per_affordance_initial_values(raw: RawConfigsV21, source_map: Sour
                 location=location,
             )
         for level_name, level in raw.levels.items():
-            missing = [name for name in level.curriculum.curriculum.enabled_affordances if name not in initial]
+            missing = [name for name in level.settings.enabled_affordances if name not in initial]
             if missing:
                 errors.add(
                     f"Variable '{variable.id}' declares a per-affordance initial value, but level '{level_name}' deploys "
@@ -453,7 +483,7 @@ def _validate_per_affordance_initial_values(raw: RawConfigsV21, source_map: Sour
 
 
 def _learner_cross_checks(
-    level: CurriculumLevel,
+    level: ParsedLevel,
     *,
     brain: BrainConfig,
     directory: Path,
@@ -477,17 +507,11 @@ def _learner_cross_checks(
 
     identity, learner = level.run.identity, level.learner
     worlds = identity.worlds
-    limit = level.curriculum.curriculum.episode.time_limit
+    limit = level.settings.episode.time_limit
     update, replay = learner.update, learner.replay
     recurrent = brain.memory.type == "lstm"
     sequential = replay.type in ("sequential_uniform", "sequential_prioritized")
 
-    if level.evaluation.seed == identity.seed:
-        refuse(
-            ErrorCode.EVALUATION_TRAINING_SEED_COLLISION,
-            "evaluation.seed",
-            f"{label('evaluation.seed', level.evaluation.seed)} must differ from {label('run.identity.seed', identity.seed)}.",
-        )
     if recurrent != sequential:
         refuse(
             ErrorCode.REPLAY_KIND_INCOMPATIBLE,
@@ -511,7 +535,7 @@ def _learner_cross_checks(
         )
 
     horizon = label("run.identity.episodes", identity.episodes)
-    time_limit = label("curriculum.episode.time_limit", limit)
+    time_limit = label("level.episode.time_limit", limit)
     cadence = label("learner.update.train_frequency", update.train_frequency)
     max_ticks = identity.episodes * limit
     last_tick = max_ticks - max_ticks % update.train_frequency
@@ -549,7 +573,7 @@ def _learner_cross_checks(
             return  # diagnosed by the memory check above
         if replay.sequence_mode == "fixed_full":
             sequence = label("learner.update.sequence_length", window)
-            for path, value in (("learner.replay.capacity", replay.capacity), ("curriculum.episode.time_limit", limit)):
+            for path, value in (("learner.replay.capacity", replay.capacity), ("level.episode.time_limit", limit)):
                 if window > value:
                     refuse(
                         code,
@@ -587,26 +611,41 @@ def _learner_cross_checks(
         )
 
 
-def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map: SourceMap | None) -> None:
-    """Validate v2.1 semantic constraints after typed config loading.
+def validate_evaluation_inputs(raw: ParsedPack, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """Check held-out IDs and the effective protocol for both source and artifact inputs."""
+    for level in raw.levels.values():
+        identity = level.run.identity
+        if level.evaluation.seed == identity.seed:
+            evaluation = locate(source_map, f"levels/{level.name}/evaluation:seed")
+            run = locate(source_map, f"levels/{level.name}/run:identity.seed")
+            errors.add(
+                f"Level '{level.name}': evaluation.seed ({level.evaluation.seed}) at {evaluation} "
+                f"must differ from run.identity.seed ({identity.seed}) at {run}.",
+                code=ErrorCode.EVALUATION_TRAINING_SEED_COLLISION,
+                location=evaluation,
+            )
+        training = set(identity.world_roster.world_ids)
+        for index, world in enumerate(raw.evaluation_worlds.world_ids):
+            if world in training:
+                location_run = locate(source_map, f"levels/{level.name}/run:identity.worlds")
+                errors.add(
+                    f"Evaluation world {world!r} overlaps the training roster for level {level.name!r} "
+                    f"at {location_run}. Declare IDs disjoint from every training level.",
+                    code=ErrorCode.EVALUATION_WORLD_OVERLAP,
+                    location=locate(source_map, f"evaluation_worlds:world_ids[{index}]"),
+                )
+
+
+def validate_pack_semantics(raw: ParsedPack, experiment_dir: Path, source_map: SourceMap | None) -> None:
+    """Validate semantic constraints after typed config loading.
 
     ``source_map`` upgrades declaration identities to their actual file:line
     origins. Filesystem discovery and scope validation belong to the frontend.
     """
     errors = CompilationErrorCollector(stage=CompilationStage.SEMANTICS.label)
 
+    validate_evaluation_inputs(raw, source_map, errors)
     temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
-    for level_name, level in raw.levels.items():
-        day_length = level.curriculum.curriculum.day_length
-        if temporal_supported and level.curriculum.curriculum.active_temporal:
-            if day_length is None or day_length <= 0:
-                errors.add(
-                    "curriculum.day_length must be >0 when temporal_support is enabled and active_temporal=true.",
-                    code=ErrorCode.TEMPORAL_DAY_LENGTH_MISSING,
-                    location=locate(
-                        source_map, f"levels/{level_name}/curriculum", str(experiment_dir / "levels" / level_name / "curriculum")
-                    ),
-                )
 
     # A multi_tick affordance needs a tick schedule to progress through. Without
     # active temporal mechanics its interaction can be started and never completes,
@@ -614,7 +653,7 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
     # behaviour to debug. The closed vocabulary has no hybrid fallback: every
     # multi_tick declaration requires active temporal mechanics.
     for level_name, level in raw.levels.items():
-        temporal_active = temporal_supported and level.curriculum.curriculum.active_temporal
+        temporal_active = temporal_supported and level.settings.active_temporal
         if temporal_active:
             continue
         for affordance in level.affordances.affordances:
@@ -623,7 +662,7 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
                     (
                         f"Affordance '{affordance.name}' is interaction_type: multi_tick, but level "
                         f"'{level_name}' has no active temporal mechanics "
-                        "(stratum.temporal_support='enabled' and curriculum.active_temporal=true). "
+                        "(stratum.temporal_support='enabled' and level.active_temporal=true). "
                         "A multi-tick interaction cannot progress without a tick schedule."
                     ),
                     code=ErrorCode.MULTI_TICK_REQUIRES_TEMPORAL,
@@ -636,14 +675,17 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
 
     if raw.stratum.stratum.substrate.type == "aspatial":
         for level_name, level in raw.levels.items():
-            if level.curriculum.curriculum.active_vision == "partial":
+            if level.settings.active_vision == "partial":
                 errors.add(
-                    "curriculum.active_vision 'partial' has nothing to filter on an aspatial substrate; "
-                    "declare active_vision: global with vision_range: null.",
-                    code=ErrorCode.VISION_INCOMPATIBLE,
-                    location=locate(
-                        source_map, f"levels/{level_name}/curriculum", str(experiment_dir / "levels" / level_name / "curriculum")
-                    ),
+                    CompilationMessage(
+                        ErrorCode.VISION_INCOMPATIBLE,
+                        "level.active_vision 'partial' has nothing to filter on an aspatial substrate. "
+                        "Declare active_vision: global with vision_range: null.",
+                        locate(
+                            source_map, f"levels/{level_name}/level:active_vision", str(experiment_dir / "levels" / level_name / "level")
+                        ),
+                        suggested_edit="active_vision: global\nvision_range: null",
+                    )
                 )
 
     for level in raw.levels.values():
@@ -655,8 +697,8 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
             errors=errors,
         )
 
-    environment_location = locate(source_map, "environment", str(experiment_dir / "environment"))
-    env_affordance_names = {a.name for a in raw.environment.environment.affordances}
+    groups_location = locate(source_map, "groups", str(experiment_dir / "groups"))
+    env_affordance_names = {a.name for a in raw.groups.affordances}
 
     validate_item_placements(raw, experiment_dir, source_map, errors)
     _validate_item_arena(raw, source_map, errors)
@@ -670,51 +712,28 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
         if level_affordance_names != env_affordance_names:
             missing = env_affordance_names - level_affordance_names
             extra = level_affordance_names - env_affordance_names
+            location = locate(source_map, f"levels/{level_name}/affordances:affordances", str(level_dir / "affordances"))
             errors.add(
-                f"Affordance vocabulary mismatch with environment declaration at {environment_location}.",
+                f"Affordance vocabulary mismatch with groups declaration at {groups_location}.",
                 code=ErrorCode.AFFORDANCE_VOCAB_MISMATCH,
-                location=locate(source_map, f"levels/{level_name}/affordances", str(level_dir / "affordances")),
+                location=location,
             )
             if missing:
-                errors.add_hint(f"Missing affordances: {sorted(missing)}")
+                errors.add_hint(CompilationMessage(ErrorCode.AFFORDANCE_HINT, f"Missing affordances: {sorted(missing)}", location))
             if extra:
-                errors.add_hint(f"Unexpected affordances: {sorted(extra)}")
+                errors.add_hint(CompilationMessage(ErrorCode.AFFORDANCE_HINT, f"Unexpected affordances: {sorted(extra)}", location))
 
-        normalized_enabled = set(level.curriculum.curriculum.enabled_affordances)
+        normalized_enabled = set(level.settings.enabled_affordances)
         invalid_enabled = normalized_enabled - env_affordance_names
         if invalid_enabled:
             errors.add(
-                f"Invalid curriculum.enabled_affordances: unknown entries {sorted(invalid_enabled)}",
+                f"Invalid level.enabled_affordances: unknown entries {sorted(invalid_enabled)}",
                 code=ErrorCode.ENABLED_AFFORDANCES_INVALID,
-                location=locate(source_map, f"levels/{level_name}/curriculum:enabled_affordances", str(level_dir / "curriculum")),
+                location=locate(source_map, f"levels/{level_name}/level:enabled_affordances", str(level_dir / "level")),
             )
 
-        validate_arena_placement(level, locate(source_map, f"levels/{level_name}/arena", str(level_dir / "arena")), errors)
-
-    for level_name, level in raw.levels.items():
-        level_path = experiment_dir / "levels" / level_name / "drive"
-        drive = getattr(level, "drive", None)
-
-        if drive is None:
-            errors.add(
-                f"drive is required for level {level_name}.",
-                code=ErrorCode.LEVEL_DRIVE_MISSING,
-                location=locate(source_map, f"levels/{level_name}/drive", str(level_path)),
-            )
-            continue
-
-        if getattr(drive, "extrinsic", None) is None:
-            errors.add(
-                f"drive.extrinsic is required for level {level_name}.",
-                code=ErrorCode.LEVEL_DRIVE_EXTRINSIC_MISSING,
-                location=locate(source_map, f"levels/{level_name}/drive", str(level_path)),
-            )
-
-        if getattr(drive, "intrinsic", None) is None:
-            errors.add(
-                f"drive.intrinsic is required for level {level_name}.",
-                code=ErrorCode.LEVEL_DRIVE_INTRINSIC_MISSING,
-                location=locate(source_map, f"levels/{level_name}/drive", str(level_path)),
-            )
+        validate_arena_placement(
+            level, locate(source_map, f"levels/{level_name}/arena", str(level_dir / "arena")), errors, source_map=source_map
+        )
 
     errors.check_and_raise()

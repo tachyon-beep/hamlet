@@ -9,7 +9,7 @@ from tests.test_townlet._fixtures.command_namespace import command_compiler
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
-from townlet.config.items_config import ItemInteractionsConfig, ItemsCatalogConfig, ItemTypeConfig
+from townlet.config.items_config import ItemsCatalogConfig, ItemTypeConfig
 from townlet.effects.context import ExecutionContext
 from townlet.items.manager import ItemManager
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
@@ -36,20 +36,22 @@ def _manager() -> ItemManager:
         item_profiles={"object": CompiledItemProfile(profile_name="object", variables=variables)},
     )
     catalog = ItemsCatalogConfig(
+        collections=(),
+        projection=None,
+        actions=[],
         version="1.0",
-        max_items_per_agent=1,
+        arena_capacity=3,
         max_items_in_world=3,
         item_types=[
             ItemTypeConfig(
-                exclusive=True,
+                capacity=3,
                 id="object",
                 name="Object",
                 icon="o",
-                tags=["object"],
-                vfs_profile="object",
+                item_profile="object",
                 duration=None,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                programs={},
             )
         ],
     )
@@ -75,8 +77,8 @@ def test_denied_spawn_overrides_leave_complete_operation_unchanged(overrides: di
         manager.spawn_item(0, "object", (1, 1), 0, initial_state=overrides)
     assert torch.equal(before, registry.item_vfs)
     assert manager.worlds[0].free_rows == slots
-    assert manager.next_instance_id == 0
-    assert manager.worlds[0].active == manager.worlds[0].held == {}
+    assert manager.worlds[0].next_instance_ordinal == 0
+    assert manager.worlds[0].active == manager.worlds[0].by_row == {}
     assert registry.item_vfs_index_to_profile == {}
     assert manager.worlds[0].position_index == {}
 

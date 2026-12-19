@@ -15,7 +15,7 @@ that artifact and nothing else: "compile once, execute many". It is the fifth pi
 must be refused here, with its `file:line`, before a world is built.
 
 - **Source:** `src/townlet/universe/` (`compiler.py`, `families.py`, `declarations.py`,
-  `raw_configs_v21.py`, `stages.py`, `errors.py`, `error_codes.py`, `source_map.py`,
+  `parsed_pack.py`, `stages.py`, `errors.py`, `error_codes.py`, `source_map.py`,
   `symbol_table.py`, `compilers/`, `validation/`, `loaders/`, `dto/`, `behavior_check.py`).
 - **Artifact:** `src/townlet/universe/compiled.py` (`CompiledUniverse`).
 - **CLI:** `python -m townlet.universe {compile,inspect,validate,check}` (`universe/__main__.py`).
@@ -24,6 +24,24 @@ must be refused here, with its `file:line`, before a world is built.
   declarations the compiler will need to own). README is the status authority for what ships.
 
 ---
+
+## Parsing a pack in 0.2.1
+
+[`ParsedPack.from_experiment_dir`](../../src/townlet/universe/parsed_pack.py)
+parses each declaration against its schema (stage 1 only) and returns one
+`ParsedLevel` per level. It does not run preflight or the limits, semantic and
+reference checks. For a fully checked pack, use the
+[authoring API](../config-schemas/authoring.md), which returns diagnostics or a
+compiled universe. The [affordance declaration](../../src/townlet/config/affordances_config.py)
+retains its stored hash tag so changing the Python name preserves resume
+and transfer identity. The older source locations below refer to the
+historical commits named at the top of this document.
+
+**A44 update, 19 December 2026.** Schema 5 requires a pack-level
+[groups declaration](../config-schemas/groups.md). `ParsedPack.groups`
+returns the authored groups. `ParsedPack.variables` and `ParsedPack.items`
+are projections of the authored families (§3). Use the
+[migration tool](../../scripts/migration_0_2_1/README.md) for schema 4 packs.
 
 ## Status at a glance
 
@@ -82,23 +100,24 @@ markers and diagnostics cite it. `UniverseCompiler.compile` (`universe/compiler.
 | # | Stage | What it does | Where |
 | --- | --- | --- | --- |
 | 0 | Preflight | The pack directory exists; discover and classify every declaration (wrapper, scope, duplicates, symlinks); derive the content-addressed cache name; return a fresh cached artifact if there is one | `loaders/preflight.py:15`; `declarations.py:166`; `compiler.py:111-148`, `757-784` |
-| 1 | Parse | Validate every declaration against its strict DTO, reporting the whole roster before raising; resolve the curriculum clock-period reference | `raw_configs_v21.py:96` (`from_declarations`); `families.py` lowering hooks; `clocks.py` |
+| 1 | Parse | Validate every declaration against its strict DTO, reporting the whole roster before raising; resolve the level clock-period reference | `raw_configs_v21.py:96` (`from_declarations`); `families.py` lowering hooks; `clocks.py` |
 | 2 | Limits | Safety caps: affordances, actions, variables, item types, item profiles, grid cells, cache size, `max_active_effects` per scope | `validation/limits.py:18-26, 29` |
 | 3 | Semantics | Build each level's substrate from stratum and arena; cross-family checks (vocabularies, multi-tick affordances against the clock, enabled affordances, item and arena placement, brain/learner/run compatibility); arena reachability | `compiler.py:161-169`; `validation/semantics.py:674` (`validate_v21_semantics`), `325` (`validate_arena_reachability`) |
 | 4 | Symbols | Register variables, actions, affordances and items; refuse duplicates | `validation/references.py:15`; `symbol_table.py` |
 | 5 | Resolve | Walk cross-declaration references; type-check every expression in its read context (§4); resolve presentation references; check static write targets | `validation/references.py:48`; `compilers/expressions.py:101`; `compiler.py:300-339`; `validation/static_access.py:89` |
-| 6 | Shared | Compile the `variables` declaration into the global, agent and item profiles; collect history-ring requirements; build the effect catalog metadata | `compiler.py:360-380`; `compilers/vfs.py:97` |
-| 7 | Levels | Per level: action space, legality, token spec, VFS hashes, transition schedule (rules included), family hashes, interaction programs, terminals, item spawn program, reward program | `compiler.py:397-638` |
+| 6 | Shared | Compile world and group variables into VFS profiles, collect history requirements and build effect catalog metadata | `compiler.py`, `compilers/vfs.py` |
+| 7 | Levels | Derive the group table and build the action space, legality, token spec, VFS hashes, transition schedule, family hashes, interaction programs, terminals, item spawn program and reward program | `compiler.py`, `dto/group_table.py` |
 | 8 | Emit | Refuse if the pack changed during compilation; build the `CompiledUniverse`; write the cache atomically | `compiler.py:259-297`, `640-692` |
 
-Stages 1 to 8 log an INFO marker (`Stage N: …`); stage 0 does not log one. Two ordering details
-the table hides:
+The compiler logs an INFO marker (`Stage N: …`) when each stage starts, including preflight.
+Two ordering details affect what appears in the log.
 
 - The effect catalog is lowered to programs **after** the level stage (`compiler.py:234-257`),
   though its errors carry the Shared stage label. (At 07b865072 this was because it was bound to
   the primary level's variable roster; see the note below.)
-- A cache hit at stage 0 returns before stage 1, so `compile` on an unchanged pack runs none of
-  the checks; `validate` and `check` always compile without the cache (`__main__.py:321-339`).
+- A cache hit at stage 0 returns before stage 1. Discovery still parses the YAML, and the
+  compiler checks the loaded artifact against the current declarations (§8.2).
+  `validate` and `check` always compile without the cache.
 
 *Landed since (#121, #124, #125; 00f971ec):* the pipeline is `universe/compiler.py:143-304`. Stage 0
 no longer sees a primary level: the cache file is named by the provenance id (`compiler.py:811`).
@@ -127,6 +146,28 @@ repeated here. Two projected identities are worth knowing: the `rules` hash is c
 lowered rule program, not the authored text (`families.py:243-246`), and the `items` catalog has
 no identity when it declares no item arena (`families.py`, `items` entry).
 
+### 3.1 Group lowering
+
+The loader preserves the declared families for hashing and source locations.
+The [group schema](../../src/townlet/config/groups_config.py) derives the
+two views that existing VFS and item consumers use.
+
+- `lower_variables` binds agent members, shared affordance columns, world
+  variables and item members in that order. The repeated affordance rosters
+  must agree in member order and schema. A scalar may have a distinct initial
+  value for each group. The loader retains the declaration sites of agent
+  and world expressions.
+- `lower_items` joins each behaviour in `items.item_types` to a group of
+  the same name. Missing or extra names fail compilation. Group capacity
+  cannot exceed the pooled arena size. The lowered catalog records collection paths,
+  capacities and member types, each group's limit and the chosen projection.
+
+The compiler derives the [group table](../../src/townlet/universe/dto/group_table.py)
+from these declarations, the compiled item rosters and the level's affordance
+order. The item selector order follows the item groups, independently of the
+order in `items.item_types`. See [VFS §9](VFS.md#9-variable-groups-and-instancing)
+for the distinction between a row, a catalog entry and an identity key.
+
 ---
 
 ## 4. Expression checking (built)
@@ -140,8 +181,11 @@ type checker (`world/expression/type_checker.py:45`):
   predicates, spawn predicates, reward terms and potentials, interaction and effect pipelines
   (`vfs/namespace.py:209-338`). A context fixes what may be read: for example a potential may not
   read random draws or this tick's interactions, and a terminal cannot read `item.x`.
-- **One spelling per reference.** A bare `x` is a registry variable, `item.x` the bound item's
-  state; old spellings (`bar.x`, `vfs.x`) are refused naming the accepted one.
+- **One spelling per reference.** A bare `x` is a registry variable. Use
+  `item.x` in a context that binds an item. A compiled row reference such as
+  `medkit.durability[2]` cannot select an instance in an expression. The
+  compiler resolves each [collection path](../config-schemas/expressions.md#named-collections)
+  against its owner, checks the allowed member groups and validates fixed slots.
 - **Types and shapes.** Operand types, vector widths, index ranges, literal ranges (a float
   literal beyond float32 is refused), the boolean type of predicates, and the shape of a value
   against its write target's scope.
@@ -206,21 +250,18 @@ Stage 7 lowers each level's declarations into executable, hashable programs
 
 ## 6. Diagnostics
 
-Every refusal is a `CompilationMessage` with a code, a message and a location
-(`universe/errors.py:10`). Collectors accumulate problems and raise once
-(`CompilationErrorCollector.check_and_raise`, `errors.py:90`), so an author sees all of a stage's
-failures in one run. Locations come from discovery's source map, keyed by family, scope and
-entity rather than filename, so they stay right after a file is moved or split. The CLI prints
-`[CODE] file:line - message` and exits 1, never a traceback; a refusal raised below the CLI
-without its own code is reported as `UNCLASSIFIED_REFUSAL` (`__main__.py:382-394`).
+The [diagnostic registry](../../src/townlet/universe/error_codes.py) gives each code a stable
+severity and links selected codes to [repair guidance](../compiler-diagnostics.md).
+`CompilationMessage` carries the authored location and, when a correction is unambiguous, a
+suggested edit. Discovery indexes locations by family, scope and field so moving a declaration
+or splitting a catalog preserves the link to the authored line.
 
-The code catalog is the `ErrorCode` enum (`universe/error_codes.py`); read it rather than a copy.
-The numbered `UAC-RES-001`/`UAC-VAL-*`/`DAC-REF-*` vocabulary of older documents is gone.
-
-**There is almost no warning channel.** The only non-refusal output from compilation is the token
-census advisory for a `mean` aggregator, logged with `logger.warning`
-(`compilers/observation.py:153-158`; `compiler.py:532-533`), stored on the level and shown only
-in `inspect --format json` as `token_advisories` (`__main__.py:301`). Everything an author should see and might intend belongs to `check`.
+`CompilationError.stage` names the first failing stage. Discovery can include independent
+schema failures in the same preflight refusal. If a document cannot be attributed to a
+family, a missing declaration it could have supplied becomes a hint. A missing shared
+declaration names the affected levels together. The CLI prints `[CODE] file:line - message`
+and exits 1 on refusal. The [authoring API](../../src/townlet/universe/authoring.py) returns
+the structured messages, including hints, without parsing terminal text.
 
 > **Open question for John:** Should "looks wrong but may be intended" findings that are cheap to
 > find statically (an effect scope with budget 0, an item `tags` list, a `for_each … as:` name)
@@ -228,11 +269,12 @@ in `inspect --format json` as `token_advisories` (`__main__.py:301`). Everything
 
 > **John's ruling (12 Dec 2026, CHANGES.md q25):** Everything advisory goes in `check`; `compile` only accepts or refuses.
 
-*Landed since (#121, 00f971ec):* the census advisory is still logged during compile
-(`universe/compiler.py:538-539`), and `inspect --level` prints it as `ADVISORY:` lines beside the
-level's `degraded:` stamp lines (`universe/__main__.py:198-201`). The stamps (`history_only`,
-`sums_only`, §12.2) are recorded facts, not refusals or advisories. *Not built yet:* q25's move of
-the advisory out of `compile` into `check`.
+Run `python -m townlet.universe check` for token census advisories alongside
+behavioral findings. The compiler records the census on the level. JSON
+inspection retains `token_advisories` for tools. The `degraded` lines in level
+inspection report binding degradations (`history_only` and `sums_only`, §12.2).
+The authoring API exposes both kinds of warning after a fresh compile or a
+cache hit. Neither changes whether a pack compiles.
 
 ---
 
@@ -250,6 +292,19 @@ the advisory out of `compile` into `check`.
 at each sampled tick, comparing world state, physical reward, termination and truncation
 bitwise; no learner runs (`behavior_check.py`; `__main__.py:331-361`). Its required arguments are
 `--level`, `--ticks` (positive) and `--seed` (nonnegative).
+
+An independent viewer follows the same chosen actions and episode resets once. Its
+pre-action state supplies a snapshot for the other legal actions. Each alternative
+restores into a separate scratch viewer. This includes the RNG streams, history,
+collection entries, attachment state, live effects and delayed work. The checker compares restored states and
+checks the chosen trajectory against the independent viewer, including rewards,
+fired terminals and episode boundaries. A disagreement stops the check.
+
+For T sampled ticks with A legal actions per tick, this uses at most T × (A + 1)
+physical steps. Restoring and comparing each branch still costs time proportional
+to its current state. The checker also compares each pair of legal actions.
+These snapshots belong to the CPU checker only. They grant no training resume
+authority and create no new checkpoint format.
 
 ---
 
@@ -272,39 +327,54 @@ pack-scope facts only, and each level carries its own `brain_hash`. `create_envi
 gone: an environment is built by `VectorizedHamletEnv.from_universe(universe, *, level_name,
 num_agents, device, world_roster, training_seed, lane_world_ids)`
 (`environment/vectorized_env.py:1102`, `environment/env_factory.py:36-46`), all keyword
-arguments required. The schema version constant is `compiled.py:257`. *Not built yet (q58):* the
-ruled design lets a training run derive its roster `w0..wN-1`, shown by `inspect` and kept in the
-run; at 00f971ec `scripts/run_demo.py:56-61` requires a separate `--world-roster` JSON file,
-which landed against the ruling and is to be replaced (lane 3).
+arguments required. The schema version constant is `compiled.py:257`. For training, the compiler
+expands the [run's world count](../config-schemas/run.md) into the ordered IDs `w0` through
+`wN-1` (q58). `inspect` exposes them per level. The low-level environment also serves viewers
+and explicitly selected world IDs. Training always uses the compiled roster.
 
 ### 8.2 Cache
 
-- **Path:** `<pack>/.compiled/universe-<primary_level>.msgpack`, one file per requested primary
-  level (`compiler.py:808-817`). Each file still holds every level; the primary level selects the
-  file name, the pack-level brain hashes and the namespace for pack-scope checks.
-  *Landed since (#124, 00f971ec):* one file per pack,
-  `<pack>/.compiled/universe-<provenance_id[:16]>.msgpack` (`compiler.py:811`); writing it removes
-  every other `universe-*.msgpack` in the directory (`compiler.py:701`), and an old artifact copied
-  to the current address is not served. There is no primary level.
-- **Fingerprint:** `config_hash` is SHA-256 over each consumed document's pack-relative path and
-  its YAML normalized with sorted keys (`compiler.py:833-840`): it is a transport fingerprint and
-  moves when a file moves. `provenance_id` folds in `config_hash`, the resolved pack path, the
-  compiler version, a SHA-256 over every `.py` file of the installed `townlet` package, and the
-  Python, torch and pydantic versions (`compiler.py:694-717`, `842-892`). The git SHA is recorded
-  as `metadata.compiler_git_sha`, not a cache input.
-- **Freshness:** a cached artifact is used only if it was compiled from this pack path, with equal
-  `config_hash` and `provenance_id`, and no pack file is newer than it (`compiler.py:719-750`,
-  shared by `compile` and `inspect`). A pack copied with its `.compiled/` recompiles.
-- **Write:** the compiler re-discovers the pack before emitting and refuses a concurrent edit
-  (`CONFIG_CHANGED`, `compiler.py:261-273`); the file is written to a temporary directory beside
-  the target and replaced atomically (`compiled.py:963-977`). A failed write fails the compile
-  (`CACHE_WRITE_FAILED`).
-- **Reload:** loading recomputes family hashes and rebuilds the VFS profiles, effect catalog,
-  action products, reward program, token spec and transition schedule from the stored
-  declarations, and refuses any stored product or digest that disagrees, by field name
-  (`compiled.py:641-960`). On the compile fast path an artifact that fails to load is logged and
-  recompiled (`compiler.py:786-806`); a mislabelled primary level is refused
-  (`ARTIFACT_LOAD_REFUSED`, `compiler.py:123-142`). (The primary-level check went with #124.)
+Each pack has one artifact at `<pack>/.compiled/universe-<provenance_id[:16]>.msgpack`.
+The compiler checks the full provenance ID before serving a cache hit and removes superseded
+`universe-*.msgpack` files after a successful write.
+
+**Pack fingerprint.** `DeclarationStore.config_hash` computes SHA-256 over the source captured
+during discovery. For each file in discovery order it hashes the pack-relative POSIX path
+followed by the complete YAML text, including any document separators. Each part is encoded
+as UTF-8 and prefixed with its byte length as an eight-byte big-endian integer. Text-mode
+reading normalizes CRLF and CR to LF. Fingerprinting requires no second YAML parse.
+
+Moving a file within the pack, reordering keys, or changing comments or spacing changes
+`config_hash`, even at the same modification time. This preserves the order used by
+presentation and captures changes to declaration origins such as a shifted line or column.
+A copy under a different root keeps the same `config_hash`. Family hashes still describe
+resolved values (§9).
+
+**Compiler provenance.** `UniverseCompiler._build_cache_fingerprint` computes `provenance_id`
+from `config_hash`, the resolved pack root, the compiler version, the digest of all installed
+`townlet` Python sources and the versions of Python and its dependencies. Alongside PyTorch,
+the compiler tracks PyYAML for declaration parsing, Pydantic and Pydantic Core for validation,
+pyparsing for expression trees, NumPy for float32 bounds and storage checks, and MessagePack
+for serialization. The artifact records the Git SHA separately in `metadata.compiler_git_sha`.
+
+**Freshness.** `compile` and `inspect` share `UniverseCompiler._snapshot_staleness`. The pack
+root, `config_hash` and `provenance_id` must match, and the newest YAML modification time
+must be no later than the recorded maximum. The artifact's pack and effective level
+declarations must agree with the discovered pack, including mapping order, level replacements
+and fields outside the family hashes. Copying a pack with its `.compiled/` to another root
+triggers a rebuild.
+
+**Reload and publication.** `CompiledUniverse.load_from_cache` rechecks family hashes
+and rebuilds the VFS profiles, effect catalog, action products, reward program,
+group table, token spec and transition schedule from the stored declarations.
+It compares the stored table, catalog contexts, keys and derived bindings with
+the rebuilt products. Reading `universe.group_table(level_name)` returns a
+copy so that changing a nested value cannot alter the compiled level.
+A load failure or stale artifact
+causes `compile` to rebuild. With caching enabled, the compiler discovers the pack again
+before emission and refuses a change to the captured texts, paths or maximum modification
+time (`CONFIG_CHANGED`). It stages the artifact beside the destination and replaces it
+atomically. A write failure stops the compile (`CACHE_WRITE_FAILED`).
 
 ### 8.3 Per-level artifacts and issue #19 (built, #124)
 
@@ -356,9 +426,21 @@ Do not count hash fields in a document; they are generated. The sources are:
   `vfs_hash`; `token_type_schema_hash` (the transfer contract) and `layout_hash` (the flat-network
   contract) (`compiler.py:530-574`).
 - **Which gate resume:** `checkpoint_fields` and `resume_gate_hash` project the registry's roles
-  onto checkpoint stamps (`families.py:607-627`). `experiment` and `evaluation` are recorded, not
-  gates; `presentation` and `action_labels` have no identity. Checkpoint admission itself is
+  onto checkpoint stamps (`families.py:607-627`). `experiment`, `evaluation_worlds`,
+  `evaluation` and `measures` have their own recorded identities. Episode results
+  carry the measure declarations. A reporting-only edit leaves resume compatible.
+  The selected `level.progress_measure` and its resolved declaration contribute to
+  `level_hash` and gate resume. `presentation` and `action_labels` have no identity.
+  Checkpoint admission itself is
   `HLD.md`'s and `RUNTIME.md`'s subject.
+
+**A44 identity.** The `groups` family gates resume. The artifact stores
+`catalog_contexts`. The layout and observation hash inputs retain the literal
+names `effect_catalog_context_refs` and `effect_catalog_contexts` for both
+effect and item catalogs. Adding an observed item group adds a compact
+selector lane. It can change layout and observation hashes without changing
+the token payload schema. Changing `item_join` moves `brain_hash` and blocks
+[weight transfer](BAC.md#210-transfer) between the two settings.
 
 `config_hash` is a cache fingerprint, not an identity: two packs with identical semantics in
 different files have equal family hashes and different `config_hash`.
@@ -367,7 +449,9 @@ different files have equal family hashes and different `config_hash`.
 
 ## 10. Usage
 
-Usage at main 00f971ec (*landed since*, #124: `--primary-level` is deleted):
+In 0.2.1, inspecting a level reports the arena size, group bindings and
+selector order, plus the item join or flat network input width. The JSON
+output includes `group_table` and `groups_hash`.
 
 ```bash
 # Compile every level and report errors, writing nothing; one row per level
@@ -393,8 +477,10 @@ from townlet.universe.compiler import UniverseCompiler
 
 universe = UniverseCompiler().compile(Path("configs/default_curriculum"))
 level = universe.get_level("L1_full_observability")
-level.token_spec.total_dims    # flat observation width: ask, never copy into a document
-level.token_spec.census        # token type -> slot count
+level.token_spec.total_dims       # compact observation width
+level.token_spec.flat_input_dims  # width after expanding any item selector
+level.group_table.arena_rows      # pooled item rows per world
+level.group_table.catalog("item") # selector entries in order
 ```
 
 Tests: `tests/test_townlet/unit/universe/`. Running them needs the project's environment
@@ -406,56 +492,22 @@ Tests: `tests/test_townlet/unit/universe/`. Running them needs the project's env
 
 ### 11.1 How "no hidden defaults" is enforced today
 
-John's rule: no hidden defaults; every setting lives in exactly one tier. Today's enforcement has
-three layers, and none of them is complete:
+The compiler rejects unknown keys and validates each declaration. In 0.2.1 actions require a binding
+and writes, items require lifetimes, interaction lists and appearance choices,
+and stored variables declare `expression: null`. [Rules](../config-schemas/rules.md)
+require priority, phase and label choices. A null value explicitly selects the
+documented derivation. Effect commands require all fields of the selected kind
+and reject fields belonging to another kind.
 
-1. **Unknown keys are refused.** Every family schema must forbid extra fields
-   (`families.py:174-176`), so a typo or a removed key fails at its `file:line`.
-2. **Required fields have no default.** A DTO field with no default must be authored; omitting it
-   is a load error. Most world-physics fields are written this way (terminals, drive,
-   learner, run, variables' core fields; `bars` was one until #121 deleted the family).
-3. **A CI lint counts defaults in the Python source.** `scripts/no_defaults_lint.py` runs over
-   `src/townlet/` in `.github/workflows/lint.yml:61-69`. It flags function and lambda parameter
-   defaults, `dict.get`/`setdefault` and `os.getenv` defaults, calls with `default=` or
-   `default_factory=`, and `a or b` / ternary assignments (rules `DEF001`, `DEF002`, `CALL001`
-   to `CALL003`, `ASG001`, `ASG002`; `scripts/no_defaults_lint.py:192-268`). Findings must be
-   whitelisted in `.defaults-whitelist.txt`, and **`.defaults-ratchet` holds the exact number of
-   whitelisted findings**: the check fails if the count rises or falls
-   (`no_defaults_lint.py:566-580`). #120 lowered it to 353. *Landed since:* at 00f971ec it
-   reads 324 (#125 lowered it from 325).
+[Source lint](../../scripts/README-no-defaults-lint.md) checks common default
+patterns throughout `src/townlet`. Each exception in `.defaults-whitelist.txt`
+names a field or function and a rule. `.defaults-ratchet` counts actual matches,
+including repeated calls in a function. CI checks the exact count.
 
-What the ratchet does not do:
-
-- **It counts the whole package**, not the author-facing surface: the demo runner, recorder,
-  TensorBoard logger and network code are blanket-waived alongside config DTOs, so the number
-  says nothing about how many defaults an author can reach.
-- **It blanket-waives config DTO files** that authors write against: `config/actions_config.py`,
-  `affordances_v2_config.py`, `environment_config.py`, `brain_config.py`, `effects_config.py`,
-  `items_config.py`, `stratum_config.py` and `universe/raw_configs_v21.py`
-  (`.defaults-whitelist.txt:133-142`). Example: an affordance's `costs` and `costs_per_tick`
-  default to empty (`config/affordances_v2_config.py:96-103`). *Landed since (#121, 00f971ec):*
-  `costs`, `costs_per_tick` and `opening_hours` are removed and refused with the authored
-  replacement named (`config/affordances_v2_config.py:35-39`); the waiver lines are now
-  `.defaults-whitelist.txt:132-141`. Item hooks still default to empty, for example `on_pickup`,
-  `on_use` and `on_drop` (`config/items_config.py:86-99`).
-- **It cannot see annotated class-field defaults.** `x: T | None = None` and `then: list[...] = []`
-  carry no `default=` keyword, so the lint does not flag them (`no_defaults_lint.py:224-228`
-  checks only `or` and ternary values), nor a positional `Field(None, alias=...)`. Pydantic DTOs
-  use both, for example `config/effects_config.py:119-160` and `config/variables_config.py:67-81`.
-  Many of these are "absent" markers that a validator then refuses when inconsistent (one command
-  kind per effect node), so not every one is a hidden behaviour, but the lint cannot tell which.
-- **The compiler itself reports nothing** about which defaults a pack relied on.
-
-> **Decided (q18), not built yet:** Make "no hidden defaults" a compiler property rather than a source
-> lint: the compiler refuses any authored-surface field whose value came from a schema default,
-> unless that field is declared to belong to a named tier (§11.2) that supplies it visibly; and
-> `inspect` lists, per family, every value that did not come from the pack's own text. The
-> source lint then covers only runtime code.
-
-*Not built yet (q18), at 00f971ec:* the source lint still enforces the rule. Affordance defaults
-went with #121; item, action and rule defaults remain, for example an action's `writes` and
-`source_affordance` (`config/actions_config.py:37, 44`) and the derived rule `phase`, `priority`
-and `telemetry_label` (`config/rules_config.py:89, 94, 101, 142`).
+The lint cannot see every Python default. Plain assignments such as `x: T | None = None`
+and positional `Field(None)` do not use a `default=` keyword. Omission tests
+therefore exercise the declaration models and the compiler directly. The broader q18 work to verify the source tier of every value and report it
+in `inspect` remains open.
 
 ### 11.2 The three tiers (mapping is a proposal)
 
@@ -468,24 +520,22 @@ level replacement. `EXPERIMENTS.md` owns the tier design. As a starting point:
 >
 > | Tier | Families today | Unclear |
 > | --- | --- | --- |
-> | Define (physics) | `stratum`, `arena`, `variables`, `affordances`, `environment`, `actions`, `rules`, `effects`, `items`, `items_appearance` | `terminals` and `drive` ("what you call done", "what you measure": physics or experiment?); `curriculum` mixes physics (enabled actions and affordances, clock) with experiment settings (vision, step cap); by John's rulings of 11 Dec 2026 its fields move to one `level.yaml` per level (CAC.md §1.1), and each field still needs a tier |
+> | Define (physics) | `stratum`, `arena`, `variables`, `affordances`, `groups`, `actions`, `rules`, `effects`, `items`, `items_appearance` and the vision and clock fields in `level` (q62) | `terminals`, `drive` and the remaining level settings |
 > | Operator config | `brain`, `learner` | whether a beginner ever edits these; the many waived Python defaults (§11.1), which belong here or nowhere |
 > | User settings | `run` (seed, worlds, episodes, envelope), `evaluation`, `experiment` | `presentation` and `action_labels` (display only, no identity) |
 >
 > (`bars` was a Define here until #121 deleted the family; meters are `variables` and their dynamics
 > are `rules` and `terminals`.)
 
-> **Pack family list change (John's rulings, 11 Dec 2026; not built):** the level-scoped
-> `curriculum` family becomes a level-scoped `level` family (`levels/<level>/level.yaml`) with the
-> same fields, and the name `curriculum` is kept for the proposed pack-level plan of Curriculum as
-> Code (CAC.md). The registry entry, its DTOs, the
-> parse-time clock-period reference (§2, stage 1) and the family hash all change, and the 72
-> existing `curriculum.yaml` files in `configs/` migrate (CAC.md §1.1). *Not built yet (q46): at
-> 00f971ec there are 80 `curriculum.yaml` files under `configs/` and no `level.yaml`; the
-> `curriculum` family is still registered (`universe/families.py:458-467`).*
+**Built in 0.2.1 (q46, q62).** The compiler requires one `level:` declaration per level.
+Its `active_vision`, `vision_range`, `active_temporal` and `day_length` are defines. The
+registry hashes the authored payload as `level_hash` for resume. An authored clock link
+stays in the artifact and `universe/clocks.py` resolves it against the variable declaration
+both at parse and on load. The resolved `LevelConfig` is available through
+`CompiledUniverse.get_level(name).settings`. See [level settings](../config-schemas/declarations.md#level-settings).
 
 > **Open question for John:** Is a tier a property of a family (as above), of a field (so
-> `curriculum.enabled_actions` can be physics while `curriculum.episode.time_limit` is a user
+> `level.enabled_actions` can be physics while `level.episode.time_limit` is a user
 > setting), or of a file the user is given? And must every tier live in the pack, or may operator
 > config live outside it and still be hashed?
 
@@ -507,8 +557,8 @@ and learner replay, brain memory, run horizon and world count are cross-checked
 
 Not built, and needed by `AGENTS.md`'s agent model:
 
-- **Agent groups** as declarations: how many instances of which variable group live in each
-  world (today implied: one per world, S1).
+- **Several agents per world.** A44 requires one agent group with capacity 1.
+  A45 adds the agent axis needed for greater capacity.
 - **Brain binding and scoping:** a brain bound to all, half, one or a random set of agents, so
   several brains can compete in one run.
 - **Explicit agent/brain pairings** the user nominates.
@@ -546,12 +596,11 @@ a large inert surface. What still parses and does nothing on main 07b865072:
 
 The last three rows are VFS surface and were not rechecked on this pass; `VFS.md` owns them.
 
-*Landed since (#125, 00f971ec):* `for_each … as:` is deleted, and `for_each: active_effects` is
-refused at compile (`[EFFECT-COMPILE]`). `max_active_effects` now has a ceiling of 64 per scope
-(`universe/validation/limits.py:27`), but a budget of 0 still parses (`Field(ge=0)`,
-`config/effects_config.py:330`). Item `tags` are still required and unread
-(`config/items_config.py:140-144`), and `clamp` and `last_write_wins` still store as `overwrite`
-(`STORING_COMPOSITIONS`, `vfs/vtc.py:646`). The remaining rows are lane 2 work under q25.
+In 0.2.1 `for_each … as:`, item `tags`, the `clamp` and `last_write_wins`
+compositions and the separate rule `effect` key are gone. `telemetry_label`
+identifies the write in diagnostics. `for_each: active_effects` is refused.
+`max_active_effects` is capped at 64 per scope and must be positive for
+every scope with a declared effect.
 
 > **Decided (q25), partly built:** Each row is either built out or refused at compile, as one rule of
 > the compiler: a field is accepted only if some compiled product or runtime path reads it, and a
@@ -593,10 +642,10 @@ are "value add" (`PRIMITIVES.md` §1). The compiler side of that:
 John (11 Dec 2026): "we might find that yaml isn't a good fit anyway as we add more complexity".
 Nothing in the design depends on YAML as such. The contract is the **compiled, hashed artifact**:
 declaration hashes are taken over resolved values, not text or source locations (§9), so the same
-world written in another format would compile to the same identity. Only three things touch the
-format today: the parser and its strict DTOs (stage 1, §2), `config_hash`, which fingerprints the
-normalised YAML for the cache and is not an identity (§8.2), and diagnostics, which locate errors by
-file and line (§6). A different authoring format, or several, could sit behind the parser as long
+world written in another format would compile to the same identity. The parser and its strict
+DTOs handle the authoring format in stages 0 and 1 (§2). The cache fingerprints source paths and
+captured YAML text (§8.2), and diagnostics locate errors by file and line (§6).
+A different authoring format, or several, could sit behind the parser as long
 as each lowers to the same DTOs and keeps located diagnostics.
 
 The planned front end that writes configs (HLD.md §1.1) also lowers the pressure on the format:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
@@ -9,11 +10,14 @@ from typing import Any
 import torch
 
 from townlet.config.effects_config import EffectScope
-from townlet.effects.context import ExecutionContext
+from townlet.effects.catalog import DurationProgram
+from townlet.effects.collections import COLLECTION_RESOLVERS
+from townlet.effects.context import DepartedCollectionOwnerError, ExecutionContext
 from townlet.effects.scheduler import EffectInstanceId
-from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.schema import OBJECT_WRITES, CommandNode, CommandType
 from townlet.vfs.namespace import (
     AFFORDANCE_PIPELINE,
+    EFFECT_DURATION,
     EFFECT_PIPELINE,
     INTERACTION_PIPELINE,
     ItemBinding,
@@ -25,6 +29,7 @@ from townlet.vfs.schema import VariableScope
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
+from townlet.world.expression.domain import ExpressionDomainError
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 
@@ -124,8 +129,14 @@ class CommandExecutor:
         self._scopes.append(scope)
         try:
             for command in commands:
+                if not context.bound_item_is_live():
+                    break
                 self._preflight_command(command, context)
                 self._dispatch(command, context)
+        except DepartedCollectionOwnerError:
+            # A sibling iteration removed self. End just the list that needs
+            # its collection. Other live elements still get their own turn.
+            return
         finally:
             self._scopes.pop()
 
@@ -142,12 +153,15 @@ class CommandExecutor:
             if command.target_ast is not None:
                 from townlet.effects.admission import permission_denial_rng
 
-                with permission_denial_rng():
+                with permission_denial_rng(context):
                     self._execute_spawn_effect(command, context)
             else:
                 self._execute_spawn_effect(command, context)
         elif command.type == CommandType.SPAWN_ITEM:
             self._execute_spawn_item(command, context)
+        elif command.type in OBJECT_WRITES:
+            if context.row_is_live(context.world_row()):
+                self._execute_object_write(command, context)
         elif command.type == CommandType.SAMPLE:
             self._execute_sample(command, context)
         elif command.type == CommandType.IF:
@@ -182,6 +196,8 @@ class CommandExecutor:
             path = command.sample_store_path
         if path is not None:
             context.authorize_write_path(path)
+        if command.type in OBJECT_WRITES:
+            context.object_target(command.type.value)
         if command.type == CommandType.SPAWN_ITEM and command.initial_state:
             if command.item_type is None:
                 raise ValueError("spawn_item overrides require a declared item type")
@@ -189,13 +205,17 @@ class CommandExecutor:
                 raise ValueError("spawn_item overrides require an item manager")
             context.item_manager._authorize_spawn_state(command.item_type, command.initial_state)
         if command.type == CommandType.FOR_EACH:
-            if command.collection == "inventory_items":
-                children = self._inventory_item_contexts(context)
+            if command.collection is not None and command.collection not in COLLECTION_RESOLVERS:
+                if context.owner_departed(command.collection):
+                    return
+                children = self._for_each_contexts(command, context)
             else:
                 # Ordinary agent roles are independent of the selected row.
                 # Do not evaluate a collection expression or resolver while
                 # scanning a compound command's possible write policies.
-                children = [context.copy(target_index=None, target_is_item=False)]
+                # The item and world stay bound when the agent target changes.
+                # Bare writes can be denied even before a row is selected.
+                children = [context]
             for child in children:
                 for nested in command.body or []:
                     self._preflight_command(nested, child)
@@ -281,6 +301,8 @@ class CommandExecutor:
             target_value = int(evaluated.item())
 
         if target_value == "self":
+            if not context.self_item_is_live():
+                return
             if context.self_index is None:
                 raise ValueError("self_index not set - cannot use 'self' target")
             target_idx = context.self_index
@@ -317,11 +339,15 @@ class CommandExecutor:
             worlds = [world] if context.row_is_live(world) else []
 
         for world in worlds:
+            if scope is EffectScope.ITEM and context.vfs_registry is not None:
+                if context.vfs_registry.get_item_profile_for_index(target_idx) is None:
+                    raise ValueError(f"spawn_effect {command.effect_id!r} requires a live item at row {target_idx} in world {world}")
             context.effect_manager.spawn_effect(
                 effect_id=command.effect_id,
                 target_entity_id=target_idx,
                 intensity=command.intensity,
-                current_step=context.effect_manager.current_step,
+                # Actions and due work can spawn before the manager advances to this tick.
+                current_step=context.current_tick,
                 vfs_registry=context.vfs_registry,
                 spawn_depth=context.spawn_depth,  # manager increments for the spawned effect's on_spawn
                 agent_positions=context.agent_positions,
@@ -330,6 +356,59 @@ class CommandExecutor:
                 substrate=context.substrate,
                 world=world,
             )
+
+    def _execute_object_write(self, command: CommandNode, context: ExecutionContext) -> None:
+        """Each primitive changes one reference, spatial placement, or object lifetime."""
+        manager = context.item_manager
+        assert manager is not None
+        item = context.object_target(command.type.value)
+        world = context.world_row()
+        if command.type == CommandType.ATTACH:
+            if command.target == "self":
+                if not context.self_item_is_live():
+                    return
+                index, is_item = context.self_index, context.self_is_item
+            else:
+                index, is_item = context.target_index, context.target_is_item
+            if index is None or manager.attach_item(item.instance_id, index=index, is_item=is_item) is None:
+                raise ValueError(f"World {world}: invalid attachment of instance {item.instance_id} to {command.target!r}")
+        elif command.type == CommandType.UNPLACE:
+            manager.unplace(item.instance_id)
+        elif command.type == CommandType.PLACE:
+            if not context.self_item_is_live() and command.position in ("self", "random"):
+                return
+            strategy, origin, explicit = self._position_source(command, context)
+            manager.place_item(item.instance_id, manager.find_spawn_location(world, strategy=strategy, origin=origin, explicit=explicit))
+        elif command.type == CommandType.REMOVE_ITEM:
+            manager.despawn_item(item.instance_id, context.current_tick)
+        else:
+            assert command.collection is not None
+            path, owner = context.collection_address(command.collection)
+            if command.type == CommandType.INSERT:
+                changed = manager.collections.add(world, path, item, slot=command.slot, owner=owner)
+            else:
+                changed = manager.collections.remove(world, path, item, owner=owner)
+            if not changed:
+                raise ValueError(
+                    f"World {world}: cannot {command.type.value} {item.item_type!r} instance {item.instance_id} "
+                    f"at {command.collection!r}. Check membership and available slots in the action predicate or an if."
+                )
+
+    @staticmethod
+    def _position_source(command: CommandNode, context: ExecutionContext) -> tuple[str, tuple[Any, ...] | None, tuple[Any, ...] | None]:
+        """A spatial selector has the same meaning for newly created and existing objects."""
+        raw = command.position
+        if raw in ("self", "random"):
+            if context.self_index is None:
+                raise ValueError(f"self_index required for position '{raw}'")
+            return raw, CommandExecutor._entity_position(context, context.self_index, is_item=context.self_is_item), None
+        if raw == "target":
+            if context.target_index is None:
+                raise ValueError("target_index required for position 'target'")
+            return raw, CommandExecutor._entity_position(context, context.target_index, is_item=context.target_is_item), None
+        if isinstance(raw, (list, tuple)):
+            return "explicit", None, tuple(raw)
+        raise ValueError(f"Invalid position: {raw}")
 
     def _execute_spawn_item(self, command: CommandNode, context: ExecutionContext) -> None:
         """Execute spawn_item command.
@@ -353,59 +432,49 @@ class CommandExecutor:
         if command.quantity is None:
             raise ValueError(f"spawn_item '{item_type}' requires a declared quantity")
 
-        # Resolve position using ItemManager helper (fail-forward on unsupported)
-        raw_position = command.position
-        origin = None
-        explicit_coords = None
-        strategy: str
-
-        if raw_position in ("self", "random"):
-            if context.self_index is None:
-                raise ValueError(f"self_index required for position '{raw_position}'")
-            origin = self._entity_position(context, context.self_index, is_item=context.self_is_item)
-            strategy = str(raw_position)
-        elif raw_position == "target":
-            if context.target_index is None:
-                raise ValueError("target_index required for position 'target'")
-            origin = self._entity_position(context, context.target_index, is_item=context.target_is_item)
-            strategy = "target"
-        elif isinstance(raw_position, (list, tuple)):
-            explicit_coords = tuple(raw_position)
-            strategy = "explicit"
-        else:
-            raise ValueError(f"Invalid position: {command.position}")
-
         for target_world in context.live_worlds():
             for _ in range(command.quantity):
+                # Each success body can move or remove its creator before
+                # the next attempt, including through another collection.
+                if not context.bound_item_is_live():
+                    return
+                if not context.self_item_is_live() and command.position in ("self", "random"):
+                    return
+                strategy, origin, explicit_coords = self._position_source(command, context)
                 position = context.item_manager.find_spawn_location(
                     target_world,
                     strategy=strategy,
                     origin=origin,
                     explicit=explicit_coords,
                 )
-                context.item_manager.spawn_item(
+                created = context.item_manager.spawn_item(
                     target_world,
                     item_type=item_type,
                     position=position,
                     current_tick=context.current_tick,
                     initial_state=command.initial_state,
                 )
+                if created is not None and command.body:
+                    child = context.copy(target_index=created.vfs_index, target_is_item=True, enclosing_item_row=None)
+                    self._run_nested(command.body, child)
 
     @staticmethod
     def _entity_position(context: ExecutionContext, index: int, *, is_item: bool) -> tuple[Any, ...]:
         """The position of the context's self/target entity: an agent, or an item row.
 
-        A carried item is where its holder is, as its observation token says.
+        Resolve explicit attachments independently of an observer’s projection.
         """
         if is_item:
             assert context.item_manager is not None
             item = context.item_manager.item_at_row(index)
             if item is None:
                 raise ValueError(f"No live item holds arena row {index}; it has no position to spawn at")
-            holder = context.item_manager.holder_of(item)
-            if holder is None:
-                return tuple(item.position)
-            index = holder
+            origin = context.item_manager.spatial_origin(item)
+            if origin is None:
+                raise ValueError(f"Unplaced item {item.instance_id} has no spatial position")
+            if isinstance(origin, tuple):
+                return origin
+            index = origin
         if context.agent_positions is None:
             raise ValueError("agent_positions required to spawn at an agent's position")
         return tuple(context.agent_positions[index].tolist())
@@ -417,6 +486,9 @@ class CommandExecutor:
         dist = (command.sample_distribution or "").lower()
         if not dist:
             raise ValueError("sample command missing distribution")
+        param_asts = command.sample_param_asts
+        if not param_asts:
+            raise ValueError("sample command requires compiled sample parameters")
 
         eval_ctx = self._make_eval_context(context, effect=context.effect)
         evaluator = Evaluator(eval_ctx.frame, eval_ctx)
@@ -439,8 +511,6 @@ class CommandExecutor:
 
         target_tensor = context.get_path(command.sample_store_path)
         shape = tuple(target_tensor.shape)
-
-        param_asts = command.sample_param_asts or {}
 
         if dist == "uniform":
             min_val = _eval_ast(param_asts["min"])
@@ -533,24 +603,6 @@ class CommandExecutor:
         for child_context in children:
             self._run_nested(command.body or [], child_context)
 
-    def _inventory_item_contexts(self, context: ExecutionContext) -> list[ExecutionContext]:
-        """Inspect current qualified inventory policies without evaluating expressions."""
-        inventory = context.inventory
-        if inventory is None:
-            raise ValueError("inventory required for 'inventory_items' collection")
-        if context.self_index is None:
-            raise ValueError("self_index required for 'inventory_items' collection")
-        contexts = []
-        for slot in inventory.slots[context.self_index]:
-            instance_id = int(slot.item())
-            if instance_id < 0:
-                continue
-            item = inventory.items.get(instance_id)
-            if item is None:
-                raise ValueError(f"Item instance {instance_id} not found in inventory metadata")
-            contexts.append(context.copy(target_index=item.vfs_index, target_is_item=True))
-        return contexts
-
     def _for_each_contexts(self, command: CommandNode, context: ExecutionContext) -> list[ExecutionContext]:
         """Resolve the complete target set without mutating any target."""
         from townlet.effects.collections import MAX_COLLECTION_SIZE, resolve_collection
@@ -558,6 +610,11 @@ class CommandExecutor:
         # Resolve collection to list of indices (resolver or expression)
         indices = []
         collection_type = command.collection
+        if collection_type and collection_type not in COLLECTION_RESOLVERS:
+            assert context.item_manager is not None
+            path, owner = context.collection_address(collection_type)
+            members = context.item_manager.collections.items(context.world_row(), path, owner=owner)
+            return [context.copy(target_index=item.vfs_index, target_is_item=True, enclosing_item_row=None) for item in members]
         if collection_type:
             indices = resolve_collection(
                 collection_type=collection_type,
@@ -583,29 +640,17 @@ class CommandExecutor:
 
         contexts: list[ExecutionContext] = []
         for idx in indices:
-            target_idx = idx
-            target_is_item = collection_type == "inventory_items"
-            if not target_is_item:
-                # An agent element is an agent row; it must live in the pipeline's world.
-                context.require_same_world(f"for_each element agent {idx}", idx)
-            # For inventory_items, map instance_id -> vfs_index if available
-            if target_is_item:
-                inventory = context.inventory
-                if inventory is None:
-                    raise ValueError("inventory required for 'inventory_items' collection")
-                item = inventory.items.get(idx)
-                if item is None:
-                    raise ValueError(f"Item instance {idx} not found in inventory metadata")
-                target_idx = item.vfs_index
-
-            # Create child context with target_index set to current iteration element
-            child_context = context.copy(
-                target_index=target_idx,  # For items, this is vfs_index
-                target_is_item=target_is_item,
-            )
-
-            contexts.append(child_context)
+            context.require_same_world(f"for_each element agent {idx}", idx)
+            contexts.append(self._agent_child(context, idx))
         return contexts
+
+    @staticmethod
+    def _agent_child(context: ExecutionContext, index: int) -> ExecutionContext:
+        """Selecting an agent preserves the enclosing item."""
+        enclosing = context.enclosing_item_row
+        if context.target_is_item:
+            enclosing = context.target_index
+        return context.copy(target_index=index, target_is_item=False, enclosing_item_row=enclosing)
 
     def _execute_switch(self, command: CommandNode, context: ExecutionContext) -> None:
         """Execute switch/case (equality-based, first-match wins)."""
@@ -640,6 +685,18 @@ class CommandExecutor:
 
     def _execute_delay(self, command: CommandNode, context: ExecutionContext) -> None:
         """Enqueue delayed commands via scheduler (if available)."""
+        # A previous collection iteration may already have removed the owner.
+        if not context.self_item_is_live():
+            return
+        if context.effect is not None:
+            # A final hook cannot outlive its owner. A running command list
+            # can also replace its own effect before reaching this delay.
+            # Neither case should draw a tick count or consume queue capacity.
+            if context.effect_ending:
+                return
+            assert context.effect_manager is not None
+            if not context.effect_manager.is_active(context.effect, index=None):
+                return
         if command.delay_ticks_ast is None:
             raise ValueError("delay command missing compiled ticks AST")
 
@@ -662,6 +719,7 @@ class CommandExecutor:
             "target_index": context.target_index,
             "self_is_item": context.self_is_item,
             "target_is_item": context.target_is_item,
+            "enclosing_item_row": context.enclosing_item_row,
             "spawn_depth": context.spawn_depth,
             "effect": context.effect,
             # A delayed block runs under the mask that was live when it was scheduled,
@@ -686,6 +744,7 @@ class CommandExecutor:
             scope = "item" if context.self_is_item else "agent"
 
         scheduler.schedule(
+            world=context.world_row(),
             commands=command.delay_commands or [],
             delay_ticks=delay_ticks,
             scope=scope,
@@ -704,7 +763,50 @@ class CommandExecutor:
             return context.streams.world_rng(context.world_row(), device)
         return None
 
+    @staticmethod
+    def evaluate_duration(program: DurationProgram, context: ExecutionContext) -> int:
+        """Settle once in the admitted target's world, without the caller's lets or lifecycle counters."""
+        assert context.effect is not None
+        row = CommandExecutor._bind_eval_context(context, EFFECT_DURATION, {"intensity": context.effect.intensity}, {})
+        evaluator = Evaluator(row.frame, row)
+        result = evaluator.evaluate(program.ast)
+        world = context.world_row()
+        evaluator.check_live(result, site=program.site, live=None, world_offset=world)
+        if result.kind not in {"int", "float"} or result.rank != 0 or not isinstance(result.value, torch.Tensor):
+            raise ExpressionDomainError(program.site, (world,))
+        ticks = result.value.item()
+        if not 0 < ticks < (1 << 63) or (isinstance(ticks, float) and (not math.isfinite(ticks) or not ticks.is_integer())):
+            raise ExpressionDomainError(program.site, (world,))
+        return int(ticks)
+
+    def matches(self, node: ASTNode, context: ExecutionContext, *, site: str) -> bool:
+        """Resolve a checked, draw-free candidate predicate in the selected object's world."""
+        from townlet.world.expression.ast_nodes import Constant
+
+        if isinstance(node, Constant):
+            return bool(node.value)
+        row = self._bind_eval_context(context, INTERACTION_PIPELINE, {}, {})
+        return bool(_as_condition(_row_operand(Evaluator(row.frame, row), node, context, site), site).item())
+
     def _make_eval_context(self, context: ExecutionContext, effect: Any | None) -> ExprExecutionContext:
+        read_context: ReadContext
+        counters: dict[str, float] = {}
+        if effect is not None:
+            read_context = EFFECT_PIPELINE
+            counters.update(intensity=effect.intensity, elapsed_ticks=effect.elapsed_ticks, duration_remaining=effect.duration_remaining)
+        elif context.affordance_row is not None:
+            read_context = AFFORDANCE_PIPELINE
+        else:
+            read_context = INTERACTION_PIPELINE
+        return self._bind_eval_context(context, read_context, counters, self._scopes[-1] if self._scopes else {})
+
+    @staticmethod
+    def _bind_eval_context(
+        context: ExecutionContext,
+        read_context: ReadContext,
+        counters: dict[str, float],
+        lets: dict[str, tuple[str, torch.Tensor]],
+    ) -> ExprExecutionContext:
         """Bind and place the pipeline's one world, preserving its leading axis."""
         world = context.world_row()
         selection = slice(world, world + 1)
@@ -715,13 +817,6 @@ class CommandExecutor:
             () if registry is None else registry.variables.values(),
             item_profiles={} if registry is None else registry.item_profiles,
         )
-        read_context: ReadContext
-        if effect is not None:
-            read_context = EFFECT_PIPELINE
-        elif context.affordance_row is not None:
-            read_context = AFFORDANCE_PIPELINE
-        else:
-            read_context = INTERACTION_PIPELINE
         item = context.bound_item()
         values: dict[str, torch.Tensor] = {}
         # Every bounded variable's declared bounds, for fraction(): the registry's, and the bound
@@ -744,14 +839,9 @@ class CommandExecutor:
                 read_context = read_context.with_item(ItemBinding.of_profile(profile))
                 values.update({f"item.{name}": value.unsqueeze(0) for name, value in context.read_item_state(item).items()})
                 bounds.update({f"item.{name}": bound for name, bound in registry.item_bounds[profile].items()})
-        if effect is not None:
-            values.update(
-                intensity=torch.tensor([effect.intensity], device=device),
-                elapsed_ticks=torch.tensor([effect.elapsed_ticks], device=device, dtype=torch.float32),
-                duration_remaining=torch.tensor([effect.duration_remaining], device=device, dtype=torch.float32),
-            )
-        if self._scopes and self._scopes[-1]:
-            lets = self._scopes[-1]
+        for name, counter in counters.items():
+            values[name] = torch.tensor([counter], device=device, dtype=torch.float32)
+        if lets:
             read_context = replace(read_context, locals={**read_context.locals, **{name: kind for name, (kind, _) in lets.items()}})
             values.update({name: value for name, (_, value) in lets.items()})
         layout = context.affordance_layout
@@ -764,9 +854,11 @@ class CommandExecutor:
             None if positions is None else positions[selection].to(dtype=torch.float32, device=device),
             None if layout is None else AffordanceLayout(layout.positions[selection].to(dtype=torch.float32, device=device), layout.slots),
             None,
-            self._random_stream(context, device),
+            CommandExecutor._random_stream(context, device),
             None,
             substrate=context.substrate,
             variable_bounds=bounds,
+            day_length=None if registry is None else registry.day_length,
             interactions=None,
+            collection_read=context.collection_read(),
         )

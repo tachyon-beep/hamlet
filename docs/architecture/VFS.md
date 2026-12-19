@@ -6,19 +6,20 @@ Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
 
 File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since*
 notes mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree,
-the note is current.
+the note is current. **A44 update, 19 December 2026.** Sections 3, 5 and 7–9 describe
+declaration schema 5. Historical source locations refer to the revisions named above.
 
 **Audience:** engineers working on the engine, the compiler or the brain; designers who want
 to know what a declared variable *is* once it is compiled.
 
 **How to read this document.** It is the design of the VFS ABI. The authoring contracts
 (every field, every refusal) live in the config-schema pages and are not repeated here:
-[variables](../config-schemas/variables.md), [expressions](../config-schemas/expressions.md),
+[groups](../config-schemas/groups.md), [variables](../config-schemas/variables.md),
+[expressions](../config-schemas/expressions.md),
 [rules](../config-schemas/rules.md), [terminals](../config-schemas/terminals.md). The README is
 the status authority for what ships; this document says what is built and what is designed,
-and marks the difference. Sections marked *(target, not built)* are design; everything else
-describes main at 07b865072, with file:line evidence, and *Landed since* notes bring it to main
-00f971ec.
+and marks the difference. Sections marked *(target, not built)* are design.
+The dated notes distinguish the historical implementations from A44.
 
 Related documents: [UAC](UAC.md) (the world-rules surface that compiles down to VFS),
 [COMPILER](COMPILER.md), [STRATA](STRATA.md) (position and space, which are not VFS state),
@@ -36,7 +37,7 @@ may read and write each value, the compiled observation built from it, and the c
 transition schedule (the **VFS Transition Compiler**, VTC) that changes it each tick.
 
 ```text
-UAC declarations (variables, actions, affordances, rules, terminals, drive)
+UAC declarations (groups, variables, actions, affordances, rules, terminals, drive)
         │  compiled by the universe compiler
         ▼
 VFS  ── one variable store, with scopes, bounds, lifetimes and an access policy per variable
@@ -59,34 +60,41 @@ Two things follow from John's framing of the kit:
   first half's raw material. (Whether that world compiles today, given the families a pack
   must still declare, is checked in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md); this
   pass did not compile it.)
-- **VFS is where "an agent is a coherent group of variables that can be instanced" has to
-  live.** Today it does not: the store has one implicit agent per world (§3.3, S1). §9-§11 set
-  out what VFS must grow to carry John's agent model; [AGENTS](AGENTS.md) carries the rest of
-  it (brain binding, scoping, pairings).
+- **An agent is an instance of a named group of variables.** In A44 every world has
+  exactly one agent. The group declares capacity 1. §9 explains how the same declaration
+  mechanism gives items and affordances their state. [AGENTS](AGENTS.md) covers the
+  proposed extension to several agents and brain bindings.
 
 The high-school example ("just declare an agent, health, money, tiredness and then give them a
 job and a bed") is, in VFS terms, three bounded `agent` variables. The job and the bed are
-affordances ([UAC](UAC.md)) whose interactions write them:
+affordances ([UAC](UAC.md)) whose interactions write them. Here is the agent group
+alone. A pack with a job and a bed adds their two affordance groups to the same list.
 
 ```yaml
-variables:
+groups:
   version: "1.0"
-  item_profiles: []
-  declarations:
-  - {id: health,    scope: agent, type: scalar, lifetime: episode, semantic_type: custom,
-     initial_value: 1.0, bounds: [0.0, 1.0], readable_by: [engine, agent], writable_by: [engine],
-     exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}}
-  - {id: money,     scope: agent, type: scalar, lifetime: episode, semantic_type: custom,
-     initial_value: 0.0, bounds: [0.0, 100.0], readable_by: [engine, agent], writable_by: [engine],
-     exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}}
-  - {id: tiredness, scope: agent, type: scalar, lifetime: episode, semantic_type: custom,
-     initial_value: 0.0, bounds: [0.0, 1.0], readable_by: [engine, agent], writable_by: [engine],
-     exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}}
+  traits: {}
+  member_traits: {}
+  groups:
+    - name: student
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        - {id: health, type: scalar, lifetime: episode, semantic_type: custom, expression: null,
+           initial_value: 1.0, bounds: [0.0, 1.0], readable_by: [engine, agent], writable_by: [engine],
+           exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}}
+        - {id: money, type: scalar, lifetime: episode, semantic_type: custom, expression: null,
+           initial_value: 0.0, bounds: [0.0, 100.0], readable_by: [engine, agent], writable_by: [engine],
+           exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}}
+        - {id: tiredness, type: scalar, lifetime: episode, semantic_type: custom, expression: null,
+           initial_value: 0.0, bounds: [0.0, 1.0], readable_by: [engine, agent], writable_by: [engine],
+           exposed_to: [agent], normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}}
 ```
 
-Every field this sketch needs is written out; the fields it omits are ones the validator treats
-as absent rather than as hidden behaviour (§4.1). This sketch has not been compiled in
-this pass; the full pack is in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md).
+See the [reference experiments](REFERENCE_EXPERIMENTS.md) for the design and
+[groups.yaml](../../configs/test/items_smoke/groups.yaml) for a complete group family
+with an agent, three item groups and an affordance.
 
 ---
 
@@ -98,7 +106,7 @@ this pass; the full pack is in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md)
 | Meters are bounded `agent` variables; depletion, recovery and cascades are authored `rules`, a lethal bound an authored terminal | Built (#121, 12 Dec): the `bars` family and the `meter` token are deleted (§3.2, §5.3) | At 00f971ec: no `bars` entry in `FAMILIES` (`universe/families.py:394-523`); `configs/default_curriculum/rules.yaml`, `terminals.yaml` |
 | Scopes `global`, `agent`, `item`, `affordance` | Built | `vfs/schema.py:48-59` |
 | Several agents in one world (scopes or storage that relate two agents) | Target (not built): S1 | `vfs/registry.py:188` (`self.num_worlds = num_agents`); README "Several agents in one world: Intended" |
-| Variable groups instanced as agents and items | Target (not built) | §9 |
+| Named agent, item and affordance groups with fixed capacity | Built in A44 | §9, `universe/dto/group_table.py` |
 | Static access control, actors `engine` and `agent` | Built | `vfs/access_policy.py:6-31`; `vfs/registry.py:1078-1110` |
 | Richer actors (other agents, roles, brains) | Target (not built) | §11 |
 | `readable_by: [agent]` on an unexposed variable | Built but has no reader | the only `reader="agent"` call sites are token publishers (`environment/token_publishers.py:861, 1029, 1197, 1226`), which bind exposed variables only |
@@ -109,17 +117,17 @@ this pass; the full pack is in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md)
 | Normalisation `none`, `zscore`, `one_hot`, `rank_scaled`, `masked_value` | Parses but inert (can never compile) | normalisation exists only at exposure (`config/variables_config.py:126-127`), and exposure refuses these five (`token_spec.py:999-1031`) |
 | Expression variables (derived state), mark-and-sweep evaluation, history operators, counter-based draws | Built | `vfs/profiles.py`, `vfs/evaluator.py`, `vfs/history.py`, `vfs/random_draws.py` |
 | Expression type and shape checking, domain errors | Built | `world/expression/type_checker.py`, `world/expression/domain.py`; #91 |
-| Filtered reductions over a group's instances, `*_over(group, var, where:, empty:)` (q27) | Target (not built). *Landed against q27 (#123, 13 Dec):* unfiltered `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents`, `all_agents`, to be replaced | At 00f971ec: `world/expression/functions.py:1582-1638` (kernels), `:2091-2151` (registrations); §10 |
-| Inventory predicates (`has_item`, `count_items`) | Target (not built) | `docs/config-schemas/expressions.md:1229` |
-| `time_in_window` on a day other than 24 ticks | Built (#121) with an explicit `period` argument, against q32 (period from `day_length`, not built yet) | At 00f971ec: `world/expression/functions.py:2408-2420` (`time_in_window(time, start, end, period)`) |
-| `simplex_noise` as its own field | Not built (alias of `perlin_noise`) | `world/expression/functions.py:2133-2137` |
+| Filtered reductions (`*_over`, q27) | Built for one agent per world. Group arguments remain pending. | [Expressions](../config-schemas/expressions.md), §10 |
+| Held-item counts, with an optional group filter | Built in A44 | §7, `world/expression/functions.py` |
+| `time_in_window` on a day of any length | Built with the level's active `day_length` (q32) | `world/expression/functions.py` |
+| Gradient noise | `perlin_noise` is the sole name | `world/expression/functions.py` |
 | Transition phase graph, eleven named phases | Built | `vfs/transition_graph.py:25-39`; #91 |
 | Action writes, occupancy claims, interaction progress, transition `rules`, bounds clamps | Built (the generated meter programs went with `bars`, #121) | At 00f971ec: `vfs/transition_schedule.py:37-45`; `vfs/vtc.py` |
 | `rules` in a shipped pack | Built (#121): the survival worlds author their meters' dynamics as rules | At 00f971ec: `configs/default_curriculum/rules.yaml` and others |
 | Compile-time write type and shape checks | Built | `vfs/vtc.py:564-627` (`_write_shape_refusal`, `_element_payload_refusal`); code `VTC-WRITE-TYPE` |
 | Compositions `overwrite`, `additive_delta`, `multiplicative_modifier`, `min`, `max`, `priority_write`, `claim_if_free`, `capacity_claim` | Built | `vfs/vtc.py:630-655` |
-| Compositions `clamp` and `last_write_wins` as distinct modes | Parses but inert (both behave as `overwrite`) | `vfs/vtc.py:630` (`_STORING_COMPOSITIONS`) |
-| `telemetry_label` on writes and the rule `effect` label | Parses but inert (no emitter) | labels appear only in refusal and assertion messages in `vfs/vtc.py`; nothing in `environment/`, `demo/`, `population/` or `recording/` reads them |
+| `clamp` and `last_write_wins` as compositions | Removed in 0.2.1 | Use `overwrite`. Declare write bounds separately in `clamp`. |
+| `telemetry_label` on writes | Used for diagnostics | A null rule-write label resolves to `rule_id:variable_id`. Labels do not affect resume identity. |
 | `NotImplementedError` branches in generated programs | Unreachable | `vfs/vtc.py:1440, 1507, 1509, 1607, 1609`; their compilers fix the composition and condition (`vfs/vtc.py:2940, 3053-3055, 3150-3152`) |
 | Identity hashes (`variable_schema_hash` ... `vfs_hash`) and the checkpoint identity gate | Built | `vfs/schema_hashes.py:19-66`; `universe/compiler.py:566-573`; `training/checkpoint_utils.py:598-632` |
 | Variables created at run time | Target (not built) | README; the registry's dynamic mode was deleted |
@@ -132,9 +140,9 @@ this pass; the full pack is in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md)
    Rewards and endings are declared (drive terms, terminals), not engine code.
 2. **No hidden defaults.** Every declaration field is required and written out, `null`
    included. Where the code still carries a default, it is a gap to close (§4.1, §12).
-3. **State is typed.** A variable declares type, shape, scope, lifetime, bounds, initial value
-   and access policy. The compiler proves the type *and* the row shape of every expression and
-   write.
+3. **State is typed.** The declaration supplies type, shape, lifetime, bounds,
+   initial value and access policy. Its location determines scope. The compiler
+   proves the type and row shape of every expression and write.
 4. **Visibility is modelled.** Read access and exposure say what an observer may know, not only
    what code may touch. Today the only observers are the engine and "the agent" (§4, §11).
 5. **The observation layout is an ABI.** It is compiled, hashed and checked at resume, never
@@ -153,38 +161,39 @@ this pass; the full pack is in [REFERENCE_EXPERIMENTS](REFERENCE_EXPERIMENTS.md)
 
 ### 3.1 The declaration
 
-A pack has exactly one `variables` declaration (pack scope only; a copy under `levels/` is
-refused). Each entry declares `id`, `scope`, `type`, `lifetime`, `semantic_type`, an initial
-value (or a tensor `initial_value_mode`), `bounds`, `readable_by`, `writable_by` and
-`exposed_to`, plus `normalization` when exposed, `expression` for derived state and `profile`
-for item state. The contract, with every refusal, is
-[variables.md](../config-schemas/variables.md); the DTO is
-`config/variables_config.py` (`VariableDeclaration`, `extra="forbid"`).
+A pack declares the world's own variables in `variables.declarations`. The
+[groups](../config-schemas/groups.md) family declares all other variables in each
+group's `members` list. Both families have pack scope. The loader binds each
+[variable](../config-schemas/variables.md) to its scope and, for item members,
+to its owning roster. An authored `scope` or `item_profile` on a variable is an error.
+A stored variable has `expression: null` and either a literal `initial_value` or a
+supported initialiser. Only exposed variables carry `semantic_type` and `normalization`.
 
 | Field | What it decides |
 | --- | --- |
-| `scope` | which instances hold a value (§3.3) |
+| Location in the pack | The scope the compiler supplies to `VariableDeclaration` (§3.3) |
 | `type` | `scalar` (float32), `bool`, fixed or N-wide int/float vectors, references (`agent_ref`, `item_ref`, `affordance_ref`, `effect_ref`), tensors (`vfs/schema.py:449-466`) |
 | `lifetime` | `tick` (reset before each step), `episode` (reset with the environment), `persistent` (carried across resets and saved in checkpoints) |
-| `semantic_type` | `temporal` or `custom` (`vfs/semantic_type.py`); feeds the token descriptor and the clock detector |
+| `semantic_type` | Only exposed variables declare `temporal` or `custom`. The token descriptor and clock detector read this field. |
 | `bounds` | `[low, high]` on a stored numeric scalar of any scope, or `null`; the engine clamps a bounded variable after every write that fires and at `clamp_and_validate` |
 | `readable_by`, `writable_by`, `exposed_to` | the access policy (§4) |
 | `normalization` | how an exposed value is scaled into its token (§5.2) |
-| `expression` | makes the variable derived: recomputed each instant, never written (§3.5) |
+| `expression` | `null` for stored state, otherwise an expression recomputed each instant (§3.5) |
 
-A variable id is an expression identifier, unique in the roster, and not one of the reserved
-engine names (`tick`, `agent_id`, `self`, `target`, `intensity`, `elapsed_ticks`,
-`duration_remaining`). An `id` is identity: renaming one is a schema break that refuses resume.
+A variable id follows the expression identifier grammar. Agent, world and affordance
+columns share a namespace. An item member id must be unique within its own group.
+The engine reserves bare names such as `tick`, `self` and `count`. Renaming an id changes
+the schema and refuses resume.
 
 ### 3.2 Meters are bounded variables
 
-A meter is a stored, bounded, exposed `agent` scalar declared in `variables`; a level's
-`bars` names it by id and adds its per-tick rates, cascades and lethal flags (#119,
+At 07b865072 a meter was a stored, bounded, exposed `agent` scalar declared in `variables`. A level's
+`bars` named it by id and added its per-tick rates, cascades and lethal flags (#119,
 `config/bars_v2_config.py:225-275`). It is read and written by its bare id like any other
 variable. A lethal flag lowers to a failure terminal ([terminals](../config-schemas/terminals.md)).
 Nothing in VFS treats a meter as "health" or "survival": the name is the designer's.
 
-Two meter-era assumptions remain in the engine (see §4.3 and the open question in §12):
+Two meter-era assumptions remained at that revision (§4.3 and §12).
 
 - **Costs can name only meters.** An affordance's `costs` is checked against the level's
   meters (`universe/validation/semantics.py:840-843`), and movement costs come from each
@@ -226,32 +235,37 @@ are batch-wide; the engine `tick` is written into every row in lockstep. There i
 relates two agents, because no two agents share a world. `pair`, `message`, `zone`, `group` and
 `agent_private` were deleted; a declaration naming one fails at parse.
 
-This is the single biggest gap between VFS and John's agent model. "An agent" today is not a
-group of variables; it is *the* row of the `agent` scope in a world that has exactly one.
-§9 sets out the target.
+The named agent group still has one instance in each world. Lifting that limit
+requires a separate agent axis and a mapping from agent rows to worlds (§9).
 
 References stay in their world: an `agent_ref` in world w names w or -1, an `item_ref` a row of
 world w or -1, checked on every write and restore. A constant reference is refused at compile.
 
 ### 3.4 Affordance and item state
 
-`affordance` state is one row per affordance per world. An affordance-scope scalar may declare
-one initial value per affordance (a mapping keyed by affordance name). Its writers are
-occupancy claims (§6.4) and transition rules; an affordance's own `available_when`, `requires`
-and commands read their own row. Exposed, it publishes one `variable_element` row per
-affordance slot, present when that affordance's token is.
+Each affordance group declares the same ordered member schema. Descriptions may
+differ and each group supplies its own scalar initial values. The loader combines
+the repeated roster into **one registry column per member**, indexed in the level's
+affordance order. Occupancy claims (§6.4) and transition rules write these columns.
+An affordance's own `available_when`, `requires` and commands can read its row.
+Exposed rows follow their affordance's presence.
 
-`item` state is grouped by **item profile**: a named set of variable declarations
-(`item_profiles` in the `variables` declaration), instanced into the item arena as items spawn.
-Item state never enters ordinary registry storage; it is read and written through
-`read_item` / `write_item`, which check the profile variable's policy
-(`vfs/registry.py:1100-1168`). The item arena does not run expressions, vectors, tensors or
-non-episode lifetimes.
+Each item group has its own roster. At spawn the manager binds the instance to
+one row in the world's pooled arena (§9.1). `read_item` and `write_item` check the
+member's access policy. The compiled VFS calls this roster an item profile. An
+item member can be a scalar, bool or reference, with episode lifetime and no
+expression. A member can have the same id in several groups.
 
-Item profiles are the nearest thing VFS has to John's "coherent group of variables that can be
-instanced": a declared group, a fixed per-world capacity, instances created and destroyed at
-run time, state read through a qualified name (`item.<x>`). §9 proposes generalising exactly
-this.
+The same member has different spellings at three interfaces.
+
+| Where | Example | Meaning |
+| --- | --- | --- |
+| Expression inside an item hook | `item.durability` | Read the bound instance in this world |
+| `groups.member_traits` | `medkit:durability` | Name the declaration across all instances |
+| Compiled token binding | `medkit.durability[2]` | Reserve a row for this member at item slot 2 |
+
+The last two spellings cannot select an instance in an expression. Where the
+owner is chosen at run time the member must be available on every possible owner.
 
 ### 3.5 Expression variables (derived state)
 
@@ -304,13 +318,9 @@ affordance and item commands, effects) is refused if its target denies the engin
 is an expression variable (`universe/validation/static_access.py:119-139, 248-277`). Policies
 are part of `variable_schema_hash`, so a changed policy refuses resume.
 
-Nine declaration fields default to `None` in the DTO (`config/variables_config.py:67-81`), but
-most are "absent" markers the validator checks for consistency (`profile`, `dims`, `shape`,
-`initial_value_params`), and `initial_value` is checked for presence (`model_fields_set`).
-`normalization` is the one with a meaning an author meets (`config/variables_config.py:74`): a
-hidden variable may omit it; `expression` (absent means a stored variable) and `description` are
-the others (COMPILER.md §11.1). It is required exactly when
-`exposed_to` is non-empty and refused otherwise (`variables_config.py:126-127`).
+The validator checks the profile, shape and initialization fields against
+scope and type. `normalization` is required for an exposed variable. A
+stored variable must declare `expression: null`. Descriptions are optional.
 
 ### 4.2 What it means today
 
@@ -335,7 +345,7 @@ A useful pattern the closed vocabulary does support is ground truth beside a per
   scope: "agent"
   type: "scalar"
   lifetime: "episode"
-  semantic_type: "custom"
+  expression: null
   initial_value: 1.0
   bounds: null
   readable_by: ["engine"]
@@ -347,6 +357,7 @@ A useful pattern the closed vocabulary does support is ground truth beside a per
   type: "scalar"
   lifetime: "episode"
   semantic_type: "custom"
+  expression: null
   initial_value: 1.0
   bounds: null
   readable_by: ["engine", "agent"]
@@ -430,19 +441,19 @@ one row per item slot. Partial vision does not change the layout: publishers cle
 and payload of out-of-range entities, so full- and partial-vision levels of one pack share a
 token schema.
 
-A token's identity is its declared descriptor (scope, semantic type, normalisation kind and
-bounds, dtype, lifetime, initial value, shape), never its name. Two exposed variables with
-equal descriptors are one token to a permutation-invariant encoder, which the compiler refuses
-under `slot_identity: none` (`TOKEN-IDENTITY`).
+An exposed variable's descriptor includes scope, semantic type, normalisation,
+bounds, dtype, lifetime, initial value and shape. Equal descriptors and equal traits
+leave a set encoder without learned identities unable to distinguish two otherwise
+identical declarations from a single frame. The compiler applies the following
+per-brain rules. A44 extends them to observed item groups (§9.2).
 
 > **John's ruling (12 Dec 2026, token identity, settled in his local Hamlet session):** learned slot identity is
 > re-keyed by the entity it binds (variable id, affordance name, effect id) instead of by static
 > slot. Measured in that session: zero-shot transfer error 0.020 against 0.187 today, as good as
 > designer-declared traits, and it tells effect twins apart. Designer-declared traits come too, in
 > the same lane (John: "Now, in this lane"); that session reports they add no schema or hash cost.
-> Whether entity keying also carries the agent and item join key (§9.2, G-1) is not confirmed here.
-> (Ruled since in v3: it does not; items join through `owner_slot`, agents have no key yet, §9.2,
-> where a defect in that join and its 13 Dec ruling, q53a, are recorded.)
+> Items join through the numeric slot fields described in §9.2 (q53a).
+> Agents have no join key while each world holds one agent.
 
 > **John's ruling (12 Dec 2026, settled in his local Hamlet session; made exact by v3, next
 > box):** the `token_set` brain with a linear row encoder and `mean` pooling stays as a real weak
@@ -480,11 +491,22 @@ under `slot_identity: none` (`TOKEN-IDENTITY`).
 
 *Landed since (#121, 12 Dec; 00f971ec):* the per-level twin rule above is built
 (`binding_findings`, `universe/compilers/observation.py:240`), with the stamps
-(`DegradationKind = Literal["sums_only", "history_only"]`, `universe/dto/token_spec.py:2016`)
-recorded in every run record a comparison reads (the run database, TensorBoard, checkpoints,
-evaluation reports and the regression benchmark) and recomputed on load. `slot_identity: learned`
-is keyed by the declaration it binds (`IdentityKey`, `token_spec.py:1881`), and effects get their
-own table. `check` reports what a level's brain cannot bind, and near-twins.
+(`DegradationKind = Literal["sums_only", "history_only"]`, `universe/dto/token_spec.py:2070` at
+`release-0.2.1` 4ce88bea) recorded in every run record a comparison reads (the run database,
+TensorBoard, checkpoints, evaluation reports and the regression benchmark) and recomputed on
+load. `slot_identity: learned` is keyed by the declaration it binds (`IdentityKey`,
+`token_spec.py:1934` at 4ce88bea), and effects get their own table. `check` reports what a
+level's brain cannot bind, and near-twins.
+
+**A44.** Report R9 (`aliased_item_types` in `universe/compilers/observation.py`)
+checks each pair of declared item behaviours, even if the level spawns neither.
+It compares program names, command lists, duration and cooldown. If the
+behaviours differ, the report checks whether the brain can distinguish the
+selector entries and the exposed members. Learned rows and flat one-hot inputs
+distinguish separate entries. Under `slot_identity: none` the signatures include
+traits. R9 reports equal selectors with no exposed members or, under `none`, equal
+multisets of member signatures. It is advisory. It neither simulates histories
+nor tests whether a trained model can bind a visible value to its owner (§9.2).
 
 > **John's ruling (12 Dec 2026, v3 with ruling D):** declared traits are one root mapping per
 > family (`variables`, `effects`, `affordances`), naming each role and the entities that play it:
@@ -493,11 +515,13 @@ own table. `check` reports what a level's brain cannot bind, and near-twins.
 > vocabulary, so the same word in two families is two traits. Item-profile variables are spelled
 > `profile:id` everywhere (in trait lists, identity keys and reports).
 
-*Landed since (#121):* built. `traits: {role: [entity, ...]}` sits at the root of `variables`,
-`effects` and `affordances` (`TraitRoles`, `config/trait_roles.py:12`; validated by
-`_check_traits` in `universe/families.py`), read as learned vectors shared by everything that
-carries them. Transfer carries learned identity by declaration key and traits by name; anything
-the source lacks keeps the target's value.
+**Schema 5.** `groups.traits` names observed item groups. `groups.member_traits`
+names variable members as `group:member`, including on the agent. World variables
+remain under `variables.traits`. Both sets of variable traits feed the same
+`variable_element` vocabulary. Effects and affordances keep their family mappings.
+A set encoder reads one vector per published trait name per token type. Keyed
+transfer matches identities by declaration and traits by type and name. The
+transfer report also lists group changes and changes in published trait membership.
 
 ### 5.2 Normalisation
 
@@ -523,7 +547,7 @@ above). `rank_scaled` is the one
 kind whose meaning would change, not just become admissible, once several agents share a
 world: ranking across the agents *of one world* is a well-defined social feature.
 
-### 5.3 Pending token change (not landed)
+### 5.3 Token schema changes
 
 The remediation STATUS (deleted by #125) listed one token-schema hash move as the last UAC step: the `meter` token folds into
 `variable_element`, its lethal lanes are deleted, a `structure` (wall) token is added, opening
@@ -537,10 +561,10 @@ meter publishes as `variable_element` rows), the `structure` token is added, ope
 `available_when` conjuncts, and the affordance token carries interaction type, duration and
 position only, with no `open_hour_*` lanes and no command summary
 (`universe/dto/token_spec.py:122, 348-353`). `token_type_schema_hash` moved once
-(`de093a6e9f59924e` to `1bfd0b775e0034eb`, unchanged by #122-#125). Two parts went against or
-short of a ruling: the `structure` token is one slot per blocked cell with no cap, against q30
-([STRATA](STRATA.md) §7.4), and q57 (declare the Q head) did not ride along. Both, with the item
-join fix of §9.2 (q53a), go in the second schema move.
+(`de093a6e9f59924e` to `1bfd0b775e0034eb`, unchanged by #122-#125). In 0.2.1 the transfer
+hash moves to `5381c6505095d490` for region tokens (q30, [STRATA](STRATA.md) §7.4) and
+the item slot field (§9.2, q53a). The conditional item selector in A44
+changes the compact layout only when used. It leaves this payload schema intact.
 
 > **John's rulings (12 Dec 2026):** the identity work in this lane now includes slot identity
 > keyed by entity and designer-declared traits (one root mapping per family), and a twin rule per
@@ -642,8 +666,6 @@ then clamped to its bounds once.
 | --- | --- | --- |
 | `overwrite` | stores the expression value | |
 | `priority_write` | stores the expression value | the later priority wins, by commit order |
-| `clamp` | stores the expression value | **behaves as `overwrite`** (`vtc.py:630`) |
-| `last_write_wins` | stores the expression value | **behaves as `overwrite`** (`vtc.py:630`) |
 | `additive_delta` | current + value | the expression is a delta |
 | `multiplicative_modifier` | current × value | |
 | `min`, `max` | elementwise against current | |
@@ -651,8 +673,8 @@ then clamped to its bounds once.
 | `capacity_claim` | takes the first free slot of N | action writes only; `clamp` high declares N |
 
 Composed results that are non-finite (or leave int64) raise before any clamp, naming the write.
-Clamping is a write parameter and a variable's `bounds`, not a composition, which is why the
-`clamp` composition has nothing left to do.
+The write's `clamp` field limits its result. A variable's `bounds` constrain the
+committed value. Use `overwrite` to store the expression value.
 
 Compile-time checks on every action write and rule (code `VTC-WRITE-TYPE`, with `file:line`):
 the expression and condition type-check against the target's declared type
@@ -680,6 +702,8 @@ declare; `DOCTOR` is a `default_curriculum` affordance). Not compiled in this pa
 custom_actions:
   - name: "CALL_AMBULANCE"
     description: "Pay for emergency care and take the doctor's slot if it is free"
+    when: "true"
+    commands: []
     source_affordance: "DOCTOR"
     writes:
       - variable_id: "occupied_by"
@@ -727,6 +751,7 @@ do, in `configs/default_curriculum/rules.yaml`). Passive depletion:
 
 ```yaml
 - id: "energy_base_depletion"
+  priority: null
   phase: "tick"
   condition: null
   writes:
@@ -735,13 +760,16 @@ do, in `configs/default_curriculum/rules.yaml`). Passive depletion:
       composition: "additive_delta"
       condition: null
       clamp: null
-      effect: null
+      phase: null
+      priority: null
+      telemetry_label: null
 ```
 
 Threshold cascade:
 
 ```yaml
 - id: "low_satiation_hits_energy"
+  priority: null
   phase: "after_tick"
   condition: "satiation < 0.2"
   writes:
@@ -750,7 +778,9 @@ Threshold cascade:
       composition: "additive_delta"
       condition: null
       clamp: null
-      effect: null
+      phase: null
+      priority: null
+      telemetry_label: null
 ```
 
 A threshold relationship between two meters, as a full declaration:
@@ -760,11 +790,14 @@ rules:
   version: "1.0"
   rules:
     - id: "low_health_hits_mood"
+      priority: null
       phase: "after_tick"
       condition: "health < 0.2"
       writes:
         - variable_id: "mood"
-          effect: null
+          phase: null
+          priority: null
+          telemetry_label: null
           expression: "-0.010 * ((0.2 - health) / 0.2)"
           composition: "additive_delta"
           condition: null
@@ -782,11 +815,14 @@ rules:
   version: "1.0"
   rules:
     - id: "seen_stealing_damages_reputation"
+      priority: null
       phase: "after_effects"
       condition: "was_observed and chosen_action == STEAL"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           expression: "-0.15"
           composition: "additive_delta"
           condition: null
@@ -800,11 +836,14 @@ rules:
   version: "1.0"
   rules:
     - id: "ambulance_abuse_social_penalty"
+      priority: null
       phase: "after_effects"
       condition: "chosen_action == CALL_AMBULANCE and health >= 0.7 and mood >= 0.8"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           expression: "-0.10"
           composition: "additive_delta"
           condition: null
@@ -818,11 +857,14 @@ rules:
   version: "1.0"
   rules:
     - id: "observed_help_raises_reputation"
+      priority: null
       phase: "after_effects"
       condition: "chosen_action == HELP"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           condition: "was_observed"
           expression: "0.05"
           composition: "additive_delta"
@@ -836,11 +878,14 @@ rules:
   version: "1.0"
   rules:
     - id: "public_help_increases_reputation"
+      priority: null
       phase: "after_effects"
       condition: "was_observed"
       writes:
         - variable_id: "public_reputation"
-          effect: "reputation_delta"
+          phase: null
+          priority: null
+          telemetry_label: "reputation_delta"
           expression: "0.05"
           composition: "additive_delta"
           condition: null
@@ -853,8 +898,11 @@ file's `yaml` blocks; keep them valid, and keep the `*Illustrative names:*` line
 any rule block that reads `public_reputation` (`tests/.../test_verify_r12_repairs.py:642-651`).
 Write target-design syntax in `text` blocks so that test does not pick it up.
 
-The `effect` label (`reputation_delta` above) is free text that only feeds the derived
-telemetry label; nothing emits it (§1).
+Declare priorities, write phases and telemetry labels even when they inherit.
+With `null`, a rule uses its declaration index, and a write uses the rule's
+phase and adds its own index to the rule's priority. Its diagnostic label is
+then `rule_id:variable_id` unless the write supplies text such as
+`reputation_delta`. Changing that label leaves behavior and resume identity intact.
 
 **Modulation is narrower than a rule.** The `modulations` list of the affordances declaration
 generates `multiplicative_modifier` writes with no condition; a conditioned or differently
@@ -877,27 +925,18 @@ There is no `eval`, no imports, no attribute access and no user-defined function
 deliberate: a designer never writes Python, so anything a designer needs has to be a
 registered primitive.
 
-Gaps in the primitive set that the kit needs:
+The kit relies on the following expression features.
 
-- **No reduction over agents or instances.** Every function is per row: "a function may index
-  or reduce elements only within one frame lane; it never indexes or reduces the world axis"
-  (`world/expression/functions.py:14-15`). variables.md states the absence of cross-world
-  quantities as a contract under S1, because a batch-wide mean would leak one world into
-  another. Reductions over the agents *of one world* are a different thing and need §9 first;
-  see §10 and #117 (`sum_agents`). *Landed since (#123, 13 Dec), against q27:* six unfiltered
-  agent reductions (`sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents`,
-  `all_agents`), admitted only in global expression variables and in rules with a global or
-  affordance target. Under S1 each equals its argument bit for bit (`_agent_rows`,
-  `world/expression/functions.py:1582-1589`). *Not built yet:* the ruled `*_over` family (§10).
-- **No inventory predicates.** `has_item` and `count_items` are not in the registry; an
-  expression cannot read what an agent carries (`expressions.md:1229`). With §9 they become
-  filtered reductions over an item group (§10).
-- **`time_in_window` assumes a 24-tick day** (`functions.py:1290`). *Landed since (#121):* it is
-  `time_in_window(time, start, end, period)` with an explicit period
-  (`world/expression/functions.py:2408-2420` at 00f971ec), against q32. *Not built yet:* the
-  period read from the level's `day_length` ([STRATA](STRATA.md) §9).
-- **`simplex_noise` is an alias of `perlin_noise`** (`functions.py:2133-2137`; still so at
-  00f971ec, `functions.py:1316-1323`).
+- **Within-world reductions.** Under S1 the candidate is the world's one agent. The
+  predicate can exclude it. A reduction never reads a neighboring world (§10).
+- **[Named collections](../config-schemas/expressions.md#named-collections).**
+  `count(inbox)` and `count(inbox, ticket)` read the current world's
+  occupancy. The compiler checks the group against `holds`. A program can
+  test a slot, capacity, membership or location, and iterate the members of
+  an agent, affordance or bound item. A terminal can read a derived agent
+  member. An expression may use only bindings supplied by its context.
+- **Clocks and noise.** In 0.2.1 `time_in_window(time, start, end)` reads the active level's
+  `day_length` ([STRATA](STRATA.md) §9). Gradient noise has one name, `perlin_noise`.
 
 ---
 
@@ -928,126 +967,112 @@ override. If any VFS component changes, the run is a fork, not a continuation. `
 variables are saved in the checkpoint and restored on resume; tick and episode state is not
 (a resume starts a fresh episode).
 
-The compiled artifact schema is `COMPILED_SCHEMA_VERSION = "1.93"` at 00f971ec
-(`universe/compiled.py:257`; it was "1.85" at 07b865072, and #121, #123 and #124 moved it);
-an artifact at any other version is refused and must be recompiled.
+**A44.** The groups declaration participates in resume identity. A schema 4
+pack needs [migration](../../scripts/migration_0_2_1/README.md) and recompilation.
+The change moves the compiled schema from 1.94 to 1.96 and the training checkpoint
+format from 36 to 37. The item selector changes compact layout where present. The
+token payload stays at `token-2.1`. The join setting enters `brain_hash`.
+[COMPILER §9](COMPILER.md#9-identity-and-hashes) separates these contracts.
 
 ---
 
-## 9. Variable groups and instancing *(target, not built)*
+## 9. Variable groups and instancing
 
-John's definition of an agent: not "an embodied unit at a location with HP" but **"a coherent
-group of variables that can be instanced"**. The working definition he accepted is
-**agent = an instanced variable group + a bound brain + an action set**; an item (or
-affordance) is a variable group without a brain. Brain binding, scoping and pairings are in
-[AGENTS](AGENTS.md). This section is what VFS has to provide underneath.
+**Built in A44, 19 December 2026.** A group declares a named roster of state
+and the maximum number of instances per world. The [group family](../config-schemas/groups.md)
+binds that state to an agent, an item type or an affordance. Behaviour is still
+declared separately. An agent combines its state with the level's brain and
+action set. [AGENTS](AGENTS.md) covers the future binding choices.
 
-### 9.1 What exists that points this way
+### 9.1 Capacity and storage
 
-| Today | What it already is | What it lacks |
+The compiler derives a [GroupTable](../../src/townlet/universe/dto/group_table.py)
+for each level. Group names are unique across all three kinds. The table lists
+the agent first, then items in declared group order, then affordances in the
+level's affordance order. It records each group's member ids, capacity and identity,
+the item rosters, each collection, the selected projection and the pooled arena size.
+
+| Kind | Per-world limit | Row binding |
 | --- | --- | --- |
-| `agent` scope | an implicit group: every `agent` variable, one instance per world | a name, more than one instance per world, more than one such group |
-| `item` scope with `item_profiles` | named groups, instanced into a fixed-capacity arena at spawn, destroyed at use | expressions, vectors, non-episode lifetimes; reductions over instances; a brain |
-| `affordance` scope | one group, instanced once per declared affordance, per-instance initial values | instances created at run time |
+| `agent` | One observed group of capacity 1 | The observer's registry row. Other-agent token capacity is zero. |
+| `affordance` | One observed group of capacity 1 per affordance name | A fixed slot. The level determines deployment. |
+| `item` | Each group's capacity is between 1 and the size of the pool | A live instance takes one free row in the world's arena until despawn. |
 
-The item arena is the proof of concept: declared group, fixed per-world capacity (which keeps
-the token ABI fixed), qualified reads, policy per profile variable.
+`items.arena_capacity` is the number `N` of live object rows per world.
+`items.max_items_in_world` limits ground spawns. Each group also has a
+live limit. An item in several collections occupies one row. The
+[smoke pack](../../configs/test/items_smoke/items.yaml) declares 13 arena
+rows and a ground spawn limit of 10. An author can change the number of
+references without resizing the arena.
 
-### 9.2 Proposed shape
+A [collection](../config-schemas/groups.md#declare-a-collection) is an
+ordered set of up to 256 same-world item references on an agent, affordance
+or item. A declaration names the member, lists the groups it can hold and
+sets its capacity. For example, `{id: queue, type: collection, holds: [ticket], capacity: 3}`
+gives each instance of the group three independent slots. A fixed slot can be
+empty. Insertion into a vacant slot leaves all other indices stable.
 
-> **Proposal (not decided):** replace the fixed `agent` / `item` scopes with **declared
-> variable groups**. A group has a name, a member roster (ordinary variable declarations), a
-> per-world instance capacity, and a lifecycle (instances present at reset, or spawned and
-> removed by declared commands). `global` stays as the world's own group with exactly one
-> instance. An agent kind is a group that [AGENTS](AGENTS.md) binds to a brain and an action
-> set; an item type is a group with no brain; today's `agent` and `item` scopes become two
-> built-in-looking groups that are just declarations.
+The [store](../../src/townlet/vfs/collections.py) holds instance ids.
+Each world advances its own spawn counter. Interleaving the sequences
+gives every live object a distinct id in the batch. Spawning in one world
+leaves the other worlds' stored references bitwise unchanged.
+Removal clears references before the arena row is reused. Membership and
+placement are independent. An object can stay on the ground, follow another
+object or agent, or have no position. [RUNTIME §11](RUNTIME.md#11-effects-and-items-at-runtime)
+describes the lifetime rules.
 
-A sketch, in `text` because none of it parses today:
+### 9.2 Identity and state
 
-```text
-variables:
-  groups:
-    - name: villager                      # an agent kind once AGENTS.md binds a brain to it
-      capacity_per_world: 8               # fixed at compile: keeps the token ABI fixed
-      present_at_reset: 8                 # explicit, no default
-      members:
-        - {id: health,    type: scalar, bounds: [0.0, 1.0], ...every field, as today...}
-        - {id: money,     type: scalar, bounds: [0.0, 100.0], ...}
-        - {id: tiredness, type: scalar, bounds: [0.0, 1.0], ...}
-        - {id: alive,     type: bool, expression: "health > 0.0", ...}   # an authored predicate
-    - name: bread                         # an item type: a group with no brain
-      capacity_per_world: 20
-      present_at_reset: 0
-      members:
-        - {id: freshness, type: scalar, bounds: [0.0, 1.0], ...}
-        - {id: owner,     type: villager_ref, ...}                         # a typed reference
-```
+An [item token](../config-schemas/items.md) answers three separate questions.
 
-Storage would generalise the item arena: `[num_worlds, capacity, *payload]` per group, plus an
-engine presence mask per instance. Presence ("this slot holds an instance") is an engine fact,
-like a token's presence flag. Being alive is not: "living" is whatever predicate the designer
-declares (`alive` above), and nothing in the engine reads it unless a terminal, a reduction or
-a rule names it.
+1. **Which group?** If any item group is `observed`, each compact item row
+   carries a `context_index`. Its catalog lists observed groups in declaration
+   order followed, in a mixed pack, by one shared `*` entry for all
+   `interchangeable` groups. With only interchangeable groups there is no
+   catalog or selector lane. Presence masks the entire compact row.
+2. **Which instance owns this state?** Each exposed item member reserves `N`
+   `variable_element` rows. Only a visible instance of that member's group
+   publishes a present row. For slot `s` its member's `owner_slot` and the item's
+   `item_slot` carry the same float32 `s / N` (q53a). Match present rows in
+   the same world. A member's learned key is shared across all these slots.
+3. **Which collection slot, if any?** The item's own `owner_slot`
+   and `owner_slot_applicable` describe membership in the one collection
+   named by `items.projection`. A null projection omits this information.
+   The `carried` flag describes attachment to the agent, directly or
+   through another object. Spatial placement determines visibility and
+   relative coordinates. Adding a distant object to a watchlist gives
+   the observer no additional sight.
 
-What changes elsewhere:
+A `flat_mlp` expands the item selector to a presence-masked one-hot vector at
+the network input. A `token_set` uses it to gather identity and trait vectors.
+Under `learned` each catalog entry has its own key, including `*` when present.
+Under `none` an item's group signature consists of its traits. A traitless
+observed entry and the shared entry are twins. The per-brain rules in §5.1
+apply, including the recurrent `history_only` case. An interchangeable group
+may still expose state that distinguishes it from another group.
 
-- **Scope becomes group.** `scope: agent` reads as "a member of the agent kind of this world";
-  a pack with two agent kinds names which. References become typed by group (`villager_ref`).
-- **Expressions gain a "this instance" context.** A member expression or rule write runs once
-  per instance of its group, as an `agent` expression runs once per agent row today.
-- **Tokens.** Each group with exposed members publishes per-instance rows, as items do. Other
-  agents' exposed state cannot publish *in* the `agent` token row as built: that payload holds
-  position and egocentric lanes only (`universe/dto/token_spec.py:429`), and exposed values
-  publish as `variable_element` rows (§5.1). **Note (triage of the Gemini review, 11 Dec 2026):** dynamic tokens (`agent`, `item`) carry
-  no id of their own, and `slot_identity: learned` embeds static slots only
-  (`agent/networks.py:119-130`), so a set encoder cannot tell which `variable_element` row belongs
-  to which other agent. Items already have this gap: an item token's `owner_slot` is its
-  carrier's slot (`environment/token_publishers.py:701-706`), while the item's state rows name the
-  item slot in their descriptor. A join key (an entity-slot coordinate on both kinds of row, or
-  the owner's position on the state rows) belongs in the pending hash move (UAC.md §9), so the
-  token schema moves once. A group name must not enter the scope one-hot either, or the
-  descriptor width would vary by pack and break cross-pack transfer.
-  **Update (John's ruling, 12 Dec 2026):** learned slot identity is re-keyed by entity (§5.1), so
-  "static slots only" describes main today, not the target. Whether that key also joins an agent's
-  or item's state rows to its own token is still to be confirmed.
-  **John's ruling (12 Dec 2026, from his local session's v3 design), which settles G-1 for
-  today's lane:**
-  - **Items:** an item token carries no profile, so item instances are interchangeable to the
-    brain, even across profiles. A profile reaches the brain only through its exposed variable
-    rows, which are keyed by profile and variable and shared by every owner slot. The join back
-    to the item goes through the `owner_slot` number already in the row, not through the
-    identity key. Those rows are spelled `profile:id`. Keying by (profile, variable) changes v2,
-    which keyed `profile.id[k]` per owner slot: instances of one profile are interchangeable, the
-    owner slot is already in the payload, and a target pack with a different item capacity
-    carries the whole table instead of the first `min(k)` rows. Item traits stay out for now.
-  - **Agents:** no key now, because every world holds exactly one agent. The lane must not build any of these four, so that several agents per world
-    can add a key later (v3 §2.4):
-    1. a per-slot embedding for any dynamic type. It would have to be torn out when agents
-       arrive: whether two agents are interchangeable or play declared roles is that design's
-       question.
-    2. a key that contains a slot index (owner slot, agent slot). `IdentityKey` has none.
-    3. `presence_varies` or the table builder branching on the names `item` or `effect`. Both
-       read `TOKEN_TYPE_FILLER_KIND`, so `agent` falls in with no edit.
-    4. an assumption that an agent-scope variable has one owner. Today's key for it has
-       `owner_kind: none`; another agent's rows would later take `owner_kind: agent`, which is
-       why the field is a vocabulary and not a boolean.
+Every `token_set` declares `item_join`. With `coordinates` the encoder receives
+the separate rows. With `members` it also adds a value-weighted projection of
+each present member to its owner before pooling. A compiled binding selects
+the owner by index. Both settings retain the original member tokens and read
+both slot coordinates. The [M1 and P3 measurements](../experiments/a44-encoder-join.md)
+show binding on trained slots for the tested `members` encoders. Errors on
+unseen slots can be large. This is supervised evidence on rollout frames.
 
-  **Defect in the item join, and its ruling (q53a, 13 Dec 2026, option a).** v3 §2.4 says an
-  item's `variable_element` rows carry the same `owner_slot` number the `item` token carries. In
-  code they do not. The item token's `owner_slot` is the holder's inventory slot, -1 on the
-  ground (`environment/token_publishers.py:322`, filled at `environment/vectorized_env.py:1183-1190`
-  on 00f971ec), while the rows' `owner_slot` is the item's own slot
-  (`universe/dto/token_spec.py:387, 1185-1188`). So a set brain cannot join a ground item's rows
-  to its token, and no test covers the join. John ruled that the item token gets its own slot
-  field beside the holder's slot, so both facts are kept and the join is explicit. *Not built
-  yet:* the field lands with the second schema move (lane 2). The four must-not-build items above
-  are all respected at 00f971ec, and rows are keyed `profile:var` as ruled.
-- **S1 must go first.** Several instances of an agent group in one world is exactly
-  "agents per world", which README lists as intended and the S1 ruling excludes today (recorded
-  in the remediation STATUS, which #125 deleted; now `CONTRIBUTING.md:120-123`).
-  [AGENTS](AGENTS.md) sets out that path; VFS's part is the world axis no longer equalling the
-  agent axis (`vfs/registry.py:188`).
+The [v3 constraints](../design/token-identity-v3.md#24-items-and-agents) still
+apply. Dynamic slots get no per-slot embedding. No identity key includes a slot
+index. Presence and table construction use binding metadata. An agent member
+can have a group owner in the key model. Today the observer's own members have
+`owner_kind: none`. Multiple agents in one world, their lifecycle and their
+exposure to one another remain for A45 and A46.
+
+#### Earlier decisions
+
+The 12 December v3 design carried no item group fact on the item row and deferred
+item traits. The [16–18 December decisions](OPEN_QUESTIONS.md#item-identity)
+supersede that part. The following questions and rulings record the original
+scope of instancing. A44 implements q5 and q6. The per-agent terminal setting
+in q7 still needs the agent axis.
 
 > **Open question for John:** is instance capacity fixed per world at compile (as items are
 > now, which keeps the token layout and checkpoint shapes fixed), or do you want instances
@@ -1074,6 +1099,9 @@ What changes elsewhere:
 > VFS (`PRIMITIVES.md`). The `owner: villager_ref` sketch above is one way to hold the relation;
 > an object-array member on the holder is the other, and `PRIMITIVES.md` §3 asks John which.
 
+The 11 December sketch proposed an `owner: villager_ref` field. The owner chose
+an object array on the holder (q11). A44 implements named collection members (§9.1).
+
 ### 9.3 Relations between instances
 
 The deleted `pair` scope tried to hold relations ("I trust Alice but fear Bob", "I owe rent to
@@ -1088,12 +1116,12 @@ without a new scope:
 
 ---
 
-## 10. Reductions across instances, with filters *(target, not built)*
+## 10. Reductions across instances, with filters
 
-John's group-fitness example is "the average health of every living agent in the box". That
-needs a reduction across instances of a group, with a filter that is itself authored. Issue #117
-asks for `sum_agents`; this section generalises it. (*Landed since:* #123 built the narrow form
-against q27; see the note after the q27 ruling below.)
+Take the average health of every living agent in one world (#117). Under S1 the
+[expression](../config-schemas/expressions.md) is `mean_over(health, where: alive, empty: 0.0)`.
+When the only agent is dead, the author has chosen to report zero. A44 declares
+named groups. Reductions over multiple agents in one world need A45.
 
 ### 10.1 Two different reductions
 
@@ -1105,14 +1133,19 @@ There are two quantities that both get called "group fitness". They must stay se
 | Visible to agents | yes, if a variable exposes it; it can drive rules, rewards and terminals | never: it is read outside the simulation |
 | Lives in | VFS expressions (this section) | [EXPERIMENTS](EXPERIMENTS.md) measures |
 | Leakage rule | must not cross worlds (variables.md's S1 non-goal stays) | may cross worlds by design |
-| Needs | §9 (several instances per world) | nothing new in VFS; reads recorded variables |
+| Needs | A45 for several agents per world | Recorded variables |
 
 Under S1, "every living agent in the box" has one member per box, so an in-world mean is just
 that agent's health; the batch-wide mean is an experiment measure, and it must not leak into an
 agent's observation or reward. Selection for an evolutionary loop (a proposal in
 [EXPERIMENTS](EXPERIMENTS.md)) reads the measure, not an expression.
 
-### 10.2 Proposed primitive
+### 10.2 Primitive and proposed group extension
+
+In 0.2.1 `sum_over`, `min_over`, `max_over`, `mean_over`, `any_over` and `all_over` take a value,
+a Boolean `where:` filter and a required, typed `empty:` fallback. Use them in global
+expression variables and in rules targeting globals or affordances. The examples below
+extend that surface to groups and include a proposed `count_over`.
 
 > **Proposal (not decided):** a family of reductions over a group's instances in the current
 > world, with a filter that is a bool expression in the instance's context and an explicit
@@ -1144,14 +1177,10 @@ Rules for it:
 
 > **John's ruling (12 Dec 2026, CHANGES.md q27):** The general filtered reductions (`*_over` with `where:` and `empty:`, e.g. `mean_over(villager, health, where: alive, empty: 0.0)`) come first; #117's narrow `sum_agents` is not built separately.
 
-*Not built yet: main 00f971ec has `sum_agents` & family (landed 13 Dec, #123, against q27); they
-are to be replaced by filtered `*_over` reductions.* The six functions (`sum_agents`,
-`min_agents`, `max_agents`, `mean_agents`, `any_agents`, `all_agents`) take one agent-shaped
-argument, with no group, no `where:` and no `empty:`; the roster is the world's agents, one under
-S1 (`world/expression/functions.py:1582-1638, 2091-2151`). They are admitted only in global
-expression variables and in rules with a global or affordance target, a global containing one is
-always stored, and a reduction over an agent expression variable is refused. The ruling stands
-(13 Dec): lane 3 replaces them with `*_over(group, var, where:, empty:)` as proposed above.
+The original unfiltered functions in #123 have been removed. The
+[migrator](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema) supplies
+`where: true` to preserve their behavior under S1.
+
 
 ---
 
@@ -1214,7 +1243,7 @@ declaration, not in engine code.
 
 ## 12. Known gaps and open questions
 
-Gaps, collected (each is in the status table with evidence):
+These gaps were recorded at 07b865072. The list below them gives the updates.
 
 - S1: one agent per world; no instancing, no relations, no reductions over agents.
 - Access: two actors; agent-readable-unexposed has no reader; engine cost paths write around
@@ -1231,20 +1260,21 @@ Gaps, collected (each is in the status table with evidence):
 - No shipped pack declares `rules`, effects or items in a default-pack level, so the
   bitwise-equal traces that gate landings say little about this machinery.
 
-*Landed since (#121-#125; 00f971ec),* the list above reads:
+With #121–#125 and the 0.2.1 integration changes the list above reads as follows.
 
-- S1 is unchanged: one agent per world; no instancing, no relations; the only reductions over
-  agents are the unfiltered `*_agents` functions, landed against q27 and to be replaced (§10).
+- Each world has one named agent group with capacity 1. Filtered reductions
+  work within each world (§10).
 - Access: two actors; agent-readable-unexposed has no reader. The cost paths are gone with
   costs, so every engine write of a registry variable is checked (§4.3, q24).
-- Parse-but-inert surface: unchanged, except that `for_each … as:` is deleted and
-  `for_each: active_effects` refused (#125); item `tags` and budget 0 remain (q25, lane 2).
+- Version 0.2.1 removes item `tags`, the two redundant write compositions and
+  the separate `effect` label. A scope with declared effects needs a positive
+  budget. `for_each … as:` was removed and `for_each: active_effects` is refused.
 - Meter-era assumptions: gone with `bars` and `costs` (§3.2).
 - Exposure per experiment is built as ruled (q29, §4.4).
-- Expressions: `time_in_window` takes an explicit period, against q32; no inventory predicates;
-  `simplex_noise` still aliases `perlin_noise`.
-- The token hash move landed (§5.3), with the `structure` token against q30; the item join
-  field (q53a) and q57 wait for the second schema move.
+- Windows use the level clock and gradient noise is `perlin_noise`. A44 adds
+  named collection reads (§7). Arbitrary filtered reductions over collections remain pending.
+- The token hash move landed (§5.3). In 0.2.1 capped regions (q30) and the item join
+  (q53a) share a new token schema.
 - `default_curriculum` declares `rules` (the survival dynamics), but its `effects` and `items`
   are empty (`effect_definitions: []`, `item_types: []`), so the same-seed captures that gate
   landings still say little about effects and items.
@@ -1271,8 +1301,8 @@ such write goes through the `writable_by` check (§4.3); only `engine` can be a 
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q25):** Surface that parses but never runs is refused at compile or cut.
 
-*Partly built at 00f971ec:* #125 cut `for_each … as:`; the normalisation kinds, `clamp`,
-`last_write_wins` and the labels remain (lane 2).
+In 0.2.1, #125 and the changes in §6 cover the command binder and writes.
+See the normalization table in §1 for the remaining limits.
 
 > **Open question for John:** should cascade and modulation thresholds be fractions of the
 > source's bounds (as `fraction(x)` reads a bounded variable) or raw values? Today they are
@@ -1305,5 +1335,5 @@ a `requires` conjunct plus a command on any bounded variable (§3.2).
 Reference configs: `configs/default_curriculum/variables.yaml` (meters and the `day_phase`
 clock), `configs/static_epistemic_access/variables.yaml` (hidden state beside exposed state),
 `configs/test/token_set_smoke/variables.yaml` (a `tensor2d` exposed as `variable_element`
-tokens), `configs/test/items_smoke/variables.yaml` (item profiles),
+tokens), `configs/test/items_smoke/groups.yaml` (item rosters),
 `configs/aspatial_test/` (a world with no space).

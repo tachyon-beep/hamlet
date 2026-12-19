@@ -401,9 +401,9 @@ def test_validator_and_later_physics_hook_cannot_reuse_reverse_permission(compil
     rig.enter()
     execute = rig.env._action_executor.move
 
-    def physics_hook(actions: Any) -> Any:
+    def physics_hook(actions: Any, selections: tuple) -> Any:
         probe(rig.env, "physics")
-        return execute(actions)
+        return execute(actions, selections)
 
     monkeypatch.setattr(rig.env._action_executor, "move", physics_hook)
     _real_component_step(rig)

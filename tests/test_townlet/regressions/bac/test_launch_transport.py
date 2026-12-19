@@ -11,12 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from townlet.config.world_roster import WorldRosterDeclaration
-
 ROOT = Path(__file__).resolve().parents[4]
 LEVEL = "L1_full_observability"
-PACK_ROSTER = WorldRosterDeclaration(tuple(f"launch-world-{index}" for index in range(8)))
-STANDALONE_ROSTER = WorldRosterDeclaration(("standalone-world",))
 TRANSPORTS = ("conventional", "renamed_run", "renamed_experiment", "multidocument")
 SOURCES = (
     ROOT / "scripts/run_demo.py",
@@ -51,9 +47,9 @@ def _pack(directory, transport):
         moved.parent.mkdir()
         (target / "experiment.yaml").replace(moved)
     elif transport == "multidocument":
-        curriculum = training.parent / "curriculum.yaml"
-        training.write_text(training.read_text() + "\n---\n" + curriculum.read_text())
-        curriculum.unlink()
+        settings_path = training.parent / "level.yaml"
+        training.write_text(training.read_text() + "\n---\n" + settings_path.read_text())
+        settings_path.unlink()
     else:
         assert transport == "conventional"
     resolved = _resolve(target, LEVEL)
@@ -61,10 +57,10 @@ def _pack(directory, transport):
     selected = resolved.compiled.get_level(LEVEL)
     original = baseline.compiled.get_level(LEVEL)
     assert selected.run.identity.episodes == 100000
-    assert (selected.learner_hash, selected.run_hash, selected.curriculum_hash) == (
+    assert (selected.learner_hash, selected.run_hash, selected.level_hash) == (
         original.learner_hash,
         original.run_hash,
-        original.curriculum_hash,
+        original.level_hash,
     )
     return target, resolved
 
@@ -94,7 +90,7 @@ def bounded_start(self):
     checkpoint = None
     if self.checkpoint_dir is not None:
         checkpoint = str(self.checkpoint_dir.resolve())
-    record = {'roster': self.world_roster.to_dict(), 'root': str(self.config_dir.resolve()),
+    record = {'roster': training.identity.world_roster.to_dict(), 'root': str(self.config_dir.resolve()),
         'level': self.level_name, 'episodes': self.total_episodes,
         'checkpoint': checkpoint, 'port': self.inference_port,
         'run_path': str(self.run_config_path.resolve()),
@@ -114,11 +110,7 @@ finally:
 
 
 def _arguments(entry, episodes, checkpoint):
-    roster_path = checkpoint.parent / "launch-worlds.json"
-    roster_path.write_text(json.dumps(PACK_ROSTER.to_dict()))
     arguments = [
-        "--world-roster",
-        str(roster_path),
         "--config",
         str(entry),
         "--level",
@@ -171,7 +163,6 @@ def _runner(entry, directory, episodes):
     handlers = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
     try:
         with DemoRunner(
-            world_roster=PACK_ROSTER,
             config_dir=entry,
             db_path=directory / "metrics.db",
             checkpoint_dir=directory / "checkpoints",
@@ -200,7 +191,7 @@ def _runner(entry, directory, episodes):
 def _server(entry, directory, episodes):
     from townlet.demo.unified_server import UnifiedServer
 
-    server = UnifiedServer(str(entry), episodes, str(directory / "checkpoints"), 8897, LEVEL, world_roster=PACK_ROSTER)
+    server = UnifiedServer(str(entry), episodes, str(directory / "checkpoints"), 8897, LEVEL)
     try:
         training = server._load_run_config()
         result = {
@@ -228,7 +219,7 @@ def _assert_consumer(consumer, entry, resolved, directory, episodes):
         records = [line.removeprefix("T06_RESULT=") for line in result.stdout.splitlines() if line.startswith("T06_RESULT=")]
         assert len(records) == 1
         observed = json.loads(records[0])
-        assert observed["roster"] == PACK_ROSTER.to_dict()
+        assert observed["roster"] == resolved.compiled.get_level(LEVEL).run.identity.world_roster.to_dict()
         assert observed["checkpoint"] == str(checkpoint.resolve()) and observed["port"] == 8897
         assert observed["authored_episodes"] == 100000 and observed["output_subdir"] == LEVEL and observed["logging_level"] == 10
         assert observed["run_directory"] == f"runs/{LEVEL}/T06-fixed-boundary"
@@ -266,7 +257,7 @@ def test_direct_level_transport_preserves_explicit_selection(tmp_path, consumer,
     _assert_consumer(consumer, entry, resolved, tmp_path, 3)
 
 
-@pytest.mark.parametrize("missing", ("--config", "--level", "--inference-port", "--world-roster"))
+@pytest.mark.parametrize("missing", ("--config", "--level", "--inference-port"))
 def test_cli_required_parser_flags_remain_required(tmp_path, missing):
     root, _ = _pack(tmp_path, "conventional")
     arguments = _arguments(root, 3, tmp_path / "checkpoints")
@@ -311,12 +302,10 @@ def test_invalid_launch_retains_located_compiler_diagnostics(tmp_path, consumer,
         try:
             with pytest.raises(CompilationError):
                 if consumer == "runner":
-                    with DemoRunner(
-                        entry, tmp_path / "metrics.db", tmp_path / "checkpoints", 3, level_name=level, world_roster=PACK_ROSTER
-                    ):
+                    with DemoRunner(entry, tmp_path / "metrics.db", tmp_path / "checkpoints", 3, level_name=level):
                         pass
                 else:
-                    server = UnifiedServer(str(entry), 3, str(tmp_path / "checkpoints"), 8897, level, world_roster=PACK_ROSTER)
+                    server = UnifiedServer(str(entry), 3, str(tmp_path / "checkpoints"), 8897, level)
                     server.stop()
         finally:
             for number, handler in handlers.items():
@@ -330,9 +319,7 @@ def test_runner_records_explicit_override_without_mutating_authored_config(tmp_p
     root, resolved = _pack(tmp_path, "conventional")
     handlers = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
     try:
-        with DemoRunner(
-            root, tmp_path / "metrics.db", tmp_path / "checkpoints", episodes, level_name=LEVEL, world_roster=PACK_ROSTER
-        ) as runner:
+        with DemoRunner(root, tmp_path / "metrics.db", tmp_path / "checkpoints", episodes, level_name=LEVEL) as runner:
             overrides = getattr(runner, "launch_overrides", None)
             assert overrides is not None, "T06 requires an immutable receipt for explicit runner episode overrides"
             expected = {}
@@ -348,7 +335,6 @@ def test_runner_records_explicit_override_without_mutating_authored_config(tmp_p
 
 
 def test_server_refuses_training_without_a_pack(tmp_path):
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.unified_server import UnifiedServer
     from townlet.universe.errors import CompilationError
 
@@ -359,7 +345,7 @@ def test_server_refuses_training_without_a_pack(tmp_path):
     shutil.copyfile(source, level / "run.yaml")
 
     with pytest.raises(CompilationError, match="Missing required brain declaration"):
-        UnifiedServer(str(root), 10, level_name=LEVEL, world_roster=WorldRosterDeclaration(("world0",)))
+        UnifiedServer(str(root), 10, level_name=LEVEL)
 
 
 def _output_tree(directory):
@@ -380,7 +366,7 @@ def test_server_refused_start_leaves_no_resources_behind(tmp_path, monkeypatch, 
     root, resolved = _pack(tmp_path, "conventional")
     monkeypatch.chdir(tmp_path)  # an auto-named run directory is relative: runs/<output_subdir>/...
     checkpoint = tmp_path / "uncreated" / "checkpoints"
-    server = UnifiedServer(str(root), 10, str(checkpoint) if explicit_checkpoint else None, 8897, LEVEL, world_roster=PACK_ROSTER)
+    server = UnifiedServer(str(root), 10, str(checkpoint) if explicit_checkpoint else None, 8897, LEVEL)
     try:
         # The pack changes after construction; start() must re-resolve it and refuse before any resource.
         training = _run_path(resolved)
@@ -415,7 +401,7 @@ def test_server_start_records_the_readmitted_training_origin(tmp_path, monkeypat
 
     root, resolved = _pack(tmp_path, "conventional")
     monkeypatch.chdir(tmp_path)
-    server = UnifiedServer(str(root), 10, None, 8897, LEVEL, world_roster=PACK_ROSTER)
+    server = UnifiedServer(str(root), 10, None, 8897, LEVEL)
     try:
         constructed = server.resolved_launch
         authored = _run_path(resolved)
@@ -451,7 +437,7 @@ def test_server_launch_request_is_immutable(tmp_path):
     from townlet.demo.unified_server import UnifiedServer
 
     root, _ = _pack(tmp_path, "conventional")
-    server = UnifiedServer(str(root), 10, str(tmp_path / "checkpoints"), 8897, LEVEL, world_roster=PACK_ROSTER)
+    server = UnifiedServer(str(root), 10, str(tmp_path / "checkpoints"), 8897, LEVEL)
     try:
         assert dict(server.launch_request) == {"total_episodes": 10}
         with pytest.raises(TypeError):

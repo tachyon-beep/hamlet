@@ -1,15 +1,15 @@
 """Policy preflight must not execute collection selection or change command order."""
 
-from types import SimpleNamespace
-
 import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.item_catalog import collection_manager
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.vfs.collections import CollectionSpec
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.vfs.schema import VariableDef
 
@@ -151,9 +151,9 @@ def test_denied_stochastic_loop_body_precedes_compound_mutation_and_rng() -> Non
     assert torch.equal(torch.get_rng_state(), before_rng)
 
 
-def test_inventory_profile_denial_precedes_first_selected_item_mutation() -> None:
+def test_collection_profile_denial_precedes_first_selected_item_mutation() -> None:
     profiles = {}
-    for profile, writers in [("allowed", ("engine",)), ("constant", ())]:
+    for profile, writers in [("box", ("engine",)), ("binder", ())]:
         profiles[profile] = CompiledItemProfile(
             profile_name=profile,
             variables=[
@@ -169,24 +169,25 @@ def test_inventory_profile_denial_precedes_first_selected_item_mutation() -> Non
                 )
             ],
         )
-    registry, _ = meter_registry({"energy": torch.full((2,), 3.0)}, items_per_world=2, item_profiles=profiles)
-    for row, profile in enumerate(profiles):
-        registry._initialize_item_row(profile, row)
-        registry.register_item_instance(row, profile)
-    context = ExecutionContext(vfs_registry=registry, self_index=0)
-    context.inventory = SimpleNamespace(
-        slots=torch.tensor([[0, 1], [-1, -1]]), items={0: SimpleNamespace(vfs_index=0), 1: SimpleNamespace(vfs_index=1)}
-    )
-    # An inventory loop binds each element as the item, so `item.charge` is its state.
-    command = command_compiler({"item.charge": "float"}).compile_command(
+    specs = (CollectionSpec("agent", "agent", "shelf", 3, tuple(profiles)),)
+    manager = collection_manager(specs=specs, projection=None)
+    registry, _ = meter_registry({"energy": torch.full((2,), 3.0)}, items_per_world=manager.items_per_world, item_profiles=profiles)
+    manager.vfs_registry = registry
+    for slot, profile in enumerate(profiles):
+        item = manager.spawn_item(0, profile, (0, 0), current_tick=0)
+        assert item is not None
+        assert manager.collections.add(0, "shelf", item, owner=None, slot=slot)
+    context = ExecutionContext(vfs_registry=registry, self_index=0, item_manager=manager)
+    # The first item allows the write. The second denies the entire loop before it starts.
+    command = command_compiler({"item.charge": "float"}, collections=specs).compile_command(
         CommandNode(
             type=CommandType.FOR_EACH,
-            collection="inventory_items",
+            collection="shelf",
             body=[CommandNode(type=CommandType.MODIFY, path="item.charge", value_expr="9.0")],
         )
     )
     assert registry.item_vfs is not None
     before = registry.item_vfs.clone()
-    with pytest.raises(PermissionError, match="constant"):
+    with pytest.raises(PermissionError, match="binder"):
         CommandExecutor().execute(command, context)
     assert torch.equal(registry.item_vfs, before)

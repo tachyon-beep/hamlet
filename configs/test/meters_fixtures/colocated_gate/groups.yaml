@@ -1,0 +1,36 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+    - name: agent
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        - id: energy
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: energy
+        - id: money
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 0.5
+          bounds: [0.0, 2.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 2.0}
+          description: money
+    - {name: PREMIUM, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: BASIC, kind: affordance, capacity: 1, identity: observed, members: []}

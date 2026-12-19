@@ -2,6 +2,7 @@
 
 import copy
 import re
+from dataclasses import replace
 from pathlib import Path
 from shutil import copytree, ignore_patterns
 
@@ -9,13 +10,15 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet._fixtures.curiosity import set_transfer_curiosity
 from tests.test_townlet.helpers.config_builder import mutate_level_documents
+from tests.test_townlet.helpers.group_declarations import add_item, agent_members, group, simple_behavior
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority, with_sequences
 from townlet.agent.networks import TokenSetEncoder
-from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.config.reward_transform_config import ClipRewardConfig
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
+from townlet.training.reward_identity import learner_reward_parameters
 from townlet.training.transfer import (
     TransferArtifact,
     TransferCompatibilityError,
@@ -23,9 +26,11 @@ from townlet.training.transfer import (
     prepare_transfer,
     transfer_artifact,
 )
+from townlet.universe.compiler import UniverseCompiler
 
 PACK = Path("configs/test/token_transfer_a")
 LEVEL = "L0_transfer"
+CLIPPED = ClipRewardConfig(type="clip", min=-0.01, max=0.01)
 
 
 def _run(pack, output, *, ticks=1, episodes=1, level=LEVEL):
@@ -33,7 +38,6 @@ def _run(pack, output, *, ticks=1, episodes=1, level=LEVEL):
         pack,
         output / "run.db",
         output / "checkpoints",
-        world_roster=WorldRosterDeclaration(("receiver-world",)),
         level_name=level,
         max_environment_steps=ticks,
         max_episodes=episodes,
@@ -64,12 +68,17 @@ def _change_yaml(path, edit):
     path.write_text(yaml.safe_dump(data))
 
 
-@pytest.mark.parametrize("meaning", ["action", "reward"])
-def test_same_shape_schema_mismatch_refuses(donor, tmp_path, meaning):
+@pytest.mark.parametrize(("changed_field", "meaning"), [("action", "action"), ("reward", "reward"), ("transform", "reward")])
+def test_same_shape_schema_mismatch_refuses(donor, tmp_path, changed_field, meaning):
     pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
-    if meaning == "action":
+    if changed_field == "action":
         _change_yaml(pack / "actions.yaml", lambda d: d["actions"]["custom_actions"][0].update(name="PAUSE"))
-        _change_yaml(pack / "levels" / LEVEL / "curriculum.yaml", lambda d: d["curriculum"]["enabled_actions"].update(custom=["PAUSE"]))
+        _change_yaml(pack / "levels" / LEVEL / "level.yaml", lambda d: d["level"]["enabled_actions"].update(custom=["PAUSE"]))
+        _change_yaml(pack / "levels" / LEVEL / "evaluation.yaml", lambda d: d["evaluation"]["baselines"]["wait"].update(action="PAUSE"))
+    elif changed_field == "transform":
+        _change_yaml(
+            pack / "levels" / LEVEL / "learner.yaml", lambda d: d["learner"].update(reward_transform=dict(type="clip", min=-1, max=1))
+        )
     else:
         _change_yaml(pack / "levels" / LEVEL / "drive.yaml", lambda d: d["drive"]["extrinsic"][0].update(value="0.02"))
     target = _occupied_target(tmp_path / "occupied", pack_source=pack)
@@ -86,6 +95,112 @@ def test_same_shape_schema_mismatch_refuses(donor, tmp_path, meaning):
     changed = {h.index for h in refusal.value.heads if h.disposition == f"{meaning}_mismatch"}
     assert changed == ({len(refusal.value.heads) - 1} if meaning == "action" else set(range(len(refusal.value.heads))))
     assert all(torch.equal(before[k], v) for k, v in net.named_parameters())
+
+
+def test_action_heads_bind_checked_operands_and_command_targets_by_name(tmp_path):
+    pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
+    path = pack / "actions.yaml"
+    document = yaml.safe_load(path.read_text())
+    actions = document["actions"]["custom_actions"]
+    # Both action names and command parameter keys may contain colons.
+    # WAIT must not inherit WAIT:more's operands or lose any of its own.
+    params = {"min": "0.0", "max": "1.0", "extra:field": "0.5"}
+    actions[0]["commands"] = [{"sample": "uniform", "params": params, "store_in": "health"}]
+    action = dict(actions[0], name="WAIT:more", when="energy > 0.0")
+    actions.append(action)
+    _change_yaml(pack / "levels" / LEVEL / "level.yaml", lambda d: d["level"]["enabled_actions"]["custom"].append(action["name"]))
+    write = dict(
+        variable_id="energy",
+        expression="0.25",
+        condition="true",
+        composition="overwrite",
+        phase="after_interactions",
+        priority=0,
+        clamp=None,
+        telemetry_label="wait",
+    )
+    command = {"modify": "health", "value": "0.5"}
+    action.update(writes=[write], commands=[{"if": "true", "then": [command], "else": []}])
+
+    def heads():
+        path.write_text(yaml.safe_dump(document))
+        compiled = UniverseCompiler().compile(pack, use_cache=False)
+        return {h.action: h.action_identity for h in TransferIdentity.from_universe(compiled, LEVEL).heads}
+
+    original = heads()
+    params["extra:field"] = "(0.5)"
+    action.update(description="Wait a little longer", when="(energy > 0.0)")
+    write.update(expression="(0.25)", condition="(true)", telemetry_label="rest")
+    command.update(value="(0.5)")
+    assert heads() == original
+    for field, key, value in [
+        (command, "modify", "energy"),
+        (command, "value", "0.0"),
+        (write, "expression", "0.0"),
+        (write, "condition", "false"),
+    ]:
+        previous = field[key]
+        field[key] = value
+        changed = heads()
+        assert {name for name in original if original[name] != changed[name]} == {"WAIT:more"}, key
+        field[key] = previous
+
+
+def test_object_action_transfer_binds_selection_and_program_name_but_allows_new_providers(tmp_path):
+    pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
+    add_item(pack, "battery", ground=2, bag=2)
+    groups = yaml.safe_load((pack / "groups.yaml").read_text())
+    agent_members(groups).append(dict(id="reserve", type="collection", capacity=2, holds=["battery"]))
+    (pack / "groups.yaml").write_text(yaml.safe_dump(groups))
+    checkpoints = tmp_path / "checkpoints"
+    with DemoRunner(pack, tmp_path / "run.db", checkpoints, level_name=LEVEL, max_environment_steps=1, max_episodes=1) as runner:
+        runner.run()
+        (path,) = checkpoints.rglob("*.pt")
+        artifact = _artifact((runner, path, read_training_run(runner.db_path).run_id))
+        network = runner.population.q_network
+
+    # The same selection can reach different objects and run different implementations.
+    groups["groups"]["groups"].append(group("cell", "item", [], capacity=1, identity="interchangeable"))
+    (pack / "groups.yaml").write_text(yaml.safe_dump(groups))
+    document = yaml.safe_load((pack / "items.yaml").read_text())
+    items = document["items"]
+    items["item_types"][0]["programs"]["use"] = [{"modify": "energy", "value": "0.5"}]
+    items["item_types"].insert(0, dict(simple_behavior("cell"), programs={"take": []}))
+    actions = {action["name"]: action for action in items["actions"]}
+    actions["GET"].update(description="Choose an object", where=f"({actions['GET']['where']})")
+
+    def compile_target():
+        (pack / "items.yaml").write_text(yaml.safe_dump(document))
+        return UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+
+    staged = prepare_transfer(artifact, compile_target(), LEVEL, network, parameter_policy="strict_complete")
+    assert all(head.disposition == "matched" for head in staged.heads)
+    use = actions["USE_SLOT_0"]
+    for name, obj, field, value in [
+        ("GET", actions["GET"]["source"], "at", "anywhere"),
+        ("USE_SLOT_0", use["source"], "path", "reserve"),
+        ("USE_SLOT_0", use["source"], "slot", 1),
+        ("USE_SLOT_0", use, "where", "false"),
+        ("USE_SLOT_0", use, "run", "release"),
+    ]:
+        previous = obj[field]
+        obj[field] = value
+        target = compile_target()
+        for policy in ("partial", "strict_complete"):
+            with pytest.raises(TransferCompatibilityError, match="action_mismatch") as refusal:
+                prepare_transfer(artifact, target, LEVEL, network, parameter_policy=policy)
+            assert [head.source.action for head in refusal.value.heads if head.disposition != "matched"] == [name]
+        obj[field] = previous
+
+
+def test_transfer_checks_the_next_episode_in_the_publication_name(donor, tmp_path):
+    runner, path, run_id = donor
+    copied = tmp_path / path.parent.name / "checkpoint_save00001_next00014.pt"
+    copied.parent.mkdir()
+    copied.write_bytes(path.read_bytes())
+    copied.with_suffix(".pt.sha256").write_bytes(path.with_suffix(".pt.sha256").read_bytes())
+    with pytest.raises(ValueError, match="filename.*episode"):
+        _artifact((runner, copied, run_id))
 
 
 def test_clean_transfer_stages_only_learned_state(donor):
@@ -181,6 +296,24 @@ def test_live_partial_roster_and_target_context(donor, tmp_path, reverse):
     for key, network in (("online_buffers", pop.q_network), ("target_buffers", pop.target_network)):
         assert pop._same_replay_state(before[key], dict(network.named_buffers()))
     _next_receiving_step(runner)
+
+
+def test_transfer_refuses_donor_policy_inconsistent_with_compiled_identity(tmp_path, monkeypatch):
+    from townlet.population.vectorized import VectorizedPopulation
+
+    original = VectorizedPopulation.capture_native_checkpoint_data
+
+    def inconsistent(population, *, mode):
+        capture = original(population, mode=mode)
+        capture["reward_transform"]["policy"] = CLIPPED.model_dump()
+        return capture
+
+    with monkeypatch.context() as producer:
+        producer.setattr(VectorizedPopulation, "capture_native_checkpoint_data", inconsistent)
+        runner = _run(copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled")), tmp_path)
+    (path,) = (tmp_path / "checkpoints").rglob("*.pt")
+    with pytest.raises(ValueError, match="reward_transform"):
+        _artifact((runner, path, read_training_run(runner.db_path).run_id))
 
 
 def test_late_missing_parameters_report_target_retained_values(tmp_path, monkeypatch):
@@ -424,12 +557,98 @@ def _next_receiving_step(runner):
     tick = pop.total_steps
     reserve = runner.env.prepare_episode(batch_episode=pop.clock_ledger.completed_batch_episodes, release=runner.boundary_release)
     pop.bind_episode_worlds(world_ids=reserve.world_ids, world_episode_seqs=reserve.world_episode_seqs)
-    pop.begin_batch_episode(reserve.batch_episode, runner.compiled.get_level(LEVEL).curriculum.curriculum.episode.time_limit)
+    pop.begin_batch_episode(reserve.batch_episode, runner.compiled.get_level(LEVEL).settings.episode.time_limit)
     record, receipt = pop.reset(reservation=reserve, retired_world_ids=())
     curiosity = pop.exploration.begin_episode(accepted=record.accepted)
     runner.env.activate_episode(accepted=record.accepted, population_receipt=receipt, curiosity_receipt=curiosity)
     pop.step_population(runner.env)
     assert pop.total_steps == tick + 1
+
+
+@pytest.mark.parametrize("stale_env", [False, True], ids=["learner", "learner-and-environment"])
+def test_population_refuses_override_of_compiled_reward_transform(tmp_path, monkeypatch, stale_env):
+    from townlet.population.vectorized import VectorizedPopulation
+
+    original = VectorizedPopulation.for_training
+
+    def mismatched(*, learner_config, **kwargs):
+        learner = learner_config.model_copy(update={"reward_transform": CLIPPED})
+        if stale_env:
+            env = kwargs["env"]
+            env.level = replace(env.level, family_values={**env.level.family_values, "learner": learner})
+        original(learner_config=learner, **kwargs)
+        pytest.fail("constructed a learner with a reward transform outside the compiled identity")
+
+    monkeypatch.setattr(VectorizedPopulation, "for_training", staticmethod(mismatched))
+    with pytest.raises(ValueError, match="reward_transform"):
+        _occupied_target(tmp_path)
+
+
+@pytest.mark.parametrize("owner", ["configuration", "learner", "after_staging"])
+def test_transfer_refuses_live_reward_transform_drift(donor, tmp_path, monkeypatch, owner):
+    from townlet.population import vectorized
+
+    artifact = _artifact(donor)
+    population = _occupied_target(tmp_path).population
+    before = _snapshot(population)
+    stage = vectorized.prepare_transfer
+
+    def change_after_staging(*args, **kwargs):
+        result = stage(*args, **kwargs)
+        patch.setattr(population._learner, "reward_transform", CLIPPED)
+        return result
+
+    for policy in ("retain_compatible", "fresh_target"):
+        with monkeypatch.context() as patch:
+            if owner == "configuration":
+                patch.setattr(population, "learner_config", population.learner_config.model_copy(update={"reward_transform": CLIPPED}))
+            elif owner == "learner":
+                patch.setattr(population._learner, "reward_transform", CLIPPED)
+            else:
+                patch.setattr(vectorized, "prepare_transfer", change_after_staging)
+            with pytest.raises(ValueError, match="reward_transform"):
+                transfer_artifact(population, artifact, parameter_policy="strict_complete", state_policy=policy)
+        assert population._same_replay_state(before, _snapshot(population))
+
+
+def test_raw_token_transfer_refuses_live_reward_transform_drift(tmp_path, monkeypatch):
+    population = _occupied_target(tmp_path).population
+    before = _snapshot(population)
+    with monkeypatch.context() as patch:
+        patch.setattr(population._learner, "reward_transform", CLIPPED)
+        with pytest.raises(ValueError, match="reward_transform"):
+            population.load_token_network_cross_universe(population.q_network.state_dict())
+    assert population._same_replay_state(before, _snapshot(population))
+
+
+@pytest.mark.parametrize("policy", ["fresh_target", "retain_compatible", "token_weights"])
+def test_transfer_treats_reward_scale_as_receiver_learning_state(tmp_path, policy):
+    pack = copytree(PACK, tmp_path / "scaled", ignore=ignore_patterns(".compiled"))
+
+    def train_donor(data):
+        learner = data["learner"]
+        learner["reward_transform"] = {"type": "running_scale", "min_scale": 0.1}
+        learner["replay"].update(batch_size=1, min_size=1)
+        learner["update"]["train_frequency"] = 1
+
+    _change_yaml(pack / "levels" / LEVEL / "learner.yaml", train_donor)
+    runner = _occupied_target(tmp_path / "target", pack_source=pack)
+    population = runner.population
+    before = population.get_checkpoint_state()["reward_transform"]
+    assert before["scale"]["count"] > 0 and before["scale"]["sum_squares"] > 0
+    if policy == "token_weights":
+        population.load_token_network_cross_universe(population.q_network.state_dict())
+    else:
+        donor = _run(pack, tmp_path / "donor")
+        assert 0 < donor.population.get_checkpoint_state()["reward_transform"]["scale"]["count"] < before["scale"]["count"]
+        (path,) = (tmp_path / "donor" / "checkpoints").rglob("*.pt")
+        source = _artifact((donor, path, read_training_run(donor.db_path).run_id))
+        report = transfer_artifact(population, source, parameter_policy="strict_complete", state_policy=policy)
+        assert {s.owner: s.disposition for s in report.state}["reward_scale"] == ("reset" if policy == "fresh_target" else "retained")
+    restored = population.get_checkpoint_state()
+    expected = before["scale"] if policy == "retain_compatible" else {"count": 0, "sum_squares": 0.0}
+    assert restored["reward_transform"] == {"policy": before["policy"], "scale": expected}
+    population.validate_native_checkpoint_data(restored, mode="completed_boundary")
 
 
 def test_fresh_target_transfer_has_no_history(donor, tmp_path):
@@ -467,23 +686,82 @@ def test_live_state_policy_is_explicit(donor, tmp_path):
     _next_receiving_step(runner)
 
 
+def _adaptive_target(tmp_path, scope):
+    pack = copytree(PACK, tmp_path / "provider", ignore=ignore_patterns(".compiled"))
+    level = pack / "levels" / LEVEL
+    set_transfer_curiosity(level, scope)
+    return pack
+
+
+def _reward_identities(pack):
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
+    return [head.reward_identity for head in TransferIdentity.from_universe(compiled, LEVEL).heads]
+
+
+def test_adaptive_transfer_reward_identity_tracks_progress_independently_of_vision(tmp_path):
+    pack = _adaptive_target(tmp_path, "shared")
+    level = pack / "levels" / LEVEL
+    original = _reward_identities(pack)
+    _change_yaml(level / "level.yaml", lambda data: data["level"].update(active_vision="partial", vision_range=0.5))
+    assert _reward_identities(pack) == original
+    _change_yaml(level / "measures.yaml", lambda data: data["measures"]["duration"].update(better="lower"))
+    assert _reward_identities(pack) != original
+
+
+def test_delivered_reward_parameters_exclude_the_training_transform(tmp_path):
+    pack = _adaptive_target(tmp_path, "shared")
+    level = pack / "levels" / LEVEL
+    original = UniverseCompiler().compile(pack, use_cache=False)
+    _change_yaml(level / "learner.yaml", lambda data: data["learner"].update(reward_transform=CLIPPED.model_dump()))
+    clipped = UniverseCompiler().compile(pack, use_cache=False)
+    assert learner_reward_parameters(original, LEVEL) == learner_reward_parameters(clipped, LEVEL)
+    assert TransferIdentity.from_universe(original, LEVEL).heads != TransferIdentity.from_universe(clipped, LEVEL).heads
+
+
+def test_transfer_reward_identity_only_uses_gamma_when_a_potential_pays_it(tmp_path):
+    pack = _adaptive_target(tmp_path, "shared")
+    level = pack / "levels" / LEVEL
+    original = _reward_identities(pack)
+    _change_yaml(level / "learner.yaml", lambda data: data["learner"]["algorithm"].update(gamma=0.1))
+    assert _reward_identities(pack) == original
+    potential = {"id": "potential_cost", "kind": "potential", "value": "energy"}
+    _change_yaml(level / "drive.yaml", lambda data: data["drive"]["shaping"].append(potential))
+    discounted = _reward_identities(pack)
+    _change_yaml(level / "learner.yaml", lambda data: data["learner"]["algorithm"].update(gamma=0.99))
+    assert _reward_identities(pack) != discounted
+
+
+@pytest.mark.parametrize("origin", ["weight", "shaping"])
+def test_transfer_reward_identity_only_uses_a_clock_read_by_the_reward_program(tmp_path, origin):
+    pack = _adaptive_target(tmp_path, "shared")
+    level = pack / "levels" / LEVEL
+    _change_yaml(pack / "stratum.yaml", lambda data: data["stratum"].update(temporal_support="enabled"))
+    _change_yaml(level / "level.yaml", lambda data: data["level"].update(active_temporal=True, day_length=24))
+    original = _reward_identities(pack)
+    _change_yaml(level / "level.yaml", lambda data: data["level"].update(day_length=12))
+    assert _reward_identities(pack) == original
+    expression = "where(time_in_window(tick, 9, 15), 1.0, 0.0)"
+    if origin == "weight":
+        _change_yaml(level / "learner.yaml", lambda data: data["learner"]["intrinsic"].update(weight=expression))
+    else:
+        _change_yaml(level / "drive.yaml", lambda data: data["drive"]["shaping"][0].update(value=expression))
+    timed = _reward_identities(pack)
+    assert timed != original
+    _change_yaml(level / "level.yaml", lambda data: data["level"].update(day_length=24))
+    assert _reward_identities(pack) != timed
+
+
 @pytest.mark.parametrize("scope", ["shared", "per_world"])
 @pytest.mark.parametrize("state", ["fresh_target", "retain_compatible"])
 def test_live_recurrent_adaptive_provider_transfer(tmp_path, scope, state):
-    pack = copytree(PACK, tmp_path / "provider", ignore=ignore_patterns(".compiled"))
+    pack = _adaptive_target(tmp_path, scope)
     level = pack / "levels" / LEVEL
-    _change_yaml(
-        level / "drive.yaml",
-        lambda doc: doc["drive"].update(
-            intrinsic=declare_intrinsic("adaptive_rnd", scope=scope, base_weight=0.2, initial_weight=0.2).model_dump()
-        ),
-    )
 
     def configure(data):
         training = data["learner"]
         training["replay"]["batch_size"] = 2
         # A full window must fit inside an episode, or the declaration is refused at compile.
-        data["curriculum"]["episode"]["time_limit"] = 2
+        data["level"]["episode"]["time_limit"] = 2
         with_sequences(training, length=2, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
 
     def recurrent(brain):
@@ -512,7 +790,7 @@ def test_live_recurrent_adaptive_provider_transfer(tmp_path, scope, state):
     prior_provider = native(before)
     service = prior_provider["rnd_state"]["predictor_service"]
     pending = len(service["pending_observations"])
-    assert pending > 0 and prior_provider["survival_history"]
+    assert pending > 0 and prior_provider["measure_history"]
     assert len(native(source)["rnd_state"]["predictor_service"]["pending_observations"]) != pending
     rng = torch.get_rng_state()
     expected_rng = rng
@@ -543,7 +821,7 @@ def test_live_recurrent_adaptive_provider_transfer(tmp_path, scope, state):
         assert fresh_service["admitted_rows"] == service["admitted_rows"]
         assert fresh_service["dropped_rows"] == service["dropped_rows"] + pending
         assert pop.clock_ledger.predictor_dropped_rows == before["checkpoint"]["clock_ledger"]["predictor_dropped_rows"] + pending
-        assert not provider["survival_history"] and provider["current_intrinsic_weight"] == provider["initial_intrinsic_weight"]
+        assert not provider["measure_history"] and provider["current_intrinsic_weight"] == provider["initial_intrinsic_weight"]
         assert all(torch.count_nonzero(tensor) == 0 for tensor in pop.rollout_hidden)
         assert all(not episode["observations"] for episode in pop.current_episodes)
     else:
@@ -675,3 +953,22 @@ def test_traits_and_the_effect_table_carry_through_prepare_transfer(tmp_path, mo
             assert torch.equal(table[row], source_parameters["encoder.slot_embeddings.variable_element"][source_row])
         else:
             assert torch.count_nonzero(table[row]) == 0, key.label
+
+
+def test_q_head_settings_gate_checkpoint_resume_and_partial_transfer(donor, tmp_path):
+    from townlet.training.checkpoint_utils import assert_checkpoint_identity, load_checkpoint_for_mode
+
+    runner, path, run_id = donor
+    checkpoint = load_checkpoint_for_mode(path, source_run_id=run_id, requested_mode="learned_fresh_episode")
+    assert assert_checkpoint_identity(checkpoint, runner.compiled, LEVEL)
+    artifact = _artifact(donor)
+    for field, value in (("activation", "tanh"), ("layer_norm", False), ("dropout", 0.25)):
+        work = tmp_path / field
+        pack = copytree(PACK, work / "pack", ignore=ignore_patterns(".compiled"))
+        _change_yaml(pack / "brain.yaml", lambda d: d["brain"]["head"].update({field: value}))
+        receiver = _run(pack, work)
+        assert receiver.compiled.get_level(LEVEL).brain_hash != checkpoint["brain_hash"]
+        with pytest.raises(ValueError, match="brain_hash mismatch"):
+            assert_checkpoint_identity(checkpoint, receiver.compiled, LEVEL)
+        with pytest.raises(TransferCompatibilityError, match="brain encoder, memory or head"):
+            prepare_transfer(artifact, receiver.compiled, LEVEL, receiver.population.q_network, parameter_policy="partial")

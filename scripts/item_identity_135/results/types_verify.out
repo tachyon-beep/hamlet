@@ -1,0 +1,3 @@
+worlds checked: 24; (four-type dim, two-type dim) seen: [(448, 448)]
+whole observation bit-equal: 24/24
+rows bit-equal by token type: self 24/24, affordance 24/24, item 24/24, effect 24/24, variable_element 24/24

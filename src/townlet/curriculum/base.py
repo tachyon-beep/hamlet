@@ -1,10 +1,11 @@
 """Current completion-driven curriculum interfaces."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from townlet.config.measures_config import MeasureConfig
 from townlet.training.episode import FrozenLaneOutcome, LaneOutcome
 
 
@@ -15,6 +16,14 @@ class PreparedCurriculumOutcomes:
     owner_token: object
     generation: int
     outcomes: tuple[FrozenLaneOutcome, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class NativeLaneProgress:
+    """Lifetime measured count and up to two latest samples retained for progress."""
+
+    count: int
+    latest: tuple[float, ...]
 
 
 class PreparedNativeCurriculum:
@@ -74,6 +83,19 @@ class CurriculumManager(ABC):
     @abstractmethod
     def prepare_native_state(self, state: dict[str, Any], *, parent_plan: Any) -> PreparedNativeCurriculum:
         """Own all publication data before the native BANK preparation cut."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def bind_native_boundary(
+        self,
+        *,
+        prepared: PreparedNativeCurriculum,
+        parent_plan: Any,
+        world: Mapping[str, Any],
+        destination_world_ids: tuple[str, ...],
+        measure: MeasureConfig | None,
+    ) -> dict[str, NativeLaneProgress]:
+        """Correlate the staged curriculum with the closure and project its live lanes."""
         raise NotImplementedError
 
     @abstractmethod

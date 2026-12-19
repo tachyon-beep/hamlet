@@ -1,0 +1,3884 @@
+{
+  "decisions": {
+    "1_attn_learned": {
+      "published_pass": true,
+      "published_seen": 0.0018544699396027136,
+      "published_unseen": 0.3653921255612826,
+      "remove_slots": false,
+      "stock_min_seen": 0.09840618985709818,
+      "threshold": 0.009655944932092288,
+      "zeroed_minus_published_seen": [
+        0.0002041784244600454,
+        1.8973777408541875e-05,
+        0.0005928262540926188,
+        6.749251809979174e-05,
+        0.00040182460037952914
+      ],
+      "zeroed_minus_published_unseen": [
+        -0.5288624399220402,
+        -0.2180664360181066,
+        -0.5085914210478426,
+        -0.16798470784072095,
+        -0.39289797722199676
+      ],
+      "zeroed_pass": true,
+      "zeroed_seen": 0.002111529054490819,
+      "zeroed_unseen": 0.0021115291511411703
+    },
+    "1_attn_none": {
+      "published_pass": true,
+      "published_seen": 0.0016911114775606867,
+      "published_unseen": 0.42845167371517523,
+      "remove_slots": false,
+      "stock_min_seen": 0.09851373163978935,
+      "threshold": 0.009655944932092288,
+      "zeroed_minus_published_seen": [
+        0.000496785455849303,
+        0.0002635992573393319,
+        0.0011386353760448145,
+        0.0001361286061097504,
+        0.0004899938773992366
+      ],
+      "zeroed_minus_published_unseen": [
+        -0.5567685736780357,
+        -0.3535802401432118,
+        -0.6071241223117673,
+        -0.19108711715951754,
+        -0.4227176154540904
+      ],
+      "zeroed_pass": true,
+      "zeroed_seen": 0.002196139992109174,
+      "zeroed_unseen": 0.0021961399658506574
+    },
+    "1_imlp_learned": {
+      "published_pass": true,
+      "published_seen": 0.0013199047426846115,
+      "published_unseen": 0.15617746225116705,
+      "remove_slots": false,
+      "stock_min_seen": 0.09979290071650562,
+      "threshold": 0.009655944932092288,
+      "zeroed_minus_published_seen": [
+        -0.0002138203045836196,
+        0.0007244308027830396,
+        0.00015996574822361867,
+        2.506047941191786e-05,
+        -0.00014343340544187202
+      ],
+      "zeroed_minus_published_unseen": [
+        -0.4396742954698901,
+        -0.09945630039937976,
+        -0.1258172048838217,
+        -0.03411187964732901,
+        -0.07467590382159847
+      ],
+      "zeroed_pass": true,
+      "zeroed_seen": 0.0014303454067632283,
+      "zeroed_unseen": 0.0014303454067632283
+    },
+    "1_imlp_none": {
+      "published_pass": true,
+      "published_seen": 0.0015802247903991976,
+      "published_unseen": 0.10885547761935192,
+      "remove_slots": true,
+      "stock_min_seen": 0.09974057614857702,
+      "threshold": 0.009655944932092288,
+      "zeroed_minus_published_seen": [
+        -0.0007571533093886325,
+        0.0005987822034550594,
+        -0.0003091222316438637,
+        -0.00043678186894300416,
+        -0.0002192801626702877
+      ],
+      "zeroed_minus_published_unseen": [
+        -0.2508620040547344,
+        -0.12664921429910952,
+        -0.07772598849179072,
+        -0.027949459330213353,
+        -0.05431315333810629
+      ],
+      "zeroed_pass": true,
+      "zeroed_seen": 0.0013555137165610518,
+      "zeroed_unseen": 0.0013555137165610518
+    },
+    "3_attn_learned": {
+      "published_pass": false,
+      "published_seen": 0.06812504006782433,
+      "published_unseen": 2.272991157691158,
+      "remove_slots": false,
+      "stock_min_seen": 0.1069256244189672,
+      "threshold": 0.010370865754720468,
+      "zeroed_minus_published_seen": [
+        0.0019285540272483276,
+        -0.000665408412316687,
+        0.00296248213860785,
+        -0.0005707941015799384,
+        8.528587870634818e-06
+      ],
+      "zeroed_minus_published_unseen": [
+        -3.922009519233543,
+        -0.3386726179203451,
+        -2.5512994940866514,
+        -1.0709364033688313,
+        -3.137749195042697
+      ],
+      "zeroed_pass": false,
+      "zeroed_seen": 0.06885771251579037,
+      "zeroed_unseen": 0.06885771176074443
+    },
+    "3_attn_none": {
+      "published_pass": false,
+      "published_seen": 0.06846290600521494,
+      "published_unseen": 2.901441749461313,
+      "remove_slots": false,
+      "stock_min_seen": 0.10723839681994304,
+      "threshold": 0.010370865754720468,
+      "zeroed_minus_published_seen": [
+        0.00011305855010824983,
+        2.9236126999232503e-05,
+        0.002891489855759863,
+        -0.0004895738393397159,
+        -0.0015348671398674185
+      ],
+      "zeroed_minus_published_unseen": [
+        -4.516878570242209,
+        -0.6152303440937006,
+        -4.924213922276871,
+        -1.954890629404784,
+        -2.1526714100567443
+      ],
+      "zeroed_pass": false,
+      "zeroed_seen": 0.06866477471594698,
+      "zeroed_unseen": 0.06866477424645155
+    },
+    "3_imlp_learned": {
+      "published_pass": false,
+      "published_seen": 0.0696884487273488,
+      "published_unseen": 0.702914160297565,
+      "remove_slots": false,
+      "stock_min_seen": 0.10880818926802104,
+      "threshold": 0.010370865754720468,
+      "zeroed_minus_published_seen": [
+        -0.0008219259321559785,
+        -0.0010215766504926005,
+        -0.0002811457511393278,
+        -0.0001032610956133162,
+        -0.0004929500889848809
+      ],
+      "zeroed_minus_published_unseen": [
+        -0.5998920216122001,
+        -0.611665795985634,
+        -0.7795043349653696,
+        -0.2924700175045953,
+        -0.885317242931066
+      ],
+      "zeroed_pass": false,
+      "zeroed_seen": 0.06914427682367158,
+      "zeroed_unseen": 0.06914427769779206
+    },
+    "3_imlp_none": {
+      "published_pass": false,
+      "published_seen": 0.0696808583047188,
+      "published_unseen": 0.7890955722429096,
+      "remove_slots": false,
+      "stock_min_seen": 0.10857849483829435,
+      "threshold": 0.010370865754720468,
+      "zeroed_minus_published_seen": [
+        -0.0006062537652457289,
+        -0.0010055456919928346,
+        0.00035137122631342943,
+        -0.0003356995407697988,
+        -0.0007272316478936225
+      ],
+      "zeroed_minus_published_unseen": [
+        -0.781510613692385,
+        -0.7145707304364243,
+        -0.8812166920646712,
+        -0.39112545800874693,
+        -0.830973434420109
+      ],
+      "zeroed_pass": false,
+      "zeroed_seen": 0.06921618642080109,
+      "zeroed_unseen": 0.06921618651844236
+    }
+  },
+  "manifest": {
+    "batch": 64,
+    "datasets": {
+      "1": {
+        "births_by_slot": {
+          "seen": [
+            546,
+            529,
+            302,
+            174,
+            0,
+            0,
+            0,
+            0
+          ],
+          "train": [
+            2098,
+            2164,
+            1256,
+            669,
+            0,
+            0,
+            0,
+            0
+          ],
+          "unseen": [
+            0,
+            0,
+            0,
+            0,
+            546,
+            529,
+            302,
+            174
+          ]
+        },
+        "descriptor_rank": 1,
+        "frames": {
+          "seen": 2048,
+          "train": 8192,
+          "unseen": 2048
+        },
+        "layout_hash": "21bfc69239e2c6a2a29d9d189de6462af8e5050eefb60d01e4be9b900bb092e8",
+        "no_binding": {
+          "mse": 0.0336018479193079,
+          "relative": 0.09655944932092289
+        },
+        "observation_schema_hash": "3bd333ceba55bc3968acf59dbec6d99946ca6aeaff038bb03ae8b3ed1e45c456",
+        "sha256": "e1295bc1d15257a0ceba46a64304b83bc5b3a2b3288623a0e4dd7d4893241075",
+        "target_mean": 0.8684077858924866,
+        "target_sd": 0.5714892745018005
+      },
+      "3": {
+        "births_by_slot": {
+          "seen": [
+            533,
+            541,
+            306,
+            171,
+            0,
+            0,
+            0,
+            0
+          ],
+          "swap_a": [
+            256,
+            256,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "swap_b": [
+            256,
+            256,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "train": [
+            2063,
+            2151,
+            1310,
+            663,
+            0,
+            0,
+            0,
+            0
+          ],
+          "unseen": [
+            0,
+            0,
+            0,
+            0,
+            533,
+            541,
+            306,
+            171
+          ]
+        },
+        "descriptor_rank": 3,
+        "frames": {
+          "seen": 2048,
+          "swap_a": 256,
+          "swap_b": 256,
+          "train": 8192,
+          "unseen": 2048
+        },
+        "layout_hash": "f33181923461e5ccc42aa115c86f789c668085279c92540fd21f5b79e34c0c3d",
+        "no_binding": {
+          "mse": 0.03525678208966662,
+          "relative": 0.10370865754720468
+        },
+        "observation_schema_hash": "392e8138fafe12e9820772968b2fc144d18e2be764ba7c8c22bc5f2d4ec026f6",
+        "sha256": "2165e6526a33e458c25bf6d877f05d126d50812e60aeebfc53ba443efc1d37a6",
+        "target_mean": 0.8596420884132385,
+        "target_sd": 0.5852124691009521
+      }
+    },
+    "lr": 0.002,
+    "n_test": 256,
+    "n_train": 1024,
+    "optimizer": "Adam",
+    "policy_seed": 392140,
+    "python": "3.14.10",
+    "revision": "183fc144ec124ec43da542fe3df449469bb2c317",
+    "schedule": "linear",
+    "steps": 3000,
+    "ticks": 8,
+    "torch": "2.15.0+cu132",
+    "world_seed": 184410
+  },
+  "runs": [
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "c01e294029e5e4bc2401aaa72b533fb2a2a541e9bda7a72cfc0e934eab999079",
+      "members": 1,
+      "params": 33345,
+      "predictions": "a2f7625d234a9ec0c65579a66690b0798ae0ececa22608c3a0586e9b6eb5afd9",
+      "seed": 0,
+      "seen": {
+        "mse": 0.03527145959507847,
+        "relative": 0.10135730402163276
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.02577793783754382,
+        "relative": 0.07893779655937702
+      },
+      "unseen": {
+        "mse": 0.20378684766880062,
+        "relative": 0.5856090366518
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "c01e294029e5e4bc2401aaa72b533fb2a2a541e9bda7a72cfc0e934eab999079",
+      "members": 1,
+      "params": 33345,
+      "predictions": "30fb717c68890b71c0f91cc38cffad49e0c5ece7927f84d1034a9e9803d24ade",
+      "seed": 0,
+      "seen": {
+        "mse": 0.0007221007608892308,
+        "relative": 0.002075054086106336
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0005770027973934712,
+        "relative": 0.0017669112914261383
+      },
+      "unseen": {
+        "mse": 0.08775641193115086,
+        "relative": 0.25217990483145214
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "c01e294029e5e4bc2401aaa72b533fb2a2a541e9bda7a72cfc0e934eab999079",
+      "members": 1,
+      "params": 33345,
+      "predictions": "6fe32b32685840514f45cdd16e084075bf8a6eafd5d2d23fdaa34ecbd34a18cd",
+      "seed": 0,
+      "seen": {
+        "mse": 0.0004586179994132424,
+        "relative": 0.0013179007767177033
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.00037369459752143765,
+        "relative": 0.0011443362265977214
+      },
+      "unseen": {
+        "mse": 0.0004586179994132424,
+        "relative": 0.0013179007767177033
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "7d16bba14e7ebea5be9da629493ce3bf0485f4b6a0b461e6b3f2d39e0a30732a",
+      "members": 1,
+      "params": 33793,
+      "predictions": "575c8e17d69326ed70bac38c629a7ff7eec60f1607867314cd4941f84daa3520",
+      "seed": 0,
+      "seen": {
+        "mse": 0.03509747113592919,
+        "relative": 0.10085732467990148
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0257889047154079,
+        "relative": 0.07897137958604045
+      },
+      "unseen": {
+        "mse": 0.22343351132111036,
+        "relative": 0.6420663787544153
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "7d16bba14e7ebea5be9da629493ce3bf0485f4b6a0b461e6b3f2d39e0a30732a",
+      "members": 1,
+      "params": 33793,
+      "predictions": "750eb2beca0b04e3ffd566d1cc6a3f9b5a7b88edf206abef9d1480bd2b7a8f08",
+      "seed": 0,
+      "seen": {
+        "mse": 0.0005323129124831156,
+        "relative": 0.0015296730649819853
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0004420246457634145,
+        "relative": 0.0013535780783319531
+      },
+      "unseen": {
+        "mse": 0.15346073324732973,
+        "relative": 0.4409901482302885
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "7d16bba14e7ebea5be9da629493ce3bf0485f4b6a0b461e6b3f2d39e0a30732a",
+      "members": 1,
+      "params": 33793,
+      "predictions": "edc3cf28a22ca9c1881b2ab7eaaf18a42d19544e2b127b7459d27e81e4c68244",
+      "seed": 0,
+      "seen": {
+        "mse": 0.0004579053075598545,
+        "relative": 0.0013158527603983658
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0003821757724341929,
+        "relative": 0.0011703074762790093
+      },
+      "unseen": {
+        "mse": 0.0004579053075598545,
+        "relative": 0.0013158527603983658
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "c10562283d871e6492c196dc51f7b1eb9832a245c9d99fc7ada23ea54555e05f",
+      "members": 1,
+      "params": 29185,
+      "predictions": "53545b2b50d8c0d38439e9dac71aa16e6429faec33a185b7ed2cf35d65e2df3e",
+      "seed": 0,
+      "seen": {
+        "mse": 0.03459706431132957,
+        "relative": 0.0994193380686947
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.02642928565587768,
+        "relative": 0.08093236889084368
+      },
+      "unseen": {
+        "mse": 0.33362955107426606,
+        "relative": 0.9587295855358834
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "c10562283d871e6492c196dc51f7b1eb9832a245c9d99fc7ada23ea54555e05f",
+      "members": 1,
+      "params": 29185,
+      "predictions": "dd79e2835272195c2e83e0fe651b27593df834d6e05df937a79822a5b1c973ea",
+      "seed": 0,
+      "seen": {
+        "mse": 0.00040995577952648334,
+        "relative": 0.0011780633140197321
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0003020171032803218,
+        "relative": 0.000924843748419326
+      },
+      "unseen": {
+        "mse": 0.19433345030720633,
+        "relative": 0.5584434222594171
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "c10562283d871e6492c196dc51f7b1eb9832a245c9d99fc7ada23ea54555e05f",
+      "members": 1,
+      "params": 29185,
+      "predictions": "05f5aa8ed7a97bb94d37f1e398249bfd59ced4bd26e5c12c4d744dadf7ea2115",
+      "seed": 0,
+      "seen": {
+        "mse": 0.0005828327941881156,
+        "relative": 0.001674848769869035
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0004813358614456859,
+        "relative": 0.0014739577908436893
+      },
+      "unseen": {
+        "mse": 0.0005828327285960738,
+        "relative": 0.001674848581381442
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "d1263a751fba5cc5007174442932cafbdbbf5b8a897c146018081d9e605ee45b",
+      "members": 1,
+      "params": 29633,
+      "predictions": "f7fc5ad05deee7e8dd16d4852ca0cbd2872fa060d4160e3940a5a2193d7c0c9b",
+      "seed": 0,
+      "seen": {
+        "mse": 0.034593904535572165,
+        "relative": 0.09941025802619688
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.026494825568838434,
+        "relative": 0.08113306672588463
+      },
+      "unseen": {
+        "mse": 0.29376573873149714,
+        "relative": 0.844175535505838
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "d1263a751fba5cc5007174442932cafbdbbf5b8a897c146018081d9e605ee45b",
+      "members": 1,
+      "params": 29633,
+      "predictions": "2e5cad318ee5c7d62046d3b12cecd3f4d7c3ba06564308196399fa4eaf3d645d",
+      "seed": 0,
+      "seen": {
+        "mse": 0.0005108764897741526,
+        "relative": 0.0014680726084488013
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0004023465571321134,
+        "relative": 0.001232074919003169
+      },
+      "unseen": {
+        "mse": 0.18462145476518105,
+        "relative": 0.5305346910611439
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "d1263a751fba5cc5007174442932cafbdbbf5b8a897c146018081d9e605ee45b",
+      "members": 1,
+      "params": 29633,
+      "predictions": "b5e8f9d8a3b87dd3906422c9703192ce24c6b5349a04c7cbb4face268ff41766",
+      "seed": 0,
+      "seen": {
+        "mse": 0.0005819288043364284,
+        "relative": 0.0016722510329088467
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0004661937522750251,
+        "relative": 0.0014275892744508595
+      },
+      "unseen": {
+        "mse": 0.0005819288412913393,
+        "relative": 0.0016722511391037754
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "c01e294029e5e4bc2401aaa72b533fb2a2a541e9bda7a72cfc0e934eab999079",
+      "members": 3,
+      "params": 33345,
+      "predictions": "e7b252f6fd18369a3c0b70fa889b25e3bf4d01745c7efd8129973b4e7ce9ce44",
+      "seed": 0,
+      "seen": {
+        "mse": 0.038007448967079374,
+        "relative": 0.11179980915856082
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.000045895576477,
+        "max_abs_change": 0.008450627326965332,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08484185991462088,
+        "relative": 0.2911165670814231
+      },
+      "swap_b": {
+        "mse": 0.08270808547396558,
+        "relative": 0.28519882425518106
+      },
+      "train": {
+        "mse": 0.02876155329131807,
+        "relative": 0.08399205255072655
+      },
+      "unseen": {
+        "mse": 0.534999538075118,
+        "relative": 1.573713781962163
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "c01e294029e5e4bc2401aaa72b533fb2a2a541e9bda7a72cfc0e934eab999079",
+      "members": 3,
+      "params": 33345,
+      "predictions": "275955f23af10d808f0b2d9fa2e8ea8ae868f9888d3d1f26af3ba9043006317a",
+      "seed": 0,
+      "seen": {
+        "mse": 0.023912705538616748,
+        "relative": 0.07033978833985523
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 0.9999018907546997,
+        "max_abs_change": 0.007850408554077148,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08356437871353435,
+        "relative": 0.28673316551354594
+      },
+      "swap_b": {
+        "mse": 0.08496783336761268,
+        "relative": 0.29299101819472206
+      },
+      "train": {
+        "mse": 0.020125593853272526,
+        "relative": 0.05877255374273908
+      },
+      "unseen": {
+        "mse": 0.2893888531940865,
+        "relative": 0.8512441492123592
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "c01e294029e5e4bc2401aaa72b533fb2a2a541e9bda7a72cfc0e934eab999079",
+      "members": 3,
+      "params": 33345,
+      "predictions": "d8eae3073597e6e2f555c3bb1621a651b2ec63bfeea83f64b4a7ca184f173361",
+      "seed": 0,
+      "seen": {
+        "mse": 0.02370660358533884,
+        "relative": 0.0697335345746095
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 2.384185791015625e-07,
+        "right_sign_fraction": 0.21484375
+      },
+      "swap_a": {
+        "mse": 0.08241410040636361,
+        "relative": 0.2827862332762192
+      },
+      "swap_b": {
+        "mse": 0.08519894485881874,
+        "relative": 0.29378795026231996
+      },
+      "train": {
+        "mse": 0.0202142910033311,
+        "relative": 0.05903157506934693
+      },
+      "unseen": {
+        "mse": 0.023706603906724924,
+        "relative": 0.06973353551997426
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "60b6e45d2ead9b0269644e87210032f10913e1e31e1bba3655a0f5203032810f",
+      "members": 3,
+      "params": 33921,
+      "predictions": "b3b7e0c5ce1f006f9926c313b8bcffe63ffaf49b237f08792c1b1df8cbc04e47",
+      "seed": 0,
+      "seen": {
+        "mse": 0.03806042900756568,
+        "relative": 0.11195565119943843
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.000254511833191,
+        "max_abs_change": 0.010054230690002441,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08447923634907131,
+        "relative": 0.2898723024265481
+      },
+      "swap_b": {
+        "mse": 0.08290337023621981,
+        "relative": 0.28587221651508765
+      },
+      "train": {
+        "mse": 0.028676648274388407,
+        "relative": 0.08374410534942121
+      },
+      "unseen": {
+        "mse": 0.5682936184324534,
+        "relative": 1.6716491059899337
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "60b6e45d2ead9b0269644e87210032f10913e1e31e1bba3655a0f5203032810f",
+      "members": 3,
+      "params": 33921,
+      "predictions": "df7c9839c7797ab67800707d93840079a3807c4c4daa0b2d79a6943267da77f5",
+      "seed": 0,
+      "seen": {
+        "mse": 0.02359032905137511,
+        "relative": 0.06939151028567589
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0006664991378784,
+        "max_abs_change": 0.014709234237670898,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08420572329661592,
+        "relative": 0.2889338013026583
+      },
+      "swap_b": {
+        "mse": 0.08520462307761906,
+        "relative": 0.29380753022619455
+      },
+      "train": {
+        "mse": 0.019867315008903368,
+        "relative": 0.05801830483103153
+      },
+      "unseen": {
+        "mse": 0.2272501226615351,
+        "relative": 0.6684616051665381
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "60b6e45d2ead9b0269644e87210032f10913e1e31e1bba3655a0f5203032810f",
+      "members": 3,
+      "params": 33921,
+      "predictions": "49450813ba5bbcd82a60e62d6a329909983a0aa00a351c3b7a43c7b83ad4e38f",
+      "seed": 0,
+      "seen": {
+        "mse": 0.02331090721553966,
+        "relative": 0.06856958435351991
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 2.384185791015625e-07,
+        "right_sign_fraction": 0.203125
+      },
+      "swap_a": {
+        "mse": 0.08286234226025224,
+        "relative": 0.2843242786450688
+      },
+      "swap_b": {
+        "mse": 0.08467886643282656,
+        "relative": 0.2919945856261606
+      },
+      "train": {
+        "mse": 0.019914986336472942,
+        "relative": 0.05815751889258902
+      },
+      "unseen": {
+        "mse": 0.02331090694384986,
+        "relative": 0.06856958355433794
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "c10562283d871e6492c196dc51f7b1eb9832a245c9d99fc7ada23ea54555e05f",
+      "members": 3,
+      "params": 29185,
+      "predictions": "2395cfbd8981edd08ba571d0143d04a97f71436ac65fdf2764c28d87f6fda619",
+      "seed": 0,
+      "seen": {
+        "mse": 0.03734795033683487,
+        "relative": 0.10985987835537717
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.000443696975708,
+        "max_abs_change": 0.014278769493103027,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08395994375932875,
+        "relative": 0.28809046176217784
+      },
+      "swap_b": {
+        "mse": 0.08333307498750456,
+        "relative": 0.28735394939695746
+      },
+      "train": {
+        "mse": 0.02955188366956811,
+        "relative": 0.08630004579400005
+      },
+      "unseen": {
+        "mse": 1.4485825343110388,
+        "relative": 4.2610397510939135
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "c10562283d871e6492c196dc51f7b1eb9832a245c9d99fc7ada23ea54555e05f",
+      "members": 3,
+      "params": 29185,
+      "predictions": "0aeb488eaa5645a225560ec018ab2fec2a6968b2317b9b07e6dfa6ba4d3c0741",
+      "seed": 0,
+      "seen": {
+        "mse": 0.022952708492790512,
+        "relative": 0.06751593434720451
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0025923252105713,
+        "max_abs_change": 0.04150557518005371,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.0851488824626113,
+        "relative": 0.29217004882118586
+      },
+      "swap_b": {
+        "mse": 0.083592544658922,
+        "relative": 0.288248667788685
+      },
+      "train": {
+        "mse": 0.020123530360002348,
+        "relative": 0.058766527745692555
+      },
+      "unseen": {
+        "mse": 1.5585486112405462,
+        "relative": 4.584507564608136
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "c10562283d871e6492c196dc51f7b1eb9832a245c9d99fc7ada23ea54555e05f",
+      "members": 3,
+      "params": 29185,
+      "predictions": "f1c4a735ba6e4e634dd6d31046cde9fac43585c839f52b0a9e3490fc225d7aa2",
+      "seed": 0,
+      "seen": {
+        "mse": 0.022991143863171484,
+        "relative": 0.06762899289731276
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 3.5762786865234375e-07,
+        "right_sign_fraction": 0.328125
+      },
+      "swap_a": {
+        "mse": 0.08400628094043426,
+        "relative": 0.28824945781796024
+      },
+      "swap_b": {
+        "mse": 0.08364587770043064,
+        "relative": 0.2884325738801518
+      },
+      "train": {
+        "mse": 0.020144231399783417,
+        "relative": 0.058826980767945396
+      },
+      "unseen": {
+        "mse": 0.022991144362441332,
+        "relative": 0.06762899436592683
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "a5ae81fa5cad7d831c216b18a3583413b00fe2404c150c490a48a1816dcb9de7",
+      "members": 3,
+      "params": 29761,
+      "predictions": "7e5c22b5514136894c199041c650d3aa379898ff09dcc55790048b17165432cd",
+      "seed": 0,
+      "seen": {
+        "mse": 0.037511652082079655,
+        "relative": 0.11034141090688154
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.000119686126709,
+        "max_abs_change": 0.012526154518127441,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08469186497245507,
+        "relative": 0.29060189174678486
+      },
+      "swap_b": {
+        "mse": 0.08249036963461372,
+        "relative": 0.28444808385236486
+      },
+      "train": {
+        "mse": 0.029699555968285357,
+        "relative": 0.08673129160845645
+      },
+      "unseen": {
+        "mse": 1.2118335878118547,
+        "relative": 3.5646371311752465
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "a5ae81fa5cad7d831c216b18a3583413b00fe2404c150c490a48a1816dcb9de7",
+      "members": 3,
+      "params": 29761,
+      "predictions": "7830dbc777dab1314199170a6fbb3e5a677326706186efe54cbd72a4bf699590",
+      "seed": 0,
+      "seen": {
+        "mse": 0.02266290411606811,
+        "relative": 0.06666346792571583
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0013203620910645,
+        "max_abs_change": 0.036606788635253906,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08527149709071849,
+        "relative": 0.29259077450594156
+      },
+      "swap_b": {
+        "mse": 0.08317047583177893,
+        "relative": 0.286793265543957
+      },
+      "train": {
+        "mse": 0.01994410858314824,
+        "relative": 0.058242564274122194
+      },
+      "unseen": {
+        "mse": 1.356644395031425,
+        "relative": 3.9906015421323753
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "a5ae81fa5cad7d831c216b18a3583413b00fe2404c150c490a48a1816dcb9de7",
+      "members": 3,
+      "params": 29761,
+      "predictions": "c8c893b72eded3a10fb0cdd0f8d3822fac785ba6541944fa590570a9968c9ae9",
+      "seed": 0,
+      "seen": {
+        "mse": 0.023318535099006003,
+        "relative": 0.06859202195296416
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 2.682209014892578e-07,
+        "right_sign_fraction": 0.375
+      },
+      "swap_a": {
+        "mse": 0.08438037196754744,
+        "relative": 0.2895330705970618
+      },
+      "swap_b": {
+        "mse": 0.08362704427231335,
+        "relative": 0.288367631359418
+      },
+      "train": {
+        "mse": 0.020264875609714864,
+        "relative": 0.0591792967474708
+      },
+      "unseen": {
+        "mse": 0.02331853542056321,
+        "relative": 0.06859202289883227
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "86325aaf0b9b0741e6fd81e4d919071fdf895fd7c060ab9f67a6135bd428833f",
+      "members": 1,
+      "params": 33345,
+      "predictions": "d76392e30286fb5cb17a3ac312d0b5c99fd5d224b9542515fa12911953f9ce25",
+      "seed": 1,
+      "seen": {
+        "mse": 0.03493679237886844,
+        "relative": 0.10039559256514949
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.02554695673799691,
+        "relative": 0.07823048090208888
+      },
+      "unseen": {
+        "mse": 0.31190959858974293,
+        "relative": 0.8963143678901582
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "86325aaf0b9b0741e6fd81e4d919071fdf895fd7c060ab9f67a6135bd428833f",
+      "members": 1,
+      "params": 33345,
+      "predictions": "0e66240cb04cd6483794818e9a3fd153385303683b1811909bce6d972db4157c",
+      "seed": 1,
+      "seen": {
+        "mse": 0.00035024359687592854,
+        "relative": 0.0010064722905637016
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.00028699774193387674,
+        "relative": 0.0008788511132485361
+      },
+      "unseen": {
+        "mse": 0.04463143882516425,
+        "relative": 0.1282544687931283
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "86325aaf0b9b0741e6fd81e4d919071fdf895fd7c060ab9f67a6135bd428833f",
+      "members": 1,
+      "params": 33345,
+      "predictions": "87d5e47671acaacc4d3ea177d9bce839b912e95b3804c181331a5a4fdcb3402e",
+      "seed": 1,
+      "seen": {
+        "mse": 0.0005586145919342575,
+        "relative": 0.001605254494018761
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.00046592194115312245,
+        "relative": 0.001426756928156189
+      },
+      "unseen": {
+        "mse": 0.0005586145919342575,
+        "relative": 0.001605254494018761
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "d4d867f4afce991d089f8b398d380eb20908d59dc2022083683281c8b4b9f206",
+      "members": 1,
+      "params": 33793,
+      "predictions": "8cbfd5eb129b233b242a7854189fa32c7c48c959996277cde63407adfac029f5",
+      "seed": 1,
+      "seen": {
+        "mse": 0.0348790480722215,
+        "relative": 0.10022965649923322
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.025570878523948272,
+        "relative": 0.0783037347474766
+      },
+      "unseen": {
+        "mse": 0.24946439618696936,
+        "relative": 0.7168696429683277
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "d4d867f4afce991d089f8b398d380eb20908d59dc2022083683281c8b4b9f206",
+      "members": 1,
+      "params": 33793,
+      "predictions": "740775e4b0cf69985cba17f8848ae0fbcbc7a6413d70dafddcdf8978d6f61222",
+      "seed": 1,
+      "seen": {
+        "mse": 0.0003404462089996959,
+        "relative": 0.0009783181729573031
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.00030300387988367453,
+        "relative": 0.000927865478522638
+      },
+      "unseen": {
+        "mse": 0.03520246870368188,
+        "relative": 0.1011590493751201
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "d4d867f4afce991d089f8b398d380eb20908d59dc2022083683281c8b4b9f206",
+      "members": 1,
+      "params": 33793,
+      "predictions": "9258da47d29df5d63bbf3976a835a4b71da711afcac9300522dd626581688fde",
+      "seed": 1,
+      "seen": {
+        "mse": 0.0005925418229905605,
+        "relative": 0.0017027489757403427
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0005012382352150505,
+        "relative": 0.001534903299423769
+      },
+      "unseen": {
+        "mse": 0.0005925418229905605,
+        "relative": 0.0017027489757403427
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "835497e9124fa3d84c1f5f63a96f7440d5b7fe37b2ab208cce03ab5bdb6e302c",
+      "members": 1,
+      "params": 29185,
+      "predictions": "2d3e6ca7a3110e97462da9fcff9bf54386b5c4b5cdfcab03f643e1cd43a6b4db",
+      "seed": 1,
+      "seen": {
+        "mse": 0.03446986428535759,
+        "relative": 0.09905381161041905
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0263769113808709,
+        "relative": 0.08077198717639138
+      },
+      "unseen": {
+        "mse": 0.46778017624800794,
+        "relative": 1.3442295295848194
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "835497e9124fa3d84c1f5f63a96f7440d5b7fe37b2ab208cce03ab5bdb6e302c",
+      "members": 1,
+      "params": 29185,
+      "predictions": "9336778acbb00d3de29942648f803b179452f3f9b7fa07d667c2814cb4a079b6",
+      "seed": 1,
+      "seen": {
+        "mse": 0.0007202170221402332,
+        "relative": 0.002069640908333956
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0005288355372946135,
+        "relative": 0.0016194123951812822
+      },
+      "unseen": {
+        "mse": 0.123854793350038,
+        "relative": 0.35591348042392723
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "835497e9124fa3d84c1f5f63a96f7440d5b7fe37b2ab208cce03ab5bdb6e302c",
+      "members": 1,
+      "params": 29185,
+      "predictions": "984f23d6cd6f8fd8180963d28e617e96eea2faef0ee0de85c5ea00b9721b6cbb",
+      "seed": 1,
+      "seen": {
+        "mse": 0.000811947269351155,
+        "relative": 0.002333240165673288
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.000600213288361053,
+        "relative": 0.0018379869928879433
+      },
+      "unseen": {
+        "mse": 0.0008119473093848098,
+        "relative": 0.002333240280715403
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "fe90e634a70c8183f86f839756004b1aa66b5500abac384373273627cf6818f0",
+      "members": 1,
+      "params": 29633,
+      "predictions": "d8c5c24bcbfc4bc8b08002405dc77f46f3a3876d156143c2e1211eb7fafae492",
+      "seed": 1,
+      "seen": {
+        "mse": 0.034303708918205306,
+        "relative": 0.09857634171672545
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.026373447530963157,
+        "relative": 0.08076138009521007
+      },
+      "unseen": {
+        "mse": 0.35487108084968083,
+        "relative": 1.0197699908961337
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "fe90e634a70c8183f86f839756004b1aa66b5500abac384373273627cf6818f0",
+      "members": 1,
+      "params": 29633,
+      "predictions": "35d8ae47d5527f0833d5f52959b710e943f5ff4f1929e13cad0aa71aa2e7ab0f",
+      "seed": 1,
+      "seen": {
+        "mse": 0.0007753319316341199,
+        "relative": 0.002228021046321671
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0005472698615041869,
+        "relative": 0.001675862408496372
+      },
+      "unseen": {
+        "mse": 0.07666715643385136,
+        "relative": 0.22031343109555437
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "fe90e634a70c8183f86f839756004b1aa66b5500abac384373273627cf6818f0",
+      "members": 1,
+      "params": 29633,
+      "predictions": "332a5dc724ac051dadaef01dcf773fabb518157227e29553ae1967cc69f429f4",
+      "seed": 1,
+      "seen": {
+        "mse": 0.0007819346410263169,
+        "relative": 0.002246994823730213
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0005492518210855397,
+        "relative": 0.0016819316108975769
+      },
+      "unseen": {
+        "mse": 0.0007819347293178151,
+        "relative": 0.0022469950774477608
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "86325aaf0b9b0741e6fd81e4d919071fdf895fd7c060ab9f67a6135bd428833f",
+      "members": 3,
+      "params": 33345,
+      "predictions": "a8d0fe955fd8ac8537aea448bdc32de436747fffd3a96aaba42451a2665f314d",
+      "seed": 1,
+      "seen": {
+        "mse": 0.03700256887818802,
+        "relative": 0.1088439306342589
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0003501176834106,
+        "max_abs_change": 0.005389809608459473,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08460589725042676,
+        "relative": 0.2903069120263747
+      },
+      "swap_b": {
+        "mse": 0.08295198351580296,
+        "relative": 0.2860398476493456
+      },
+      "train": {
+        "mse": 0.028594895157596167,
+        "relative": 0.08350536260794793
+      },
+      "unseen": {
+        "mse": 0.7139533088013252,
+        "relative": 2.1001105267877396
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "86325aaf0b9b0741e6fd81e4d919071fdf895fd7c060ab9f67a6135bd428833f",
+      "members": 3,
+      "params": 33345,
+      "predictions": "a4ae0228dbde49d218d143f0e3cb400f54bf0b341c79bbfd3c8c45d6bbc9b459",
+      "seed": 1,
+      "seen": {
+        "mse": 0.023288528641147603,
+        "relative": 0.06850375724819538
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 0.9999288320541382,
+        "max_abs_change": 0.008988022804260254,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08606531205196212,
+        "relative": 0.29531457955509627
+      },
+      "swap_b": {
+        "mse": 0.08167118578440641,
+        "relative": 0.28162332651952227
+      },
+      "train": {
+        "mse": 0.020776321450656207,
+        "relative": 0.060672866497132515
+      },
+      "unseen": {
+        "mse": 0.2658720572322608,
+        "relative": 0.7820689382469977
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "86325aaf0b9b0741e6fd81e4d919071fdf895fd7c060ab9f67a6135bd428833f",
+      "members": 3,
+      "params": 33345,
+      "predictions": "f377d34dbacb4fecbc8c48d68826da773d302aa8bb4ab1db27a8c9fd2a9e627a",
+      "seed": 1,
+      "seen": {
+        "mse": 0.022946683455005282,
+        "relative": 0.06749821155620254
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 2.384185791015625e-07,
+        "right_sign_fraction": 0.34375
+      },
+      "swap_a": {
+        "mse": 0.08452536688849722,
+        "relative": 0.29003058943591825
+      },
+      "swap_b": {
+        "mse": 0.08327521300800149,
+        "relative": 0.2871544263584445
+      },
+      "train": {
+        "mse": 0.020272379429281957,
+        "relative": 0.05920121007047623
+      },
+      "unseen": {
+        "mse": 0.02294668218164169,
+        "relative": 0.06749820781057345
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "c29ec243bbe20d318210f35e7feea07bc4a532e69c5abfd47661a2268a96c171",
+      "members": 3,
+      "params": 33921,
+      "predictions": "22d9d80bb203038e34fd50954f99e377f2ba199e27208130ebb301f6f5f5fc3f",
+      "seed": 1,
+      "seen": {
+        "mse": 0.03714780798492856,
+        "relative": 0.10927115489837662
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0000081062316895,
+        "max_abs_change": 0.00031363964080810547,
+        "right_sign_fraction": 0.4609375
+      },
+      "swap_a": {
+        "mse": 0.08429863432922349,
+        "relative": 0.28925260549770926
+      },
+      "swap_b": {
+        "mse": 0.08304289336155435,
+        "relative": 0.2863533282597712
+      },
+      "train": {
+        "mse": 0.02866136367047057,
+        "relative": 0.08369946988615257
+      },
+      "unseen": {
+        "mse": 0.6961937281226294,
+        "relative": 2.0478703006064443
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "c29ec243bbe20d318210f35e7feea07bc4a532e69c5abfd47661a2268a96c171",
+      "members": 3,
+      "params": 33921,
+      "predictions": "fc05e2f26e8c27085bdfd8a02bdc22e6303b5a76a58ace8acd2ef9a98dbb8508",
+      "seed": 1,
+      "seen": {
+        "mse": 0.02331776957513121,
+        "relative": 0.06858977014639901
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 0.9997595548629761,
+        "max_abs_change": 0.00810396671295166,
+        "right_sign_fraction": 0.50390625
+      },
+      "swap_a": {
+        "mse": 0.08466770121928255,
+        "relative": 0.2905189790327252
+      },
+      "swap_b": {
+        "mse": 0.08299595047171973,
+        "relative": 0.2861914570604652
+      },
+      "train": {
+        "mse": 0.020445105110334295,
+        "relative": 0.05970561900600432
+      },
+      "unseen": {
+        "mse": 0.23091230141639518,
+        "relative": 0.6792339905021739
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "c29ec243bbe20d318210f35e7feea07bc4a532e69c5abfd47661a2268a96c171",
+      "members": 3,
+      "params": 33921,
+      "predictions": "b56973bb456a28b7bcf8b93abfd13695b3a9c4ca1d32cf25ddf771ff159dc2bb",
+      "seed": 1,
+      "seen": {
+        "mse": 0.022970474506366915,
+        "relative": 0.06756819349590641
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 1.7881393432617188e-07,
+        "right_sign_fraction": 0.2265625
+      },
+      "swap_a": {
+        "mse": 0.08333783526156346,
+        "relative": 0.2859558304563123
+      },
+      "swap_b": {
+        "mse": 0.08424140640887023,
+        "relative": 0.2904861105626161
+      },
+      "train": {
+        "mse": 0.02046449897717684,
+        "relative": 0.0597622547052832
+      },
+      "unseen": {
+        "mse": 0.02297047485334138,
+        "relative": 0.06756819451654
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "835497e9124fa3d84c1f5f63a96f7440d5b7fe37b2ab208cce03ab5bdb6e302c",
+      "members": 3,
+      "params": 29185,
+      "predictions": "4ed0fe24ce7bbbb0552cd73c2e4c86d4c71e275bb461c320a2e8c1e54b8599c1",
+      "seed": 1,
+      "seen": {
+        "mse": 0.036748491593223784,
+        "relative": 0.10809655629731955
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 0.9999814033508301,
+        "max_abs_change": 0.023238778114318848,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.0848788004430128,
+        "relative": 0.29124332054748864
+      },
+      "swap_b": {
+        "mse": 0.08301814539943349,
+        "relative": 0.2862679908993531
+      },
+      "train": {
+        "mse": 0.029657690054781055,
+        "relative": 0.08660903103471342
+      },
+      "unseen": {
+        "mse": 1.3620719811000603,
+        "relative": 4.006566914793684
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "835497e9124fa3d84c1f5f63a96f7440d5b7fe37b2ab208cce03ab5bdb6e302c",
+      "members": 3,
+      "params": 29185,
+      "predictions": "20d456d0fded8c244acf467004afeca2d43ed8eb6c16e4b3e7ec80e785ab2f31",
+      "seed": 1,
+      "seen": {
+        "mse": 0.023531401958296526,
+        "relative": 0.06921817484908396
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0006173849105835,
+        "max_abs_change": 0.02294158935546875,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08915473305592486,
+        "relative": 0.30591526225875165
+      },
+      "swap_b": {
+        "mse": 0.08697138836723187,
+        "relative": 0.29989979291665475
+      },
+      "train": {
+        "mse": 0.020836031175988808,
+        "relative": 0.0608472361612855
+      },
+      "unseen": {
+        "mse": 0.23269497044795967,
+        "relative": 0.6844777535785754
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "835497e9124fa3d84c1f5f63a96f7440d5b7fe37b2ab208cce03ab5bdb6e302c",
+      "members": 3,
+      "params": 29185,
+      "predictions": "7a516cb10db31e7a4cd7bc1c6126eb8a8f3ab7ab3381c44c2379b06aaf66441b",
+      "seed": 1,
+      "seen": {
+        "mse": 0.02354134106832973,
+        "relative": 0.0692474109760832
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 1.7881393432617188e-07,
+        "right_sign_fraction": 0.171875
+      },
+      "swap_a": {
+        "mse": 0.0844970571567519,
+        "relative": 0.2899334506894435
+      },
+      "swap_b": {
+        "mse": 0.08412836711665024,
+        "relative": 0.2900963219095354
+      },
+      "train": {
+        "mse": 0.020450218627523973,
+        "relative": 0.059720551954867133
+      },
+      "unseen": {
+        "mse": 0.023541340561378743,
+        "relative": 0.06924740948487489
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "4610a88a1725925d224788aca1eee6f8431055f48cf022f1c2ee0273906e8c88",
+      "members": 3,
+      "params": 29761,
+      "predictions": "47b0a5fcf82ec317975b4887f20dd58b0f1b4aa9277df5e1347a1e3500d8cb69",
+      "seed": 1,
+      "seen": {
+        "mse": 0.036652915710057236,
+        "relative": 0.10781541757876371
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0004985332489014,
+        "max_abs_change": 0.02302861213684082,
+        "right_sign_fraction": 0.51953125
+      },
+      "swap_a": {
+        "mse": 0.08476572254821654,
+        "relative": 0.2908553181088457
+      },
+      "swap_b": {
+        "mse": 0.08307258099483424,
+        "relative": 0.28645569888119016
+      },
+      "train": {
+        "mse": 0.02935750002651392,
+        "relative": 0.08573238934662253
+      },
+      "unseen": {
+        "mse": 1.3333838430008644,
+        "relative": 3.9221800787452397
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "4610a88a1725925d224788aca1eee6f8431055f48cf022f1c2ee0273906e8c88",
+      "members": 3,
+      "params": 29761,
+      "predictions": "0be4acd9380bd4fc6c85d69e28091cdbd30445fbc7f62c14fe3f18eb5373cfe1",
+      "seed": 1,
+      "seen": {
+        "mse": 0.023478234529462023,
+        "relative": 0.0690617816009526
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0006734132766724,
+        "max_abs_change": 0.016115784645080566,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.0896927614001467,
+        "relative": 0.3077613906288745
+      },
+      "swap_b": {
+        "mse": 0.08736299607846648,
+        "relative": 0.3012501573722379
+      },
+      "train": {
+        "mse": 0.02100933239393182,
+        "relative": 0.061353325830961584
+      },
+      "unseen": {
+        "mse": 0.13838712277953719,
+        "relative": 0.4070689914010158
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "4610a88a1725925d224788aca1eee6f8431055f48cf022f1c2ee0273906e8c88",
+      "members": 3,
+      "params": 29761,
+      "predictions": "1a7dbe8a89f8a4039cecb73533f2f4191945d6d59e4b6ff84fa7cba6b77b416e",
+      "seed": 1,
+      "seen": {
+        "mse": 0.023252022369855175,
+        "relative": 0.06839637318863591
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 2.384185791015625e-07,
+        "right_sign_fraction": 0.2421875
+      },
+      "swap_a": {
+        "mse": 0.08631472274075412,
+        "relative": 0.29617037860980355
+      },
+      "swap_b": {
+        "mse": 0.08569469941795932,
+        "relative": 0.29549743992800137
+      },
+      "train": {
+        "mse": 0.02043987863819187,
+        "relative": 0.05969035619601644
+      },
+      "unseen": {
+        "mse": 0.0232520224691353,
+        "relative": 0.06839637348067075
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "425bcf0d6f8e7f8ad5e6bc618388a2aaa356335a25b2485630ef6a2456825f03",
+      "members": 1,
+      "params": 33345,
+      "predictions": "eca03409ab3ae0446767e9c0e91805e7753494375709342fc28433e0b914fbcd",
+      "seed": 2,
+      "seen": {
+        "mse": 0.03497879172594306,
+        "relative": 0.10051628336272415
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.025687785565790825,
+        "relative": 0.07866173019084699
+      },
+      "unseen": {
+        "mse": 0.14632240887401962,
+        "relative": 0.42047720881647477
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "425bcf0d6f8e7f8ad5e6bc618388a2aaa356335a25b2485630ef6a2456825f03",
+      "members": 1,
+      "params": 33345,
+      "predictions": "fa32632517b51acc3e40ad97fe6550ca19ca591e3eaef201377840158c193287",
+      "seed": 2,
+      "seen": {
+        "mse": 0.0004468973031411011,
+        "relative": 0.001284219772613002
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.000348362436836603,
+        "relative": 0.0010667634991301056
+      },
+      "unseen": {
+        "mse": 0.027387292932543085,
+        "relative": 0.07870108603275985
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "425bcf0d6f8e7f8ad5e6bc618388a2aaa356335a25b2485630ef6a2456825f03",
+      "members": 1,
+      "params": 33345,
+      "predictions": "8780c812aa45784f921698598353f8bb059d0525a817e44de6eab9d1091cf2b4",
+      "seed": 2,
+      "seen": {
+        "mse": 0.0003393254570998928,
+        "relative": 0.0009750975409691384
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.00030774645311467937,
+        "relative": 0.0009423882957951571
+      },
+      "unseen": {
+        "mse": 0.0003393254570998928,
+        "relative": 0.0009750975409691384
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "5740d3b953dee7d55601dc9ec2493cdf7af88fd43ff3f89be40dfc60f79fffa3",
+      "members": 1,
+      "params": 33793,
+      "predictions": "96dfdfe65dff2faab4ccd7a96f5ffa6d168038559dc16d4dc4919fef34ee5e25",
+      "seed": 2,
+      "seen": {
+        "mse": 0.03500168950278723,
+        "relative": 0.10058208321778142
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.025675497395960485,
+        "relative": 0.0786241010734107
+      },
+      "unseen": {
+        "mse": 0.14285509319403134,
+        "relative": 0.4105134088050745
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "5740d3b953dee7d55601dc9ec2493cdf7af88fd43ff3f89be40dfc60f79fffa3",
+      "members": 1,
+      "params": 33793,
+      "predictions": "a82951dad0ce2344204ee700f9b636ee8dfa8c9f1296fd62fa9019ded71d931b",
+      "seed": 2,
+      "seen": {
+        "mse": 0.00038607518101459746,
+        "relative": 0.0011094391881294188
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0003445359941348248,
+        "relative": 0.0010550460779212157
+      },
+      "unseen": {
+        "mse": 0.04422503406751117,
+        "relative": 0.12708660982017472
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "5740d3b953dee7d55601dc9ec2493cdf7af88fd43ff3f89be40dfc60f79fffa3",
+      "members": 1,
+      "params": 33793,
+      "predictions": "d23edac28145acd45e3ab97a68ebccaf1e36408cd3ca948c9ef87fd241bdc3e5",
+      "seed": 2,
+      "seen": {
+        "mse": 0.0004417418690695761,
+        "relative": 0.0012694049363530374
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0003851582284863286,
+        "relative": 0.0011794404220784162
+      },
+      "unseen": {
+        "mse": 0.0004417418690695761,
+        "relative": 0.0012694049363530374
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "6ad0294dc9f72e10aa2dd82b8811c48f2b4ab2d4312f141d39372046ce9e09ee",
+      "members": 1,
+      "params": 29185,
+      "predictions": "f07ee84ed3aa91ade132f1f18efa13e6160fe7fafba86d845a7c9aeccb1b633e",
+      "seed": 2,
+      "seen": {
+        "mse": 0.03428192115638377,
+        "relative": 0.09851373163978935
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.026622763819261777,
+        "relative": 0.0815248421909248
+      },
+      "unseen": {
+        "mse": 0.6091960916568735,
+        "relative": 1.750607266603502
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "6ad0294dc9f72e10aa2dd82b8811c48f2b4ab2d4312f141d39372046ce9e09ee",
+      "members": 1,
+      "params": 29185,
+      "predictions": "32066beb8de1fe44ffb9036d7e697748d13bac2131ee91a855f126c34dcabdf7",
+      "seed": 2,
+      "seen": {
+        "mse": 0.0006671942074965081,
+        "relative": 0.0019172726875224585
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.000492281047453869,
+        "relative": 0.0015074743922050347
+      },
+      "unseen": {
+        "mse": 0.2123373395874817,
+        "relative": 0.6101800302791007
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "6ad0294dc9f72e10aa2dd82b8811c48f2b4ab2d4312f141d39372046ce9e09ee",
+      "members": 1,
+      "params": 29185,
+      "predictions": "2dec83ffcb0815b2d9de03af2461800addec74655f10ed181c5861421761c253",
+      "seed": 2,
+      "seen": {
+        "mse": 0.0010634294077847871,
+        "relative": 0.003055908063567273
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.000724761394991557,
+        "relative": 0.0022193810813140287
+      },
+      "unseen": {
+        "mse": 0.0010634293742962401,
+        "relative": 0.0030559079673334088
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "9e5a442e8f21f7b521176cf349eb501a81df73bbd5a1e6a20dc8e651b5a2ddf8",
+      "members": 1,
+      "params": 29633,
+      "predictions": "a33edda5f4d6f16c22ac9793aa44460c624616acbc5fedd82b8d2a0fa14d041f",
+      "seed": 2,
+      "seen": {
+        "mse": 0.03436798598221229,
+        "relative": 0.09876105054343595
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.026612928179454584,
+        "relative": 0.08149472326756389
+      },
+      "unseen": {
+        "mse": 0.44707108199478074,
+        "relative": 1.2847191496251005
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "9e5a442e8f21f7b521176cf349eb501a81df73bbd5a1e6a20dc8e651b5a2ddf8",
+      "members": 1,
+      "params": 29633,
+      "predictions": "ee03596a7e342bbb9a0fc7cc85a0dc7e300a7ef5ed32510fe0b393b6145e2c3a",
+      "seed": 2,
+      "seen": {
+        "mse": 0.0007705435613499572,
+        "relative": 0.002214261017441898
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0005610703739360954,
+        "relative": 0.0017181226563730866
+      },
+      "unseen": {
+        "mse": 0.1779622298501443,
+        "relative": 0.5113985086629539
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "9e5a442e8f21f7b521176cf349eb501a81df73bbd5a1e6a20dc8e651b5a2ddf8",
+      "members": 1,
+      "params": 29633,
+      "predictions": "d9090ef1041a716cd39ab43e2b30a0555fba0683590ecd76c772e66898d41aa7",
+      "seed": 2,
+      "seen": {
+        "mse": 0.0009768419378701804,
+        "relative": 0.002807087271534517
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0006773988406597684,
+        "relative": 0.0020743463736528902
+      },
+      "unseen": {
+        "mse": 0.0009768420574318946,
+        "relative": 0.0028070876151112547
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "425bcf0d6f8e7f8ad5e6bc618388a2aaa356335a25b2485630ef6a2456825f03",
+      "members": 3,
+      "params": 33345,
+      "predictions": "c095c6ee3539e375e5f0417c8ca5ca1250d83df763bbb0a5eee26863b5beadf8",
+      "seed": 2,
+      "seen": {
+        "mse": 0.03738628676621145,
+        "relative": 0.10997264586818327
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0000030994415283,
+        "max_abs_change": 0.000826716423034668,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08441343454622219,
+        "relative": 0.289646517713996
+      },
+      "swap_b": {
+        "mse": 0.08315665769640414,
+        "relative": 0.28674561704696055
+      },
+      "train": {
+        "mse": 0.02868127434047483,
+        "relative": 0.08375761480010693
+      },
+      "unseen": {
+        "mse": 0.4196550963690447,
+        "relative": 1.2344253813802315
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "425bcf0d6f8e7f8ad5e6bc618388a2aaa356335a25b2485630ef6a2456825f03",
+      "members": 3,
+      "params": 33345,
+      "predictions": "d7a8ca3cf4c70a2f310545133f796b514f2a0564711fced5bc65d452f00907e6",
+      "seed": 2,
+      "seen": {
+        "mse": 0.023217780765687483,
+        "relative": 0.06829565070093234
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0004750490188599,
+        "max_abs_change": 0.02879917621612549,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08200750238701704,
+        "relative": 0.28139107975538175
+      },
+      "swap_b": {
+        "mse": 0.08576630385328002,
+        "relative": 0.29574435050086606
+      },
+      "train": {
+        "mse": 0.01955339554060995,
+        "relative": 0.057101569207939996
+      },
+      "unseen": {
+        "mse": 0.3229155482051531,
+        "relative": 0.9498637147401887
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "425bcf0d6f8e7f8ad5e6bc618388a2aaa356335a25b2485630ef6a2456825f03",
+      "members": 3,
+      "params": 33345,
+      "predictions": "cfa3fb69a2d40762d24489406c80cc8481fe4914d56ba500dbbe58e696a4ad54",
+      "seed": 2,
+      "seen": {
+        "mse": 0.023337232883299485,
+        "relative": 0.06864702192724577
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 1.7881393432617188e-07,
+        "right_sign_fraction": 0.23828125
+      },
+      "swap_a": {
+        "mse": 0.08335442343129848,
+        "relative": 0.2860127491876117
+      },
+      "swap_b": {
+        "mse": 0.08419621116087733,
+        "relative": 0.29033026568341674
+      },
+      "train": {
+        "mse": 0.02006709285314376,
+        "relative": 0.058601713905706745
+      },
+      "unseen": {
+        "mse": 0.02333723313768183,
+        "relative": 0.06864702267551745
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "c4f8d936738fffa012373987bbd1a4e9be65f4b5d0f7976d7f9e6e906aebdc42",
+      "members": 3,
+      "params": 33921,
+      "predictions": "e6f93e9ecae2c5bb8115745579a483555aaed7c9d3e2fe7f19fc69168cc4f124",
+      "seed": 2,
+      "seen": {
+        "mse": 0.03754796582528394,
+        "relative": 0.11044822864052077
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0008894205093384,
+        "max_abs_change": 0.015588164329528809,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08386465954695652,
+        "relative": 0.2877635145119552
+      },
+      "swap_b": {
+        "mse": 0.08361463554244973,
+        "relative": 0.2883248428563675
+      },
+      "train": {
+        "mse": 0.028690917822757324,
+        "relative": 0.08378577655696476
+      },
+      "unseen": {
+        "mse": 0.379654409877484,
+        "relative": 1.1167624169481423
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "c4f8d936738fffa012373987bbd1a4e9be65f4b5d0f7976d7f9e6e906aebdc42",
+      "members": 3,
+      "params": 33921,
+      "predictions": "f7e8d70eceaac3d6f000574d991afbd504884ec206b958476eea89706096b467",
+      "seed": 2,
+      "seen": {
+        "mse": 0.02359954365324634,
+        "relative": 0.06941861525479834
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0006449222564697,
+        "max_abs_change": 0.024052977561950684,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08314330700654665,
+        "relative": 0.28528834865124786
+      },
+      "swap_b": {
+        "mse": 0.0842782665044411,
+        "relative": 0.29061321368510407
+      },
+      "train": {
+        "mse": 0.019652798519600858,
+        "relative": 0.057391854650820556
+      },
+      "unseen": {
+        "mse": 0.2885041608653045,
+        "relative": 0.848641805824158
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "c4f8d936738fffa012373987bbd1a4e9be65f4b5d0f7976d7f9e6e906aebdc42",
+      "members": 3,
+      "params": 33921,
+      "predictions": "ce82d074db519ea5cac6ba4699c1ef61542079247a7d9613761c51b2a75fd0e5",
+      "seed": 2,
+      "seen": {
+        "mse": 0.023503965379283596,
+        "relative": 0.06913746950365901
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 1.1920928955078125e-07,
+        "right_sign_fraction": 0.20703125
+      },
+      "swap_a": {
+        "mse": 0.08303170894831287,
+        "relative": 0.28490542395300733
+      },
+      "swap_b": {
+        "mse": 0.08409551190419849,
+        "relative": 0.28998302865763387
+      },
+      "train": {
+        "mse": 0.01995654120545444,
+        "relative": 0.05827887112638114
+      },
+      "unseen": {
+        "mse": 0.023503965839973214,
+        "relative": 0.06913747085878841
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "6ad0294dc9f72e10aa2dd82b8811c48f2b4ab2d4312f141d39372046ce9e09ee",
+      "members": 3,
+      "params": 29185,
+      "predictions": "67b872e44e11ff08e9b524b1b9006108cea3b10f884177d04d71f5698b8f464b",
+      "seed": 2,
+      "seen": {
+        "mse": 0.03692907854089625,
+        "relative": 0.10862775707072048
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0002501010894775,
+        "max_abs_change": 0.013659000396728516,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08397619517739276,
+        "relative": 0.28814622500265563
+      },
+      "swap_b": {
+        "mse": 0.08344514274096557,
+        "relative": 0.28774038793365964
+      },
+      "train": {
+        "mse": 0.02934075136175726,
+        "relative": 0.08568347840234398
+      },
+      "unseen": {
+        "mse": 1.3073807463523188,
+        "relative": 3.8456913555647634
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "6ad0294dc9f72e10aa2dd82b8811c48f2b4ab2d4312f141d39372046ce9e09ee",
+      "members": 3,
+      "params": 29185,
+      "predictions": "d6545aa4c05dc55739e4f0a702647c5b559e084eee1f5ffb216e51644bdbb972",
+      "seed": 2,
+      "seen": {
+        "mse": 0.023114917142009396,
+        "relative": 0.06799307492147055
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0021636486053467,
+        "max_abs_change": 0.042298316955566406,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.0833859516582541,
+        "relative": 0.28612093150712614
+      },
+      "swap_b": {
+        "mse": 0.08547939000192536,
+        "relative": 0.294754997493842
+      },
+      "train": {
+        "mse": 0.020436169355009928,
+        "relative": 0.05967952401651669
+      },
+      "unseen": {
+        "mse": 1.6981330489080366,
+        "relative": 4.995098486041651
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "6ad0294dc9f72e10aa2dd82b8811c48f2b4ab2d4312f141d39372046ce9e09ee",
+      "members": 3,
+      "params": 29185,
+      "predictions": "6cb4c63df278c0060ab99bd39f844826838e7e223a5e36038596d6167216f6bf",
+      "seed": 2,
+      "seen": {
+        "mse": 0.02409790766729515,
+        "relative": 0.07088456477723042
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 2.384185791015625e-07,
+        "right_sign_fraction": 0.2578125
+      },
+      "swap_a": {
+        "mse": 0.08832595247509936,
+        "relative": 0.30307148021771124
+      },
+      "swap_b": {
+        "mse": 0.08765856480648443,
+        "relative": 0.3022693546276725
+      },
+      "train": {
+        "mse": 0.021201533693619542,
+        "relative": 0.0619146092046437
+      },
+      "unseen": {
+        "mse": 0.024097907323102557,
+        "relative": 0.07088456376477976
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "de023a27a88c9e531a325ba391d7474a651518f1a2f2026b71ff1fea23c0201d",
+      "members": 3,
+      "params": 29761,
+      "predictions": "31f085d3d5dedecff4d1dd7c608773e35304c87cbb7947c97e8736376c1b2549",
+      "seed": 2,
+      "seen": {
+        "mse": 0.036982606707132444,
+        "relative": 0.10878521143644225
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0002387762069702,
+        "max_abs_change": 0.011568546295166016,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08375813132016999,
+        "relative": 0.28739798584826753
+      },
+      "swap_b": {
+        "mse": 0.08386533979770344,
+        "relative": 0.2891893358309587
+      },
+      "train": {
+        "mse": 0.02940356508713734,
+        "relative": 0.08586691264421517
+      },
+      "unseen": {
+        "mse": 1.3081668674244766,
+        "relative": 3.8480037492726096
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "de023a27a88c9e531a325ba391d7474a651518f1a2f2026b71ff1fea23c0201d",
+      "members": 3,
+      "params": 29761,
+      "predictions": "cb44e4af3960c751cf04fe4d8e4f88112b3b06669a02847a2ab7aba9ca8d89c3",
+      "seed": 2,
+      "seen": {
+        "mse": 0.02345786334755247,
+        "relative": 0.06900185928804506
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0012836456298828,
+        "max_abs_change": 0.03810429573059082,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08356709255302472,
+        "relative": 0.2867424774691872
+      },
+      "swap_b": {
+        "mse": 0.08588267653799612,
+        "relative": 0.2961456335515649
+      },
+      "train": {
+        "mse": 0.020563603734728923,
+        "relative": 0.060051669255326096
+      },
+      "unseen": {
+        "mse": 0.8918044406230805,
+        "relative": 2.6232638332232443
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "de023a27a88c9e531a325ba391d7474a651518f1a2f2026b71ff1fea23c0201d",
+      "members": 3,
+      "params": 29761,
+      "predictions": "0efb2d8f53ab843090c215d691744c67cb1b8d2c07ce92e316fe7360d13dfa9c",
+      "seed": 2,
+      "seen": {
+        "mse": 0.024464988400327212,
+        "relative": 0.07196434142665291
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 2.682209014892578e-07,
+        "right_sign_fraction": 0.25390625
+      },
+      "swap_a": {
+        "mse": 0.0874133372609552,
+        "relative": 0.2999400376906935
+      },
+      "swap_b": {
+        "mse": 0.08695463192326813,
+        "relative": 0.2998420123733165
+      },
+      "train": {
+        "mse": 0.02135535899629778,
+        "relative": 0.06236382356992216
+      },
+      "unseen": {
+        "mse": 0.024464987621798783,
+        "relative": 0.07196433913659313
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "aacd7afb249366317c492fafcd77d1237dc5df3ff588342f6b85f9dd870bdef6",
+      "members": 1,
+      "params": 33345,
+      "predictions": "9e08da02a34b5e0c1a904d45b1ad366d80b92ca88ff509ce3c5532334f3dfad9",
+      "seed": 3,
+      "seen": {
+        "mse": 0.034708852367102555,
+        "relative": 0.09974057614857702
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.026322559726383435,
+        "relative": 0.08060555028482791
+      },
+      "unseen": {
+        "mse": 0.13349711108064166,
+        "relative": 0.3836219830181988
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "aacd7afb249366317c492fafcd77d1237dc5df3ff588342f6b85f9dd870bdef6",
+      "members": 1,
+      "params": 33345,
+      "predictions": "85e2cf28e79a3979efebe005a942c14f6a571d739638acc362baa624c309f1b1",
+      "seed": 3,
+      "seen": {
+        "mse": 0.0007667981367678184,
+        "relative": 0.0022034980339300132
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0006319278103992741,
+        "relative": 0.0019351039346855465
+      },
+      "unseen": {
+        "mse": 0.010340970425530623,
+        "relative": 0.02971617549520036
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "aacd7afb249366317c492fafcd77d1237dc5df3ff588342f6b85f9dd870bdef6",
+      "members": 1,
+      "params": 33345,
+      "predictions": "a533fd4e0f36688cda85cce4d08401f49859f9f70d6b172314cf4508ca9c832a",
+      "seed": 3,
+      "seen": {
+        "mse": 0.0006148018480839961,
+        "relative": 0.001766716164987009
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0005250463588691972,
+        "relative": 0.0016078090855000454
+      },
+      "unseen": {
+        "mse": 0.0006148018480839961,
+        "relative": 0.001766716164987009
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "60eb85af4702336724586d6b5aadd22f432eaa27254d1db78499a9990e1cb9c5",
+      "members": 1,
+      "params": 33793,
+      "predictions": "fa01e3561847286bf9650c9ba66222bacaf75ecdb59e7555c7b0b67743cea568",
+      "seed": 3,
+      "seen": {
+        "mse": 0.03472706086131359,
+        "relative": 0.09979290071650562
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.026346712144004553,
+        "relative": 0.08067951037584094
+      },
+      "unseen": {
+        "mse": 0.1451655859187866,
+        "relative": 0.41715292177763846
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "60eb85af4702336724586d6b5aadd22f432eaa27254d1db78499a9990e1cb9c5",
+      "members": 1,
+      "params": 33793,
+      "predictions": "363655d1779c24e89e354c4aa3b5fbf1263de58215ca6feb8f9f724003c1774f",
+      "seed": 3,
+      "seen": {
+        "mse": 0.0006119971598422926,
+        "relative": 0.0017586565144348694
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0005302087529009397,
+        "relative": 0.0016236174877238853
+      },
+      "unseen": {
+        "mse": 0.012491355199229094,
+        "relative": 0.035895596641175795
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "60eb85af4702336724586d6b5aadd22f432eaa27254d1db78499a9990e1cb9c5",
+      "members": 1,
+      "params": 33793,
+      "predictions": "3b5b530eb4281246d71cf1290a5e92d80fc6dcd941d3edf81246d558802ec52d",
+      "seed": 3,
+      "seen": {
+        "mse": 0.0006207179885535821,
+        "relative": 0.0017837169938467873
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0005000636936437589,
+        "relative": 0.0015313065910994082
+      },
+      "unseen": {
+        "mse": 0.0006207179885535821,
+        "relative": 0.0017837169938467873
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "b68fd34b8ac49d86747f958dffb59d122d4e8570f21304d3d11f63ab3c8f7386",
+      "members": 1,
+      "params": 29185,
+      "predictions": "516650b4b6915408e5da94b1c7c7760e6dd9417d474a7da1d12d07acd1155e73",
+      "seed": 3,
+      "seen": {
+        "mse": 0.03442951910964408,
+        "relative": 0.09893787429771507
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.02641587993724665,
+        "relative": 0.08089131758966135
+      },
+      "unseen": {
+        "mse": 0.16956304422011675,
+        "relative": 0.48726231409629583
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "b68fd34b8ac49d86747f958dffb59d122d4e8570f21304d3d11f63ab3c8f7386",
+      "members": 1,
+      "params": 29185,
+      "predictions": "defac19d8aefe561e2b1d9731b1702f12a83858a964f9d7dbb67fa09b5f63338",
+      "seed": 3,
+      "seen": {
+        "mse": 0.0005683949185419333,
+        "relative": 0.0016333595837651287
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0004366529806763428,
+        "relative": 0.0013371288414495985
+      },
+      "unseen": {
+        "mse": 0.0671124201245248,
+        "relative": 0.19285660554683012
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "b68fd34b8ac49d86747f958dffb59d122d4e8570f21304d3d11f63ab3c8f7386",
+      "members": 1,
+      "params": 29185,
+      "predictions": "9a2c77cf21a8b35b8c43c8f0d29914ec505150608d9ad882941852bd43b2e6db",
+      "seed": 3,
+      "seen": {
+        "mse": 0.0006157664886175308,
+        "relative": 0.001769488189874879
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0004783144904407278,
+        "relative": 0.0014647056787770514
+      },
+      "unseen": {
+        "mse": 0.0006157665573241359,
+        "relative": 0.0017694883873125905
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "f7a143674f29461daffb493e3826e34f6c1a1a73b44239eb0c66ffd9acec8ffd",
+      "members": 1,
+      "params": 29633,
+      "predictions": "689bc47ef73cd2bd8e7921f0b22953244c44c2b439a1bda269941ff64edb5f7e",
+      "seed": 3,
+      "seen": {
+        "mse": 0.03441736253966732,
+        "relative": 0.0989029407516373
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.02634482708001435,
+        "relative": 0.08067373788935665
+      },
+      "unseen": {
+        "mse": 0.11935282263960881,
+        "relative": 0.3429764594094318
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "f7a143674f29461daffb493e3826e34f6c1a1a73b44239eb0c66ffd9acec8ffd",
+      "members": 1,
+      "params": 29633,
+      "predictions": "c4e390fff49dddc16a89dc418c67a91ebd079c31e9eebb9c56ae7390870329f1",
+      "seed": 3,
+      "seen": {
+        "mse": 0.0005694844110671511,
+        "relative": 0.001636490387717546
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0004502572507354744,
+        "relative": 0.001378788151400393
+      },
+      "unseen": {
+        "mse": 0.059050187334200026,
+        "relative": 0.1696886904845301
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "f7a143674f29461daffb493e3826e34f6c1a1a73b44239eb0c66ffd9acec8ffd",
+      "members": 1,
+      "params": 29633,
+      "predictions": "6cccf0e60f78117d548121a56f59a051c2a3b392991eaa8e3cf79471a5169169",
+      "seed": 3,
+      "seen": {
+        "mse": 0.0005929712199173433,
+        "relative": 0.0017039829058173377
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0004746421946081231,
+        "relative": 0.0014534602896707977
+      },
+      "unseen": {
+        "mse": 0.0005929711287407779,
+        "relative": 0.0017039826438091598
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "aacd7afb249366317c492fafcd77d1237dc5df3ff588342f6b85f9dd870bdef6",
+      "members": 3,
+      "params": 33345,
+      "predictions": "edf304b582cd576bd57a9bd284256e803b9a597f42f1db5d0739a4a335fb0a57",
+      "seed": 3,
+      "seen": {
+        "mse": 0.03691233135859753,
+        "relative": 0.10857849483829435
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0002566576004028,
+        "max_abs_change": 0.01369321346282959,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08335192861138088,
+        "relative": 0.28600418875045686
+      },
+      "swap_b": {
+        "mse": 0.08450541924541967,
+        "relative": 0.2913964949602319
+      },
+      "train": {
+        "mse": 0.028794389757117796,
+        "relative": 0.08408794452613885
+      },
+      "unseen": {
+        "mse": 0.24701362571242785,
+        "relative": 0.7265964163533736
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "aacd7afb249366317c492fafcd77d1237dc5df3ff588342f6b85f9dd870bdef6",
+      "members": 3,
+      "params": 33345,
+      "predictions": "3a980b35afe799cf661d798af447b993b5ea095226300e4b1de920af3aa15592",
+      "seed": 3,
+      "seen": {
+        "mse": 0.024278636524318532,
+        "relative": 0.07141618298034003
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.000634789466858,
+        "max_abs_change": 0.023584365844726562,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08232839876185485,
+        "relative": 0.2824921665435034
+      },
+      "swap_b": {
+        "mse": 0.08542393823833344,
+        "relative": 0.29456378550182616
+      },
+      "train": {
+        "mse": 0.02022385756074089,
+        "relative": 0.05905951218333218
+      },
+      "unseen": {
+        "mse": 0.15713147395429614,
+        "relative": 0.4622059432641687
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "aacd7afb249366317c492fafcd77d1237dc5df3ff588342f6b85f9dd870bdef6",
+      "members": 3,
+      "params": 33345,
+      "predictions": "f8ac047c376a830fe30778d881a33159fa832544fead99f65c9b7f1fa0c17ecc",
+      "seed": 3,
+      "seen": {
+        "mse": 0.024164512150939822,
+        "relative": 0.07108048343957023
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 1.7881393432617188e-07,
+        "right_sign_fraction": 0.234375
+      },
+      "swap_a": {
+        "mse": 0.08266463810209052,
+        "relative": 0.2836458994124626
+      },
+      "swap_b": {
+        "mse": 0.0848201266994604,
+        "relative": 0.29248168748237063
+      },
+      "train": {
+        "mse": 0.020467666520070302,
+        "relative": 0.05977150484648627
+      },
+      "unseen": {
+        "mse": 0.024164512768256475,
+        "relative": 0.07108048525542175
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "5fc505c0a9aedf3213a61761e1599fe9ef3ffe5f564bd0fb2cb8cfa9603bcd13",
+      "members": 3,
+      "params": 33921,
+      "predictions": "50eb73afeea3550bfb97f633706e9ca07b4ec9d752773b7355d8952787cfb0d1",
+      "seed": 3,
+      "seen": {
+        "mse": 0.03699041824784685,
+        "relative": 0.10880818926802104
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 0.9998146891593933,
+        "max_abs_change": 0.015447258949279785,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08307266634736613,
+        "relative": 0.2850459604455001
+      },
+      "swap_b": {
+        "mse": 0.0850206793440794,
+        "relative": 0.29317324476022116
+      },
+      "train": {
+        "mse": 0.02880969270296312,
+        "relative": 0.08413263355313967
+      },
+      "unseen": {
+        "mse": 0.2601884610259937,
+        "relative": 0.7653505057169596
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "5fc505c0a9aedf3213a61761e1599fe9ef3ffe5f564bd0fb2cb8cfa9603bcd13",
+      "members": 3,
+      "params": 33921,
+      "predictions": "344837f3fa2c1d706a9e58f0fe2bf48c49f6f1a22e130c0cde4322b89ed193d9",
+      "seed": 3,
+      "seen": {
+        "mse": 0.024353334071809965,
+        "relative": 0.07163590758120414
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.000143051147461,
+        "max_abs_change": 0.012859344482421875,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08169808500842538,
+        "relative": 0.2803293806702652
+      },
+      "swap_b": {
+        "mse": 0.08662075231232114,
+        "relative": 0.2986907093061595
+      },
+      "train": {
+        "mse": 0.020048028050557783,
+        "relative": 0.05854603916921211
+      },
+      "unseen": {
+        "mse": 0.12374630036889367,
+        "relative": 0.36400266635373113
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "5fc505c0a9aedf3213a61761e1599fe9ef3ffe5f564bd0fb2cb8cfa9603bcd13",
+      "members": 3,
+      "params": 33921,
+      "predictions": "67d1163a43b6442cc2c4ba4f2f96efca7d742709bb9dbe502b39de3c32ed8812",
+      "seed": 3,
+      "seen": {
+        "mse": 0.024318229442818678,
+        "relative": 0.07153264648559082
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 1.7881393432617188e-07,
+        "right_sign_fraction": 0.1953125
+      },
+      "swap_a": {
+        "mse": 0.08293329868516944,
+        "relative": 0.2845677503329249
+      },
+      "swap_b": {
+        "mse": 0.08423544723628892,
+        "relative": 0.2904655617975953
+      },
+      "train": {
+        "mse": 0.020748572119387368,
+        "relative": 0.06059183042559032
+      },
+      "unseen": {
+        "mse": 0.024318230246329148,
+        "relative": 0.07153264884913585
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "b68fd34b8ac49d86747f958dffb59d122d4e8570f21304d3d11f63ab3c8f7386",
+      "members": 3,
+      "params": 29185,
+      "predictions": "0f6d8744935695b8f7ef7a1db5229768ed015d5623440bd81e88abcd0264df57",
+      "seed": 3,
+      "seen": {
+        "mse": 0.03645675180594253,
+        "relative": 0.10723839681994304
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0002467632293701,
+        "max_abs_change": 0.01625382900238037,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08436004965877186,
+        "relative": 0.28946333897199056
+      },
+      "swap_b": {
+        "mse": 0.083222684269294,
+        "relative": 0.28697329371061286
+      },
+      "train": {
+        "mse": 0.029295538567164853,
+        "relative": 0.08555144396801052
+      },
+      "unseen": {
+        "mse": 1.1265344189395445,
+        "relative": 3.313727610529222
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "b68fd34b8ac49d86747f958dffb59d122d4e8570f21304d3d11f63ab3c8f7386",
+      "members": 3,
+      "params": 29185,
+      "predictions": "aaab5d80aa327cb7da75be8ca0bbb857b0e8dd3fab8e5e0bfbd3c3b8bea699c2",
+      "seed": 3,
+      "seen": {
+        "mse": 0.022982933991688385,
+        "relative": 0.0676048433663663
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0020668506622314,
+        "max_abs_change": 0.04605591297149658,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08598810676467339,
+        "relative": 0.2950496662420377
+      },
+      "swap_b": {
+        "mse": 0.08204856389621357,
+        "relative": 0.2829246236438635
+      },
+      "train": {
+        "mse": 0.020314417543789393,
+        "relative": 0.059323973520943554
+      },
+      "unseen": {
+        "mse": 0.6874008689688265,
+        "relative": 2.022005897652046
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "b68fd34b8ac49d86747f958dffb59d122d4e8570f21304d3d11f63ab3c8f7386",
+      "members": 3,
+      "params": 29185,
+      "predictions": "e6f17c8076cabf13853a6bf5e2f24fc23d617c0021c9cc77a9227c25d3dfb0e3",
+      "seed": 3,
+      "seen": {
+        "mse": 0.022816498531249167,
+        "relative": 0.06711526952702658
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 2.980232238769531e-07,
+        "right_sign_fraction": 0.2265625
+      },
+      "swap_a": {
+        "mse": 0.08489698210553238,
+        "relative": 0.29130570700603475
+      },
+      "swap_b": {
+        "mse": 0.08476161350560989,
+        "relative": 0.2922799188887204
+      },
+      "train": {
+        "mse": 0.020299451603481275,
+        "relative": 0.05928026864756281
+      },
+      "unseen": {
+        "mse": 0.022816498096180533,
+        "relative": 0.06711526824726191
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "7793861fc2f0cae306ea67133d98243478b30f325d9b45c8bad608dfe2c0792b",
+      "members": 3,
+      "params": 29761,
+      "predictions": "e90291564738cdeb4c6251e2fc245ed6478c55fc6e17af49cee60db1c2f3301f",
+      "seed": 3,
+      "seen": {
+        "mse": 0.03635042174010548,
+        "relative": 0.1069256244189672
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0001857280731201,
+        "max_abs_change": 0.01220548152923584,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08405757719489566,
+        "relative": 0.2884254698657627
+      },
+      "swap_b": {
+        "mse": 0.08366256923490935,
+        "relative": 0.28849013059883366
+      },
+      "train": {
+        "mse": 0.02938722993478262,
+        "relative": 0.08581920927572513
+      },
+      "unseen": {
+        "mse": 1.0274171515560013,
+        "relative": 3.0221718266249566
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "7793861fc2f0cae306ea67133d98243478b30f325d9b45c8bad608dfe2c0792b",
+      "members": 3,
+      "params": 29761,
+      "predictions": "0b39afe4079958160b926dc126c24ace6ea998c05a36a949559444bcaadd9828",
+      "seed": 3,
+      "seen": {
+        "mse": 0.022938664699426296,
+        "relative": 0.06747462419720361
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0020390748977661,
+        "max_abs_change": 0.03898656368255615,
+        "right_sign_fraction": 0.51171875
+      },
+      "swap_a": {
+        "mse": 0.0861053747859927,
+        "relative": 0.29545204619727755
+      },
+      "swap_b": {
+        "mse": 0.08291719061125996,
+        "relative": 0.2859198727350283
+      },
+      "train": {
+        "mse": 0.020245167134925197,
+        "relative": 0.05912174230201156
+      },
+      "unseen": {
+        "mse": 0.3868200215281084,
+        "relative": 1.1378402329241122
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "7793861fc2f0cae306ea67133d98243478b30f325d9b45c8bad608dfe2c0792b",
+      "members": 3,
+      "params": 29761,
+      "predictions": "f10512146ac0c55e49075db1387db14bd08f343a5347193dbc16e5aa6c21371b",
+      "seed": 3,
+      "seen": {
+        "mse": 0.02274461760891882,
+        "relative": 0.06690383009562367
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 1.7881393432617188e-07,
+        "right_sign_fraction": 0.39453125
+      },
+      "swap_a": {
+        "mse": 0.08337542527340823,
+        "relative": 0.28608481248494544
+      },
+      "swap_b": {
+        "mse": 0.08478488732762436,
+        "relative": 0.29236017303360134
+      },
+      "train": {
+        "mse": 0.020308796562493566,
+        "relative": 0.05930755863014806
+      },
+      "unseen": {
+        "mse": 0.022744617425223945,
+        "relative": 0.06690382955528085
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "bda5fe15f91daaccdc88566aa156bb5fe27b5bbfcc089b6fc525d3c3a2ff1e45",
+      "members": 1,
+      "params": 33345,
+      "predictions": "7314e486e69195405f8a306cfac60e42f4d1b789c20d49dd3e1c64d00ca32cd9",
+      "seed": 4,
+      "seen": {
+        "mse": 0.034759303852162526,
+        "relative": 0.09988555530646477
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.025597069613237593,
+        "relative": 0.07838393770595288
+      },
+      "unseen": {
+        "mse": 0.3258790847106391,
+        "relative": 0.9364575734177008
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "bda5fe15f91daaccdc88566aa156bb5fe27b5bbfcc089b6fc525d3c3a2ff1e45",
+      "members": 1,
+      "params": 33345,
+      "predictions": "23644da72e4177f9c16b9faa36af4c2231cefe93c11d6d2672962386d7eb541b",
+      "seed": 4,
+      "seen": {
+        "mse": 0.00046348256698010987,
+        "relative": 0.0013318797687829355
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.00033103879721958925,
+        "relative": 0.0010137146498243967
+      },
+      "unseen": {
+        "mse": 0.01928767960404288,
+        "relative": 0.055425752944218934
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "bda5fe15f91daaccdc88566aa156bb5fe27b5bbfcc089b6fc525d3c3a2ff1e45",
+      "members": 1,
+      "params": 33345,
+      "predictions": "1dc21a18633e698b49ff21b12586f6e29fc9bb3efb1f076f04a6009e04088cef",
+      "seed": 4,
+      "seen": {
+        "mse": 0.00038717497896478,
+        "relative": 0.0011125996061126478
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0003049249511634796,
+        "relative": 0.0009337482273606949
+      },
+      "unseen": {
+        "mse": 0.00038717497896478,
+        "relative": 0.0011125996061126478
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "76f4ae0d4fbcfb85208080344aec5e83dc00df7596e45f58cdf2aec2735052b1",
+      "members": 1,
+      "params": 33793,
+      "predictions": "e49205f55370c8cb1133303c45c171d5b073d53f34a2b38f0a8eda4133ef2b8a",
+      "seed": 4,
+      "seen": {
+        "mse": 0.03480986147912615,
+        "relative": 0.10003083947745155
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.025695583635452934,
+        "relative": 0.07868560961985419
+      },
+      "unseen": {
+        "mse": 0.30306517975250763,
+        "relative": 0.8708987355553568
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "76f4ae0d4fbcfb85208080344aec5e83dc00df7596e45f58cdf2aec2735052b1",
+      "members": 1,
+      "params": 33793,
+      "predictions": "47bd2cc4f0765115af125b0fea6660aae05cf14ef749720e6c9c3cb5fe0147ca",
+      "seed": 4,
+      "seen": {
+        "mse": 0.00042574534829727334,
+        "relative": 0.0012234367729194809
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.0003039914935383562,
+        "relative": 0.0009308897718638602
+      },
+      "unseen": {
+        "mse": 0.02636239632950103,
+        "relative": 0.07575590718907609
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "76f4ae0d4fbcfb85208080344aec5e83dc00df7596e45f58cdf2aec2735052b1",
+      "members": 1,
+      "params": 33793,
+      "predictions": "6a192dc5de254dc6e9d66586db714f4f778a4753bb1a7c9f7278be622a7bfd47",
+      "seed": 4,
+      "seen": {
+        "mse": 0.0003758317716343845,
+        "relative": 0.0010800033674776088
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0003292065545908064,
+        "relative": 0.0010081039141329004
+      },
+      "unseen": {
+        "mse": 0.0003758317716343845,
+        "relative": 0.0010800033674776088
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "257f4d3bbf981cda70faf3a6f6984f55504e59c4ad80dfd77564a4eff1e2fd98",
+      "members": 1,
+      "params": 29185,
+      "predictions": "37d4aa2e148f16d1986a36f7570ca73f05c97442b7e6897c9640d6bcc8978235",
+      "seed": 4,
+      "seen": {
+        "mse": 0.034604884705452865,
+        "relative": 0.09944181102767694
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.026746074357334264,
+        "relative": 0.08190244656833225
+      },
+      "unseen": {
+        "mse": 0.5656856520484148,
+        "relative": 1.625574140497068
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "257f4d3bbf981cda70faf3a6f6984f55504e59c4ad80dfd77564a4eff1e2fd98",
+      "members": 1,
+      "params": 29185,
+      "predictions": "3ae0e3235baee81909d1d939dd7808cbbab44552db4d0b4c46513772a617fabd",
+      "seed": 4,
+      "seen": {
+        "mse": 0.0005766984468734962,
+        "relative": 0.0016572208941621582
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.00046503538741518677,
+        "relative": 0.0014240421028258944
+      },
+      "unseen": {
+        "mse": 0.14784926287962044,
+        "relative": 0.42486483006660086
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "257f4d3bbf981cda70faf3a6f6984f55504e59c4ad80dfd77564a4eff1e2fd98",
+      "members": 1,
+      "params": 29185,
+      "predictions": "fb9cf5bcdf2fbd00360abe2882fd4ceda020a3b2d937563bae6d1234077c2374",
+      "seed": 4,
+      "seen": {
+        "mse": 0.000747212051347766,
+        "relative": 0.002147214771561395
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0005876131685157047,
+        "relative": 0.0017994026149115458
+      },
+      "unseen": {
+        "mse": 0.000747211995999419,
+        "relative": 0.0021472146125104427
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "e3aa7835b0f5f4869bb1481f1f76114efd99e1a2f49197e8f07e1fd3947b2a76",
+      "members": 1,
+      "params": 29633,
+      "predictions": "f06b56b92384ce213debb229bf082fdef2460b0fd3257659ac5d593e3b591646",
+      "seed": 4,
+      "seen": {
+        "mse": 0.03424449755204081,
+        "relative": 0.09840618985709818
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.02655895422547414,
+        "relative": 0.0813294429792156
+      },
+      "unseen": {
+        "mse": 0.48902670081025734,
+        "relative": 1.4052842881397924
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "e3aa7835b0f5f4869bb1481f1f76114efd99e1a2f49197e8f07e1fd3947b2a76",
+      "members": 1,
+      "params": 29633,
+      "predictions": "098c9839fb2de21ba4039794e37bc98f3600f42e453a3b23d18b51c10dff1aa0",
+      "seed": 4,
+      "seen": {
+        "mse": 0.0006004605954228852,
+        "relative": 0.0017255046380836513
+      },
+      "slot_lanes": "published",
+      "train": {
+        "mse": 0.00046926571340172557,
+        "relative": 0.0014369963047566204
+      },
+      "unseen": {
+        "mse": 0.13746536839962872,
+        "relative": 0.39502530650223067
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "e3aa7835b0f5f4869bb1481f1f76114efd99e1a2f49197e8f07e1fd3947b2a76",
+      "members": 1,
+      "params": 29633,
+      "predictions": "2923074d69a839a8c8e587953f5934b6a6d47ab6e9793e361a41ff096d70807d",
+      "seed": 4,
+      "seen": {
+        "mse": 0.0007402920589113988,
+        "relative": 0.0021273292384631805
+      },
+      "slot_lanes": "zeroed",
+      "train": {
+        "mse": 0.0006326830708232108,
+        "relative": 0.001937416710597638
+      },
+      "unseen": {
+        "mse": 0.0007402920734472461,
+        "relative": 0.0021273292802339015
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "bda5fe15f91daaccdc88566aa156bb5fe27b5bbfcc089b6fc525d3c3a2ff1e45",
+      "members": 3,
+      "params": 33345,
+      "predictions": "13bee027a6745ec7d12bdba08c11cf98807fc6cd28b707e0e6a5e57dfc43f196",
+      "seed": 4,
+      "seen": {
+        "mse": 0.037439339917057245,
+        "relative": 0.11012870296491074
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.000603199005127,
+        "max_abs_change": 0.0105360746383667,
+        "right_sign_fraction": 0.5
+      },
+      "swap_a": {
+        "mse": 0.08396932662959186,
+        "relative": 0.28812265706038465
+      },
+      "swap_b": {
+        "mse": 0.08355279593629134,
+        "relative": 0.2881116039345897
+      },
+      "train": {
+        "mse": 0.02861705757760945,
+        "relative": 0.0835700832830642
+      },
+      "unseen": {
+        "mse": 0.5626688597168892,
+        "relative": 1.6551037453289823
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "bda5fe15f91daaccdc88566aa156bb5fe27b5bbfcc089b6fc525d3c3a2ff1e45",
+      "members": 3,
+      "params": 33345,
+      "predictions": "1192bba6915c1aa3d351bc22586cdc94dcdd47d0848a9114e980295c3cf759d1",
+      "seed": 4,
+      "seen": {
+        "mse": 0.023745827366709132,
+        "relative": 0.06984891225427103
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.000077724456787,
+        "max_abs_change": 0.009592056274414062,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08369063737036003,
+        "relative": 0.2871663948979134
+      },
+      "swap_b": {
+        "mse": 0.08520071199921088,
+        "relative": 0.29379404381846075
+      },
+      "train": {
+        "mse": 0.020392984927712098,
+        "relative": 0.05955341300122367
+      },
+      "unseen": {
+        "mse": 0.3059962215937078,
+        "relative": 0.9000951157508338
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "none",
+      "initial": "bda5fe15f91daaccdc88566aa156bb5fe27b5bbfcc089b6fc525d3c3a2ff1e45",
+      "members": 3,
+      "params": 33345,
+      "predictions": "571a87725a7451e954c5186f07d29aa092e8d8732e5b4d65cead0147c416c2cf",
+      "seed": 4,
+      "seen": {
+        "mse": 0.023498597787762705,
+        "relative": 0.06912168060637741
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 1.7881393432617188e-07,
+        "right_sign_fraction": 0.25
+      },
+      "swap_a": {
+        "mse": 0.08381151213128304,
+        "relative": 0.2875811506031998
+      },
+      "swap_b": {
+        "mse": 0.08429506185035142,
+        "relative": 0.2906711283723941
+      },
+      "train": {
+        "mse": 0.020600956940838043,
+        "relative": 0.060160751418541616
+      },
+      "unseen": {
+        "mse": 0.023498598034011768,
+        "relative": 0.06912168133072485
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "56421949e7d44b47b95ecf6c7f7123a579e5d5d9623c2736dde6ccde1e242a9e",
+      "members": 3,
+      "params": 33921,
+      "predictions": "1df80e559f231fbbaffc9cc32d8eecb1c1619f87c654aa3de8089376443433bb",
+      "seed": 4,
+      "seen": {
+        "mse": 0.03747790096154742,
+        "relative": 0.11024213118838058
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0002098083496094,
+        "max_abs_change": 0.006184101104736328,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08399576198483225,
+        "relative": 0.28821336428762956
+      },
+      "swap_b": {
+        "mse": 0.08344070237198213,
+        "relative": 0.28772507639542155
+      },
+      "train": {
+        "mse": 0.028603746747591963,
+        "relative": 0.08353121181033814
+      },
+      "unseen": {
+        "mse": 0.44012045760897317,
+        "relative": 1.2946247250132865
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "56421949e7d44b47b95ecf6c7f7123a579e5d5d9623c2736dde6ccde1e242a9e",
+      "members": 3,
+      "params": 33921,
+      "predictions": "0436c3ad54aa06b03f2679c367469792d19f682b1d628859159cd0ba4bb4e004",
+      "seed": 4,
+      "seen": {
+        "mse": 0.02359540468049842,
+        "relative": 0.06940644036866665
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0002285242080688,
+        "max_abs_change": 0.02028632164001465,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08496610300901598,
+        "relative": 0.2915428804974688
+      },
+      "swap_b": {
+        "mse": 0.0862586815611422,
+        "relative": 0.2974421959118321
+      },
+      "train": {
+        "mse": 0.019987062641571633,
+        "relative": 0.058368002545686394
+      },
+      "unseen": {
+        "mse": 0.3244001593978607,
+        "relative": 0.954230733641224
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "imlp",
+      "identity": "learned",
+      "initial": "56421949e7d44b47b95ecf6c7f7123a579e5d5d9623c2736dde6ccde1e242a9e",
+      "members": 3,
+      "params": 33921,
+      "predictions": "b76fea3195e7ae8cdc2748545f5c81949b88e8714d55f7e8ca9a967679a3a854",
+      "seed": 4,
+      "seen": {
+        "mse": 0.023427821430657282,
+        "relative": 0.06891349027968177
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 2.980232238769531e-07,
+        "right_sign_fraction": 0.37109375
+      },
+      "swap_a": {
+        "mse": 0.08461256160646784,
+        "relative": 0.29032977932860543
+      },
+      "swap_b": {
+        "mse": 0.0841021941058383,
+        "relative": 0.2900060706134498
+      },
+      "train": {
+        "mse": 0.020309314253664508,
+        "relative": 0.059309070438067275
+      },
+      "unseen": {
+        "mse": 0.02342782157700196,
+        "relative": 0.06891349071015809
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "257f4d3bbf981cda70faf3a6f6984f55504e59c4ad80dfd77564a4eff1e2fd98",
+      "members": 3,
+      "params": 29185,
+      "predictions": "091a9d5c622284c6efc354a1be8c6da2e5b22a4201d6f83d56ffcfbc1fdb313a",
+      "seed": 4,
+      "seen": {
+        "mse": 0.0370693322014857,
+        "relative": 0.10904031652719101
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.001329779624939,
+        "max_abs_change": 0.031912922859191895,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08339568755413665,
+        "relative": 0.2861543381367031
+      },
+      "swap_b": {
+        "mse": 0.08443676714727232,
+        "relative": 0.2911597648078886
+      },
+      "train": {
+        "mse": 0.02956100765879649,
+        "relative": 0.08632669048091875
+      },
+      "unseen": {
+        "mse": 2.041257085033826,
+        "relative": 6.0044059454769165
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "257f4d3bbf981cda70faf3a6f6984f55504e59c4ad80dfd77564a4eff1e2fd98",
+      "members": 3,
+      "params": 29185,
+      "predictions": "5090febe865192f0e1ba23d7f09124772d3bd315ec43ff3669e32eae8df26ade",
+      "seed": 4,
+      "seen": {
+        "mse": 0.023791242703995,
+        "relative": 0.06998250254194936
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0041991472244263,
+        "max_abs_change": 0.055626630783081055,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.0851161256943932,
+        "relative": 0.292057651026961
+      },
+      "swap_b": {
+        "mse": 0.08266341508909969,
+        "relative": 0.2850447892395019
+      },
+      "train": {
+        "mse": 0.020200349804569744,
+        "relative": 0.05899086273760588
+      },
+      "unseen": {
+        "mse": 0.7550913494773044,
+        "relative": 2.2211190454261587
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "none",
+      "initial": "257f4d3bbf981cda70faf3a6f6984f55504e59c4ad80dfd77564a4eff1e2fd98",
+      "members": 3,
+      "params": 29185,
+      "predictions": "5c184dc877f1753e83bd08fd51671ec269ae768daa4f5e17ffee27888f39b91b",
+      "seed": 4,
+      "seen": {
+        "mse": 0.023269449465448212,
+        "relative": 0.06844763540208194
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 0.9999998807907104,
+        "max_abs_change": 3.8743019104003906e-07,
+        "right_sign_fraction": 0.43359375
+      },
+      "swap_a": {
+        "mse": 0.08431351166572097,
+        "relative": 0.28930365387327317
+      },
+      "swap_b": {
+        "mse": 0.08318446841337572,
+        "relative": 0.2868415155765485
+      },
+      "train": {
+        "mse": 0.020329097508574617,
+        "relative": 0.059366843263102285
+      },
+      "unseen": {
+        "mse": 0.023269449454342547,
+        "relative": 0.06844763536941437
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "ea8413942d46f21c0b37df12d3e7e6619b6def0e10e178afa34d109c4eda7333",
+      "members": 3,
+      "params": 29761,
+      "predictions": "25881f5a7156447d46488d247cb6ad036f46a11b76d53e1a7d8aaa12c807bc00",
+      "seed": 4,
+      "seen": {
+        "mse": 0.03697156596664849,
+        "relative": 0.10875273483744334
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0005221366882324,
+        "max_abs_change": 0.024658679962158203,
+        "right_sign_fraction": 0.4921875
+      },
+      "swap_a": {
+        "mse": 0.08343146177571106,
+        "relative": 0.28627708967215076
+      },
+      "swap_b": {
+        "mse": 0.08445364577479678,
+        "relative": 0.2912179666716777
+      },
+      "train": {
+        "mse": 0.02952190400671552,
+        "relative": 0.08621249650929129
+      },
+      "unseen": {
+        "mse": 2.1030143885366215,
+        "relative": 6.186066512902534
+      },
+      "variant": "stock"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "ea8413942d46f21c0b37df12d3e7e6619b6def0e10e178afa34d109c4eda7333",
+      "members": 3,
+      "params": 29761,
+      "predictions": "ea610ae6b3df2e6c2f4f53491f3dc2dbd02204721290eccc869ca482114d14b6",
+      "seed": 4,
+      "seen": {
+        "mse": 0.023261233289772705,
+        "relative": 0.06842346732720456
+      },
+      "slot_lanes": "published",
+      "swap": {
+        "delta_mse_over_zero": 1.0015562772750854,
+        "max_abs_change": 0.05159735679626465,
+        "right_sign_fraction": 0.5078125
+      },
+      "swap_a": {
+        "mse": 0.08582073477229833,
+        "relative": 0.2944753653026802
+      },
+      "swap_b": {
+        "mse": 0.08264500083338511,
+        "relative": 0.28498129213339385
+      },
+      "train": {
+        "mse": 0.02015609062442257,
+        "relative": 0.058861613133207924
+      },
+      "unseen": {
+        "mse": 1.0899729510159566,
+        "relative": 3.206181188775042
+      },
+      "variant": "shared"
+    },
+    {
+      "brain": "attn",
+      "identity": "learned",
+      "initial": "ea8413942d46f21c0b37df12d3e7e6619b6def0e10e178afa34d109c4eda7333",
+      "members": 3,
+      "params": 29761,
+      "predictions": "0be3eaeef7ff540d942a2cf8a83caf1b7d430164daeacb0633f847c1c2be5ee1",
+      "seed": 4,
+      "seen": {
+        "mse": 0.02326413266742544,
+        "relative": 0.06843199591507519
+      },
+      "slot_lanes": "zeroed",
+      "swap": {
+        "delta_mse_over_zero": 1.0,
+        "max_abs_change": 2.384185791015625e-07,
+        "right_sign_fraction": 0.27734375
+      },
+      "swap_a": {
+        "mse": 0.08414936783884248,
+        "relative": 0.28874042968845964
+      },
+      "swap_b": {
+        "mse": 0.08336360367280674,
+        "relative": 0.2874592201828104
+      },
+      "train": {
+        "mse": 0.020266519852813594,
+        "relative": 0.05918409841278268
+      },
+      "unseen": {
+        "mse": 0.023264131925384797,
+        "relative": 0.06843199373234511
+      },
+      "variant": "shared"
+    }
+  ],
+  "stage": "primary"
+}

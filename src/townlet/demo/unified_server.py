@@ -22,18 +22,20 @@ from collections.abc import Sequence
 from datetime import datetime
 from multiprocessing.process import BaseProcess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import MappingProxyType
 
 from townlet.config.resolved_launch import ResolvedLaunch, resolve_launch
 from townlet.config.run_config import RunConfig
-from townlet.config.world_roster import WorldRosterDeclaration
 
 # Import DemoRunner at module level to avoid atexit threading issues on Python 3.13 and later
 # (importing TensorBoard/TensorFlow in background threads triggers atexit registration errors)
 from townlet.demo.inference_worker import InferenceSession
+from townlet.demo.policy_transfer import PolicyTransfer
 from townlet.demo.run_identity import read_training_run, training_event_directory
 from townlet.demo.runner import DemoRunner
 from townlet.demo.viewer_access import LOOPBACK_HOST
+from townlet.universe.declarations import DeclarationStore, config_documents
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.stages import CompilationStage
@@ -55,14 +57,14 @@ class UnifiedServer:
     def __init__(
         self,
         config_dir: str,
-        total_episodes: int,
+        total_episodes: int | None,
         checkpoint_dir: str | None = None,
         inference_port: int = 8766,
         level_name: str = "L1_full_observability",
         *,
-        world_roster: WorldRosterDeclaration,
         metrics_db: Path | None = None,
         rewind_to_sequence: int | None = None,
+        transfer: PolicyTransfer | None = None,
         inference_host: str = LOOPBACK_HOST,
         inference_extra_origins: Sequence[str] = (),
     ):
@@ -71,17 +73,15 @@ class UnifiedServer:
 
         Args:
             config_dir: Authored experiment root or direct levels/<name> directory.
-            total_episodes: Total number of episodes to train
+            total_episodes: Explicit episode bound for this launch; None stops at the level's
+                declared ``run.identity.episodes``.
             checkpoint_dir: Directory for checkpoints (auto-generated if None)
             inference_port: Port for inference WebSocket server
-            world_roster: Explicit authored world identities in requested lane order.
             rewind_to_sequence: Discard later checkpoints and outputs before resuming.
+            transfer: Install a donor policy when starting a new run.
             inference_host: Interface the viewer listens on; loopback unless explicitly widened.
             inference_extra_origins: Browser origins the viewer's CORS allows besides the frontend dev server's.
         """
-        if not isinstance(world_roster, WorldRosterDeclaration):
-            raise TypeError("UnifiedServer requires an explicit WorldRosterDeclaration")
-        self.world_roster = world_roster
         entry = Path(config_dir).resolve()
         if entry.parent.name == "levels":
             if level_name != entry.name:
@@ -101,12 +101,19 @@ class UnifiedServer:
             self.config_dir = entry
             self.level_name = level_name
         self._install_resolved_launch(resolve_launch(entry, level_name=level_name))
-        self.total_episodes = total_episodes
-        # This is the required constructor request, not evidence of a CLI flag.
+        if total_episodes is not None and (type(total_episodes) is not int or total_episodes < 0):
+            raise ValueError("total_episodes must be a non-negative integer or None")
+        # The explicit request as given: None means the launch overrides nothing.
         self.launch_request = MappingProxyType({"total_episodes": total_episodes})
+        # The bound this launch stops at; the viewer's progress gauge reads it.
+        self.total_episodes = self._load_run_config().identity.episodes
+        if total_episodes is not None:
+            self.total_episodes = total_episodes
+        self.run_seed: int | None = None
         self.checkpoint_dir = Path(checkpoint_dir) if checkpoint_dir else None
         self.metrics_db = metrics_db
         self.rewind_to_sequence = rewind_to_sequence
+        self.transfer = transfer
         self.inference_port = inference_port
         self.inference_host = inference_host
         self.inference_extra_origins = tuple(inference_extra_origins)
@@ -120,6 +127,7 @@ class UnifiedServer:
         self.training_completed_normally = False  # Track normal vs error completion
         self._training_error: Exception | None = None
         self._training_admission = threading.Event()
+        self._snapshot_dir: Path | None = None
         self._file_handler: logging.FileHandler | None = None
         self._shutdown_lock = threading.Lock()
         self._cleanup_started = False
@@ -142,23 +150,43 @@ class UnifiedServer:
         self.run_config_origin = origin
         self.resolved_launch = resolved
 
-    def _persist_config_snapshot(self, run_root: Path) -> None:
-        """
-        Copy the active config pack into the run directory for provenance.
+    def select_run_seed(self, seed: int) -> None:
+        """Train this launch, and serve its viewer, on an explicit seed in place of the declared one.
 
-        Args:
-            run_root: Base directory for the current run (parent of checkpoints)
+        Call once, before ``start()``. The pack and its snapshot keep the declared seed; the
+        run's launch record states the override (see ``DemoRunner.select_run_seed``).
         """
-        snapshot_dir = run_root / "config_snapshot"
-        try:
-            if snapshot_dir.exists():
-                logger.debug("Config snapshot already exists at %s", snapshot_dir)
-                return
+        if self.run_seed is not None or self.training_thread is not None:
+            raise RuntimeError("A run seed is selected once, before the server starts")
+        # Refuse an invalid seed here, before any thread or output exists.
+        self.resolved_launch.compiled.with_run_seed(self.level_name, seed)
+        self.run_seed = seed
 
-            logger.info("Saving config snapshot to %s", snapshot_dir)
-            shutil.copytree(self.config_dir, snapshot_dir)
-        except Exception as exc:
-            logger.warning("Failed to persist config snapshot: %s", exc, exc_info=logger.isEnabledFor(logging.DEBUG))
+    def _persist_config_snapshot(self, run_root: Path) -> Path:
+        """Publish the launch declarations atomically, preserving earlier configurations."""
+        expected = self.resolved_launch.compiled.metadata.config_hash
+        snapshot = run_root / "config_snapshot"
+        if snapshot.exists():
+            if DeclarationStore.discover(snapshot).config_hash() == expected:
+                return snapshot
+            # Resume permits changes to the envelope and evaluation protocol.
+            snapshot = run_root / f"config_snapshot-{expected}"
+            if snapshot.exists():
+                if DeclarationStore.discover(snapshot).config_hash() != expected:
+                    raise ValueError(f"Stored config snapshot disagrees with its hash: {snapshot}")
+                return snapshot
+
+        run_root.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=run_root, prefix=".snapshot-") as staging:
+            candidate = Path(staging) / "pack"
+            for source in config_documents(self.config_dir):
+                target = candidate / source.relative_to(self.config_dir)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+            if DeclarationStore.discover(candidate).config_hash() != expected:
+                raise ValueError("Config snapshot differs from the compiled launch. The pack changed during startup.")
+            candidate.rename(snapshot)
+        return snapshot
 
     def start(self) -> None:
         """
@@ -284,8 +312,11 @@ class UnifiedServer:
 
     def _prepare_training_outputs(self) -> None:
         assert self.metrics_db is not None
-        self._persist_config_snapshot(self.metrics_db.parent)
+        if self._snapshot_dir is None:
+            # Repair of a judged run can reopen outputs without ordinary preflight.
+            self._snapshot_dir = self._persist_config_snapshot(self.metrics_db.parent)
         self._setup_file_logging(self.metrics_db.parent)
+        logger.info("Launch configuration saved in %s", self._snapshot_dir.name)
         self._training_admission.set()
 
     def _preflight_training_outputs(self) -> None:
@@ -294,13 +325,16 @@ class UnifiedServer:
         try:
             mode = log.lstat().st_mode
         except FileNotFoundError:
-            # A first launch names a fresh timestamped run directory; nothing exists to protect yet.
-            log.parent.mkdir(parents=True, exist_ok=True)
+            # A fresh snapshot creates the run directory. Do not create a log on a failed copy.
+            self._snapshot_dir = self._persist_config_snapshot(log.parent)
             self._open_training_log(log)
             return
         if not stat.S_ISREG(mode):
             raise ValueError(f"Expected a regular training log: {log}")
+        # Refuse an unwritable log before publishing a new snapshot on resume.
+        # Both checks must finish before a rewind can truncate its sinks.
         self._open_training_log(log)
+        self._snapshot_dir = self._persist_config_snapshot(log.parent)
 
     def _open_training_log(self, log: Path) -> None:
         # Hold the append handle before admission changes any sink: an unwritable log must
@@ -367,25 +401,26 @@ class UnifiedServer:
 
             assert self.metrics_db is not None, "training requires an admitted metrics run"
 
-            # Create DemoRunner (v2.1: config_dir is experiment root, level selection handled
-            # by training config or external orchestrator; default to first level name here
-            # is handled inside DemoRunner or by caller).
-            # Call DemoRunner directly with typed arguments
+            # Pass the experiment root and the selected level to DemoRunner.
             with DemoRunner(
                 config_dir=str(self.config_dir),
                 level_name=self.level_name,
                 db_path=self.metrics_db,
                 checkpoint_dir=str(self.checkpoint_dir),
-                max_episodes=self.total_episodes,
-                world_roster=self.world_roster,
+                max_episodes=self.launch_request["total_episodes"],
                 rewind_to_sequence=self.rewind_to_sequence,
+                transfer=self.transfer,
             ) as runner:
+                if self.run_seed is not None:
+                    runner.select_run_seed(self.run_seed)
+                if runner.compiled.metadata.config_hash != self.resolved_launch.compiled.metadata.config_hash:
+                    raise ValueError("Config changed between server and training launch")
                 self.runner = runner
                 runner.on_outputs_preflight = self._preflight_training_outputs
                 runner.on_outputs_admitted = self._prepare_training_outputs
                 if self.shutdown_requested:
                     return
-                logger.info("[Training] Starting training loop...")
+                logger.info("[Training] Preparing training run...")
                 runner.run()
             logger.info("[Training] Training loop completed normally")
 
@@ -418,6 +453,7 @@ class UnifiedServer:
             self.metrics_db,
             host=self.inference_host,
             extra_origins=self.inference_extra_origins,
+            run_seed=self.run_seed,
         )
         # Published before spawning, so a concurrent stop() reaps the child whatever state it is in.
         self.inference_session = session

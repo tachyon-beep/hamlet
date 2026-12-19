@@ -43,3 +43,18 @@ def test_dueling_q_network_shape_and_identifiability() -> None:
     q_values = network(observations)
     assert q_values.shape == (4, 8)
     assert not any(isinstance(module, nn.LSTM) for module in network.modules())
+
+
+def test_empty_q_head_leaves_the_output_projection_linear() -> None:
+    head = {"type": "q", "hidden": [], "activation": "tanh", "layer_norm": True, "dropout": 0.9}
+    network = NetworkFactory.build(
+        flat_brain(hidden=[4], activation="relu", dropout=0.0, layer_norm=False, head=head),
+        obs_dim=3,
+        action_dim=2,
+        token_spec=None,
+    )
+    with torch.no_grad():
+        output = [layer for layer in network.modules() if isinstance(layer, nn.Linear)][-1]
+        output.weight.zero_()
+        output.bias.copy_(torch.tensor([-2.0, 3.0]))
+        torch.testing.assert_close(network(torch.ones(1, 3)), torch.tensor([[-2.0, 3.0]]))

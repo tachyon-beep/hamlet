@@ -9,9 +9,9 @@ import torch
 
 from tests.test_townlet.helpers.expression import expression_context
 from townlet.config.terminals_config import TerminalConditionsConfig, TerminalConfig, TerminalsConfig
-from townlet.config.variables_config import VariableDeclaration
+from townlet.config.variables_config import VariableBody
 from townlet.universe.compilers.expressions import level_namespace, resolve_expressions
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.vfs.namespace import REWARD_TERM, TERMINAL_PREDICATE
 from townlet.world.expression.ast_nodes import OperatorType
 from townlet.world.expression.checked import Origin, check_expr
@@ -70,6 +70,8 @@ def _function_cases():
 
 def _operator_cases():
     for op in OperatorType:
+        if op is OperatorType.STORAGE_FLOAT32:
+            continue  # Only the compiler inserts this conversion in expanded variable reads.
         if op is OperatorType.NOT:
             yield pytest.param("not (progress > 0.0)", True, id="not")
         elif op in {OperatorType.AND, OperatorType.OR}:
@@ -86,7 +88,12 @@ def _operator_cases():
 
 @pytest.fixture(scope="module")
 def terminal_pack():
-    return RawConfigsV21.from_experiment_dir(Path("configs/test/terminal_goal"))
+    raw = ParsedPack.from_experiment_dir(Path("configs/test/terminal_goal"))
+    # The generated cases include windows. Give both their compiler and their evaluator a live clock.
+    stratum = raw.stratum.model_copy(update={"stratum": raw.stratum.stratum.model_copy(update={"temporal_support": "enabled"})})
+    level = raw.levels[_LEVEL]
+    settings = level.settings.model_copy(update={"active_temporal": True, "day_length": 7})
+    return replace(raw, levels={_LEVEL: replace(level, settings=settings)}, family_values={**raw.family_values, "stratum": stratum})
 
 
 @pytest.mark.parametrize("expression,boolean", [*_operator_cases(), *_function_cases()])
@@ -108,12 +115,11 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
         },
     )
     new_variables = [
-        VariableDeclaration(
+        VariableBody(
             id=name,
-            scope="global",
             type=kind,
             lifetime="episode",
-            semantic_type="custom",
+            expression=None,
             readable_by=["engine"],
             writable_by=["engine"],
             exposed_to=[],
@@ -128,7 +134,8 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
             ("candidates", "tensor2d", [[0.0] * worlds] * 2, {"shape": [2, worlds]}),
         )
     ]
-    variables = terminal_pack.variables.model_copy(update={"declarations": [*terminal_pack.variables.declarations, *new_variables]})
+    world = terminal_pack.family_values["variables"]
+    variables = world.model_copy(update={"declarations": [*world.declarations, *new_variables]})
     raw = replace(terminal_pack, levels={_LEVEL: level}, family_values={**terminal_pack.family_values, "variables": variables})
     sites = resolve_expressions(raw, raw.source_map).levels[_LEVEL]
     progress = torch.tensor([-0.25, 1.25, 2.125])[:worlds]
@@ -152,6 +159,7 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
             bars={"fuel": fuel[selection]},
             temporal={},
             schema=schema,
+            day_length=level.settings.day_length,
             variable_bounds={"fuel": (torch.tensor(0.0), torch.tensor(10.0))},
         )
         return Evaluator(frame, context).settled(ast)

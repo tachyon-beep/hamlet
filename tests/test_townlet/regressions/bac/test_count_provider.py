@@ -13,7 +13,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto, yaml_document
+from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto
 from townlet.config.exploration_policy import IntrinsicTransitionContext, ResolvedExplorationPolicy, resolve_exploration_policy
 from townlet.exploration.count_based import COUNT_STATE_SCHEMA
 
@@ -32,7 +32,8 @@ def _policy(width: float, capacity: int, scope: str | None, weight: float) -> Re
         drive,
         behaviour=behaviour,
         worlds=run_dto(level).identity.worlds,
-        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+        progress_measure="episode_length",
+        progress_better="higher",
     )
     assert policy.provider_parameters == {"quantization_width": width, "max_entries": capacity}
     return policy
@@ -196,7 +197,7 @@ def test_count_corrupt_restore_is_atomic(corruption: str):
     elif corruption == "bad_bin":
         broken["counts"] = {(False,): 1, (1,): 1}
     elif corruption == "policy":
-        broken["policy"]["authored_parameters"]["drive_intrinsic"]["count_config"]["quantization_width"] = 1.0
+        broken["policy"]["authored_parameters"]["learner_intrinsic"]["count_config"]["quantization_width"] = 1.0
     else:
         field, value = {
             "identity": ("policy_identity", "0" * 64),
@@ -224,7 +225,7 @@ def test_count_instances_and_checkpoints_own_their_state():
     original = copy.deepcopy(second.checkpoint_state())
     saved["counts"][(0,)] = 100
     saved["lru"].append((99,))
-    saved["policy"]["authored_parameters"]["drive_intrinsic"]["count_config"]["max_entries"] = 99
+    saved["policy"]["authored_parameters"]["learner_intrinsic"]["count_config"]["max_entries"] = 99
     assert first.checkpoint_state() == original
     assert second.checkpoint_state() == original
     assert _reward(first, [0.0], True).item() == pytest.approx(1 / math.sqrt(2))

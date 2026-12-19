@@ -23,7 +23,7 @@ class ActionConfig(BaseModel):
     - Global custom actions (REST, MEDITATE, TELEPORT_HOME)
     - Affordances (future)
 
-    CRITICAL: All curriculum levels share same action vocabulary.
+    CRITICAL: All levels share same action vocabulary.
     Disabled actions are masked out but still occupy action IDs.
     """
 
@@ -45,7 +45,7 @@ class ActionConfig(BaseModel):
 
     # Enabled/disabled state (for curriculum progression)
     # INTERNAL: Assigned by the compiled runtime action-space builder.
-    # Resolved with the level's curriculum.enabled_actions declaration.
+    # Resolved with the level.enabled_actions declaration.
     enabled: bool = Field(
         description="Whether this action is enabled in current config (for masking). INTERNAL: assigned by builder.",
     )

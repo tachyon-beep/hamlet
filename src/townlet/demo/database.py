@@ -456,7 +456,9 @@ def _discard_unbound_index(path: Path) -> None:
 
 
 _METRIC_EPISODE_TABLES = ("affordance_visits", "episodes")
-_OWNED_BATCH_CUT = "substr(key,1,?)=? AND CAST(substr(key,?) AS INTEGER)>=?"
+_OWNED_BATCH_KEY = "substr(key,1,?)=?"
+_OWNED_BATCH_EPISODE = "CAST(substr(key,?) AS INTEGER)"
+_OWNED_BATCH_CUT = f"{_OWNED_BATCH_KEY} AND {_OWNED_BATCH_EPISODE}>=?"
 
 
 def _owned_batch_cut_args(next_episode: int) -> tuple[int, str, int, int]:
@@ -472,6 +474,32 @@ class TrainingDatabaseInspection:
     has_tail: bool
     sink_envelope: dict[str, Any] | None
     recording_roots: frozenset[Path]
+
+
+def require_episode_completion_reason(reason: object) -> None:
+    if type(reason) is not str or reason not in get_args(CompletionReason):
+        raise ValueError(f"Unsupported episode completion reason {reason!r}")
+
+
+def require_owned_completion_reasons(connection: sqlite3.Connection, *, next_episode: int | None) -> None:
+    """Check each stored lane. Export sees all rows, while recovery discards the uncommitted suffix."""
+    query = f"SELECT key, value FROM system_state WHERE {_OWNED_BATCH_KEY}"
+    args: tuple[object, ...] = (len(OWNED_BATCH_PREFIX), OWNED_BATCH_PREFIX)
+    if next_episode is not None:
+        query += f" AND {_OWNED_BATCH_EPISODE}<?"
+        args = _owned_batch_cut_args(next_episode)
+    for key, value in connection.execute(query, args):
+        try:
+            lanes = json.loads(value)["lanes"]
+            if not isinstance(lanes, list):
+                raise TypeError("expected an array of lanes")
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"Cannot read episode completion reasons from {key}") from error
+        for index, lane in enumerate(lanes):
+            try:
+                require_episode_completion_reason(lane["completion_reason"])
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(f"Invalid completion reason in {key}, lane {index}: {error}") from error
 
 
 def inspect_training_database(
@@ -496,6 +524,12 @@ def inspect_training_database(
                     trigger = connection.execute("SELECT name FROM sqlite_schema WHERE type='trigger'").fetchone()
                     if trigger is not None:
                         raise ValueError(f"Unexpected metrics trigger {trigger[0]} in {path}")
+                    # A failed write can leave an incomplete suffix for recovery to discard.
+                    for (reason,) in connection.execute(
+                        "SELECT DISTINCT completion_reason FROM episodes WHERE episode_id<?", (next_episode,)
+                    ):
+                        require_episode_completion_reason(reason)
+                    require_owned_completion_reasons(connection, next_episode=next_episode)
                     binding = _recording_binding_from(connection)
                     sink = connection.execute("SELECT value FROM system_state WHERE key=?", (RUN_SINK_ENVELOPE_KEY,)).fetchone()
                     if sink is not None:
@@ -931,8 +965,7 @@ class DemoDatabase:
             RuntimeError: If database connection is closed
         """
         self._ensure_open()
-        if completion_reason not in get_args(CompletionReason):
-            raise ValueError("Unsupported episode completion reason")
+        require_episode_completion_reason(completion_reason)
         require_terminal_ending(completion_reason, terminal_id, terminal_outcome)
         require_composition(total_reward, extrinsic_reward, intrinsic_reward, shaping_reward, composition_reward)
         assert self._episode_conn is not None
@@ -1010,8 +1043,14 @@ class DemoDatabase:
         self._ensure_open()
         binding = {"envelope": dict(envelope), "recording_roots": sorted(root.as_posix() for root in recording_roots)}
         encoded = json.dumps(binding, sort_keys=True, separators=(",", ":"))
-        with self.conn:
-            self._write_system_state(self.conn, RUN_SINK_ENVELOPE_KEY, encoded)
+        # In WAL mode, NORMAL can lose a committed root on power loss even when
+        # its recording files survive. Sync this admission before starting capture.
+        self.conn.execute("PRAGMA synchronous=FULL")
+        try:
+            with self.conn:
+                self._write_system_state(self.conn, RUN_SINK_ENVELOPE_KEY, encoded)
+        finally:
+            self.conn.execute("PRAGMA synchronous=NORMAL")
 
     @staticmethod
     def _write_system_state(connection: sqlite3.Connection, key: str, value: str) -> None:

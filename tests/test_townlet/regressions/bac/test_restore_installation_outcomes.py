@@ -45,7 +45,7 @@ def install_pack(tmp_path_factory):
     document = read_level_documents(level_dir)
     document["learner"]["replay"].update(capacity=64, batch_size=2, min_size=2)
     document["run"]["identity"]["episodes"] = 2
-    document["curriculum"]["episode"]["time_limit"] = 20
+    document["level"]["episode"]["time_limit"] = 20
     write_level_documents(level_dir, document)
     return pack
 
@@ -75,7 +75,8 @@ def owners(compiled, scope="shared"):
         drive,
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
     descriptor = WorldCuriosityDescriptor.from_policy(
         policy,

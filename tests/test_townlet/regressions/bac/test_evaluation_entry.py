@@ -26,7 +26,7 @@ REPO = Path(__file__).resolve().parents[4]
 PACKS = REPO / "configs/test/bac_remediation"
 LEVEL = "L0_0_minimal"
 FAMILIES = ("feedforward", "dueling", "token_set", "recurrent")
-ROSTER = WorldRosterDeclaration(("world-a", "world-b"))
+ROSTER = WorldRosterDeclaration(("w0", "w1"))
 CAP = 40
 OVERRIDES = {"episode_cap": CAP, "seed": 99, "reward_metric": "extrinsic"}
 
@@ -37,10 +37,10 @@ def _trained(tmp_path: Path, family: str):
     level_dir = pack / "levels" / LEVEL
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 2
-    config["curriculum"]["episode"]["time_limit"] = 3
+    config["level"]["episode"]["time_limit"] = 3
     config["evaluation"].update(seed=137, epsilon=0.0, reward_metric="total", policy_mode="greedy_eval")
     write_level_documents(level_dir, config)
-    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL, world_roster=ROSTER) as runner:
+    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL) as runner:
         runner.run()
     run_id = read_training_run(tmp_path / "run.db").run_id
     ref = select_latest_checkpoint(tmp_path / "models", run_id=run_id)
@@ -76,42 +76,46 @@ def test_current_evaluator_all_families(tmp_path, monkeypatch, family):
     assert (policy["encoder"], policy["memory"], policy["head"]) == (brain.encoder.type, brain.memory.type, brain.head.type)
     assert policy["checkpoint"]["sequence"] == ref.sequence and policy["checkpoint"]["next_episode"] == ref.next_episode
     assert len(policy["checkpoint"]["sha256"]) == 64
-    assert report["run"]["source_run_id"] == ref.run_id and report["run"]["world_ids"] == list(ROSTER.world_ids)
+    assert report["run"]["source_run_id"] == ref.run_id and report["run"]["training_world_ids"] == list(ROSTER.world_ids)
+    assert report["run"]["world_ids"] == ["eval0", "eval1"]
     assert report["seeds"] == {"evaluation": 99, "training": selected.run.identity.seed}
     assert report["episode_cap"] == CAP and report["epsilon"] == 0.0 and report["overrides"] == OVERRIDES
 
     worlds = report["worlds"]
-    assert [(w["episode"], w["world_id"]) for w in worlds] == [(1, "world-a"), (1, "world-b"), (2, "world-a"), (2, "world-b")]
+    assert [(w["episode"], w["world_id"]) for w in worlds] == [(1, "eval0"), (1, "eval1"), (2, "eval0"), (2, "eval1")]
     assert report["summary"]["samples"] == 4
     assert report["summary"]["mean_survival_steps"] == sum(w["survival_steps"] for w in worlds) / 4
     for world in worlds:
         # Each world is its own sample: own survival, own end, own reward components.
         assert 1 <= world["survival_steps"] <= CAP
-        assert (world["end_reason"] == "max_steps") == (world["survival_steps"] == CAP)
+        if world["end_reason"] == "max_steps":
+            assert world["survival_steps"] == CAP
+            assert world["terminal_id"] is world["terminal_outcome"] is None
+            assert world["success"] == 0.0
+        else:
+            assert world["end_reason"] == "done"
+            assert world["terminal_id"] and world["terminal_outcome"] in ("success", "failure")
+            assert world["success"] == float(world["terminal_outcome"] == "success")
         assert {"extrinsic", "intrinsic", "shaping"} <= set(world["reward_components"])
         assert world["metric_reward"] == pytest.approx(world["reward_components"]["extrinsic"])
     # One reset per episode advances each world's own episode cursor once.
     first, second = [w["world_episode_seq"] for w in worlds[:2]], [w["world_episode_seq"] for w in worlds[2:]]
-    assert second == [seq + 1 for seq in first]
+    assert first == [1, 1] and second == [2, 2]
 
     if family == "feedforward":
-        # World 0 ending must neither end world 1's episode nor keep scoring world 0.
+        # A done bit without an authored winner must never be scored as a failure or a cap.
         original = ViewerWorld.step_viewer_episode
-        first_rewards = []
 
-        def world_a_dies_first(env, actions):
+        def missing_winner(env, actions):
             obs, rewards, dones, info = original(env, actions)
             if env.step_counts.max() == 1:
-                first_rewards.append(float(rewards[0]))
                 dones = dones.clone()
                 dones[0] = True
             return obs, rewards, dones, info
 
-        monkeypatch.setattr(ViewerWorld, "step_viewer_episode", world_a_dies_first)
-        forced = evaluate_policy(config=pack, level=LEVEL, checkpoint=ref.path, episodes=1, overrides=OVERRIDES)["worlds"]
-        assert forced[0]["survival_steps"] == 1 and forced[0]["end_reason"] == "done"
-        assert forced[0]["total_reward"] == pytest.approx(first_rewards[0])
-        assert forced[1]["survival_steps"] == worlds[1]["survival_steps"] > 1
+        monkeypatch.setattr(ViewerWorld, "step_viewer_episode", missing_winner)
+        with pytest.raises(ValueError, match="valid terminal id"):
+            evaluate_policy(config=pack, level=LEVEL, checkpoint=ref.path, episodes=1, overrides=OVERRIDES)
 
     if family == "recurrent":
         # In-process entry, same declared view and CPU: hidden state resets once per episode, so results repeat exactly.
@@ -127,6 +131,43 @@ def test_current_evaluator_all_families(tmp_path, monkeypatch, family):
         assert changed["evaluation_hash"] != report["evaluation_hash"]
         assert changed["evaluation_identity"] != report["evaluation_identity"]
         assert changed["epsilon"] == 0.25
+
+
+def test_evaluation_keeps_the_first_terminal_per_world_and_scores_caps(tmp_path, monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    pack = shutil.copytree(REPO / "configs/test/terminal_goal", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    level = "L0_goal"
+    path = pack / "levels" / level / "run.yaml"
+    run = yaml.safe_load(path.read_text())
+    run["run"]["identity"]["worlds"] = 2
+    path.write_text(yaml.safe_dump(run, sort_keys=False))
+    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=level) as runner:
+        runner.run()
+    ref = select_latest_checkpoint(tmp_path / "models", run_id=read_training_run(tmp_path / "run.db").run_id)
+    assert ref is not None
+
+    original_step = ViewerWorld.step_viewer_episode
+
+    def play(env, actions):
+        return original_step(env, actions.new_tensor([env.action_ids["ADVANCE"], env.action_ids["WAIT"]]))
+
+    monkeypatch.setattr(ViewerWorld, "step_viewer_episode", play)
+    for cap, second, expected_rate in [
+        (4, (4, "done", "out_of_fuel", "failure", 0.0), 0.5),
+        (3, (3, "max_steps", None, None, 0.0), 0.5),
+        (2, (2, "max_steps", None, None, 0.0), 0.0),
+    ]:
+        report = evaluate_policy(config=pack, level=level, checkpoint=ref.path, episodes=2, overrides={"episode_cap": cap})
+        rows = [
+            (row["survival_steps"], row["end_reason"], row["terminal_id"], row["terminal_outcome"], row["success"])
+            for row in report["worlds"]
+        ]
+        first = (3, "done", "goal", "success", 1.0) if cap >= 3 else second
+        assert rows == [first, second] * 2
+        assert report["summary"]["success_rate"] == expected_rate
+        assert report["summary"]["failure_rate"] == (0.5 if cap == 4 else 0.0)
+        if cap == 4:
+            assert report["worlds"][0]["total_reward"] == pytest.approx(1.23)
 
 
 def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
@@ -148,15 +189,15 @@ def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
     level_dir = pack / "levels" / LEVEL
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 2
-    config["curriculum"]["episode"]["time_limit"] = 3
+    config["level"]["episode"]["time_limit"] = 3
     config["evaluation"].update(seed=137, epsilon=0.0, reward_metric="total", policy_mode="greedy_eval")
     write_level_documents(level_dir, config)
-    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL, world_roster=ROSTER) as runner:
+    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL) as runner:
         runner.run()
     ref = select_latest_checkpoint(tmp_path / "models", run_id=read_training_run(tmp_path / "run.db").run_id)
     assert ref is not None
     report = evaluate_policy(config=pack, level=LEVEL, checkpoint=ref.path, episodes=1, overrides=OVERRIDES)
-    assert report["schema"] == EVALUATION_SCHEMA == "policy-evaluation-v7"
+    assert report["schema"] == EVALUATION_SCHEMA
     program = UniverseCompiler().compile(pack).get_level(LEVEL).reward_program
     for world in report["worlds"]:
         terms, components = world["reward_terms"], world["reward_components"]
@@ -173,3 +214,21 @@ def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
         assert terms["intrinsic"] == components["intrinsic"]
         parts = sum(terms["extrinsic"].values()) + sum(terms["shaping"].values()) + terms["intrinsic"] + components["composition"]
         assert parts == pytest.approx(world["total_reward"], abs=tolerance)
+
+
+@pytest.mark.parametrize("initialization", ["fresh", "source_snapshot"])
+def test_held_out_width_can_exceed_shared_source_width(tmp_path, monkeypatch, initialization):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    pack, ref = _trained(tmp_path, "feedforward")
+    ids = ["river", "field", "hill", "wood", "oak"]
+    (pack / "evaluation.yaml").write_text(yaml.safe_dump({"evaluation_worlds": {"world_ids": ids}}))
+    overrides = {"episode_cap": 3, "curiosity_initialization": initialization, "curiosity_update_policy": "local_learning"}
+    run = dict(config=pack, level=LEVEL, checkpoint=ref.path, episodes=3, overrides=overrides)
+    report = evaluate_policy(**run, baseline="random")
+    assert report["run"]["world_ids"] == ids
+    assert report["curiosity"]["curiosity_scope"] == "shared"
+    assert report["curiosity"]["curiosity_initialization"] == initialization
+    assert report["curiosity"]["curiosity_effective_update"] == "local_learning"
+    assert report["worlds"] == evaluate_policy(**run, baseline="random")["worlds"]

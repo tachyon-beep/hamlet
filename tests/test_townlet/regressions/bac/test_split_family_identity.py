@@ -85,7 +85,7 @@ def test_split_declaration_cache_roundtrip(pack, tmp_path):
         ("learner", "learner_hash", "0" * 64),
         ("run", "run_hash", "0" * 64),
         ("evaluation", "evaluation_hash", "0" * 64),
-        ("BrainConfig", "brain", {"undeclared": True}),
+        ("brain:undeclared", "brain", {**before["all_levels"]["L0_test"]["brain"], "undeclared": True}),
     ):
         corrupted = deepcopy(before)
         corrupted["all_levels"]["L0_test"][field] = replacement
@@ -99,8 +99,8 @@ def test_split_declaration_cache_roundtrip(pack, tmp_path):
 
 def test_unselected_intrinsic_fields_refuse_at_compile(pack):
     edit(
-        pack / "levels/L0_test/drive.yaml",
-        lambda p: p["drive"].update(
+        pack / "levels/L0_test/learner.yaml",
+        lambda p: p["learner"].update(
             intrinsic={
                 "strategy": "none",
                 "rnd_config": {
@@ -115,10 +115,10 @@ def test_unselected_intrinsic_fields_refuse_at_compile(pack):
         compile_pack(pack)
 
 
-def test_drive_predictor_batch_and_training_replay_batch_have_distinct_homes(pack):
+def test_curiosity_predictor_batch_and_training_replay_batch_have_distinct_homes(pack):
     edit(
-        pack / "levels/L0_test/drive.yaml",
-        lambda p: p["drive"].update(
+        pack / "levels/L0_test/learner.yaml",
+        lambda p: p["learner"].update(
             intrinsic={
                 "strategy": "rnd",
                 "scope": "shared",
@@ -198,8 +198,8 @@ def test_selected_provider_projection_roundtrips_without_options_envelope(pack):
     from townlet.config.exploration_policy import ResolvedExplorationPolicy
 
     edit(
-        pack / "levels/L0_test/drive.yaml",
-        lambda p: p["drive"].update(
+        pack / "levels/L0_test/learner.yaml",
+        lambda p: p["learner"].update(
             intrinsic={
                 "strategy": "icm",
                 "scope": "per_world",

@@ -8,6 +8,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.universe.compiler import UniverseCompiler
 
@@ -62,7 +63,7 @@ def variable(name, scope, **fields):
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         **fields,
@@ -91,12 +92,13 @@ def declare_action(pack, expression, condition):
                         "telemetry_label": "probe",
                     }
                 ],
+                "source_affordance": None,
                 "commands": [],
             }
         ),
     )
 
-    edit(pack, f"levels/{LEVEL}/curriculum.yaml", "curriculum", lambda body: body["enabled_actions"]["custom"].append("PROBE"))
+    edit(pack, f"levels/{LEVEL}/level.yaml", "level", lambda body: body["enabled_actions"]["custom"].append("PROBE"))
 
 
 def declare_rule(pack, target, expression, condition):
@@ -106,6 +108,7 @@ def declare_rule(pack, target, expression, condition):
             "rules": [
                 {
                     "id": "probe",
+                    "priority": None,
                     "phase": "after_effects",
                     "condition": condition,
                     "writes": [
@@ -115,7 +118,9 @@ def declare_rule(pack, target, expression, condition):
                             "composition": "overwrite",
                             "condition": None,
                             "clamp": None,
-                            "effect": None,
+                            "phase": None,
+                            "priority": None,
+                            "telemetry_label": None,
                         }
                     ],
                 }
@@ -158,15 +163,10 @@ def test_index_refused_at_parse_at_every_site(tmp_path, site, code):
     from townlet.universe.errors import CompilationError
 
     pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
-    edit(pack, "variables.yaml", "variables", lambda body: body["declarations"].append(variable("sink", "agent", initial_value=0.0)))
+    append_members(pack, [variable("sink", "agent", initial_value=0.0)])
     expression = "energy[0]"
     if site == "profile":
-        edit(
-            pack,
-            "variables.yaml",
-            "variables",
-            lambda body: body["declarations"].append(variable("test_expr", "agent", expression=expression, initial_value=0.0)),
-        )
+        append_members(pack, [variable("test_expr", "agent", expression=expression, initial_value=0.0)])
     elif site == "write":
         declare_action(pack, expression, None)
     elif site == "rule":
@@ -180,6 +180,32 @@ def test_index_refused_at_parse_at_every_site(tmp_path, site, code):
     with pytest.raises(CompilationError) as failure:
         UniverseCompiler().compile(pack, use_cache=False)
     assert any(issue.code == code and "read element i with gather(x, i)" in issue.message for issue in failure.value.issues)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    ["normalize(one_hot(1, 3))", "scatter(other, 2, 1.0)", "if true then other else one_hot(1, 3)"],
+)
+def test_modify_refuses_a_vector_of_the_wrong_width_at_the_value_line(tmp_path, expression):
+    from townlet.universe.errors import CompilationError
+
+    pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    vectors = [variable(name, "agent", type="vecNf", dims=n, initial_value=[0.0] * n) for name, n in (("sink", 2), ("other", 3))]
+    append_members(pack, vectors)
+    edit(
+        pack,
+        "effects.yaml",
+        "effects",
+        lambda body: body["effect_definitions"][0]["on_tick"][0].update(modify="sink", value=expression),
+    )
+    source = pack / "effects.yaml"
+    line = next(index for index, text in enumerate(source.read_text().splitlines(), 1) if expression in text)
+    with pytest.raises(CompilationError) as failure:
+        UniverseCompiler().compile(pack, use_cache=False)
+    assert any(
+        issue.code == "EXPRESSION-VECTOR-WIDTH" and issue.location == f"{source}:{line}" and "sink" in issue.message
+        for issue in failure.value.issues
+    ), failure.value
 
 
 def source(form, condition, width):
@@ -218,12 +244,12 @@ def inject_world_zero(env, monkeypatch, names):
     """Inject at action ingress, after manual-session authentication of the prior step."""
     execute = env._action_executor.move
 
-    def inject(actions):
+    def inject(actions, selections):
         for name in names:
             value = env.vfs_registry.get(name, reader="engine").clone()
             value[0] = 1.0
             env.vfs_registry.set(name, value, writer="engine")
-        return execute(actions)
+        return execute(actions, selections)
 
     monkeypatch.setattr(env._action_executor, "move", inject)
 
@@ -258,7 +284,7 @@ def test_world_zero_differential(tmp_path, monkeypatch, site, worlds, form):
     ]
     if site in {"profile_agent", "profile_global"}:
         variables.append(variable("derived", site.removeprefix("profile_"), expression=expression, initial_value=0.0))
-    edit(pack, "variables.yaml", "variables", lambda body: body["declarations"].extend(variables))
+    append_members(pack, variables)
     action = "WAIT"
     if site == "action_value":
         declare_action(pack, expression, None)
@@ -287,7 +313,7 @@ def test_world_zero_differential(tmp_path, monkeypatch, site, worlds, form):
             pack,
             "items.yaml",
             "items",
-            lambda body: body["item_types"][0]["interactions"]["on_use"].append(
+            lambda body: body["item_types"][0]["programs"]["use"].append(
                 {
                     "modify": "sink",
                     "value": expression,
@@ -299,7 +325,7 @@ def test_world_zero_differential(tmp_path, monkeypatch, site, worlds, form):
             pack,
             "items.yaml",
             "items",
-            lambda body: body["item_types"][0]["interactions"]["on_use"].append(
+            lambda body: body["item_types"][0]["programs"]["use"].append(
                 {
                     "spawn_effect": "probe",
                     "target": "target",
@@ -344,7 +370,7 @@ def test_world_zero_differential(tmp_path, monkeypatch, site, worlds, form):
         )
         walk_to_positions(control, lambda actions: step(actions)[0], item_cells)
         step(torch.full((worlds,), control.action_ids["GET"]))
-        assert all(control.item_inventory.count_items(i) for i in range(worlds))
+        assert control.item_manager.collections.counts("bag", "apple", owner_group=None).tolist() == [1] * worlds
         action = "USE_SLOT_0"
 
     inject_world_zero(treatment, monkeypatch, ("g2", "input_agent"))
@@ -370,16 +396,12 @@ def test_affordance_rule_world_zero_differential(tmp_path, monkeypatch, worlds, 
     pack = shutil.copytree(Path("configs/static_epistemic_access"), tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     level = "L0_simple"
     edit(pack, f"levels/{level}/run.yaml", "run", lambda run: run["identity"].update(worlds=worlds))
-    edit(
+    append_members(
         pack,
-        "variables.yaml",
-        "variables",
-        lambda body: body["declarations"].extend(
-            [
-                variable("g2", "global", initial_value=0.0),
-                variable("wear", "affordance", initial_value=0.0),
-            ]
-        ),
+        [
+            variable("g2", "global", initial_value=0.0),
+            variable("wear", "affordance", initial_value=0.0),
+        ],
     )
     declare_rule(pack, "wear", source(form, "g2 + wear > 1.5", 4), None)
     universe = UniverseCompiler().compile(pack, use_cache=False)
@@ -405,20 +427,18 @@ def test_python_scalar_argument_is_literal_at_every_site(tmp_path, monkeypatch, 
     seed_contract = FUNCTION_SPECS["perlin_noise"]
     monkeypatch.setitem(FUNCTION_SPECS, "probe_seeded", replace(seed_contract, name="probe_seeded"))
     expression = "probe_seeded(energy, 0.0, argmax(energy, 0.5))"
-    edit(pack, "variables.yaml", "variables", lambda body: body["declarations"].append(variable("sink", "agent", initial_value=0.0)))
+    append_members(pack, [variable("sink", "agent", initial_value=0.0)])
     if site == "profile":
-        edit(
+        append_members(
             pack,
-            "variables.yaml",
-            "variables",
-            lambda body: body["declarations"].append(
+            [
                 variable(
                     "sample",
                     "agent",
                     expression=expression,
                     initial_value=0.0,
                 )
-            ),
+            ],
         )
     elif site == "write":
         declare_action(pack, expression, None)
@@ -443,16 +463,12 @@ def test_domain_errors_follow_the_live_lanes(tmp_path, monkeypatch, site, mode):
     from townlet.world.expression.domain import ExpressionDomainError
 
     pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
-    edit(
+    append_members(
         pack,
-        "variables.yaml",
-        "variables",
-        lambda body: body["declarations"].extend(
-            [
-                variable("g2", "global", initial_value=0.0),
-                variable("sink", "agent", initial_value=0.0),
-            ]
-        ),
+        [
+            variable("g2", "global", initial_value=0.0),
+            variable("sink", "agent", initial_value=0.0),
+        ],
     )
     expression = "gather(one_hot(0, 2), 4 * argmax(g2, 0.5))"
     condition = "g2 > 0.5"
@@ -487,12 +503,12 @@ def test_item_hook_moves_only_world_zero_global(tmp_path):
     from tests.test_townlet.helpers.manual_episode import walk_to_positions
 
     pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
-    edit(pack, "variables.yaml", "variables", lambda body: body["declarations"].append(variable("g2", "global", initial_value=0.0)))
+    append_members(pack, [variable("g2", "global", initial_value=0.0)])
     edit(
         pack,
         "items.yaml",
         "items",
-        lambda body: body["item_types"][0]["interactions"]["on_use"].append(
+        lambda body: body["item_types"][0]["programs"]["use"].append(
             {
                 "modify": "g2",
                 "value": "g2 + 1.0",

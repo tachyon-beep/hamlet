@@ -21,6 +21,9 @@ python -m townlet.demo.live_inference \
     --config configs/default_curriculum --level L1_full_observability
 ```
 
+For a run trained with `run_demo.py --run-seed S`, add `--run-seed S`: the viewer is told
+the seed and each checkpoint verifies it.
+
 Every admitted root shares that one base, so the list covers recordings from every root the run
 has written to (a resumed run may have moved `output_dir`).
 
@@ -376,12 +379,14 @@ inference. `leave_replay` outside replay mode is an error.
 {
   "type": "mode_changed",
   "mode": "inference",
-  "checkpoint": "checkpoint_ep00005",
+  "checkpoint": "checkpoint_save00005_next00500",
   "checkpoint_episode": 500
 }
 ```
 
-The live `connected` message reports the current `mode`.
+The `checkpoint` field contains the filename stem. In this example,
+save 5 resumes at batch episode 500, which is also the value of
+`checkpoint_episode`. The live `connected` message reports the current `mode`.
 
 A command the server cannot accept (an unknown `command`, a missing or empty `command`, invalid
 arguments, a binary frame, a frame that is not a JSON object) is answered on the same connection with

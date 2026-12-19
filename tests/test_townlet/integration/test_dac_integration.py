@@ -1,4 +1,4 @@
-"""Integration tests for the compiled reward program in the current v2.1 config pack."""
+"""Integration tests for the compiled reward program in the current config pack."""
 
 import torch
 
@@ -21,7 +21,7 @@ def _interact_action_id(env: VectorizedHamletEnv) -> int:
 
 
 def test_reward_program_reward_calculation(compile_universe, test_config_pack_path, cpu_device):
-    """Environment should serve the level's compiled reward program using the v2.1 pack."""
+    """Environment should serve the level's compiled reward program from the test pack."""
     universe = compile_universe(test_config_pack_path)
     env, step = start_vector_action_episode(universe, level=LEVEL_NAME, worlds=tuple(f"dac-{i}" for i in range(4)))
 

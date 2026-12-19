@@ -62,6 +62,7 @@ def _var(var_id: str, scope: str, var_type: str = "scalar") -> VariableDef:
 
 def test_global_and_agent_variables_have_one_bare_spelling():
     symbols = EffectsCompiler().build_symbols(
+        collections=(),
         variables=[_var("world_heat", "global"), _var("deficit", "agent")],
         compiled_vfs_profiles=None,
         expressions={},
@@ -74,6 +75,7 @@ def test_global_and_agent_variables_have_one_bare_spelling():
 
 def test_canonical_vector_type_is_preserved_before_command_compilation(tmp_path):
     symbols = EffectsCompiler().build_symbols(
+        collections=(),
         variables=[_var("vector", "global", "vec2f"), _var("scalar", "global")],
         compiled_vfs_profiles=None,
         expressions={},
@@ -92,10 +94,9 @@ def test_canonical_vector_type_is_preserved_before_command_compilation(tmp_path)
                 readable_by=["engine", "agent"],
                 writable_by=["engine"],
                 id=var_id,
-                scope="global",
                 type=var_type,
                 lifetime="episode",
-                semantic_type="custom",
+                expression=None,
                 exposed_to=[],
                 bounds=None,
                 initial_value=initial,

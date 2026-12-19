@@ -8,7 +8,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
-from tests.test_townlet.helpers.meter_variables import keep_pack_meters
+from tests.test_townlet.helpers.group_declarations import add_item
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.training.replay_contract import validate_successor_masks
 
@@ -25,75 +25,58 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
     shutil.copytree(source, pack)
     actions = yaml.safe_load((pack / "actions.yaml").read_text())
     actions["actions"]["custom_actions"].append(
-        {"name": "DISABLED", "description": "Global disabled control", "when": "true", "commands": []}
+        {
+            "name": "DISABLED",
+            "description": "Global disabled control",
+            "when": "true",
+            "source_affordance": None,
+            "writes": [],
+            "commands": [],
+        }
     )
     _write(pack / "actions.yaml", actions)
-    _write(
-        pack / "items.yaml",
+    add_item(pack, "token", ground=1, bag=1)
+    groups = yaml.safe_load((pack / "groups.yaml").read_text())
+    token = next(row for row in groups["groups"]["groups"] if row["kind"] == "item" and row["name"] == "token")
+    token["members"].append(
         {
-            "items": {
-                "version": "1.0",
-                "max_items_per_agent": 1,
-                "max_items_in_world": 1,
-                "item_types": [
-                    {
-                        "id": "token",
-                        "name": "Token",
-                        "icon": "T",
-                        "tags": ["token"],
-                        "exclusive": True,
-                        "vfs_profile": "default_item",
-                        "description": "Pickup legality witness",
-                        "duration": None,
-                        "cooldown": None,
-                        "interactions": {"on_pickup": [], "on_use": [], "on_drop": []},
-                    }
-                ],
-            }
-        },
+            "id": "quality",
+            "type": "scalar",
+            "lifetime": "episode",
+            "expression": None,
+            "exposed_to": [],
+            "readable_by": ["engine", "agent"],
+            "writable_by": ["engine"],
+            "bounds": None,
+            "initial_value": 1.0,
+        }
     )
-    _write(
-        pack / "variables.yaml",
-        keep_pack_meters(
-            pack,
-            {
-                "variables": {
-                    "version": "1.0",
-                    "traits": {},
-                    "item_profiles": ["default_item"],
-                    "declarations": [
-                        {
-                            "id": "quality",
-                            "scope": "item",
-                            "profile": "default_item",
-                            "type": "scalar",
-                            "lifetime": "episode",
-                            "semantic_type": "custom",
-                            "exposed_to": [],
-                            "readable_by": ["engine", "agent"],
-                            "writable_by": ["engine"],
-                            "bounds": None,
-                            "initial_value": 1.0,
-                        }
-                    ],
-                }
-            },
-        ),
-    )
+    _write(pack / "groups.yaml", groups)
     level = pack / "levels" / "L0"
     _write(
         level / "items.yaml",
         {
             "items_appearance": {
                 "version": "1.0",
-                "items": [{"item_type": "token", "spawn_count": 1, "placement": {"mode": "random"}, "schedule": None}],
+                "items": [
+                    {
+                        "item_type": "token",
+                        "spawn_count": 1,
+                        "placement": {"mode": "random"},
+                        "max_total": None,
+                        "when": None,
+                        "schedule": None,
+                    }
+                ],
             }
         },
     )
     documents = read_level_documents(level)
     documents["run"]["identity"]["worlds"] = 2
-    documents["curriculum"]["episode"]["time_limit"] = lifespan
-    documents["curriculum"]["enabled_actions"] = {"custom": ["GET" if only_get else "WAIT"]}
+    documents["level"]["episode"]["time_limit"] = lifespan
+    documents["level"]["enabled_actions"] = {"custom": ["GET" if only_get else "WAIT"]}
+    if only_get:
+        del documents["evaluation"]["baselines"]["wait"]
     write_level_documents(level, documents)
     if terminal:
         _write(
@@ -104,6 +87,7 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
                     "rules": [
                         {
                             "id": "authored_lane_death",
+                            "priority": None,
                             "phase": "after_effects",
                             "condition": "tick >= where(agent_id == 0, 1.0, 3.0)",
                             "writes": [
@@ -113,7 +97,9 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
                                     "composition": "overwrite",
                                     "condition": None,
                                     "clamp": None,
-                                    "effect": None,
+                                    "phase": None,
+                                    "priority": None,
+                                    "telemetry_label": None,
                                 }
                             ],
                         }
@@ -156,8 +142,8 @@ def test_mask_belongs_to_returned_successor(tmp_path: Path) -> None:
     assert not dones.any()
     captured = pickup["successor_action_masks"].clone()
     assert not captured[:, get_id].any()  # Actual pickup filled the inventory.
-    assert env.item_inventory is not None
-    assert (env.item_inventory.slots != -1).all()
+    assert env.item_manager.catalog.projection == "bag"
+    assert env.item_manager.collections.occupied("bag", 0, owner_group=None).all()
 
     _, _, _, dropped = _successor(rig, "DROP_SLOT_0")
     assert dropped["successor_action_masks"][:, get_id].all()

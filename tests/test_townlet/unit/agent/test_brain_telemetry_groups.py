@@ -31,7 +31,7 @@ def _type(type_name: str, bindings: tuple[SlotBinding, ...]):
         type_name,
         bindings,
         slot_context_payloads=tuple((0.0,) * len(PAYLOAD_SCHEMAS[type_name]) for _ in bindings),
-        effect_catalog_contexts=(),
+        catalog_contexts=(),
     )
 
 

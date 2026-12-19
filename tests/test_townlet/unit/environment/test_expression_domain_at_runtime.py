@@ -23,6 +23,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
 from townlet.universe.compiler import UniverseCompiler
@@ -42,7 +43,7 @@ def _edit(path: Path, change: Callable[[Any], None]) -> None:
 def _pack(tmp_path: Path, *declarations: dict[str, Any], rules: tuple[dict[str, Any], ...] = ()) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(COLOCATED, pack, ignore=shutil.ignore_patterns(".compiled"))
-    _edit(pack / "variables.yaml", lambda doc: doc["variables"]["declarations"].extend(declarations))
+    append_members(pack, declarations)
     if rules:
         append_rules(pack, list(rules))
     return pack
@@ -54,7 +55,7 @@ def _variable(variable_id: str, scope: str, *, initial: float = 0.0, expression:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -73,12 +74,14 @@ def _write(variable_id: str, expression: str, composition: str) -> dict[str, Any
         "composition": composition,
         "condition": None,
         "clamp": None,
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
     }
 
 
 def _rule(rule_id: str, write: dict[str, Any], *, condition: str | None = None) -> dict[str, Any]:
-    return {"id": rule_id, "phase": "after_effects", "condition": condition, "writes": [write]}
+    return {"id": rule_id, "priority": None, "phase": "after_effects", "condition": condition, "writes": [write]}
 
 
 def _start(pack: Path, worlds: tuple[str, ...]):
@@ -123,7 +126,10 @@ def test_a_done_worlds_marked_agent_expression_does_not_stop_the_batch(tmp_path:
     finite."""
     inv_rate = _variable("inv_rate", "agent", expression="where(tick == 0, 1.0, 1.0 / delta(energy))")
     inv_rate.update(
-        readable_by=["engine", "agent"], exposed_to=["agent"], normalization={"kind": "minmax", "min": -100.0, "max": 100.0, "clip": True}
+        readable_by=["engine", "agent"],
+        semantic_type="custom",
+        exposed_to=["agent"],
+        normalization={"kind": "minmax", "min": -100.0, "max": 100.0, "clip": True},
     )
     pack = _pack(tmp_path, inv_rate)
     include_end_lane_action(pack, LEVEL)
@@ -143,12 +149,12 @@ def test_a_done_worlds_marked_agent_expression_does_not_stop_the_batch(tmp_path:
 
 def test_a_done_worlds_marked_global_expression_does_not_stop_the_batch(tmp_path: Path) -> None:
     """A global is per world (S1). A rule counts each live world's steps; a done world's count
-    freezes, so `1.0 / delta(count)` divides by zero only there."""
+    freezes, so `1.0 / delta(steps_taken)` divides by zero only there."""
     pack = _pack(
         tmp_path,
-        _variable("count", "global"),
-        _variable("per_step", "global", expression="where(tick == 0, 1.0, 1.0 / delta(count))"),
-        rules=(_rule("tally", _write("count", "1.0", "additive_delta")),),
+        _variable("steps_taken", "global"),
+        _variable("per_step", "global", expression="where(tick == 0, 1.0, 1.0 / delta(steps_taken))"),
+        rules=(_rule("tally", _write("steps_taken", "1.0", "additive_delta")),),
     )
     include_end_lane_action(pack, LEVEL)
     env, step = _start(pack, ("ends", "lives"))
@@ -207,7 +213,7 @@ def test_a_selecting_composition_that_keeps_a_non_finite_current_raises(
         step(torch.tensor([env.action_ids["WAIT"]]))
 
 
-@pytest.mark.parametrize("composition", ["overwrite", "last_write_wins", "priority_write", "clamp"])
+@pytest.mark.parametrize("composition", ["overwrite", "priority_write"])
 def test_a_storing_composition_writes_its_checked_expression(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, composition: str) -> None:
     """These store the expression itself, which is checked at its own site: it replaces a
     non-finite current value, and its own overflow raises at the rule's expression."""
@@ -257,12 +263,13 @@ def test_an_action_write_whose_composition_overflows_raises_at_the_action(tmp_pa
                         "telemetry_label": "grow",
                     }
                 ],
+                "source_affordance": None,
                 "commands": [],
             }
         )
 
     _edit(pack / "actions.yaml", add_grow)
-    _edit(pack / "levels" / LEVEL / "curriculum.yaml", lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("GROW"))
+    _edit(pack / "levels" / LEVEL / "level.yaml", lambda doc: doc["level"]["enabled_actions"]["custom"].append("GROW"))
     env, step = _start(pack, ("w0", "w1"))
     grow, wait = env.action_ids["GROW"], env.action_ids["WAIT"]
     with pytest.raises(ExpressionDomainError, match=r"action GROW grow additive_delta write to x .*worlds \(1,\)"):

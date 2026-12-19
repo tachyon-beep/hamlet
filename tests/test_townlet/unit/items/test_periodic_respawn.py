@@ -1,19 +1,16 @@
 """Tests for periodic item respawning."""
 
-from pathlib import Path
-
 import torch
 
-from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.helpers.item_catalog import smoke_item_catalog
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
-from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
+from townlet.config.items_config import ItemsAppearanceConfig
 
 
 def test_respawn_timer_initialized_on_despawn():
     """When an item has a periodic schedule, despawning sets its respawn timer."""
-    config_path = Path("configs/test/items_smoke/items.yaml")
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(config_path)["items"])
+    catalog = smoke_item_catalog()
 
     # Load appearance config with a periodic schedule.
     appearance_config = ItemsAppearanceConfig(
@@ -23,6 +20,8 @@ def test_respawn_timer_initialized_on_despawn():
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
                 "schedule": {"type": "periodic", "period": 100},
             }
         ],
@@ -53,8 +52,7 @@ def test_respawn_timer_initialized_on_despawn():
 
 def test_respawn_timer_not_set_without_periodic_schedule():
     """Items without a periodic schedule don't get respawn timers."""
-    config_path = Path("configs/test/items_smoke/items.yaml")
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(config_path)["items"])
+    catalog = smoke_item_catalog()
 
     appearance_config = ItemsAppearanceConfig(
         version="1.0",
@@ -63,6 +61,8 @@ def test_respawn_timer_not_set_without_periodic_schedule():
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
                 "schedule": None,  # No periodic respawn
             }
         ],
@@ -88,8 +88,7 @@ def test_respawn_timer_not_set_without_periodic_schedule():
 
 def test_process_respawns_spawns_item_when_timer_expires():
     """process_respawns spawns item when timer expires."""
-    config_path = Path("configs/test/items_smoke/items.yaml")
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(config_path)["items"])
+    catalog = smoke_item_catalog()
 
     appearance_config = ItemsAppearanceConfig(
         version="1.0",
@@ -98,6 +97,8 @@ def test_process_respawns_spawns_item_when_timer_expires():
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
                 "schedule": {"type": "periodic", "period": 100},
             }
         ],
@@ -138,8 +139,7 @@ def test_process_respawns_spawns_item_when_timer_expires():
 
 def test_process_respawns_respects_max_items_capacity():
     """process_respawns doesn't spawn if at max capacity."""
-    config_path = Path("configs/test/items_smoke/items.yaml")
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(config_path)["items"])
+    catalog = smoke_item_catalog()
 
     appearance_config = ItemsAppearanceConfig(
         version="1.0",
@@ -148,6 +148,8 @@ def test_process_respawns_respects_max_items_capacity():
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
                 "schedule": {"type": "periodic", "period": 10},
             }
         ],

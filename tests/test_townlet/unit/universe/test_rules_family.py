@@ -17,7 +17,7 @@ from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 
 CONFIGS = Path(__file__).resolve().parents[4] / "configs"
 WITNESS = CONFIGS / "static_epistemic_access"
@@ -27,6 +27,7 @@ LEVEL = "L0_simple"
 def _rule(rule_id: str, amount: float) -> dict:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -36,7 +37,9 @@ def _rule(rule_id: str, amount: float) -> dict:
                 "composition": "additive_delta",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -113,7 +116,7 @@ def test_the_transition_rules_wrapper_refuses_as_an_unknown_declaration(tmp_path
         yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [_rule("bump", 1.0)]}}, sort_keys=False)
     )
     with pytest.raises(CompilationError) as refusal:
-        RawConfigsV21.from_experiment_dir(pack)
+        ParsedPack.from_experiment_dir(pack)
     (issue,) = refusal.value.issues
     assert issue.code == ErrorCode.DECLARATION_UNKNOWN
     assert "transition_rules" in issue.message

@@ -65,23 +65,23 @@ transitions through their own declarations, not through `presentation`.
 
 ```
 configs/<pack>/
-├── stratum.yaml, environment.yaml, ...   # compiled by the universe compiler
-├── variables.yaml                        # declares the bounds every bar is drawn against
+├── stratum.yaml, variables.yaml, ...     # substrate and world declarations
+├── groups.yaml                           # agent members declare each meter’s bounds
 └── presentation.yaml                     # OPTIONAL observer settings; discovered by content
 ```
 
 - Discovered by the universe compiler as the pack-scope `presentation` family: a document whose
-  top level is `version` with `meters` and `affordances` mappings, in any `.yaml`/`.yml` under
+  `presentation` wrapper contains `version`, `meters` and `affordances`, in any `.yaml`/`.yml` under
   the pack root (see [declaration discovery](declarations.md)). The filename is transport.
 - Validated in two places, both at compile time: `PresentationConfig` at parse (stage 1:
   fields, format kinds, CSS colours, finite thresholds), and in stage 5
   (`[UAC-RES-PRESENTATION]`): each meter entry must name a bounded agent-scope scalar of the
-  pack's `variables`, its critical thresholds must lie inside that variable's bounds with
+  pack's [agent group](groups.md), its critical thresholds must lie inside that variable's bounds with
   `critical_below < critical_above`, and each affordance entry must name an affordance of the
-  pack's `environment` declaration.
+  pack's `groups` declaration.
 - Carried on the artifact as `CompiledUniverse.presentation` (`None` when absent) and
-  serialized with it (artifact schema 1.34). It enters **no** semantic hash: compiling a pack with
-  and without the declaration retains identical `environment_hash`, `items_hash`, `brain_hash`,
+  serialized with it. Compiling a pack with and without the declaration retains identical
+  `groups_hash`, `items_hash`, `brain_hash`,
   `variables_hash`, `affordances_hash`, `vfs_hash`, `observation_schema_hash`, `action_schema_hash`,
   `transition_graph_hash` and `drive_hash` (`tests/test_townlet/unit/demo/test_presentation.py`),
   and no checkpoint gate compares it: a run resumes across a changed label, colour or critical
@@ -207,14 +207,12 @@ Per-affordance `icon` in `state_update.grid.affordances[]` is the declared icon 
 | `color` that is not a CSS colour, or a threshold that is not a finite number | `[LOAD_ERROR]` at parse |
 | `symbol` on a non-currency format, or missing on `currency` | `[LOAD_ERROR]` at parse |
 | unknown `kind`, missing field (including `color`, `critical_below` or `critical_above`), stray key, wrong `version` | `[LOAD_ERROR]` at parse |
-| document missing one of `version` / `meters` / `affordances` | not recognised as a presentation declaration: `[DECLARATION_UNKNOWN]` at discovery |
-| declaration absent | not an error — the honest default |
+| `presentation` wrapper missing one of `version` / `meters` / `affordances` | `[LOAD_ERROR]` at parse |
+| unrecognised wrapper | `[DECLARATION_UNKNOWN]` at discovery |
+| declaration absent | the viewer uses the ordinary labels and colours |
 
-## What this file is not
+## Changing the agent’s observation
 
-- Not `cues` (`environment.yaml`): cues are threshold-triggered *signals* (currently an inert
-  surface); presentation is static rendering metadata.
-- Not a way to change behaviour. If you want a meter observed differently, that is its
-  variable's `normalization` in the pack's `variables` (`docs/config-schemas/variables.md`),
-  which *is* hashed. Presentation is
-  compiled — discovered, resolved and carried — but never hashed.
+Presentation affects only the viewer. To change the reading the agent receives,
+edit [the variable's normalization](variables.md) in the agent group's `members`.
+That setting affects the compiled identity and checkpoint compatibility.

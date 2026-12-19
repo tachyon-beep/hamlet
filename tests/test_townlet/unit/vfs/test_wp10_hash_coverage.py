@@ -1,4 +1,4 @@
-"""Every semantic edit to the `variables` declaration moves a compared hash.
+"""Every semantic edit to a world variable or group member moves a compared hash.
 
 Expression and semantic-type edits used to move NOTHING a checkpoint compares — a hidden expression could go from
 ``x * 1`` to ``x * 3`` and a resume accepted the checkpoint while the reward tripled — because
@@ -11,11 +11,9 @@ Two things now carry that identity, and this file pins both plus what "canonical
   (``compute_expression_schema_hash``: canonical AST, result type, lifetime, semantic_type,
   dependency set) and ``variable_schema_hash`` binds ``semantic_type``, ``exposed_to`` and the
   complete normalization.
-- ``variables_hash`` is the sixth pack hash: the canonical CONTENT of the discovered
-  declaration — role lists sorted, declarations in their merged order. Which file holds a
-  declaration is transport, but declaration order is semantic: it orders the agent state
-  roster (every stored agent scalar) and the meters, and a flat reader's slot layout
-  (``layout_hash``).
+- The world declaration and the group rosters have separate pack hashes. Each
+  preserves declaration order because it determines storage and flat slot layout.
+  Reordering access roles or moving YAML without changing that order preserves identity.
 """
 
 from __future__ import annotations
@@ -28,6 +26,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.identity import identity, resolve_value
 from townlet.training.checkpoint_utils import (
@@ -73,13 +72,13 @@ def _edit_yaml(path: Path, mutate: Callable[[dict[str, Any]], None]) -> None:
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
 
 
-def _edit_variables(pack: Path, mutate: Callable[[dict[str, Any]], None]) -> None:
-    _edit_yaml(pack / "variables.yaml", lambda payload: mutate(payload["variables"]))
+def _edit_agent(pack: Path, mutate: Callable[[list[dict[str, Any]]], None]) -> None:
+    _edit_yaml(pack / "groups.yaml", lambda payload: mutate(agent_members(payload)))
 
 
-def _set_field(var_id: str, **fields: Any) -> Callable[[dict[str, Any]], None]:
-    def mutate(variables: dict[str, Any]) -> None:
-        for declaration in variables["declarations"]:
+def _set_field(var_id: str, **fields: Any) -> Callable[[list[dict[str, Any]]], None]:
+    def mutate(members: list[dict[str, Any]]) -> None:
+        for declaration in members:
             if declaration["id"] == var_id:
                 declaration.update(fields)
                 return
@@ -91,10 +90,9 @@ def _set_field(var_id: str, **fields: Any) -> Callable[[dict[str, Any]], None]:
 def _declaration(var_id: str, **extra: Any) -> dict[str, Any]:
     declaration: dict[str, Any] = {
         "id": var_id,
-        "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -125,7 +123,7 @@ def _moved(base: CompiledUniverse, other: CompiledUniverse) -> set[str]:
 R8_LINES = {
     # scaled_public is a HIDDEN agent expression: public_state * immutable_scale
     "hidden_expression_text": _set_field("scaled_public", expression="public_state * 10.0"),
-    "hidden_semantic_type": _set_field("hidden_score", semantic_type="temporal"),
+    "exposed_semantic_type": _set_field("public_state", semantic_type="temporal"),
     "hidden_initial_value": _set_field("hidden_score", initial_value=3.0),
     "exposed_norm_kind_minmax_to_log": _set_field(
         "public_state", normalization={"kind": "log_scaled", "min": 0.0, "max": 4.0, "clip": True}
@@ -134,17 +132,17 @@ R8_LINES = {
 
 
 @pytest.mark.parametrize("line", sorted(R8_LINES), ids=sorted(R8_LINES))
-def test_r8_every_semantic_edit_moves_vfs_hash_and_variables_hash_and_refuses_resume(tmp_path: Path, line: str) -> None:
+def test_r8_every_semantic_edit_moves_vfs_hash_and_groups_hash_and_refuses_resume(tmp_path: Path, line: str) -> None:
     base_pack = _pack(tmp_path, "base")
     mutated_pack = _pack(tmp_path, "mutated")
-    _edit_variables(mutated_pack, R8_LINES[line])
+    _edit_agent(mutated_pack, R8_LINES[line])
 
     base, mutated = _compile(base_pack), _compile(mutated_pack)
     moved = _moved(base, mutated)
 
     # Both carriers move: the VFS identity and the
     # pack-scope declaration content (a hard refusal, like every other pack hash).
-    assert {"vfs_hash", "variables_hash"} <= moved, f"{line}: moved={sorted(moved)}"
+    assert {"vfs_hash", "groups_hash"} <= moved, f"{line}: moved={sorted(moved)}"
 
     # The unedited pack resumes; the edited universe is refused through the composed gate.
     assert assert_checkpoint_identity(_stamped(base), base, LEVEL) is True
@@ -157,10 +155,10 @@ def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward
     outcomes: dict[str, tuple[CompiledUniverse, list[float]]] = {}
     for label, expression in (("x1", "public_state * 1.0"), ("x3", "public_state * 3.0")):
         pack = _pack(tmp_path, label)
-        _edit_variables(
+        _edit_agent(
             pack,
-            lambda variables, expression=expression: variables["declarations"].append(
-                _declaration("bonus", exposed_to=["agent"], normalization=MINMAX, expression=expression)
+            lambda members, expression=expression: members.append(
+                _declaration("bonus", semantic_type="custom", exposed_to=["agent"], normalization=MINMAX, expression=expression)
             ),
         )
         _edit_yaml(
@@ -176,7 +174,7 @@ def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward
     (x1, reward_x1), (x3, reward_x3) = outcomes["x1"], outcomes["x3"]
     assert reward_x1 != reward_x3, "the expression edit no longer changes the reward; re-derive this test"
     moved = _moved(x1, x3)
-    assert {"vfs_hash", "variables_hash"} <= moved, f"moved={sorted(moved)}"
+    assert {"vfs_hash", "groups_hash"} <= moved, f"moved={sorted(moved)}"
     with pytest.raises(ValueError, match="mismatch"):
         assert_checkpoint_identity(_stamped(x1), x3, LEVEL)
 
@@ -186,14 +184,14 @@ def test_removing_an_expression_moves_vfs_hash(tmp_path: Path) -> None:
     base_pack = _pack(tmp_path, "base")
     literal_pack = _pack(tmp_path, "literal")
 
-    def drop_expression(variables: dict[str, Any]) -> None:
-        for declaration in variables["declarations"]:
+    def drop_expression(members: list[dict[str, Any]]) -> None:
+        for declaration in members:
             if declaration["id"] == "scaled_public":
-                del declaration["expression"]
+                declaration["expression"] = None
 
-    _edit_variables(literal_pack, drop_expression)
+    _edit_agent(literal_pack, drop_expression)
     moved = _moved(_compile(base_pack), _compile(literal_pack))
-    assert {"vfs_hash", "variables_hash"} <= moved, f"moved={sorted(moved)}"
+    assert {"vfs_hash", "groups_hash"} <= moved, f"moved={sorted(moved)}"
 
 
 # --- canonical: transport and spelling are not identity -------------------------------------
@@ -213,59 +211,62 @@ def test_moving_the_declaration_to_another_file_moves_nothing(tmp_path: Path) ->
 
 
 def test_hidden_declaration_moved_into_an_earlier_fragment_moves_variables_identity(tmp_path: Path) -> None:
-    """Collection fragments merge in sorted-path order, so this reorders `declarations`.
-
-    `hidden_score` is a stored agent scalar: leading the merged roster moves it to the front of
-    the agent state roster, which a checkpoint records as its state. Declaration order is
-    identity, so `variables_hash` moves; nothing else the gate compares does (a hidden variable
-    binds no token slot).
-    """
+    """Moving one world variable into an earlier fragment reorders the merged roster."""
     base_pack = _pack(tmp_path, "base")
     split_pack = _pack(tmp_path, "split")
-    payload = yaml.safe_load((split_pack / "variables.yaml").read_text())
-    declarations = payload["variables"]["declarations"]
-    (hidden,) = [declaration for declaration in declarations if declaration["id"] == "hidden_score"]
-    declarations.remove(hidden)
-    (split_pack / "variables.yaml").write_text(yaml.safe_dump(payload, sort_keys=False))
-    # "aaa_" sorts before "variables.yaml", so the moved declaration now leads the merged roster.
+    hidden = _declaration("world_score")
+    _edit_yaml(base_pack / "variables.yaml", lambda doc: doc["variables"]["declarations"].append(hidden))
     fragment = {"variables": {"version": "1.0", "traits": {}, "declarations": [hidden]}}
     (split_pack / "aaa_more_state.yaml").write_text(yaml.safe_dump(fragment, sort_keys=False))
-
     assert _moved(_compile(base_pack), _compile(split_pack)) == {"variables_hash"}
 
 
-def test_exposed_declaration_reorder_moves_layout_and_variables_identity(tmp_path: Path) -> None:
+def test_hidden_agent_member_reorder_moves_group_identity(tmp_path: Path) -> None:
+    """A hidden scalar moves in the state roster without binding a token slot."""
+    base_pack = _pack(tmp_path, "base")
+    reordered_pack = _pack(tmp_path, "reordered")
+
+    def hidden_first(members: list[dict[str, Any]]) -> None:
+        hidden = next(member for member in members if member["id"] == "hidden_score")
+        members.remove(hidden)
+        members.insert(0, hidden)
+
+    _edit_agent(reordered_pack, hidden_first)
+    assert _moved(_compile(base_pack), _compile(reordered_pack)) == {"groups_hash"}
+
+
+def test_exposed_declaration_reorder_moves_layout_and_group_identity(tmp_path: Path) -> None:
     """Order is semantic: a flat reader binds variable-element slots in declaration order
-    (`layout_hash`), and the agent state roster follows it (`variables_hash`)."""
+    (`layout_hash`), and the agent state roster follows it (`groups_hash`)."""
     base_pack = _pack(tmp_path, "base")
     reordered_pack = _pack(tmp_path, "reordered")
     # The witness exposes one variable; a permutation needs two. `bonus` binds a second
     # variable-element slot after `public_state` in the base pack.
-    second_exposed = _declaration("bonus", exposed_to=["agent"], normalization=MINMAX)
-    _edit_variables(base_pack, lambda variables: variables["declarations"].append(second_exposed))
+    second_exposed = _declaration("bonus", semantic_type="custom", exposed_to=["agent"], normalization=MINMAX)
+    _edit_agent(base_pack, lambda members: members.append(second_exposed))
 
-    def second_exposed_first(variables: dict[str, Any]) -> None:
-        variables["declarations"].insert(0, second_exposed)
+    def second_exposed_first(members: list[dict[str, Any]]) -> None:
+        members.insert(0, second_exposed)
 
-    _edit_variables(reordered_pack, second_exposed_first)
+    _edit_agent(reordered_pack, second_exposed_first)
     base, reordered = _compile(base_pack), _compile(reordered_pack)
     moved = _moved(base, reordered)
     assert "layout_hash" in moved, f"the exposed permutation no longer moves the flat layout; moved={sorted(moved)}"
-    assert "variables_hash" in moved
-    assert moved <= {"layout_hash", "variables_hash", "vfs_hash"}, f"moved={sorted(moved)}"
+    assert "groups_hash" in moved
+    assert moved <= {"layout_hash", "groups_hash", "vfs_hash"}, f"moved={sorted(moved)}"
 
 
 def test_role_order_and_expression_whitespace_are_spelling(tmp_path: Path) -> None:
     base_pack = _pack(tmp_path, "base")
     respelled_pack = _pack(tmp_path, "respelled")
 
-    def respell(variables: dict[str, Any]) -> None:
-        for declaration in variables["declarations"]:
+    def respell(members: list[dict[str, Any]]) -> None:
+        for declaration in members:
             declaration["readable_by"] = list(reversed(declaration["readable_by"]))
             if declaration["id"] == "scaled_public":
                 declaration["expression"] = "(public_state)*immutable_scale"
 
-    _edit_variables(respelled_pack, respell)
+    _edit_agent(respelled_pack, respell)
     assert _moved(_compile(base_pack), _compile(respelled_pack)) == set()
 
 
@@ -304,16 +305,17 @@ def test_yaml_comment_is_not_content(tmp_path: Path) -> None:
 
 def test_variables_hash_is_canonical_content_of_the_parsed_declaration(tmp_path: Path) -> None:
     universe = _compile(_pack(tmp_path, "base"))
-    from townlet.universe.raw_configs_v21 import RawConfigsV21
+    from townlet.universe.parsed_pack import ParsedPack
 
-    raw = RawConfigsV21.from_experiment_dir(universe.experiment_dir)
+    raw = ParsedPack.from_experiment_dir(universe.experiment_dir)
     from townlet.universe.compilers.expressions import resolve_expressions
 
     checked = resolve_expressions(raw, raw.source_map)
-    assert universe.variables_hash == identity(
-        resolve_value(raw.variables, site="variables:", operands={k: v for k, v in checked.sites.items() if k.startswith("variables:")})
-    )
-    assert len(universe.variables_hash) == 64
+    for key, stamp in (("variables", universe.variables_hash), ("groups", universe.groups_hash)):
+        site = f"{key}:"
+        operands = {k: v for k, v in checked.sites.items() if k.startswith(site)}
+        assert stamp == identity(resolve_value(raw.family_values[key], site=site, operands=operands))
+        assert len(stamp) == 64
 
 
 def test_canonical_expression_ast_strips_positions_and_keeps_constant_types() -> None:

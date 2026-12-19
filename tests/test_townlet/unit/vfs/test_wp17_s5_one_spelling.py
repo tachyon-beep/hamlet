@@ -31,6 +31,7 @@ from tests.test_townlet._fixtures.command_namespace import command_compiler
 from tests.test_townlet._fixtures.lifecycle_programs import symbols_for_level
 from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.expression import expression_context
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.config.effects_config import CommandConfig
 from townlet.effects.context import ExecutionContext as EffectContext
@@ -41,6 +42,7 @@ from townlet.items.manager import SpawnPredicateReads
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
+from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import (
     AGENT_EXPRESSION,
     ANY_ITEM,
@@ -87,7 +89,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
         "scope": scope,
         "type": type,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -114,6 +116,7 @@ def _write(variable_id: str, expression: str, *, condition: str | None = None, c
 def _rule(variable_id: str, expression: str, *, composition: str = "additive_delta") -> dict:
     return {
         "id": "r",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -123,7 +126,9 @@ def _rule(variable_id: str, expression: str, *, composition: str = "additive_del
                 "composition": composition,
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -139,9 +144,7 @@ def _pack(
 ) -> Path:
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"] += list(declarations)
-    _dump(pack / "variables.yaml", variables)
+    append_members(pack, declarations)
     if writes is not None:
         actions = _yaml(pack / "actions.yaml")
         advance = next(action for action in actions["actions"]["custom_actions"] if action["name"] == "ADVANCE")
@@ -301,11 +304,9 @@ def test_profile_expression_old_spelling_refuses_at_the_expression(tmp_path: Pat
     pack = _pack(tmp_path, declarations=[_decl("doubled", expression="vfs.hidden_score * 2.0")])
     message = _refused(pack, "write 'hidden_score'")
     line = next(
-        number
-        for number, text in enumerate((pack / "variables.yaml").read_text().splitlines(), 1)
-        if "expression: vfs.hidden_score" in text
+        number for number, text in enumerate((pack / "groups.yaml").read_text().splitlines(), 1) if "expression: vfs.hidden_score" in text
     )
-    assert f"variables.yaml:{line}" in message
+    assert f"groups.yaml:{line}" in message
 
 
 def test_profile_cycle_is_located_at_a_variable_on_it(tmp_path: Path) -> None:
@@ -399,12 +400,10 @@ def _items_pack(tmp_path: Path, on_use: list[dict], *, spawn_when: str | None = 
     shutil.copytree(ITEMS, pack, ignore=shutil.ignore_patterns(".compiled"))
     items = _yaml(pack / "items.yaml")
     medkit = next(item for item in items["items"]["item_types"] if item["id"] == "medkit")
-    medkit["interactions"]["on_use"] = on_use
+    medkit["programs"]["use"] = on_use
     _dump(pack / "items.yaml", items)
     if declarations:
-        variables = _yaml(pack / "variables.yaml")
-        variables["variables"]["declarations"] += list(declarations)
-        _dump(pack / "variables.yaml", variables)
+        append_members(pack, declarations)
     if spawn_when is not None:
         appearance = _yaml(pack / "levels" / ITEMS_LEVEL / "items.yaml")
         appearance["items_appearance"]["items"][0]["when"] = spawn_when
@@ -435,14 +434,14 @@ def test_item_hook_canonical_spellings_write_the_item_and_the_agent(tmp_path: Pa
     row = next(
         index
         for index, profile in registry.item_vfs_index_to_profile.items()
-        if profile == "medical" and index // registry.items_per_world == 1
+        if profile == "medkit" and index // registry.items_per_world == 1
     )
-    before = registry.read_item("medical", "durability", row, reader="engine")
+    before = registry.read_item("medkit", "durability", row, reader="engine")
     health = _meter(env, "health")
     context = EffectContext(vfs_registry=registry, self_index=row, target_index=1, self_is_item=True)
-    for command in compiled.compiled_on_use:
+    for command in compiled.programs["use"]:
         CommandExecutor().execute(command, context)
-    assert registry.read_item("medical", "durability", row, reader="engine") == pytest.approx(float(before) - 10.0)
+    assert registry.read_item("medkit", "durability", row, reader="engine") == pytest.approx(float(before) - 10.0)
     assert _meter(env, "health")[1] == pytest.approx(health[1] + 0.25)
     assert _meter(env, "health")[0] == pytest.approx(health[0])  # world 0 untouched (S1)
     assert _read(env, "has_food") == [False, True]
@@ -503,17 +502,18 @@ def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_pa
     from townlet.universe.compilers.effects import EffectsCompiler
     from townlet.universe.compilers.vfs import VFSCompiler
     from townlet.universe.declarations import DeclarationStore
-    from townlet.universe.raw_configs_v21 import RawConfigsV21
+    from townlet.universe.parsed_pack import ParsedPack
 
     universe = _compile(ITEMS)
-    raw = RawConfigsV21.from_declarations(DeclarationStore.discover(ITEMS))
+    raw = ParsedPack.from_declarations(DeclarationStore.discover(ITEMS))
     compiled = (
         EffectsCompiler()
         .build_symbols(
+            collections=raw.groups.collections,
             variables=VFSCompiler().build_runtime_variables(
                 raw.variables,
                 affordances=[a.name for a in raw.levels[ITEMS_LEVEL].affordances.affordances],
-                deployed=raw.levels[ITEMS_LEVEL].curriculum.curriculum.enabled_affordances,
+                deployed=raw.levels[ITEMS_LEVEL].settings.enabled_affordances,
             ),
             compiled_vfs_profiles=universe.compiled_vfs_profiles,
             expressions={},
@@ -521,13 +521,16 @@ def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_pa
         )
         .namespace
     )
+    reconstructed = symbols_for_level(universe, ITEMS_LEVEL).namespace
+    assert compiled.collections == reconstructed.collections == raw.groups.collections
+    assert compiled.item_groups == reconstructed.item_groups
     for context in (
         INTERACTION_PIPELINE,
-        INTERACTION_PIPELINE.with_item(ItemBinding.of_profile("medical")),
+        INTERACTION_PIPELINE.with_item(ItemBinding.of_profile("medkit")),
         EFFECT_PIPELINE,
         EFFECT_PIPELINE.with_item(ANY_ITEM),
     ):
-        assert compiled.entries(context) == symbols_for_level(universe, ITEMS_LEVEL).namespace.entries(context)
+        assert compiled.entries(context) == reconstructed.entries(context)
 
 
 def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_path: Path) -> None:
@@ -536,7 +539,7 @@ def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_p
     universe = _compile(ITEMS)
     env, _ = _episode(universe, ITEMS_LEVEL)
     registry = env.vfs_registry
-    row = next(index for index, profile in registry.item_vfs_index_to_profile.items() if profile == "medical")
+    row = next(index for index, profile in registry.item_vfs_index_to_profile.items() if profile == "medkit")
 
     class _Effect:
         world = registry.item_world(row)
@@ -548,7 +551,7 @@ def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_p
     context.effect = _Effect()
     runtime = CommandExecutor()._make_eval_context(context, context.effect)
     schema = symbols_for_level(universe, ITEMS_LEVEL).namespace.schema(EFFECT_PIPELINE.with_item(ANY_ITEM))
-    medical = {name for name in schema if not name.startswith("item.")} | {f"item.{name}" for name in registry.item_profile_map["medical"]}
+    medical = {name for name in schema if not name.startswith("item.")} | {f"item.{name}" for name in registry.item_profile_map["medkit"]}
     for spelling in medical:
         runtime.get(spelling)
     for old in ("vfs.has_food", "target.bar.energy", "self.vfs.durability", "global.vfs.tick"):
@@ -594,7 +597,7 @@ def test_spawn_predicate_reading_a_context_bound_tick_lifetime_expression_refuse
         spawn_when="trend > 0.0",
         declarations=[_decl("trend", scope="global", lifetime="tick", expression="delta(tick)")],
     )
-    _refused(pack, "tick-lifetime expression variable 'trend'", level=ITEMS_LEVEL)
+    _refused(pack, CompilationStage.LEVELS.label, "tick-lifetime expression variable 'trend'", level=ITEMS_LEVEL)
 
 
 def test_command_pipeline_inlines_pure_expressions_and_refuses_context_bound_tick_lifetime_ones(tmp_path: Path) -> None:
@@ -606,14 +609,14 @@ def test_command_pipeline_inlines_pure_expressions_and_refuses_context_bound_tic
     universe = _compile(pack)
     env, _ = _episode(universe, ITEMS_LEVEL)
     compiled = next(item for item in env.item_manager.compiled_item_types if item.id == "medkit")
-    assert read_paths(compiled.compiled_on_use[0].value_ast) == {"energy"}  # inlined, not a reset literal
+    assert read_paths(compiled.programs["use"][0].value_ast) == {"energy"}  # inlined, not a reset literal
     shutil.rmtree(tmp_path / "items")
     pack = _items_pack(
         tmp_path,
         [{"modify": "health", "value": "trend"}],
         declarations=[_decl("trend", lifetime="tick", expression="delta(energy)")],
     )
-    _refused(pack, "tick-lifetime expression variable 'trend'", level=ITEMS_LEVEL)
+    _refused(pack, CompilationStage.LEVELS.label, "tick-lifetime expression variable 'trend'", level=ITEMS_LEVEL)
 
 
 def test_cached_artifact_inlines_exactly_as_the_fresh_compile(tmp_path: Path) -> None:

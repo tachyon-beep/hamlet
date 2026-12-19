@@ -1,0 +1,49 @@
+experiment:
+  version: "1.0"
+  experiment_name: dispatch_b
+  metadata: {name: Last pickup, description: Ship one parcel or sort four before pickup.}
+
+stratum:
+  substrate: {type: aspatial, aspatial: {}}
+  temporal_support: disabled
+affordances: {version: "1.0", traits: {}, affordances: []}
+
+variables:
+  version: "1.0"
+  traits: {}
+  declarations: []
+
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+  - name: SHIP
+    description: Dispatch one parcel
+    when: "true"
+    source_affordance: null
+    commands: []
+    writes:
+    - {variable_id: dispatched, expression: "1.0", condition: null, composition: overwrite,
+       phase: after_interactions, priority: 0, clamp: null, telemetry_label: ship}
+    - {variable_id: handled, expression: "1.0", condition: null, composition: overwrite,
+       phase: after_interactions, priority: 0, clamp: null, telemetry_label: one_parcel}
+  - name: SORT
+    description: Sort four parcels without dispatching any
+    when: "true"
+    source_affordance: null
+    commands: []
+    writes:
+    - {variable_id: handled, expression: "4.0", condition: null, composition: overwrite,
+       phase: after_interactions, priority: 0, clamp: null, telemetry_label: four_parcels}
+
+terminals:
+  conditions:
+  - {id: shipped, when: "dispatched >= 1.0", outcome: success}
+  - {id: missed_pickup, when: "handled >= 4.0", outcome: failure}
+
+measures:
+  dispatch_rate:
+    source: {terminal: shipped, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    better: higher
+    empty: null

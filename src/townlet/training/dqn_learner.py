@@ -11,7 +11,8 @@ from torch import nn
 
 from townlet.agent.networks import QNetwork
 from townlet.config.learner_config import DQNConfig, LossConfig
-from townlet.training.q_targets import legal_td_target
+from townlet.config.reward_transform_config import RewardTransformConfig
+from townlet.training.q_targets import RewardScale, legal_td_target, target_rewards
 from townlet.training.replay_contract import ReplayBatch
 from townlet.training.telemetry import LEARNER_UPDATE_FIELDS
 
@@ -81,6 +82,7 @@ class DQNLearner:
         self,
         *,
         algorithm: DQNConfig,
+        reward_transform: RewardTransformConfig,
         loss: LossConfig,
         max_grad_norm: float,
         recurrent: bool,
@@ -90,6 +92,8 @@ class DQNLearner:
         device: torch.device,
     ) -> None:
         self.algorithm = algorithm
+        self.reward_transform = reward_transform
+        self.reward_scale = RewardScale.initial(reward_transform)
         self.loss = loss
         self.max_grad_norm = max_grad_norm
         self.recurrent = recurrent
@@ -148,13 +152,15 @@ class DQNLearner:
         finally:
             online.train()
 
-    def _recurrent_predictions(self, batch: ReplayBatch) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Evaluate only real prefixes; each bootstrap branches to its exact stored successor."""
+    def _recurrent_predictions(self, batch: ReplayBatch, rewards: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Evaluate real prefixes with the rewards already transformed for the entire optimizer batch.
+
+        Each bootstrap branches to its exact stored successor. Replay retains the delivered rewards.
+        """
         online = cast(QNetwork, self.online)
         target = cast(QNetwork, self.target)
         predictions = torch.zeros_like(batch.rewards)
         targets = torch.zeros_like(batch.rewards)
-        real = torch.arange(batch.observations.shape[1], device=self.device)[None, :] < batch.lengths[:, None]
         for length in batch.lengths.unique().tolist():
             rows = torch.nonzero(batch.lengths == length, as_tuple=False).flatten()
             online_hidden = online.initial_hidden(len(rows), self.device)
@@ -176,7 +182,7 @@ class DQNLearner:
                     target_next, _ = target(successor, target_hidden)
                     current_targets.append(
                         legal_td_target(
-                            batch.rewards[rows, t],
+                            rewards[rows, t],
                             batch.dones[rows, t],
                             online_successors[:, t] if online_successors is not None else None,
                             target_next[:, 0],
@@ -187,7 +193,7 @@ class DQNLearner:
                     )
             predictions[rows, :length] = torch.stack(current_predictions, dim=1)
             targets[rows, :length] = torch.stack(current_targets, dim=1)
-        return predictions, targets, real
+        return predictions, targets
 
     @contextmanager
     def _capturing(self) -> Iterator[None]:
@@ -207,7 +213,12 @@ class DQNLearner:
         if self._streams is not None:
             self._streams.reset()
         if self.recurrent:
-            predictions, targets, real = self._recurrent_predictions(batch)
+            real = torch.arange(batch.observations.shape[1], device=self.device)[None, :] < batch.lengths[:, None]
+        else:
+            real = torch.ones_like(batch.dones)
+        rewards, next_scale = target_rewards(batch.rewards, real, policy=self.reward_transform, scale=self.reward_scale)
+        if self.recurrent:
+            predictions, targets = self._recurrent_predictions(batch, rewards)
             selected = batch.loss_mask
             losses = self._loss_values(predictions[selected], targets[selected])
             # Each selected step owns one cell, so the per-unit sum is a plain reduction: deterministic on every
@@ -229,7 +240,7 @@ class DQNLearner:
                         self.online.train()
                 target_next = self.target(batch.next_observations)
                 targets = legal_td_target(
-                    batch.rewards,
+                    rewards,
                     batch.dones,
                     online_next,
                     target_next,
@@ -237,7 +248,6 @@ class DQNLearner:
                     gamma=self.algorithm.gamma,
                     double_dqn=self.algorithm.double,
                 )
-            real = torch.ones_like(batch.dones, dtype=torch.bool)
             unit_losses = self._loss_values(predictions, targets)
         loss = (unit_losses * batch.weights.detach()).mean()
         # Select the unweighted real rows once (each boolean-mask select is a device sync), promote each operand before
@@ -268,6 +278,7 @@ class DQNLearner:
             count + int(parameter.grad is not None) for count, parameter in zip(parameter_updates, parameters, strict=True)
         )
         self.optimizer.step()
+        self.reward_scale = next_scale
         with torch.no_grad():
             # clip_grad_norm_ multiplies by min(max_norm / (total_norm + 1e-6), 1): it shrinks exactly when that is below 1.
             coefficient = self.max_grad_norm / (total_norm.detach() + 1e-6)

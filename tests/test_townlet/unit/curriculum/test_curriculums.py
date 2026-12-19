@@ -2,7 +2,7 @@
 
 Historical test identities remain to document the replacement of tracker/Q-value
 ownership by the completion protocol. Reward windows are supplied by the episode
-owner; curriculum retains them and derives progress only from survival fractions.
+owner. The selected measure in this fixture counts live transitions.
 """
 
 import pickle
@@ -34,6 +34,9 @@ def completion(lane, batch, steps, horizon, entropy, reward, reason="cap"):
             final_observation=torch.tensor([float(lane), float(batch)], dtype=torch.float64),
             final_state=torch.tensor([float(steps), float(horizon)], dtype=torch.float32),
         ),
+        progress_measure="episode_length",
+        progress_better="higher",
+        progress_value=None if reason in ("budget", "shutdown") else float(steps),
         batch_episode=batch,
         planned_horizon=horizon,
         reward_total=reward,
@@ -75,7 +78,7 @@ class TestPerformanceTracker:
         curriculum.commit_episode_outcomes([completion(0, 1, 2, 10, 0.2, 2.5), completion(1, 1, 3, 10, 0.8, 4.5)])
         for lane, steps, reward in [(0, 2, 2.5), (1, 3, 4.5)]:
             info = curriculum.get_stage_info(lane)
-            assert info["steps_at_stage"] == steps
+            assert info["measure_total"] == steps
             assert info["episodes_at_stage"] == 1
             assert info["reward_total"] == reward
             assert info["reward_extrinsic"] == reward - 3.0
@@ -90,39 +93,39 @@ class TestPerformanceTracker:
         event = completion(0, 2, 2, 10, 0.4, 5.0)
         curriculum.commit_episode_outcomes([event])
         assert curriculum.get_stage_info(0)["reward_total"] == 5.0
-        assert curriculum.get_stage_info(0)["steps_at_stage"] == 5
+        assert curriculum.get_stage_info(0)["measure_total"] == 5
         assert curriculum.get_stage_info(0)["episodes_at_stage"] == 2
         assert curriculum.get_stage_info(1) == other
         before = curriculum.checkpoint_state()
         curriculum.commit_episode_outcomes([event])
         assert_owned_equal(curriculum.checkpoint_state(), before)
 
-    def test_get_survival_rate_calculation(self):
+    def test_get_measure_value_calculation(self):
         curriculum = fixed(3)
         curriculum.commit_episode_outcomes([completion(lane, 1, steps, 500, 0.4, 0.0) for lane, steps in enumerate([50, 100, 250])])
-        assert [curriculum.get_stage_info(lane)["survival_rate"] for lane in range(3)] == [0.1, 0.2, 0.5]
+        assert [curriculum.get_stage_info(lane)["measure_value"] for lane in range(3)] == [50.0, 100.0, 250.0]
 
     def test_get_learning_progress_positive(self):
         curriculum = fixed(1)
         curriculum.commit_episode_outcomes([completion(0, 1, 2, 10, 0.4, 100.0), completion(0, 2, 5, 10, 0.4, -100.0)])
-        assert curriculum.get_stage_info(0)["learning_progress"] == pytest.approx(0.3)
-        assert curriculum.get_stage_info(0)["survival_baseline"] == 0.5
+        assert curriculum.get_stage_info(0)["learning_progress"] == pytest.approx(3.0)
+        assert curriculum.get_stage_info(0)["measure_value"] == 5.0
 
     def test_get_learning_progress_negative(self):
         curriculum = fixed(1)
         curriculum.commit_episode_outcomes([completion(0, 1, 5, 10, 0.4, -100.0), completion(0, 2, 2, 10, 0.4, 100.0)])
-        assert curriculum.get_stage_info(0)["learning_progress"] == pytest.approx(-0.3)
+        assert curriculum.get_stage_info(0)["learning_progress"] == pytest.approx(-3.0)
 
-    def test_update_baseline_stores_current_average(self):
-        """Baseline is the completed fraction in the same units as progress."""
+    def test_initial_sample_establishes_baseline(self):
+        """Progress compares actual samples only after the first eligible completion."""
         curriculum = fixed(1)
         curriculum.commit_episode_outcomes([completion(0, 1, 3, 10, 0.4, 15.0)])
         info = curriculum.get_stage_info(0)
-        assert info["survival_baseline"] == 0.3
-        assert info["learning_progress"] == 0.3
+        assert info["measure_value"] == 3.0
+        assert info["learning_progress"] == 0.0
         curriculum.commit_episode_outcomes([completion(0, 2, 6, 10, 0.4, 0.0)])
-        assert curriculum.get_stage_info(0)["survival_baseline"] == 0.6
-        assert curriculum.get_stage_info(0)["learning_progress"] == 0.3
+        assert curriculum.get_stage_info(0)["measure_value"] == 6.0
+        assert curriculum.get_stage_info(0)["learning_progress"] == 3.0
 
 
 class TestCurriculumCheckpointValidators:
@@ -138,7 +141,7 @@ class TestCurriculumCheckpointValidators:
         with pytest.raises(ValueError, match="Invalid current completion schema"):
             curriculum.validate_checkpoint_state(malformed)
         malformed = deepcopy(before)
-        malformed["completion"]["lanes"][0]["dwell"] = True
+        malformed["completion"]["lanes"][0]["measure_total"] = True
         with pytest.raises(ValueError, match="Invalid curriculum lane"):
             curriculum.validate_checkpoint_state(malformed)
         assert_owned_equal(curriculum.checkpoint_state(), before)
@@ -172,17 +175,16 @@ class TestCurrentCompletionControls:
         assert_owned_equal(curriculum.checkpoint_state(), before)
         assert curriculum.transition_events == []
 
-    def test_dwell_counts_ten_transitions_and_retains_completed_fraction(self):
+    def test_clock_counts_ten_transitions_and_retains_completed_measure(self):
         curriculum = fixed(1)
         event = completion(0, 1, 10, 10, 1.0, 1000.0)
         curriculum.commit_episode_outcomes([event])
         for _ in range(3):
             curriculum.get_stage_info(0)
         info = curriculum.get_stage_info(0)
-        assert info["steps_at_stage"] == 10
+        assert info["measure_total"] == 10
         assert info["episodes_at_stage"] == 1
-        assert info["survival_rate"] == 1.0
-        assert info["survival_baseline"] == 1.0
+        assert info["measure_value"] == 10.0
         assert info["completion_reason"] == event.outcome.reason
 
     def test_reward_components_cannot_contaminate_stage_or_progress(self):
@@ -195,10 +197,10 @@ class TestCurrentCompletionControls:
             augmented.commit_episode_outcomes(
                 [replace(event, reward_total=99999.0, reward_extrinsic=-1.0, reward_intrinsic=100000.0, reward_shaping=0.0)]
             )
-        for key in ["current_stage", "steps_at_stage", "episodes_at_stage", "survival_rate", "survival_baseline", "learning_progress"]:
+        for key in ["current_stage", "measure_total", "episodes_at_stage", "measure_value", "learning_progress"]:
             assert pure.get_stage_info(0)[key] == augmented.get_stage_info(0)[key]
         assert pure.get_stage_info(0)["current_stage"] == 0
-        assert pure.get_stage_info(0)["learning_progress"] == pytest.approx(0.1)
+        assert pure.get_stage_info(0)["learning_progress"] == pytest.approx(50.0)
 
 
 class TestBoundedCompletionState:
@@ -220,7 +222,7 @@ class TestBoundedCompletionState:
         # Only integer clocks widen; an episode journal would add kilobytes per episode.
         assert len(pickle.dumps(late)) <= len(pickle.dumps(early)) + 64 * lanes
         assert late["completion"]["generation"] == 500
-        assert [lane["dwell"] for lane in late["completion"]["lanes"]] == [2500] * lanes
+        assert [lane["measure_total"] for lane in late["completion"]["lanes"]] == [2500] * lanes
         curriculum.validate_checkpoint_state(late)
         fresh.load_state(late)
         assert_owned_equal(fresh.checkpoint_state(), late)
@@ -244,7 +246,7 @@ class TestBoundedCompletionState:
 
 
 class TestExternallyTruncatedOutcomes:
-    @pytest.mark.parametrize("reason", ["shutdown", "budget", "checkpoint"])
+    @pytest.mark.parametrize("reason", ["shutdown", "budget"])
     def test_truncated_outcome_moves_only_the_cursor(self, reason):
         curriculum = fixed(1)
         curriculum.commit_episode_outcomes([completion(0, 1, 375, 500, 0.1, 1.0)])
@@ -254,7 +256,7 @@ class TestExternallyTruncatedOutcomes:
         truncated = completion(0, 3, 12, 500, 0.0, 7.0, reason=reason)
         curriculum.commit_episode_outcomes([truncated])
         after = curriculum.get_stage_info(0)
-        for key in ["current_stage", "steps_at_stage", "episodes_at_stage", "survival_rate", "survival_baseline", "learning_progress"]:
+        for key in ["current_stage", "measure_total", "episodes_at_stage", "measure_value", "learning_progress"]:
             assert after[key] == before[key], key
         assert after["completion_reason"] == reason
         assert after["reward_total"] == 7.0
@@ -271,17 +273,17 @@ class TestExternallyTruncatedOutcomes:
         # The next real outcome is judged against the last counted one.
         curriculum.commit_episode_outcomes([completion(0, 4, 400, 500, 0.1, 0.0)])
         final = curriculum.get_stage_info(0)
-        assert final["survival_rate"] == 0.8
-        assert final["learning_progress"] == pytest.approx(0.8 - before["survival_rate"])
-        assert final["steps_at_stage"] == before["steps_at_stage"] + 400
+        assert final["measure_value"] == 400.0
+        assert final["learning_progress"] == pytest.approx(400.0 - before["measure_value"])
+        assert final["measure_total"] == before["measure_total"] + 400
         assert final["episodes_at_stage"] == before["episodes_at_stage"] + 1
 
     def test_truncated_first_outcome_leaves_lane_untouched(self):
         curriculum = fixed(1)
         curriculum.commit_episode_outcomes([completion(0, 1, 12, 500, 0.0, 0.0, reason="shutdown")])
         info = curriculum.get_stage_info(0)
-        assert (info["current_stage"], info["steps_at_stage"], info["episodes_at_stage"]) == (0, 0, 0)
-        assert (info["survival_rate"], info["learning_progress"], info["completion_reason"]) == (0.0, 0.0, "shutdown")
+        assert (info["current_stage"], info["measure_total"], info["episodes_at_stage"]) == (0, 0, 0)
+        assert (info["measure_value"], info["learning_progress"], info["completion_reason"]) == (None, 0.0, "shutdown")
         state = curriculum.checkpoint_state()
         curriculum.validate_checkpoint_state(state)
         restored = fixed(1)
@@ -291,9 +293,9 @@ class TestExternallyTruncatedOutcomes:
     def test_shutdown_does_not_advance_lane_clock_and_cap_counts(self):
         curriculum = fixed(1)
         curriculum.commit_episode_outcomes([completion(0, 1, 100, 100, 0.0, 0.0, reason="cap")])
-        assert curriculum.get_stage_info(0)["steps_at_stage"] == 100
+        assert curriculum.get_stage_info(0)["measure_total"] == 100
         curriculum.commit_episode_outcomes([completion(0, 2, 12, 100, 0.0, 0.0, reason="shutdown")])
-        assert curriculum.get_stage_info(0)["steps_at_stage"] == 100
+        assert curriculum.get_stage_info(0)["measure_total"] == 100
         assert curriculum.transition_events == []
         curriculum.commit_episode_outcomes([completion(0, 3, 100, 100, 0.0, 0.0, reason="cap")])
-        assert curriculum.get_stage_info(0)["steps_at_stage"] == 200
+        assert curriculum.get_stage_info(0)["measure_total"] == 200

@@ -47,7 +47,8 @@ def make_parent(
                 drive,
                 behaviour=selected.learner.behaviour,
                 worlds=selected.run.identity.worlds,
-                max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+                progress_measure="episode_length",
+                progress_better="higher",
             )
     return make_configured_parent(
         compiled,
@@ -377,7 +378,7 @@ def test_partial_failure_records_reached_cut_and_refuses_reexecution(
         equal(diagnostic["exploration_state"], captured[0])
         assert set(diagnostic) == set(
             "version clock_ledger vector_step_progress q_network optimizer optimizer_parameter_updates optimizer_update_origin scheduler "
-            "total_steps exploration_state universe_metadata target_network training_step_counter replay_buffer".split()
+            "total_steps exploration_state universe_metadata target_network training_step_counter replay_buffer reward_transform".split()
         )
         assert diagnostic["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION and diagnostic["scheduler"] is pop.scheduler is None
         assert diagnostic["total_steps"] == pop.total_steps == 1
@@ -458,7 +459,7 @@ def test_failed_step_diagnostic_preserves_available_bank(compiled: Any, monkeypa
     diagnostic = copy.deepcopy(pop.get_checkpoint_state())
     assert set(diagnostic) == set(
         "version clock_ledger vector_step_progress q_network optimizer optimizer_parameter_updates optimizer_update_origin scheduler "
-        "total_steps exploration_state universe_metadata target_network training_step_counter replay_buffer".split()
+        "total_steps exploration_state universe_metadata target_network training_step_counter replay_buffer reward_transform".split()
     )
     exploration = copy.deepcopy(diagnostic["exploration_state"])
     for payload, reference, schema in (
@@ -487,6 +488,7 @@ def test_current_initial_transport_has_complete_exact_ledger(compiled: Any) -> N
         "optimizer",
         "optimizer_parameter_updates",
         "optimizer_update_origin",
+        "reward_transform",
         "scheduler",
         "total_steps",
         "exploration_state",
@@ -499,6 +501,7 @@ def test_current_initial_transport_has_complete_exact_ledger(compiled: Any) -> N
     }
     assert checkpoint["optimizer_parameter_updates"] == [0 for group in rig.population.optimizer.param_groups for _ in group["params"]]
     assert checkpoint["optimizer_update_origin"] is None
+    assert checkpoint["reward_transform"] == {"policy": {"type": "none"}, "scale": None}
     assert checkpoint["vector_step_progress"] is None
     assert set(checkpoint["clock_ledger"]) == UNITS
     assert all(type(value) is int and value == 0 for value in checkpoint["clock_ledger"].values())

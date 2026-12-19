@@ -6,7 +6,7 @@ with the observations being normalized, not lagging behind by multiple steps.
 
 import torch
 
-from townlet.exploration.rnd import RNDExploration
+from tests.test_townlet._fixtures.curiosity import rnd_provider
 
 
 class TestRNDStatsUpdateTiming:
@@ -22,7 +22,7 @@ class TestRNDStatsUpdateTiming:
         """
         device = torch.device("cpu")
         obs_dim = 29
-        rnd = RNDExploration(cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=obs_dim, device=device)
+        rnd = rnd_provider(cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=obs_dim, device=device)
 
         # Record initial variance
         initial_var = rnd.reward_rms.var
@@ -37,15 +37,15 @@ class TestRNDStatsUpdateTiming:
         updated_var = rnd.reward_rms.var
 
         # Stats should have changed after processing observations
-        assert updated_var != initial_var, (
-            "RND stats should update when update_stats=True. " f"Got var={updated_var}, expected != {initial_var}"
-        )
+        assert (
+            updated_var != initial_var
+        ), f"RND stats should update when update_stats=True. Got var={updated_var}, expected != {initial_var}"
 
     def test_stats_dont_update_during_eval(self):
         """Test that RND stats don't update when update_stats=False (eval mode)."""
         device = torch.device("cpu")
         obs_dim = 29
-        rnd = RNDExploration(cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=obs_dim, device=device)
+        rnd = rnd_provider(cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=obs_dim, device=device)
 
         # Warmup: establish some statistics
         warmup_obs = torch.randn(100, obs_dim, device=device)
@@ -61,6 +61,6 @@ class TestRNDStatsUpdateTiming:
         # Verify that stats have NOT changed
         var_after_eval = rnd.reward_rms.var
 
-        assert var_after_eval == var_after_warmup, (
-            "RND stats should NOT update when update_stats=False. " f"Got var={var_after_eval}, expected {var_after_warmup}"
-        )
+        assert (
+            var_after_eval == var_after_warmup
+        ), f"RND stats should NOT update when update_stats=False. Got var={var_after_eval}, expected {var_after_warmup}"

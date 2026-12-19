@@ -22,7 +22,8 @@ from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.expressions import resolve_expressions
 from townlet.universe.dto import LevelSummary
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
+from townlet.universe.stages import CompilationStage
 
 PACK = Path("configs/default_curriculum")
 LEVELS = (
@@ -100,12 +101,11 @@ def test_compile_keeps_one_artifact_and_removes_stale_ones(tmp_path: Path, monke
     assert artifact.name == f"universe-{first.metadata.provenance_id[:16]}.msgpack"
     assert list(cache_dir.glob("universe-*.msgpack")) == [artifact]
 
-    def refuse_recompile(*args):
-        raise AssertionError("a fresh artifact must be served from the cache")
-
+    stages = []
     with monkeypatch.context() as patch:
-        patch.setattr(UniverseCompiler, "_log_stage", refuse_recompile)
+        patch.setattr(UniverseCompiler, "_log_stage", lambda self, stage: stages.append(stage))
         second = UniverseCompiler().compile(pack, use_cache=True)
+    assert stages == [CompilationStage.PREFLIGHT]
     assert second.to_dict() == first.to_dict()
 
 
@@ -131,9 +131,9 @@ def test_yaml_edit_reaches_its_level_through_the_cache(tmp_path: Path) -> None:
     before = compiler.compile(pack, use_cache=True)
     old_artifact = compiler.cache_artifact_path(pack, before.metadata.provenance_id)
 
-    path = pack / "levels" / "L2_partial_observability" / "curriculum.yaml"
+    path = pack / "levels" / "L2_partial_observability" / "level.yaml"
     document = yaml.safe_load(path.read_text())
-    block = document["curriculum"]
+    block = document["level"]
     assert block["active_vision"] == "partial"
     block["active_vision"] = "global"
     block["vision_range"] = None
@@ -142,8 +142,8 @@ def test_yaml_edit_reaches_its_level_through_the_cache(tmp_path: Path) -> None:
     after = compiler.compile(pack, use_cache=True)
 
     edited, untouched = "L2_partial_observability", "L1_full_observability"
-    assert after.get_level(edited).curriculum.curriculum.active_vision == "global"
-    assert after.get_level(edited).curriculum_hash != before.get_level(edited).curriculum_hash
+    assert after.get_level(edited).settings.active_vision == "global"
+    assert after.get_level(edited).level_hash != before.get_level(edited).level_hash
     assert after.resume_hash_for_level(untouched) == before.resume_hash_for_level(untouched)
     assert not old_artifact.exists()
     assert list((pack / ".compiled").glob("universe-*.msgpack")) == [compiler.cache_artifact_path(pack, after.metadata.provenance_id)]
@@ -208,7 +208,7 @@ def test_every_level_checks_a_pack_operand_to_one_identity(tmp_path: Path) -> No
     (wait,) = document["actions"]["custom_actions"]
     wait["when"] = "energy > 0.1"  # reads a pack variable at every level
     actions.write_text(yaml.safe_dump(document, sort_keys=False))
-    raw = RawConfigsV21.from_experiment_dir(pack)
+    raw = ParsedPack.from_experiment_dir(pack)
     checked = resolve_expressions(raw, raw.source_map)
 
     assert "actions:WAIT:when" in checked.pack_operands

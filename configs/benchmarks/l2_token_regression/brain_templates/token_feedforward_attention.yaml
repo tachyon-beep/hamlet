@@ -2,6 +2,7 @@
 brain:
   description: L2 token-set regression cell, feedforward with attention aggregation
   encoder:
+    item_join: coordinates
     type: token_set
     slot_identity: learned
     row_encoder:
@@ -14,6 +15,9 @@ brain:
   memory:
     type: none
   head:
+    activation: relu
+    layer_norm: true
+    dropout: 0.0
     type: q
     hidden:
     - 128

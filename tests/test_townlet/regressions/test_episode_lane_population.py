@@ -56,11 +56,8 @@ def make_lane_population(
             retention_mode="whole_episode",
             objective="window_mean",
         )
+    training_doc["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = rnd_batch_size
     write_level_documents(level_dir, training_doc)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = rnd_batch_size
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     brain_path = config / "brain.yaml"
     brain = yaml.safe_load(brain_path.read_text())["brain"]
     if mode == "recurrent":
@@ -72,9 +69,10 @@ def make_lane_population(
                     "token_embed_dim": 16,
                     "aggregator": {"type": "mean"},
                     "slot_identity": "learned",
+                    "item_join": "coordinates",
                 },
                 "memory": {"type": "lstm", "hidden_size": 16, "num_layers": 1, "dropout": 0.0},
-                "head": {"type": "q", "hidden": [16]},
+                "head": {"type": "q", "hidden": [16], "activation": "relu", "layer_norm": True, "dropout": 0.0},
             }
         )
     else:
@@ -85,8 +83,8 @@ def make_lane_population(
     return rig
 
 
-def survival_history(rig):
-    return rig.runtime.checkpoint_state()["bank"]["shared_backend"]["native"]["survival_history"]
+def measure_history(rig):
+    return rig.runtime.checkpoint_state()["bank"]["shared_backend"]["native"]["measure_history"]
 
 
 def schedule_for(end_ticks: tuple[int, ...]) -> list[tuple[str, ...]]:
@@ -264,8 +262,8 @@ def test_replay_matches_independent_eligible_ledger_and_completes_once(tmp_path:
         with pytest.raises(RuntimeError, match="complete"):
             population.step_population(env)
         rig.complete()
-        assert len(survival_history(rig)) == (episode + 1) * len(end_ticks)
-        assert sorted(survival_history(rig)) == sorted(list(end_ticks) * (episode + 1))
+        assert len(measure_history(rig)) == (episode + 1) * len(end_ticks)
+        assert sorted(measure_history(rig)) == sorted(list(end_ticks) * (episode + 1))
     assert ledger_counts.tolist() == [2 * value for value in end_ticks]
     assert ledger_terminals.tolist() == [2] * len(end_ticks)
     if isinstance(population.replay_buffer, SequentialReplayBuffer):
@@ -287,7 +285,7 @@ def test_replay_matches_independent_eligible_ledger_and_completes_once(tmp_path:
 
 
 @pytest.mark.parametrize("mode", ["standard", "per", "recurrent"])
-@pytest.mark.parametrize("reason", ["cap", "budget", "checkpoint"])
+@pytest.mark.parametrize("reason", ["cap", "budget"])
 def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_path: Path, mode: str, reason: str) -> None:
     rig = make_lane_population(
         tmp_path / "pack",
@@ -312,12 +310,16 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
         "episodes": copy.deepcopy(population.current_episodes),
         "hidden": copy.deepcopy(population.rollout_hidden),
         "registry": population.runtime_registry.get_survival_time_tensor().clone(),
-        "history": list(survival_history(rig)),
+        "history": list(measure_history(rig)),
         "environment_tensors": {name: value.clone() for name, value in vars(population.env).items() if isinstance(value, torch.Tensor)},
         "registry_tensors": {
             name: value.clone() for name, value in vars(population.runtime_registry).items() if isinstance(value, torch.Tensor)
         },
     }
+    revision = population._checkpoint_revision
+    with pytest.raises(ValueError, match="completion reason"):
+        population.flush_episode(0, reason="checkpoint")
+    assert population._checkpoint_revision == revision
     with pytest.raises(RuntimeError, match="explicit stop reason"):
         population.reset(reservation=rig.reservation, retired_world_ids=())
     current = {
@@ -330,7 +332,7 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
         "episodes": population.current_episodes,
         "hidden": population.rollout_hidden,
         "registry": population.runtime_registry.get_survival_time_tensor(),
-        "history": survival_history(rig),
+        "history": measure_history(rig),
         "environment_tensors": {name: value for name, value in vars(population.env).items() if isinstance(value, torch.Tensor)},
         "registry_tensors": {name: value for name, value in vars(population.runtime_registry).items() if isinstance(value, torch.Tensor)},
     }
@@ -341,7 +343,7 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
         assert completion.survival_time == 1
         observation = completion.final_observation.clone()
         meters = completion.final_state.clone()
-        assert population.flush_episode(index, reason="checkpoint") is None
+        assert population.flush_episode(index, reason=reason) is None
         # Mutating a published reading cannot change the physical predecessor or canonical event.
         completion.final_observation.zero_()
         completion.final_state.zero_()
@@ -350,7 +352,7 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
         assert torch.equal(event.outcome.final_state, meters)
     rig.complete()
     # Only the horizon is a survival reading; an external cut never enters the annealing history.
-    assert survival_history(rig) == ([1, 1] if reason == "cap" else [])
+    assert measure_history(rig) == ([1, 1] if reason == "cap" else [])
     if isinstance(population.replay_buffer, SequentialReplayBuffer):
         assert all(not item["dones"].any() for item in population.replay_buffer.episodes)
     else:
@@ -360,8 +362,8 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
     assert record is rig.record
     assert population.episode_step_counts.tolist() == [0, 0]
     assert population.episode_completions == [None, None]
-    assert survival_history(rig) == ([1, 1] if reason == "cap" else [])
-    assert population.flush_episode(0, reason="checkpoint") is None
+    assert measure_history(rig) == ([1, 1] if reason == "cap" else [])
+    assert population.flush_episode(0, reason="budget") is None
 
 
 def test_authored_death_and_the_step_cap_have_distinct_owned_reasons(tmp_path: Path) -> None:
@@ -392,7 +394,7 @@ def test_authored_death_and_the_step_cap_have_distinct_owned_reasons(tmp_path: P
     capped = population.flush_episode(1, reason="cap")
     assert (capped.agent_idx, capped.reason, capped.survival_time) == (1, "cap", 5)
     rig.complete()
-    assert survival_history(rig) == [2, 5]
+    assert measure_history(rig) == [2, 5]
     # The capped lane's last stored transition stays non-terminal, with its real successor.
     replay = population.replay_buffer
     assert replay.dones[:7].bool().tolist() == [False, False, True, False, False, False, False]
@@ -456,4 +458,4 @@ def test_recurrent_dead_hidden_stays_zero_with_full_q_rows(tmp_path: Path) -> No
     for lane, length in enumerate((2, 5)):
         reading = curriculum.get_stage_info(lane)
         assert reading["current_stage"] == 0
-        assert reading["steps_at_stage"] == length
+        assert reading["measure_total"] == length

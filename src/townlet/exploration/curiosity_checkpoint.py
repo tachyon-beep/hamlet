@@ -7,10 +7,10 @@ Provider algorithms and native validation belong to their actual producers.
 from __future__ import annotations
 
 import math
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from collections.abc import Mapping
 from copy import deepcopy
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import torch
@@ -26,7 +26,11 @@ from townlet.exploration.world_curiosity_state import (
 from townlet.training.episode import freeze_lane_outcome, lane_outcome_from_state
 from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext
 
-CURIOSITY_BANK_SCHEMA = "curiosity-bank-state-v7"
+if TYPE_CHECKING:
+    from townlet.curriculum.base import NativeLaneProgress
+
+
+CURIOSITY_BANK_SCHEMA = "curiosity-bank-state-v8"
 CURIOSITY_WORLD_SCHEMA = "curiosity-bank-world-v6"
 CURIOSITY_DIAGNOSTIC_SCHEMA = "curiosity-bank-diagnostic-v5"
 CURIOSITY_FAILURE_SCHEMA = "curiosity-bank-failure-diagnostic-v5"
@@ -56,7 +60,9 @@ RECEIPT = (
 STEP = set("original_binding stamp tick active context update_stats reward receipts serviced".split())
 STAMP = set("event_ids world_ids world_episode_seqs eligible_seqs eligible".split())
 EVENT = set("curiosity_epoch world_id world_episode_seq eligible_seq".split())
-COMPLETION = set("status original_accepted_identity boundary_key completion_content participated_world_ids dispositions outcomes".split())
+COMPLETION = set(
+    "status original_accepted_identity boundary_key completion_content participated_world_ids dispositions outcomes adaptive_before".split()
+)
 
 
 class PreparedCuriosityRestore:
@@ -249,7 +255,7 @@ def preflight(
     validate_learning_reset_origin(state, policy=policy, descriptor=descriptor)
 
 
-def receipt_epoch(state: dict[str, Any]) -> int:
+def receipt_epoch(state: Mapping[str, Any]) -> int:
     """A repeated transfer at one boundary retains the first completion's actual epoch."""
     origin = state["learning_reset_origin"]
     completion = state["completion"]
@@ -258,12 +264,22 @@ def receipt_epoch(state: dict[str, Any]) -> int:
     return int(state["curiosity_epoch"])
 
 
-def _model_providers(state: dict[str, Any], strategy: str) -> dict[str | None, dict[str, Any]]:
+def _model_providers(state: Mapping[str, Any], strategy: str) -> dict[str | None, dict[str, Any]]:
     if strategy not in ("rnd", "adaptive_rnd", "icm"):
         return {}
     if state["shared_backend"] is not None:
         return {None: state["shared_backend"]["native"]}
     return {record["world_id"]: record["backend"]["backend"] for record in state["worlds"]}
+
+
+def initial_receipt_state(state: dict[str, Any]) -> dict[str, Any]:
+    """Represent the shared optimizer in a string-keyed receipt without changing its native identity."""
+    origin = state["learning_reset_origin"]
+    if origin is None or None not in origin["optimizer_origins"]:
+        return state
+    owners = origin["optimizer_origins"]
+    require(state["shared_backend"] is not None and owners.keys() == {None}, "shared reset optimizer owner")
+    return dict(state, learning_reset_origin=dict(origin, optimizer_origins={"shared": owners[None]}))
 
 
 def make_learning_reset_origin(state: dict[str, Any], *, policy: ResolvedExplorationPolicy) -> dict[str, Any]:
@@ -338,7 +354,7 @@ def validate_learning_reset_origin(
                 require(not native["counts"] and not native["lru"] and native["eviction_count"] == 0, "reset count history")
             if policy.strategy == "adaptive_rnd":
                 require(
-                    not native["survival_history"] and native["current_intrinsic_weight"] == policy.initial_intrinsic_weight,
+                    not native["measure_history"] and native["current_intrinsic_weight"] == policy.initial_intrinsic_weight,
                     "reset adaptive history",
                 )
                 native = native["rnd_state"]
@@ -716,9 +732,125 @@ def validate_cache(record: dict[str, Any], *, descriptor: WorldCuriosityDescript
     require(cursor["eligible_seq"] == 0 or "service" in cache, "settled cursor without service cache")
 
 
-def validate_completion(state: dict[str, Any], *, descriptor: WorldCuriosityDescriptor) -> None:
+def validate_curriculum_samples(state: Mapping[str, Any], progress: Mapping[str, NativeLaneProgress]) -> None:
+    """Bind the retained adaptive window to the lifetime clocks at native restore."""
+    if state["descriptor"]["provider_kind"] != "adaptive_rnd" or state["completion"] is None:
+        return
+    # A reset keeps the original receipt but forgets how many of its prior
+    # samples were learned since earlier transfers. Only compare live epochs.
+    if receipt_epoch(state) == state["curiosity_epoch"]:
+        _validate_adaptive_windows(state, ResolvedExplorationPolicy.from_dict(state["policy"]), progress)
+
+
+def _validate_adaptive_windows(
+    state: Mapping[str, Any], policy: ResolvedExplorationPolicy, progress: Mapping[str, NativeLaneProgress] | None
+) -> None:
+    """Check the prior window, then replay the original accepted order exactly once."""
+    from townlet.exploration.adaptive_intrinsic import advance_measure_window, measure_window_reading, validate_measure_weight
+
+    records = {row["world_id"]: row for row in state["worlds"]}
+    reset = state["learning_reset_origin"]
+    before = dict.fromkeys(records, 0)
+    retained_receipt = receipt_epoch(state) != state["curiosity_epoch"]
+    if reset is not None and reset["boundary"] is not None and not retained_receipt:
+        boundary = reset["boundary"]
+        before = dict(zip(boundary["world_ids"], boundary["world_episode_seqs"], strict=True))
+
+    completion = state["completion"]
+    previous: dict[str | None, dict[str, Any]] = {}
+    measured: dict[str, float] = {}
+    if completion is not None:
+        previous = completion["adaptive_before"]
+        owners: set[str | None] = set(completion["participated_world_ids"])
+        if policy.curiosity_scope == "shared":
+            owners = {None}
+        require(type(previous) is dict and set(previous) == owners, "Adaptive completion owner mismatch")
+        measured = {event["world_id"]: event["progress_value"] for event in completion["outcomes"] if event["progress_value"] is not None}
+
+    params = policy.provider_parameters
+    window = params["measure_window"]
+    direction = policy.progress_better
+    assert direction is not None
+    for owner, native in _model_providers(state, policy.strategy).items():
+        if owner is None:
+            names = tuple(records)
+            observed = tuple(measured.values())
+        else:
+            names = (owner,)
+            observed = ()
+            if owner in measured:
+                observed = (measured[owner],)
+        require(
+            type(native) is dict and {"measure_history", "current_intrinsic_weight"} <= native.keys(),
+            "Adaptive restore requires a measure history and current weight",
+        )
+        prior = native
+        if owner in previous:
+            prior = previous[owner]
+            keys(prior, {"measure_history", "current_intrinsic_weight"}, "adaptive completion window")
+        history, weight = prior["measure_history"], prior["current_intrinsic_weight"]
+        available = sum(max(0, records[name]["cursor"]["accepted_episode_seq"] - before[name] - 1) for name in names)
+        require(type(history) is list and len(history) <= min(window, available), "Impossible adaptive history length")
+
+        if progress is not None:
+            # Native restore additionally knows the lifetime sample counts. A
+            # transfer discards learned samples while retaining those counts.
+            counts = {name: progress[name].count - int(name in measured) for name in names}
+            minimum = sum(max(0, counts[name] - before[name]) for name in names)
+            require(
+                min(minimum, window) <= len(history) <= sum(counts.values()) and all(n >= 0 for n in counts.values()),
+                "Adaptive history disagrees with the curriculum sample count",
+            )
+            known = [value for name in names for value in (progress[name].latest[:-1] if name in measured else progress[name].latest)]
+            if owner is not None and history and known:
+                size = min(len(history), len(known))
+                require(same(history[-size:], known[-size:]), "Adaptive history differs from curriculum samples")
+            elif owner is None and len(history) == len(known) == sum(counts.values()):
+                require(
+                    all(type(v) is float for v in history) and Counter(history) == Counter(known),
+                    "Adaptive history differs from shared curriculum samples",
+                )
+            continue
+
+        reading = measure_window_reading(
+            history, window=window, variance_threshold=params["threshold"], target=params["target"], better=direction
+        )
+        validate_measure_weight(
+            weight,
+            reading,
+            initial_weight=policy.initial_intrinsic_weight,
+            min_weight=policy.min_intrinsic_weight,
+            decay_rate=params["decay_rate"],
+        )
+        for name in names:
+            cache = records[name]["phase_cache"]
+            if "reward" in cache:
+                require(float(cache["reward"]["scale"].item()) == np.float32(weight), "Adaptive weight contradicts cached reward scale")
+        # A fresh transfer retains the old closing receipt. Its new learner
+        # has already been checked against the declared empty reset state.
+        if retained_receipt or owner not in previous:
+            continue
+        for sample in observed:
+            history, weight = advance_measure_window(
+                history,
+                weight,
+                sample,
+                window=window,
+                variance_threshold=params["threshold"],
+                target=params["target"],
+                better=direction,
+                decay_rate=params["decay_rate"],
+                min_weight=policy.min_intrinsic_weight,
+            )
+        require(same(native["measure_history"], history), "Adaptive history contradicts replayed completion")
+        require(same(native["current_intrinsic_weight"], weight), "Adaptive weight contradicts replayed completion")
+
+
+def validate_completion(state: dict[str, Any], *, policy: ResolvedExplorationPolicy, descriptor: WorldCuriosityDescriptor) -> None:
     completion = state["completion"]
     if completion is None:
+        if policy.strategy == "adaptive_rnd":
+            _validate_adaptive_windows(state, policy, None)
         return
     keys(completion, COMPLETION, "historical completion")
     require(completion["status"] == "committed", "historical status")
@@ -748,9 +880,18 @@ def validate_completion(state: dict[str, Any], *, descriptor: WorldCuriosityDesc
             "outcome original identity",
         )
         require(event.outcome.agent_idx == binding["world_ids"].index(world), "outcome original row provenance")
+        if policy.strategy == "adaptive_rnd":
+            require(
+                (event.progress_measure, event.progress_better) == (policy.progress_measure, policy.progress_better),
+                "completion progress measure disagrees with adaptive policy",
+            )
         frozen = freeze_lane_outcome(event)
         canonical.append((frozen.payload.hex(), frozen.fingerprint))
     require(same(tuple(canonical), completion["completion_content"]), "complete canonical outcomes mismatch")
+    if policy.strategy == "adaptive_rnd":
+        _validate_adaptive_windows(state, policy, None)
+    else:
+        keys(completion["adaptive_before"], set(), "non-adaptive completion")
     for world, disposition in dispositions:
         cached = records[world]["phase_cache"]["completion"]
         keys(cached, {"episode", "disposition", "content"}, "completion cache")
@@ -882,7 +1023,7 @@ def validate_records(
             future = private_service_counters(native, policy=policy)
             if future is not None:
                 require(future["admitted_rows"] == cursor["cumulative_service_position"], "provider/BANK cumulative admission mismatch")
-    validate_completion(state, descriptor=descriptor)
+    validate_completion(state, policy=policy, descriptor=descriptor)
     validate_step(state, descriptor=descriptor, device=device)
     binding = state["dispatch_identity"]
     if mode == "completed_boundary":

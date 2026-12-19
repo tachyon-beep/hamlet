@@ -182,7 +182,7 @@ def _ownership(backend: Any, family: str) -> dict[str, Any]:
         result["queue"] = id(actual.obs_buffer)
         result["rms"] = id(actual.reward_rms)
     if family == "adaptive_rnd":
-        result["history"] = id(backend.survival_history)
+        result["history"] = id(backend.measure_history)
     return result
 
 
@@ -204,6 +204,9 @@ def _outcomes(accepted: Any, ids: tuple[str, ...], steps: int) -> tuple[LaneOutc
                 final_observation=torch.ones(3),
                 final_state=torch.ones(2),
             ),
+            progress_measure="episode_length",
+            progress_better="higher",
+            progress_value=float(steps),
             batch_episode=accepted.batch_episode,
             planned_horizon=20,
             reward_total=1.0,
@@ -423,7 +426,14 @@ def test_completion_preserves_nonempty_gradients_and_tail(harness_factory: Any) 
     with pytest.raises((ValueError, RuntimeError)):
         h.bank.snapshot_world(world_id="world0")
     committed = h.bank.commit_completion(prepared=prepared)
+    before_retry = h.bank.checkpoint_state()["completion"]["adaptive_before"]
     assert h.bank.commit_completion(prepared=prepared) is committed
+    after_retry = h.bank.checkpoint_state()["completion"]["adaptive_before"]
+    assert (
+        before_retry
+        == after_retry
+        == {world: {"measure_history": [], "current_intrinsic_weight": h.bank.policy.initial_intrinsic_weight} for world in WORLD_IDS}
+    )
     WorldReceiptIssuer.validate(committed, "dispositions", h.bank)
     assert committed.payload["dispositions"] == tuple((world, "completed") for world in WORLD_IDS)
     for world in WORLD_IDS:
@@ -442,7 +452,7 @@ def test_completion_preserves_nonempty_gradients_and_tail(harness_factory: Any) 
         ):
             _equal(before[world][field], after[field])
         _equal(before[world]["native"]["rnd_state"], after["native"]["rnd_state"])
-        assert after["native"]["survival_history"] == [7]
+        assert after["native"]["measure_history"] == [7]
 
 
 def test_completion_malformed_last_outcome_and_wrong_destination_refuse(harness_factory: Any) -> None:
@@ -472,8 +482,8 @@ def test_nonparticipant_retirement_does_not_invent_adaptive_history(harness_fact
     _step(h.bank, h.accepted, _context(1, (False, True), 3, 0.0))
     receipt = h.bank.commit_completion(prepared=_completion(h.bank, h.accepted, ("world1",), 1))
     assert receipt.payload["dispositions"] == (("world0", "retired_nonparticipating"), ("world1", "completed"))
-    assert _native(h.bank.snapshot_world(world_id="world0"))["survival_history"] == []
-    assert _native(h.bank.snapshot_world(world_id="world1"))["survival_history"] == [1]
+    assert _native(h.bank.snapshot_world(world_id="world0"))["measure_history"] == []
+    assert _native(h.bank.snapshot_world(world_id="world1"))["measure_history"] == [1]
 
 
 def test_initial_snapshot_has_no_fabricated_event(harness_factory: Any) -> None:
@@ -607,7 +617,11 @@ def compiled() -> Any:
 def _policy(compiled: Any, family: str, scope: str) -> ResolvedExplorationPolicy:
     level = compiled.get_level("L0_test")
     return resolve_exploration_policy(
-        declare_intrinsic(family, scope=scope), behaviour=level.learner.behaviour, worlds=level.run.identity.worlds, max_episode_length=20
+        declare_intrinsic(family, scope=scope),
+        behaviour=level.learner.behaviour,
+        worlds=level.run.identity.worlds,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
 
 
@@ -688,7 +702,11 @@ class _Harness:
         outcomes = _outcomes(self.accepted, participants, steps)
         if world0_steps is not None:
             outcomes = tuple(
-                replace(event, outcome=replace(event.outcome, survival_time=world0_steps)) if event.world_id == "world0" else event
+                (
+                    replace(event, outcome=replace(event.outcome, survival_time=world0_steps), progress_value=float(world0_steps))
+                    if event.world_id == "world0"
+                    else event
+                )
                 for event in outcomes
             )
         content = _content(outcomes)
@@ -895,8 +913,8 @@ def test_adaptive_real_history_weight_and_per_row_scale(harness_factory: Any) ->
         _equal(first.last_completion_receipt.payload["completion_content"], first.last_completion_content)
         _equal(second.last_completion_receipt.payload["completion_content"], second.last_completion_content)
     snapshots = {world: _native(first.bank.snapshot_world(world_id=world)) for world in WORLD_IDS}
-    assert snapshots["world1"]["survival_history"] == [7] * 10
-    assert snapshots["world0"]["survival_history"] == [1] * 10
+    assert snapshots["world1"]["measure_history"] == [7] * 10
+    assert snapshots["world0"]["measure_history"] == [1] * 10
     assert snapshots["world1"]["current_intrinsic_weight"] < snapshots["world1"]["initial_intrinsic_weight"]
     _, reward, _ = _step(first.bank, first.accepted, _context(100, (True, True), 3, 0.0))
     assert reward.scales[1].item() == pytest.approx(snapshots["world1"]["current_intrinsic_weight"])
@@ -1054,7 +1072,7 @@ def test_private_idle_ticks_do_not_change_local_updates_or_retry_cache(harness_f
 def _seed_numeric_prefix(backend: Any, sources: Any) -> None:
     # Synthetic VALID learned prefix via real algorithm; not nine ENV episodes.
     for _ in range(9):
-        backend.update_on_episode_end(10**20)
+        backend.update_on_episode_end(1e200)
 
 
 def test_pristine_adaptive_numeric_refusal_control(compiled: Any) -> None:
@@ -1068,7 +1086,7 @@ def test_pristine_adaptive_numeric_refusal_control(compiled: Any) -> None:
         from copy import copy
 
         other = copy(backend)
-        other.survival_history = list(backend.survival_history)
+        other.measure_history = list(backend.measure_history)
         with pytest.raises(ValueError):
             other.update_on_episode_end(1)
         return True
@@ -1154,7 +1172,7 @@ def test_exact_whitespace_world_id_survives_real_completion(harness_factory: Any
     receipt = h.bank.commit_completion(prepared=prepared)
     assert receipt.payload["dispositions"][0] == (" ", "completed")
     state = h.bank.snapshot_world(world_id=" ")
-    assert state["world_id"] == " " and _native(state)["survival_history"] == [1]
+    assert state["world_id"] == " " and _native(state)["measure_history"] == [1]
 
 
 def test_quarantine_refuses_cached_completion_success(harness_factory: Any) -> None:
@@ -1242,7 +1260,7 @@ def test_completion_receipt_failure_after_observation_tracks_revision(harness_fa
     assert h.bank._prepared is None
 
 
-@pytest.mark.parametrize("retry", ("equal", "changed_content", "changed_outcome", "changed_tensor"))
+@pytest.mark.parametrize("retry", ("equal", "changed_content", "changed_outcome", "changed_tensor", "changed_sample"))
 def test_pending_completion_refuses_or_replays_before_codec_allocation(harness_factory: Any, monkeypatch: Any, retry: str) -> None:
     h = harness_factory("adaptive_rnd")
     _step(h.bank, h.accepted, _context(1, (True, True), 3, 0.0))
@@ -1264,6 +1282,8 @@ def test_pending_completion_refuses_or_replays_before_codec_allocation(harness_f
         outcomes = (outcomes[0], replace(event, reward_total=event.reward_total + 8.0, reward_extrinsic=event.reward_extrinsic + 8.0))
     elif retry == "changed_tensor":
         outcomes[1].outcome.final_observation.add_(1)
+    elif retry == "changed_sample":
+        outcomes = (outcomes[0], replace(outcomes[1], progress_value=12.0))
     revision = h.bank.mutation_revision
     effects: list[str] = []
 
@@ -1362,3 +1382,21 @@ def test_private_last_local_replay_survives_inactive_source_and_other_world_acti
     with pytest.raises(ValueError):
         h.bank.reward(context=original, stamp=stamp, accepted=h.accepted, update_stats=True)
     _equal(before, h.bank.snapshot_world(world_id="world1"))
+
+
+@pytest.mark.parametrize("change", [{"progress_measure": "other"}, {"progress_better": "lower"}])
+def test_adaptive_policy_refuses_foreign_measure_before_observing_provider(harness_factory, change):
+    h = harness_factory("adaptive_rnd")
+    _step(h.bank, h.accepted, _context(1, (True, True), 3, 0.0))
+    first, last = _outcomes(h.accepted, WORLD_IDS, 1)
+    outcomes = (first, replace(last, **change))
+    revision = h.bank.mutation_revision
+    with pytest.raises(ValueError, match="progress measure"):
+        h.bank.prepare_completion(
+            accepted=h.accepted,
+            boundary_key=h.accepted.batch_episode,
+            completion_content=_content(outcomes),
+            outcomes=outcomes,
+            participated_world_ids=WORLD_IDS,
+        )
+    assert h.bank.mutation_revision == revision

@@ -23,6 +23,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
 from townlet.environment.vectorized_env import VectorizedHamletEnv
@@ -68,7 +69,7 @@ def _declaration(variable_id: str, scope: str, **extra: Any) -> dict[str, Any]:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -101,14 +102,16 @@ def _scoped_write_pack(
 ) -> Path:
     pack = _pack(tmp_path, name)
 
-    def edit_variables(payload: dict[str, Any]) -> None:
-        payload["variables"]["declarations"].append(declaration)
+    if declaration["scope"] in {"zone", "group"}:
+        # Deliberately feed a deleted authored field to the parser.
+        _edit_yaml(pack / "variables.yaml", lambda payload: payload["variables"]["declarations"].append(declaration))
+    else:
+        append_members(pack, [declaration])
 
     def edit_actions(payload: dict[str, Any]) -> None:
         advance = next(a for a in payload["actions"]["custom_actions"] if a["name"] == "ADVANCE")
         advance["writes"] = [write if write is not None else _write(declaration["id"])]
 
-    _edit_yaml(pack / "variables.yaml", edit_variables)
     _edit_yaml(pack / "actions.yaml", edit_actions)
     return pack
 
@@ -161,8 +164,7 @@ def test_affordance_occupancy_claim_is_the_one_affordance_write(tmp_path: Path) 
     """A source-affordance claim at the occupancy phase is admitted against affordance scope."""
     pack = _pack(tmp_path, "claim")
 
-    def edit_variables(payload: dict[str, Any]) -> None:
-        payload["variables"]["declarations"].append(_declaration("occupied_by", "affordance", initial_value=-1.0))
+    append_members(pack, [_declaration("occupied_by", "affordance", initial_value=-1.0)])
 
     def edit_actions(payload: dict[str, Any]) -> None:
         payload["actions"]["custom_actions"].append(
@@ -181,9 +183,8 @@ def test_affordance_occupancy_claim_is_the_one_affordance_write(tmp_path: Path) 
             }
         )
 
-    _edit_yaml(pack / "variables.yaml", edit_variables)
     _edit_yaml(pack / "actions.yaml", edit_actions)
-    _edit_yaml(pack / "levels" / LEVEL / "curriculum.yaml", lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("CLAIM"))
+    _edit_yaml(pack / "levels" / LEVEL / "level.yaml", lambda doc: doc["level"]["enabled_actions"]["custom"].append("CLAIM"))
 
     level = _compile(pack).get_level(LEVEL)
     (claim,) = (write for write in level.transition_schedule.action_write_program.writes if write.action_name == "CLAIM")
@@ -195,6 +196,7 @@ def _rule_pack(tmp_path: Path, phase: str) -> Path:
     pack = _pack(tmp_path, f"rule_{phase}")
     rule = {
         "id": "inc",
+        "priority": None,
         "phase": phase,
         "condition": None,
         "writes": [
@@ -204,7 +206,9 @@ def _rule_pack(tmp_path: Path, phase: str) -> Path:
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

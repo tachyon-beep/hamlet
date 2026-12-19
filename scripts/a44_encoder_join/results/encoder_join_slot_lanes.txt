@@ -1,0 +1,42 @@
+# A44 correction of 17 December 2026. Source tree: src/ and configs/ as at f294a04a. CPU, one thread per job.
+# Data: 12 shards of 500 worlds, mode identical, --nverify 400, merged by merge_shards.py.
+# Jobs: encoder_join_train.py --variant shared --slot-lanes zeroed, both set brains, seeds 0 to 4;
+#       state_train.py --arm on_row --brain attn --join identity, seeds 0 to 4 (the control the first run lacked);
+#       encoder_join_train.py --variant shared --slot-lanes published --brain imlp --seed 0 (a re-run of one recorded job).
+#       All with --steps 3000 --lr 2e-3 --schedule linear --n-train 5000. 32 CPU-minutes in training loops.
+# Part 1: scripts/item_identity_135/ext_report.py --runs check_published join_zeroed control_attn
+task | arm | brain | join | steps lr schedule | n | INTER mean±sd [min,max] | SHIFT mean±sd [min,max] | train | sec/job | refs
+state | encoder_join_shared | imlp | identity | 3000 0.002 linear | 1 | 0.0007±0.0000 [0.0007,0.0007] | 0.164±0.000 [0.164,0.164] | 0.0006 | 37 | n_test=709 values_without_binding=0.1205 positions_only=0.4134 unseen_values_without_binding=0.1205 unseen_positions_only=0.4134
+      probe_redeal_vs_new: mean 0.0006769 max 0.0006769 min 0.0006769
+      probe_redeal_vs_old: mean 0.2533 max 0.2533 min 0.2533
+      input columns constant over the training set: 490/526
+state | encoder_join_shared_slot_lanes_zeroed | attn | identity | 3000 0.002 linear | 5 | 0.0012±0.0009 [0.0003,0.0022] | 0.001±0.001 [0.000,0.002] | 0.0011 | 170 | n_test=709 values_without_binding=0.1205 positions_only=0.4134 unseen_values_without_binding=0.1205 unseen_positions_only=0.4134
+      probe_redeal_vs_new: mean 0.001359 max 0.002503 min 0.0003389
+      probe_redeal_vs_old: mean 0.25 max 0.2537 min 0.2451
+      input columns constant over the training set: 490/526
+state | encoder_join_shared_slot_lanes_zeroed | imlp | identity | 3000 0.002 linear | 5 | 0.0006±0.0002 [0.0004,0.0008] | 0.001±0.000 [0.000,0.001] | 0.0006 | 36 | n_test=709 values_without_binding=0.1205 positions_only=0.4134 unseen_values_without_binding=0.1205 unseen_positions_only=0.4134
+      probe_redeal_vs_new: mean 0.0006161 max 0.0008264 min 0.000374
+      probe_redeal_vs_old: mean 0.2544 max 0.2553 min 0.2538
+      input columns constant over the training set: 490/526
+state | on_row | attn | identity | 3000 0.002 linear | 5 | 0.0011±0.0004 [0.0004,0.0013] | 0.070±0.054 [0.010,0.158] | 0.0011 | 171 | n_test=709 values_without_binding=0.1205 positions_only=0.4134
+      probe_redeal_vs_new: mean 0.001308 max 0.001649 min 0.0004342
+      probe_redeal_vs_old: mean 0.2498 max 0.2538 min 0.2473
+      input columns constant over the training set: 499/539
+# Part 2: scripts/a44_encoder_join/seed_table.py --runs check_published join_zeroed control_attn
+arm | brain | seed | trained slots (INTER) | unseen slots (SHIFT) | no-binding reference, trained and unseen | parameters
+encoder_join_shared | imlp | 0 | 0.00071 | 0.16429 | 0.1205 0.1205 | 34049
+encoder_join_shared_slot_lanes_zeroed | attn | 0 | 0.00035 | 0.00035 | 0.1205 0.1205 | 29889
+encoder_join_shared_slot_lanes_zeroed | attn | 1 | 0.00040 | 0.00040 | 0.1205 0.1205 | 29889
+encoder_join_shared_slot_lanes_zeroed | attn | 2 | 0.00215 | 0.00215 | 0.1205 0.1205 | 29889
+encoder_join_shared_slot_lanes_zeroed | attn | 3 | 0.00218 | 0.00218 | 0.1205 0.1205 | 29889
+encoder_join_shared_slot_lanes_zeroed | attn | 4 | 0.00104 | 0.00104 | 0.1205 0.1205 | 29889
+encoder_join_shared_slot_lanes_zeroed | imlp | 0 | 0.00049 | 0.00049 | 0.1205 0.1205 | 34049
+encoder_join_shared_slot_lanes_zeroed | imlp | 1 | 0.00085 | 0.00085 | 0.1205 0.1205 | 34049
+encoder_join_shared_slot_lanes_zeroed | imlp | 2 | 0.00040 | 0.00040 | 0.1205 0.1205 | 34049
+encoder_join_shared_slot_lanes_zeroed | imlp | 3 | 0.00055 | 0.00055 | 0.1205 0.1205 | 34049
+encoder_join_shared_slot_lanes_zeroed | imlp | 4 | 0.00084 | 0.00084 | 0.1205 0.1205 | 34049
+on_row | attn | 0 | 0.00124 | 0.00967 | 0.1205 | 29953
+on_row | attn | 1 | 0.00122 | 0.15802 | 0.1205 | 29953
+on_row | attn | 2 | 0.00131 | 0.06864 | 0.1205 | 29953
+on_row | attn | 3 | 0.00130 | 0.05874 | 0.1205 | 29953
+on_row | attn | 4 | 0.00044 | 0.05592 | 0.1205 | 29953

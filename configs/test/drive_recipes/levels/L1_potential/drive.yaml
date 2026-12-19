@@ -13,5 +13,3 @@ drive:
   - id: toward_eat
     kind: potential
     value: '-distance_to_affordance("EAT")'
-  intrinsic:
-    strategy: none

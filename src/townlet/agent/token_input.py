@@ -21,6 +21,49 @@ class _TypeAssembly:
     selector_lane: int | None
 
 
+def _checked_indices(type_name: str, selectors: torch.Tensor, presence: torch.Tensor, size: int) -> torch.Tensor:
+    """Validate only live rows, then make padding safe to gather."""
+    selected = selectors[presence]
+    if selected.numel():
+        if not bool(torch.isfinite(selected).all()):
+            raise ValueError(f"Present {type_name} context_index must be finite before catalog gather")
+        if not bool((selected == selected.trunc()).all()):
+            raise ValueError(f"Present {type_name} context_index must be integral before catalog gather")
+        if not bool((selected.to(dtype=torch.float32).to(dtype=selected.dtype) == selected).all()):
+            raise ValueError(f"Present {type_name} context_index must be exactly representable in float32 before catalog gather")
+        if size == 0:
+            raise ValueError(f"Present {type_name} cannot select from an empty {type_name} catalog")
+        if not bool(((selected >= 0) & (selected < size)).all()):
+            raise ValueError(f"Present {type_name} context_index must be in range [0, {size}) before catalog gather")
+    return torch.where(presence, selectors, torch.zeros_like(selectors)).to(dtype=torch.long)
+
+
+class FlatItemSelector(nn.Module):
+    """Replace the item ordinal at the flat network boundary, leaving compact replay untouched."""
+
+    def __init__(self, spec: TokenSpec) -> None:
+        super().__init__()
+        schema = spec.get_type("item")
+        layout = spec.compact_layout().get_type("item")
+        if schema is None or layout is None or not schema.uses_catalog:
+            raise ValueError("A flat item selector requires an item catalog")
+        self.layout = layout
+        self.lane = layout.dynamic_features.index("context_index")
+        self.size = len(schema.catalog_contexts)
+        self.width = spec.flat_input_dims
+
+    def forward(self, obs: torch.Tensor) -> torch.Tensor:
+        """One active category per present item, zero for empty or out-of-sight slots."""
+        layout = self.layout
+        rows = obs[..., layout.start : layout.end].reshape(*obs.shape[:-1], layout.capacity, layout.compact_row_width)
+        presence = rows[..., 0] != 0
+        indices = _checked_indices(layout.type_name, rows[..., self.lane], presence, self.size)
+        indicator = torch.nn.functional.one_hot(indices, num_classes=self.size).to(obs.dtype)
+        expanded = torch.cat((rows[..., : self.lane], indicator, rows[..., self.lane + 1 :]), dim=-1)
+        expanded = expanded.masked_fill(~presence.unsqueeze(-1), 0.0)
+        return torch.cat((obs[..., : layout.start], expanded.flatten(-2), obs[..., layout.end :]), dim=-1)
+
+
 class TokenInputAssembler(nn.Module):
     """Expand ``[B, C, compact_row_width]`` at one type's fixed network boundary."""
 
@@ -34,8 +77,8 @@ class TokenInputAssembler(nn.Module):
             context_name = f"_token_context_{type_index}"
             dynamic_lane_name = f"_dynamic_lanes_{type_index}"
             fixed_lane_name = f"_fixed_lanes_{type_index}"
-            if schema.type_name == "effect":
-                context_payloads = tuple(context.fixed_payload for context in schema.effect_catalog_contexts)
+            if schema.uses_catalog:
+                context_payloads = tuple(context.fixed_payload for context in schema.catalog_contexts)
             else:
                 context_payloads = schema.slot_context_payloads
             context_rows = torch.zeros((len(context_payloads), schema.fixed_row_width), dtype=torch.float32)
@@ -95,19 +138,7 @@ class TokenInputAssembler(nn.Module):
             )
         else:
             selectors = dynamic_rows[:, :, assembly.selector_lane]
-            selected = selectors[presence]
-            if selected.numel():
-                if not bool(torch.isfinite(selected).all()):
-                    raise ValueError("Present effect context_index must be finite before catalog gather")
-                if not bool((selected == selected.trunc()).all()):
-                    raise ValueError("Present effect context_index must be integral before catalog gather")
-                if not bool((selected.to(dtype=torch.float32).to(dtype=selected.dtype) == selected).all()):
-                    raise ValueError("Present effect context_index must be exactly representable in float32 before catalog gather")
-                if context.shape[0] == 0:
-                    raise ValueError("Present effect cannot select from an empty effect catalog")
-                if not bool(((selected >= 0) & (selected < context.shape[0])).all()):
-                    raise ValueError(f"Present effect context_index must be in range [0, {context.shape[0]}) before catalog gather")
-            safe_selectors = torch.where(presence, selectors, torch.zeros_like(selectors)).to(dtype=torch.long)
+            safe_selectors = _checked_indices(type_name, selectors, presence, context.shape[0])
             if context.shape[0] == 0:
                 fixed_rows = torch.zeros(
                     (*dynamic_rows.shape[:2], assembly.fixed_row_width),

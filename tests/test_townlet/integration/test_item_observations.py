@@ -15,14 +15,16 @@ def test_item_durability_roundtrips_through_vfs_registry(monkeypatch):
     (item,) = [item for item in env.item_manager.worlds[0].active.values() if item.item_type == "medkit"]
     execute = env._action_executor.move
 
-    def write_durability(actions):
+    def write_durability(actions, selections):
         env.vfs_registry.write_item(
-            profile_name=item.vfs_profile, var_name="durability", value=75.0, vfs_index=item.vfs_index, writer="engine"
+            profile_name=item.item_profile, var_name="durability", value=75.0, vfs_index=item.vfs_index, writer="engine"
         )
-        return execute(actions)
+        return execute(actions, selections)
 
     monkeypatch.setattr(env._action_executor, "move", write_durability)
     step("WAIT")
-    durability = env.vfs_registry.read_item(profile_name=item.vfs_profile, var_name="durability", vfs_index=item.vfs_index, reader="engine")
+    durability = env.vfs_registry.read_item(
+        profile_name=item.item_profile, var_name="durability", vfs_index=item.vfs_index, reader="engine"
+    )
 
     assert durability == 75.0

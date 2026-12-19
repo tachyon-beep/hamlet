@@ -121,6 +121,7 @@ def test_vfs_expressions_access_bars(tmp_path):
                 name=name,
                 description="Set the acting world's energy",
                 when="true",
+                source_affordance=None,
                 commands=[],
                 writes=[
                     dict(
@@ -137,10 +138,10 @@ def test_vfs_expressions_access_bars(tmp_path):
             )
         )
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
-    curriculum_path = pack / "levels/L0_bars/curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["enabled_actions"]["custom"].extend(["ENERGIZE", "DEPLETE"])
-    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_path = pack / "levels/L0_bars/level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["enabled_actions"]["custom"].extend(["ENERGIZE", "DEPLETE"])
+    level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     compiled = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_vector_action_episode(compiled, level="L0_bars", worlds=("a", "b", "c", "d"))
     high, low = env.action_ids["ENERGIZE"], env.action_ids["DEPLETE"]

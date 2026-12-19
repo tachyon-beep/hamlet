@@ -1,80 +1,160 @@
 """Current declared policy evaluation for every brain family.
 
-``evaluate_policy`` measures one published checkpoint under one declared evaluation view.
+``evaluate_policy`` measures a published checkpoint or a declared baseline in fresh held-out worlds.
 The pack is resolved by canonical discovery and the view by the compiled
 evaluation declaration plus named overrides, through the same serving owner
 the live viewer uses. Each episode is one population reset (recurrent memory fresh once per
 episode), then one decision per tick until every world's episode has ended or the declared
 cap is reached. Under S1 every world is an independent sample, so survival, reward
-components and end reason are reported per world and summarized over all of them. Each
+components and terminal outcomes are reported per world and summarized over all of them. Each
 world's reward is also broken down by drive term id (``reward_terms``): every extrinsic and
 shaping term (potential terms included) from the same per-step term contributions the
 reward program delivered, plus the weighted intrinsic term.
 
-It runs in the calling process and seeds that process's RNG from the view seed: call it
-from its own process (``scripts/evaluate_policy.py``), never beside a trainer. It makes no
-learning-quality claim; that needs a declared cohort.
+The level is read on the checkpoint's recorded run seed, not the pack's declared one, so a run
+launched with a seed override is evaluated against the pack it was launched from. Everything
+else in the checkpoint's identity still gates against the pack.
+
+The evaluator restores caller RNG state on return. Use its own process
+(``scripts/evaluate_policy.py``) for concurrent training and evaluation.
 """
 
 from __future__ import annotations
 
 import asyncio
+from collections import Counter, defaultdict
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import torch
 
+from townlet.config.evaluation_config import Baseline
 from townlet.config.resolved_launch import resolve_launch
-from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.config.terminals_config import TerminalOutcome
+from townlet.config.world_roster import canonical_hash
+from townlet.demo.evaluation_view import preserve_evaluation_rng
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.determinism import seed_all
 from townlet.environment.reward_ledger import accumulate, derive_composition
-from townlet.training.checkpoint_utils import load_checkpoint_publication
+from townlet.environment.viewer_world import ViewerWorld
+from townlet.exploration.action_selection import epsilon_greedy_action_selection_eligible, world_selection_draws
+from townlet.measures import EpisodeMeasures, WorldEnding, measure_episode
+from townlet.training.checkpoint_utils import follow_checkpoint_seed, load_checkpoint_publication
+from townlet.training.episode import completion_success
+from townlet.training.reward_identity import learner_reward_parameters
 from townlet.universe.dto.token_spec import degraded_lines
 
-# v6: per-world ``reward_terms`` (reward by drive term id) beside ``reward_components``.
-EVALUATION_SCHEMA = "policy-evaluation-v7"
-QUALIFICATION = "measurement of one checkpoint under one declared view; not a learning-quality claim"
+# v9 records held-out policy selection and declared measures for each world and completed episode.
+EVALUATION_SCHEMA = "policy-evaluation-v9"
+QUALIFICATION = "Held-out measurement of one policy under one declared view. Learning quality requires comparison."
 
 
-def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
+def _baseline_actions(env: ViewerWorld, policy: Baseline) -> torch.Tensor:
+    """Read the current physical mask. No Q inference, replay, epsilon schedule or optimizer step."""
+    masks = env.get_action_masks()
+    active = ~env.dones
+    if policy.kind == "constant":
+        action = env.action_ids[policy.action]
+        unavailable = active & ~masks[:, action]
+        if unavailable.any():
+            worlds = [env.world_ids[index] for index in unavailable.nonzero().flatten().tolist()]
+            raise ValueError(f"Constant action {policy.action!r} is masked for {worlds} at tick {env.global_tick}")
+        return torch.full((env.num_agents,), action, dtype=torch.long, device=env.device)
+
+    # Use the same world-keyed legal-rank sampler as an exploratory checkpoint decision.
+    # Inactive lanes need only an in-range transport index. No action runs there.
+    return epsilon_greedy_action_selection_eligible(
+        q_values=torch.zeros_like(masks, dtype=torch.float32),
+        epsilons=torch.ones_like(active, dtype=torch.float32),
+        action_masks=masks,
+        eligible=active,
+        draws=world_selection_draws(context=env.vfs_randomness.context, decision_indices=env.step_counts),
+    )
+
+
+class StepObserver(Protocol):
+    """Receive scalar copies for each live decision, without access to the world or policy."""
+
+    variable: str
+
+    def record(self, *, episode: int, world_id: str, before: float, legal: bool, interaction: str | None) -> None: ...
+
+
+def _run_episode(
+    server: LiveInferenceServer, baseline: Baseline | None, observer: StepObserver | None
+) -> tuple[list[dict[str, Any]], EpisodeMeasures | None]:
     """One evaluation episode; one record per world."""
     start = server._begin_served_episode()
     env = server.env
     assert env is not None and server.compiled_universe is not None
     # The reward program the server is serving: its terms name the per-step term rows.
-    program = server.compiled_universe.get_level(server.level_name).reward_program
+    level = server.compiled_universe.get_level(server.level_name)
+    program = level.reward_program
     worlds = env.num_agents
     alive = torch.ones(worlds, dtype=torch.bool)
     survival = torch.zeros(worlds, dtype=torch.long)
+    terminals: list[tuple[str | None, TerminalOutcome | None]] = [(None, None)] * worlds
+    action_counts: list[Counter[str]] = [Counter() for _ in range(worlds)]
+    names = env.get_action_names()
     reward_rows: list[list[float]] = [[] for _ in range(worlds)]
-    component_rows: list[dict[str, list[float]]] = [{} for _ in range(worlds)]
+    component_rows: list[dict[str, list[float]]] = [defaultdict(list) for _ in range(worlds)]
     term_rows: list[list[list[float]]] = [[[] for _ in program.terms] for _ in range(worlds)]
     try:
         while alive.any() and int(survival.max()) < server.evaluation_view.episode_cap:
-            _, _, rewards, dones, info = server._served_decision()
+            if observer is not None:
+                variable = env.vfs_registry.get(observer.variable, reader="engine")
+                if variable.shape != (worlds,):
+                    raise ValueError(f"Expected a scalar per world for {observer.variable!r}")
+                before = variable.tolist()
+                legal = env.get_action_masks().tolist()
+            if baseline is None:
+                actions, _, rewards, dones, info = server._served_decision()
+            else:
+                assert server.population is not None
+                actions = _baseline_actions(env, baseline)
+                server.population.current_obs, rewards, dones, info = env.step_viewer_episode(actions)
+            chosen = actions.tolist()
             entries = alive.nonzero().flatten().tolist()
             survival += alive.long()
             delivered = rewards.tolist()
             for lane in entries:
+                action_counts[lane][names[chosen[lane]]] += 1
                 reward_rows[lane].append(delivered[lane])
+                if observer is not None:
+                    observer.record(
+                        episode=start["episode"],
+                        world_id=env.world_ids[lane],
+                        before=before[lane],
+                        legal=legal[lane][chosen[lane]],
+                        interaction=info["successful_interactions"].get(lane),
+                    )
             for name, values in info["reward_components"].items():
                 if name == "composition":
                     continue
                 readings = values.tolist()
                 for lane in entries:
-                    component_rows[lane].setdefault(name, []).append(readings[lane])
+                    component_rows[lane][name].append(readings[lane])
             # The reward program's own per-term contributions for this step ([T, N]).
             for term, row in enumerate(info["reward_terms"]["terms"].tolist()):
                 for lane in entries:
                     term_rows[lane][term].append(row[lane])
-            alive &= ~dones.detach().cpu().bool()
+            # The winner is a step reading. A later step for another world clears it.
+            done = dones.detach().cpu().bool()
+            for lane in (alive & done).nonzero().flatten().tolist():
+                terminals[lane] = env.terminal_for_lane(lane)
+            alive &= ~done
+        endings = tuple(
+            WorldEnding(world_id, "cap" if alive[index] else "authored_terminal", *terminals[index], int(survival[index]))
+            for index, world_id in enumerate(env.world_ids)
+        )
+        measurements = measure_episode(level, env, endings)
     finally:
         server._abandon_served_episode()
     metric = server.evaluation_view.reward_metric
     records = []
-    for index, world_id in enumerate(env.world_ids):
+    for index, ending in enumerate(endings):
+        success = completion_success(ending.reason, ending.terminal_id, ending.terminal_outcome)
         total = accumulate(reward_rows[index])
         components = {name: accumulate(values) for name, values in component_rows[index].items()}
         components["composition"] = derive_composition(total, components["extrinsic"], components["intrinsic"], components["shaping"])
@@ -85,10 +165,14 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
         records.append(
             {
                 "episode": start["episode"],
-                "world_id": world_id,
+                "world_id": ending.world_id,
                 "world_episode_seq": start["world_episode_seqs"][index],
                 "survival_steps": int(survival[index]),
-                "end_reason": "max_steps" if alive[index] else "done",
+                "action_counts": dict(action_counts[index]),
+                "end_reason": "max_steps" if ending.reason == "cap" else "done",
+                "terminal_id": ending.terminal_id,
+                "terminal_outcome": ending.terminal_outcome,
+                "success": success,
                 "total_reward": total,
                 "reward_components": components,
                 "reward_terms": terms,
@@ -96,17 +180,41 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
                 "curriculum_stage": start["telemetry"]["agents"][index]["curriculum_stage"],
             }
         )
-    return records
+    if measurements is not None:
+        measurements.attach_worlds(records)
+    return records, measurements
 
 
-def evaluate_policy(*, config: Path, level: str, checkpoint: Path, episodes: int, overrides: Mapping[str, object]) -> dict[str, Any]:
-    """Evaluate one checkpoint for ``episodes`` episodes under the declared view; return the JSON-safe report."""
+@preserve_evaluation_rng()
+def evaluate_policy(
+    *,
+    config: Path,
+    level: str,
+    checkpoint: Path,
+    episodes: int,
+    overrides: Mapping[str, object],
+    baseline: str | None = None,
+    observer: StepObserver | None = None,
+) -> dict[str, Any]:
+    """Evaluate the checkpoint or a named baseline under the same held-out protocol."""
     if type(episodes) is not int or episodes < 1:
         raise ValueError("episodes must be a positive integer")
     launch = resolve_launch(Path(config), level_name=level)
+    baselines = launch.compiled.get_level(launch.level_name).evaluation.baselines
+    policy = None
+    if baseline is not None:
+        if baseline not in baselines:
+            raise ValueError(f"Unknown evaluation baseline {baseline!r}. Declared choices: {sorted(baselines)}")
+        if {"epsilon", "policy_mode"} & overrides.keys():
+            raise ValueError("A declared baseline has no epsilon or policy_mode override")
+        policy = baselines[baseline]
     path = Path(checkpoint).resolve()
     ref, payload = load_checkpoint_publication(path, source_run_id=None, requested_mode="inference")
-    roster = WorldRosterDeclaration.from_dict(payload["native_boundary"]["world_state"]["world_roster"])
+    # The loader verified the publication, so the checkpoint's own seed is the run's. Read the
+    # level on it: the pack's declared seed does not gate a checkpoint the tool already holds.
+    compiled = follow_checkpoint_seed(payload, launch.compiled, launch.level_name)
+    selected = compiled.get_level(launch.level_name)
+    roster = selected.run.identity.world_roster
     server = LiveInferenceServer(
         path.parent.parent,
         config_dir=launch.root,
@@ -115,30 +223,65 @@ def evaluate_policy(*, config: Path, level: str, checkpoint: Path, episodes: int
         source_run_id=ref.run_id,
         viewer_overrides=overrides,
     )
-    selected = launch.compiled.get_level(launch.level_name)
     try:
-        server._initialize_components()
+        server._initialize_source(compiled)
+        if server.evaluation_view.seed == selected.run.identity.seed:
+            raise ValueError("Evaluation seed must differ from run.identity.seed")
+        seed_all(server.evaluation_view.seed)
+        server._install_checkpoint(ref, checkpoint=payload, held_out=True)
         view = server.evaluation_view
-        # Viewer world resets draw from this process's RNG; the declared seed owns it from here.
-        seed_all(view.seed)
-        server._install_checkpoint(ref, checkpoint=payload)
-        results = [record for _ in range(episodes) for record in _run_episode(server)]
+        curiosity = server._require_serving_curiosity().describe()
+        results = []
+        episode_measures = []
+        for _ in range(episodes):
+            worlds, measurements = _run_episode(server, policy, observer)
+            results.extend(worlds)
+            if measurements is not None:
+                episode_measures.append({"episode": worlds[0]["episode"], "measures": measurements.aggregates()})
     finally:
         asyncio.run(server.shutdown())
     survival = [record["survival_steps"] for record in results]
-    return {
+    if policy is None:
+        choice = None
+        mode = view.policy_mode
+        epsilon = view.epsilon
+    else:
+        choice = {"name": baseline, **policy.model_dump(mode="json")}
+        mode = policy.kind
+        epsilon = None
+    # Pair the physical worlds independently of the learner. Curiosity and the
+    # potential discount can change delivered rewards on the very same trajectory.
+    reward_identity = canonical_hash({"drive": selected.drive_hash, "learner": learner_reward_parameters(compiled, launch.level_name)})
+    evaluation_identity = canonical_hash(
+        {
+            "schema": "held-out-evaluation-v1",
+            "world_identity": view.world_identity,
+            "reward_identity": reward_identity,
+            "episode_cap": view.episode_cap,
+            "reward_metric": view.reward_metric,
+            "curiosity": curiosity,
+            "mode": mode,
+            "epsilon": epsilon,
+            "baseline": choice,
+        }
+    )
+    report: dict[str, Any] = {
         "schema": EVALUATION_SCHEMA,
         "qualification": QUALIFICATION,
         "evaluation_hash": view.evaluation_hash,
-        "evaluation_identity": view.evaluation_identity,
+        "evaluation_identity": evaluation_identity,
+        "reward_identity": reward_identity,
+        "evaluation_worlds_hash": compiled.evaluation_worlds_hash,
+        "curiosity": curiosity,
         # What the evaluated level's brain cannot bind, from the compiled level; `[]` when nothing.
-        "degraded": list(degraded_lines(selected.binding_degradations)),
+        "degraded": list(degraded_lines(selected.binding_degradations)) if policy is None else [],
         "policy": {
-            "identity": view.policy_identity,
-            "encoder": selected.brain.encoder.type,
-            "memory": selected.brain.memory.type,
-            "head": selected.brain.head.type,
-            "mode": view.policy_mode,
+            "identity": view.policy_identity if policy is None else canonical_hash(choice),
+            "baseline": choice,
+            "encoder": selected.brain.encoder.type if policy is None else None,
+            "memory": selected.brain.memory.type if policy is None else None,
+            "head": selected.brain.head.type if policy is None else None,
+            "mode": mode,
             "checkpoint": {
                 "path": str(path),
                 "sha256": server.current_checkpoint_sha256,
@@ -151,20 +294,28 @@ def evaluate_policy(*, config: Path, level: str, checkpoint: Path, episodes: int
             "source_run_id": ref.run_id,
             "config_root": str(launch.root),
             "level": launch.level_name,
-            "world_ids": list(roster.world_ids),
+            "family_hashes": compiled.resume_family_hashes_for_level(launch.level_name),
+            "world_ids": list(compiled.evaluation_worlds.world_ids),
+            "training_world_ids": list(roster.world_ids),
             "world_identity": view.world_identity,
         },
         "seeds": {"evaluation": view.seed, "training": selected.run.identity.seed},
         "episode_cap": view.episode_cap,
-        "epsilon": view.epsilon,
+        "epsilon": epsilon,
         "reward_metric": view.reward_metric,
         "overrides": dict(view.overrides),
         "episodes": episodes,
         "worlds": results,
         "summary": {
             "samples": len(results),
+            "success_rate": sum(record["success"] for record in results) / len(results),
+            "failure_rate": sum(record["terminal_outcome"] == "failure" for record in results) / len(results),
             "mean_survival_steps": sum(survival) / len(survival),
             "mean_metric_reward": accumulate(record["metric_reward"] for record in results) / len(results),
             "mean_total_reward": accumulate(record["total_reward"] for record in results) / len(results),
         },
     }
+    if measurements is not None:
+        report.update(measurements.metadata())
+        report["episode_measures"] = episode_measures
+    return report

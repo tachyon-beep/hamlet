@@ -21,6 +21,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances, walk_to_positions
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -62,14 +63,13 @@ def _compile(pack: Path) -> CompiledUniverse:
 
 
 def _declare(pack: Path, var_id: str, initial_value: float) -> None:
-    variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"].append(
+    variables = _yaml(pack / "groups.yaml")
+    agent_members(variables).append(
         {
             "id": var_id,
-            "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -77,7 +77,7 @@ def _declare(pack: Path, var_id: str, initial_value: float) -> None:
             "initial_value": initial_value,
         }
     )
-    _dump(pack / "variables.yaml", variables)
+    _dump(pack / "groups.yaml", variables)
 
 
 def _write(variable_id: str, expression: str, composition: str = "additive_delta", clamp: list[float] | None = None) -> dict:
@@ -87,12 +87,14 @@ def _write(variable_id: str, expression: str, composition: str = "additive_delta
         "composition": composition,
         "condition": None,
         "clamp": clamp,
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
     }
 
 
 def _rule(rule_id: str, phase: str, *writes: dict, condition: str | None = None, **extra: Any) -> dict:
-    return {"id": rule_id, "phase": phase, "condition": condition, "writes": list(writes), **extra}
+    return {"id": rule_id, "priority": None, "phase": phase, "condition": condition, "writes": list(writes), **extra}
 
 
 def _energy(env) -> torch.Tensor:
@@ -141,6 +143,7 @@ def boost_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
                     "telemetry_label": "boost",
                 }
             ],
+            "source_affordance": None,
             "commands": [],
         }
     )
@@ -152,10 +155,10 @@ def boost_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
             _rule("use_drain", "after_movement", _write("energy", "-0.3"), condition='acted("USE_SLOT_0")'),
         ],
     )
-    curriculum_path = pack / "levels" / ITEMS_LEVEL / "curriculum.yaml"
-    curriculum = _yaml(curriculum_path)
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "BOOST"]}
-    _dump(curriculum_path, curriculum)
+    level_path = pack / "levels" / ITEMS_LEVEL / "level.yaml"
+    level_doc = _yaml(level_path)
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "BOOST"]}
+    _dump(level_path, level_doc)
     return _compile(pack)
 
 
@@ -168,7 +171,7 @@ def _holding_an_apple(universe: CompiledUniverse):
     apple = next(item for item in env.item_manager.items_in_world(0) if item.item_type == "apple")
     walk_to_positions(env, step, torch.tensor([apple.position], device=env.device))
     step(torch.tensor([env.action_ids["GET"]]))
-    assert apple.instance_id in env.item_manager.worlds[0].held
+    assert env.item_manager.collections.contains(0, "bag", apple, owner=None)
     return env, step
 
 
@@ -177,7 +180,7 @@ def test_an_item_command_over_the_bound_commits_clamped_as_an_affordance_command
     universe = _compile(ITEMS)
 
     env, step = _holding_an_apple(universe)
-    with _set_energy_before(env.item_handler, "handle_use_slot_action", env, 0.99):
+    with _set_energy_before(env.item_handler, "execute", env, 0.99):
         step(torch.tensor([env.action_ids["USE_SLOT_0"]]))
     by_item = _energy(env)
 
@@ -194,7 +197,7 @@ def test_an_item_command_over_the_bound_commits_clamped_as_an_affordance_command
 def test_a_command_list_and_a_later_write_are_two_units_clamped_in_sequence(boost_universe: CompiledUniverse) -> None:
     """The apple's ``+0.3`` at 0.9 commits at 1.0 with its list; ``use_drain``'s ``-0.3`` then gives 0.7."""
     env, step = _holding_an_apple(boost_universe)
-    with _set_energy_before(env.item_handler, "handle_use_slot_action", env, 0.9):
+    with _set_energy_before(env.item_handler, "execute", env, 0.9):
         step(torch.tensor([env.action_ids["USE_SLOT_0"]]))
     assert torch.equal(_energy(env), ((_f32(1.0) + _f32(-0.3)) + _f32(DECAY)).reshape(1))
 
@@ -277,15 +280,15 @@ def _differential_run(universe: CompiledUniverse, world0: list[str], spawn_at: i
     effects_tick = env.effect_manager.tick
     trace: list[dict[str, torch.Tensor]] = []
 
-    def overshoot_then_move(actions: torch.Tensor) -> None:
+    def overshoot_then_move(actions: torch.Tensor, selections: tuple) -> None:
         env.vfs_registry.agent_state()[1, energy] = 1.3
-        move(actions)
+        move(actions, selections)
 
     for tick, action in enumerate(world0):
 
         def tick_with_effect(**kwargs: Any) -> Any:
             if tick == spawn_at:
-                (held,) = (env.item_manager.live_items[instance] for instance in env.item_manager.worlds[0].held)
+                (held,) = env.item_manager.collections.items(0, "bag", owner=None)
                 env.effect_manager.spawn_effect(
                     effect_id="wear_and_tear",
                     target_entity_id=held.vfs_index,
@@ -347,6 +350,7 @@ def _fold_by_program(rules: list[dict], start: float, device: torch.device) -> t
     program = compile_vtc_transition_rules(rules, targets)
     return program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"x": torch.tensor([start, -0.0], dtype=torch.float32, device=device)},
         active_mask=torch.tensor([True, False], device=device),
         device=device,
@@ -444,7 +448,7 @@ def test_an_order_dependent_pair_refuses_unless_each_authors_a_priority(tmp_path
     assert ErrorCode.VTC_WRITE_ORDER.value in message
     assert "rules `a` (" in message and "rules.yaml:" in message and "and `b` (" in message
     assert "both store `public_state` in `after_effects`. They read one snapshot, so if both fire," in message
-    assert "Use `additive_delta` with value `-c`, or give each a `priority`." in message
+    assert "Use `additive_delta` with value `-c`, or give each a numeric `priority`." in message
     if "overwrite" in (first, second):
         assert "`b` replaces `a` and `a`'s change is lost" in message
     _compile(_pair_pack(tmp_path, "authored", first, second, priorities=True))
@@ -464,6 +468,7 @@ def test_a_clamp_on_an_additive_write_sharing_its_target_refuses(tmp_path: Path)
     message = str(refused.value)
     assert ErrorCode.VTC_WRITE_ORDER.value in message
     assert "rule `a` (" in message and "clamps an `additive_delta` on `public_state` in `after_effects`" in message
+    assert "Set `clamp: null`" in message
     alone = _copy(tmp_path, WITNESS, "alone")
     append_rules(alone, [_rule("a", "after_effects", _write("public_state", "0.5", clamp=[0.0, 1.0]))])
     _compile(alone)
@@ -513,14 +518,13 @@ def _priority_mix_universe(tmp_path: Path, var_type: str, action_priority: int, 
     ``action_priority`` and a rule stores ``2`` into at ``rule_priority`` when STAMP was chosen,
     both at after_interactions."""
     pack = _copy(tmp_path, ITEMS, f"mix-{var_type}-{action_priority}-{rule_priority}")
-    variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"].append(
+    variables = _yaml(pack / "groups.yaml")
+    agent_members(variables).append(
         {
             "id": "gauge",
-            "scope": "agent",
             "type": var_type,
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -528,7 +532,7 @@ def _priority_mix_universe(tmp_path: Path, var_type: str, action_priority: int, 
             "initial_value": [0.0, 0.0, 0.0] if var_type == "vec3f" else 0.0,
         }
     )
-    _dump(pack / "variables.yaml", variables)
+    _dump(pack / "groups.yaml", variables)
     actions = _yaml(pack / "actions.yaml")
     actions["actions"]["custom_actions"].append(
         {
@@ -547,6 +551,7 @@ def _priority_mix_universe(tmp_path: Path, var_type: str, action_priority: int, 
                     "telemetry_label": "stamp",
                 }
             ],
+            "source_affordance": None,
             "commands": [],
         }
     )
@@ -563,10 +568,10 @@ def _priority_mix_universe(tmp_path: Path, var_type: str, action_priority: int, 
             )
         ],
     )
-    curriculum_path = pack / "levels" / ITEMS_LEVEL / "curriculum.yaml"
-    curriculum = _yaml(curriculum_path)
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "STAMP"]}
-    _dump(curriculum_path, curriculum)
+    level_path = pack / "levels" / ITEMS_LEVEL / "level.yaml"
+    level_doc = _yaml(level_path)
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "STAMP"]}
+    _dump(level_path, level_doc)
     return _compile(pack)
 
 

@@ -1,44 +1,9 @@
 variables:
   version: '1.0'
   traits: {}
-  item_profiles: []
   declarations:
-  - id: fuel
-    readable_by: [engine, agent]
-    writable_by: [engine]
-    scope: agent
-    type: scalar
-    lifetime: episode
-    semantic_type: custom
-    exposed_to: [agent]
-    initial_value: 4.0
-    bounds: [0.0, 10.0]
-    normalization: {kind: minmax, clip: true, min: 0.0, max: 10.0}
-    description: Fuel
-  - id: gold
-    scope: agent
-    type: scalar
-    lifetime: episode
-    semantic_type: custom
-    readable_by: [engine, agent]
-    writable_by: [engine]
-    exposed_to: [agent]
-    initial_value: 5.0
-    normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
-    bounds: null
-  - id: stock
-    scope: agent
-    type: scalar
-    lifetime: episode
-    semantic_type: custom
-    readable_by: [engine, agent]
-    writable_by: [engine]
-    exposed_to: [agent]
-    initial_value: 0.0
-    normalization: {kind: minmax, min: 0.0, max: 10.0, clip: true}
-    bounds: null
   - id: price
-    scope: global
+    expression: null
     type: scalar
     lifetime: episode
     semantic_type: custom

@@ -13,6 +13,7 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -30,6 +31,7 @@ from townlet.vfs.namespace import (
     SpellingError,
     SymbolKind,
 )
+from townlet.world.expression.functions import FAMILY_COLLECTIONS, FUNCTION_SPECS
 from townlet.world.expression.references import ENTITY_NAMES
 
 CONFIGS = Path(__file__).resolve().parents[4] / "configs"
@@ -53,7 +55,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", **extra: o
         "scope": scope,
         "type": type,
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -79,8 +81,8 @@ def _write(variable_id: str, expression: str, *, composition: str = "overwrite")
 
 def _rule(variable_id: str, expression: str, *, composition: str = "overwrite") -> dict:
     write = {"variable_id": variable_id, "expression": expression, "composition": composition}
-    write.update({"condition": None, "clamp": None, "effect": None})
-    return {"id": "r", "phase": "after_effects", "condition": None, "writes": [write]}
+    write.update({"condition": None, "clamp": None, "phase": None, "priority": None, "telemetry_label": None})
+    return {"id": "r", "priority": None, "phase": "after_effects", "condition": None, "writes": [write]}
 
 
 def _effect(on_tick: list[dict], *, scope: str = "agent") -> dict:
@@ -110,9 +112,7 @@ def _pack(
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
     if declarations:
-        variables = _yaml(pack / "variables.yaml")
-        variables["variables"]["declarations"] += declarations
-        _dump(pack / "variables.yaml", variables)
+        append_members(pack, declarations)
     if writes is not None:
         actions = _yaml(pack / "actions.yaml")
         advance = next(action for action in actions["actions"]["custom_actions"] if action["name"] == "ADVANCE")
@@ -158,8 +158,9 @@ def _line_of(path: Path, needle: str, *, occurrence: int = 1) -> int:
 # -- P1-a: reserved names --------------------------------------------------------------
 
 
-def test_the_reserved_set_is_derived_from_the_engine_names_and_effect_locals() -> None:
-    assert RESERVED_NAMES == {ENGINE_TICK, *TRANSITION_WRITE.engine, *EFFECT_LOCALS, *ENTITY_NAMES}
+def test_the_reserved_set_names_engine_bindings_effect_locals_and_collection_reads() -> None:
+    operations = {name for name, spec in FUNCTION_SPECS.items() if spec.family == FAMILY_COLLECTIONS}
+    assert RESERVED_NAMES == {ENGINE_TICK, *TRANSITION_WRITE.engine, *EFFECT_LOCALS, *ENTITY_NAMES, *operations}
     assert ENGINE_AGENT_ID in RESERVED_NAMES
 
 
@@ -176,9 +177,7 @@ def test_item_state_may_reuse_a_reserved_name(tmp_path: Path) -> None:
     """`item.intensity` is a qualified reference: an item variable never collides with a bare name."""
     pack = tmp_path / "items"
     shutil.copytree(ITEMS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"].append(_decl("intensity", scope="item", profile="food"))
-    _dump(pack / "variables.yaml", variables)
+    append_members(pack, [_decl("intensity", scope="item", item_profile="apple")])
     _compile(pack)
 
 
@@ -194,7 +193,7 @@ def test_an_agent_ref_named_after_an_entity_refuses_at_its_declaration_line(tmp_
     refusal = _refusal(pack)
     (issue,) = refusal.issues
     assert f"Variable id '{entity}' is reserved" in issue.message
-    assert issue.location == f"{pack / 'variables.yaml'}:{_line_of(pack / 'variables.yaml', f'id: {entity}')}"
+    assert issue.location == f"{pack / 'groups.yaml'}:{_line_of(pack / 'groups.yaml', f'id: {entity}')}"
 
 
 def test_no_shipped_pack_declares_a_reserved_variable_id() -> None:
@@ -203,11 +202,16 @@ def test_no_shipped_pack_declares_a_reserved_variable_id() -> None:
         if ".compiled" in path.parts:
             continue
         for document in yaml.safe_load_all(path.read_text()):
-            variables = document.get("variables") if isinstance(document, dict) else None
-            if not isinstance(variables, dict):
+            if not isinstance(document, dict):
                 continue
-            for declaration in variables.get("declarations", []) or []:
-                if isinstance(declaration, dict) and declaration.get("scope") != "item" and declaration.get("id") in RESERVED_NAMES:
+            variables = document.get("variables", {})
+            groups = document.get("groups", {})
+            entries = list(variables.get("declarations", []))
+            for row in groups.get("groups", []):
+                if row["kind"] != "item":
+                    entries.extend(member for member in row["members"] if member["type"] != "collection")
+            for declaration in entries:
+                if declaration["id"] in RESERVED_NAMES:
                     declared.append((path, declaration["id"]))
     assert declared == []
 
@@ -215,12 +219,12 @@ def test_no_shipped_pack_declares_a_reserved_variable_id() -> None:
 # -- P1-b: item state is the bound item's profile ----------------------------------------
 
 
-def _items_pack(tmp_path: Path, apple_on_pickup: list[dict], *, effects: list[dict] | None = None) -> Path:
+def _items_pack(tmp_path: Path, take: list[dict], *, effects: list[dict] | None = None) -> Path:
     pack = tmp_path / "items"
     shutil.copytree(ITEMS, pack, ignore=shutil.ignore_patterns(".compiled"))
     items = _yaml(pack / "items.yaml")
     apple = next(item for item in items["items"]["item_types"] if item["id"] == "apple")
-    apple["interactions"]["on_pickup"] = apple_on_pickup
+    apple["programs"]["take"] = take
     _dump(pack / "items.yaml", items)
     if effects is not None:
         payload = _yaml(pack / "effects.yaml")
@@ -238,13 +242,14 @@ def _items_pack(tmp_path: Path, apple_on_pickup: list[dict], *, effects: list[di
     ids=["read", "write"],
 )
 def test_a_hook_naming_another_profiles_state_refuses_at_the_command_line(tmp_path: Path, command: dict) -> None:
-    """r c6: an apple (profile food) hook naming medical-only `durability` compiled and crashed with KeyError."""
+    """r c6: an apple hook naming medkit-only `durability` compiled and crashed with KeyError."""
     pack = _items_pack(tmp_path, [command])
     refusal = _refusal(pack, ITEMS_LEVEL)
     (issue,) = refusal.issues
-    assert "the bound item's profile (food) does not declare (declared by item profile(s) medical)" in issue.message
-    on_pickup = _line_of(pack / "items.yaml", "on_pickup:")
-    assert issue.location is not None and int(issue.location.rsplit(":", 1)[1]) > on_pickup
+    assert "declared by item groups [medkit]" in issue.message
+    assert "Declare 'durability' with the same type in each candidate item group [apple]" in issue.message
+    take = _line_of(pack / "items.yaml", "take:")
+    assert issue.location is not None and int(issue.location.rsplit(":", 1)[1]) > take
 
 
 def test_a_hook_reads_its_own_profiles_state(tmp_path: Path) -> None:
@@ -252,12 +257,12 @@ def test_a_hook_reads_its_own_profiles_state(tmp_path: Path) -> None:
 
 
 def test_an_item_scoped_effect_reads_only_state_every_profile_declares(tmp_path: Path) -> None:
-    """An item-scoped effect's item is chosen at run time: the intersection of the profiles is readable."""
+    """An item-scoped effect can reach every item group and reads only their shared members."""
     shared = _items_pack(tmp_path, [], effects=[_effect([{"modify": "item.condition", "value": "item.condition - 1.0"}], scope="item")])
     _compile(shared)
     shutil.rmtree(tmp_path / "items")
     partial = _items_pack(tmp_path, [], effects=[_effect([{"modify": "item.durability", "value": "1.0"}], scope="item")])
-    assert "every item profile declares" in str(_refusal(partial, ITEMS_LEVEL))
+    assert "Declare 'durability' with the same type in every item group" in str(_refusal(partial, ITEMS_LEVEL))
 
 
 def test_the_item_binding_is_the_intersection_with_one_type() -> None:
@@ -365,3 +370,18 @@ def test_an_effect_refusal_cites_the_command(tmp_path: Path) -> None:
 def test_a_retired_meter_interaction_target_names_the_bare_id(tmp_path: Path) -> None:
     pack = _pack(tmp_path, sleep_on_start=[{"modify": "bar.energy", "value": "1.0"}])
     assert "write 'energy'" in str(_refusal(pack))
+
+
+def test_an_undeclared_write_target_names_a_write_and_the_target(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, sleep_on_start=[{"modify": "ghost_target", "value": "1.0"}])
+    message = str(_refusal(pack))
+    assert "'ghost_target'" in message
+    assert "undeclared write target" in message
+    assert "cannot read" not in message
+
+
+def test_an_undeclared_read_keeps_existing_read_wording(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, sleep_on_start=[{"modify": "energy", "value": "ghost_read + 1.0"}])
+    message = str(_refusal(pack))
+    assert "'ghost_read' names no variable or item state" in message
+    assert "can read" in message

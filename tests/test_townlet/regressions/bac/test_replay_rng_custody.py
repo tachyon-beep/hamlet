@@ -135,7 +135,15 @@ def _flat() -> ReplayBuffer:
 
 
 def _per(*, local: bool) -> PrioritizedReplayBuffer:
-    owner = PrioritizedReplayBuffer(capacity=8, alpha=0.6, beta=0.4, beta_annealing=False, device=_CPU)
+    owner = PrioritizedReplayBuffer(
+        capacity=8,
+        alpha=0.6,
+        beta=0.4,
+        beta_annealing=False,
+        device=_CPU,
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
+    )
     owner.push_recorded(*_flat_rows())
     if local:
         owner.configure_sampling(sampling_mode=_SUCCESSIVE, rng=np.random.Generator(np.random.PCG64(719)), origin="authored")
@@ -239,7 +247,7 @@ def test_uniform_request_refuses_a_retagged_priority_policy():
         owner.sample_batch(request, lineage=None)
 
 
-@pytest.mark.parametrize("local", [False, True], ids=["global", "owned-generator"])
+@pytest.mark.parametrize("local", [False, True], ids=["constructor", "reconfigured"])
 def test_healthy_per_recorded_rows_and_both_sample_apis(local: bool) -> None:
     owner = _per(local=local)
     assert owner.readiness(_per_request()).ready
@@ -415,11 +423,14 @@ def test_direct_ambient_sample_waits_for_registered_peer(kind: str, monkeypatch:
     assert devices == ()
     assert type(invocation) is RNGDeviceInvocation
     assert len(outcome) == 1 and not isinstance(outcome[0], BaseException)
-    _assert_same_transport(live_before, owner.serialize())
+    after = owner.serialize()
+    if kind == "per":
+        assert live_before.pop("sampling_rng") != after.pop("sampling_rng")
+    _assert_same_transport(live_before, after)
     if kind == "flat":
         assert not torch.equal(ambient_before, torch.get_rng_state())
     elif kind == "per":
-        assert ambient_before != pickle.dumps(np.random.get_state())
+        assert ambient_before == pickle.dumps(np.random.get_state())
     else:
         assert ambient_before != random.getstate()
     assert peer is not None
@@ -778,7 +789,15 @@ def _publication_owner(kind: str) -> _ObservedFlatReplay | _ObservedPrioritizedR
     if kind == "flat":
         owner: _ObservedFlatReplay | _ObservedPrioritizedReplay = _ObservedFlatReplay(capacity=8, device=_CPU)
     else:
-        owner = _ObservedPrioritizedReplay(capacity=8, alpha=0.6, beta=0.4, beta_annealing=False, device=_CPU)
+        owner = _ObservedPrioritizedReplay(
+            capacity=8,
+            alpha=0.6,
+            beta=0.4,
+            beta_annealing=False,
+            device=_CPU,
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
+        )
         owner.configure_sampling(sampling_mode=_SUCCESSIVE, rng=np.random.Generator(np.random.PCG64(719)), origin="authored")
     owner.push_recorded(*_flat_rows())
     return owner
@@ -923,7 +942,15 @@ def test_owned_per_sampling_advances_only_its_transport_generator() -> None:
     state = owner.serialize()
     _assert_same_transport(ambient_before, _ambient_cpu_state())
     assert pickle.dumps(state["sampling_rng"]) != pickle.dumps(local_before)
-    restored = PrioritizedReplayBuffer(capacity=8, alpha=0.6, beta=0.4, beta_annealing=False, device=_CPU)
+    restored = PrioritizedReplayBuffer(
+        capacity=8,
+        alpha=0.6,
+        beta=0.4,
+        beta_annealing=False,
+        device=_CPU,
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
+    )
     restored.load_from_serialized(state, lineage=None)
     _assert_same_transport(state["sampling_rng"], restored.serialize()["sampling_rng"])
     first = owner.sample_batch(_per_request(), lineage=None)
@@ -952,16 +979,15 @@ def test_recurrent_priority_sampling_advances_only_its_transport_generator() -> 
     _assert_same_transport(ambient_before, _ambient_cpu_state())
 
 
-def test_direct_configured_per_uses_global_numpy_not_its_owned_generator() -> None:
-    """Healthy characterization: direct adapter keeps its selected global route."""
+def test_direct_configured_per_uses_only_its_owned_generator() -> None:
     owner = _per(local=True)
     local_before = owner.serialize()["sampling_rng"]
     python_before, numpy_before, torch_before = _ambient_cpu_state()
     batch = owner.sample(1, lineage=None)
     assert batch["observations"].shape == (1, 1)
-    _assert_same_transport(local_before, owner.serialize()["sampling_rng"])
+    assert local_before != owner.serialize()["sampling_rng"]
     assert random.getstate() == python_before
-    assert pickle.dumps(np.random.get_state()) != pickle.dumps(numpy_before)
+    assert pickle.dumps(np.random.get_state()) == pickle.dumps(numpy_before)
     assert torch.equal(torch.get_rng_state(), torch_before)
 
 
@@ -973,7 +999,7 @@ def test_global_sample_primitives_advance_their_selected_ambient_stream() -> Non
 
     numpy_before = pickle.dumps(np.random.get_state())
     _per(local=False).sample(1, lineage=None)
-    assert pickle.dumps(np.random.get_state()) != numpy_before
+    assert pickle.dumps(np.random.get_state()) == numpy_before
 
     python_before = random.getstate()
     _sequence_direct().sample_sequences(1, 2, lineage=None)

@@ -68,7 +68,7 @@ def build_token_observation_encoder(env: VectorizedHamletEnv) -> TokenObservatio
 
     item_type = spec.get_type("item")
     if item_type is not None and item_type.capacity > 0:
-        publishers.append(ItemTokenPublisher(item_type, layout_for("item"), env.substrate, _owner_slot_capacity(env)))
+        publishers.append(ItemTokenPublisher(item_type, layout_for("item"), env.substrate, _owner_slot_capacity(env), device))
 
     effect_type = spec.get_type("effect")
     if effect_type is not None and effect_type.capacity > 0:
@@ -181,15 +181,11 @@ def _split_variable_element_slots(
 
 
 def _owner_slot_capacity(env: VectorizedHamletEnv) -> int:
-    """Denominator for normalized owner/slot coordinates.
-
-    The declared per-agent inventory size; 1 when no items catalog is declared (the
-    publishers refuse a capacity below 1 rather than dividing by zero).
-    """
+    """Use the declared projection size to normalize a published slot coordinate."""
     catalog = env.universe.items_catalog
-    if catalog is None:
+    if catalog is None or catalog.projection is None:
         return 1
-    return max(1, int(catalog.max_items_per_agent))
+    return next(spec.capacity for spec in catalog.collections if spec.kind == "agent" and spec.path == catalog.projection)
 
 
 class TokenObservationEncoder:
@@ -257,6 +253,7 @@ class TokenObservationEncoder:
         `.view()` of the flat slice — raises on copy, never `.reshape()`.
         """
         observation = torch.zeros((batch_size, self._spec.total_dims), dtype=torch.float32, device=self._device)
+        ctx = ctx.for_publication()
         for type_layout in self._spec.compact_layout().types:
             if type_layout.capacity > 0:
                 rows = observation[:, type_layout.start : type_layout.end].view(

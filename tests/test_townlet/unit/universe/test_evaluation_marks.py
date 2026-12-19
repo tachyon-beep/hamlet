@@ -17,11 +17,10 @@ def _variable(identifier, *, scope="global", expression=None, initial_value=0.0,
         "scope": scope,
         "type": type,
         "lifetime": "episode",
-        "semantic_type": "custom",
         "exposed_to": [],
         "bounds": None,
         "initial_value": initial_value,
-        **({"expression": expression} if expression is not None else {}),
+        "expression": expression,
     }
 
 

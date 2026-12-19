@@ -9,9 +9,19 @@ import torch.nn as nn
 import torch.nn.functional as F  # noqa: N812
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
+from townlet.agent.token_input import FlatItemSelector
 from townlet.agent.token_input import TokenInputAssembler as _TokenInputAssembler
 from townlet.config.brain_config import Activation, BrainConfig, TokenSetConfig
-from townlet.universe.dto.token_spec import catalog_selected_types, identity_table_keys, slot_key_rows
+from townlet.universe.dto.token_spec import (
+    PAYLOAD_SCHEMAS,
+    VALUE_BLOCK_WIDTH,
+    catalog_selected_types,
+    identity_keys,
+    identity_table_keys,
+    normalized_slot,
+    slot_key_rows,
+)
+from townlet.vfs.schema import VariableScope
 
 if TYPE_CHECKING:
     from townlet.universe.dto.token_spec import TokenSpec
@@ -26,6 +36,51 @@ class _TokenTypeLayout(NamedTuple):
     compact_row_width: int
     start: int
     end: int
+
+
+class _ItemMember(NamedTuple):
+    """Contiguous rows of one exposed member in owner order."""
+
+    start: int
+    end: int
+    cyclic: bool
+
+
+_MEMBER_FEATURES = PAYLOAD_SCHEMAS["variable_element"]
+_MEMBER_VALUE = 1 + _MEMBER_FEATURES.index("value_0")  # expanded rows start with presence
+
+
+def _compile_item_members(spec: TokenSpec) -> tuple[_ItemMember, ...]:
+    """Validate the compiled gather once. Slot indices are addresses only, never embedding keys."""
+    variables = spec.get_type("variable_element")
+    if variables is None:
+        return ()
+    indices = [b.slot_index for b in variables.slot_bindings if b.scope is VariableScope.ITEM]
+    if not indices:
+        return ()
+    items = spec.get_type("item")
+    if items is None or items.capacity == 0 or len(indices) % items.capacity:
+        raise ValueError("Each exposed item member requires one row per item slot")
+    keys = identity_keys(spec)["variable_element"]
+    contexts = variables.slot_context_payloads
+    owner = _MEMBER_FEATURES.index("owner_slot")
+    width = _MEMBER_FEATURES.index("value_width_used")
+    members = []
+    for offset in range(0, len(indices), items.capacity):
+        start = indices[offset]
+        used = contexts[start][width] * VALUE_BLOCK_WIDTH
+        if used not in (1, 2):
+            raise ValueError("An item member needs a scalar or sine/cosine value")
+        for slot, index in enumerate(indices[offset : offset + items.capacity]):
+            if (
+                index != start + slot
+                or keys[index] != keys[start]
+                or contexts[index][width] != contexts[start][width]
+                or contexts[index][owner] != normalized_slot(slot, items.capacity)
+            ):
+                raise ValueError("Item member rows must be contiguous and ordered by owner slot")
+        members.append(_ItemMember(start, start + items.capacity, used == 2))
+    return tuple(members)
 
 
 class TokenSetEncoder(nn.Module):
@@ -91,6 +146,12 @@ class TokenSetEncoder(nn.Module):
         self.obs_dim = token_spec.total_dims
         self.token_embed_dim = token_embed_dim
         self.input_assembler = _TokenInputAssembler(token_spec)
+        self._item_members: tuple[_ItemMember, ...] = ()
+        self._member_layout: _TokenTypeLayout | None = None
+        if config.item_join == "members":
+            self._item_members = _compile_item_members(token_spec)
+            if self._item_members:
+                self._member_layout = next(layout for layout in layouts if layout.type_name == "variable_element")
 
         # Keep linear modules and their creation order unchanged for retained state/RNG identity.
         if row_encoder.mode == "linear":
@@ -195,6 +256,39 @@ class TokenSetEncoder(nn.Module):
         """The live roster this network was built for, in engine-canonical order."""
         return tuple(layout.type_name for layout in self._layouts)
 
+    def _joined_members(self, rows: torch.Tensor) -> torch.Tensor:
+        """Bind each value to its descriptor and optional identity before summing by item.
+
+        A sum of affine projections alone loses which member supplied which value.
+        The original member tokens and the two slot coordinates remain in the set.
+        """
+        project = self.encoders["variable_element"]
+        if isinstance(project, nn.Sequential):
+            project = project[0]
+        identities = self._identity_rows("variable_element", None)
+        total = None
+        for start, end, cyclic in self._item_members:
+            member = rows[:, start:end]
+            projection = cast(torch.Tensor, project(member[:, :, 1:]))
+            if identities is not None:
+                projection = projection + identities[start:end]
+            part = projection * member[:, :, _MEMBER_VALUE : _MEMBER_VALUE + 1]
+            if cyclic:
+                # The sine and cosine need different coefficients. At width one
+                # rotation is the identity, so use a distinct bounded transform.
+                if projection.shape[-1] > 1:
+                    second = projection.roll(1, dims=-1)
+                else:
+                    second = projection.tanh()
+                part = part + second * member[:, :, _MEMBER_VALUE + 1 : _MEMBER_VALUE + 2]
+            part = part * (member[:, :, :1] > 0.5)
+            if total is None:
+                total = part
+            else:
+                total = total + part
+        assert total is not None
+        return total
+
     def _embed_tokens(self, obs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Slice the flat vector per type, embed, and concatenate the mixed set.
 
@@ -207,16 +301,25 @@ class TokenSetEncoder(nn.Module):
         batch_size = obs.shape[0]
         embedded_parts: list[torch.Tensor] = []
         presence_parts: list[torch.Tensor] = []
+        member_rows = joined = None
+        if self._member_layout is not None:
+            v = self._member_layout
+            dynamic = obs[:, v.start : v.end].view(batch_size, v.capacity, v.compact_row_width)
+            member_rows = self.input_assembler.expand_type(v.type_name, dynamic)
+            joined = self._joined_members(member_rows)
         for layout in self._layouts:
             # `.view()` raises on copy (Global Constraints) — the flat slice of a
             # contiguous [batch, obs_dim] tensor reshapes without one.
             dynamic_rows = obs[:, layout.start : layout.end].view(batch_size, layout.capacity, layout.compact_row_width)
-            rows = self.input_assembler.expand_type(layout.type_name, dynamic_rows)
+            if member_rows is not None and layout.type_name == "variable_element":
+                rows = member_rows
+            else:
+                rows = self.input_assembler.expand_type(layout.type_name, dynamic_rows)
             presence_parts.append(rows[:, :, 0] > 0.5)
             selector = None
             if layout.type_name in self._selected_tables:
                 selector = self.input_assembler.context_indices(layout.type_name, dynamic_rows)
-            embedded = self._encode_rows(layout.type_name, rows[:, :, 1:], selector) + self.type_embeddings[layout.type_name]
+            embedded = self._encode_rows(layout.type_name, rows[:, :, 1:], selector, joined) + self.type_embeddings[layout.type_name]
             embedded_parts.append(embedded)
             del rows
         return torch.cat(embedded_parts, dim=1), torch.cat(presence_parts, dim=1)
@@ -230,13 +333,20 @@ class TokenSetEncoder(nn.Module):
             parts.append(self.input_assembler.expand_type(layout.type_name, dynamic_rows)[:, :, 0] > 0.5)
         return torch.cat(parts, dim=1)
 
-    def _encode_rows(self, type_name: str, payload: torch.Tensor, selector: torch.Tensor | None) -> torch.Tensor:
+    def _encode_rows(
+        self, type_name: str, payload: torch.Tensor, selector: torch.Tensor | None, joined: torch.Tensor | None
+    ) -> torch.Tensor:
         """Project one type's rows, injecting each row's identity embedding where it binds to content.
 
         ``selector`` is the catalog entry each row of a catalog-selected type names ([batch,
         capacity]); a static type's rows read their keys' rows instead."""
         encoder = self.encoders[type_name]
         slots = self._identity_rows(type_name, selector)
+        if type_name == "item" and joined is not None:
+            if slots is None:
+                slots = joined
+            else:
+                slots = slots + joined
         if slots is None:
             return cast(torch.Tensor, encoder(payload))
         if self._slot_inside_row_encoder:
@@ -388,8 +498,18 @@ class QNetwork(nn.Module):
             self._frame_layers: tuple[nn.Module, ...] = (self.encoder,)
             width = encoder.token_embed_dim
         else:
+            flat_width = obs_dim
+            item = None
+            if token_spec is not None:
+                item = token_spec.get_type("item")
+            self.flat_selector: FlatItemSelector | None = None
+            if token_spec is not None and item is not None and item.uses_catalog:
+                if token_spec.total_dims != obs_dim:
+                    raise ValueError("A flat item selector requires a compiled TokenSpec matching obs_dim")
+                self.flat_selector = FlatItemSelector(token_spec)
+                flat_width = self.flat_selector.width
             layers, width = _hidden_layers(
-                obs_dim, encoder.hidden, activation=encoder.activation, layer_norm=encoder.layer_norm, dropout=encoder.dropout
+                flat_width, encoder.hidden, activation=encoder.activation, layer_norm=encoder.layer_norm, dropout=encoder.dropout
             )
             if head.type == "dueling_q":
                 self.shared = nn.Sequential(*layers)
@@ -399,6 +519,8 @@ class QNetwork(nn.Module):
                 # its state keys is independent of where the memory is inserted.
                 self._frame_layers = self._register_numbered_layers(layers, start=0)
                 flat_layer_count = len(layers)
+            if self.flat_selector is not None:
+                self._frame_layers = (self.flat_selector, *self._frame_layers)
 
         memory = config.memory
         self.lstm: StackedLSTM | None = None
@@ -411,7 +533,9 @@ class QNetwork(nn.Module):
         self.advantage_stream: nn.Sequential | None = None
         self._q_layers: tuple[nn.Module, ...] = ()
         if head.type == "q":
-            layers, out_width = _hidden_layers(width, head.hidden, activation="relu", layer_norm=True, dropout=0.0)
+            layers, out_width = _hidden_layers(
+                width, head.hidden, activation=head.activation, layer_norm=head.layer_norm, dropout=head.dropout
+            )
             layers.append(nn.Linear(out_width, action_dim))
             if encoder.type == "flat_mlp":
                 self._q_layers = self._register_numbered_layers(layers, start=flat_layer_count)

@@ -39,11 +39,20 @@ def resolve_value(value: object, *, site: str, operands: Mapping[str, Expr]) -> 
     Site names locate operands during lowering and do not enter the resulting value.
     A resolver site that cannot be tied back to a field is a compiler error.
     """
+    return resolve_values({site: value}, operands=operands)[site]
+
+
+def resolve_values(values: Mapping[str, object], *, operands: Mapping[str, Expr]) -> dict[str, ResolvedValue]:
+    """Resolve declarations by site, keeping each snapshot separate.
+
+    The field walk assigns each operand to its declaration. Both member names
+    and nested mapping keys can contain the separators used in site strings.
+    """
     consumed: set[str] = set()
-    tree = _freeze(value, site, operands, consumed)
+    resolved = {site: ResolvedValue(_freeze(value, site, operands, consumed)) for site, value in values.items()}
     if missing := operands.keys() - consumed:
         raise ValueError(f"Identity has no declaration field for checked operand {min(missing)!r}")
-    return ResolvedValue(tree)
+    return resolved
 
 
 def _member_site(site: str, member: object) -> str:
@@ -81,13 +90,21 @@ def _freeze(value: object, site: str, operands: Mapping[str, Expr], consumed: se
                 options = field.json_schema_extra
             if options.get("identity") is False:
                 continue
+            if options.get("identity_if_present") is True and name not in value.model_fields_set:
+                continue
             members.append(
                 (
                     name,
                     _freeze_field(getattr(value, name), _member_site(site, field.alias or name), operands, consumed, options),
                 )
             )
-        return ("model", type(value).__qualname__, tuple(members))
+        # A model can pin a persisted identity tag across Python renames. Subclasses keep their own identity.
+        attributes = vars(type(value))
+        if "_identity_tag" in attributes:
+            tag = attributes["_identity_tag"]
+        else:
+            tag = type(value).__qualname__
+        return ("model", tag, tuple(members))
     if is_dataclass(value) and not isinstance(value, type):
         return (
             "record",

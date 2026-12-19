@@ -1,6 +1,6 @@
 """`self` and `target` name what a pipeline binds; a command naming the wrong entity refuses at compile.
 
-In an item interaction (`on_pickup`, `on_use`, `on_drop`, local and inventory commands) `self` is the
+In an item interaction (a program invoked on a ground or a collected item) `self` is the
 item's arena row and `target` the acting agent. An agent-scoped effect spawned on `self` there
 attached to the item's row read as an agent row: with three worlds, world 1's apple (row 13)
 raised at runtime as "agent 13 in world 13". It now refuses at the command, located, and
@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -56,7 +57,7 @@ def _pack(tmp_path: Path, *, effects: Sequence[dict[str, Any]] = ()) -> Path:
 def _edit_apple(pack: Path, mutate: Callable[[dict[str, Any]], None]) -> Path:
     path = pack / "items.yaml"
     payload = yaml.safe_load(path.read_text())
-    mutate(next(item for item in payload["items"]["item_types"] if item["id"] == "apple")["interactions"])
+    mutate(next(item for item in payload["items"]["item_types"] if item["id"] == "apple")["programs"])
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     return path
 
@@ -81,35 +82,29 @@ def _spawn(effect_id: str, target: str) -> dict[str, Any]:
     return {"spawn_effect": effect_id, "target": target, "intensity": 1.0}
 
 
-def _verb(name: str, command: dict[str, Any]) -> list[dict[str, Any]]:
-    return [{"name": name, "description": "probe", "effects": [command]}]
+# The first three names have existing commands in the smoke pack. The
+# remaining two exercise author-chosen ground and collection action names.
+ITEM_PIPELINES = {"take": 2, "use": 1, "release": 2, "inspect": 0, "unwrap": 0}
 
 
-ITEM_PIPELINES: dict[str, tuple[Callable[[dict[str, Any], dict[str, Any]], None], str]] = {
-    "on_pickup": (lambda interactions, command: interactions["on_pickup"].append(command), "on_pickup[0]"),
-    "on_use": (lambda interactions, command: interactions["on_use"].append(command), "on_use[1]"),
-    "on_drop": (lambda interactions, command: interactions["on_drop"].append(command), "on_drop[0]"),
-    "local_commands": (
-        lambda interactions, command: interactions.__setitem__("local_commands", _verb("PROBE_LOCAL", command)),
-        "local_commands[0].effects[0]",
-    ),
-    "inventory_commands": (
-        lambda interactions, command: interactions.__setitem__("inventory_commands", _verb("PROBE_HELD", command)),
-        "inventory_commands[0].effects[0]",
-    ),
-}
+def _add_to_program(pack: Path, hook: str, command: dict[str, Any]) -> Path:
+    if hook in {"inspect", "unwrap"}:
+        source = {"type": "ground", "at": "here"} if hook == "inspect" else {"type": "collection", "path": "bag", "slot": 0}
+        action = {"name": f"PROBE_{hook.upper()}", "source": source, "where": "true", "run": hook, "description": None}
+        _edit_yaml(pack / "items.yaml", lambda payload: payload["items"]["actions"].append(action))
+    return _edit_apple(pack, lambda programs: programs.setdefault(hook, []).append(command))
 
 
 @pytest.mark.parametrize("hook", sorted(ITEM_PIPELINES))
 def test_agent_effect_on_self_in_an_item_interaction_refuses_at_the_target(tmp_path: Path, hook: str) -> None:
     pack = _pack(tmp_path)
-    add, origin = ITEM_PIPELINES[hook]
-    items_yaml = _edit_apple(pack, lambda interactions: add(interactions, _spawn("food_poisoning", "self")))
+    origin = f"{hook}[{ITEM_PIPELINES[hook]}]"
+    items_yaml = _add_to_program(pack, hook, _spawn("food_poisoning", "self"))
 
     message = _refusal(pack)
 
     assert "[EFFECT-SPAWN-TARGET]" in message, message
-    assert f"items.yaml:{_line(items_yaml, 'target: self')} - items:item_types[0].interactions.{origin}" in message, message
+    assert f"items.yaml:{_line(items_yaml, 'target: self')} - items:item_types[0].programs.{origin}" in message, message
     assert "spawn_effect 'food_poisoning' is agent-scoped and attaches to an agent" in message, message
     assert "target 'self' is the item in an item interaction" in message, message
     assert 'Write target: "target" to spawn it on the acting agent.' in message, message
@@ -118,8 +113,7 @@ def test_agent_effect_on_self_in_an_item_interaction_refuses_at_the_target(tmp_p
 @pytest.mark.parametrize("hook", sorted(ITEM_PIPELINES))
 def test_agent_effect_on_target_in_an_item_interaction_compiles(tmp_path: Path, hook: str) -> None:
     pack = _pack(tmp_path)
-    add, _ = ITEM_PIPELINES[hook]
-    _edit_apple(pack, lambda interactions: add(interactions, _spawn("food_poisoning", "target")))
+    _add_to_program(pack, hook, _spawn("food_poisoning", "target"))
 
     _compile(pack)
 
@@ -127,12 +121,12 @@ def test_agent_effect_on_target_in_an_item_interaction_compiles(tmp_path: Path, 
 def test_item_effect_on_target_in_an_item_interaction_refuses_naming_self(tmp_path: Path) -> None:
     """The symmetric mismatch: `target` is the acting agent, whose row read as an item row is another item."""
     pack = _pack(tmp_path)
-    items_yaml = _edit_apple(pack, lambda interactions: interactions["on_use"].append(_spawn("wear_and_tear", "target")))
+    items_yaml = _edit_apple(pack, lambda programs: programs["use"].append(_spawn("wear_and_tear", "target")))
 
     message = _refusal(pack)
 
     assert "[EFFECT-SPAWN-TARGET]" in message, message
-    assert f"items.yaml:{_line(items_yaml, 'target: target')} - items:item_types[0].interactions.on_use[1]" in message, message
+    assert f"items.yaml:{_line(items_yaml, 'target: target')} - items:item_types[0].programs.use[1]" in message, message
     assert "is item-scoped and attaches to an item, but target 'target' is the acting agent" in message, message
     assert 'Write target: "self" to spawn it on the item.' in message, message
 
@@ -141,7 +135,7 @@ def test_item_effect_on_target_in_an_item_interaction_refuses_naming_self(tmp_pa
 def test_matching_and_world_scoped_spawns_in_an_item_interaction_compile(tmp_path: Path, effect_id: str, target: str) -> None:
     """An item effect on the item, and a global effect (it lives in the spawning world) from either name."""
     pack = _pack(tmp_path)
-    _edit_apple(pack, lambda interactions: interactions["on_use"].append(_spawn(effect_id, target)))
+    _edit_apple(pack, lambda programs: programs["use"].append(_spawn(effect_id, target)))
 
     _compile(pack)
 
@@ -149,17 +143,17 @@ def test_matching_and_world_scoped_spawns_in_an_item_interaction_compile(tmp_pat
 def test_nested_mismatch_is_located_at_the_nested_command(tmp_path: Path) -> None:
     pack = _pack(tmp_path)
     command = {"if": "energy < 0.5", "then": [_spawn("food_poisoning", "self")], "else": []}
-    items_yaml = _edit_apple(pack, lambda interactions: interactions["on_use"].append(command))
+    items_yaml = _edit_apple(pack, lambda programs: programs["use"].append(command))
 
     message = _refusal(pack)
 
     assert "[EFFECT-SPAWN-TARGET]" in message, message
-    assert f"items.yaml:{_line(items_yaml, 'target: self')} - items:item_types[0].interactions.on_use[1].then[0]" in message, message
+    assert f"items.yaml:{_line(items_yaml, 'target: self')} - items:item_types[0].programs.use[1].then[0]" in message, message
 
 
-def test_inventory_loop_rebinds_target_to_the_item(tmp_path: Path) -> None:
-    """Inside `for_each: inventory_items` from an agent effect, `target` is the loop's item."""
-    loop = {"for_each": "inventory_items", "do": [_spawn("food_poisoning", "target")]}
+def test_collection_loop_rebinds_target_to_the_item(tmp_path: Path) -> None:
+    """Inside `for_each: bag` from an agent effect, `target` is the loop's item."""
+    loop = {"for_each": "bag", "do": [_spawn("food_poisoning", "target")]}
     pack = _pack(tmp_path, effects=[_effect("hoarder", "agent", on_spawn=[loop])])
 
     message = _refusal(pack)
@@ -198,7 +192,7 @@ def test_active_effects_collection_refuses_in_every_command_pipeline(tmp_path: P
     loop = {"for_each": "active_effects", "do": [{"modify": "energy", "value": "energy - 0.1"}]}
     pack = _pack(tmp_path)
     if site == "item_interaction":
-        _edit_apple(pack, lambda interactions: interactions["on_use"].append(loop))
+        _edit_apple(pack, lambda programs: programs["use"].append(loop))
     elif site == "affordance_interaction":
         _edit_yaml(
             pack / "levels" / LEVEL / "affordances.yaml",
@@ -213,18 +207,68 @@ def test_active_effects_collection_refuses_in_every_command_pipeline(tmp_path: P
     assert "would run its body on the agent's own row once per active effect" in message, message
 
 
-@pytest.mark.parametrize("collection", ["inventory_items"])
-def test_self_indexed_collection_in_an_item_interaction_refuses(tmp_path: Path, collection: str) -> None:
-    """`inventory_items` reads `self` as an agent row; in an item interaction `self` is the item."""
+def test_collection_in_an_item_interaction_binds_the_worlds_agent(tmp_path: Path) -> None:
     pack = _pack(tmp_path)
-    loop = {"for_each": collection, "do": [{"modify": "energy", "value": "energy - 0.1"}]}
-    items_yaml = _edit_apple(pack, lambda interactions: interactions["on_use"].append(loop))
+    loop = {"for_each": "bag", "do": [{"modify": "energy", "value": "energy - 0.1"}, {"remove_item": "item"}]}
+    _edit_apple(pack, lambda programs: programs["use"].append(loop))
+    _compile(pack)
+
+
+def test_remove_item_without_binding_refuses(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, effects=[_effect("wipe", "agent", on_spawn=[{"remove_item": "item"}])])
+    message = _refusal(pack)
+    assert "remove_item" in message and "bound item" in message
+
+
+@pytest.mark.parametrize(
+    ("command", "suffix"),
+    [
+        ({"attach": "item", "to": "self"}, ""),
+        ({"for_each": "bag", "do": [{"attach": "item", "to": "target"}]}, ".do[0]"),
+        (
+            {"spawn_item": "coin", "position": "target", "quantity": 1, "do": [{"attach": "item", "to": "target"}]},
+            ".do[0]",
+        ),
+        ({"for_each": "all_agents", "do": [{"attach": "item", "to": "self"}]}, ".do[0]"),
+    ],
+)
+def test_an_anchor_that_can_only_be_the_bound_item_refuses_at_the_command(tmp_path: Path, command: dict[str, Any], suffix: str) -> None:
+    pack = _pack(tmp_path)
+    _edit_apple(pack, lambda programs: programs["use"].append(command))
+    message = _refusal(pack)
+    assert "[COMMAND-ENTITY]" in message and "items.yaml:" in message
+    assert f"items:item_types[0].programs.use[1]{suffix}" in message
+    assert "attach" in message and ("itself" in message or "same item" in message)
+
+
+@pytest.mark.parametrize("anchor", ["self", "target"])
+def test_an_item_effect_cannot_attach_its_own_item_to_itself(tmp_path: Path, anchor: str) -> None:
+    pack = _pack(tmp_path, effects=[_effect("anchor", "item", on_spawn=[{"attach": "item", "to": anchor}])])
+    message = _refusal(pack)
+    assert "[COMMAND-ENTITY]" in message and "effects.yaml:" in message
+    assert "effects:effect_definitions[6].on_spawn[0]" in message
+    assert "attach" in message and ("itself" in message or "same item" in message)
+
+
+@pytest.mark.parametrize("anchor", ["self", "target"])
+def test_an_agent_loop_keeps_a_new_items_binding_separate_from_its_creator(tmp_path: Path, anchor: str) -> None:
+    pack = _pack(tmp_path)
+    loop = {"for_each": "all_agents", "do": [{"attach": "item", "to": anchor}]}
+    command = {"spawn_item": "coin", "position": "target", "quantity": 1, "do": [loop]}
+    _edit_apple(pack, lambda programs: programs["use"].append(command))
+    _compile(pack)
+
+
+def test_removal_cannot_be_followed_by_a_read_of_the_deleted_item(tmp_path: Path) -> None:
+    pack = _pack(tmp_path)
+    _edit_apple(
+        pack,
+        lambda programs: programs["use"].extend([{"remove_item": "item"}, {"modify": "energy", "value": "energy + item.freshness"}]),
+    )
 
     message = _refusal(pack)
 
-    assert "[COMMAND-ENTITY]" in message, message
-    assert f"items.yaml:{_line(items_yaml, f'for_each: {collection}')} - items:item_types[0].interactions.on_use[1]" in message
-    assert f"for_each '{collection}' is resolved from self as an agent, but self is the item in an item interaction" in message
+    assert "remove_item" in message and "last" in message
 
 
 def test_spawn_target_naming_no_entity_refuses(tmp_path: Path) -> None:
@@ -241,7 +285,7 @@ def test_spawn_target_naming_no_entity_refuses(tmp_path: Path) -> None:
 @pytest.mark.parametrize("position", ["self", "random"])
 def test_spawn_item_position_from_an_unbound_self_refuses(tmp_path: Path, position: str) -> None:
     """`self` and `random` place from self, which a global effect does not bind."""
-    command = {"spawn_item": "apple", "position": position, "quantity": 1}
+    command = {"spawn_item": "apple", "position": position, "quantity": 1, "do": []}
     pack = _pack(tmp_path, effects=[_effect("harvest", "global", on_spawn=[command])])
 
     message = _refusal(pack)
@@ -253,15 +297,14 @@ def test_spawn_item_position_from_an_unbound_self_refuses(tmp_path: Path, positi
 def test_typed_reference_target_is_held_to_the_effect_scope(tmp_path: Path) -> None:
     """An `agent_ref` target expression names an agent; an item-scoped effect cannot attach to it."""
     pack = _pack(tmp_path)
-    variables = pack / "variables.yaml"
+    variables = pack / "groups.yaml"
     payload = yaml.safe_load(variables.read_text())
-    payload["variables"]["declarations"].append(
+    agent_members(payload).append(
         {
             "id": "buddy",
-            "scope": "agent",
             "type": "agent_ref",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "bounds": None,
             "initial_value": None,
             "readable_by": ["engine"],
@@ -270,7 +313,7 @@ def test_typed_reference_target_is_held_to_the_effect_scope(tmp_path: Path) -> N
         }
     )
     variables.write_text(yaml.safe_dump(payload, sort_keys=False))
-    items_yaml = _edit_apple(pack, lambda interactions: interactions["on_use"].append(_spawn("wear_and_tear", "buddy")))
+    items_yaml = _edit_apple(pack, lambda programs: programs["use"].append(_spawn("wear_and_tear", "buddy")))
 
     message = _refusal(pack)
 

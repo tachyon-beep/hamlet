@@ -21,7 +21,6 @@ def minimal_compiled_universe_with_profiles(tmp_path: Path):
         "variables": {
             "version": "1.0",
             "traits": {},
-            "item_profiles": [],
             "declarations": [
                 {
                     "readable_by": ["engine", "agent"],
@@ -30,7 +29,7 @@ def minimal_compiled_universe_with_profiles(tmp_path: Path):
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "persistent",
-                    "semantic_type": "custom",
+                    "expression": None,
                     "exposed_to": [],
                     "bounds": None,
                     "initial_value": 0,
@@ -42,7 +41,7 @@ def minimal_compiled_universe_with_profiles(tmp_path: Path):
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "persistent",
-                    "semantic_type": "custom",
+                    "expression": None,
                     "exposed_to": [],
                     "bounds": None,
                     "initial_value": 0.0,
@@ -70,7 +69,6 @@ def minimal_compiled_universe_with_effects(tmp_path: Path):
         "variables": {
             "version": "1.0",
             "traits": {},
-            "item_profiles": [],
             "declarations": [
                 {
                     "readable_by": ["engine", "agent"],
@@ -79,7 +77,7 @@ def minimal_compiled_universe_with_effects(tmp_path: Path):
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "persistent",
-                    "semantic_type": "custom",
+                    "expression": None,
                     "exposed_to": [],
                     "bounds": None,
                     "initial_value": 0,

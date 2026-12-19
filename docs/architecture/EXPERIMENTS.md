@@ -3,8 +3,8 @@
 Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
 Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
 [OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
-New document. §2 and parts of §3 describe what is built; the rest is **target design** and is
-marked as such.
+The status table includes the 0.2.1 implementation. The dated rulings and sketches
+preserve the original design decisions.
 
 File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since*
 notes mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree,
@@ -16,10 +16,9 @@ John's words, Hamlet is "a system that lets you build any DRL experiment you can
 primitives and compare it against another one of a similar design", and on a 0-D stratum with one
 meter called `zyjkl` an experiment is just "what are you measuring and what are you calling done".
 
-The reference experiments found that the three gaps touching every experiment are all in this
-layer, not in world physics: no declared measure, no way to compare two experiments, and no
-starter tier for the training setup (REFERENCE_EXPERIMENTS.md, "What the three say about the
-gaps").
+The reference experiments identified three gaps. In 0.2.1 authors can declare episode
+measures and compare two published policies on one of them. A starter tier for training
+settings remains open. See the [reference experiment audit](REFERENCE_EXPERIMENTS.md).
 
 ---
 
@@ -29,15 +28,15 @@ gaps").
 | --- | --- | --- |
 | "Done" as authored success and failure terminals | Built | `docs/config-schemas/terminals.md`; UAC.md §4.7 |
 | Step cap, budget and shutdown as explicit cut reasons, not terminals | Built | RUNTIME.md §6; `max_steps_per_episode` bootstraps from the stored successor |
-| Reward as declared drive terms (extrinsic, shaping, potential, intrinsic) | Built | `universe/compilers/rewards.py`; `docs/config-schemas/drive.md` |
-| Evaluation of one checkpoint under a declared protocol, per drive term | Built, but not held out: it scores the checkpoint's training roster | `demo/policy_evaluation.py:1-16`; `scripts/evaluate_policy.py`; 00f971ec: `demo/policy_evaluation.py:108-115` |
-| A held-out world set per experiment (q56) | Ruled, not built | no world set in `config/evaluation_config.py` at 00f971ec; RUNTIME.md §10 |
-| Learning check (#8): trained policy against random and wait-only | Built (#125) | 00f971ec: `scripts/learning_check/`, README.md:43-56; scored on the training roster and extrinsic return, so not held out (q56) and not a declared measure (q19) |
-| Evaluation reports which terminal fired | Not built: reports survival steps and done/max_steps | `demo/policy_evaluation.py:89-90, 161-165` |
-| Curriculum clock and curiosity annealing read a declared measure (q19) | Ruled, not built: they read survival time | `curriculum/completion.py:172-177`; `curriculum/static.py:20`; `exploration/adaptive_intrinsic.py:211-244` |
-| Declared measures (read outside the simulation; user tier, q16) | Target, not built | none in `src/` |
-| Comparing two experiments of similar design | Target, not built | `policy_evaluation.py` "makes no learning-quality claim; that needs a declared cohort" (`:15-16`) |
-| Settings tiers (define / operator config / user settings) | Target, not built: every setting is a pack declaration | COMPILER.md §11.2 |
+| Reward from drive terms and learner curiosity | Built | [Drive](../config-schemas/drive.md), [learner](../config-schemas/learner.md#curiosity) |
+| Evaluation of one checkpoint or named baseline under a declared protocol, per drive term | Built | `demo/policy_evaluation.py`, `scripts/evaluate_policy.py` |
+| A held-out world set per experiment (q56) | Built in 0.2.1 | [Evaluation declarations](../config-schemas/evaluation.md), RUNTIME.md §10 |
+| Learning check (#8) | Built with held-out worlds and declared measures | [Three training seeds per arm, random and WAIT baselines, paired Delirium treatment](../experiments/learning-0.2.1.md) |
+| Evaluation reports which terminal fired | Built in 0.2.1, including the declared outcome and success rate | [Episode results](../config-schemas/evaluation.md#episode-results) |
+| Curriculum clock and curiosity annealing read a declared measure (q19) | Built | [Clock](../config-schemas/measures.md#measure-progress), [annealing](../config-schemas/learner.md#annealing) |
+| Declared episode measures (user tier, q16) | Built for training, evaluation and `check` | [Measure declarations](../config-schemas/measures.md) |
+| Comparing two experiments of similar design | Built for two runs and one declared measure | [Comparison command](../config-schemas/comparison.md) |
+| Settings tiers (define / operator config / user settings) | Target, not built: every setting is a pack declaration. A launch may override the run seed and its episode bound, recorded in the run (#89) | COMPILER.md §11.2; [launch overrides](../config-schemas/run.md#launch-overrides) |
 | Starter tier for brain, learner, evaluation and run | Target, not built | REFERENCE_EXPERIMENTS.md §1 ("The honest count") |
 | Changing the experiment during a run (CAC, a sixth pillar, q45) | Target, not built | none in `src/`; `StaticCurriculum` never leaves stage 0 (RUNTIME.md §7); CAC.md |
 | Evolutionary primitives (selection, mutation, elitism; set ruled in q21, built after per-brain learners) | Target, not built | `population/base.py:4-5` promises them; nothing implements them |
@@ -81,27 +80,16 @@ success and which mean failure; the engine has no notion of survival, death or w
 the step cap is a **cut**, not a terminal: the capped transition bootstraps from its stored
 successor (RUNTIME.md §6).
 
-Survival still leaks in where the runtime judges how well an agent is doing:
-
-- **the curriculum completion clock** reads survival time (`curriculum/completion.py:172-177`,
-  `curriculum/static.py:20`), so a pack whose success terminal ends episodes early reads as
-  failing. Latent today because the curriculum is static;
-- **adaptive RND curiosity annealing** reads survival time (`exploration/adaptive_intrinsic.py:211-244`).
-  Live today for any pack using `adaptive_rnd`;
-- **evaluation reports** give survival steps and done/max_steps, never which terminal fired
-  (`demo/policy_evaluation.py:89-90, 161-165`). The authored outcome is carried on every lane
-  outcome, stored in the metrics database and plotted in TensorBoard, but no learning schedule
-  or evaluation report reads it (RUNTIME.md §7).
-
-> **Proposal (accepted for the clock and annealing in q19, below):** every reader that judges progress reads a **declared measure**
-> (§3), and the default report for an episode is "which terminal fired, after how many ticks".
-> Survival time becomes one measure a survival pack may declare, not the engine's yardstick.
+The [curriculum clock](../config-schemas/measures.md#measure-progress) reads
+a measure chosen by the experiment. An early successful terminal and a failure
+of the same duration therefore give different samples under a success-rate measure.
+The static curriculum stays at stage 0. Adaptive RND uses the same sample and
+the declared direction of improvement. Duration remains available as an explicit
+choice. See [episode results](../config-schemas/evaluation.md#episode-results).
 
 > **John's ruling (12 Dec 2026, CHANGES.md q19):** the completion clock and curiosity annealing
 > read a declared measure, not survival time. Each evaluation record names the terminal that
-> fired (the evaluator fix ruled 11 Dec to land before step B, q53). *Not built yet: at 00f971ec
-> both readers still read survival time, and an evaluation record carries only `survival_steps`
-> and `end_reason` `done`/`max_steps` (`demo/policy_evaluation.py:90-91`).*
+> fired (the evaluator fix ruled 11 Dec to land before step B, q53).
 
 With several agents per world (AGENTS.md §5, step B, which John ruled on 11 Dec 2026 comes
 first), "done" splits in two: an instance can
@@ -114,11 +102,11 @@ terminal or a cut.
 
 > **John's ruling (12 Dec 2026, CHANGES.md q7):** What happens to an agent instance that finishes mid-episode is a required setting per agent group, with no default. The first option built is "leaves": presence goes false until the episode ends, and capacity stays fixed. Staying brainless and waiting stay on the list as later options.
 
-## 3. Measures (target, not built)
+## 3. Measures
 
-A **measure** is a declared quantity read **outside** the simulation: by evaluation, comparison,
-selection and curriculum. It is not visible to agents and never enters a reward unless the pack
-writes it into the drive itself.
+A **measure** records what the experimenter wants to assess. The score is never
+an observation or a reward term. A selected progress measure can affect subsequent
+curiosity weights. Only that selection and its definition gate training resume.
 
 VFS.md §10.1 draws the line this rests on:
 
@@ -129,84 +117,71 @@ VFS.md §10.1 draws the line this rests on:
 | Lives in | VFS expressions (`mean_over(...)`, VFS.md §10.2; q27) | this document |
 | May cross worlds | never (S1 isolation holds) | yes, by design |
 
-John's example, "average health of every living agent in the box", is both: inside one world it
-is an in-world reduction (`mean_over(villager, health, where: alive, empty: 0.0)`); across the
-batch it is a measure. Under S1 each box holds one agent, so the in-world form is just that
-agent's health and the batch-wide mean is a measure.
+Consider the average health of the living agents in a world. Under S1 each box holds
+one agent. A global expression variable can hold a per-world result, including an
+explicit value for the case where that agent is absent from the selection (§10 of
+[VFS](VFS.md)). A measure can then average the final value of that variable across
+completed worlds. The two empty cases are different. A world whose filter selects
+no agent still contributes its chosen value. A batch containing only external cuts
+has no eligible world and uses the measure's own `empty`.
 
-*Not built yet: q27 rules general filtered `*_over` reductions (`where:`, `empty:`) first. Main
-00f971ec instead has `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and
-`all_agents` (landed 13 Dec against q27; `world/expression/functions.py:1602-1638, 2092-2151`),
-admitted only in global expressions and global- or affordance-target rules, with no `where:` or
-`empty:`. They are to be replaced by the filtered `*_over` reductions. Under S1 each equals its
-argument.*
+### Declaring an episode measure
 
-> **Proposal (not decided):** a `measures:` declaration, each entry with
->
-> - a **source**: a terminal outcome (which fired, success rate), an episode statistic of a
->   variable or expression (final value, mean over ticks, ticks to a terminal), a drive term's
->   episode sum, or an in-world reduction;
-> - an **aggregation** across worlds and episodes (mean, median, IQM, rate) with an explicit
->   window;
-> - an explicit **empty value** where the aggregation over nothing is undefined (no hidden
->   default);
-> - a **direction** (higher or lower is better) when the measure is used to rank.
->
-> Measures are computed at each batch commit from lane outcomes and final world state (RUNTIME.md
-> §13.3), published beside the per-world outcomes, written to the metrics database, and stamped
-> into evaluation reports. They are hashed as user settings (§5): changing a measure changes what
-> you look at, not the world.
+An author can name a winning terminal, a terminal outcome, or the final value of
+a global or agent scalar. Each [measure](../config-schemas/measures.md) declares its
+source, aggregation over worlds, empty value and direction. For example, the
+[terminal goal pack](../../configs/test/terminal_goal) can use this declaration.
 
-```text
+```yaml
 measures:
-  money_rate:       {source: {terminal: rich, stat: rate}, aggregate: {over: last_100_episodes, by: mean}, better: higher}
-  ticks_to_rich:    {source: {terminal: rich, stat: ticks}, aggregate: {over: last_100_episodes, by: median}, empty: null, better: lower}
-  group_health:     {source: {expression: "mean_over(villager, health, where: alive, empty: 0.0)", stat: final}, aggregate: {by: mean}, better: higher}
+  goal_rate:
+    source: {terminal: goal, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    empty: null
+    better: higher
 ```
+
+Training takes one reading per world at batch completion. A world that ended
+early retains its last live values. An authored terminal or a cap contributes a
+sample. A budget or shutdown cut contributes none. Training publishes
+the readings, aggregate and sample count with the committed episode, alongside
+the exact declarations and their hash. Evaluation applies the same rules.
+`check` validates the declaration and samples one seeded trajectory.
+
+Rolling windows over episodes, time to terminal, medians and comparisons across
+runs are possible extensions. None are part of this declaration.
 
 > **Open question for John:** are measures part of the experiment (user settings) or of the
 > world (define)? COMPILER.md §11.2 asks the same of `terminals` and `drive`.
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q16):** Drive and terminals are define tier; measures are user settings. With q15 and q55, the drive's term list is define and its weights are user-tier fields that a CAC step may drift.
 
-The rulings on q16, q19, q20 and q55 all read declared measures, so a measures declaration is
-decided in principle; the shape sketched above (source, aggregation, empty value, direction) is
-not itself ruled. *(target, not built: no measures family at 00f971ec)*
+In 0.2.1 the declaration is an optional user setting with its own recorded identity.
+A level can replace the pack mapping, including with `measures: {}`. Reporting-only
+edits leave checkpoint resume compatible. The measure selected by
+`level.progress_measure` also contributes to `level_hash`. Changing the selection
+or its declaration requires a new run. Compare hashes before combining results.
 
-## 4. Comparing experiments (target, not built)
+## 4. Comparing experiments
 
-"Compare it against another one of a similar design" needs three things the code doesn't have.
+The [comparison command](../config-schemas/comparison.md) implements the run-against-run
+decision in q20. Give each side a pack, level and published checkpoint. Choose one declared
+measure and the number of evaluation episodes. The [Dispatch pair](../../configs/reference/README.md)
+holds the physical world fixed and changes the reward for sorting a parcel.
 
-1. **Knowing what differs.** Two experiments are "of similar design" when their identities differ
-   only in declared places. The compiler already computes per-family hashes
-   (`universe/families.py`; COMPILER.md §9). A comparison starts by listing which families' hashes
-   differ: "same world, different drive" or "same world and drive, different brain".
-2. **A cohort.** Each side is run over a declared set of seeds and worlds, so the comparison is
-   between distributions, not between two lucky runs. John's ruling (12 Dec 2026): the evaluation worlds are a held-out set declared once per experiment and shared
-   by every compared run, not inherited from each run's training roster (RUNTIME.md §10). `policy_evaluation.py` already names this
-   as the missing piece ("that needs a declared cohort", `:15-16`). *Not built yet: at 00f971ec
-   evaluation scores the checkpoint's training roster (`demo/policy_evaluation.py:108-115`), so it
-   is not held out; the learning check (#125) is scored the same way.*
-3. **A report on declared measures.** Each measure per side, with spread and the seeds used, and
-   a plain verdict only where the spread allows one.
+- The evaluator verifies each checkpoint against its own training declarations. The report
+  lists changed configuration families. A different brain, learner, training roster or reward
+  is possible. If several change together, the result describes their joint difference.
+- The comparison matches physical identity, ordered held-out worlds, the evaluation protocol
+  including the seed and time cap, and the selected measure. It pairs each world by its
+  episode sequence. A missing sample cannot become a win through the declared empty value.
+- The JSON includes the world readings and the per-episode aggregates. The mean paired
+  difference takes A minus B. The range describes these episodes from these checkpoints.
+  A claim about training variability needs independent training seeds.
 
-> **Proposal (not decided):** a `compare` command over two or more run directories (or packs plus
-> a cohort declaration) that:
-> refuses when the sides' measures are not the same declarations; prints the family-hash diff;
-> runs or reads the declared evaluation per side; reports each measure with its spread. Brain
-> scoping (AGENTS.md §4, step A) gives a second form: two brains bound to halves of one run's
-> worlds, compared under identical physics in one go.
-
-With several agents per world first (John, 11 Dec 2026), brain-vs-brain within one run waits for
-step A, which follows step B. Run-vs-run is therefore the comparison that can exist first, and
-the one the reference experiments can use until several brains land.
-
-> **Open question for John:** given that order, should run-vs-run comparison be built alongside
-> step B, or wait until both forms can ship together?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q20):** A minimal run-against-run comparison (one declared measure, the experiment's held-out worlds from q56) is built right after the evaluator fix, not left for brain-against-brain.
-> *Not built yet: there is no compare command at 00f971ec; the learning check compares its arms in
-> its own harness (`scripts/learning_check/`).*
+The [learning study](../../scripts/learning_check/PROTOCOL.md) supplies a separate protocol
+for a training-seed cohort and baselines. Comparing two brains within one run still depends
+on agent and brain scoping.
 
 ## 5. Settings tiers and no hidden defaults
 
@@ -223,21 +198,16 @@ can see and name.
 
 ### 5.2 Where it stands
 
-There is no tier mechanism in code. Every setting is a pack declaration, layered only as pack
-default versus level replacement. Enforcement is partial (COMPILER.md §11.1): unknown keys are
-refused, required fields have no default, and a source lint counts defaults across the whole
-package (`.defaults-ratchet`, 353 at 07b865072; 324 at 00f971ec). The lint cannot see annotated
-Pydantic field defaults, and it blanket-waives the config DTO files authors write against. Hidden
-defaults an author can reach today include affordance `costs` and `costs_per_tick` (empty), a
-custom action's `source_affordance` and `writes`, and a rule write's `phase`, `priority` and
-`telemetry_label` (REFERENCE_EXPERIMENTS.md, "Hidden defaults met along the way";
-COMPILER.md §11.1). BAC.md §2.2 flags the fixed q-head (LayerNorm + ReLU, no declarable knob) as
-a hidden default in the brain. *Landed since (#121, 00f971ec):* affordance `costs`,
-`costs_per_tick` and `opening_hours` are deleted and refused with the authored spelling that
-replaces each (`config/affordances_v2_config.py:36-40`), so those defaults are gone. Still
-reachable at 00f971ec: a custom action's `source_affordance=None` and `writes=[]`
-(`config/actions_config.py:37,44`), item and rule defaults, and the q head's fixed activation,
-layer norm and dropout (q57, not built).
+Training and evaluation record all declared measures. Only the one selected for
+progress gates resume (§3). The broader settings tier mechanism is pending.
+The pack and its level replacements supply the settings. A training launch may
+replace two of them without a pack copy, the run seed and its episode bound, and
+the run records each as declared, overridden and effective
+([launch overrides](../config-schemas/run.md#launch-overrides), #89). In 0.2.1 action
+bindings, writes, item behavior, priorities and rule write overrides must
+be explicit. [Q heads](../config-schemas/brain.md) specify activation,
+layer normalization and dropout (q57). The [source check](../../scripts/README-no-defaults-lint.md)
+names exceptions by field or function. It cannot detect every implicit value.
 
 > **John's ruling (12 Dec 2026, CHANGES.md q18):** the compiler, not a lint, enforces no hidden
 > defaults. *Not built yet: at 00f971ec it is still the source lint
@@ -246,8 +216,8 @@ layer norm and dropout (q57, not built).
 COMPILER.md §11.2 has a first mapping of families onto tiers; it is a proposal.
 
 > **Open question for John:** is a tier a property of a family, of a field, or of a file the
-> user is given? `curriculum` mixes physics (enabled actions, clock) with user settings (vision,
-> step cap), which suggests per field.
+> user is given? a `level` declaration includes both the vision and clock defines (q62)
+> and the episode cap, which suggests per field.
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q15):** A tier is a property of each field. Operator config may live outside the pack (decided 12 Dec 2026): it describes the machine rather than the experiment, and every value is recorded in the run record.
 
@@ -323,6 +293,10 @@ comparable and resumable. Its triggers read the declared measures of §3, and ev
 generation boundary (§6) is one of its triggers.
 
 ## 8. Reference experiments as the yardstick
+
+The [0.2.1 packs](../../configs/reference/README.md) include Zyjkl, the Dispatch pair,
+a solitaire economy and a catalogue of eight mechanics. Schoolyard and competing empires
+need several agents per world. The original decision below refers to the earlier audit.
 
 > **Decided (q22, 12 Dec 2026):** three small experiments, each writable in 20 minutes once
 > templates and starters exist, serve as the audit yardstick for every landing:

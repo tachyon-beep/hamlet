@@ -51,11 +51,11 @@ SHARED = {
 def _scoped_pack(root: Path, scope: str) -> Path:
     root.mkdir()
     pack = _pack(root, "feedforward", "adaptive_rnd", INITIAL, BASE, adaptive_pressure=True, episodes=EPISODES)
-    path = pack / "levels/L0_0_minimal/drive.yaml"
+    path = pack / "levels/L0_0_minimal/learner.yaml"
     document = yaml.safe_load(path.read_text())
-    intrinsic = document["drive"]["intrinsic"]
+    intrinsic = document["learner"]["intrinsic"]
     # Max steps of three preserve a one-step vs. three-step annealing contrast.
-    intrinsic["adaptive_config"].update(min_survival_fraction=0.5, decay_rate=ANNEALED / INITIAL)
+    intrinsic["adaptive_config"].update(target=1.0, decay_rate=ANNEALED / INITIAL)
     intrinsic["scope"] = scope
     path.write_text(yaml.safe_dump(document, sort_keys=False))
     return pack
@@ -185,7 +185,7 @@ def test_per_world_scales_and_state_units_reach_sinks(private_runs, tmp_path):
     hparams = effective["hparams"]
     for field in ("curiosity_scope", "service_clock_unit", "scope_guarantee"):
         assert hparams[field] == PRIVATE[field]
-    assert exploration["authored_parameters"]["drive_intrinsic"]["scope"] == PRIVATE["curiosity_scope"]
+    assert exploration["authored_parameters"]["learner_intrinsic"]["scope"] == PRIVATE["curiosity_scope"]
     assert runner.curiosity_bank.descriptor.scope == "per_world"
 
     # Shared control: the same authored pack under shared scope reports shared ownership.

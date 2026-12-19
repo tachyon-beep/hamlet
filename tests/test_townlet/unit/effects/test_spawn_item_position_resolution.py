@@ -6,7 +6,6 @@ import torch
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
-    ItemInteractionsConfig,
     ItemsCatalogConfig,
     ItemTypeConfig,
 )
@@ -25,7 +24,10 @@ def _catalog(item_types):
     return ItemsCatalogConfig(
         version="1.0",
         item_types=item_types,
-        max_items_per_agent=3,
+        arena_capacity=10,
+        actions=[],
+        projection=None,
+        collections=(),
         max_items_in_world=10,
     )
 
@@ -36,19 +38,14 @@ def test_spawn_item_resolves_self_position():
     catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 id="health_potion",
                 name="Health Potion",
                 icon="🧪",
-                tags=["consumable"],
-                vfs_profile="consumable",
+                item_profile="consumable",
                 duration=None,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                programs={},
             )
         ]
     )
@@ -108,19 +105,14 @@ def test_spawn_item_resolves_target_position():
     catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 id="loot_drop",
                 name="Loot Drop",
                 icon="🎁",
-                tags=["loot"],
-                vfs_profile="loot",
+                item_profile="loot",
                 duration=100,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                programs={},
             )
         ]
     )
@@ -175,19 +167,14 @@ def test_spawn_item_with_explicit_position():
     catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 id="treasure",
                 name="Treasure",
                 icon="💰",
-                tags=["loot"],
-                vfs_profile="rare",
+                item_profile="rare",
                 duration=None,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                programs={},
             )
         ]
     )
@@ -266,19 +253,14 @@ def test_spawn_item_with_initial_state():
     catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 id="damaged_sword",
                 name="Damaged Sword",
                 icon="🗡️",
-                tags=["weapon"],
-                vfs_profile="weapon",
+                item_profile="weapon",
                 duration=None,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                programs={},
             )
         ]
     )
@@ -319,7 +301,7 @@ def test_spawn_item_with_initial_state():
 
     # Verify custom initial_state applied
     item = items[0]
-    durability = vfs_registry.read_item(item.vfs_profile, "durability", item.vfs_index, reader="engine")
+    durability = vfs_registry.read_item(item.item_profile, "durability", item.vfs_index, reader="engine")
     assert durability == 25.0
 
 
@@ -328,15 +310,14 @@ def test_spawn_item_random_fails_when_blocked():
     catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 id="blocked_item",
                 name="Blocked Item",
                 icon="🚫",
-                tags=["blocked"],
-                vfs_profile="loot",
+                item_profile="loot",
                 duration=None,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                programs={},
             )
         ]
     )

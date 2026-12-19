@@ -25,18 +25,19 @@ from townlet.demo.database import (
     RECORDING_BINDING_KEY,
     RECORDING_BINDING_TAG,
     RECORDING_INDEX_VERSION,
+    RUN_SINK_ENVELOPE_KEY,
     CheckpointFrontier,
+    DemoDatabase,
     inspect_training_database,
     read_checkpoint_frontier,
     read_metrics_identity,
 )
 from townlet.demo.run_identity import read_training_run
 from townlet.recording.replay import ReplayManager
-from townlet.training.checkpoint_utils import load_checkpoint_for_mode
-from townlet.training.load_modes import checkpoint_path, select_latest_checkpoint
+from townlet.training.checkpoint_utils import _validate_source, load_checkpoint_for_mode
+from townlet.training.load_modes import checkpoint_path, recording_root_locator, select_latest_checkpoint
 
 _RECORDING = {
-    "enabled": True,
     "output_dir": "recordings",
     "max_queue_size": 1000,
     "lane": 0,
@@ -57,6 +58,64 @@ def _recordings(root):
     return sorted(int(path.name.split(".")[0].removeprefix("episode_")) for path in root.rglob("episode_*.msgpack*"))
 
 
+def test_recording_binding_commits_at_full_sync_before_capture(tmp_path, monkeypatch):
+    from townlet.recording.recorder import EpisodeRecorder
+
+    pack = _pack(tmp_path, "feedforward", recording=True)
+    events = []
+    write = DemoDatabase._write_system_state
+    initialize = EpisodeRecorder.__init__
+
+    def observe_write(connection, key, value):
+        if key == RUN_SINK_ENVELOPE_KEY:
+            events.append(("binding", connection.execute("PRAGMA synchronous").fetchone()[0]))
+        write(connection, key, value)
+
+    def observe_capture(self, *args, **kwargs):
+        with closing(sqlite3.connect(tmp_path / "run/demo.db")) as reader:
+            row = reader.execute("SELECT value FROM system_state WHERE key=?", (RUN_SINK_ENVELOPE_KEY,)).fetchone()
+        assert row is not None and "recordings" in row[0]
+        events.append(("capture", None))
+        initialize(self, *args, **kwargs)
+
+    monkeypatch.setattr(DemoDatabase, "_write_system_state", staticmethod(observe_write))
+    monkeypatch.setattr(EpisodeRecorder, "__init__", observe_capture)
+    _run(pack, tmp_path / "run", 1)
+    assert events == [("binding", 2), ("capture", None)]
+
+
+def test_interrupted_first_checkpoint_in_new_root_is_cleaned_on_resume(tmp_path):
+    pack = _pack(tmp_path, "feedforward", recording=False, interval=5)
+    root = tmp_path / "run"
+    _run(pack, root, 2)
+    _change_envelope(pack, recording={**_RECORDING, "output_dir": "relocated"})
+    _kill(pack, root, episode=3, limit=6)
+    assert _recordings(root) == [2]
+    _change_envelope(pack, recording=None)
+    resumed = _run(pack, root, 6)
+    assert resumed._loaded_model.checkpoint.next_episode == 2
+    assert _recordings(root) == []
+
+
+@pytest.mark.parametrize("swap", ["root", "lane", "file"])
+def test_recording_cleanup_refuses_replacement_after_planning(tmp_path, swap):
+    root = tmp_path / "recordings"
+    lane = root / "lane-0"
+    lane.mkdir(parents=True)
+    path = lane / "episode_000003.msgpack"
+    path.write_bytes(b"original")
+    plan = sink_truncation.plan_recording_cleanup(tmp_path, saved_roots={Path("recordings")}, next_episode=3)
+    target = {"root": root, "lane": lane, "file": path}[swap]
+    saved = tmp_path / "saved"
+    target.rename(saved)
+    lane.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"replacement")
+    with pytest.raises(ValueError, match="changed"):
+        sink_truncation.truncate_recording_files(plan)
+    assert path.read_bytes() == b"replacement"
+    assert (saved / path.relative_to(target)).read_bytes() == b"original"
+
+
 def _assert_envelope(runner, *, recording, output_subdir):
     latest = _latest(runner)
     payload = load_checkpoint_for_mode(latest.path, source_run_id=latest.run_id, requested_mode="learned_fresh_episode")
@@ -72,6 +131,18 @@ def _assert_envelope(runner, *, recording, output_subdir):
     assert inspection.sink_envelope == expected
     if locator is not None:
         assert Path(locator) in inspection.recording_roots
+
+
+def test_saved_recording_lane_must_belong_to_the_checkpoint_roster(tmp_path):
+    pack = _pack(tmp_path, "feedforward")
+    _change_envelope(pack, recording=_RECORDING)
+    runner = _run(pack, tmp_path / "run", 1)
+    latest = _latest(runner)
+    payload = load_checkpoint_for_mode(latest.path, source_run_id=latest.run_id, requested_mode="learned_fresh_episode")
+    _validate_source(payload, run_id=latest.run_id)
+    payload["sink_envelope"]["recording"]["lane"] = payload["run_identity"]["worlds"]
+    with pytest.raises(ValueError, match=r"recording\.lane"):
+        _validate_source(payload, run_id=latest.run_id)
 
 
 def test_clean_resume_can_switch_recording_off_on_off(tmp_path):
@@ -204,6 +275,29 @@ def test_recovery_uses_the_admitted_sink_even_after_its_alias_moves(tmp_path):
     assert _output_tree(backup) == before
 
 
+@pytest.mark.parametrize(
+    "reserved",
+    ["writer.lock", "checkpoint_saves.pt", "checkpoint_save00002_next00003.pt.sha256", "checkpoint_ep00001.pt", ".checkpoint-recordings"],
+)
+def test_recording_alias_cannot_create_a_checkpoint_file_or_staging_directory(tmp_path, reserved):
+    pack = _pack(tmp_path, "feedforward")
+    root = tmp_path / "run"
+    stopped = _run(pack, root, 1)
+    before = _output_tree(root)
+    target = stopped.recordings_root / reserved
+    alias = stopped.recordings_root / "alias"
+    alias.symlink_to(target, target_is_directory=True)
+    _change_envelope(pack, recording={**_RECORDING, "output_dir": "alias/episodes"})
+
+    with pytest.raises(ValueError, match="output_dir.*reserved.*checkpoint"):
+        _run(pack, root, 2)
+
+    assert not target.exists()
+    assert alias.is_symlink()
+    alias.unlink()
+    assert _output_tree(root) == before
+
+
 @pytest.mark.parametrize("component", ["scope", "lane"])
 def test_recording_admission_refuses_redirect_inside_the_output_root(tmp_path, component):
     pack = _pack(tmp_path, "feedforward")
@@ -239,6 +333,22 @@ def test_output_subdir_edit_resumes_in_the_same_output_tree(tmp_path):
     _assert_envelope(resumed, recording=_RECORDING, output_subdir="different-output")
 
 
+def test_resume_cleans_an_interrupted_digest_before_reusing_the_save_number(tmp_path):
+    pack = _pack(tmp_path, "feedforward", interval=10)
+    root = tmp_path / "run"
+    stopped = _run(pack, root, 1)
+    previous = _latest(stopped)
+    interrupted = checkpoint_path(stopped.checkpoint_dir, run_id=previous.run_id, sequence=previous.sequence + 1, next_episode=2)
+    digest = interrupted.with_suffix(".pt.sha256")
+    digest.write_text("a" * 64)
+
+    resumed = _run(pack, root, 3)
+
+    assert not digest.exists()
+    latest = _latest(resumed)
+    assert (latest.sequence, latest.next_episode) == (previous.sequence + 1, 3)
+
+
 def test_resume_changes_checkpoint_interval_and_replays_from_the_latest_cut(tmp_path):
     pack = _pack(tmp_path, "feedforward", recording=True, interval=3)
     root = tmp_path / "run"
@@ -262,7 +372,7 @@ def test_resume_changes_checkpoint_interval_and_replays_from_the_latest_cut(tmp_
     final = _latest(resumed)
     assert final.next_episode == 6
     assert read_checkpoint_frontier(resumed.db_path) == CheckpointFrontier(final.sequence, final.next_episode)
-    first_after_resume = checkpoint_path(resumed.checkpoint_dir, run_id=run_id, sequence=latest.sequence + 1)
+    first_after_resume = checkpoint_path(resumed.checkpoint_dir, run_id=run_id, sequence=latest.sequence + 1, next_episode=4)
     payload = load_checkpoint_for_mode(first_after_resume, source_run_id=run_id, requested_mode="learned_fresh_episode")
     boundary = payload["checkpoint_boundary"]
     assert (boundary["save_reason"], boundary["next_episode"]) == ("periodic", 4)
@@ -408,3 +518,9 @@ def test_recording_index_v5_refuses_before_mutating_the_store(tmp_path):
         _run(pack, root, 6)
 
     assert _output_tree(root) == before
+
+
+@pytest.mark.parametrize("reserved", ["writer.lock", "checkpoint_save00001_next00000.pt", ".checkpoint-stage"])
+def test_recorded_root_cannot_reuse_checkpoint_control_paths(reserved):
+    with pytest.raises(ValueError, match="recording root"):
+        recording_root_locator(f"{reserved}/episodes", context="saved launch")

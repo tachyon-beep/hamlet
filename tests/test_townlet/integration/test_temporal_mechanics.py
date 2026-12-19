@@ -134,7 +134,7 @@ def _apply_temporal_pack(data: dict) -> None:
         name = affordance["name"]
 
         if name == WRAPAROUND_AFFORDANCE:
-            affordance["available_when"] = f"time_in_window(day_phase, {WRAPAROUND_START}, {WRAPAROUND_END}, 24)"
+            affordance["available_when"] = f"time_in_window(day_phase, {WRAPAROUND_START}, {WRAPAROUND_END})"
 
         elif name == REST_AFFORDANCE:
             affordance["interaction_type"] = "multi_tick"
@@ -614,12 +614,12 @@ class TestTemporalIntegrations:
     """Cross-system temporal mechanics integration."""
 
     def test_temporal_mechanics_with_curriculum(self, tmp_path):
-        """Adversarial curriculum receives the survival fraction of a real temporal episode."""
+        """Curriculum receives the declared duration of a real temporal episode."""
         pack = copy_config_pack(Path("configs/default_curriculum"), tmp_path, name="temporal-curriculum")
         level_dir = pack / "levels" / TEMPORAL_LEVEL
         data = read_level_documents(level_dir)
         data["run"]["identity"]["worlds"] = 1
-        data["curriculum"]["episode"]["time_limit"] = 100
+        data["level"]["episode"]["time_limit"] = 100
         write_level_documents(level_dir, data)
 
         parent = build_authored_parent(pack, ("temporal-world",), level_name=TEMPORAL_LEVEL)
@@ -632,7 +632,7 @@ class TestTemporalIntegrations:
                     break
         (event,) = parent.complete()
         assert event.world_id == "temporal-world"
-        assert parent.population.curriculum.get_stage_info(0)["survival_rate"] == pytest.approx(steps / 100)
+        assert parent.population.curriculum.get_stage_info(0)["measure_value"] == steps
         parent.enter(batch=1)
         assert parent.env.time_of_day == 0
         with controlled_action_schedule(parent.runtime, parent.env, (("WAIT",),)):

@@ -301,7 +301,7 @@ def test_if_on_a_per_agent_condition_penalises_only_the_low_agent(tmp_path: Path
     health, energy = env.vfs_registry.agent_state_columns["health"], env.vfs_registry.agent_state_columns["energy"]
     execute = env._action_executor.move
 
-    def spawn_crisis(actions):
+    def spawn_crisis(actions, selections):
         env.vfs_registry.agent_state()[1, health] = 0.1
         # S1: each world gets its own crisis; the condition holds in world 1 only.
         for agent in range(3):
@@ -314,7 +314,7 @@ def test_if_on_a_per_agent_condition_penalises_only_the_low_agent(tmp_path: Path
                 agent_positions=env.positions,
                 item_manager=env.item_manager,
             )
-        return execute(actions)
+        return execute(actions, selections)
 
     monkeypatch.setattr(env._action_executor, "move", spawn_crisis)
     step("WAIT")

@@ -8,6 +8,7 @@ import pytest
 import yaml
 from pydantic import BaseModel, ConfigDict, StrictInt
 
+from tests.test_townlet.helpers.group_declarations import append_members
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
@@ -33,7 +34,7 @@ def _edit(path: Path, old: str, new: str) -> str:
 
 def test_meter_name_refused_at_its_declaration(pack: Path) -> None:
     """A meter's name is its variable id: a non-identifier is refused at the variable's line."""
-    location = _edit(pack / "variables.yaml", "- id: energy", "- id: two words")
+    location = _edit(pack / "groups.yaml", "- id: energy", "- id: two words")
     with pytest.raises(CompilationError) as raised:
         _compile(pack)
     assert any(issue.location == location and "expression identifier" in issue.message for issue in raised.value.issues)
@@ -73,8 +74,9 @@ def test_singleton_member_collision_and_other_family_error_are_collected(pack: P
 def test_unknown_rule_target_points_to_its_rule_in_second_fragment(pack: Path) -> None:
     fragment = pack / "levels/L0_test/z_rules.yaml"
     fragment.write_text(
-        "rules:\n  rules:\n    - id: stray\n      phase: tick\n      condition: null\n      writes:\n"
-        "        - {variable_id: unknown_meter, expression: '0.0', composition: overwrite, condition: null, clamp: null, effect: null}\n"
+        "rules:\n  rules:\n    - id: stray\n      phase: tick\n      priority: null\n      condition: null\n      writes:\n"
+        "        - {variable_id: unknown_meter, expression: '0.0', composition: overwrite, "
+        "condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}\n"
     )
     with pytest.raises(CompilationError) as raised:
         _compile(pack)
@@ -93,24 +95,24 @@ def test_deep_expression_refused_at_its_declaration(pack: Path) -> None:
     [("layer_0" + " + 1" * 27, False), ("layer_0" + " + 1" * 28, True), ("layer_19", True)],
 )
 def test_substitution_depth_checked_at_consuming_action_expression(pack: Path, expression: str, over_limit: bool) -> None:
-    variables = pack / "variables.yaml"
-    with variables.open("a") as stream:
-        for i in range(20):
-            predecessor = "energy" if i == 0 else f"layer_{i - 1}"
-            variable_expression = predecessor + " + 1" * 100
-            stream.write(
-                f"  - id: layer_{i}\n"
-                "    readable_by: [engine]\n"
-                "    writable_by: [engine]\n"
-                "    scope: agent\n"
-                "    type: scalar\n"
-                "    lifetime: tick\n"
-                "    semantic_type: custom\n"
-                "    exposed_to: []\n"
-                "    initial_value: 0.0\n"
-                "    bounds: null\n"
-                f"    expression: '{variable_expression}'\n"
+    declarations = []
+    for i in range(20):
+        predecessor = "energy" if i == 0 else f"layer_{i - 1}"
+        declarations.append(
+            dict(
+                id=f"layer_{i}",
+                type="scalar",
+                scope="agent",
+                lifetime="tick",
+                expression=predecessor + " + 1" * 100,
+                readable_by=["engine"],
+                writable_by=["engine"],
+                exposed_to=[],
+                initial_value=0.0,
+                bounds=None,
             )
+        )
+    append_members(pack, declarations)
     location = _edit(pack / "actions.yaml", "expression: '0.0'", f"expression: {expression}")
 
     if not over_limit:

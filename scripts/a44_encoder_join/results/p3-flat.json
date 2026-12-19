@@ -1,0 +1,77 @@
+{
+  "batch": 64,
+  "catalog": [
+    "alpha",
+    "beta",
+    "gamma",
+    "delta"
+  ],
+  "input_dim": 461,
+  "layout_hash": "e6593bb9e90b83d20afe990df921f0bc89dbcc3d5f954687dcf9e9b83ebccfd0",
+  "lr": 0.002,
+  "n_test": 883,
+  "n_train": 4976,
+  "observation_schema_hash": "fb4402c9cf1b7a2ddc56e8c6d54af5545ef5035416c49b72722f847cf1989967",
+  "optimizer": "Adam",
+  "passes": true,
+  "python": "3.14.10",
+  "revision": "35710a913b49e516158f239d3fd6f600ec7a21e4",
+  "runs": [
+    {
+      "expanded_input_dim": 500,
+      "initial": "645bc5181f5828bf7625d507ad72b4b6591795326a512f5cd2c2112f581c262c",
+      "mse": 0.003947846508841169,
+      "params": 72577,
+      "predictions": "57d2f032fd1d38e55c092a85eb7004336487ed11638aef48779d07113db96730",
+      "relative": 0.004084401244150033,
+      "seed": 0
+    },
+    {
+      "expanded_input_dim": 500,
+      "initial": "1d0687da790c7251cab97c0154517d4c08416421ac12a299298676fe80fc7ac0",
+      "mse": 0.0034712002718803514,
+      "params": 72577,
+      "predictions": "0fa5806a7ba640d1a51db2fb1fbb0cd9e5e94d2bb125855ee9371457e0948631",
+      "relative": 0.003591267967842983,
+      "seed": 1
+    },
+    {
+      "expanded_input_dim": 500,
+      "initial": "f8b436fd49c4aea30d59afd23689f3c34179f855f025520017eb3a4e9b18f096",
+      "mse": 0.0036940541471732853,
+      "params": 72577,
+      "predictions": "8f5eccca8099629a512afccc700ac25b7759d2aedee511eea014ee5c8134b220",
+      "relative": 0.0038218302866848313,
+      "seed": 2
+    },
+    {
+      "expanded_input_dim": 500,
+      "initial": "2df78245759fa5d54eea9b29af8560f3e4acd19347fe1c4d56bce80fc9befa12",
+      "mse": 0.003544834334553175,
+      "params": 72577,
+      "predictions": "5e2dbe072046a84cc531d4b71705fec9f1955d0de6ec06f9bbb2c9001071cc59",
+      "relative": 0.003667449008954681,
+      "seed": 3
+    },
+    {
+      "expanded_input_dim": 500,
+      "initial": "13e5d354ab192011f68e61f35c537a04d131645e3986e741747f45a590c07953",
+      "mse": 0.0031289475057130964,
+      "params": 72577,
+      "predictions": "f95a0f56b42763e5c1a217be45dd9a38c6f7c1771247264a1d62f4ea632ad420",
+      "relative": 0.003237176789065706,
+      "seed": 4
+    }
+  ],
+  "schedule": "linear",
+  "sha256": "9f338ab5a3f3649d025a8260e757ee590cada821bc6af04c39260f33590eadae",
+  "steps": 3000,
+  "threshold": 0.01,
+  "torch": "2.15.0+cu132",
+  "weights": [
+    1.0,
+    -1.0,
+    0.5,
+    -0.5
+  ]
+}

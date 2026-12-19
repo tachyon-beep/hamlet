@@ -23,6 +23,7 @@ from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiler import UniverseCompiler
+from townlet.vfs.collections import CollectionSpec
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef
 from townlet.world.expression.type_checker import TypeCheckError
@@ -116,10 +117,9 @@ def test_global_bare_write_lands_in_each_interactors_own_world(tmp_path: Path) -
     payload["variables"]["declarations"].append(
         {
             "id": "gcount",
-            "scope": "global",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -178,13 +178,13 @@ def test_for_each_over_agents_binds_an_agent_target_inside_a_global_pipeline() -
     assert loop.body is not None and loop.body[0].path == "mood"
 
 
-def test_for_each_over_inventory_items_binds_the_item_and_keeps_the_agent() -> None:
+def test_for_each_over_collection_binds_the_item_and_keeps_the_agent() -> None:
     loop = CommandNode(
         type=CommandType.FOR_EACH,
-        collection="inventory_items",
+        collection="tray",
         body=[_modify("mood", "2.0"), _modify("item.freshness", "item.freshness - 1.0")],
     )
-    command_compiler(SCHEMA).compile_command(loop)
+    command_compiler(SCHEMA, collections=(CollectionSpec("agent", "agent", "tray", 3, ("fruit",)),)).compile_command(loop)
 
 
 def test_parallel_conflict_sees_bare_and_target_spellings_as_one_write() -> None:

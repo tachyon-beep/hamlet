@@ -6,12 +6,13 @@ from typing import TYPE_CHECKING
 
 import torch
 
+from townlet.vfs.bounds import world_cells
 from townlet.vfs.namespace import Namespace, ReadContext, bind_reads
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.storage_dtype import storage_dtype, to_storage_dtype
 from townlet.world.affordance_layout import AffordanceLayout
-from townlet.world.expression.context import ExecutionContext, InteractionSlots, VariableBounds
+from townlet.world.expression.context import CollectionRead, ExecutionContext, InteractionSlots, VariableBounds
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import EVERY_REQUIREMENT, REQUIRES_RANDOM, unserved_requirement
@@ -89,7 +90,9 @@ class VFSEvaluator:
         read_context: ReadContext,
         substrate: SpatialSubstrate | None,
         variable_bounds: VariableBounds | None,
+        day_length: int | None,
         interactions: InteractionSlots | None,
+        collection_read: CollectionRead | None,
         live: torch.Tensor,
     ) -> dict[str, torch.Tensor]:
         """Evaluate global VFS profile expressions.
@@ -106,14 +109,14 @@ class VFSEvaluator:
             substrate: the level substrate, whose declared metric and boundary the affordance
                 geometry functions measure with; a position function evaluated without any of
                 the three raises naming the function
+            day_length: resolved period in ticks, or None without an active level clock
+            collection_read: live named collection reads in this profile's world frame
             variable_bounds: each bounded variable's declared bounds, for ``fraction``
-            interactions: this step's interaction slots, for ``completed`` / ``interacted``
+            interactions: this step's interaction slots for completion, participation and progress
                 (None for a profile whose context does not carry them)
             live: ``[worlds]`` bool, the worlds whose agent is not done. A value outside its
-                domain raises only in a live world. A done world is still evaluated, and its
-                frozen state may put a value outside the domain (``1.0 / delta(x)`` over a
-                frozen variable): that row keeps its current value from ``vfs_state``, so a
-                marked value is never stored or published
+                domain raises only in a live world. Finished rows keep their final live
+                values from ``vfs_state`` even when the new expression result is valid.
             draws: this instant's counter-based draws (``townlet.vfs.random_draws``); each
                 variable draws from its own sites (``var:<id>``), one value per world row.
                 None only when no evaluated expression samples: a draw never falls through
@@ -174,7 +177,9 @@ class VFSEvaluator:
             None,
             substrate=substrate,
             variable_bounds=variable_bounds,
+            day_length=day_length,
             interactions=interactions,
+            collection_read=collection_read,
         )
         evaluator = Evaluator(frame, context)
         result = {}
@@ -214,11 +219,8 @@ class VFSEvaluator:
                 torch.float32 if var.type == "float" else storage_dtype(var.type),
                 f"Expression variable '{var.name}'",
             )
-            if evaluated.poison is not None:
-                # check_live passed, so every marked row is a done world's: it keeps its value.
-                # Selected on the device whether or not any row is marked: asking would sync.
-                outside = frame.settle(evaluated.poison, 0)
-                value = torch.where(outside.reshape(-1, *(1,) * (value.dim() - 1)), vfs_state[var.name], value)
+            # Keep the full draw shape, but publish only live rows, including to dependents.
+            value = torch.where(world_cells(live, value), value, vfs_state[var.name])
 
             # Store result and update context so later variables can reference this one
             result[var.name] = value

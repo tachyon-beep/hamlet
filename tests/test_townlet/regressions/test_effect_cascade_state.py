@@ -7,7 +7,7 @@ from tests.test_townlet._fixtures.command_namespace import command_compiler
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
-from townlet.config.items_config import ItemInteractionsConfig, ItemsCatalogConfig, ItemTypeConfig
+from townlet.config.items_config import ItemsCatalogConfig, ItemTypeConfig
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.compiler import CommandCompiler
 from townlet.effects.executor import CommandExecutor
@@ -122,19 +122,21 @@ def _services(
         version="1.0",
         item_types=[
             ItemTypeConfig(
-                exclusive=True,
                 id=name,
                 name=name,
                 icon="x",
-                tags=["tool"],
-                vfs_profile=name,
+                item_profile=name,
+                capacity=max_items,
                 duration=None,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                programs={},
             )
             for name in profiles
         ],
-        max_items_per_agent=3,
+        arena_capacity=max_items,
+        projection=None,
+        collections=(),
+        actions=[],
         max_items_in_world=max_items,
     )
     items = make_item_manager(
@@ -166,6 +168,8 @@ def test_fresh_parent_denial_releases_items_positions_and_profile_rows() -> None
     arena = registry.item_vfs
     before_arena = arena.clone()
     before_profiles = registry.item_vfs_index_to_profile.copy()
+    before_ordinals = [world.next_instance_ordinal for world in items.worlds]
+    assert before_ordinals == [1, 0]
     with pytest.raises(PermissionError, match="sealed"):
         manager.spawn_effect(
             "parent",
@@ -182,6 +186,7 @@ def test_fresh_parent_denial_releases_items_positions_and_profile_rows() -> None
     assert registry.item_vfs is arena
     assert torch.equal(arena, before_arena)
     assert registry.item_vfs_index_to_profile == before_profiles
+    assert [world.next_instance_ordinal for world in items.worlds] == before_ordinals
     assert manager.get_all_active_effects() == []
     manager.tick(registry, current_step=1, item_manager=items)
     assert torch.equal(bars["energy"], torch.full((2,), 3.0))
@@ -190,7 +195,10 @@ def test_fresh_parent_denial_releases_items_positions_and_profile_rows() -> None
     first = items.spawn_item(0, "writable", (4, 5), 1, initial_state={"charge": 6.0})
     second = items.spawn_item(0, "writable", (6, 7), 1)
     assert first is not None and second is not None
-    assert (first.instance_id, second.instance_id) == (1, 2)
+    # Each world draws its own disjoint sequence. World 0's next two
+    # successful allocations follow the original sealed object with no gap.
+    assert (first.instance_id, second.instance_id) == (items.num_worlds, 2 * items.num_worlds)
+    assert [world.next_instance_ordinal for world in items.worlds] == [3, 0]
     assert first.vfs_index != second.vfs_index
     assert registry.read_item("writable", "charge", first.vfs_index, reader="engine") == 6.0
     assert registry.read_item("sealed", "charge", sealed.vfs_index, reader="engine") == 2.0
@@ -268,7 +276,8 @@ def test_refused_cascade_preserves_next_item_row_after_allocation_and_reuse() ->
     # Allocation is determined by the available rows, including reused lower
     # rows, rather than by a set.pop() cursor that survives membership changes.
     assert actual.vfs_index == 0
-    assert actual.instance_id == expected.instance_id == 3
+    assert actual.instance_id == expected.instance_id == 3 * items.num_worlds
+    assert [world.next_instance_ordinal for world in items.worlds] == [world.next_instance_ordinal for world in control[2].worlds] == [4, 0]
     assert actual.position == expected.position == (4, 5)
     assert actual.item_type == expected.item_type == "writable"
     assert len(items.items_in_world(0)) == len(control[2].items_in_world(0)) == 3

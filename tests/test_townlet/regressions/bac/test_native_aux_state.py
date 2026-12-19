@@ -97,7 +97,7 @@ def test_real_curriculum_plan_refuses_invalid_lane_clock(compiled):
     genuine = producer.checkpoint_state()
     prepared = owner.prepare_native_state(genuine, parent_plan=plan)
     damaged = deepcopy(genuine)
-    damaged["completion"]["lanes"][0]["dwell"] = -1
+    damaged["completion"]["lanes"][0]["measure_total"] = float("nan")
     with pytest.raises(ValueError):
         owner.prepare_native_state(damaged, parent_plan=plan)
     assert_same(owner.checkpoint_state(), before)
@@ -187,12 +187,11 @@ def persistent_compiled(tmp_path_factory):
     declarations["variables"]["declarations"].append(
         {
             "id": "native_persistent",
-            "scope": "global",
             "type": "scalar",
             "lifetime": "persistent",
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
-            "semantic_type": "custom",
+            "expression": None,
             "exposed_to": [],
             "bounds": None,
             "initial_value": 1.0,
@@ -201,12 +200,11 @@ def persistent_compiled(tmp_path_factory):
     declarations["variables"]["declarations"].append(
         {
             "id": "native_persistent_flag",
-            "scope": "global",
             "type": "bool",
             "lifetime": "persistent",
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
-            "semantic_type": "custom",
+            "expression": None,
             "exposed_to": [],
             "bounds": None,
             "initial_value": False,

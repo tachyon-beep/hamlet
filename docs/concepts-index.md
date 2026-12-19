@@ -32,7 +32,7 @@ In the Proof column, `recipes[id]` is short for
 | `vfs_variable` (extrinsic) | `value: 'v'`, or `'where(v, 1.0, 0.0)'` for a bool variable (§6.1) | `recipes[vfs_variable]`, `recipes[vfs_variable_bool]` |
 | `hybrid` (a base plus scaled, optionally centred meter bonuses) | The constant-base recipe; several terms in one list add up | `recipes[constant_base]`, `integration/test_drive_recipes.py::test_ledgers_are_the_sum_of_their_terms` |
 | `modifiers` and `apply_modifiers` on an extrinsic strategy | A nested `where(...)`, highest range first, multiplied into the term ([§6.2](config-schemas/drive.md#62-modifiers)) | `recipes[modified]` |
-| `apply_modifiers` on curiosity, such as crisis suppression | The intrinsic `weight` expression: `'where(energy >= 0.2, 1.0, 0.0)'` ([§4](config-schemas/drive.md#4-intrinsic), §6.2) | `integration/test_drive_recipes.py::test_intrinsic_weight_is_the_modifier_recipe` |
+| `apply_modifiers` on curiosity, such as crisis suppression | The `learner.intrinsic.weight` expression `'where(energy >= 0.2, 1.0, 0.0)'` ([§4](config-schemas/drive.md#4-intrinsic), §6.2) | `integration/test_drive_recipes.py::test_intrinsic_weight_is_the_modifier_recipe` |
 | `terminal_rewards` | `kind: terminal` terms that name the terminal. Several may pay one terminal ([§6.3](config-schemas/drive.md#63-terminal-rewards)) | `recipes[rich_reward]`, `integration/test_terminal_goal.py::test_several_terms_may_pay_one_terminal` |
 | Shaping type `approach_reward` | `value: 'clamp(w * (1.0 - distance_to_affordance("A") / D), 0.0, w)'` ([§6.4](config-schemas/drive.md#64-shaping)) | `recipes[approach_eat]` |
 | `completion_bonus` | `when: 'completed("A")'`, `value: 'w'` (§6.4) | `recipes[completed_sleep]` |
@@ -71,9 +71,11 @@ A strategy-shaped drive is refused at its origin:
 
 | Old mechanic | Now written as | Proof |
 | --- | --- | --- |
-| `enabled_by_default` on a custom action | `curriculum.enabled_actions` lists the enabled actions of each level ([enabled actions](config-schemas/enabled_actions.md)). Ruling q46 folds the `curriculum` declaration into one `level.yaml` per level *(not built yet)* | `unit/universe/test_pipeline_modules.py::test_load_v21_configs_rejects_removed_action_fields[enabled_by_default-False]` |
+| `enabled_by_default` on a custom action | `level.enabled_actions` lists the selected actions in each level's `level.yaml` ([enabled actions](config-schemas/enabled_actions.md)) | `unit/universe/test_pipeline_modules.py::test_parse_pack_rejects_removed_action_fields[enabled_by_default-False]` |
 | The `REST` and `MEDITATE` actions in `default_curriculum`, which had no writes | `WAIT`. `python -m townlet.universe check` reports actions that always behave identically ([declarations](config-schemas/declarations.md#checking-pack-behavior)) | `unit/universe/test_compiler_check.py::test_check_fixed_flagship_has_no_indistinguishable_actions`, `::test_check_finds_duplicate_wait_and_unreachable_terminal` |
-| `opening_hours` on an affordance | An `available_when` conjunct over the declared clock, `time_in_window(day_phase, 9, 17, 24)`; a key `opening_hours` refuses, naming it ([affordances](config-schemas/affordances.md#opening-hours)). Ruling q32 takes the period from the clock's `day_length` instead of the last argument *(not built yet: the explicit period landed against the ruling and is to be replaced)* | `unit/config/test_affordance_replaced_keys.py` |
+| `opening_hours` on an affordance | Put `time_in_window(day_phase, 9, 17)` in [`available_when`](config-schemas/affordances.md#opening-hours). The active level supplies the period. | `integration/test_expression_day_length.py` |
+| Unfiltered `*_agents` reductions | Select every agent using `where: true` and declare an `empty:` value, for example `sum_over(energy, where: true, empty: 0.0)`. See [agent reductions](config-schemas/variables.md#agent-reductions). | `unit/world/expression/test_filtered_reductions.py` |
+| `simplex_noise` | The gradient noise function is [`perlin_noise`](config-schemas/expressions.md). | `unit/vfs/test_expression_noise.py` |
 | `costs` and `costs_per_tick` on an affordance | A `requires` conjunct and a leading command ([affordances](config-schemas/affordances.md#a-price)) | `unit/config/test_affordance_replaced_keys.py` |
 | `modulations` in an affordances declaration | A `let` the scaled commands read ([affordances](config-schemas/affordances.md#scaling-by-a-meter-fatigue)) | `unit/config/test_affordance_replaced_keys.py` |
 | A meter's `move` and `interact` depletion, charged by the engine | `after_movement` rules on `acted_movement()` and `acted("INTERACT")` ([affordances](config-schemas/affordances.md#costs-of-moving-and-of-interact)) | `unit/environment/test_action_cost_rules.py` |
@@ -90,14 +92,14 @@ A strategy-shaped drive is refused at its origin:
 
 | Old mechanic | Now written as | Proof |
 | --- | --- | --- |
-| A copy of the same curriculum, rules, affordances, terminals, drive, arena, learner, evaluation or item appearance in every level | One pack-scope declaration. A level that declares its own replaces it whole, with no key merge ([declarations](config-schemas/declarations.md#scope-and-discovery)) | `unit/universe/test_scoping_enforcement.py::test_pack_families_supply_only_levels_without_a_replacement`, `integration/test_terminal_goal.py::test_pack_scope_terminals_apply_until_replaced_by_level`, `integration/test_drive_refusals.py::test_pack_scope_drive_is_checked_against_every_level_that_inherits_it` |
+| A copy of the same rules, affordances, terminals, drive, arena, learner, evaluation or item appearance in every level | One pack-scope declaration. A level that declares its own replaces it whole, with no key merge ([declarations](config-schemas/declarations.md#scope-and-discovery)) | `unit/universe/test_scoping_enforcement.py::test_pack_families_supply_only_levels_without_a_replacement`, `integration/test_terminal_goal.py::test_pack_scope_terminals_apply_until_replaced_by_level`, `integration/test_drive_refusals.py::test_pack_scope_drive_is_checked_against_every_level_that_inherits_it` |
 
 
 ## Removed
 
 | Removed | Why |
 | --- | --- |
-| The drive's `composition` block (`normalize`, `clip`) | No pack used it, and normalizing or clipping the summed reward breaks potential-based shaping ([drive §6.7](config-schemas/drive.md#67-what-is-not-a-recipe)). Clip one term with `clamp(...)`. A learner reward transform, declared on the learner and applied where training targets are built, is [Intended](../README.md#intended-not-built). Proof of refusal: `unit/config/test_drive_config_dto.py::TestOldShapeRefuses::test_deleted_drive_fields_refuse` |
+| The drive's `composition` block (`normalize`, `clip`) | No pack used it, and normalizing or clipping the summed reward breaks potential-based shaping ([drive §6.7](config-schemas/drive.md#67-what-is-not-a-recipe)). Clip one term with `clamp(...)`. The [learner transform](config-schemas/learner.md#reward-transforms) clips or scales training targets while keeping the delivered reward in replay and reports. Proof of refusal: `unit/config/test_drive_config_dto.py::TestOldShapeRefuses::test_deleted_drive_fields_refuse` |
 
 ## Deleted inert surface
 

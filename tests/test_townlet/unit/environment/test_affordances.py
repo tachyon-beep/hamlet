@@ -1,7 +1,7 @@
-"""Affordance mechanics tests (v2.1-native).
+"""Affordance mechanics tests.
 
 These tests avoid legacy config layouts by building minimal packs via the
-shared config builder and mutating only the v2.1 YAMLs we care about.
+shared config builder and mutating only the YAML files under test.
 Coverage focuses on:
 - Opening hours (an ``available_when`` on ``time_in_window``)
 - Instant effects application on meters
@@ -13,17 +13,17 @@ from __future__ import annotations
 import pytest
 import torch
 
-from tests.test_townlet.helpers.config_builder import drop_meter_tick_drain, mutate_curriculum_yaml, set_meter_action_costs
+from tests.test_townlet.helpers.config_builder import drop_meter_tick_drain, mutate_level_yaml, set_meter_action_costs
 from tests.test_townlet.helpers.manual_episode import start_manual_episode, walk_to_affordances
 from tests.test_townlet.helpers.meter_variables import declared_meters, edit_meter_variable
 
 
 def _set_global_vision(config_dir):
-    mutate_curriculum_yaml(config_dir, lambda c: c["curriculum"].update({"active_vision": "global", "vision_range": None}))
+    mutate_level_yaml(config_dir, lambda c: c["level"].update({"active_vision": "global", "vision_range": None}))
 
 
 def _enable_temporal(config_dir):
-    mutate_curriculum_yaml(config_dir, lambda c: c["curriculum"].update({"active_temporal": True, "day_length": 24}))
+    mutate_level_yaml(config_dir, lambda c: c["level"].update({"active_temporal": True, "day_length": 24}))
 
 
 def _mutate_affordances(config_dir, mutator):
@@ -66,7 +66,7 @@ class TestOpeningHours:
         def set_hours(aff):
             if aff["name"] in hours:
                 start, end = hours[aff["name"]]
-                aff["available_when"] = f"time_in_window(tick, {start}, {end}, 24)"
+                aff["available_when"] = f"time_in_window(tick, {start}, {end})"
 
         _mutate_affordances(config_dir, set_hours)
 
@@ -115,11 +115,11 @@ class TestMultiTickVsInstant:
         else:
             data["affordances"] = aff_list
         aff_path.write_text(yaml.safe_dump(data, sort_keys=False))
-        curriculum_path = level_dir / "curriculum.yaml"
-        curriculum = yaml.safe_load(curriculum_path.read_text())
-        curriculum.setdefault("curriculum", {})["active_temporal"] = True
-        curriculum["curriculum"]["day_length"] = 24
-        curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+        level_path = level_dir / "level.yaml"
+        level_doc = yaml.safe_load(level_path.read_text())
+        level_doc.setdefault("level", {})["active_temporal"] = True
+        level_doc["level"]["day_length"] = 24
+        level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
 
         # Instant variant: copy pack and convert Bed to instant with same total effect
         config_dir_instant = config_pack_factory(name="bed_instant_variant")
@@ -148,11 +148,11 @@ class TestMultiTickVsInstant:
         else:
             data_inst["affordances"] = aff_list_inst
         aff_path_inst.write_text(yaml.safe_dump(data_inst, sort_keys=False))
-        curriculum_path_inst = level_dir_inst / "curriculum.yaml"
-        curriculum_inst = yaml.safe_load(curriculum_path_inst.read_text())
-        curriculum_inst.setdefault("curriculum", {})["active_temporal"] = True
-        curriculum_inst["curriculum"]["day_length"] = 24
-        curriculum_path_inst.write_text(yaml.safe_dump(curriculum_inst, sort_keys=False))
+        level_path_inst = level_dir_inst / "level.yaml"
+        level_doc_inst = yaml.safe_load(level_path_inst.read_text())
+        level_doc_inst.setdefault("level", {})["active_temporal"] = True
+        level_doc_inst["level"]["day_length"] = 24
+        level_path_inst.write_text(yaml.safe_dump(level_doc_inst, sort_keys=False))
 
         env_multi_tick = cpu_env_factory(config_dir=config_dir, level_name="L0_test", num_agents=1)
         env_inst = cpu_env_factory(config_dir=config_dir_instant, level_name="L0_test", num_agents=1)

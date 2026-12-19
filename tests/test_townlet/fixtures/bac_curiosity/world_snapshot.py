@@ -138,41 +138,48 @@ def _declarations(env: VectorizedHamletEnv, row: int) -> dict[str, Any]:
 
 
 def _items(env: VectorizedHamletEnv, row: int) -> dict[str, Any]:
-    manager, inventory, registry = env.item_manager, env.item_inventory, env.vfs_registry
+    manager, registry = env.item_manager, env.vfs_registry
     if manager is None:
-        if inventory is not None or env.item_handler is not None or registry.item_vfs is not None:
+        if registry.item_vfs is not None:
             raise ValueError("item ownership is inconsistent with the absent manager")
         return {"status": "absent"}
-    if inventory is None or env.item_handler is None or registry.item_vfs is None or inventory is not manager.inventory:
-        raise ValueError("present items require their actual inventory, handler and item VFS")
+    if manager.collections.specs != manager.catalog.collections or registry.item_vfs is None:
+        raise ValueError("present items require their declared collections and item VFS")
     start = row * env.items_per_world
     stop = start + env.items_per_world
     if registry.item_vfs.shape[0] != env.num_agents * env.items_per_world:
         raise ValueError("item VFS arena lacks the expected world blocks")
-    slots = _row(inventory.slots, row=row, worlds=env.num_agents, name="inventory slots")
     entries = tuple(manager.items_in_world(row))
-    records = {}
-    for key in slots.tolist():
-        if key == -1:
-            continue
-        record = inventory.items.get(key)
-        if (
-            record is None
-            or record.instance_id != key
-            or manager.live_items.get(key) is not record
-            or row not in record.holder_agent_ids
-            or not start <= record.vfs_index < stop
-        ):
-            raise ValueError(f"occupied item slot {key} lacks its registered world record")
-        records[key] = record
+    collections = {}
+    for spec in manager.collections.specs:
+        dynamic = spec.kind == "item"
+        slots = manager.collections.slots(spec.path, owner_group=spec.owner if dynamic else None)
+        values = _row(slots, row=row, worlds=env.num_agents, name=spec.path)
+        owners = [entry for entry in entries if entry.item_type == spec.owner] if dynamic else [None]
+        for owner in owners:
+            member = values if owner is None else values[owner.vfs_index - start]
+            seen: set[int] = set()
+            for key in member.tolist():
+                if key == -1:
+                    continue
+                record = manager.live_items.get(key)
+                if (
+                    record is None
+                    or key in seen
+                    or record.instance_id != key
+                    or record.item_type not in spec.holds
+                    or manager.worlds[row].by_row.get(record.vfs_index) is not record
+                ):
+                    raise ValueError(f"occupied item slot {key} lacks its registered world record")
+                seen.add(key)
+            owner_id = None if owner is None else owner.instance_id
+            collections[spec.owner, spec.name, owner_id] = tuple(member.tolist())
     context = env.vfs_random_state()
     return {
         "status": "present",
         "world": manager.worlds[row],
         "items_in_world": entries,
-        "slots": slots,
-        "inventory_items": records,
-        "inventory_registry": {key: record for key, record in inventory.items.items() if start <= record.vfs_index < stop},
+        "collections": collections,
         "arena": registry.item_vfs[start:stop],
         "arena_profiles": {index: name for index, name in registry.item_vfs_index_to_profile.items() if start <= index < stop},
         "placement_rng": manager.world_rngs[row],
@@ -202,35 +209,42 @@ def _local_items(env: VectorizedHamletEnv, row: int, raw: dict[str, Any]) -> dic
     for item in entries:
         if env.item_manager.live_items.get(item.instance_id) is not item:
             raise ValueError("world item disagrees with the live registry")
-        if any(type(holder) is not int or not 0 <= holder < env.num_agents for holder in item.holder_agent_ids):
-            raise ValueError("world item has an unknown holder")
+        if state.by_row.get(item.vfs_index) is not item:
+            raise ValueError("world item disagrees with its arena row")
         record = {field.name: getattr(item, field.name) for field in fields(item)}
         record.pop("instance_id")
         record["vfs_index"] = slots[item.instance_id]
-        record["holder_agent_ids"] = frozenset(env.world_ids[holder] for holder in item.holder_agent_ids)
         records[slots[item.instance_id]] = record
-    registry = {}
-    for key, record in raw["inventory_registry"].items():
-        if key not in slots or record.instance_id != key or env.item_manager.live_items.get(key) is not record:
-            raise ValueError("inventory registry disagrees with the live world item")
-        registry[slots[key]] = records[slots[key]]
     world = {field.name: getattr(state, field.name) for field in fields(state)}
     world["free_rows"] = {index - start for index in state.free_rows}
     if set(slots.values()) & world["free_rows"] or set(slots.values()) | world["free_rows"] != set(range(env.items_per_world)):
         raise ValueError("allocated and free world item slots must partition the arena")
-    for name in ("active", "held"):
-        linked = getattr(state, name)
-        if any(env.item_manager.live_items.get(key) is not value or value.instance_id != key for key, value in linked.items()):
-            raise ValueError("world item group disagrees with the live registry")
-        world[name] = tuple(slots[key] for key in linked)
+    if any(env.item_manager.live_items.get(key) is not item or item.instance_id != key for key, item in state.active.items()):
+        raise ValueError("placed items disagree with the live registry")
+    world["active"] = tuple(slots[key] for key in state.active)
+    world["by_row"] = records
+    links = {}
+    for child, parent in state.attachments.items():
+        if child not in slots or child in state.active:
+            raise ValueError("spatially attached items must be live and absent from the ground")
+        if parent.kind == "agent":
+            if parent.identifier != row:
+                raise ValueError("agent attachment names another world")
+            links[slots[child]] = ("agent", 0)
+        else:
+            if parent.identifier not in slots:
+                raise ValueError("item attachment lacks a live parent in this world")
+            links[slots[child]] = ("item", slots[parent.identifier])
+    world["attachments"] = links
     world["position_index"] = {position: {slots[key] for key in keys} for position, keys in state.position_index.items()}
     return {
         **raw,
         "world": world,
-        "slots": tuple(-1 if key == -1 else slots[key] for key in raw["slots"].tolist()),
+        "collections": {
+            (group, member, None if owner is None else slots[owner]): tuple(-1 if key == -1 else slots[key] for key in values)
+            for (group, member, owner), values in raw["collections"].items()
+        },
         "items_in_world": tuple(records.values()),
-        "inventory_registry": registry,
-        "inventory_items": {slots[key]: records[slots[key]] for key in raw["inventory_items"]},
         "arena_profiles": {index - start: name for index, name in raw["arena_profiles"].items()},
     }
 
@@ -259,6 +273,8 @@ def _effects(env: VectorizedHamletEnv, row: int) -> dict[str, Any]:
                         owner = entry.entity_id[0]
                 if type(owner) is not int or not 0 <= owner < env.num_agents:
                     raise ValueError("present delayed effect has no verified world owner")
+                if entry.world != owner:
+                    raise ValueError("scheduled world disagrees with the owning context")
                 if owner == row:
                     queue.append((tick, entry))
     return {
@@ -308,6 +324,7 @@ def _local_effects(env: VectorizedHamletEnv, row: int, raw: dict[str, Any]) -> d
     scheduled = []
     for tick, entry in raw["scheduled"]:
         record = {field.name: getattr(entry, field.name) for field in fields(entry)}
+        record["world"] = world
         overrides = dict(entry.context_overrides)
         if entry.effect_instance is not None and entry.effect_instance not in active:
             raise ValueError("delayed work lost its live effect owner")
@@ -493,7 +510,6 @@ def capture_world_snapshot(
             ),
             "raw_world_items": items,
             "raw_world_effects": effects,
-            "item_allocator": None if env.item_manager is None else env.item_manager.next_instance_id,
             "history_commits": (
                 None if env.vfs_evaluator is None or env.vfs_evaluator._history is None else env.vfs_evaluator._history._commits
             ),

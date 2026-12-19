@@ -4,8 +4,8 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from townlet.config.items_config import (
+    AuthoredItemsConfig,
     ItemAppearanceRuleConfig,
-    ItemInteractionsConfig,
     ItemsAppearanceConfig,
     ItemsCatalogConfig,
     ItemTypeConfig,
@@ -23,18 +23,16 @@ def _placement(**fields: object) -> SpawnPlacementConfig:
 
 
 class TestItemTypeConfigValidation:
-    def _base_interactions(self) -> ItemInteractionsConfig:
-        return ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[])
-
     def test_valid_minimal_item(self):
         item = ItemTypeConfig(
-            exclusive=True,
+            capacity=7,
             id="apple",
             name="Apple",
             icon="🍎",
-            tags=["food"],
-            vfs_profile="food",
-            interactions=self._base_interactions(),
+            item_profile="food",
+            duration=None,
+            cooldown=None,
+            programs={},
         )
         assert item.id == "apple"
         assert item.duration is None
@@ -52,29 +50,40 @@ class TestItemTypeConfigValidation:
     def test_invalid_ids_rejected(self, bad_id: str):
         with pytest.raises(ValidationError):
             ItemTypeConfig(
-                exclusive=True,
+                capacity=7,
                 id=bad_id,
                 name="Bad",
                 icon="❌",
-                tags=["bad"],
-                vfs_profile="food",
-                interactions=self._base_interactions(),
+                item_profile="food",
+                duration=None,
+                cooldown=None,
+                programs={},
             )
 
     def test_missing_vfs_profile(self):
         with pytest.raises(ValidationError):
             ItemTypeConfig(
-                exclusive=True,
+                capacity=7,
                 id="apple",
                 name="Apple",
                 icon="🍎",
-                tags=["food"],
-                interactions=self._base_interactions(),  # type: ignore[arg-type]
+                duration=None,
+                cooldown=None,
+                programs={},  # type: ignore[arg-type]
             )
 
-    def test_interactions_require_known_commands(self):
+    def test_programs_require_known_commands(self):
         with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
-            ItemInteractionsConfig(on_pickup=[{"noop": True}], on_use=[], on_drop=[])
+            ItemTypeConfig(
+                capacity=7,
+                id="apple",
+                name="Apple",
+                icon="🍎",
+                item_profile="apple",
+                duration=None,
+                cooldown=None,
+                programs={"activate": [{"noop": True}]},
+            )
 
     def test_initial_state_allows_various_types(self):
         # initial_state lives on ItemAppearanceRuleConfig; ensure it accepts mixed types
@@ -82,6 +91,7 @@ class TestItemTypeConfigValidation:
             item_type="apple",
             spawn_count=1,
             placement={"mode": "random"},
+            max_total=None,
             schedule=None,
             when=None,
             # non-schema fields should be ignored here; this is a placeholder to ensure DTO accepts dict
@@ -149,6 +159,7 @@ class TestItemAppearanceRuleConfigValidation:
             schedule=None,
             placement={"mode": "random"},
             when=None,
+            max_total=kwargs.pop("max_total", None),
             **kwargs,
         )
 
@@ -156,6 +167,7 @@ class TestItemAppearanceRuleConfigValidation:
         rule = ItemAppearanceRuleConfig(
             item_type="apple",
             spawn_count=2,
+            max_total=None,
             schedule=_schedule(type="periodic", period=5),
             placement=_placement(mode="random"),
             when="energy > 0.2",
@@ -183,36 +195,44 @@ class TestItemAppearanceRuleConfigValidation:
 class TestItemsCatalogConfigValidation:
     def _base_item(self, id_: str = "apple") -> ItemTypeConfig:
         return ItemTypeConfig(
-            exclusive=True,
+            capacity=7,
             id=id_,
             name=id_.capitalize(),
             icon="🧰",
-            tags=["tag"],
-            vfs_profile="food",
-            interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+            item_profile="food",
+            duration=None,
+            cooldown=None,
+            programs={},
         )
 
     def test_valid_catalog_multiple_items(self):
         catalog = ItemsCatalogConfig(
+            collections=(),
+            projection=None,
+            actions=[],
             version="1.0",
             item_types=[self._base_item("apple"), self._base_item("banana")],
-            max_items_per_agent=2,
+            arena_capacity=7,
             max_items_in_world=5,
         )
-        assert catalog.max_items_per_agent == 2
+        assert catalog.arena_capacity == 7
         assert catalog.max_items_in_world == 5
         assert {i.id for i in catalog.item_types} == {"apple", "banana"}
 
     def test_valid_empty_catalog(self):
-        catalog = ItemsCatalogConfig(version="1.0", item_types=[], max_items_per_agent=1, max_items_in_world=1)
+        catalog = ItemsCatalogConfig(
+            version="1.0", collections=(), projection=None, actions=[], item_types=[], arena_capacity=7, max_items_in_world=1
+        )
         assert catalog.item_types == []
 
     def test_duplicate_ids_rejected(self):
         with pytest.raises(ValidationError, match="Duplicate item type IDs"):
-            ItemsCatalogConfig(
+            AuthoredItemsConfig(
+                projection=None,
+                actions=[],
                 version="1.0",
                 item_types=[self._base_item("apple"), self._base_item("apple")],
-                max_items_per_agent=2,
+                arena_capacity=7,
                 max_items_in_world=2,
             )
 
@@ -230,6 +250,8 @@ class TestItemsAppearanceConfigValidation:
                     item_type="apple",
                     spawn_count=1,
                     placement=_placement(mode="random"),
+                    max_total=None,
+                    when=None,
                     schedule=_schedule(type="periodic", period=5),
                 )
             ],

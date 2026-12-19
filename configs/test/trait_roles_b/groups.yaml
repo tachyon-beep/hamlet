@@ -1,0 +1,50 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits:
+    burned_by_moving: ['agent:fuel', 'agent:reserve_fuel']
+    lost_to_hazards: ['agent:armor']
+  groups:
+    - name: agent
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        - id: fuel
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Fuel, burned by travelling
+        - id: reserve_fuel
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Reserve fuel, burned by travelling
+        - id: armor
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Armor, lost to hazards
+    - {name: REFUEL, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: REPAIR, kind: affordance, capacity: 1, identity: observed, members: []}

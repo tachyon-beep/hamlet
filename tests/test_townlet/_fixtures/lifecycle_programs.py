@@ -6,20 +6,21 @@ from tests.test_townlet.utils.builders import command_streams
 from townlet.config.effects_config import EffectScope
 from townlet.effects.compiler import CommandListChecker
 from townlet.effects.parser import CommandParser
+from townlet.effects.programs import CompiledItemType, ItemCatalogProgram
 from townlet.effects.scheduler import Scheduler
 from townlet.effects.sites import CommandSite
 from townlet.environment.affordance_engine import AffordanceEngine
 from townlet.items.manager import ItemManager
 from townlet.universe.compilers.effects import EFFECT_HOOKS, EffectsCompiler, effect_key, interaction_pipelines
-from townlet.vfs.namespace import ANY_ITEM, EFFECT_PIPELINE, expression_sources
+from townlet.vfs.namespace import ANY_ITEM, EFFECT_DURATION, EFFECT_PIPELINE, INTERACTION_PIPELINE, ItemBinding, expression_sources
 from townlet.world.expression.checked import Origin, check_expr
 
 
 def _checked(commands, location, context, symbols, site):
     checked = {}
 
-    def check(key, text, binding):
-        checked[key] = check_expr(text, Origin.synthetic("<test>", key), binding, symbols.namespace)
+    def check(key, text, binding, namespace):
+        checked[key] = check_expr(text, Origin.synthetic("<test>", key), binding, namespace)
         return checked[key].type, frozenset()
 
     def refuse(key, message):
@@ -36,6 +37,11 @@ def compile_effect_catalog(config, symbols=None):
     trees, checked = {}, {}
     for index, effect in enumerate(config.effect_definitions):
         context = EFFECT_PIPELINE.with_item(ANY_ITEM if effect.scope == EffectScope.ITEM else None)
+        if isinstance(effect.duration, str):
+            key = effect_key(index, "duration")
+            checked[key] = check_expr(
+                effect.duration, Origin.synthetic("<test>", key), EFFECT_DURATION.with_item(context.item), symbols.namespace
+            )
         for hook in EFFECT_HOOKS:
             key = effect_key(index, hook)
             trees[key] = tuple(parser.parse_commands(getattr(effect, hook)))
@@ -47,6 +53,11 @@ def compile_effect_catalog(config, symbols=None):
 def _interaction_programs(affordances, items, symbols):
     parser = CommandParser()
     trees, checked = {}, {}
+    if items is not None:
+        for index, action in enumerate(items.actions):
+            key = f"items:actions[{index}].where"
+            context = INTERACTION_PIPELINE.with_item(ItemBinding(frozenset(items.candidates(action))))
+            checked[key] = check_expr(action.where, Origin.synthetic("<test>", key), context, symbols.namespace)
     for pipeline in interaction_pipelines("fixture", affordances, items, ()):
         trees[pipeline.location] = tuple(parser.parse_commands(pipeline.commands))
         checked.update(_checked(trees[pipeline.location], pipeline.location, pipeline.context, symbols, pipeline.site))
@@ -57,14 +68,33 @@ def _interaction_programs(affordances, items, symbols):
 
 def make_item_manager(catalog, *, symbols=None, **kwargs):
     if symbols is None:
-        # These unit tests exercise placement, capacity or inventory without executing hooks.
-        symbols = command_symbols({})
-        trees = {pipeline.location: () for pipeline in interaction_pipelines("fixture", (), catalog, ())}
-        programs = EffectsCompiler().lower_interactions("fixture", (), catalog, (), symbols, source_map=None, checked={}, commands=trees)
+        # A storage-only fixture. The test chooses its arena size, including tiny
+        # arenas for exercising capacity refusal and row reuse.
+        rows = kwargs["items_per_world"]
+        compiled = ItemCatalogProgram(
+            item_types=tuple(
+                CompiledItemType(
+                    id=item.id,
+                    item_profile=item.item_profile,
+                    capacity=min(item.capacity, rows),
+                    duration=item.duration,
+                    cooldown=item.cooldown,
+                    name=item.name,
+                    icon=item.icon,
+                    programs={},
+                )
+                for item in catalog.item_types
+            ),
+            max_items_in_world=min(catalog.max_items_in_world, rows),
+            arena_capacity=rows,
+            collections=catalog.collections,
+            projection=catalog.projection,
+            actions=(),
+        )
     else:
-        programs = _interaction_programs((), catalog, symbols)
+        compiled = _interaction_programs((), catalog, symbols).items
     kwargs.setdefault("scheduler", Scheduler(time_enabled=True))
-    return ItemManager(catalog=programs.items, **kwargs)
+    return ItemManager(catalog=compiled, **kwargs)
 
 
 def make_affordance_engine(*args, command_symbols=None, **kwargs):
@@ -88,6 +118,7 @@ def symbols_for_level(universe, level_name):
     profiles = universe.compiled_vfs_profiles
     sources = expression_sources(() if profiles is None else (profiles.global_profile, profiles.agent_profile))
     return EffectsCompiler().build_symbols(
+        collections=universe.groups.collections,
         variables=level.vfs_variables,
         compiled_vfs_profiles=profiles,
         expressions=sources,

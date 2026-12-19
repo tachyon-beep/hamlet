@@ -4,6 +4,7 @@ import pytest
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.vfs.collections import CollectionSpec
 from townlet.world.expression.type_checker import TypeCheckError
 
 
@@ -112,7 +113,7 @@ def test_compiler_for_each_rejects_unknown_collection():
 
     compiler = command_compiler({})
 
-    with pytest.raises(TypeCheckError, match="Unknown for_each collection"):
+    with pytest.raises(TypeCheckError, match="unknown collection 'not_real'"):
         compiler.compile_command(node)
 
 
@@ -163,55 +164,42 @@ def test_compiler_switch_rejects_type_mismatch_case():
         compiler.compile_command(node)
 
 
-def test_compiler_for_each_rejects_nested_for_each():
-    """Compiler rejects nested for_each commands."""
-    inner = CommandNode(type=CommandType.FOR_EACH, collection="all_agents", body=[])
-    outer = CommandNode(type=CommandType.FOR_EACH, collection="all_agents", body=[inner])
-
-    compiler = command_compiler({})
-
-    with pytest.raises(TypeCheckError, match="Nested for_each"):
-        compiler.compile_command(outer)
-
-
-def test_compiler_for_each_rejects_nested_for_each_in_switch_case():
-    """Nested for_each hidden inside switch is rejected."""
-    inner = CommandNode(type=CommandType.FOR_EACH, collection="all_agents", body=[])
-    switch = CommandNode(
-        type=CommandType.SWITCH,
-        switch_expr="mode",
-        cases=[("1", [inner])],
+@pytest.mark.parametrize("wrapper", ["plain", "switch", "parallel", "delay"])
+@pytest.mark.parametrize("member", ["links", "missing"])
+def test_nested_for_each_checks_the_outer_items_members_in_each_compound(wrapper: str, member: str) -> None:
+    """Only the outer loop supplies the owner of the inner collection."""
+    specs = (
+        CollectionSpec("agent", "agent", "shelf", 2, ("binder",)),
+        CollectionSpec("binder", "item", "links", 3, ("pass",)),
     )
-    outer = CommandNode(type=CommandType.FOR_EACH, collection="all_agents", body=[switch])
+    inner = CommandNode(
+        type=CommandType.FOR_EACH,
+        collection=f"item.{member}",
+        body=[CommandNode(type=CommandType.MODIFY, path="item.charge", value_expr="item.charge + 1.0")],
+    )
+    nested = {
+        "plain": inner,
+        "switch": CommandNode(type=CommandType.SWITCH, switch_expr="mode", cases=[("1", [inner])]),
+        "parallel": CommandNode(type=CommandType.PARALLEL, parallel_commands=[inner]),
+        "delay": CommandNode(type=CommandType.DELAY, delay_ticks_expr="1", delay_commands=[inner]),
+    }[wrapper]
+    outer = CommandNode(type=CommandType.FOR_EACH, collection="shelf", body=[nested])
+    compiler = command_compiler({"mode": "int", "item.charge": "float"}, collections=specs)
+    if member == "missing":
+        with pytest.raises(TypeCheckError, match="item.missing"):
+            compiler.compile_command(outer)
+        return
 
-    compiler = command_compiler({"mode": "int"})
-
-    with pytest.raises(TypeCheckError, match="Nested for_each"):
-        compiler.compile_command(outer)
-
-
-def test_compiler_for_each_rejects_nested_for_each_in_parallel():
-    """Nested for_each hidden inside parallel is rejected."""
-    inner = CommandNode(type=CommandType.FOR_EACH, collection="all_agents", body=[])
-    parallel = CommandNode(type=CommandType.PARALLEL, parallel_commands=[inner])
-    outer = CommandNode(type=CommandType.FOR_EACH, collection="all_agents", body=[parallel])
-
-    compiler = command_compiler({})
-
-    with pytest.raises(TypeCheckError, match="Nested for_each"):
-        compiler.compile_command(outer)
-
-
-def test_compiler_for_each_rejects_nested_for_each_in_delay():
-    """Nested for_each hidden inside delay is rejected."""
-    inner = CommandNode(type=CommandType.FOR_EACH, collection="all_agents", body=[])
-    delay = CommandNode(type=CommandType.DELAY, delay_ticks_expr="1", delay_commands=[inner])
-    outer = CommandNode(type=CommandType.FOR_EACH, collection="all_agents", body=[delay])
-
-    compiler = command_compiler({})
-
-    with pytest.raises(TypeCheckError, match="Nested for_each"):
-        compiler.compile_command(outer)
+    compiled = compiler.compile_command(outer)
+    child = compiled.body[0]
+    if wrapper == "switch":
+        child = child.case_asts[0][1][0]
+    elif wrapper == "parallel":
+        child = child.parallel_commands[0]
+    elif wrapper == "delay":
+        child = child.delay_commands[0]
+    assert child.collection == "item.links"
+    assert child.body[0].value_ast is not None
 
 
 def test_compiler_delay_rejects_when_time_disabled():

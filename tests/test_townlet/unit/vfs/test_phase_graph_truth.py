@@ -92,7 +92,9 @@ def _transition_rule_pack(tmp_path: Path, phase: str, *, variable_id: str = "pub
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -169,10 +171,9 @@ def test_expressions_observe_transition_rule_writes_in_the_same_tick(tmp_path: P
 
     def edit(payload: dict[str, Any]) -> None:
         base = {
-            "scope": "global",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],

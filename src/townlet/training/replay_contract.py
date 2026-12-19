@@ -181,9 +181,7 @@ def _ordinary_serializer_cpu_only(owner: ReplayCustody) -> bool | None:
         if any(type(object.__getattribute__(sampler, key)) is not str for key in ("origin", "mode", "objective_unit", "weight_rule")):
             return None
         rng = object.__getattribute__(sampler, "rng")
-        if rng is not None and (
-            type(rng) is not np.random.Generator or not any(type(rng.bit_generator) is t for t in vars(per)["_BIT_GENERATORS"].values())
-        ):
+        if type(rng) is not np.random.Generator or not any(type(rng.bit_generator) is t for t in vars(per)["_BIT_GENERATORS"].values()):
             return None
     else:
         return None

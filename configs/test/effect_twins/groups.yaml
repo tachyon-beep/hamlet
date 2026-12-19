@@ -1,0 +1,36 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+    - name: agent
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        - id: energy
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: A gauge from 0 to 1
+        - id: steps_taken
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [1.0, 1000.0]
+          normalization: {kind: log_scaled, clip: true, min: 1.0, max: 1000.0}
+          description: A counter read on a log scale
+    - {name: BED, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: FOOD, kind: affordance, capacity: 1, identity: observed, members: []}

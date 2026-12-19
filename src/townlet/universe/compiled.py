@@ -1,4 +1,4 @@
-"""Immutable CompiledUniverse artifact with multi-level support (v2.1)."""
+"""Immutable CompiledUniverse artifact with multi-level support."""
 
 from __future__ import annotations
 
@@ -11,22 +11,22 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 import msgpack  # type: ignore[import]
+from pydantic import BaseModel
 
 from townlet.config.actions_config import ActionsConfig
-from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.arena_config import ArenaConfig
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.brain_config import BrainConfig
-from townlet.config.curriculum_config import AuthoredCurriculumConfig, CurriculumConfig
 from townlet.config.drive_config import DriveConfig
-from townlet.config.environment_config import EnvironmentConfig
-from townlet.config.evaluation_config import EvaluationConfig
+from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
+from townlet.config.level_config import LevelConfig
+from townlet.config.measures_config import MeasureConfig
 from townlet.config.presentation_config import PresentationConfig
-from townlet.config.rules_config import RulesConfig
-from townlet.config.run_config import RunConfig
+from townlet.config.rules_config import RulesConfig, effective_rule_sources
+from townlet.config.run_config import RunConfig, RunIdentityConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.effects.catalog import EffectCatalog
@@ -54,6 +54,7 @@ from townlet.universe.dto import (
     RuntimeActionSpace,
     UniverseMetadata,
 )
+from townlet.universe.dto.group_table import GroupTable, derive_group_table
 from townlet.universe.dto.token_spec import (
     EFFECT_SCOPE_VOCABULARY,
     MAX_POSITION_RANK,
@@ -69,6 +70,11 @@ from townlet.universe.dto.token_spec import (
     identity_keys,
 )
 from townlet.universe.families import (
+    AUTHORED_LEVEL,
+    LEVEL_ARENA,
+    LEVEL_MEASURES,
+    PACK_EFFECTS,
+    PACK_GROUPS,
     FamilyHash,
     FamilyHashes,
     FamilyValues,
@@ -78,15 +84,18 @@ from townlet.universe.families import (
     Role,
     Scope,
     artifact_family_fields,
+    bind_progress_measure,
     checkpoint_fields,
     decode_families,
     encode_families,
     level_hashes,
+    lowered_items,
+    lowered_variables,
     pack_hashes,
     resume_gate_hash,
     scoped_families,
 )
-from townlet.universe.raw_configs_v21 import CurriculumLevel, RawConfigsV21
+from townlet.universe.parsed_pack import ParsedLevel, ParsedPack
 from townlet.universe.source_map import SourceMap
 from townlet.universe.token_hashes import (
     compute_observation_schema_hash,
@@ -106,6 +115,7 @@ from townlet.vfs.schema_hashes import (
 from townlet.vfs.transition_schedule import (
     VTCTransitionSchedule,
     lower_transition_schedule,
+    write_order_refusals,
 )
 from townlet.world.expression.checked import Expr, Origin
 
@@ -254,7 +264,11 @@ from townlet.world.expression.checked import Expr, Origin
 # 1.93 drops the primary level: one content-addressed artifact per pack. `metadata` keeps only
 # pack-scope facts and provenance (a level's shape is `level_summary(name)`, never serialized),
 # and the pack-scope brain stamps `brain_hash` and `authored_brain_hash` are gone.
-COMPILED_SCHEMA_VERSION = "1.93"
+# 1.94 is shared by the 0.2.1 schema migration. Level settings replace curriculum
+# declarations, Q heads declare their hidden stack, and region and item tokens change.
+# 1.95 stores the group table and uses catalog_contexts for every selector.
+# 1.96 binds named object programs, collection member paths, slots and owner contexts.
+COMPILED_SCHEMA_VERSION = "1.96"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -275,6 +289,7 @@ _LEVEL_PRODUCT_FIELDS = (
     "terminal_program",
     "legality_program",
     "reward_program",
+    "group_table",
     "token_spec",
     "token_type_schema_hash",
     "layout_hash",
@@ -335,19 +350,22 @@ class CompiledUniverse:
     effect_commands: dict[str, tuple[CommandNode, ...]]
 
     experiment = RequiredConfig("experiment", ExperimentConfig)
+    evaluation_worlds = RequiredConfig("evaluation_worlds", EvaluationWorlds)
     stratum = RequiredConfig("stratum", StratumConfig)
-    environment = RequiredConfig("environment", EnvironmentConfig)
+    groups = PACK_GROUPS
     actions = RequiredConfig("actions", ActionsConfig)
-    pack_brain = RequiredConfig("brain", BrainConfig)
-    _items = OptionalConfig("items", ItemsCatalogConfig)
+
+    @property
+    def declared_variables(self) -> VariablesConfig:
+        return lowered_variables(self.family_values)
+
+    declared_effects = PACK_EFFECTS
+    pack_brain = OptionalConfig("brain", BrainConfig)
     presentation = OptionalConfig("presentation", PresentationConfig)
 
     @property
     def items_catalog(self) -> ItemsCatalogConfig | None:
-        items = self._items
-        if items is None or not items.has_arena:
-            return None
-        return items
+        return lowered_items(self.family_values)
 
     # Compiled VFS profiles (experiment-level artifact)
     compiled_vfs_profiles: CompiledVFSProfiles | None = None
@@ -368,8 +386,9 @@ class CompiledUniverse:
     experiment_dir: Path | None = None
     pack_brain_hash = FamilyHash("pack_brain_hash")
     experiment_hash = FamilyHash("experiment_hash")
+    evaluation_worlds_hash = FamilyHash("evaluation_worlds_hash")
     stratum_hash = FamilyHash("stratum_hash")
-    environment_hash = FamilyHash("environment_hash")
+    groups_hash = FamilyHash("groups_hash")
     actions_hash = FamilyHash("actions_hash")
     items_hash = FamilyHash("items_hash")
     variables_hash = FamilyHash("variables_hash")
@@ -405,19 +424,31 @@ class CompiledUniverse:
         legality_program: CompiledLegality
         reward_program: CompiledRewards
         # Derived from family_values and the variable declarations, never encoded directly.
-        curriculum: CurriculumConfig
+        settings: LevelConfig
 
         substrate: SpatialSubstrate
-        arena = OptionalConfig("arena", ArenaConfig)
+        authored_settings = AUTHORED_LEVEL
+        arena = LEVEL_ARENA
         arena_hash = FamilyHash("arena_hash")
 
         brain = RequiredConfig("brain", BrainConfig)
-        affordances = RequiredConfig("affordances", AffordancesV2Config)
+        affordances = RequiredConfig("affordances", AffordancesConfig)
         rules = OptionalConfig("rules", RulesConfig)
         drive = RequiredConfig("drive", DriveConfig)
         learner = RequiredConfig("learner", LearnerConfig)
         run = RequiredConfig("run", RunConfig)
         evaluation = RequiredConfig("evaluation", EvaluationConfig)
+        measures = LEVEL_MEASURES
+
+        @property
+        def progress_declaration(self) -> MeasureConfig | None:
+            name = self.settings.progress_measure
+            if name is None:
+                return None
+            if self.measures is None or name not in self.measures.measures:
+                raise ValueError(f"Missing declared progress measure {name!r}")
+            return self.measures.measures[name]
+
         items_appearance = OptionalConfig("items_appearance", ItemsAppearanceConfig)
 
         @property
@@ -425,6 +456,13 @@ class CompiledUniverse:
             return "brain" in self.replacements
 
         # The token observation artifact and its transfer/layout contracts.
+        _group_table: GroupTable
+
+        @property
+        def group_table(self) -> GroupTable:
+            """A detached view. Frozen Pydantic fields can still contain mutable lists."""
+            return deepcopy(self._group_table)
+
         token_spec: TokenSpec
         token_type_schema_hash: str
         layout_hash: str
@@ -439,11 +477,12 @@ class CompiledUniverse:
         vfs_variables: tuple[VariableDef, ...]
         variable_schema_hash: str
         drive_hash = FamilyHash("drive_hash")
-        curriculum_hash = FamilyHash("curriculum_hash")
+        level_hash = FamilyHash("level_hash")
         affordances_hash = FamilyHash("affordances_hash")
         learner_hash = FamilyHash("learner_hash")
         run_hash = FamilyHash("run_hash")
         evaluation_hash = FamilyHash("evaluation_hash")
+        measures_hash = FamilyHash("measures_hash")
         items_appearance_hash = FamilyHash("items_appearance_hash")
         brain_hash = FamilyHash("brain_hash")
         token_advisories: tuple[str, ...]
@@ -456,6 +495,10 @@ class CompiledUniverse:
             raise ValueError("all_levels must be a non-empty dict of LevelMetadata")
         self._validate_level_names()
         self._validate_export_stamps()
+        # Expand once per validated run, including on cache load. Parsing raw
+        # counts must not allocate lanes before the learner geometry checks.
+        for level in self.all_levels.values():
+            _ = level.run.identity.world_roster
 
     def _validate_level_names(self) -> None:
         """Keep the embedded level labels consistent before publication or export."""
@@ -485,16 +528,21 @@ class CompiledUniverse:
                     pack_field = family.hash_field(False)
                     if family.key not in level.replacements and digest != pack_stamps[pack_field]:
                         raise ValueError(f"Compiled universe level {name!r} inherited {family.key} disagrees with {pack_field}")
+            if level.settings.progress_measure != level.authored_settings.progress_measure:
+                raise ValueError(f"Compiled universe level {name!r} progress_measure disagrees with its declaration")
+            bind_progress_measure(level.family_values, expected, name)
             _require_hashes(level.family_hashes, expected, prefix=f"all_levels.{name}.")
         _require_hashes(self.family_hashes, pack_stamps, prefix="")
 
     def exploration_policy_for_level(self, level_name: str) -> ResolvedExplorationPolicy:
         level = self.get_level(level_name)
+        progress = level.progress_declaration
         return resolve_exploration_policy(
-            level.drive.intrinsic,
+            level.learner.intrinsic,
             behaviour=level.learner.behaviour,
             worlds=level.run.identity.worlds,
-            max_episode_length=level.curriculum.curriculum.episode.time_limit,
+            progress_measure=level.settings.progress_measure,
+            progress_better=progress.better if progress is not None else None,
         )
 
     @property
@@ -506,16 +554,50 @@ class CompiledUniverse:
             raise ValueError(f"Level '{level_name}' not found. Available: {list(self.all_levels.keys())}")
         return self.all_levels[level_name]
 
+    def group_table(self, level_name: str) -> GroupTable:
+        """The stored level table. Deserialization independently rebuilds and verifies it."""
+        return self.get_level(level_name).group_table
+
+    def with_run_seed(self, level_name: str, seed: int) -> CompiledUniverse:
+        """The launch view of this artifact whose selected level runs on an explicit seed.
+
+        Only that level's ``run.identity.seed`` and its ``run_hash`` change, to exactly what a
+        pack declaring this seed compiles to. Nothing is written: the pack, its ``config_hash``,
+        every other family and every other level stay as compiled. The rule that a level's
+        evaluation seed differs from its training seed is applied to the selected seed.
+        """
+        level = self.get_level(level_name)
+        declared = level.run.identity
+        if type(seed) is not int or seed < 0:
+            raise ValueError(f"A run seed must be a non-negative integer, got {seed!r}")
+        if seed == level.evaluation.seed:
+            raise ValueError(
+                f"Level '{level_name}': run seed {seed} must differ from evaluation.seed ({level.evaluation.seed}); "
+                "held-out evaluation never shares the training seed."
+            )
+        run = RunConfig(
+            identity=RunIdentityConfig(seed=seed, worlds=declared.worlds, episodes=declared.episodes),
+            envelope=level.run.envelope,
+        )
+        family = next(candidate for candidate in scoped_families(True) if candidate.key == "run")
+        field = family.hash_field(True)
+        selected = replace(
+            level,
+            family_values={**level.family_values, family.key: run},
+            family_hashes={**level.family_hashes, field: family.hash(run, HashContext({}, {}, level_name, None), level=True)},
+        )
+        return replace(self, all_levels={name: selected if name == level_name else other for name, other in self.all_levels.items()})
+
     def level_summary(self, level_name: str) -> LevelSummary:
         """The public shape of one level, derived from its compiled products."""
         level = self.get_level(level_name)
         affordances = level.affordance_metadata.affordances
         ticks_per_day = 0
-        if self.stratum.stratum.temporal_support == "enabled" and level.curriculum.curriculum.active_temporal:
-            day_length = level.curriculum.curriculum.day_length
+        if self.stratum.stratum.temporal_support == "enabled" and level.settings.active_temporal:
+            day_length = level.settings.day_length
             if day_length is None or day_length <= 0:
                 raise ValueError(
-                    "curriculum.day_length is required when temporal support is enabled and active_temporal=true. " f"Level: {level_name}"
+                    "level.day_length is required when temporal support is enabled and active_temporal=true. " f"Level: {level_name}"
                 )
             ticks_per_day = day_length
         return LevelSummary(
@@ -573,6 +655,7 @@ class CompiledUniverse:
                     "legality_program": meta.legality_program.to_plain(),
                     "reward_program": meta.reward_program.to_plain(),
                     **encode_families(meta.family_values, meta.family_hashes, meta.replacements, level=True),
+                    "group_table": _dataclass_to_plain(meta._group_table),
                     "token_spec": _serialize_token_spec(meta.token_spec),
                     "token_type_schema_hash": meta.token_type_schema_hash,
                     "layout_hash": meta.layout_hash,
@@ -609,6 +692,7 @@ class CompiledUniverse:
         from townlet.universe.compilers.metadata import SCHEMA_VERSION, MetadataCompiler
         from townlet.universe.compilers.observation import ObservationCompiler, declared_traits
         from townlet.universe.compilers.vfs import VFSCompiler, compile_item_spawn_conditions
+        from townlet.universe.error_codes import ErrorCode
         from townlet.universe.errors import CompilationError, CompilationErrorCollector
 
         _validate_compiled_schema_version(payload, source="dictionary")
@@ -633,8 +717,8 @@ class CompiledUniverse:
             _require_level_name(name, meta["level_name"])
             level_families[name] = decode_families(meta, level_field, level=True)
 
-        variables = pack_values["variables"]
-        assert isinstance(variables, VariablesConfig)
+        variables = lowered_variables(pack_values)
+        lowered_items(pack_values)
         clock_errors = CompilationErrorCollector(stage="Compiled universe clock declaration")
         clocks = collect_clock_periods(
             variables,
@@ -646,16 +730,15 @@ class CompiledUniverse:
             clock_errors.check_and_raise()
         except CompilationError as exc:
             raise ValueError(str(exc)) from exc
-        levels: dict[str, CurriculumLevel] = {}
+        levels: dict[str, ParsedLevel] = {}
         for name, (values, _, _) in level_families.items():
-            authored = values["curriculum"]
-            assert isinstance(authored, AuthoredCurriculumConfig)
+            authored = AUTHORED_LEVEL.read(values)
             try:
                 resolved = clocks.resolve(authored)
             except ValueError as exc:
-                raise ValueError(f"Compiled universe cache field 'all_levels.{name}.curriculum': {exc}") from exc
-            levels[name] = CurriculumLevel(name, values, resolved)
-        declarations = RawConfigsV21(
+                raise ValueError(f"Compiled universe cache field 'all_levels.{name}.level': {exc}") from exc
+            levels[name] = ParsedLevel(name, values, resolved)
+        declarations = ParsedPack(
             family_values=pack_values,
             levels=levels,
             experiment_dir=Path(".") if experiment_dir is None else experiment_dir,
@@ -710,7 +793,7 @@ class CompiledUniverse:
             level_action_metadata = action_compiler.build_action_space_metadata(
                 substrate,
                 declarations.actions,
-                level.curriculum.curriculum.enabled_actions,
+                level.settings.enabled_actions,
                 level.affordances,
                 items,
                 declarations.action_label_overrides,
@@ -729,7 +812,7 @@ class CompiledUniverse:
             vfs_variables = vfs_compiler.build_runtime_variables(
                 declarations.variables,
                 affordances=[affordance.name for affordance in level.affordances.affordances],
-                deployed=level.curriculum.curriculum.enabled_affordances,
+                deployed=level.settings.enabled_affordances,
             )
             serialized_variables = [var.model_dump(mode="json") for var in vfs_variables]
             require_product(meta["vfs_variables"], serialized_variables, field_name=f"{level_field}.vfs_variables")
@@ -760,6 +843,15 @@ class CompiledUniverse:
                 expression_profiles=expression_profiles,
                 checked=level_expressions,
             )
+            # The resolved hash cannot distinguish deliberate ordering from a
+            # declaration that only happens to derive those same priorities.
+            refusals = write_order_refusals(level_schedule, rule_sources=effective_rule_sources(level.rules))
+            if refusals:
+                conflict = refusals[0]
+                raise ValueError(
+                    f"{level_field}: {ErrorCode.VTC_WRITE_ORDER.value} on {conflict.target!r} in {conflict.phase!r}: "
+                    f"{conflict.first} conflicts with {conflict.second}"
+                )
             terminal_program = lower_terminals(level, level_expressions)
             require_product(meta["terminal_program"], terminal_program.to_plain(), field_name=f"{level_field}.terminal_program")
             legality_program = lower_legality(level, level_runtime_action_space, level_expressions, source_map=None, substrate=substrate)
@@ -779,19 +871,25 @@ class CompiledUniverse:
                     if inherited != baseline:
                         raise ValueError(f"{level_field}: inherited {family.key} disagrees with {family.field(False)}")
             _require_hashes(stored_hashes, hashes, prefix=f"{level_field}.")
+            group_table = derive_group_table(
+                declarations=declarations.groups,
+                affordances=level.affordances,
+                items_catalog=items,
+                compiled_vfs_profiles=compiled_vfs_profiles,
+            )
+            require_product(meta["group_table"], _dataclass_to_plain(group_table), field_name=f"{level_field}.group_table")
             stored_token_spec = _token_spec_from_plain(meta["token_spec"])
             try:
                 token_spec, token_advisories, binding_degradations = observation_compiler.build_token_spec(
                     substrate,
                     level.affordances,
-                    items,
+                    group_table,
                     effect_metadata,
-                    compiled_vfs_profiles,
                     vfs_variables,
                     declarations.brain_for_level(level),
-                    traits=declared_traits(declarations.variables, declarations.effects, level.affordances),
-                    enabled_affordances=level.curriculum.curriculum.enabled_affordances,
-                    partial_vision=level.curriculum.curriculum.active_vision == "partial",
+                    traits=declared_traits(declarations.variables, declarations.effects, level.affordances, declarations.groups),
+                    enabled_affordances=level.settings.enabled_affordances,
+                    partial_vision=level.settings.active_vision == "partial",
                     level_name=name,
                     source_map=None,
                 )
@@ -810,7 +908,7 @@ class CompiledUniverse:
             all_levels[name] = CompiledUniverse.LevelMetadata(
                 level_name=name,
                 family_values=values,
-                curriculum=level.curriculum,
+                settings=level.settings,
                 substrate=substrate,
                 family_hashes=hashes,
                 replacements=replacements,
@@ -822,6 +920,7 @@ class CompiledUniverse:
                     items,
                     declarations.actions.actions.custom_actions,
                     effects_compiler.build_symbols(
+                        collections=declarations.groups.collections,
                         variables=vfs_variables,
                         compiled_vfs_profiles=compiled_vfs_profiles,
                         expressions=sources,
@@ -841,6 +940,7 @@ class CompiledUniverse:
                         appearance, checked=level_expressions, expressions=sources, source_map=None, level_name=name
                     )
                 ),
+                _group_table=group_table,
                 token_spec=token_spec,
                 token_type_schema_hash=_required_field(meta, f"all_levels.{name}.token_type_schema_hash"),
                 layout_hash=_required_field(meta, f"all_levels.{name}.layout_hash"),
@@ -891,6 +991,7 @@ class CompiledUniverse:
             compiled_effect_catalog=effects_compiler.lower_catalog(
                 effect_metadata,
                 effects_compiler.build_symbols(
+                    collections=declarations.groups.collections,
                     variables=pack_registry_variables(declarations),
                     compiled_vfs_profiles=compiled_vfs_profiles,
                     expressions=sources,
@@ -949,6 +1050,8 @@ def _plain_identity_keys(keys: Mapping[str, tuple[IdentityKey, ...]]) -> dict[st
 
 
 def _dataclass_to_plain(obj: Any) -> Any:
+    if isinstance(obj, BaseModel):
+        return obj.model_dump(mode="json", exclude_unset=True)
     if is_dataclass(obj):
         return {f.name: _dataclass_to_plain(getattr(obj, f.name)) for f in fields(obj)}
     if isinstance(obj, Mapping):
@@ -997,6 +1100,7 @@ def _validate_compiled_schema_version(payload: Mapping[str, Any], *, source: str
         raise ValueError(
             f"Compiled universe schema mismatch for {source}: "
             f"found '{schema_version}', expected '{COMPILED_SCHEMA_VERSION}'. "
+            "The 0.2.1 migration changes level.yaml, Q head settings and structure and item tokens. "
             "Recompile the config pack with `python -m townlet.universe compile <config_dir>`."
         )
 
@@ -1052,8 +1156,8 @@ def _verify_token_spec(level_name: str, stored: TokenSpec, rebuilt: TokenSpec) -
             raise _token_coherence_error(level_name, f"{actual.type_name} slot bindings disagree with rebuilt token_spec")
         if actual.slot_context_payloads != expected.slot_context_payloads:
             raise _token_coherence_error(level_name, f"{actual.type_name} slot context payloads disagree with rebuilt token_spec")
-        if actual.effect_catalog_contexts != expected.effect_catalog_contexts:
-            raise _token_coherence_error(level_name, f"{actual.type_name} effect catalog contexts disagree with rebuilt token_spec")
+        if actual.catalog_contexts != expected.catalog_contexts:
+            raise _token_coherence_error(level_name, f"{actual.type_name} catalog contexts disagree with rebuilt token_spec")
     if dict(stored.traits) != dict(rebuilt.traits):
         raise _token_coherence_error(level_name, "TokenSpec traits disagree with the traits rebuilt from the declarations")
 
@@ -1152,9 +1256,8 @@ def _serialize_token_spec(spec: TokenSpec) -> dict[str, Any]:
                     for binding in t.slot_bindings
                 ],
                 "slot_context_payloads": [list(context) for context in t.slot_context_payloads],
-                "effect_catalog_contexts": [
-                    {"context_ref": context.context_ref, "fixed_payload": list(context.fixed_payload)}
-                    for context in t.effect_catalog_contexts
+                "catalog_contexts": [
+                    {"context_ref": context.context_ref, "fixed_payload": list(context.fixed_payload)} for context in t.catalog_contexts
                 ],
             }
             for t in spec.types
@@ -1203,7 +1306,7 @@ def _token_spec_from_plain(payload: Mapping[str, Any] | None) -> TokenSpec:
                 "capacity",
                 "slot_bindings",
                 "slot_context_payloads",
-                "effect_catalog_contexts",
+                "catalog_contexts",
             },
             field_name=type_field,
         )
@@ -1234,19 +1337,19 @@ def _token_spec_from_plain(payload: Mapping[str, Any] | None) -> TokenSpec:
                 raise ValueError(f"Compiled universe cache field '{type_field}.slot_context_payloads[{context_index}]' must be a sequence")
             slot_contexts.append(tuple(raw_context))
 
-        raw_effect_contexts = raw_entry["effect_catalog_contexts"]
-        if not isinstance(raw_effect_contexts, list | tuple):
-            raise ValueError(f"Compiled universe cache field '{type_field}.effect_catalog_contexts' must be a sequence")
-        effect_contexts: list[TokenContext] = []
-        for context_index, raw_context in enumerate(raw_effect_contexts):
-            context_field = f"{type_field}.effect_catalog_contexts[{context_index}]"
+        raw_catalog_contexts = raw_entry["catalog_contexts"]
+        if not isinstance(raw_catalog_contexts, list | tuple):
+            raise ValueError(f"Compiled universe cache field '{type_field}.catalog_contexts' must be a sequence")
+        catalog_contexts: list[TokenContext] = []
+        for context_index, raw_context in enumerate(raw_catalog_contexts):
+            context_field = f"{type_field}.catalog_contexts[{context_index}]"
             if not isinstance(raw_context, Mapping):
                 raise ValueError(f"Compiled universe cache field '{context_field}' must be a mapping")
             _require_exact_keys(raw_context, {"context_ref", "fixed_payload"}, field_name=context_field)
             fixed_payload = raw_context["fixed_payload"]
             if not isinstance(fixed_payload, list | tuple):
                 raise ValueError(f"Compiled universe cache field '{context_field}.fixed_payload' must be a sequence")
-            effect_contexts.append(TokenContext(context_ref=raw_context["context_ref"], fixed_payload=tuple(fixed_payload)))
+            catalog_contexts.append(TokenContext(context_ref=raw_context["context_ref"], fixed_payload=tuple(fixed_payload)))
 
         payload_features = raw_entry["payload_features"]
         if not isinstance(payload_features, list | tuple):
@@ -1258,7 +1361,7 @@ def _token_spec_from_plain(payload: Mapping[str, Any] | None) -> TokenSpec:
                 capacity=raw_entry["capacity"],
                 slot_bindings=tuple(bindings),
                 slot_context_payloads=tuple(slot_contexts),
-                effect_catalog_contexts=tuple(effect_contexts),
+                catalog_contexts=tuple(catalog_contexts),
             )
         )
     raw_traits = payload["traits"]

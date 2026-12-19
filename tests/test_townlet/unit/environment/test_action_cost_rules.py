@@ -15,6 +15,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances, walk_to_positions
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from townlet.universe.compiler import UniverseCompiler
@@ -106,19 +107,29 @@ def test_acted_movement_is_false_on_a_substrate_with_no_movement(tmp_path: Path)
     pack = _copy(tmp_path, ASPATIAL)
     variable = {
         "id": "moves",
-        "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
         "bounds": None,
         "initial_value": 0.0,
     }
-    _edit(pack / "variables.yaml", lambda doc: doc["variables"]["declarations"].append(variable))
-    write = {"variable_id": "moves", "expression": "1.0", "composition": "additive_delta", "condition": None, "clamp": None, "effect": None}
-    append_rules(pack, [{"id": "count_moves", "phase": "after_movement", "condition": "acted_movement()", "writes": [write]}])
+    _edit(pack / "groups.yaml", lambda doc: agent_members(doc).append(variable))
+    write = {
+        "variable_id": "moves",
+        "expression": "1.0",
+        "composition": "additive_delta",
+        "condition": None,
+        "clamp": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
+    }
+    append_rules(
+        pack, [{"id": "count_moves", "priority": None, "phase": "after_movement", "condition": "acted_movement()", "writes": [write]}]
+    )
     env, step = _start(pack, ("waits", "interacts"))
     step(_actions(env, "WAIT", "INTERACT"))
     assert env.vfs_registry.get("moves", reader="engine").tolist() == [0.0, 0.0]
@@ -256,10 +267,19 @@ def test_an_illegal_action_writes_nothing_when_a_caller_ignores_the_mask(tmp_pat
     pack = _copy(tmp_path)
     edit_meter_variable(pack, "gold", initial_value=0.0)
     counter = {**_counter_variable("acts")}
-    _edit(pack / "variables.yaml", lambda doc: doc["variables"]["declarations"].append(counter))
+    _edit(pack / "groups.yaml", lambda doc: agent_members(doc).append(counter))
     count = 'acts + where(acted_movement() or acted("INTERACT") or acted("BUY"), 1.0, 0.0)'
-    write = {"variable_id": "acts", "expression": count, "composition": "overwrite", "condition": None, "clamp": None, "effect": None}
-    append_rules(pack, [{"id": "count_acts", "phase": "after_effects", "condition": None, "writes": [write]}])
+    write = {
+        "variable_id": "acts",
+        "expression": count,
+        "composition": "overwrite",
+        "condition": None,
+        "clamp": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
+    }
+    append_rules(pack, [{"id": "count_acts", "priority": None, "phase": "after_effects", "condition": None, "writes": [write]}])
     universe = UniverseCompiler().compile(pack, use_cache=False)
     ids = ("moves", "interacts", "buys", "waits")
     env = ViewerWorld.from_universe(
@@ -294,10 +314,9 @@ def test_an_illegal_action_writes_nothing_when_a_caller_ignores_the_mask(tmp_pat
 def _counter_variable(variable_id: str) -> dict[str, Any]:
     return {
         "id": variable_id,
-        "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],

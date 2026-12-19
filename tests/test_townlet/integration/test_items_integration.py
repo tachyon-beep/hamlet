@@ -7,6 +7,8 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import drop_meter_tick_drain
+from tests.test_townlet.helpers.group_declarations import agent_members
+from tests.test_townlet.helpers.item_catalog import smoke_item_catalog
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from tests.test_townlet.helpers.meter_variables import declared_meters
 from townlet.universe.compiler import UniverseCompiler
@@ -27,9 +29,9 @@ def test_items_smoke_pack_compiles_required_declarations():
     """The shipped item pack supplies complete scoped declarations and a usable catalog."""
     config_dir = Path("configs/test/items_smoke")
     declarations = DeclarationStore.discover(config_dir)
-    for family in ("experiment", "stratum", "environment", "actions", "brain", "variables", "items"):
+    for family in ("experiment", "stratum", "groups", "actions", "brain", "variables", "items"):
         assert declarations.raw_decl(family, None) is not None, f"Missing pack-scope {family} declaration"
-    for family in ("curriculum", "affordances", "learner", "run", "evaluation", "drive", "items_appearance", "rules", "terminals"):
+    for family in ("level", "affordances", "learner", "run", "evaluation", "drive", "items_appearance", "rules", "terminals"):
         assert declarations.raw_decl(family, "L0_smoke") is not None, f"Missing L0_smoke {family} declaration"
 
     universe = UniverseCompiler().compile(config_dir, use_cache=False)
@@ -61,19 +63,11 @@ def test_items_catalog_has_three_item_types():
 
 
 def test_items_catalog_validates_with_schema():
-    """items.yaml validates against ItemsCatalogConfig schema."""
-    import yaml
-
-    from townlet.config.items_config import ItemsCatalogConfig
-
-    config_path = Path("configs/test/items_smoke/items.yaml")
-    with open(config_path) as f:
-        data = yaml.safe_load(f)
-
-    # Should not raise ValidationError
-    catalog = ItemsCatalogConfig(**data["items"])
-
-    assert catalog.max_items_per_agent == 3
+    """The behaviour and group declarations lower to one internal item catalog."""
+    catalog = smoke_item_catalog()
+    assert catalog.collections[0].holds == ("apple", "medkit", "coin")
+    assert [item.capacity for item in catalog.item_types] == [13, 13, 13]
+    assert catalog.collections[0].capacity == 3
     assert catalog.max_items_in_world == 10
     assert len(catalog.item_types) == 3
 
@@ -87,14 +81,14 @@ def test_item_actions_are_auto_registered():
 
     action_names = {a.name for a in env.action_space.actions}
 
-    assert "GET" in action_names, "GET action missing from auto-registered actions"
-    for slot_idx in range(universe.items_catalog.max_items_per_agent):
+    assert "GET" in action_names, "GET action missing from authored actions"
+    for slot_idx in range(universe.items_catalog.collections[0].capacity):
         assert f"USE_SLOT_{slot_idx}" in action_names, f"USE_SLOT_{slot_idx} action missing"
         assert f"DROP_SLOT_{slot_idx}" in action_names, f"DROP_SLOT_{slot_idx} action missing"
 
 
 def test_env_with_items_initializes():
-    """Environment with ItemManager and InventoryState initializes correctly."""
+    """The declared projection and its slot matrix agree with the compiled catalog."""
     compiler = UniverseCompiler()
     universe = compiler.compile(Path("configs/test/items_smoke"), use_cache=False)
 
@@ -102,12 +96,13 @@ def test_env_with_items_initializes():
 
     # Verify Items components exist
     assert env.item_manager is not None, "ItemManager not initialized"
-    assert env.item_inventory is not None, "InventoryState not initialized"
+    assert env.item_manager.catalog.projection == "bag"
+    slots = env.item_manager.collections.slots("bag", owner_group=None)
     assert env.item_handler is not None, "ItemActionHandler not initialized"
 
     # Verify inventory shape
-    assert env.item_inventory.slots.shape == (4, 3), f"Expected (4, 3), got {env.item_inventory.slots.shape}"
-    assert torch.all(env.item_inventory.slots == -1), "Inventory should start empty"
+    assert slots.shape == (4, 3), f"Expected (4, 3), got {slots.shape}"
+    assert torch.all(slots == -1), "Inventory should start empty"
 
 
 def test_get_action_picks_up_item(tmp_path):
@@ -132,10 +127,10 @@ def test_get_action_picks_up_item(tmp_path):
     step(actions)
 
     # Verify item picked up
-    assert env.item_inventory.count_items(0) == 1
+    assert env.item_manager.collections.count(0, "bag", None, owner=None) == 1
     assert item.instance_id not in env.item_manager.worlds[0].active
 
-    # Verify on_pickup Effects executed: money increased by 0.1
+    # Verify take Effects executed: money increased by 0.1
     final_money = env.vfs_registry.agent_state()[0, money_idx].item()
     money_increase = final_money - initial_money
     assert money_increase > 0.09, f"Expected ~0.1 increase, got {money_increase}"
@@ -143,15 +138,15 @@ def test_get_action_picks_up_item(tmp_path):
 
 
 def test_use_slot_action_executes_effects(tmp_path: Path):
-    """USE_SLOT_N executes on_use Effects (apple increases energy)."""
+    """USE_SLOT_N executes use Effects (apple increases energy)."""
     # Energy starts mid-range: the item's list commits clamped, so +0.3 from a near-full
     # energy would saturate at 1.0 and show no net increase.
     pack = tmp_path / "items_smoke"
     shutil.copytree(Path("configs/test/items_smoke"), pack, ignore=shutil.ignore_patterns(".compiled"))
-    variables = yaml.safe_load((pack / "variables.yaml").read_text())
-    (energy,) = [declaration for declaration in variables["variables"]["declarations"] if declaration["id"] == "energy"]
+    variables = yaml.safe_load((pack / "groups.yaml").read_text())
+    (energy,) = [declaration for declaration in agent_members(variables) if declaration["id"] == "energy"]
     energy["initial_value"] = 0.5
-    (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
+    (pack / "groups.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
     universe = UniverseCompiler().compile(pack, use_cache=False)
 
     env, step = _episode(universe, 1)
@@ -164,7 +159,7 @@ def test_use_slot_action_executes_effects(tmp_path: Path):
     energy_idx = env.vfs_registry.agent_state_columns["energy"]
     initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
 
-    # Use apple (on_use: energy +0.3)
+    # Use apple (use: energy +0.3)
     use_action = env.action_space.get_action_by_name("USE_SLOT_0")
     step(torch.tensor([use_action.id]))
 
@@ -189,7 +184,7 @@ def test_drop_slot_action_spawns_item_in_world():
     step(torch.tensor([get_action.id]))
 
     # Verify in inventory
-    assert env.item_inventory.count_items(0) == 1
+    assert env.item_manager.collections.count(0, "bag", None, owner=None) == 1
 
     # Move to (4, 4) and drop
     walk_to_positions(env, step, torch.tensor([[4, 4]], device=env.device))
@@ -197,7 +192,7 @@ def test_drop_slot_action_spawns_item_in_world():
     step(torch.tensor([drop_action.id]))
 
     # Verify removed from inventory
-    assert env.item_inventory.count_items(0) == 0
+    assert env.item_manager.collections.count(0, "bag", None, owner=None) == 0
 
     # Verify OUR apple is in active_items at (4, 4)
     # (There may be other items at (4, 4) from random initial spawn)
@@ -243,9 +238,9 @@ def test_periodic_item_respawning(tmp_path):
     pack = tmp_path / "long-lived-world"
     shutil.copytree(Path("configs/test/items_smoke"), pack)
     level = pack / "levels/L0_smoke"
-    training = yaml.safe_load((level / "curriculum.yaml").read_text())
-    training["curriculum"]["episode"]["time_limit"] = 400
-    (level / "curriculum.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
+    training = yaml.safe_load((level / "level.yaml").read_text())
+    training["level"]["episode"]["time_limit"] = 400
+    (level / "level.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
     for meter in declared_meters(pack):
         drop_meter_tick_drain(level, meter)
     universe = UniverseCompiler().compile(pack, use_cache=False)

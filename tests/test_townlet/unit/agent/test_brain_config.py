@@ -87,6 +87,36 @@ def test_feedforward_config_rejects_dropout_gte_1():
     assert "dropout" in str(exc_info.value)
 
 
+@pytest.mark.parametrize("hidden", [[], [8]])
+def test_q_head_requires_all_hidden_layer_settings(hidden):
+    with pytest.raises(ValidationError) as exc:
+        QHeadConfig.model_validate({"type": "q", "hidden": hidden})
+    assert {(e["loc"], e["type"]) for e in exc.value.errors()} == {
+        (("activation",), "missing"),
+        (("layer_norm",), "missing"),
+        (("dropout",), "missing"),
+    }
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("activation", "sigmoid"),
+        ("layer_norm", "sometimes"),
+        ("dropout", -0.1),
+        ("dropout", 1.0),
+        ("dropout", float("nan")),
+        ("dropout", float("inf")),
+    ],
+)
+def test_q_head_refuses_invalid_layer_settings(field, value):
+    data = {"type": "q", "hidden": [8], "activation": "gelu", "layer_norm": False, "dropout": 0.25}
+    data[field] = value
+    with pytest.raises(ValidationError) as exc:
+        QHeadConfig.model_validate(data)
+    assert [error["loc"] for error in exc.value.errors()] == [(field,)]
+
+
 def test_optimizer_config_adam():
     """OptimizerConfig accepts Adam configuration."""
     config = AdamConfig(
@@ -174,6 +204,9 @@ brain:
     type: none
   head:
     type: q
+    activation: relu
+    layer_norm: true
+    dropout: 0.0
     hidden: []
 
 
@@ -189,7 +222,8 @@ def test_brain_identity_tracks_slots_but_not_prose():
     digest = identity(config)
     assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest)
     assert digest == identity(config.model_copy(update={"description": "different"}))
-    assert digest != identity(config.model_copy(update={"head": QHeadConfig(type="q", hidden=[9])}))
+    for setting in ({"hidden": [9]}, {"activation": "elu"}, {"layer_norm": False}, {"dropout": 0.25}):
+        assert digest != identity(config.model_copy(update={"head": config.head.model_copy(update=setting)}))
 
 
 def test_brain_refuses_parameters_declared_in_learner(tmp_path):
@@ -200,7 +234,7 @@ def test_brain_refuses_parameters_declared_in_learner(tmp_path):
         "description": "one declared home",
         "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
         "memory": {"type": "none"},
-        "head": {"type": "q", "hidden": []},
+        "head": {"type": "q", "hidden": [], "activation": "relu", "layer_norm": True, "dropout": 0.0},
     }
     BrainConfig.model_validate(base)
     for section, extra in (
@@ -220,7 +254,7 @@ def test_zero_width_hidden_layer_is_refused():
     with pytest.raises(ValidationError, match="hidden"):
         DuelingStreamConfig(hidden=[0], activation="relu")
     with pytest.raises(ValidationError, match="hidden"):
-        QHeadConfig(type="q", hidden=[0])
+        QHeadConfig(type="q", hidden=[0], activation="relu", layer_norm=True, dropout=0.0)
 
 
 def test_optimizer_config_adam_requires_adam_params():

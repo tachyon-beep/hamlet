@@ -1,0 +1,4538 @@
+{
+ "design": "declared",
+ "smoke_test_not_a_result": false,
+ "settings": {
+  "seeds": [
+   42,
+   43,
+   44
+  ],
+  "max_world_steps": 500000,
+  "arms": {
+   "control": {
+    "episodes": 1000,
+    "behaviour_decay": "declared"
+   },
+   "treatment": {
+    "episodes": 100000,
+    "behaviour_decay": "0.9995"
+   }
+  },
+  "checkpoint_interval": 100,
+  "recording_lane": 0,
+  "study_eval_episodes": 10,
+  "long_eval_episodes": 50,
+  "study_cohort": [
+   1,
+   10
+  ],
+  "fresh_cohort": [
+   31,
+   50
+  ],
+  "behaviour_blocks": 10
+ },
+ "repo_head": "ec708a1c7aec92bac2f81a57487bf253aea9d222",
+ "repo_src_or_configs_dirty": false,
+ "analysis_inputs_sha256": {
+  "docs/experiments/learning-0.2.1.json": "31d52700a698531339d169f559b3cd27f8fc78217b3b245a13c02f7102adbf0a",
+  "scripts/learning_check/eval_worker.py": "8731a7a71d9cca245837e9374d0cfe3ec2d5fcd46a2aca9a8ce87b4d0b3ed993",
+  "scripts/learning_check/evidence.py": "d5aeb6dc5fa70b3f446787a4ecb73ed65e46db81b499aa260505063fe12d8b2e",
+  "scripts/learning_check/run.py": "35c73aa5bdd7ca4bc72eb0157446f978f39524ff0057a74ee3d9d68d5d16725b",
+  "scripts/learning_check/train_worker.py": "2732b8f058ea2eabccf2d3f6cf457d935c38f70ec9c083f3464f4be2f30ad478",
+  "scripts/teaching_quality_213/clone.py": "acf8bbe5d8765fb788a16685141f57a7e1f7f1aa743891524cd937bdf10dae3a",
+  "scripts/teaching_quality_213/clone_data.py": "22ce89f37fa2a5896a40437d3e0a515661081d05e27689f01d83f5a703e499b5",
+  "scripts/teaching_quality_213/clone_fit.py": "45c55ea6408ffbcc204d0cca59ce6ac54e00bd3ea2aa1cf022341ab4569aac93",
+  "scripts/teaching_quality_213/clone_report.py": "265249557ea1395e582fd06fe40c699868a5c24bcd280328744f0d93cc2d8553",
+  "scripts/teaching_quality_213/clone_rollout.py": "887d640ab707f44ce10c78977ee826298c734f23df3026764915d98c413024c5",
+  "scripts/teaching_quality_213/describe.py": "45fd56d6d2aaafae01083048071f6fab952c4fcf26023f5b96a5b767c3f79d75",
+  "scripts/teaching_quality_213/harness.py": "2a2c7eafdf6ffad129f9646d2aec14cfc33e0552bd98a914cd596ff4120b8c15",
+  "scripts/teaching_quality_213/policies.py": "54335dfc5999d63e2b37a542115bcd44886267a59c207550fa344049d8800761",
+  "scripts/teaching_quality_213/report.py": "4e9dc9cb61c1a7dfc6437b3190e67a88426b911948a64289ab2c3444c706610e",
+  "scripts/teaching_quality_213/run.py": "406da83c4a6c160b8f8aae5df6f52ef7659cafbdfe8311b23b0461534784886d",
+  "scripts/teaching_quality_213/train_arm.py": "78745b6e5291f763773f57fcd2014f7fc600addcc81dd85758335a23046a7c92",
+  "scripts/teaching_quality_213/train_eval.py": "d3a00870e5638328968f0c41b3044d0685532aa01e96b3c098b22fcf9479ab8a",
+  "scripts/teaching_quality_213/train_experiment.py": "8681a06191ece0e1769c0e2dcb1f37ceb1e1a647f5ef4ac90db899d619ae0244",
+  "scripts/teaching_quality_213/train_report.py": "0d1b54ca05fdb70ebb4aa6f2869e494c3f3cd506a9f4bcc6a1d986b10e14f4ba",
+  "scripts/teaching_quality_213/training_behaviour.py": "3da3f7519aa318693bbc0362b0ad901eae054796abc17358b008e64fa91cb3c4"
+ },
+ "baselines_equal_study": true,
+ "baselines_identical_across_runs": true,
+ "long_evals_begin_with_study_eval": true,
+ "control_checks": {
+  "42": {
+   "study": {
+    "batch_episodes": 828,
+    "transitions": 499994,
+    "optimizer_updates": 18765,
+    "episode_length": 100.3,
+    "return": 66.34049347732216,
+    "wait_rate": 0.9521435692921236
+   },
+   "same_run": true,
+   "same_evaluation": true,
+   "close_enough": true
+  },
+  "43": {
+   "study": {
+    "batch_episodes": 830,
+    "transitions": 499993,
+    "optimizer_updates": 18187,
+    "episode_length": 100.3,
+    "return": 65.36177034322172,
+    "wait_rate": 0.981555333998006
+   },
+   "same_run": true,
+   "same_evaluation": true,
+   "close_enough": true
+  },
+  "44": {
+   "study": {
+    "batch_episodes": 832,
+    "transitions": 500000,
+    "optimizer_updates": 18835,
+    "episode_length": 99.95,
+    "return": 66.15227910205722,
+    "wait_rate": 0.9494747373686844
+   },
+   "same_run": true,
+   "same_evaluation": true,
+   "close_enough": true
+  }
+ },
+ "paired": {
+  "greedy": {
+   "steps": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "return": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "mean": 0.0,
+   "sd": 0.0,
+   "interval": [
+    0.0,
+    0.0
+   ]
+  },
+  "declared": {
+   "steps": [
+    -2.0249999999999915,
+    -2.0249999999999915,
+    0.0
+   ],
+   "return": [
+    -1.9143721617758303,
+    -1.9143721617758303,
+    0.0
+   ],
+   "mean": -1.3499999999999943,
+   "sd": 1.1691342951089871,
+   "interval": [
+    -4.25429059258087,
+    1.5542905925808812
+   ]
+  }
+ },
+ "verdict": {
+  "above_wait": {
+   "control": {
+    "42": false,
+    "43": false,
+    "44": false
+   },
+   "treatment": {
+    "42": false,
+    "43": false,
+    "44": false
+   }
+  },
+  "greedy_and_declared_disagree": [],
+  "K": {
+   "42": 28,
+   "43": 32,
+   "44": 16
+  },
+  "devices": [
+   "cpu"
+  ],
+  "control_valid": true,
+  "verdict": "C: the learner does not meet the paying step even with more exploration"
+ },
+ "runs": [
+  {
+   "arm": "control",
+   "seed": 42,
+   "batch_episodes": 828,
+   "transitions": 499994,
+   "optimizer_updates": 18765,
+   "final_epsilon": 0.01575835418494799,
+   "last_launch_seconds": 3674.5480359270005,
+   "device": "cpu",
+   "jobs": 6,
+   "versions": {
+    "python": "3.14.10",
+    "torch": "2.15.0+cu132",
+    "numpy": "2.5.5"
+   },
+   "launches": [
+    "2026-12-19T17:43:08Z first"
+   ],
+   "source_run_id": "2427e649986644e1acd4108c186a55b8",
+   "checkpoint_sha256": "198f8abebc1b47c07de5989cb34faedc29dbaad20292a4b5867871403cb0a5ba",
+   "evaluation_devices": {
+    "study_trained": "cpu",
+    "study_random": "cpu",
+    "study_wait": "cpu",
+    "long_declared": "cpu",
+    "long_greedy": "cpu",
+    "long_wait": "cpu",
+    "long_random": "cpu"
+   },
+   "evaluation_jobs": {
+    "study_trained": 6,
+    "study_random": 6,
+    "study_wait": 6,
+    "long_declared": 6,
+    "long_greedy": 6,
+    "long_wait": 6,
+    "long_random": 6
+   },
+   "study_eval": {
+    "trained": {
+     "episode_length": 100.3,
+     "return": 66.34049347732216,
+     "wait_rate": 0.9521435692921236,
+     "low_steps": 351,
+     "use_rate": 0.034396809571286144
+    },
+    "random": {
+     "episode_length": 39.9,
+     "return": 27.960415659844877,
+     "wait_rate": 0.11904761904761904,
+     "low_steps": 147,
+     "use_rate": 0.006265664160401002
+    },
+    "wait": {
+     "episode_length": 99.0,
+     "return": 64.98926708102226,
+     "wait_rate": 1.0,
+     "low_steps": 360,
+     "use_rate": 0.0
+    }
+   },
+   "long_eval_seconds": {
+    "declared": 35.06213192798896,
+    "greedy": 34.130903573008254,
+    "wait": 32.3712197910063,
+    "random": 13.857541287958156
+   },
+   "long_eval_begins_with_study_eval": true,
+   "cohorts": {
+    "study": {
+     "declared": {
+      "world_episodes": 20,
+      "mean_steps": 100.3,
+      "median_steps": 97.0,
+      "min_steps": 92,
+      "max_steps": 165,
+      "mean_return": 66.34049347732216,
+      "longer_than_wait": 1,
+      "bands": {
+       "wait": 19,
+       "energy": 1,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       1,
+       6,
+       13
+      ],
+      "wait_share": 0.9521435692921236,
+      "sleeps": 69,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "greedy": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "wait": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "random": {
+      "world_episodes": 20,
+      "mean_steps": 39.9,
+      "median_steps": 37.0,
+      "min_steps": 35,
+      "max_steps": 61,
+      "mean_return": 27.960415659844877,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       20
+      ],
+      "wait_share": 0.11904761904761904,
+      "sleeps": 5,
+      "sleeps_below_low": 2,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     }
+    },
+    "fresh": {
+     "declared": {
+      "world_episodes": 40,
+      "mean_steps": 99.925,
+      "median_steps": 99.0,
+      "min_steps": 96,
+      "max_steps": 178,
+      "mean_return": 66.28065199330449,
+      "longer_than_wait": 1,
+      "bands": {
+       "wait": 39,
+       "energy": 1,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       1,
+       20,
+       19
+      ],
+      "wait_share": 0.9527145359019265,
+      "sleeps": 162,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 39,
+       "health_lethal_min": 1
+      }
+     },
+     "greedy": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "wait": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "random": {
+      "world_episodes": 40,
+      "mean_steps": 37.625,
+      "median_steps": 37.0,
+      "min_steps": 24,
+      "max_steps": 64,
+      "mean_return": 26.476999159157277,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       40
+      ],
+      "wait_share": 0.14352159468438538,
+      "sleeps": 5,
+      "sleeps_below_low": 1,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     }
+    }
+   },
+   "behaviour": {
+    "label": "control__seed42",
+    "level": "L0_5_dual_resource",
+    "sources": {
+     "database": true,
+     "events": true,
+     "recording": true
+    },
+    "thresholds": [
+     0.3,
+     0.2
+    ],
+    "wait_steps": 99,
+    "blocks": 10,
+    "costs": {
+     "initial_energy": 1.0,
+     "step_drain": 0.01,
+     "move_cost": 0.02,
+     "interact_cost": 0.05,
+     "sleep_gain": 0.8,
+     "max_last_step_loss": 0.067
+    },
+    "batch_episodes": 828,
+    "transitions": 499994,
+    "epsilon_first": 1.0,
+    "epsilon_last": 0.01583754189442009,
+    "database_lane_0": {
+     "episodes_with_two_or_more_interactions": 44,
+     "of_them_with_the_bed": 41
+    },
+    "recorded_world_id": "w0",
+    "bound_check": {
+     "episodes_with_sleep_compared": 58,
+     "bound_below_true_energy": 0,
+     "episodes_truly_below": {
+      "0.3": 14,
+      "0.2": 11
+     },
+     "episodes_the_bound_certifies": {
+      "0.3": 0,
+      "0.2": 0
+     }
+    },
+    "all_worlds": [
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.4810273709480478,
+      "world_episodes": 1176,
+      "cut_short": 0,
+      "longer_than_wait": 6,
+      "ended_on_health": 0,
+      "with_sleep": 141,
+      "sleeps": 302,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 1,
+      "first_batch_episode": 0,
+      "last_batch_episode": 146,
+      "mean_steps": 42.67176870748299
+     },
+     {
+      "epsilon_first": 0.47862223409330756,
+      "epsilon_last": 0.2799384215094006,
+      "world_episodes": 864,
+      "cut_short": 0,
+      "longer_than_wait": 11,
+      "ended_on_health": 0,
+      "with_sleep": 74,
+      "sleeps": 365,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 2,
+      "first_batch_episode": 147,
+      "last_batch_episode": 254,
+      "mean_steps": 57.811342592592595
+     },
+     {
+      "epsilon_first": 0.27853872940185365,
+      "epsilon_last": 0.17919120740315364,
+      "world_episodes": 712,
+      "cut_short": 0,
+      "longer_than_wait": 24,
+      "ended_on_health": 1,
+      "with_sleep": 67,
+      "sleeps": 658,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 3,
+      "first_batch_episode": 255,
+      "last_batch_episode": 343,
+      "mean_steps": 70.27949438202248
+     },
+     {
+      "epsilon_first": 0.17829525136613786,
+      "epsilon_last": 0.12059799144222175,
+      "world_episodes": 632,
+      "cut_short": 0,
+      "longer_than_wait": 26,
+      "ended_on_health": 0,
+      "with_sleep": 33,
+      "sleeps": 368,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 4,
+      "first_batch_episode": 344,
+      "last_batch_episode": 422,
+      "mean_steps": 79.35443037974683
+     },
+     {
+      "epsilon_first": 0.11999500148501063,
+      "epsilon_last": 0.08364210790237678,
+      "world_episodes": 584,
+      "cut_short": 0,
+      "longer_than_wait": 22,
+      "ended_on_health": 3,
+      "with_sleep": 28,
+      "sleeps": 456,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 5,
+      "first_batch_episode": 423,
+      "last_batch_episode": 495,
+      "mean_steps": 85.87671232876713
+     },
+     {
+      "epsilon_first": 0.0832238973628649,
+      "epsilon_last": 0.058595424120670696,
+      "world_episodes": 568,
+      "cut_short": 0,
+      "longer_than_wait": 7,
+      "ended_on_health": 1,
+      "with_sleep": 7,
+      "sleeps": 228,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 6,
+      "first_batch_episode": 496,
+      "last_batch_episode": 566,
+      "mean_steps": 88.2975352112676
+     },
+     {
+      "epsilon_first": 0.05830244700006734,
+      "epsilon_last": 0.0418803316354751,
+      "world_episodes": 536,
+      "cut_short": 0,
+      "longer_than_wait": 15,
+      "ended_on_health": 3,
+      "with_sleep": 16,
+      "sleeps": 835,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 7,
+      "first_batch_episode": 567,
+      "last_batch_episode": 633,
+      "mean_steps": 92.37126865671642
+     },
+     {
+      "epsilon_first": 0.041670929977297724,
+      "epsilon_last": 0.030235026982422884,
+      "world_episodes": 520,
+      "cut_short": 0,
+      "longer_than_wait": 23,
+      "ended_on_health": 10,
+      "with_sleep": 23,
+      "sleeps": 1012,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 8,
+      "first_batch_episode": 634,
+      "last_batch_episode": 698,
+      "mean_steps": 96.53076923076924
+     },
+     {
+      "epsilon_first": 0.030083851847510768,
+      "epsilon_last": 0.021827832324362372,
+      "world_episodes": 520,
+      "cut_short": 0,
+      "longer_than_wait": 12,
+      "ended_on_health": 7,
+      "with_sleep": 13,
+      "sleeps": 763,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 9,
+      "first_batch_episode": 699,
+      "last_batch_episode": 763,
+      "mean_steps": 96.26153846153846
+     },
+     {
+      "epsilon_first": 0.02171869316274056,
+      "epsilon_last": 0.01583754189442009,
+      "world_episodes": 504,
+      "cut_short": 8,
+      "longer_than_wait": 14,
+      "ended_on_health": 7,
+      "with_sleep": 15,
+      "sleeps": 725,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 10,
+      "first_batch_episode": 764,
+      "last_batch_episode": 827,
+      "mean_steps": 97.18253968253968
+     },
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.01583754189442009,
+      "world_episodes": 6616,
+      "cut_short": 8,
+      "longer_than_wait": 160,
+      "ended_on_health": 32,
+      "with_sleep": 417,
+      "sleeps": 5712,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": "all",
+      "first_batch_episode": 0,
+      "last_batch_episode": 827,
+      "mean_steps": 75.4791414752116
+     }
+    ],
+    "recorded_world": [
+     {
+      "episodes": 147,
+      "decisions": 6207,
+      "on_bed": 159,
+      "sleeps": 40,
+      "greedy": {
+       "off_bed": 5901,
+       "off_bed_wait": 3269,
+       "off_bed_nearer": 788,
+       "bed_low": 17,
+       "bed_low_interact": 10,
+       "bed_high": 142,
+       "bed_high_interact": 68
+      },
+      "sleeps_below_0.3": 4,
+      "episodes_with_sleep_below_0.3": 4,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 1
+     },
+     {
+      "episodes": 108,
+      "decisions": 6100,
+      "on_bed": 176,
+      "sleeps": 66,
+      "greedy": {
+       "off_bed": 5816,
+       "off_bed_wait": 5210,
+       "off_bed_nearer": 187,
+       "bed_high": 154,
+       "bed_high_interact": 79,
+       "bed_low": 22,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 2
+     },
+     {
+      "episodes": 89,
+      "decisions": 6372,
+      "on_bed": 208,
+      "sleeps": 101,
+      "greedy": {
+       "off_bed": 6075,
+       "off_bed_wait": 5743,
+       "off_bed_nearer": 105,
+       "bed_low": 37,
+       "bed_low_interact": 0,
+       "bed_high": 171,
+       "bed_high_interact": 124
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 3
+     },
+     {
+      "episodes": 79,
+      "decisions": 6256,
+      "on_bed": 86,
+      "sleeps": 47,
+      "greedy": {
+       "off_bed": 6091,
+       "off_bed_wait": 6002,
+       "off_bed_nearer": 14,
+       "bed_high": 76,
+       "bed_high_interact": 50,
+       "bed_low": 10,
+       "bed_low_interact": 1
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 4
+     },
+     {
+      "episodes": 73,
+      "decisions": 6346,
+      "on_bed": 233,
+      "sleeps": 145,
+      "greedy": {
+       "off_bed": 6040,
+       "off_bed_wait": 5988,
+       "off_bed_nearer": 9,
+       "bed_high": 221,
+       "bed_high_interact": 155,
+       "bed_low": 12,
+       "bed_low_interact": 1
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 5
+     },
+     {
+      "episodes": 71,
+      "decisions": 6338,
+      "on_bed": 91,
+      "sleeps": 15,
+      "greedy": {
+       "off_bed": 6176,
+       "off_bed_wait": 6131,
+       "off_bed_nearer": 19,
+       "bed_high": 49,
+       "bed_high_interact": 15,
+       "bed_low": 42,
+       "bed_low_interact": 1
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 1,
+      "episodes_with_sleep_below_0.2": 1,
+      "block": 6
+     },
+     {
+      "episodes": 67,
+      "decisions": 6195,
+      "on_bed": 252,
+      "sleeps": 139,
+      "greedy": {
+       "off_bed": 5876,
+       "off_bed_wait": 5832,
+       "off_bed_nearer": 8,
+       "bed_high": 208,
+       "bed_high_interact": 143,
+       "bed_low": 44,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 7
+     },
+     {
+      "episodes": 65,
+      "decisions": 6285,
+      "on_bed": 297,
+      "sleeps": 237,
+      "greedy": {
+       "off_bed": 5923,
+       "off_bed_wait": 5892,
+       "off_bed_nearer": 2,
+       "bed_high": 268,
+       "bed_high_interact": 237,
+       "bed_low": 29,
+       "bed_low_interact": 2
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 8
+     },
+     {
+      "episodes": 65,
+      "decisions": 6345,
+      "on_bed": 243,
+      "sleeps": 228,
+      "greedy": {
+       "off_bed": 6037,
+       "off_bed_wait": 6024,
+       "off_bed_nearer": 1,
+       "bed_low": 5,
+       "bed_low_interact": 1,
+       "bed_high": 238,
+       "bed_high_interact": 231
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 1,
+      "episodes_with_sleep_below_0.2": 1,
+      "block": 9
+     },
+     {
+      "episodes": 64,
+      "decisions": 6173,
+      "on_bed": 128,
+      "sleeps": 107,
+      "greedy": {
+       "off_bed": 5981,
+       "off_bed_wait": 5954,
+       "off_bed_nearer": 3,
+       "bed_high": 108,
+       "bed_high_interact": 108,
+       "bed_low": 20,
+       "bed_low_interact": 1
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 1,
+      "episodes_with_sleep_below_0.2": 1,
+      "block": 10
+     },
+     {
+      "episodes": 828,
+      "decisions": 62617,
+      "on_bed": 1873,
+      "sleeps": 1125,
+      "greedy": {
+       "off_bed": 59916,
+       "off_bed_wait": 56045,
+       "off_bed_nearer": 1136,
+       "bed_low": 238,
+       "bed_low_interact": 17,
+       "bed_high": 1635,
+       "bed_high_interact": 1210
+      },
+      "sleeps_below_0.3": 14,
+      "episodes_with_sleep_below_0.3": 14,
+      "sleeps_below_0.2": 11,
+      "episodes_with_sleep_below_0.2": 11,
+      "block": "all"
+     }
+    ]
+   },
+   "K": 14
+  },
+  {
+   "arm": "control",
+   "seed": 43,
+   "batch_episodes": 830,
+   "transitions": 499993,
+   "optimizer_updates": 18187,
+   "final_epsilon": 0.015601164601953134,
+   "last_launch_seconds": 3651.365193645004,
+   "device": "cpu",
+   "jobs": 6,
+   "versions": {
+    "python": "3.14.10",
+    "torch": "2.15.0+cu132",
+    "numpy": "2.5.5"
+   },
+   "launches": [
+    "2026-12-19T17:43:08Z first"
+   ],
+   "source_run_id": "9add638ddf9b4064b7d5e50cb9bfb09a",
+   "checkpoint_sha256": "76ce43092d1bb112510a824f25a84ffbf90dc3f46437a7fc13f7d53405f1fed9",
+   "evaluation_devices": {
+    "study_trained": "cpu",
+    "study_random": "cpu",
+    "study_wait": "cpu",
+    "long_declared": "cpu",
+    "long_greedy": "cpu",
+    "long_wait": "cpu",
+    "long_random": "cpu"
+   },
+   "evaluation_jobs": {
+    "study_trained": 6,
+    "study_random": 6,
+    "study_wait": 6,
+    "long_declared": 6,
+    "long_greedy": 6,
+    "long_wait": 6,
+    "long_random": 6
+   },
+   "study_eval": {
+    "trained": {
+     "episode_length": 100.3,
+     "return": 65.36177034322172,
+     "wait_rate": 0.981555333998006,
+     "low_steps": 367,
+     "use_rate": 0.004985044865403789
+    },
+    "random": {
+     "episode_length": 39.9,
+     "return": 27.960415659844877,
+     "wait_rate": 0.11904761904761904,
+     "low_steps": 147,
+     "use_rate": 0.006265664160401002
+    },
+    "wait": {
+     "episode_length": 99.0,
+     "return": 64.98926708102226,
+     "wait_rate": 1.0,
+     "low_steps": 360,
+     "use_rate": 0.0
+    }
+   },
+   "long_eval_seconds": {
+    "declared": 35.41970143804792,
+    "greedy": 34.35105737898266,
+    "wait": 32.168644310033415,
+    "random": 14.530072372988798
+   },
+   "long_eval_begins_with_study_eval": true,
+   "cohorts": {
+    "study": {
+     "declared": {
+      "world_episodes": 20,
+      "mean_steps": 100.3,
+      "median_steps": 97.0,
+      "min_steps": 92,
+      "max_steps": 165,
+      "mean_return": 65.36177034322172,
+      "longer_than_wait": 1,
+      "bands": {
+       "wait": 19,
+       "energy": 1,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       1,
+       6,
+       13
+      ],
+      "wait_share": 0.981555333998006,
+      "sleeps": 10,
+      "sleeps_below_low": 1,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "greedy": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "wait": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "random": {
+      "world_episodes": 20,
+      "mean_steps": 39.9,
+      "median_steps": 37.0,
+      "min_steps": 35,
+      "max_steps": 61,
+      "mean_return": 27.960415659844877,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       20
+      ],
+      "wait_share": 0.11904761904761904,
+      "sleeps": 5,
+      "sleeps_below_low": 2,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     }
+    },
+    "fresh": {
+     "declared": {
+      "world_episodes": 40,
+      "mean_steps": 99.925,
+      "median_steps": 99.0,
+      "min_steps": 96,
+      "max_steps": 178,
+      "mean_return": 66.28065199330449,
+      "longer_than_wait": 1,
+      "bands": {
+       "wait": 39,
+       "energy": 1,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       1,
+       20,
+       19
+      ],
+      "wait_share": 0.9527145359019265,
+      "sleeps": 162,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 39,
+       "health_lethal_min": 1
+      }
+     },
+     "greedy": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "wait": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "random": {
+      "world_episodes": 40,
+      "mean_steps": 37.625,
+      "median_steps": 37.0,
+      "min_steps": 24,
+      "max_steps": 64,
+      "mean_return": 26.476999159157277,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       40
+      ],
+      "wait_share": 0.14352159468438538,
+      "sleeps": 5,
+      "sleeps_below_low": 1,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     }
+    }
+   },
+   "behaviour": {
+    "label": "control__seed43",
+    "level": "L0_5_dual_resource",
+    "sources": {
+     "database": true,
+     "events": true,
+     "recording": true
+    },
+    "thresholds": [
+     0.3,
+     0.2
+    ],
+    "wait_steps": 99,
+    "blocks": 10,
+    "costs": {
+     "initial_energy": 1.0,
+     "step_drain": 0.01,
+     "move_cost": 0.02,
+     "interact_cost": 0.05,
+     "sleep_gain": 0.8,
+     "max_last_step_loss": 0.067
+    },
+    "batch_episodes": 830,
+    "transitions": 499993,
+    "epsilon_first": 1.0,
+    "epsilon_last": 0.01567956241402325,
+    "database_lane_0": {
+     "episodes_with_two_or_more_interactions": 34,
+     "of_them_with_the_bed": 30
+    },
+    "recorded_world_id": "w0",
+    "bound_check": {
+     "episodes_with_sleep_compared": 52,
+     "bound_below_true_energy": 0,
+     "episodes_truly_below": {
+      "0.3": 17,
+      "0.2": 13
+     },
+     "episodes_the_bound_certifies": {
+      "0.3": 0,
+      "0.2": 0
+     }
+    },
+    "all_worlds": [
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.4883155414435353,
+      "world_episodes": 1152,
+      "cut_short": 0,
+      "longer_than_wait": 4,
+      "ended_on_health": 0,
+      "with_sleep": 117,
+      "sleeps": 205,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 1,
+      "first_batch_episode": 0,
+      "last_batch_episode": 143,
+      "mean_steps": 43.50086805555556
+     },
+     {
+      "epsilon_first": 0.4858739637363176,
+      "epsilon_last": 0.2799384215094006,
+      "world_episodes": 888,
+      "cut_short": 0,
+      "longer_than_wait": 5,
+      "ended_on_health": 0,
+      "with_sleep": 82,
+      "sleeps": 277,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 2,
+      "first_batch_episode": 144,
+      "last_batch_episode": 254,
+      "mean_steps": 56.59234234234234
+     },
+     {
+      "epsilon_first": 0.27853872940185365,
+      "epsilon_last": 0.1800916657318127,
+      "world_episodes": 704,
+      "cut_short": 0,
+      "longer_than_wait": 19,
+      "ended_on_health": 0,
+      "with_sleep": 49,
+      "sleeps": 178,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 3,
+      "first_batch_episode": 255,
+      "last_batch_episode": 342,
+      "mean_steps": 71.07670454545455
+     },
+     {
+      "epsilon_first": 0.17919120740315364,
+      "epsilon_last": 0.12120401149972035,
+      "world_episodes": 632,
+      "cut_short": 0,
+      "longer_than_wait": 18,
+      "ended_on_health": 1,
+      "with_sleep": 35,
+      "sleeps": 386,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 4,
+      "first_batch_episode": 343,
+      "last_batch_episode": 421,
+      "mean_steps": 78.5253164556962
+     },
+     {
+      "epsilon_first": 0.12059799144222175,
+      "epsilon_last": 0.08364210790237678,
+      "world_episodes": 592,
+      "cut_short": 0,
+      "longer_than_wait": 14,
+      "ended_on_health": 1,
+      "with_sleep": 14,
+      "sleeps": 295,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 5,
+      "first_batch_episode": 422,
+      "last_batch_episode": 495,
+      "mean_steps": 85.11824324324324
+     },
+     {
+      "epsilon_first": 0.0832238973628649,
+      "epsilon_last": 0.058889873488111255,
+      "world_episodes": 560,
+      "cut_short": 0,
+      "longer_than_wait": 10,
+      "ended_on_health": 2,
+      "with_sleep": 10,
+      "sleeps": 113,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 6,
+      "first_batch_episode": 496,
+      "last_batch_episode": 565,
+      "mean_steps": 89.09642857142858
+     },
+     {
+      "epsilon_first": 0.058595424120670696,
+      "epsilon_last": 0.0418803316354751,
+      "world_episodes": 544,
+      "cut_short": 0,
+      "longer_than_wait": 7,
+      "ended_on_health": 1,
+      "with_sleep": 9,
+      "sleeps": 213,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 7,
+      "first_batch_episode": 566,
+      "last_batch_episode": 633,
+      "mean_steps": 91.8658088235294
+     },
+     {
+      "epsilon_first": 0.041670929977297724,
+      "epsilon_last": 0.030083851847510768,
+      "world_episodes": 528,
+      "cut_short": 0,
+      "longer_than_wait": 5,
+      "ended_on_health": 0,
+      "with_sleep": 6,
+      "sleeps": 83,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 8,
+      "first_batch_episode": 634,
+      "last_batch_episode": 699,
+      "mean_steps": 94.26893939393939
+     },
+     {
+      "epsilon_first": 0.029933432588273214,
+      "epsilon_last": 0.021610099696926857,
+      "world_episodes": 528,
+      "cut_short": 0,
+      "longer_than_wait": 11,
+      "ended_on_health": 4,
+      "with_sleep": 11,
+      "sleeps": 524,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 9,
+      "first_batch_episode": 700,
+      "last_batch_episode": 765,
+      "mean_steps": 95.88636363636364
+     },
+     {
+      "epsilon_first": 0.021502049198442223,
+      "epsilon_last": 0.01567956241402325,
+      "world_episodes": 504,
+      "cut_short": 8,
+      "longer_than_wait": 11,
+      "ended_on_health": 6,
+      "with_sleep": 12,
+      "sleeps": 532,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 10,
+      "first_batch_episode": 766,
+      "last_batch_episode": 829,
+      "mean_steps": 96.45039682539682
+     },
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.01567956241402325,
+      "world_episodes": 6632,
+      "cut_short": 8,
+      "longer_than_wait": 104,
+      "ended_on_health": 15,
+      "with_sleep": 345,
+      "sleeps": 2806,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": "all",
+      "first_batch_episode": 0,
+      "last_batch_episode": 829,
+      "mean_steps": 75.28724366706875
+     }
+    ],
+    "recorded_world": [
+     {
+      "episodes": 144,
+      "decisions": 6278,
+      "on_bed": 192,
+      "sleeps": 35,
+      "greedy": {
+       "off_bed": 5942,
+       "off_bed_wait": 3266,
+       "off_bed_nearer": 937,
+       "bed_high": 145,
+       "bed_high_interact": 16,
+       "bed_low": 47,
+       "bed_low_interact": 20
+      },
+      "sleeps_below_0.3": 9,
+      "episodes_with_sleep_below_0.3": 8,
+      "sleeps_below_0.2": 5,
+      "episodes_with_sleep_below_0.2": 5,
+      "block": 1
+     },
+     {
+      "episodes": 111,
+      "decisions": 6221,
+      "on_bed": 97,
+      "sleeps": 16,
+      "greedy": {
+       "off_bed": 6013,
+       "off_bed_wait": 5250,
+       "off_bed_nearer": 195,
+       "bed_low": 33,
+       "bed_low_interact": 1,
+       "bed_high": 64,
+       "bed_high_interact": 15
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 2
+     },
+     {
+      "episodes": 88,
+      "decisions": 6236,
+      "on_bed": 141,
+      "sleeps": 31,
+      "greedy": {
+       "bed_high": 118,
+       "bed_high_interact": 35,
+       "off_bed": 6007,
+       "off_bed_wait": 5840,
+       "off_bed_nearer": 33,
+       "bed_low": 23,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 3
+     },
+     {
+      "episodes": 79,
+      "decisions": 6328,
+      "on_bed": 104,
+      "sleeps": 46,
+      "greedy": {
+       "off_bed": 6145,
+       "off_bed_wait": 6077,
+       "off_bed_nearer": 14,
+       "bed_high": 84,
+       "bed_high_interact": 52,
+       "bed_low": 20,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 4
+     },
+     {
+      "episodes": 74,
+      "decisions": 6322,
+      "on_bed": 106,
+      "sleeps": 47,
+      "greedy": {
+       "off_bed": 6142,
+       "off_bed_wait": 6118,
+       "off_bed_nearer": 4,
+       "bed_low": 48,
+       "bed_low_interact": 2,
+       "bed_high": 58,
+       "bed_high_interact": 49
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 1,
+      "episodes_with_sleep_below_0.2": 1,
+      "block": 5
+     },
+     {
+      "episodes": 70,
+      "decisions": 6176,
+      "on_bed": 70,
+      "sleeps": 0,
+      "greedy": {
+       "off_bed": 6036,
+       "off_bed_wait": 6029,
+       "off_bed_nearer": 1,
+       "bed_high": 41,
+       "bed_high_interact": 0,
+       "bed_low": 29,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 6
+     },
+     {
+      "episodes": 68,
+      "decisions": 6267,
+      "on_bed": 64,
+      "sleeps": 0,
+      "greedy": {
+       "off_bed": 6135,
+       "off_bed_wait": 6123,
+       "off_bed_nearer": 0,
+       "bed_high": 56,
+       "bed_high_interact": 0,
+       "bed_low": 8,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 7
+     },
+     {
+      "episodes": 66,
+      "decisions": 6248,
+      "on_bed": 66,
+      "sleeps": 6,
+      "greedy": {
+       "off_bed": 6116,
+       "off_bed_wait": 6110,
+       "off_bed_nearer": 0,
+       "bed_high": 42,
+       "bed_high_interact": 7,
+       "bed_low": 24,
+       "bed_low_interact": 1
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 1,
+      "episodes_with_sleep_below_0.2": 1,
+      "block": 8
+     },
+     {
+      "episodes": 66,
+      "decisions": 6297,
+      "on_bed": 56,
+      "sleeps": 15,
+      "greedy": {
+       "off_bed": 6175,
+       "off_bed_wait": 6152,
+       "off_bed_nearer": 3,
+       "bed_high": 49,
+       "bed_high_interact": 15,
+       "bed_low": 7,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 1,
+      "episodes_with_sleep_below_0.2": 1,
+      "block": 9
+     },
+     {
+      "episodes": 64,
+      "decisions": 6227,
+      "on_bed": 122,
+      "sleeps": 105,
+      "greedy": {
+       "off_bed": 6041,
+       "off_bed_wait": 6029,
+       "off_bed_nearer": 0,
+       "bed_low": 17,
+       "bed_low_interact": 1,
+       "bed_high": 105,
+       "bed_high_interact": 105
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 1,
+      "episodes_with_sleep_below_0.2": 1,
+      "block": 10
+     },
+     {
+      "episodes": 830,
+      "decisions": 62600,
+      "on_bed": 1018,
+      "sleeps": 301,
+      "greedy": {
+       "off_bed": 60752,
+       "off_bed_wait": 56994,
+       "off_bed_nearer": 1187,
+       "bed_high": 762,
+       "bed_high_interact": 294,
+       "bed_low": 256,
+       "bed_low_interact": 25
+      },
+      "sleeps_below_0.3": 18,
+      "episodes_with_sleep_below_0.3": 17,
+      "sleeps_below_0.2": 13,
+      "episodes_with_sleep_below_0.2": 13,
+      "block": "all"
+     }
+    ]
+   },
+   "K": 17
+  },
+  {
+   "arm": "control",
+   "seed": 44,
+   "batch_episodes": 832,
+   "transitions": 500000,
+   "optimizer_updates": 18835,
+   "final_epsilon": 0.015445542985048652,
+   "last_launch_seconds": 3661.008244472032,
+   "device": "cpu",
+   "jobs": 6,
+   "versions": {
+    "python": "3.14.10",
+    "torch": "2.15.0+cu132",
+    "numpy": "2.5.5"
+   },
+   "launches": [
+    "2026-12-19T17:43:08Z first"
+   ],
+   "source_run_id": "1d8cfa38106044bfb609d1ac76a3dc10",
+   "checkpoint_sha256": "388d1ebefe3142a2f0501093eefbb987dd333f4b96250798fe09b45f80f92290",
+   "evaluation_devices": {
+    "study_trained": "cpu",
+    "study_random": "cpu",
+    "study_wait": "cpu",
+    "long_declared": "cpu",
+    "long_greedy": "cpu",
+    "long_wait": "cpu",
+    "long_random": "cpu"
+   },
+   "evaluation_jobs": {
+    "study_trained": 6,
+    "study_random": 6,
+    "study_wait": 6,
+    "long_declared": 6,
+    "long_greedy": 6,
+    "long_wait": 6,
+    "long_random": 6
+   },
+   "study_eval": {
+    "trained": {
+     "episode_length": 99.95,
+     "return": 66.15227910205722,
+     "wait_rate": 0.9494747373686844,
+     "low_steps": 351,
+     "use_rate": 0.03451725862931466
+    },
+    "random": {
+     "episode_length": 39.9,
+     "return": 27.960415659844877,
+     "wait_rate": 0.11904761904761904,
+     "low_steps": 147,
+     "use_rate": 0.006265664160401002
+    },
+    "wait": {
+     "episode_length": 99.0,
+     "return": 64.98926708102226,
+     "wait_rate": 1.0,
+     "low_steps": 360,
+     "use_rate": 0.0
+    }
+   },
+   "long_eval_seconds": {
+    "declared": 34.26320356596261,
+    "greedy": 33.755198393017054,
+    "wait": 31.724639261956327,
+    "random": 14.775365997978952
+   },
+   "long_eval_begins_with_study_eval": true,
+   "cohorts": {
+    "study": {
+     "declared": {
+      "world_episodes": 20,
+      "mean_steps": 99.95,
+      "median_steps": 97.0,
+      "min_steps": 92,
+      "max_steps": 158,
+      "mean_return": 66.15227910205722,
+      "longer_than_wait": 1,
+      "bands": {
+       "wait": 19,
+       "energy": 1,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       1,
+       6,
+       13
+      ],
+      "wait_share": 0.9494747373686844,
+      "sleeps": 69,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "greedy": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "wait": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "random": {
+      "world_episodes": 20,
+      "mean_steps": 39.9,
+      "median_steps": 37.0,
+      "min_steps": 35,
+      "max_steps": 61,
+      "mean_return": 27.960415659844877,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       20
+      ],
+      "wait_share": 0.11904761904761904,
+      "sleeps": 5,
+      "sleeps_below_low": 2,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     }
+    },
+    "fresh": {
+     "declared": {
+      "world_episodes": 40,
+      "mean_steps": 97.9,
+      "median_steps": 98.5,
+      "min_steps": 96,
+      "max_steps": 99,
+      "mean_return": 64.36627983152866,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       20
+      ],
+      "wait_share": 0.9931052093973443,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "greedy": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "wait": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "random": {
+      "world_episodes": 40,
+      "mean_steps": 37.625,
+      "median_steps": 37.0,
+      "min_steps": 24,
+      "max_steps": 64,
+      "mean_return": 26.476999159157277,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       40
+      ],
+      "wait_share": 0.14352159468438538,
+      "sleeps": 5,
+      "sleeps_below_low": 1,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     }
+    }
+   },
+   "behaviour": {
+    "label": "control__seed44",
+    "level": "L0_5_dual_resource",
+    "sources": {
+     "database": true,
+     "events": true,
+     "recording": true
+    },
+    "thresholds": [
+     0.3,
+     0.2
+    ],
+    "wait_steps": 99,
+    "blocks": 10,
+    "costs": {
+     "initial_energy": 1.0,
+     "step_drain": 0.01,
+     "move_cost": 0.02,
+     "interact_cost": 0.05,
+     "sleep_gain": 0.8,
+     "max_last_step_loss": 0.067
+    },
+    "batch_episodes": 832,
+    "transitions": 500000,
+    "epsilon_first": 1.0,
+    "epsilon_last": 0.015523158778943369,
+    "database_lane_0": {
+     "episodes_with_two_or_more_interactions": 40,
+     "of_them_with_the_bed": 37
+    },
+    "recorded_world_id": "w0",
+    "bound_check": {
+     "episodes_with_sleep_compared": 51,
+     "bound_below_true_energy": 0,
+     "episodes_truly_below": {
+      "0.3": 12,
+      "0.2": 10
+     },
+     "episodes_the_bound_certifies": {
+      "0.3": 0,
+      "0.2": 0
+     }
+    },
+    "all_worlds": [
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.47622912292284103,
+      "world_episodes": 1192,
+      "cut_short": 0,
+      "longer_than_wait": 3,
+      "ended_on_health": 0,
+      "with_sleep": 173,
+      "sleeps": 464,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 1,
+      "first_batch_episode": 0,
+      "last_batch_episode": 148,
+      "mean_steps": 42.07634228187919
+     },
+     {
+      "epsilon_first": 0.4738479773082268,
+      "epsilon_last": 0.2757603055760701,
+      "world_episodes": 872,
+      "cut_short": 0,
+      "longer_than_wait": 12,
+      "ended_on_health": 0,
+      "with_sleep": 88,
+      "sleeps": 425,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 2,
+      "first_batch_episode": 149,
+      "last_batch_episode": 257,
+      "mean_steps": 57.268348623853214
+     },
+     {
+      "epsilon_first": 0.2743815040481898,
+      "epsilon_last": 0.17651675623376062,
+      "world_episodes": 712,
+      "cut_short": 0,
+      "longer_than_wait": 17,
+      "ended_on_health": 0,
+      "with_sleep": 77,
+      "sleeps": 608,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 3,
+      "first_batch_episode": 258,
+      "last_batch_episode": 346,
+      "mean_steps": 70.31460674157303
+     },
+     {
+      "epsilon_first": 0.1756341724525918,
+      "epsilon_last": 0.11879805134519765,
+      "world_episodes": 632,
+      "cut_short": 0,
+      "longer_than_wait": 29,
+      "ended_on_health": 2,
+      "with_sleep": 45,
+      "sleeps": 637,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 4,
+      "first_batch_episode": 347,
+      "last_batch_episode": 425,
+      "mean_steps": 79.76740506329114
+     },
+     {
+      "epsilon_first": 0.11820406108847166,
+      "epsilon_last": 0.08280777787605056,
+      "world_episodes": 576,
+      "cut_short": 0,
+      "longer_than_wait": 28,
+      "ended_on_health": 6,
+      "with_sleep": 33,
+      "sleeps": 691,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 5,
+      "first_batch_episode": 426,
+      "last_batch_episode": 497,
+      "mean_steps": 86.13888888888889
+     },
+     {
+      "epsilon_first": 0.08239373898667031,
+      "epsilon_last": 0.05830244700006734,
+      "world_episodes": 560,
+      "cut_short": 0,
+      "longer_than_wait": 12,
+      "ended_on_health": 2,
+      "with_sleep": 14,
+      "sleeps": 316,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 6,
+      "first_batch_episode": 498,
+      "last_batch_episode": 567,
+      "mean_steps": 89.10357142857143
+     },
+     {
+      "epsilon_first": 0.058010934765067,
+      "epsilon_last": 0.041670929977297724,
+      "world_episodes": 536,
+      "cut_short": 0,
+      "longer_than_wait": 16,
+      "ended_on_health": 7,
+      "with_sleep": 18,
+      "sleeps": 1032,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 7,
+      "first_batch_episode": 568,
+      "last_batch_episode": 634,
+      "mean_steps": 93.38619402985074
+     },
+     {
+      "epsilon_first": 0.04146257532741124,
+      "epsilon_last": 0.029783765425331846,
+      "world_episodes": 536,
+      "cut_short": 0,
+      "longer_than_wait": 16,
+      "ended_on_health": 6,
+      "with_sleep": 16,
+      "sleeps": 923,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 8,
+      "first_batch_episode": 635,
+      "last_batch_episode": 701,
+      "mean_steps": 94.03544776119404
+     },
+     {
+      "epsilon_first": 0.029634846598205186,
+      "epsilon_last": 0.021502049198442223,
+      "world_episodes": 520,
+      "cut_short": 0,
+      "longer_than_wait": 10,
+      "ended_on_health": 6,
+      "with_sleep": 10,
+      "sleeps": 643,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 9,
+      "first_batch_episode": 702,
+      "last_batch_episode": 766,
+      "mean_steps": 95.64038461538462
+     },
+     {
+      "epsilon_first": 0.021394538952450012,
+      "epsilon_last": 0.015523158778943369,
+      "world_episodes": 512,
+      "cut_short": 8,
+      "longer_than_wait": 6,
+      "ended_on_health": 2,
+      "with_sleep": 7,
+      "sleeps": 363,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 10,
+      "first_batch_episode": 767,
+      "last_batch_episode": 831,
+      "mean_steps": 95.853515625
+     },
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.015523158778943369,
+      "world_episodes": 6648,
+      "cut_short": 8,
+      "longer_than_wait": 149,
+      "ended_on_health": 31,
+      "with_sleep": 481,
+      "sleeps": 6102,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": "all",
+      "first_batch_episode": 0,
+      "last_batch_episode": 831,
+      "mean_steps": 75.11311672683514
+     }
+    ],
+    "recorded_world": [
+     {
+      "episodes": 149,
+      "decisions": 6174,
+      "on_bed": 138,
+      "sleeps": 31,
+      "greedy": {
+       "off_bed": 5887,
+       "off_bed_wait": 2725,
+       "off_bed_nearer": 904,
+       "bed_high": 113,
+       "bed_high_interact": 97,
+       "bed_low": 25,
+       "bed_low_interact": 18
+      },
+      "sleeps_below_0.3": 3,
+      "episodes_with_sleep_below_0.3": 3,
+      "sleeps_below_0.2": 3,
+      "episodes_with_sleep_below_0.2": 3,
+      "block": 1
+     },
+     {
+      "episodes": 109,
+      "decisions": 6345,
+      "on_bed": 243,
+      "sleeps": 77,
+      "greedy": {
+       "off_bed": 5993,
+       "off_bed_wait": 5249,
+       "off_bed_nearer": 250,
+       "bed_high": 186,
+       "bed_high_interact": 96,
+       "bed_low": 57,
+       "bed_low_interact": 1
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 2
+     },
+     {
+      "episodes": 89,
+      "decisions": 6260,
+      "on_bed": 226,
+      "sleeps": 84,
+      "greedy": {
+       "off_bed": 5945,
+       "off_bed_wait": 5710,
+       "off_bed_nearer": 81,
+       "bed_high": 166,
+       "bed_high_interact": 96,
+       "bed_low": 60,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 3
+     },
+     {
+      "episodes": 79,
+      "decisions": 6258,
+      "on_bed": 114,
+      "sleeps": 18,
+      "greedy": {
+       "off_bed": 6065,
+       "off_bed_wait": 5970,
+       "off_bed_nearer": 19,
+       "bed_low": 33,
+       "bed_low_interact": 2,
+       "bed_high": 81,
+       "bed_high_interact": 17
+      },
+      "sleeps_below_0.3": 4,
+      "episodes_with_sleep_below_0.3": 3,
+      "sleeps_below_0.2": 3,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 4
+     },
+     {
+      "episodes": 72,
+      "decisions": 6009,
+      "on_bed": 87,
+      "sleeps": 45,
+      "greedy": {
+       "off_bed": 5850,
+       "off_bed_wait": 5799,
+       "off_bed_nearer": 2,
+       "bed_high": 76,
+       "bed_high_interact": 49,
+       "bed_low": 11,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 5
+     },
+     {
+      "episodes": 70,
+      "decisions": 6032,
+      "on_bed": 93,
+      "sleeps": 15,
+      "greedy": {
+       "off_bed": 5869,
+       "off_bed_wait": 5824,
+       "off_bed_nearer": 9,
+       "bed_high": 71,
+       "bed_high_interact": 15,
+       "bed_low": 22,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 6
+     },
+     {
+      "episodes": 67,
+      "decisions": 6415,
+      "on_bed": 232,
+      "sleeps": 206,
+      "greedy": {
+       "off_bed": 6116,
+       "off_bed_wait": 6115,
+       "off_bed_nearer": 0,
+       "bed_low": 18,
+       "bed_low_interact": 2,
+       "bed_high": 214,
+       "bed_high_interact": 208
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 7
+     },
+     {
+      "episodes": 67,
+      "decisions": 6217,
+      "on_bed": 40,
+      "sleeps": 16,
+      "greedy": {
+       "off_bed": 6110,
+       "off_bed_wait": 6071,
+       "off_bed_nearer": 14,
+       "bed_high": 27,
+       "bed_high_interact": 18,
+       "bed_low": 13,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 8
+     },
+     {
+      "episodes": 65,
+      "decisions": 6260,
+      "on_bed": 105,
+      "sleeps": 76,
+      "greedy": {
+       "off_bed": 6090,
+       "off_bed_wait": 6075,
+       "off_bed_nearer": 4,
+       "bed_high": 90,
+       "bed_high_interact": 79,
+       "bed_low": 15,
+       "bed_low_interact": 1
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 1,
+      "episodes_with_sleep_below_0.2": 1,
+      "block": 9
+     },
+     {
+      "episodes": 65,
+      "decisions": 6167,
+      "on_bed": 52,
+      "sleeps": 20,
+      "greedy": {
+       "off_bed": 6050,
+       "off_bed_wait": 6025,
+       "off_bed_nearer": 3,
+       "bed_high": 21,
+       "bed_high_interact": 21,
+       "bed_low": 31,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 10
+     },
+     {
+      "episodes": 832,
+      "decisions": 62137,
+      "on_bed": 1330,
+      "sleeps": 588,
+      "greedy": {
+       "off_bed": 59975,
+       "off_bed_wait": 55563,
+       "off_bed_nearer": 1286,
+       "bed_high": 1045,
+       "bed_high_interact": 696,
+       "bed_low": 285,
+       "bed_low_interact": 24
+      },
+      "sleeps_below_0.3": 13,
+      "episodes_with_sleep_below_0.3": 12,
+      "sleeps_below_0.2": 11,
+      "episodes_with_sleep_below_0.2": 10,
+      "block": "all"
+     }
+    ]
+   },
+   "K": 12
+  },
+  {
+   "arm": "treatment",
+   "seed": 42,
+   "batch_episodes": 1358,
+   "transitions": 499998,
+   "optimizer_updates": 19618,
+   "final_epsilon": 0.5070377570805858,
+   "last_launch_seconds": 3903.9218405549764,
+   "device": "cpu",
+   "jobs": 6,
+   "versions": {
+    "python": "3.14.10",
+    "torch": "2.15.0+cu132",
+    "numpy": "2.5.5"
+   },
+   "launches": [
+    "2026-12-19T17:43:08Z first"
+   ],
+   "source_run_id": "f31e072e55544b7d8fe162e819ef940a",
+   "checkpoint_sha256": "9d91fc51be5ca017b0134389856184ffc368b594008d05e941ee4efea2ea65a0",
+   "evaluation_devices": {
+    "study_trained": "cpu",
+    "study_random": "cpu",
+    "study_wait": "cpu",
+    "long_declared": "cpu",
+    "long_greedy": "cpu",
+    "long_wait": "cpu",
+    "long_random": "cpu"
+   },
+   "evaluation_jobs": {
+    "study_trained": 6,
+    "study_random": 6,
+    "study_wait": 6,
+    "long_declared": 6,
+    "long_greedy": 6,
+    "long_wait": 6,
+    "long_random": 6
+   },
+   "study_eval": {
+    "trained": {
+     "episode_length": 100.3,
+     "return": 66.34049347732216,
+     "wait_rate": 0.9521435692921236,
+     "low_steps": 351,
+     "use_rate": 0.034396809571286144
+    },
+    "random": {
+     "episode_length": 39.9,
+     "return": 27.960415659844877,
+     "wait_rate": 0.11904761904761904,
+     "low_steps": 147,
+     "use_rate": 0.006265664160401002
+    },
+    "wait": {
+     "episode_length": 99.0,
+     "return": 64.98926708102226,
+     "wait_rate": 1.0,
+     "low_steps": 360,
+     "use_rate": 0.0
+    }
+   },
+   "long_eval_seconds": {
+    "declared": 32.128211848961655,
+    "greedy": 32.438587002048735,
+    "wait": 29.315464500978123,
+    "random": 13.290626075991895
+   },
+   "long_eval_begins_with_study_eval": true,
+   "cohorts": {
+    "study": {
+     "declared": {
+      "world_episodes": 20,
+      "mean_steps": 100.3,
+      "median_steps": 97.0,
+      "min_steps": 92,
+      "max_steps": 165,
+      "mean_return": 66.34049347732216,
+      "longer_than_wait": 1,
+      "bands": {
+       "wait": 19,
+       "energy": 1,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       1,
+       6,
+       13
+      ],
+      "wait_share": 0.9521435692921236,
+      "sleeps": 69,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "greedy": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "wait": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "random": {
+      "world_episodes": 20,
+      "mean_steps": 39.9,
+      "median_steps": 37.0,
+      "min_steps": 35,
+      "max_steps": 61,
+      "mean_return": 27.960415659844877,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       20
+      ],
+      "wait_share": 0.11904761904761904,
+      "sleeps": 5,
+      "sleeps_below_low": 2,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     }
+    },
+    "fresh": {
+     "declared": {
+      "world_episodes": 40,
+      "mean_steps": 97.9,
+      "median_steps": 98.5,
+      "min_steps": 96,
+      "max_steps": 99,
+      "mean_return": 64.36627983152866,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       20
+      ],
+      "wait_share": 0.9931052093973443,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "greedy": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "wait": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "random": {
+      "world_episodes": 40,
+      "mean_steps": 37.625,
+      "median_steps": 37.0,
+      "min_steps": 24,
+      "max_steps": 64,
+      "mean_return": 26.476999159157277,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       40
+      ],
+      "wait_share": 0.14352159468438538,
+      "sleeps": 5,
+      "sleeps_below_low": 1,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     }
+    }
+   },
+   "behaviour": {
+    "label": "treatment__seed42",
+    "level": "L0_5_dual_resource",
+    "sources": {
+     "database": true,
+     "events": true,
+     "recording": true
+    },
+    "thresholds": [
+     0.3,
+     0.2
+    ],
+    "wait_steps": 99,
+    "blocks": 10,
+    "costs": {
+     "initial_energy": 1.0,
+     "step_drain": 0.01,
+     "move_cost": 0.02,
+     "interact_cost": 0.05,
+     "sleep_gain": 0.8,
+     "max_last_step_loss": 0.067
+    },
+    "batch_episodes": 1358,
+    "transitions": 499998,
+    "epsilon_first": 1.0,
+    "epsilon_last": 0.5072914027819768,
+    "database_lane_0": {
+     "episodes_with_two_or_more_interactions": 39,
+     "of_them_with_the_bed": 35
+    },
+    "recorded_world_id": "w0",
+    "bound_check": {
+     "episodes_with_sleep_compared": 97,
+     "bound_below_true_energy": 0,
+     "episodes_truly_below": {
+      "0.3": 28,
+      "0.2": 16
+     },
+     "episodes_the_bound_certifies": {
+      "0.3": 0,
+      "0.2": 0
+     }
+    },
+    "all_worlds": [
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.9221750109844257,
+      "world_episodes": 1304,
+      "cut_short": 0,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 116,
+      "sleeps": 186,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 1,
+      "first_batch_episode": 0,
+      "last_batch_episode": 162,
+      "mean_steps": 38.44248466257669
+     },
+     {
+      "epsilon_first": 0.9217139234789336,
+      "epsilon_last": 0.8533891362999211,
+      "world_episodes": 1240,
+      "cut_short": 0,
+      "longer_than_wait": 2,
+      "ended_on_health": 0,
+      "with_sleep": 118,
+      "sleeps": 156,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 2,
+      "first_batch_episode": 163,
+      "last_batch_episode": 317,
+      "mean_steps": 40.325
+     },
+     {
+      "epsilon_first": 0.8529624417317712,
+      "epsilon_last": 0.7929001184301107,
+      "world_episodes": 1176,
+      "cut_short": 0,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 78,
+      "sleeps": 108,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 3,
+      "first_batch_episode": 318,
+      "last_batch_episode": 464,
+      "mean_steps": 42.493197278911566
+     },
+     {
+      "epsilon_first": 0.7925036683708957,
+      "epsilon_last": 0.7389125872463826,
+      "world_episodes": 1128,
+      "cut_short": 0,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 68,
+      "sleeps": 102,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 4,
+      "first_batch_episode": 465,
+      "last_batch_episode": 605,
+      "mean_steps": 44.269503546099294
+     },
+     {
+      "epsilon_first": 0.7385431309527595,
+      "epsilon_last": 0.6899799216113385,
+      "world_episodes": 1096,
+      "cut_short": 0,
+      "longer_than_wait": 2,
+      "ended_on_health": 0,
+      "with_sleep": 66,
+      "sleeps": 111,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 5,
+      "first_batch_episode": 606,
+      "last_batch_episode": 742,
+      "mean_steps": 45.9014598540146
+     },
+     {
+      "epsilon_first": 0.6896349316505328,
+      "epsilon_last": 0.6465472249444096,
+      "world_episodes": 1040,
+      "cut_short": 0,
+      "longer_than_wait": 2,
+      "ended_on_health": 0,
+      "with_sleep": 73,
+      "sleeps": 129,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 6,
+      "first_batch_episode": 743,
+      "last_batch_episode": 872,
+      "mean_steps": 47.75
+     },
+     {
+      "epsilon_first": 0.6462239513319374,
+      "epsilon_last": 0.6067582019410674,
+      "world_episodes": 1016,
+      "cut_short": 0,
+      "longer_than_wait": 2,
+      "ended_on_health": 0,
+      "with_sleep": 70,
+      "sleeps": 172,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 7,
+      "first_batch_episode": 873,
+      "last_batch_episode": 999,
+      "mean_steps": 49.326771653543304
+     },
+     {
+      "epsilon_first": 0.606454822840097,
+      "epsilon_last": 0.570558087223565,
+      "world_episodes": 984,
+      "cut_short": 0,
+      "longer_than_wait": 5,
+      "ended_on_health": 0,
+      "with_sleep": 43,
+      "sleeps": 83,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 8,
+      "first_batch_episode": 1000,
+      "last_batch_episode": 1122,
+      "mean_steps": 50.85569105691057
+     },
+     {
+      "epsilon_first": 0.5702728081799533,
+      "epsilon_last": 0.5375921043512626,
+      "world_episodes": 952,
+      "cut_short": 0,
+      "longer_than_wait": 2,
+      "ended_on_health": 0,
+      "with_sleep": 70,
+      "sleeps": 155,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 9,
+      "first_batch_episode": 1123,
+      "last_batch_episode": 1241,
+      "mean_steps": 52.40126050420168
+     },
+     {
+      "epsilon_first": 0.537323308299087,
+      "epsilon_last": 0.5072914027819768,
+      "world_episodes": 920,
+      "cut_short": 8,
+      "longer_than_wait": 4,
+      "ended_on_health": 0,
+      "with_sleep": 60,
+      "sleeps": 135,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 10,
+      "first_batch_episode": 1242,
+      "last_batch_episode": 1357,
+      "mean_steps": 54.0804347826087
+     },
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.5072914027819768,
+      "world_episodes": 10856,
+      "cut_short": 8,
+      "longer_than_wait": 22,
+      "ended_on_health": 0,
+      "with_sleep": 762,
+      "sleeps": 1337,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": "all",
+      "first_batch_episode": 0,
+      "last_batch_episode": 1357,
+      "mean_steps": 46.03960943257185
+     }
+    ],
+    "recorded_world": [
+     {
+      "episodes": 163,
+      "decisions": 6240,
+      "on_bed": 121,
+      "sleeps": 26,
+      "greedy": {
+       "off_bed": 5956,
+       "off_bed_wait": 2748,
+       "off_bed_nearer": 1063,
+       "bed_low": 20,
+       "bed_low_interact": 15,
+       "bed_high": 101,
+       "bed_high_interact": 81
+      },
+      "sleeps_below_0.3": 4,
+      "episodes_with_sleep_below_0.3": 4,
+      "sleeps_below_0.2": 4,
+      "episodes_with_sleep_below_0.2": 4,
+      "block": 1
+     },
+     {
+      "episodes": 155,
+      "decisions": 6279,
+      "on_bed": 102,
+      "sleeps": 19,
+      "greedy": {
+       "off_bed": 6022,
+       "off_bed_wait": 5250,
+       "off_bed_nearer": 219,
+       "bed_high": 86,
+       "bed_high_interact": 36,
+       "bed_low": 16,
+       "bed_low_interact": 16
+      },
+      "sleeps_below_0.3": 4,
+      "episodes_with_sleep_below_0.3": 4,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 2
+     },
+     {
+      "episodes": 147,
+      "decisions": 6378,
+      "on_bed": 144,
+      "sleeps": 21,
+      "greedy": {
+       "off_bed": 6087,
+       "off_bed_wait": 5973,
+       "off_bed_nearer": 51,
+       "bed_low": 32,
+       "bed_low_interact": 7,
+       "bed_high": 112,
+       "bed_high_interact": 3
+      },
+      "sleeps_below_0.3": 8,
+      "episodes_with_sleep_below_0.3": 8,
+      "sleeps_below_0.2": 5,
+      "episodes_with_sleep_below_0.2": 5,
+      "block": 3
+     },
+     {
+      "episodes": 141,
+      "decisions": 6303,
+      "on_bed": 155,
+      "sleeps": 16,
+      "greedy": {
+       "off_bed": 6007,
+       "off_bed_wait": 5995,
+       "off_bed_nearer": 9,
+       "bed_high": 118,
+       "bed_high_interact": 0,
+       "bed_low": 37,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 3,
+      "episodes_with_sleep_below_0.3": 3,
+      "sleeps_below_0.2": 3,
+      "episodes_with_sleep_below_0.2": 3,
+      "block": 4
+     },
+     {
+      "episodes": 137,
+      "decisions": 6222,
+      "on_bed": 91,
+      "sleeps": 7,
+      "greedy": {
+       "off_bed": 5994,
+       "off_bed_wait": 5985,
+       "off_bed_nearer": 0,
+       "bed_high": 62,
+       "bed_high_interact": 6,
+       "bed_low": 29,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 5
+     },
+     {
+      "episodes": 130,
+      "decisions": 6199,
+      "on_bed": 131,
+      "sleeps": 17,
+      "greedy": {
+       "off_bed": 5938,
+       "off_bed_wait": 5926,
+       "off_bed_nearer": 0,
+       "bed_high": 101,
+       "bed_high_interact": 10,
+       "bed_low": 30,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 6
+     },
+     {
+      "episodes": 127,
+      "decisions": 6090,
+      "on_bed": 100,
+      "sleeps": 9,
+      "greedy": {
+       "off_bed": 5863,
+       "off_bed_wait": 5851,
+       "off_bed_nearer": 0,
+       "bed_high": 75,
+       "bed_high_interact": 14,
+       "bed_low": 25,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 1,
+      "episodes_with_sleep_below_0.2": 1,
+      "block": 7
+     },
+     {
+      "episodes": 123,
+      "decisions": 6367,
+      "on_bed": 134,
+      "sleeps": 15,
+      "greedy": {
+       "off_bed": 6110,
+       "off_bed_wait": 6106,
+       "off_bed_nearer": 0,
+       "bed_high": 109,
+       "bed_high_interact": 15,
+       "bed_low": 25,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 1,
+      "episodes_with_sleep_below_0.2": 1,
+      "block": 8
+     },
+     {
+      "episodes": 119,
+      "decisions": 6151,
+      "on_bed": 107,
+      "sleeps": 10,
+      "greedy": {
+       "off_bed": 5925,
+       "off_bed_wait": 5919,
+       "off_bed_nearer": 0,
+       "bed_high": 84,
+       "bed_high_interact": 9,
+       "bed_low": 23,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 9
+     },
+     {
+      "episodes": 116,
+      "decisions": 6282,
+      "on_bed": 115,
+      "sleeps": 14,
+      "greedy": {
+       "off_bed": 6051,
+       "off_bed_wait": 6050,
+       "off_bed_nearer": 0,
+       "bed_high": 92,
+       "bed_high_interact": 13,
+       "bed_low": 23,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 10
+     },
+     {
+      "episodes": 1358,
+      "decisions": 62511,
+      "on_bed": 1200,
+      "sleeps": 154,
+      "greedy": {
+       "off_bed": 59953,
+       "off_bed_wait": 55803,
+       "off_bed_nearer": 1342,
+       "bed_low": 260,
+       "bed_low_interact": 38,
+       "bed_high": 940,
+       "bed_high_interact": 187
+      },
+      "sleeps_below_0.3": 28,
+      "episodes_with_sleep_below_0.3": 28,
+      "sleeps_below_0.2": 16,
+      "episodes_with_sleep_below_0.2": 16,
+      "block": "all"
+     }
+    ]
+   },
+   "K": 28
+  },
+  {
+   "arm": "treatment",
+   "seed": 43,
+   "batch_episodes": 1357,
+   "transitions": 499998,
+   "optimizer_updates": 19434,
+   "final_epsilon": 0.5072914027819768,
+   "last_launch_seconds": 3856.267694953014,
+   "device": "cpu",
+   "jobs": 6,
+   "versions": {
+    "python": "3.14.10",
+    "torch": "2.15.0+cu132",
+    "numpy": "2.5.5"
+   },
+   "launches": [
+    "2026-12-19T17:43:08Z first"
+   ],
+   "source_run_id": "95ec1dc1e77841789729e8e94edeeaae",
+   "checkpoint_sha256": "e7f9b97a5c6442a0dacd901fe66f4ff850658e029ed16186c361f05522d52484",
+   "evaluation_devices": {
+    "study_trained": "cpu",
+    "study_random": "cpu",
+    "study_wait": "cpu",
+    "long_declared": "cpu",
+    "long_greedy": "cpu",
+    "long_wait": "cpu",
+    "long_random": "cpu"
+   },
+   "evaluation_jobs": {
+    "study_trained": 6,
+    "study_random": 6,
+    "study_wait": 6,
+    "long_declared": 6,
+    "long_greedy": 6,
+    "long_wait": 6,
+    "long_random": 6
+   },
+   "study_eval": {
+    "trained": {
+     "episode_length": 96.85,
+     "return": 63.6968392893672,
+     "wait_rate": 0.9865771812080537,
+     "low_steps": 357,
+     "use_rate": 0.0
+    },
+    "random": {
+     "episode_length": 39.9,
+     "return": 27.960415659844877,
+     "wait_rate": 0.11904761904761904,
+     "low_steps": 147,
+     "use_rate": 0.006265664160401002
+    },
+    "wait": {
+     "episode_length": 99.0,
+     "return": 64.98926708102226,
+     "wait_rate": 1.0,
+     "low_steps": 360,
+     "use_rate": 0.0
+    }
+   },
+   "long_eval_seconds": {
+    "declared": 31.831351238011848,
+    "greedy": 32.06037559895776,
+    "wait": 30.156264970020857,
+    "random": 13.886320572986733
+   },
+   "long_eval_begins_with_study_eval": true,
+   "cohorts": {
+    "study": {
+     "declared": {
+      "world_episodes": 20,
+      "mean_steps": 96.85,
+      "median_steps": 97.0,
+      "min_steps": 92,
+      "max_steps": 99,
+      "mean_return": 63.6968392893672,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       6,
+       14
+      ],
+      "wait_share": 0.9865771812080537,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "greedy": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "wait": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "random": {
+      "world_episodes": 20,
+      "mean_steps": 39.9,
+      "median_steps": 37.0,
+      "min_steps": 35,
+      "max_steps": 61,
+      "mean_return": 27.960415659844877,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       20
+      ],
+      "wait_share": 0.11904761904761904,
+      "sleeps": 5,
+      "sleeps_below_low": 2,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     }
+    },
+    "fresh": {
+     "declared": {
+      "world_episodes": 40,
+      "mean_steps": 97.9,
+      "median_steps": 98.5,
+      "min_steps": 96,
+      "max_steps": 99,
+      "mean_return": 64.36627983152866,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       20
+      ],
+      "wait_share": 0.9931052093973443,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "greedy": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "wait": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "random": {
+      "world_episodes": 40,
+      "mean_steps": 37.625,
+      "median_steps": 37.0,
+      "min_steps": 24,
+      "max_steps": 64,
+      "mean_return": 26.476999159157277,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       40
+      ],
+      "wait_share": 0.14352159468438538,
+      "sleeps": 5,
+      "sleeps_below_low": 1,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     }
+    }
+   },
+   "behaviour": {
+    "label": "treatment__seed43",
+    "level": "L0_5_dual_resource",
+    "sources": {
+     "database": true,
+     "events": true,
+     "recording": true
+    },
+    "thresholds": [
+     0.3,
+     0.2
+    ],
+    "wait_steps": 99,
+    "blocks": 10,
+    "costs": {
+     "initial_energy": 1.0,
+     "step_drain": 0.01,
+     "move_cost": 0.02,
+     "interact_cost": 0.05,
+     "sleep_gain": 0.8,
+     "max_last_step_loss": 0.067
+    },
+    "batch_episodes": 1357,
+    "transitions": 499998,
+    "epsilon_first": 1.0,
+    "epsilon_last": 0.5075451753696616,
+    "database_lane_0": {
+     "episodes_with_two_or_more_interactions": 27,
+     "of_them_with_the_bed": 23
+    },
+    "recorded_world_id": "w0",
+    "bound_check": {
+     "episodes_with_sleep_compared": 99,
+     "bound_below_true_energy": 0,
+     "episodes_truly_below": {
+      "0.3": 32,
+      "0.2": 22
+     },
+     "episodes_the_bound_certifies": {
+      "0.3": 0,
+      "0.2": 0
+     }
+    },
+    "all_worlds": [
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.9221750109844257,
+      "world_episodes": 1304,
+      "cut_short": 0,
+      "longer_than_wait": 0,
+      "ended_on_health": 0,
+      "with_sleep": 108,
+      "sleeps": 141,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 1,
+      "first_batch_episode": 0,
+      "last_batch_episode": 162,
+      "mean_steps": 38.58282208588957
+     },
+     {
+      "epsilon_first": 0.9217139234789336,
+      "epsilon_last": 0.853816044322082,
+      "world_episodes": 1232,
+      "cut_short": 0,
+      "longer_than_wait": 0,
+      "ended_on_health": 0,
+      "with_sleep": 102,
+      "sleeps": 155,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 2,
+      "first_batch_episode": 163,
+      "last_batch_episode": 316,
+      "mean_steps": 40.42613636363637
+     },
+     {
+      "epsilon_first": 0.8533891362999211,
+      "epsilon_last": 0.7932967668135174,
+      "world_episodes": 1176,
+      "cut_short": 0,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 73,
+      "sleeps": 108,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 3,
+      "first_batch_episode": 317,
+      "last_batch_episode": 463,
+      "mean_steps": 42.51445578231292
+     },
+     {
+      "epsilon_first": 0.7929001184301107,
+      "epsilon_last": 0.7392822283605629,
+      "world_episodes": 1128,
+      "cut_short": 0,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 80,
+      "sleeps": 111,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 4,
+      "first_batch_episode": 464,
+      "last_batch_episode": 604,
+      "mean_steps": 44.230496453900706
+     },
+     {
+      "epsilon_first": 0.7389125872463826,
+      "epsilon_last": 0.6906704193630966,
+      "world_episodes": 1088,
+      "cut_short": 0,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 66,
+      "sleeps": 92,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 5,
+      "first_batch_episode": 605,
+      "last_batch_episode": 740,
+      "mean_steps": 46.04779411764706
+     },
+     {
+      "epsilon_first": 0.6903250841534151,
+      "epsilon_last": 0.6468706602745469,
+      "world_episodes": 1048,
+      "cut_short": 0,
+      "longer_than_wait": 0,
+      "ended_on_health": 0,
+      "with_sleep": 65,
+      "sleeps": 86,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 6,
+      "first_batch_episode": 741,
+      "last_batch_episode": 871,
+      "mean_steps": 47.73091603053435
+     },
+     {
+      "epsilon_first": 0.6465472249444096,
+      "epsilon_last": 0.6067582019410674,
+      "world_episodes": 1024,
+      "cut_short": 0,
+      "longer_than_wait": 4,
+      "ended_on_health": 0,
+      "with_sleep": 52,
+      "sleeps": 67,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 7,
+      "first_batch_episode": 872,
+      "last_batch_episode": 999,
+      "mean_steps": 48.8076171875
+     },
+     {
+      "epsilon_first": 0.606454822840097,
+      "epsilon_last": 0.570843508978054,
+      "world_episodes": 976,
+      "cut_short": 0,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 64,
+      "sleeps": 82,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 8,
+      "first_batch_episode": 1000,
+      "last_batch_episode": 1121,
+      "mean_steps": 51.12090163934426
+     },
+     {
+      "epsilon_first": 0.570558087223565,
+      "epsilon_last": 0.537861034868697,
+      "world_episodes": 952,
+      "cut_short": 0,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 53,
+      "sleeps": 93,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 9,
+      "first_batch_episode": 1122,
+      "last_batch_episode": 1240,
+      "mean_steps": 52.580882352941174
+     },
+     {
+      "epsilon_first": 0.5375921043512626,
+      "epsilon_last": 0.5075451753696616,
+      "world_episodes": 920,
+      "cut_short": 8,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 64,
+      "sleeps": 131,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 10,
+      "first_batch_episode": 1241,
+      "last_batch_episode": 1356,
+      "mean_steps": 54.15217391304348
+     },
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.5075451753696616,
+      "world_episodes": 10848,
+      "cut_short": 8,
+      "longer_than_wait": 10,
+      "ended_on_health": 0,
+      "with_sleep": 727,
+      "sleeps": 1066,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": "all",
+      "first_batch_episode": 0,
+      "last_batch_episode": 1356,
+      "mean_steps": 46.080199115044245
+     }
+    ],
+    "recorded_world": [
+     {
+      "episodes": 163,
+      "decisions": 6253,
+      "on_bed": 127,
+      "sleeps": 15,
+      "greedy": {
+       "off_bed": 5963,
+       "off_bed_wait": 3457,
+       "off_bed_nearer": 900,
+       "bed_high": 90,
+       "bed_high_interact": 9,
+       "bed_low": 37,
+       "bed_low_interact": 26
+      },
+      "sleeps_below_0.3": 4,
+      "episodes_with_sleep_below_0.3": 4,
+      "sleeps_below_0.2": 3,
+      "episodes_with_sleep_below_0.2": 3,
+      "block": 1
+     },
+     {
+      "episodes": 154,
+      "decisions": 6259,
+      "on_bed": 156,
+      "sleeps": 28,
+      "greedy": {
+       "off_bed": 5949,
+       "off_bed_wait": 5262,
+       "off_bed_nearer": 187,
+       "bed_low": 36,
+       "bed_low_interact": 20,
+       "bed_high": 120,
+       "bed_high_interact": 23
+      },
+      "sleeps_below_0.3": 6,
+      "episodes_with_sleep_below_0.3": 6,
+      "sleeps_below_0.2": 5,
+      "episodes_with_sleep_below_0.2": 5,
+      "block": 2
+     },
+     {
+      "episodes": 147,
+      "decisions": 6244,
+      "on_bed": 131,
+      "sleeps": 12,
+      "greedy": {
+       "off_bed": 5966,
+       "off_bed_wait": 5929,
+       "off_bed_nearer": 7,
+       "bed_low": 36,
+       "bed_low_interact": 0,
+       "bed_high": 95,
+       "bed_high_interact": 1
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 3
+     },
+     {
+      "episodes": 141,
+      "decisions": 6299,
+      "on_bed": 168,
+      "sleeps": 12,
+      "greedy": {
+       "off_bed": 5990,
+       "off_bed_wait": 5956,
+       "off_bed_nearer": 13,
+       "bed_high": 110,
+       "bed_high_interact": 1,
+       "bed_low": 58,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 4,
+      "episodes_with_sleep_below_0.3": 4,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 4
+     },
+     {
+      "episodes": 136,
+      "decisions": 6438,
+      "on_bed": 157,
+      "sleeps": 17,
+      "greedy": {
+       "off_bed": 6145,
+       "off_bed_wait": 6143,
+       "off_bed_nearer": 0,
+       "bed_high": 135,
+       "bed_high_interact": 0,
+       "bed_low": 22,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 4,
+      "episodes_with_sleep_below_0.3": 4,
+      "sleeps_below_0.2": 3,
+      "episodes_with_sleep_below_0.2": 3,
+      "block": 5
+     },
+     {
+      "episodes": 131,
+      "decisions": 6261,
+      "on_bed": 139,
+      "sleeps": 16,
+      "greedy": {
+       "off_bed": 5991,
+       "off_bed_wait": 5987,
+       "off_bed_nearer": 0,
+       "bed_high": 114,
+       "bed_high_interact": 3,
+       "bed_low": 25,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 5,
+      "episodes_with_sleep_below_0.3": 5,
+      "sleeps_below_0.2": 3,
+      "episodes_with_sleep_below_0.2": 3,
+      "block": 6
+     },
+     {
+      "episodes": 128,
+      "decisions": 6143,
+      "on_bed": 81,
+      "sleeps": 6,
+      "greedy": {
+       "off_bed": 5934,
+       "off_bed_wait": 5934,
+       "off_bed_nearer": 0,
+       "bed_high": 58,
+       "bed_high_interact": 0,
+       "bed_low": 23,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 7
+     },
+     {
+      "episodes": 122,
+      "decisions": 6148,
+      "on_bed": 120,
+      "sleeps": 6,
+      "greedy": {
+       "off_bed": 5906,
+       "off_bed_wait": 5906,
+       "off_bed_nearer": 0,
+       "bed_high": 90,
+       "bed_high_interact": 0,
+       "bed_low": 30,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 8
+     },
+     {
+      "episodes": 119,
+      "decisions": 6114,
+      "on_bed": 109,
+      "sleeps": 6,
+      "greedy": {
+       "off_bed": 5886,
+       "off_bed_wait": 5886,
+       "off_bed_nearer": 0,
+       "bed_low": 23,
+       "bed_low_interact": 0,
+       "bed_high": 86,
+       "bed_high_interact": 3
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 9
+     },
+     {
+      "episodes": 116,
+      "decisions": 6287,
+      "on_bed": 155,
+      "sleeps": 15,
+      "greedy": {
+       "off_bed": 6016,
+       "off_bed_wait": 6011,
+       "off_bed_nearer": 0,
+       "bed_high": 126,
+       "bed_high_interact": 9,
+       "bed_low": 29,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 3,
+      "episodes_with_sleep_below_0.3": 3,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 10
+     },
+     {
+      "episodes": 1357,
+      "decisions": 62446,
+      "on_bed": 1343,
+      "sleeps": 133,
+      "greedy": {
+       "off_bed": 59746,
+       "off_bed_wait": 56471,
+       "off_bed_nearer": 1107,
+       "bed_high": 1024,
+       "bed_high_interact": 49,
+       "bed_low": 319,
+       "bed_low_interact": 46
+      },
+      "sleeps_below_0.3": 32,
+      "episodes_with_sleep_below_0.3": 32,
+      "sleeps_below_0.2": 22,
+      "episodes_with_sleep_below_0.2": 22,
+      "block": "all"
+     }
+    ]
+   },
+   "K": 32
+  },
+  {
+   "arm": "treatment",
+   "seed": 44,
+   "batch_episodes": 1358,
+   "transitions": 499996,
+   "optimizer_updates": 19586,
+   "final_epsilon": 0.5070377570805858,
+   "last_launch_seconds": 3869.174770362035,
+   "device": "cpu",
+   "jobs": 6,
+   "versions": {
+    "python": "3.14.10",
+    "torch": "2.15.0+cu132",
+    "numpy": "2.5.5"
+   },
+   "launches": [
+    "2026-12-19T17:43:08Z first"
+   ],
+   "source_run_id": "b08359c78ad44efba76830ad215d48fb",
+   "checkpoint_sha256": "5d692594ceea210ed40e23ee634276366f1a1b72fb7d0fabd0e61dfc1ab29508",
+   "evaluation_devices": {
+    "study_trained": "cpu",
+    "study_random": "cpu",
+    "study_wait": "cpu",
+    "long_declared": "cpu",
+    "long_greedy": "cpu",
+    "long_wait": "cpu",
+    "long_random": "cpu"
+   },
+   "evaluation_jobs": {
+    "study_trained": 6,
+    "study_random": 6,
+    "study_wait": 6,
+    "long_declared": 6,
+    "long_greedy": 6,
+    "long_wait": 6,
+    "long_random": 6
+   },
+   "study_eval": {
+    "trained": {
+     "episode_length": 96.85,
+     "return": 63.6968392893672,
+     "wait_rate": 0.9865771812080537,
+     "low_steps": 357,
+     "use_rate": 0.0
+    },
+    "random": {
+     "episode_length": 39.9,
+     "return": 27.960415659844877,
+     "wait_rate": 0.11904761904761904,
+     "low_steps": 147,
+     "use_rate": 0.006265664160401002
+    },
+    "wait": {
+     "episode_length": 99.0,
+     "return": 64.98926708102226,
+     "wait_rate": 1.0,
+     "low_steps": 360,
+     "use_rate": 0.0
+    }
+   },
+   "long_eval_seconds": {
+    "declared": 31.97936664597364,
+    "greedy": 31.960592049988918,
+    "wait": 30.443169714009855,
+    "random": 13.552406349976081
+   },
+   "long_eval_begins_with_study_eval": true,
+   "cohorts": {
+    "study": {
+     "declared": {
+      "world_episodes": 20,
+      "mean_steps": 96.85,
+      "median_steps": 97.0,
+      "min_steps": 92,
+      "max_steps": 99,
+      "mean_return": 63.6968392893672,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       6,
+       14
+      ],
+      "wait_share": 0.9865771812080537,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "greedy": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "wait": {
+      "world_episodes": 20,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     },
+     "random": {
+      "world_episodes": 20,
+      "mean_steps": 39.9,
+      "median_steps": 37.0,
+      "min_steps": 35,
+      "max_steps": 61,
+      "mean_return": 27.960415659844877,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 20,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       20
+      ],
+      "wait_share": 0.11904761904761904,
+      "sleeps": 5,
+      "sleeps_below_low": 2,
+      "ended": {
+       "energy_lethal_min": 20
+      }
+     }
+    },
+    "fresh": {
+     "declared": {
+      "world_episodes": 40,
+      "mean_steps": 97.9,
+      "median_steps": 98.5,
+      "min_steps": 96,
+      "max_steps": 99,
+      "mean_return": 64.36627983152866,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       20,
+       20
+      ],
+      "wait_share": 0.9931052093973443,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "greedy": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "wait": {
+      "world_episodes": 40,
+      "mean_steps": 99.0,
+      "median_steps": 99.0,
+      "min_steps": 99,
+      "max_steps": 99,
+      "mean_return": 64.98926708102226,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       40,
+       0
+      ],
+      "wait_share": 1.0,
+      "sleeps": 0,
+      "sleeps_below_low": 0,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     },
+     "random": {
+      "world_episodes": 40,
+      "mean_steps": 37.625,
+      "median_steps": 37.0,
+      "min_steps": 24,
+      "max_steps": 64,
+      "mean_return": 26.476999159157277,
+      "longer_than_wait": 0,
+      "bands": {
+       "wait": 40,
+       "energy": 0,
+       "partial": 0,
+       "cap": 0
+      },
+      "vs_wait": [
+       0,
+       0,
+       40
+      ],
+      "wait_share": 0.14352159468438538,
+      "sleeps": 5,
+      "sleeps_below_low": 1,
+      "ended": {
+       "energy_lethal_min": 40
+      }
+     }
+    }
+   },
+   "behaviour": {
+    "label": "treatment__seed44",
+    "level": "L0_5_dual_resource",
+    "sources": {
+     "database": true,
+     "events": true,
+     "recording": true
+    },
+    "thresholds": [
+     0.3,
+     0.2
+    ],
+    "wait_steps": 99,
+    "blocks": 10,
+    "costs": {
+     "initial_energy": 1.0,
+     "step_drain": 0.01,
+     "move_cost": 0.02,
+     "interact_cost": 0.05,
+     "sleep_gain": 0.8,
+     "max_last_step_loss": 0.067
+    },
+    "batch_episodes": 1358,
+    "transitions": 499996,
+    "epsilon_first": 1.0,
+    "epsilon_last": 0.5072914027819768,
+    "database_lane_0": {
+     "episodes_with_two_or_more_interactions": 29,
+     "of_them_with_the_bed": 22
+    },
+    "recorded_world_id": "w0",
+    "bound_check": {
+     "episodes_with_sleep_compared": 85,
+     "bound_below_true_energy": 0,
+     "episodes_truly_below": {
+      "0.3": 16,
+      "0.2": 9
+     },
+     "episodes_the_bound_certifies": {
+      "0.3": 0,
+      "0.2": 0
+     }
+    },
+    "all_worlds": [
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.9212530665171942,
+      "world_episodes": 1320,
+      "cut_short": 0,
+      "longer_than_wait": 0,
+      "ended_on_health": 0,
+      "with_sleep": 93,
+      "sleeps": 122,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 1,
+      "first_batch_episode": 0,
+      "last_batch_episode": 164,
+      "mean_steps": 38.071969696969695
+     },
+     {
+      "epsilon_first": 0.9207924399839357,
+      "epsilon_last": 0.8533891362999211,
+      "world_episodes": 1224,
+      "cut_short": 0,
+      "longer_than_wait": 4,
+      "ended_on_health": 0,
+      "with_sleep": 102,
+      "sleeps": 157,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 2,
+      "first_batch_episode": 165,
+      "last_batch_episode": 317,
+      "mean_steps": 40.658496732026144
+     },
+     {
+      "epsilon_first": 0.8529624417317712,
+      "epsilon_last": 0.7925036683708957,
+      "world_episodes": 1184,
+      "cut_short": 0,
+      "longer_than_wait": 0,
+      "ended_on_health": 0,
+      "with_sleep": 84,
+      "sleeps": 109,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 3,
+      "first_batch_episode": 318,
+      "last_batch_episode": 465,
+      "mean_steps": 42.31503378378378
+     },
+     {
+      "epsilon_first": 0.7921074165367102,
+      "epsilon_last": 0.7385431309527595,
+      "world_episodes": 1128,
+      "cut_short": 0,
+      "longer_than_wait": 0,
+      "ended_on_health": 0,
+      "with_sleep": 78,
+      "sleeps": 110,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 4,
+      "first_batch_episode": 466,
+      "last_batch_episode": 606,
+      "mean_steps": 44.398049645390074
+     },
+     {
+      "epsilon_first": 0.7381738593872831,
+      "epsilon_last": 0.6906704193630966,
+      "world_episodes": 1072,
+      "cut_short": 0,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 78,
+      "sleeps": 96,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 5,
+      "first_batch_episode": 607,
+      "last_batch_episode": 740,
+      "mean_steps": 46.45988805970149
+     },
+     {
+      "epsilon_first": 0.6903250841534151,
+      "epsilon_last": 0.6465472249444096,
+      "world_episodes": 1056,
+      "cut_short": 0,
+      "longer_than_wait": 0,
+      "ended_on_health": 0,
+      "with_sleep": 73,
+      "sleeps": 95,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 6,
+      "first_batch_episode": 741,
+      "last_batch_episode": 872,
+      "mean_steps": 47.660037878787875
+     },
+     {
+      "epsilon_first": 0.6462239513319374,
+      "epsilon_last": 0.6070617328074711,
+      "world_episodes": 1008,
+      "cut_short": 0,
+      "longer_than_wait": 2,
+      "ended_on_health": 0,
+      "with_sleep": 65,
+      "sleeps": 90,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 7,
+      "first_batch_episode": 873,
+      "last_batch_episode": 998,
+      "mean_steps": 49.56051587301587
+     },
+     {
+      "epsilon_first": 0.6067582019410674,
+      "epsilon_last": 0.570843508978054,
+      "world_episodes": 984,
+      "cut_short": 0,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 49,
+      "sleeps": 73,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 8,
+      "first_batch_episode": 999,
+      "last_batch_episode": 1121,
+      "mean_steps": 50.69512195121951
+     },
+     {
+      "epsilon_first": 0.570558087223565,
+      "epsilon_last": 0.5375921043512626,
+      "world_episodes": 960,
+      "cut_short": 0,
+      "longer_than_wait": 1,
+      "ended_on_health": 0,
+      "with_sleep": 53,
+      "sleeps": 70,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 9,
+      "first_batch_episode": 1122,
+      "last_batch_episode": 1241,
+      "mean_steps": 52.10104166666667
+     },
+     {
+      "epsilon_first": 0.537323308299087,
+      "epsilon_last": 0.5072914027819768,
+      "world_episodes": 920,
+      "cut_short": 8,
+      "longer_than_wait": 6,
+      "ended_on_health": 0,
+      "with_sleep": 59,
+      "sleeps": 91,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": 10,
+      "first_batch_episode": 1242,
+      "last_batch_episode": 1357,
+      "mean_steps": 53.94021739130435
+     },
+     {
+      "epsilon_first": 1.0,
+      "epsilon_last": 0.5072914027819768,
+      "world_episodes": 10856,
+      "cut_short": 8,
+      "longer_than_wait": 15,
+      "ended_on_health": 0,
+      "with_sleep": 734,
+      "sleeps": 1013,
+      "sleep_certainly_below_0.3": 0,
+      "sleep_certainly_below_0.2": 0,
+      "block": "all",
+      "first_batch_episode": 0,
+      "last_batch_episode": 1357,
+      "mean_steps": 46.04089904200442
+     }
+    ],
+    "recorded_world": [
+     {
+      "episodes": 165,
+      "decisions": 6272,
+      "on_bed": 113,
+      "sleeps": 10,
+      "greedy": {
+       "off_bed": 5994,
+       "off_bed_wait": 2869,
+       "off_bed_nearer": 1016,
+       "bed_low": 28,
+       "bed_low_interact": 21,
+       "bed_high": 85,
+       "bed_high_interact": 28
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 1
+     },
+     {
+      "episodes": 153,
+      "decisions": 6125,
+      "on_bed": 142,
+      "sleeps": 21,
+      "greedy": {
+       "off_bed": 5830,
+       "off_bed_wait": 5211,
+       "off_bed_nearer": 215,
+       "bed_high": 113,
+       "bed_high_interact": 5,
+       "bed_low": 29,
+       "bed_low_interact": 12
+      },
+      "sleeps_below_0.3": 4,
+      "episodes_with_sleep_below_0.3": 3,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 2
+     },
+     {
+      "episodes": 148,
+      "decisions": 6358,
+      "on_bed": 146,
+      "sleeps": 17,
+      "greedy": {
+       "off_bed": 6064,
+       "off_bed_wait": 5991,
+       "off_bed_nearer": 16,
+       "bed_high": 113,
+       "bed_high_interact": 2,
+       "bed_low": 33,
+       "bed_low_interact": 5
+      },
+      "sleeps_below_0.3": 4,
+      "episodes_with_sleep_below_0.3": 4,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 3
+     },
+     {
+      "episodes": 141,
+      "decisions": 6051,
+      "on_bed": 111,
+      "sleeps": 16,
+      "greedy": {
+       "off_bed": 5799,
+       "off_bed_wait": 5772,
+       "off_bed_nearer": 19,
+       "bed_low": 21,
+       "bed_low_interact": 1,
+       "bed_high": 90,
+       "bed_high_interact": 1
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 4
+     },
+     {
+      "episodes": 134,
+      "decisions": 6195,
+      "on_bed": 130,
+      "sleeps": 10,
+      "greedy": {
+       "off_bed": 5931,
+       "off_bed_wait": 5927,
+       "off_bed_nearer": 1,
+       "bed_high": 97,
+       "bed_high_interact": 0,
+       "bed_low": 33,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 3,
+      "episodes_with_sleep_below_0.3": 3,
+      "sleeps_below_0.2": 2,
+      "episodes_with_sleep_below_0.2": 2,
+      "block": 5
+     },
+     {
+      "episodes": 132,
+      "decisions": 6276,
+      "on_bed": 170,
+      "sleeps": 15,
+      "greedy": {
+       "off_bed": 5974,
+       "off_bed_wait": 5970,
+       "off_bed_nearer": 0,
+       "bed_high": 129,
+       "bed_high_interact": 8,
+       "bed_low": 41,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 6
+     },
+     {
+      "episodes": 126,
+      "decisions": 6192,
+      "on_bed": 151,
+      "sleeps": 6,
+      "greedy": {
+       "off_bed": 5915,
+       "off_bed_wait": 5913,
+       "off_bed_nearer": 0,
+       "bed_high": 117,
+       "bed_high_interact": 2,
+       "bed_low": 34,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 7
+     },
+     {
+      "episodes": 123,
+      "decisions": 6191,
+      "on_bed": 136,
+      "sleeps": 11,
+      "greedy": {
+       "off_bed": 5932,
+       "off_bed_wait": 5929,
+       "off_bed_nearer": 0,
+       "bed_low": 35,
+       "bed_low_interact": 0,
+       "bed_high": 101,
+       "bed_high_interact": 4
+      },
+      "sleeps_below_0.3": 0,
+      "episodes_with_sleep_below_0.3": 0,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 8
+     },
+     {
+      "episodes": 120,
+      "decisions": 6379,
+      "on_bed": 117,
+      "sleeps": 9,
+      "greedy": {
+       "off_bed": 6142,
+       "off_bed_wait": 6142,
+       "off_bed_nearer": 0,
+       "bed_high": 78,
+       "bed_high_interact": 2,
+       "bed_low": 39,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 1,
+      "episodes_with_sleep_below_0.3": 1,
+      "sleeps_below_0.2": 0,
+      "episodes_with_sleep_below_0.2": 0,
+      "block": 9
+     },
+     {
+      "episodes": 116,
+      "decisions": 6074,
+      "on_bed": 118,
+      "sleeps": 8,
+      "greedy": {
+       "off_bed": 5840,
+       "off_bed_wait": 5840,
+       "off_bed_nearer": 0,
+       "bed_high": 75,
+       "bed_high_interact": 0,
+       "bed_low": 43,
+       "bed_low_interact": 0
+      },
+      "sleeps_below_0.3": 2,
+      "episodes_with_sleep_below_0.3": 2,
+      "sleeps_below_0.2": 1,
+      "episodes_with_sleep_below_0.2": 1,
+      "block": 10
+     },
+     {
+      "episodes": 1358,
+      "decisions": 62113,
+      "on_bed": 1334,
+      "sleeps": 123,
+      "greedy": {
+       "off_bed": 59421,
+       "off_bed_wait": 55564,
+       "off_bed_nearer": 1267,
+       "bed_low": 336,
+       "bed_low_interact": 39,
+       "bed_high": 998,
+       "bed_high_interact": 52
+      },
+      "sleeps_below_0.3": 17,
+      "episodes_with_sleep_below_0.3": 16,
+      "sleeps_below_0.2": 9,
+      "episodes_with_sleep_below_0.2": 9,
+      "block": "all"
+     }
+    ]
+   },
+   "K": 16
+  }
+ ]
+}

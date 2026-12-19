@@ -1,65 +1,60 @@
 # Expression Language Reference
 
-> **Function inventory is generated.** The table under [Function Reference](#function-reference)
-> is rendered from the registry `FUNCTION_SPECS` (`src/townlet/world/expression/functions.py`)
-> by `scripts/gen_expression_functions_doc.py`; a test fails when the two disagree, so the table
-> is the registry. The registry is also what the type checker and the evaluator run from, and
-> `tests/test_townlet/unit/world/expression/test_function_registry_agreement.py` holds every
-> function's declared return type to its evaluated dtype and batch shape.
+> The [function reference](#function-reference) comes from the same registry
+> as the type checker and evaluator, `FUNCTION_SPECS` in
+> `src/townlet/world/expression/functions.py`. Regenerate it with
+> `python scripts/gen_expression_functions_doc.py`.
 >
-> One spelling per reference (2026-10-31). Every consumer (a variable
-> expression, an action write, a transition rule, an effect or interaction pipeline, a spawn
-> predicate) resolves references through one resolver (`townlet.vfs.namespace`): a variable is
-> its bare id (a meter is a variable, so `energy`), and the bound item's state is `item.<name>`;
-> the engine step counter is the bare `tick`. `bar.*`, `temporal.*`, `self.*`, `target.*`, `vfs.*`
-> and `env.*` do not resolve: an old spelling refuses at compile with the one to write. The YAML examples in this
-> file are illustrative, not test-pinned.
+> Write `energy` for a variable, `tick` for the step counter and
+> `item.durability` for state on a bound item. A [collection path](#named-collections)
+> names a list of live objects. For example, `count(self.links)` reads a
+> collection on the original item even inside a loop over other items.
 
 ## Overview
 
-The HAMLET Expression Language is a declarative, type-safe scripting language for specifying dynamic behaviors in configuration files. Expressions enable data-driven gameplay mechanics without Python code changes.
+In declaration schema 5, place world variables in `variables.declarations`.
+Place agent, item and affordance members in their [groups](groups.md). The
+container supplies their scope. In expressions, continue to use bare variable
+ids and `item.<name>` for the item in context.
 
-**Where expressions are used:**
-- **VFS (Variable & Feature System)**: Computed variables (`expression: "energy < 0.2"`)
-- **Action writes and transition rules**: each write's `expression` and `condition`
-- **Effects System**: Dynamic effect values (`value: "health + (0.2 * intensity)"`)
-- **Item spawn predicates**: an appearance rule's `when:`
+Hamlet checks expressions when it compiles a pack. The context supplies
+the names and functions that an expression can use. For example, an agent
+variable can count the apples in a collection, an action can test whether
+another apple fits, and a command can inspect the selected apple.
 
-**What each consumer's runtime carries**, which is what decides whether a context-bound
-function (the **Needs** column of the [Function Reference](#function-reference)) is admitted
-there; a call a consumer cannot serve refuses at compile, naming the consumer and the
-expression-variable route:
+### What each expression can read
 
-| consumer | temporal history (`lag`, `delta`, ...) | positions and substrate (`distance_to_affordance`, `in_range`, `direction_to_affordance`) | random stream (`uniform`, `normal_dist`) | this step's interactions (`completed`, `interacted`) | declared variable bounds (`fraction`) |
+A live collection read uses the state of the current world at the point
+of evaluation. The last column lists the sites that can call `count`,
+`capacity` and `occupied`. The functions `contains`, `placed` and `located`
+also need a [bound item](#item-bindings).
+
+| Expression site | History | Affordance positions | Random draws | This step's interactions | Live collections |
 |---|---|---|---|---|---|
-| global / agent variable expression | yes | yes (agent-scope variables; a global expression has no agent axis) | yes, counter-based, one draw per element | agent variable expression only | yes |
-| action write | no | no | yes, counter-based, one draw per element of the target's rows | no | no |
-| transition rule | no | no | yes, counter-based, one draw per element of the target's rows | yes, at `resolve_affordance_access_and_occupancy` or later (an earlier phase refuses) | no |
-| effect or interaction pipeline | no | yes | yes, the world's stream | no | yes |
-| item spawn predicate | no | no | no | no | no |
+| Global variable | Yes | In an agent reduction | Yes | No | No |
+| Agent variable | Yes | Yes | Yes | Yes | Yes |
+| Custom action `when` | No | No | No | No | Yes |
+| Item action `where` | No | Yes | No | No | Yes |
+| Affordance `available_when` or `requires` | No | Yes | Yes | No | Yes |
+| Item, affordance or custom action command | No | Yes | Yes | No | Yes |
+| Effect duration or hook | No | Yes | Yes | No | Yes |
+| Action write | No | No | Yes | No | No |
+| Transition rule | No | No | Yes | From `resolve_affordance_access_and_occupancy` onward | No |
+| Appearance rule `when` | No | No | No | No | No |
+| Terminal predicate or reward | No | No | No | No | No |
+| Drive term or intrinsic weight | No | Yes | Yes | Yes | No |
+| Drive potential | No | Yes | No | No | No |
 
-Vector functions that return a scalar or bool (`distance`, `within_radius`, `gather`, ...)
-need nothing from the context and run everywhere a declared vector variable is readable.
-The route around a refusal is always the same: declare the quantity as a global or agent
-expression variable and read it by name (a random or position expression variable is
-stored, so a write reads the value the observation showed, never a fresh draw).
-- **Drive terms**: a drive term's `when` and `value`, and the intrinsic `weight`, are
-  expressions read over the transition's successor. They may read global and agent variables
-  (raw meters included), `fraction` of a bounded variable, the affordance position functions, `completed`, `interacted` and draws.
-  History operators, `item.x` and affordance-scope variables are refused there: declare the
-  quantity as a global or agent expression variable and read it by name. See
-  `docs/config-schemas/drive.md`.
+Position functions such as `in_range` also need a spatial substrate.
+Vector functions such as `distance` and `gather` only need their arguments.
+Use `fraction(x)` where `x` is a readable numeric variable with declared
+bounds. The [function reference](#function-reference) lists each call's
+requirements.
 
-**Key characteristics:**
-- **GPU-native**: Evaluates on batched tensors for vectorized environments
-- **Type-safe**: Compile-time type checking prevents runtime errors
-- **Declarative**: Pure expressions, no side effects or assignments
-- **Pedagogical**: Simple syntax accessible to students learning RL
-
-**Architecture:**
-```
-YAML Config → Parser → AST → Type Checker → Evaluator → GPU Tensors
-```
+Where the scope permits, read a stored expression variable by name.
+For example, an appearance rule's `when` can read an agent variable
+that stores `count(kit)`. The rule sees the latest committed value.
+Direct `count(kit)` in that predicate fails at compile time.
 
 ## Syntax
 
@@ -85,6 +80,11 @@ Expression Language supports four literal types:
 
 **Note**: `42` is an integer, `42.0` is a float. This distinction matters for type checking.
 
+Declare a [changing index](variables.md#integer-indices) with `type: int` and an integer
+`initial_value`. Both `gather(cells, cursor)` and `scatter(cells, cursor, 7)` accept an
+integer variable named `cursor`. A `type: scalar` variable always reads as float32,
+even when its formula returns a whole number.
+
 **Booleans** (type: `bool`):
 ```
 true
@@ -109,9 +109,11 @@ elapsed_ticks       # ticks the effect has been active (effects only)
 duration_remaining  # ticks left before it expires (effects only)
 ```
 
-**Note**: Variables must be declared (VFS variables) or be one of these engine names and
-effect locals; the names are reserved, so no variable may take them. Undefined variables fail
-type checking.
+An effect's `duration` expression can use the incoming `intensity`.
+The hook counters become available when the effect runs. A [`let`
+command](effects.md#let-command) binds a local for later commands in
+its list and nested lists. A delayed list starts a new local scope.
+Engine and effect-local names are reserved.
 
 ### References
 
@@ -122,22 +124,29 @@ energy                      # the agent's energy meter, a bounded agent variable
 is_night                    # a global variable: this world's value
 motivation                  # an agent variable: this world's agent's row
 tick                        # the engine step counter
-item.durability             # the bound item's state (item interactions, item effects, inventory loops)
+item.durability             # the current item's state, wherever an item is bound
 intensity                   # an active effect's intensity (effects only)
 agent_id                    # the acting agent's row (transition writes and rules only)
 ```
 
-**Reference kinds:**
-- bare `x` - a registry variable (a meter included), read in this world by its declared scope; an engine or pipeline-local name
-- `item.<name>` - the state of the item the context is bound to; refused where none is bound
+A bare name resolves to a variable, engine name or command local.
+`item.<name>` reads state on the [bound item](#item-bindings).
+Other variable prefixes such as `bar.`, `vfs.`, `env.`, `global.`,
+`agent.`, `self.` and `target.` fail at compile time. For example, use
+`energy` for the meter and `tick` for the clock. A path such as
+`self.links` is valid as a collection operand only.
 
-Every other spelling (`vfs.x`, `self.vfs.x`, `target.vfs.x`, `global.vfs.x`, `agent.vfs.x`,
-`bar.m`, `self.bar.m`, `target.bar.m`, `temporal.*`, `env.*`) refuses at compile,
-naming the one spelling to write: `bar.energy`, `env.energy` and `vfs.energy` all name
-`energy`. `temporal.*` has no replacement root; the engine's one clock is `tick`, and a time
-of day is a declared variable derived from it.
+For a nullable reference, write `is_null(owner)` or, in an item interaction, `is_null(item.owner)`.
+Both return a boolean. A cleared reference holds `-1`, and an assigned reference can hold row zero.
+Use `not is_null(owner)` to test for an assignment. The compiler rejects `owner == -1` and
+`is_null(-1)` because integers and references have different types.
 
-**Type checking**: Paths must exist in the schema. Invalid paths fail at compile time.
+An `if` or `where` may select an `agent_ref` or `item_ref` alongside its null,
+as in `where(done, -1, owner)`. The compiler checks both branches, including
+nested choices. It accepts a constant integer expression equal to −1. For an
+`agent_ref` in action writes and transition rules it also accepts `agent_id`.
+An arbitrary integer variable cannot supply a row, even when it currently
+holds −1. The two reference operands of `masked_set` must have the same type.
 
 ### Operators
 
@@ -176,7 +185,8 @@ base with a whole exponent takes the exponent's parity as its sign. The special 
 A NaN or infinite result marks its row as outside the domain (see
 [World axis](#world-axis)). For an exponential, write `exp(x)`, not `2.718281828 ** x`.
 
-**Integer arithmetic.** Integer arithmetic is exact int64 and never wraps. A result outside
+**Integer arithmetic.** An integer literal must fit in int64, including a literal in a
+branch that a filter excludes. Integer arithmetic is exact and never wraps. A result outside
 int64 (−2⁶³ to 2⁶³ − 1) marks its row as outside the domain, like integer remainder by zero
 (see [World axis](#world-axis)): `+`, `-`, `*`, `**`, unary `-` (`-i` where `i` is −2⁶³), and
 the int forms of `abs`, `masked_add` and `delta`. `int ** int` also needs a non-negative
@@ -238,25 +248,142 @@ not (health > 50)                           # Health not above 50
 
 ### VFS Variables
 
+Add this entry to the agent group's `members` list in a pack with `energy`
+and `health`. For a world expression, put its declaration in
+`variables.declarations` instead.
+
 ```yaml
-# doc-guard: skip
-variables:
-  version: '1.0'
-  traits: {}
-  item_profiles: []
-  declarations:
-  - id: is_critical
-    scope: agent
-    type: bool
-    lifetime: episode
-    semantic_type: custom
-    readable_by: [engine, agent]
-    writable_by: [engine]
-    initial_value: false
-    bounds: null
-    exposed_to: []
-    expression: "energy < 0.2 or health < 0.3"
+- id: is_critical
+  type: bool
+  lifetime: episode
+  readable_by: [engine, agent]
+  writable_by: [engine]
+  initial_value: false
+  bounds: null
+  exposed_to: []
+  expression: "energy < 0.2 or health < 0.3"
 ```
+
+### Named collections
+
+Declare a `collection` member on a [group](groups.md). Each owner has
+its own ordered slots. Each slot is empty or refers to one live item in
+the same world. An item can belong to several collections and can also
+stand on the ground. Removing the item clears all its references.
+
+| Owner | Example | Meaning |
+|---|---|---|
+| Agent | `count(kit)` | Number of occupied slots in this agent's `kit` |
+| Affordance | `occupied(Workshop.inbox, 0)` | Whether the first slot of the Workshop's `inbox` is occupied |
+| Current item | `capacity(item.contents)` | Number of slots declared on the bound item's `contents` |
+| Original item | `contains(self.links, item)` | Whether the original item's `links` includes the current item |
+
+Use unquoted names inside the expression. YAML may quote the whole
+expression. A group filter in `count(kit, apple)` must appear in
+`kit.holds`. A slot in `occupied(kit, 0)` must be an integer literal
+from zero to `capacity(kit) - 1`. An agent collection cannot share its
+name with a bare variable or a `let` local. The function names `count`,
+`capacity`, `contains`, `occupied`, `located` and `placed` are reserved.
+
+#### Bag counts
+
+A bag is one possible collection. This example adds a bag and its
+computed apple count to the agent group's `members` in a pack with an
+`apple` item group. Use a single declaration for each member.
+
+```yaml
+- {id: bag, type: collection, holds: [apple], capacity: 3}
+- id: apple_count
+  type: int
+  lifetime: episode
+  expression: "count(bag, apple)"
+  initial_value: 0
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+```
+
+A [custom action](enabled_actions.md) can use `when: "count(bag, apple) > 0"`.
+Inside a command list, a fresh call sees earlier insertions and removals.
+`apple_count` retains the last committed value until the next profile
+evaluation. The successor observation and next action mask then reflect
+the new membership, including any expirations during the step.
+
+An [item action](items.md) can test a candidate before invoking its
+program. For example, add this action to `items.actions` if `apple` is the
+only item group with a `pack_apple` program.
+
+```yaml
+- name: PACK_APPLE
+  description: null
+  source: {type: ground, at: here}
+  where: "count(bag) < capacity(bag) and not contains(bag, item)"
+  run: pack_apple
+```
+
+Under the apple's `programs`, give the action its effects. Inserting the
+reference makes the apple a member. Attaching the apple to the acting
+agent makes it travel with the agent.
+
+```yaml
+pack_apple:
+  - {insert: item, into: bag, slot: null}
+  - {attach: item, to: target}
+```
+
+#### Item bindings
+
+An item action's `where` reads a candidate from its source. Its program
+runs with the selected item as `item` and `self` and the acting agent as
+`target`. An item-scoped effect binds its item for its duration and hooks.
+
+A [`for_each` command](effects.md#for_each-command) over a collection
+binds `item` and `target` to each occupied slot in order. The `do` list of
+`spawn_item` binds them to each successfully created item. The enclosing
+item binding resumes after the list. A nested agent loop changes
+`target` to the agent and keeps the current `item`. For collection paths,
+`self` remains the original item. A list that started on an agent or
+affordance has no original item.
+
+If a loop iteration removes the original item, the next command that
+needs a collection on `self` ends its current command list. Earlier
+writes still take effect. The loop continues with other live items.
+
+For example, a binder's program can store the items from a workshop
+queue in its own `links`. The collection must accept every group in
+`Workshop.inbox.holds`. The test prevents duplicate references and stops
+adding entries when the binder fills up.
+
+```yaml
+- for_each: Workshop.inbox
+  do:
+    - if: "count(self.links) < capacity(self.links) and not contains(self.links, item)"
+      then:
+        - {insert: item, into: self.links, slot: null}
+      else: []
+```
+
+Every possible item group at the read site must declare the referenced
+state with the same type. A relative collection path needs the same
+capacity and allowed item groups on every possible owner. For example,
+an unrestricted item effect checks every item group, while a loop over
+a collection checks its `holds` list.
+
+#### Spatial state
+
+Use `placed(item)` to test whether an item stands on the ground.
+Use `located(item)` before an operation that needs the item's position,
+including when a chain of attachments supplies that position.
+
+| State | `placed(item)` | `located(item)` |
+|---|---|---|
+| On the ground | `true` | `true` |
+| Attached to an agent or a located item | `false` | `true` |
+| Unplaced, or attached to an item without a position | `false` | `false` |
+
+An explicit `unplace` disconnects an item from its spatial origin.
+Neither membership nor the observation projection changes spatial state.
 
 ### Effect Conditions
 
@@ -301,6 +428,7 @@ items_appearance:
   items:
     - item_type: "apple"
       spawn_count: 2
+      max_total: null
       placement:
         mode: random
       schedule:
@@ -327,15 +455,15 @@ items_appearance:
 
 ## Troubleshooting
 
-- **Undefined variable**: `Path 'foo' not found in schema` → Ensure the variable is declared in the relevant profile.
+- **Undefined variable**: `Path 'foo' not found in schema` → Check the variable's world declaration or owning group.
 - **Type mismatch**: `Logical operator and requires bool operands` → Wrap numeric expressions in comparisons.
 - **Old spelling**: `'bar.energy' is not a spelling an effect pipeline accepts: write 'energy'` → write the spelling the refusal names.
-- **No item bound**: `'item.durability' ... is bound to no item` → item state is readable only in an item interaction, an item-scoped effect or an inventory loop.
+- **No item bound** — Move the read into an item predicate or program, an item-scoped effect, a collection loop, or the body of a successful `spawn_item`. See [item bindings](#item-bindings).
 
 ## Functions That Do Not Exist
 
 These spellings appear in older notes and fail at type check with `Unknown function '<name>'`:
-`tan`, `asin`, `acos`, `atan`, `count`, `random`, `bernoulli`, `normal`, `mix`,
+`tan`, `asin`, `acos`, `atan`, `random`, `bernoulli`, `normal`, `mix`,
 `has_item`, `length`. Use `sin(x) / cos(x)` for a tangent, `lerp` to interpolate,
 `count_where` to count true conditions, `uniform` / `normal_dist` for random draws, and
 `distance(v, v)` with a zero vector for a vector's length. The authority on what you can call is
@@ -390,6 +518,17 @@ Each expression runs inside one world, or independently in a batch of worlds.
 A vector or tensor's element axes are separate from the world axis. Bracket
 indexing is not part of the language. Read a vector element with `gather(x, i)`.
 
+For tensor values, `if`, `where` and `masked_set` broadcast a singleton element
+axis to its matching axis in the other branch. Selecting between two `tensor2d`
+values with shapes `[2, 1]` and `[2, 2]` gives shape `[2, 2]`. Vector choices
+and pairwise geometry require equal widths.
+
+The compiler checks literal indices in each authored expression. Reading a
+declared `int` as an index keeps the runtime range check, even when the compiler
+inlines a formula that currently produces a constant. A guard such as
+`where(cursor < 2, gather(pair, cursor), -1)` skips the out-of-range result
+when `cursor` is 2.
+
 Evaluation is eager. Both branches of `if` and `where` compute, but an invalid
 index, integer remainder by zero, an integer result beyond int64, an integer power with a
 negative exponent, non-positive phase period, negative `in_range` radius, `log` of a number that is not positive, `sqrt` of a negative
@@ -408,7 +547,7 @@ unmarked true, `a or b` is true and unmarked. On any other row a mark on either 
 propagates. So `x > 0.0 and 1.0 / x > 0.5` and `1.0 / x > 0.5 and x > 0.0` are both guards
 and never raise where `x` is 0, while `true and P` and `false or P` carry `P`'s mark.
 
-**Overflow is a domain error.** Values are float32. An operator (`+ - * / % **`) or a
+**Overflow is a domain error.** Floating-point values use float32. An operator (`+ - * / % **`) or a
 function whose float result is infinite or NaN (`1e30 * 1e30`, `1.0 / 0.0`, `x - x` on
 infinities, `exp(100.0)`, a `sum` past about 3.4e38) marks its row, like an invalid index,
 whatever its operands were: the check is on the result, not on how it arose. A function's
@@ -426,30 +565,33 @@ marked through it.
 A write that composes into current state follows the same rule. An action write or
 transition rule with `additive_delta` (`current + value`), `multiplicative_modifier`
 (`current * value`), `min` or `max` computes outside its expression; where that result is
-infinite or NaN, or (on integer storage such as `vec2i`) beyond int64, on a row the write
+infinite or NaN, or (on integer storage such as `int` or `vec2i`) beyond int64, on a row the write
 commits, the write raises before any `clamp`, naming the rule (or action), its composition
 and its target, and nothing is stored. A row the write does not commit, such as a done
-world's, keeps its value and never raises. `overwrite`, `last_write_wins`, `priority_write`
-and `clamp` store the expression's own value, which is already checked at the write's
-expression site. So a composed write never stores an infinity, a NaN or a wrapped integer
-for a later reader to be blamed for. (`last_write_wins` and `clamp` as compositions store
-exactly as `overwrite` does, `src/townlet/vfs/vtc.py:646`; ruling q25 cuts surface that parses
-but never runs, so they are to be removed. Not done yet.)
+world's, keeps its value and never raises. `overwrite` and `priority_write` store
+the expression's own value, which is checked at the expression site.
+Use the independent `clamp` field to limit the result.
 
 ### Function Calls
 
-Invoke a registered function with positional arguments:
+Most functions take positional arguments.
 
-```
-function_name(arg1, arg2, ...)
-```
-
-**Examples:**
 ```
 max(energy, 0.0)                            # Ensure non-negative
 clamp(health + 0.2, 0.0, 1.0)               # Add health, clamp to [0,1]
 mean(energy, health)                        # Each agent's mean of two meters
-distance(position, home)            # Per-agent distance between two vec2f variables
+distance(position, home)                    # Per-agent distance between two vec2f variables
+time_in_window(tick, 8, 2)                  # Wrap across the level's day boundary
+```
+
+Only [agent reductions](#agent-reductions) take named clauses. Give the per-agent
+value first, followed by `where:` and `empty:` in that order. The current world
+supplies the agents. There is no group argument. Quote the expression in YAML so
+the colons stay inside the string.
+
+```yaml
+# doc-guard: skip
+expression: "mean_over(health, where: health > 0.0, empty: 0.0)"
 ```
 
 **Type checking**: every call is checked against the registry: an unknown name, a wrong
@@ -460,19 +602,18 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-71 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+78 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
-collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:
-`one_hot(2, 3)` is `[3]`, `one_hot(slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
-its context even with literal arguments. The **Needs** column is the context a call needs; a consumer admits a
-call by it alone (every function whose needs the consumer's runtime does not carry refuses at compile, naming
-the consumer), and the VFS shape proof derives a call's row axis from the registry's shape rule, never from a
-hand-kept list: a position function is one row per agent, a draw is one per row of its context, an agent
-reduction is one row per world from a per-agent argument, every other function joins its arguments' axes.
+collapses the batch axis. A literal has no batch axis. For example, `one_hot(2, 3)` is `[3]` and
+`one_hot(slot, 3)` is `[batch, 3]`. The **Needs** column lists the context each call needs.
+The compiler rejects calls where the runtime lacks that context. The registry's shape rule determines
+each call's row axis. Position and collection reads have one row per agent. A draw has one row per row of
+its context even with literal arguments. An agent reduction takes a per-agent argument and returns
+one row per world. Every other function joins its arguments' axes.
 
 ### Math
 
-Element-wise over numeric scalars (`xor` over two bools). `fraction(x)` scales one variable by its declared bounds; it runs in global and agent variable expressions, drive terms, and effect, interaction and affordance pipelines (with an affordance's `available_when` and `requires`). Its argument is a variable that declares `bounds`, of any scope, or `item.<name>` where every profile the bound item can have bounds `<name>`.
+Element-wise over numeric scalars (`xor` over two bools). `fraction(x)` scales one variable by its declared bounds. For `fraction(item.<name>)`, declare `bounds` on that member in every item group the expression can reach. An item action predicate checks its candidate groups. A program checks its own group, a collection loop checks the groups the collection holds, and an item-scoped effect checks all item groups.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -517,46 +658,65 @@ Reduced across the *arguments*, never across agents: `mean(energy, health)` is e
 
 ### Agent reductions
 
-One value per world from one value per agent: the argument is any per-agent scalar expression (an agent variable, a position function, arithmetic over them, a history operator over a stored agent variable), and the result is the world's. The agents are the world's agent roster, which is one agent per world today, so each reduction's value is that agent's (`mean_agents` as float). A reduction is written in a global expression variable or in a transition rule whose target is global or affordance scope; every other context refuses it, naming the global expression variable to declare instead. A global expression variable that reduces is always stored, never inlined into a consumer. The argument may not draw, read item state or an affordance-scope variable, be a world value (`sum_agents(3)`, a global, another reduction), or read an agent expression variable (global expressions are evaluated first, so it would be last instant's): write that expression inside the reduction. `sum_agents`, `min_agents` and `max_agents` keep the argument's type; a bool is counted with `sum_agents(where(p, 1, 0))`. See [variables.md](variables.md#agent-reductions).
+Each call selects agents in the current world and returns one scalar for that world. `mean_over(health, where: health > 0.0, empty: 0.0)` returns the mean health of agents with positive health or `0.0` if none qualify. The value must vary per agent. Both clauses are required. `where:` takes a boolean expression and `empty:` takes a world scalar of the result type. Use `where: true` to include every agent. Each world currently contains one agent. Write a reduction in a global expression variable or a transition rule with a global or affordance target. Other consumers can read a stored global by name. See [variables.md](variables.md#agent-reductions).
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
-| `all_agents(x)` | bool | True where a per-agent condition holds for every one of the world's agents. | this world's agent roster on the context |
-| `any_agents(x)` | bool | True where a per-agent condition holds for at least one of the world's agents. | this world's agent roster on the context |
-| `max_agents(x)` | the argument's type | Largest value of a per-agent number over the world's agents. | this world's agent roster on the context |
-| `mean_agents(x)` | float | Mean of a per-agent number over the world's agents (an int argument: its int sum, cast once, then divided). | this world's agent roster on the context |
-| `min_agents(x)` | the argument's type | Smallest value of a per-agent number over the world's agents. | this world's agent roster on the context |
-| `sum_agents(x)` | the argument's type | Sum of a per-agent number over the world's agents; an int sum that leaves the int range has no value. | this world's agent roster on the context |
+| `all_over(value, where: predicate, empty: fallback)` | bool | True when every selected agent satisfies the condition. | this world's agent roster on the context |
+| `any_over(value, where: predicate, empty: fallback)` | bool | True when at least one selected agent satisfies the condition. | this world's agent roster on the context |
+| `max_over(value, where: predicate, empty: fallback)` | the value's type | Largest of the selected agents’ numbers. | this world's agent roster on the context |
+| `mean_over(value, where: predicate, empty: fallback)` | float | Mean of the selected agents’ numbers. | this world's agent roster on the context |
+| `min_over(value, where: predicate, empty: fallback)` | the value's type | Smallest of the selected agents’ numbers. | this world's agent roster on the context |
+| `sum_over(value, where: predicate, empty: fallback)` | the value's type | Sum of the selected agents’ numbers. | this world's agent roster on the context |
+
+### Collections
+
+Use unquoted collection paths. For example, `count(kit)` counts all items in the agent's `kit`, and `count(Workshop.inbox, reed)` counts reeds in the Workshop's `inbox`. The requested item group must appear in that collection's `holds` list. `occupied(kit, 0)` tests the first slot. Supply an integer literal between zero and the capacity minus one.
+
+See [named collections](#named-collections) for examples and [expression sites](#what-each-expression-can-read) for the available context. Each read uses the collection in its own world. A predicate or command with a bound item can test `contains(kit, item)` or read a collection on the item itself, for example `count(item.contents) < capacity(item.contents)`. Every possible owner must declare that member with the same capacity and allowed item groups.
+
+Inside a collection loop, `item` names the current element. Inside `spawn_item.do` it names the new item. An item pipeline keeps its original item as `self` for collection paths. For example, `contains(self.contents, item)` tests whether the original item's `contents` includes the current element. A loop started without an item owner cannot use `self.contents`.
+
+Use `placed(item)` to test for a free-standing item on the ground. `located(item)` also accepts an item attached to an agent or to another item with a spatial origin. Both return false for an item with no spatial origin. Collection membership alone leaves both predicates unchanged.
+
+| Function | Returns | What it computes | Needs |
+|---|---|---|---|
+| `capacity(path)` | int | Number of slots in the collection. | live collections in this world |
+| `contains(path, item)` | bool | Whether the collection contains this bound item. | live collections in this world |
+| `count(path[, group])` | int | Number of members, optionally limited to one item group. | live collections in this world |
+| `located(item)` | bool | Whether the bound item has a spatial origin. | live collections in this world |
+| `occupied(path, slot)` | bool | Whether the given zero-based slot holds an item. | live collections in this world |
+| `placed(item)` | bool | Whether the bound item stands on the ground. | live collections in this world |
 
 ### Logic and masks
 
-Boolean combination and masked selection; `gather`/`scatter` index rows of a per-agent value.
+Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. `gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because the last index is 2. Use [`type: int`](variables.md#integer-indices) for a changing index. The evaluator checks dynamic indices in the rows that use their results.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `all(c1, c2, ...)` | bool | True when every bool argument is true. | — |
 | `any(c1, c2, ...)` | bool | True when at least one bool argument is true. | — |
 | `gather(values, index)` | the element type of `values` (int for vec2i/vec3i/vecNi, else float) | Select one element of a vector (or tensor1d) inside the reading world's value. | — |
+| `is_null(ref)` | bool | True when an `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` holds null (`-1`). Row zero is assigned. | — |
 | `masked_add(value, delta, mask)` | the numeric type of `value` and `delta` (promoted) | `value + delta` where `mask` holds, `value` elsewhere. | — |
 | `masked_set(value, replacement, mask)` | the type of `value` (numeric pairs promote) | `replacement` where `mask` holds, `value` elsewhere. | — |
 | `one_hot(index, classes)` | vecNf of width `classes` | One-hot vector of width `classes` (an integer literal >= 2) with a 1.0 at `index`. | — |
 | `scatter(base, index, update)` | the type of `base` | A copy of the vector (or tensor1d) `base` with element `index` set to `update`, inside each world's value. | — |
-| `where(condition, if_true, if_false)` | the branch type (numeric branches promote; a reference and an int give the reference) | Select `if_true` where `condition` holds, else `if_false`; the branches must share a type. | — |
+| `where(condition, if_true, if_false)` | the common branch type, promoted numeric type or world-local reference | Select `if_true` where `condition` holds and `if_false` elsewhere. | — |
 
 ### Sampling
 
-`uniform` and `normal_dist` draw once per element of the context they run in, every element its own world's (S1): per world in a global expression or on a global rule target, per agent in an agent expression, an action write or on an agent target, per `[world, affordance]` row on an affordance target (the arguments are numbers). A literal-only call still draws once per element, never once for the batch. In VFS contexts each value is a pure function of the run seed, the episode, the tick, the draw site and its world and element, so a world's draws never depend on the batch size, on other worlds, or on the order of declarations. They run wherever the runtime carries randomness: global and agent variable expressions, action writes, transition rules (whose rule-level condition draws once for all its writes), effect and interaction pipelines; an item spawn predicate carries none and refuses. A draw is never a compile-time constant. A random expression variable is stored, never inlined into a write (the write reads the draw the observation showed); see [variables.md](variables.md#random-draws). Noise fields are deterministic in their inputs.
+`uniform` and `normal_dist` take numeric arguments and draw once per element, even when all arguments are literals. A global expression or global rule target gets one draw per world. An agent expression, action write or agent target gets one draw per agent. An affordance target gets one draw per `[world, affordance]` row. In VFS expressions the run seed, episode, tick, draw site, world and element determine each draw. Changing the batch size, other worlds or declaration order leaves that draw unchanged. The [context table](#what-each-expression-can-read) lists where draws are available. A transition rule's condition draws once for all its writes. Item selection and spawn predicates reject direct draws. A random expression variable stores the draw that the observation showed. A write reading that variable uses the stored value. See [random draws](variables.md#random-draws). Noise fields are deterministic in their inputs.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `normal_dist([mean[, std]])` | float | Gaussian draw, one per element of the context, each its own world's. | a random stream on the context |
 | `perlin_noise(x[, y[, seed]])` | float | Deterministic 2-D Perlin gradient noise at `(x, y)`. An explicit seed must be an integer literal. | — |
-| `simplex_noise(x[, y[, seed]])` | float | Alias of `perlin_noise`: the same gradient-noise field, not a simplex lattice. An explicit seed must be an integer literal. | — |
 | `uniform([low[, high]])` | float | Uniform draw in `[low, high)` (`[0, 1)` with one or no arguments), one per element of the context, each its own world's. | a random stream on the context |
 
 ### Temporal
 
-History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`, `falling_edge`) run only in global and agent variable expressions. Their first argument names a variable (a meter is one) or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per tick, which is episode-scoped and seeded with the value the argument held when the episode began. See [variables.md](variables.md#history-operators). `time_in_window` measures the period it is given: write the period of the clock it reads.
+History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`, `falling_edge`) run only in global and agent variable expressions. Their first argument names a variable (a meter is one) or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per tick, which is episode-scoped and seeded with the value the argument held when the episode began. See [variables.md](variables.md#history-operators). `time_in_window(time, start, end)` uses the running level's resolved `day_length`. Every level using the expression must have an active clock.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -569,48 +729,43 @@ History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `r
 | `phase_sin(time, period)` | float | `sin(2π · time / period)`. | — |
 | `rate_of_change(x, window)` | float | `(x - lag(x, window)) / window` (`window` a literal, 1 to 256). | temporal history on the context |
 | `rising_edge(flag)` | bool | `flag and not lag(flag, 1)`: true on the tick `flag` turns from false to true. | temporal history on the context |
-| `time_in_window(time, start, end, period)` | bool | True when `time` modulo `period` lies in `[start, end)`, wrapping past the period's end; a window of a whole period is always open. `period` is a positive number literal. | — |
+| `time_in_window(time, start, end)` | bool | True when the time is in `[start, end)` on the level's clock. The window can wrap across midnight. Equal endpoints modulo the day length cover the whole day. Decimal literals a whole number of days apart also cover the day. Computed bounds use their stored values. | the level's resolved day_length |
 
 ### Spatial
 
-Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); the distance between two scalars is `abs(a - b)`. Both vectors must share a width: `vec2*` against `vec3*`, and two declared variables of different `dims` or `shape`, are refused at compile time, as is a literal `gather`/`scatter` index outside a declared width; a width only an expression produces is checked at run time, and a mismatch there raises an error naming the function. Vector equality (`v == w`) is refused: compare an element or a distance. Int and float vectors mix freely and are measured in float. A scalar- or bool-returning vector function (`distance`, `manhattan_distance`, `within_radius`, `nearest`, `gather`) runs in every context, a variable expression included: its result has its arguments' row axis, and that is how a declared vector variable is read into a scalar or bool expression variable. A vector-returning function (`normalize`, `scatter`, `one_hot`, `direction_to_affordance`) fits no scalar or bool target.
+Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, as must the point and each candidate in `nearest`. The compiler reads widths from fixed vector types, `dims` and the last axis of `shape`. `one_hot` supplies its class count, `normalize` and `scatter` preserve the input width, and `direction_to_affordance` uses the substrate's position width. `if`, `where` and `masked_set` preserve a shared branch width. A `modify` value must have the width of its destination. The compiler reports known mismatches at the expression. The evaluator checks any remaining unknown widths. Integer and float vectors mix freely and distances are measured in float. For two scalars use `abs(a - b)`. To compare vectors, compare an element or a distance. Use `distance`, `manhattan_distance`, `within_radius`, `nearest` or `gather` to read a vector in an expression variable of type `scalar`, `int` or `bool`.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
-| `distance(a, b[, "manhattan" \| "euclidean"])` | float | Distance between two vector variables of one width. The optional metric is a string literal (default euclidean). | — |
-| `manhattan_distance(a, b)` | float | L1 distance between two vector variables of one width, measured in float. | — |
+| `distance(a, b[, "manhattan" \| "euclidean"])` | float | Distance between two vectors of one width. The optional metric is a string literal (default euclidean). | — |
+| `manhattan_distance(a, b)` | float | L1 distance between two vectors of one width, measured in float. | — |
 | `nearest(point, candidates[, "manhattan" \| "euclidean"])` | int | Row index of the candidate nearest to `point` in its world's tensor2d. The optional metric is a string literal. | — |
 | `normalize(v)` | the float vector type of `v`'s width (vec2f, vec3f or vecNf) | `v` scaled to unit euclidean length (the zero vector stays zero). | — |
 | `within_radius(a, b, radius[, "manhattan" \| "euclidean"])` | bool | True when `distance(a, b)` is at most `radius`. The optional metric is a string literal. | — |
 
 ### Affordance
 
-The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and affordance positions and the level substrate the engine threads into the context, and measure with the substrate's declared distance metric and boundary: the shortest path around a `wrap` axis, world units on a continuous substrate. They take no metric argument; a call that passes one refuses at compile. They are one value per agent, so in a variable expression they belong to an `agent`-scope variable (a global expression has no agent axis and refuses, naming `scope: agent`). The environment lays out affordances and positions before the instant-0 evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in global and agent variable expressions, drive terms, an affordance's commands, `available_when` and `requires`, item commands (`on_pickup`, `on_use`, `on_drop` and custom verbs) and effect pipelines, each in its own world, with the positions after this step's movement; a transition write or rule, an action's `when`, a terminal and a spawn predicate are handed no positions and refuse, naming the expression-variable route (declare the distance as an agent expression variable and read it by name). `completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. They are served in an agent variable expression, a transition rule and a drive term (not a potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at `resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an earlier phase they would read false, so the rule refuses at compile, naming the first phase where they can be true. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false there. The name is a literal: an affordance the pack does not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there.
+`distance_to_affordance`, `direction_to_affordance` and `in_range` return one value per agent. They use the substrate's declared distance metric and boundary, taking the shortest path around a `wrap` axis and measuring in world units on a continuous substrate. A metric argument fails at compile time. Each agent reads its own world's layout from the first observation at `reset()`. Effect ticks read positions after movement.
+
+Use these functions in agent variables, agent reductions in global variables, drive terms, effect durations and hooks, item action `where` predicates, item and custom action commands, and an affordance's commands, `available_when` and `requires`. Transition writes and rules, custom action `when` conditions, terminals and spawn predicates have no direct access to positions. Where their scope permits, read a stored agent expression variable by name.
+
+**Sharing a read across levels.** Suppose only the second level deploys `EAT` in `level.enabled_affordances`. The shared expression `distance_to_affordance("EAT", -1.0)` returns `-1.0` on the first level and the measured distance on the second. For a two-axis substrate, declare a `vec2f` variable `idle_heading` and write `gather(direction_to_affordance("EAT", idle_heading), 0)` to read its first component on the first level and the measured direction's first component on the second. The fallback vector keeps its values without normalization. Integer fallbacks convert to float32. When the agent stands on the target, both measurements are zero. `in_range("EAT", 2.0)` reads false without a deployment.
+
+Without a fallback, the compiler reports every level missing the position at the authored expression. It checks shared variables, effects, item commands and custom action commands against every level, even if a level cannot run the command. It checks a level's own expressions against that level. An outer `if` or `where` cannot supply a missing position. The fallback is checked and evaluated even when the target exists, so draws still run. Only a selected fallback propagates its domain errors. An unknown name or an aspatial substrate always fails a geometry read at compile time.
+
+`completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. `interaction_progress` reads the [unfinished fraction](variables.md#observe-an-unfinished-interaction) for the selected slot. All three work in an agent expression, a transition rule and a drive term (not a potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at `resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an earlier phase they are unavailable, so the rule refuses at compile, naming the first phase where they can be read. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false there. Use a literal name declared by the pack. When a level omits the affordance, both interaction predicates read false and progress reads zero. The three interaction functions also work on an aspatial substrate.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `acted("NAME")` | bool | True in a world that acted with the named action this step: the action was chosen, the world was live on entry, and the action was legal at entry. False at reset. | this step's actions on the context |
 | `acted_movement()` | bool | True in a world that acted with one of the substrate's movement actions this step (as `acted`: chosen, live on entry and legal at entry), even where the move changed nothing. False at reset, and on a substrate with no movement. | this step's actions on the context |
 | `completed("NAME")` | bool | True in a world whose interaction with the named affordance completed this step: an instant success, or the final tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
-| `direction_to_affordance("NAME")` | vecNf of the substrate's position width | Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by `distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. Refused at compile in a level that does not deploy the affordance. | agent and affordance positions on the context |
-| `distance_to_affordance("NAME")` | float | Each agent's distance to the named affordance, measured with the substrate's declared distance metric and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). Refused at compile in a level that does not deploy the affordance: it has no position there. | agent and affordance positions on the context |
+| `direction_to_affordance("NAME"[, fallback])` | vecNf of the substrate's position width | Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by `distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. An undeployed affordance requires a fallback vector of the substrate's position width. | agent and affordance positions on the context |
+| `distance_to_affordance("NAME"[, fallback])` | float | Each agent's distance to the named affordance, measured with the substrate's declared distance metric and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). An undeployed affordance requires a numeric scalar fallback. | agent and affordance positions on the context |
 | `in_range("NAME", radius)` | bool | True for each agent whose `distance_to_affordance(NAME)` is at most `radius`; false in a level that does not deploy the affordance. | agent and affordance positions on the context |
 | `interacted("NAME")` | bool | True in a world that interacted successfully with the named affordance this step: an instant success or any tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
+| `interaction_progress("NAME")` | float | Fraction of an unfinished interaction with this affordance after the current step. A three-tick interaction reads 1/3, 2/3, then zero on completion. Also zero at reset, after interruption, on instant actions and when undeployed. Use completed() for the final tick. | this step's interactions on the context |
 <!-- END GENERATED: expression-functions -->
-
-> **Rulings that replace two entries above (12 Dec 2026).** The table is the registry as built
-> at main 00f971ec; these entries landed against a ruling and are to be replaced.
->
-> - **Agent reductions.** Ruling q27: world aggregates are general filtered reductions,
->   `*_over(group, var, where:, empty:)` (for example the mean health of the living), and
->   `sum_agents` was not to be built. `sum_agents`, `min_agents`, `max_agents`, `mean_agents`,
->   `any_agents` and `all_agents` landed on 13 Dec without `where:` or `empty:`
->   (`src/townlet/world/expression/functions.py:1602-1637`); they are to be replaced by the
->   `*_over` family.
-> - **`time_in_window`.** Ruling q32: the period comes from the clock's `day_length`, not an
->   argument. The function takes an explicit `period` today
->   (`src/townlet/world/expression/functions.py:2408-2420`); that argument is to be removed.
-
 
 ## Type System
 
@@ -800,8 +955,8 @@ expression: "tick % 24 >= 6 and tick % 24 < 18"
 
 **Item state:**
 ```yaml
-# Weapon durability check (in an item interaction or an item-scoped effect)
-condition: "item.durability > 0"
+# Selection predicate for an item action with a durability member
+where: "item.durability > 0"
 ```
 
 ### Conditional Expressions
@@ -831,15 +986,12 @@ expression: "if is_night and energy < 0.3 then 3.0 else 1.0"
 
 ### Complex Expressions
 
-**VFS computed variables:**
+**World expression variables** belong in `variables.declarations`.
+
 ```yaml
-# doc-guard: skip
-# Global derived state - night detection
 - id: is_night
-  scope: global
   type: bool
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine, agent]
   writable_by: [engine]
   initial_value: false
@@ -847,31 +999,29 @@ expression: "if is_night and energy < 0.3 then 3.0 else 1.0"
   exposed_to: []
   expression: "tick % 24 >= 18"
 
-# Agent derived state - crisis state
-- id: is_crisis
-  scope: agent
-  type: bool
-  lifetime: episode
-  semantic_type: custom
-  readable_by: [engine, agent]
-  writable_by: [engine]
-  initial_value: false
-  bounds: null
-  exposed_to: []
-  expression: "energy < 0.2 or health < 0.2"
-
-# Global derived state - shared motivation decay
 - id: motivation
-  scope: global
   type: scalar
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine, agent]
   writable_by: [engine]
   initial_value: 1.0
   bounds: null
   exposed_to: []
   expression: "max(0.1, 1.0 - (tick / 10000.0))"
+```
+
+**Agent expression variables** belong in the agent group's `members`.
+
+```yaml
+- id: is_crisis
+  type: bool
+  lifetime: episode
+  readable_by: [engine, agent]
+  writable_by: [engine]
+  initial_value: false
+  bounds: null
+  exposed_to: []
+  expression: "energy < 0.2 or health < 0.2"
 ```
 
 **Effect modifications:**
@@ -893,12 +1043,10 @@ it by name:
 
 ```yaml
 # doc-guard: skip
-# variables.yaml (in variables.declarations): the derived quantity
+# In the agent group's members
 - id: in_crisis
-  scope: agent
   type: bool
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine]
   writable_by: [engine]
   exposed_to: []
@@ -1128,11 +1276,13 @@ Good - name the parts as VFS variables:
 
 ```yaml
 # doc-guard: skip
-# In variables.declarations (complete required fields shown in variables.md):
+# Excerpts from the complete declarations under Complex Expressions.
+# In the agent group's members
 - id: is_crisis
   type: bool
   expression: "energy < 0.2 or health < 0.2"
 
+# In variables.declarations
 - id: is_night
   type: bool
   expression: "tick % 24 >= 18"
@@ -1146,16 +1296,14 @@ value: "if is_crisis and is_night then 2.0 else (if energy < 0.5 then 1.0 else 0
 
 ### 5. Use Meaningful Variable Names
 
-VFS computed variables should have descriptive names:
+Choose descriptive names for expression variables in the agent group's `members`.
 
 ```yaml
 # doc-guard: skip
 # Bad
 - id: x
-  scope: agent
   type: bool
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine, agent]
   writable_by: [engine]
   exposed_to: []
@@ -1165,10 +1313,8 @@ VFS computed variables should have descriptive names:
 
 # Good
 - id: energy_crisis
-  scope: agent
   type: bool
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine, agent]
   writable_by: [engine]
   exposed_to: []
@@ -1243,7 +1389,7 @@ uv run pytest tests/test_townlet/performance/test_expression_benchmarks.py -v
 
 Not in the registry today (they fail at type check with `Unknown function`):
 
-- Inventory queries: `has_item()`, `count_items()`
+- `has_item()` and `count_items()`. Use [`contains` and `count`](#named-collections) for declared collections.
 - Nearest-agent queries: `nearest_agent()`
 - Vector arithmetic with operators (`position + velocity`); vectors are consumed by the
   spatial functions only
@@ -1255,6 +1401,8 @@ Not in the registry today (they fail at type check with `Unknown function`):
 
 ## See Also
 
+- [Groups and members](groups.md)
+- [Item state, actions and spatial placement](items.md)
 - **VFS Configuration**: `docs/config-schemas/variables.md` - Variable definitions and computed variables
 - **Effects System**: `docs/config-schemas/effects.md` - Effect value expressions
 - **Drive**: `docs/config-schemas/drive.md` - Reward terms, the drive read context and the reward recipes

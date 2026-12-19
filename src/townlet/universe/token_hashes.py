@@ -79,7 +79,7 @@ def canonical_token_layout(spec: TokenSpec) -> dict[str, Any]:
                 "dynamic_features": list(_require_compact_type(compact, t.type_name).dynamic_features),
                 "capacity": t.capacity,
                 "slot_binding_refs": [binding.filler_ref for binding in t.slot_bindings],
-                "effect_catalog_context_refs": [context.context_ref for context in t.effect_catalog_contexts],
+                "effect_catalog_context_refs": [context.context_ref for context in t.catalog_contexts],
             }
             for t in spec.types
         ],
@@ -106,8 +106,7 @@ def canonical_observation_schema(spec: TokenSpec) -> dict[str, Any]:
             type_entry["slot_binding_scopes"] = [binding.scope for binding in token_type.slot_bindings]
         type_entry["slot_context_payloads"] = [list(payload) for payload in token_type.slot_context_payloads]
         type_entry["effect_catalog_contexts"] = [
-            {"context_ref": context.context_ref, "fixed_payload": list(context.fixed_payload)}
-            for context in token_type.effect_catalog_contexts
+            {"context_ref": context.context_ref, "fixed_payload": list(context.fixed_payload)} for context in token_type.catalog_contexts
         ]
         # Present only on a type whose published tokens carry a trait: a level with none hashes
         # exactly as it did before traits existed, since its brain reads nothing more.

@@ -1,7 +1,9 @@
 items:
   version: "1.0"
+  arena_capacity: 0
+  projection: null
+  actions: []
 
   item_types: []
 
-  max_items_per_agent: 0
   max_items_in_world: 0

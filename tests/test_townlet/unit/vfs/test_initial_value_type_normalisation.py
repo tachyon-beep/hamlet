@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
 
+from tests.test_townlet.helpers.group_declarations import append_members
 from townlet.config.variables_config import VariableDeclaration
 from townlet.universe.compiler import UniverseCompiler
 
@@ -29,7 +29,7 @@ def _declaration(variable_id: str, variable_type: str, initial_value: Any, **ext
         "scope": "agent",
         "type": variable_type,
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -58,10 +58,7 @@ def _spellings(integral: bool) -> list[dict[str, Any]]:
 def _compile_with(tmp_path: Path, name: str, declarations: list[dict[str, Any]]):
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled", "*.msgpack"))
-    path = pack / "variables.yaml"
-    payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"].extend(declarations)
-    path.write_text(yaml.safe_dump(payload, sort_keys=False))
+    append_members(pack, declarations)
     return UniverseCompiler().compile(pack, use_cache=False)
 
 

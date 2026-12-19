@@ -3,6 +3,7 @@
 Tests end-to-end flow: config → factory → substrate → WebSocket metadata.
 """
 
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from townlet.config.stratum_config import SubstrateConfig
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.substrate.factory import SubstrateFactory
+from townlet.universe.compiler import UniverseCompiler
 
 
 class MockEnv:
@@ -163,109 +165,17 @@ def test_continuous_substrate_has_no_topology_in_metadata():
 # Action Label Integration Tests for N-Dimensional Substrates
 
 
-def test_gridnd_substrate_initializes_with_action_labels():
-    """GridND substrate should initialize with action labels (no ValueError)."""
-    config_data = {"type": "gridnd", "gridnd": {"distance_metric": "manhattan", "topology": "hypercube", "rank": 7}}
-    arena = geometry_only_arena(axes=[{"size": size, "boundary": "clamp"} for size in [3, 3, 3, 3, 3, 3, 3]])
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        config_path = Path(tmpdir) / "substrate.yaml"
-        with open(config_path, "w") as f:
-            yaml.dump(config_data, f)
-
-        # Step 1: Load config
-        with open(config_path) as f:
-            loaded_data = yaml.safe_load(f)
-        config = SubstrateConfig(**loaded_data)
-
-        # Step 2: Build substrate via factory
-        substrate = SubstrateFactory.build(config, arena)
-
-        # Step 3: Get action labels (should not raise ValueError)
-        from townlet.environment.action_labels import get_labels
-
-        labels = get_labels(preset="math", substrate_position_dim=substrate.position_dim)
-
-        # Step 4: Verify labels
-        assert labels.get_action_count() == 15  # 2*7 + 2
-        assert labels.get_label(0) == "D0_NEG"
-        assert labels.get_label(7) == "D0_POS"
-        assert labels.get_label(14) == "INTERACT"
-
-
-def test_continuousnd_substrate_initializes_with_action_labels():
-    """ContinuousND substrate should initialize with action labels."""
-    config_data = {
-        "type": "continuousnd",
-        "continuous": {"dimensions": 5, "movement_delta": 0.5, "interaction_radius": 0.8, "distance_metric": "euclidean"},
-    }
-    arena = geometry_only_arena(bounds=[[0.0, 10.0], [0.0, 10.0], [0.0, 10.0], [0.0, 10.0], [0.0, 10.0]], boundary="clamp")
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        config_path = Path(tmpdir) / "substrate.yaml"
-        with open(config_path, "w") as f:
-            yaml.dump(config_data, f)
-
-        # Step 1: Load config
-        with open(config_path) as f:
-            loaded_data = yaml.safe_load(f)
-        config = SubstrateConfig(**loaded_data)
-
-        # Step 2: Build substrate via factory
-        substrate = SubstrateFactory.build(config, arena)
-
-        # Step 3: Get action labels (should not raise ValueError)
-        from townlet.environment.action_labels import get_labels
-
-        labels = get_labels(preset="gaming", substrate_position_dim=substrate.position_dim)
-
-        # Step 4: Verify labels
-        assert labels.get_action_count() == 11  # 2*5 + 2
-        assert labels.get_label(0) == "D0_NEG"
-        assert labels.get_label(5) == "D0_POS"
-        assert labels.get_label(10) == "INTERACT"
-
-
-def test_4d_gridnd_custom_action_labels():
-    """4D GridND with custom action labels."""
-    config_data = {"type": "gridnd", "gridnd": {"distance_metric": "manhattan", "topology": "hypercube", "rank": 4}}
-    arena = geometry_only_arena(axes=[{"size": size, "boundary": "clamp"} for size in [5, 5, 5, 5]])
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        config_path = Path(tmpdir) / "substrate.yaml"
-        with open(config_path, "w") as f:
-            yaml.dump(config_data, f)
-
-        # Step 1: Load config
-        with open(config_path) as f:
-            loaded_data = yaml.safe_load(f)
-        config = SubstrateConfig(**loaded_data)
-
-        # Step 2: Build substrate via factory
-        substrate = SubstrateFactory.build(config, arena)
-
-        # Step 3: Use custom robotics labels
-        from townlet.environment.action_labels import get_labels
-
-        custom_labels = {
-            0: "TRANS_X_NEG",
-            1: "TRANS_Y_NEG",
-            2: "TRANS_Z_NEG",
-            3: "ROT_ROLL_NEG",
-            4: "TRANS_X_POS",
-            5: "TRANS_Y_POS",
-            6: "TRANS_Z_POS",
-            7: "ROT_ROLL_POS",
-            8: "INTERACT",
-        }
-        labels = get_labels(custom_labels=custom_labels, substrate_position_dim=substrate.position_dim)
-
-        # Step 4: Verify custom labels work
-        assert labels.get_action_count() == 9  # 2*4 + 2
-        assert labels.get_label(0) == "TRANS_X_NEG"
-        assert labels.get_label(3) == "ROT_ROLL_NEG"
-        assert labels.get_label(7) == "ROT_ROLL_POS"
-        assert labels.get_label(8) == "INTERACT"
+def test_gridnd_overrides_address_compiled_movement_and_custom_action_ids(tmp_path):
+    pack = tmp_path / "pack"
+    shutil.copytree(TEST_CONFIG_DIR / "gridnd_4d_pack", pack, ignore=shutil.ignore_patterns(".compiled"))
+    labels = {0: "TRANS_X_NEG", 1: "TRANS_X_POS", 6: "ROT_ROLL_NEG", 7: "ROT_ROLL_POS", 9: "HOLD"}
+    (pack / "action_labels.yaml").write_text(yaml.safe_dump({"action_labels": {"custom": labels}}))
+    level = UniverseCompiler().compile(pack, use_cache=False).get_level("L0_test")
+    metadata = level.action_metadata
+    expected = [f"DIM{axis}_{sign}" for axis in range(4) for sign in ("NEG", "POS")] + ["INTERACT", "WAIT"]
+    assert [(a.id, a.name) for a in level.runtime_action_space.actions] == list(enumerate(expected))
+    assert metadata.total_actions == len(expected)
+    assert metadata.labels == dict(enumerate(expected)) | labels
 
 
 TEST_CONFIG_DIR = Path("configs/test")

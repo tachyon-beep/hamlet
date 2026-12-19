@@ -1,10 +1,12 @@
 """Experiment-level configuration DTO.
 
-This module defines the Pydantic DTO for experiment.yaml files in the v2.1
-configuration system. An experiment names the pack and carries its schema version and
-human-readable metadata. Curriculum levels are discovered from ``levels/``; the experiment
+This module defines the Pydantic DTO for experiment.yaml files.
+An experiment names the pack and carries its schema version and
+human-readable metadata. Levels are discovered from ``levels/``; the experiment
 declaration does not list them.
 """
+
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -21,7 +23,7 @@ class ExperimentMetadata(BaseModel):
 class ExperimentConfigRoot(BaseModel):
     """Root structure for experiment.yaml file."""
 
-    version: str = Field(..., description="Config schema version")
+    version: Literal["1.0"] = Field(..., description="Config schema version")
     experiment_name: str = Field(
         ...,
         min_length=1,

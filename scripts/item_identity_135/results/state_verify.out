@@ -1,0 +1,3 @@
+worlds checked: 24
+synthesised == real valued-pack observation, bit-exact: 24/24; within 1e-6: 24/24
+columns that differ between the two real packs outside the item-profile value lanes: 0

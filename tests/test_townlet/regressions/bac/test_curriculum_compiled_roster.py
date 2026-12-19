@@ -13,6 +13,7 @@ import msgpack
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.regressions.fixtures.replay_config import with_sequences
 from townlet.config.run_config import RunConfig
 from townlet.universe.compiled import COMPILED_SCHEMA_VERSION, CompiledUniverse
@@ -52,16 +53,18 @@ def roster(compiled, level):
 
 
 def reverse_meter_declarations(pack):
-    """Reverse the meters' order in the variables declaration, leaving every other variable in place."""
+    """Reverse the meters' order in the agent group, leaving every other variable in place."""
 
     def update(payload):
-        declarations = payload["variables"]["declarations"]
-        slots = [index for index, declaration in enumerate(declarations) if declaration["bounds"] is not None]
+        declarations = agent_members(payload)
+        slots = [
+            index for index, declaration in enumerate(declarations) if declaration["type"] == "scalar" and declaration["bounds"] is not None
+        ]
         meters = [declarations[index] for index in slots]
         for index, meter in zip(slots, reversed(meters), strict=True):
             declarations[index] = meter
 
-    edit(pack / "variables.yaml", update)
+    edit(pack / "groups.yaml", update)
 
 
 def test_the_roster_is_the_variable_declaration_order(pack):
@@ -69,8 +72,8 @@ def test_the_roster_is_the_variable_declaration_order(pack):
 
     declared = tuple(
         variable["id"]
-        for variable in yaml.safe_load((pack / "variables.yaml").read_text())["variables"]["declarations"]
-        if variable["bounds"] is not None
+        for variable in agent_members(yaml.safe_load((pack / "groups.yaml").read_text()))
+        if variable["type"] == "scalar" and variable["bounds"] is not None
     )
     compiled = compile_pack(pack)
     assert roster(compiled, "L0_test") == roster(compiled, "L1_attention") == declared

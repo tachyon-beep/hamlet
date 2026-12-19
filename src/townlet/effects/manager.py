@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 from townlet.config.effects_config import EffectScope
 from townlet.effects.admission import EffectAdmissionSnapshot
+from townlet.effects.collections import COLLECTION_RESOLVERS
 from townlet.effects.scheduler import EffectInstanceId, Scheduler
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.numeric import require_float32
@@ -67,7 +68,7 @@ class ActiveEffect:
 
     # Lifecycle state
     intensity: float  # Current intensity multiplier
-    duration_total: int  # Total ticks when spawned
+    duration_total: int  # Total ticks settled at spawn or the latest renewal
     duration_remaining: int  # Ticks until despawn
     elapsed_ticks: int  # How long active
     spawn_step: int  # When it was created
@@ -107,6 +108,16 @@ class SpawnRefusal:
             "live": self.live,
             "step": self.step,
         }
+
+
+@dataclass(frozen=True)
+class _SpawnTarget:
+    """The target and incoming intensity before an instance has lifecycle counters."""
+
+    scope: EffectScope
+    target_entity_id: int
+    world: int
+    intensity: float
 
 
 @dataclass(frozen=True)
@@ -232,7 +243,7 @@ class EffectManager:
         owns_transaction = (
             not self._admission_transaction_active
             and self.command_executor is not None
-            and any(self._has_immediate_spawn(pipeline) for pipeline in pipelines)
+            and any(self._needs_admission_snapshot(pipeline) for pipeline in pipelines)
         )
         snapshot = None
         if owns_transaction:
@@ -269,14 +280,22 @@ class EffectManager:
                 self._admission_transaction_active = False
 
     @classmethod
-    def _has_immediate_spawn(cls, commands: Sequence[CommandNode]) -> bool:
-        """Detect cascades without evaluating targets or entering delayed work."""
+    def _needs_admission_snapshot(cls, commands: Sequence[CommandNode]) -> bool:
+        """Find writes whose actual targets may be unknown during initial preflight.
+
+        A sibling can populate an empty collection, or a successful creation
+        can bind a fresh instance. Delayed blocks have their own execution time.
+        """
         for command in commands:
             if command.type == CommandType.SPAWN_EFFECT:
                 return True
+            if command.type == CommandType.SPAWN_ITEM and command.body:
+                return True
+            if command.type == CommandType.FOR_EACH and command.collection and command.collection not in COLLECTION_RESOLVERS:
+                return True
             branches = [command.then_commands, command.else_commands, command.body, command.parallel_commands, command.default_commands]
             branches.extend(commands for _, commands in command.case_asts or [])
-            if any(cls._has_immediate_spawn(branch) for branch in branches if branch):
+            if any(cls._needs_admission_snapshot(branch) for branch in branches if branch):
                 return True
         return False
 
@@ -350,11 +369,10 @@ class EffectManager:
         spawn_depth: int,
         item_manager: Any | None,
         spatial: _Spatial,
-    ) -> ActiveEffect:
+    ) -> ActiveEffect | None:
         # Get compiled effect definition (validates effect_id exists)
         effect_def = self.catalog.effects[effect_id]
         scope = EffectScope(effect_def.scope)
-        duration = effect_def.duration
         intensity = require_float32(intensity, field=f"effect {effect_id!r} intensity")
         effect_index = self.catalog.get_effect_index(effect_id)
         observable = effect_def.observable
@@ -362,18 +380,61 @@ class EffectManager:
         # Check for existing effect on same target (in the same world)
         existing = self._find_existing(effect_id, self._scope_key(scope, target_entity_id, world), scope)
 
-        if existing and effect_def.reapply_policy == "renew":
-            # Renew invokes no lifecycle commands.
-            existing.duration_remaining = duration
-            return existing
-
         merging = existing is not None and effect_def.reapply_policy == "merge"
+        renewing = existing is not None and effect_def.reapply_policy == "renew"
         replacing = existing is not None and effect_def.reapply_policy == "replace"
         merged_intensity = (
             require_float32(existing.intensity + intensity, field=f"merged effect intensity for {effect_id!r}")
             if merging and existing is not None
             else intensity
         )
+        # Authorize both hooks against the attached row before even drawing a duration.
+        # The target is already known, but the new instance has no counters yet.
+        interrupt_context = None
+        spawn_context = None
+        if self.command_executor is not None and (merging or replacing) and existing is not None and effect_def.on_interrupt:
+            interrupt_context = self._lifecycle_context(
+                existing,
+                vfs_registry=vfs_registry,
+                item_manager=item_manager,
+                spawn_depth=spawn_depth,
+                spatial=spatial,
+                interrupt_reason="merged_by_effect" if merging else "replaced_by_effect",
+                # A merge can also be requested inside the expiring owner's final hook.
+                effect_ending=replacing or existing.duration_remaining <= 0,
+                current_tick=current_step,
+            )
+            self.command_executor.preflight_commands(effect_def.on_interrupt, interrupt_context)
+        if not merging and (isinstance(effect_def.duration, str) or (not renewing and effect_def.on_spawn)):
+            spawn_context = self._lifecycle_context(
+                _SpawnTarget(scope, target_entity_id, world, intensity),
+                effect_ending=False,
+                vfs_registry=vfs_registry,
+                item_manager=item_manager,
+                spawn_depth=spawn_depth + 1,
+                spatial=spatial,
+                current_tick=current_step,
+            )
+            if not renewing and effect_def.on_spawn and self.command_executor is not None:
+                self.command_executor.preflight_commands(effect_def.on_spawn, spawn_context)
+
+        if merging and existing is not None:
+            duration = existing.duration_total
+        elif isinstance(effect_def.duration, int):
+            duration = effect_def.duration
+        else:
+            from townlet.effects.executor import CommandExecutor
+
+            assert spawn_context is not None
+            if effect_def.duration_program is None:
+                raise RuntimeError(f"Effect {effect_id!r} duration expression was not lowered")
+            duration = CommandExecutor.evaluate_duration(effect_def.duration_program, spawn_context)
+
+        if renewing and existing is not None:
+            existing.duration_total = duration
+            existing.duration_remaining = duration
+            return existing
+
         active = (
             existing
             if merging
@@ -394,34 +455,6 @@ class EffectManager:
         )
         assert active is not None
 
-        # Resolve every immediate lifecycle context before changing manager state.
-        # In particular, replacement must authorize BOTH hooks before interrupting
-        # the existing effect, and item writes must use the attached row's profile.
-        interrupt_context = None
-        spawn_context = None
-        if self.command_executor is not None:
-            if (merging or replacing) and existing is not None and effect_def.on_interrupt:
-                interrupt_context = self._lifecycle_context(
-                    existing,
-                    vfs_registry=vfs_registry,
-                    item_manager=item_manager,
-                    spawn_depth=spawn_depth,
-                    spatial=spatial,
-                    interrupt_reason="merged_by_effect" if merging else "replaced_by_effect",
-                    current_tick=current_step,
-                )
-                self.command_executor.preflight_commands(effect_def.on_interrupt, interrupt_context)
-            if not merging and effect_def.on_spawn:
-                spawn_context = self._lifecycle_context(
-                    active,
-                    vfs_registry=vfs_registry,
-                    item_manager=item_manager,
-                    spawn_depth=spawn_depth + 1,
-                    spatial=spatial,
-                    current_tick=current_step,
-                )
-                self.command_executor.preflight_commands(effect_def.on_spawn, spawn_context)
-
         if merging:
             active.intensity = merged_intensity
         elif replacing and existing is not None:
@@ -429,6 +462,8 @@ class EffectManager:
 
         if interrupt_context is not None and self.command_executor is not None:
             self.command_executor.execute_commands(effect_def.on_interrupt, interrupt_context)
+            if not interrupt_context.bound_item_is_live():
+                return None
         if merging:
             return active
         if replacing and existing is not None:
@@ -439,12 +474,15 @@ class EffectManager:
         active.instance_id = (self.world_ids[world], self.next_instance_ids[world])
         self.next_instance_ids[world] += 1
         self._add_to_scope(active)
-        if spawn_context is not None and self.command_executor is not None:
+        if spawn_context is not None and effect_def.on_spawn and self.command_executor is not None:
+            spawn_context.effect = active
             self._spawn_chain.append(effect_id)
             try:
                 self.command_executor.execute_commands(effect_def.on_spawn, spawn_context)
             finally:
                 self._spawn_chain.pop()
+            if not spawn_context.bound_item_is_live():
+                return None
 
         return active
 
@@ -454,8 +492,9 @@ class EffectManager:
 
     def _lifecycle_context(
         self,
-        effect: ActiveEffect,
+        effect: ActiveEffect | _SpawnTarget,
         *,
+        effect_ending: bool,
         vfs_registry: Any | None,
         item_manager: Any | None,
         spawn_depth: int,
@@ -482,6 +521,7 @@ class EffectManager:
             self_index=entity_id,
             target_index=entity_id,
             effect=effect,
+            effect_ending=effect_ending,
             write_mask=write_mask,
             self_is_item=is_item,
             target_is_item=is_item,
@@ -613,7 +653,7 @@ class EffectManager:
                 rules do), and a persistent global carries no posthumous advance.
 
         Every lifecycle hook and delayed block run by this tick sees the same spatial
-        state, so position reads (`distance_to_affordance`, `in_range`, `nearby_agents`)
+        state, so position reads (`distance_to_affordance`, `in_range`, `direction_to_affordance`)
         evaluate inside effects. Without it those reads refuse at runtime.
         """
 
@@ -621,8 +661,16 @@ class EffectManager:
         spatial = _Spatial(agent_positions, affordance_layout, substrate)
         self.current_step = current_step
 
-        for store in (self.global_effects, self.agent_effects, self.item_effects, self.affordance_effects):
+        stores = (self.global_effects, self.agent_effects, self.item_effects, self.affordance_effects)
+        live_rows = None
+        if live is not None and any(stores):
+            live_rows = live.tolist()
+        for store in stores:
             for effects in list(store.values()):
+                # A scope key belongs to exactly one world. Skip its hooks,
+                # timers and random draws together when that world has ended.
+                if not effects or (live_rows is not None and not live_rows[effects[0].world]):
+                    continue
                 self._tick_scope_collection(effects, vfs_registry, item_manager, spatial, live)
 
     def _tick_scope_collection(
@@ -634,12 +682,31 @@ class EffectManager:
         live: torch.Tensor | None,
     ) -> None:
         """Tick and naturally despawn one scope collection in reverse removal order."""
-        for effect in reversed(effects.copy()):
-            self._tick_effect(effect, vfs_registry, item_manager, spatial, live)
+        scheduled = effects.copy()
+        for index in reversed(range(len(scheduled))):
+            effect = scheduled[index]
+            if not self.is_active(effect, index=index):
+                continue
+            self._run_tick_hook(effect, vfs_registry, item_manager, spatial, live)
+            if not self.is_active(effect, index=index):
+                # A hook can replace its own instance. It cannot expire twice.
+                continue
+            effect.duration_remaining -= 1
+            effect.elapsed_ticks += 1
             if effect.duration_remaining <= 0:
                 self._despawn_effect(effect, vfs_registry, item_manager, spatial, interrupt_reason=None, write_mask=live)
 
-    def _tick_effect(
+    def is_active(self, effect: ActiveEffect, *, index: int | None) -> bool:
+        """Check the exact instance after a sibling may have replaced it or removed its item."""
+        key = self._scope_key(effect.scope, effect.target_entity_id, effect.world)
+        occupants = self._store(effect.scope).get(key)
+        # Ticking an unchanged stack is linear. Search only when an earlier
+        # hook shifted the slot, or when delayed work has no slot hint.
+        if index is not None and occupants is not None and index < len(occupants) and occupants[index] is effect:
+            return True
+        return occupants is not None and any(active is effect for active in occupants)
+
+    def _run_tick_hook(
         self,
         effect: ActiveEffect,
         vfs_registry: Any | None,
@@ -647,14 +714,14 @@ class EffectManager:
         spatial: _Spatial,
         live: torch.Tensor | None,
     ) -> None:
-        """Tick a single effect (execute on_tick and update counters)."""
-        # Execute on_tick commands
+        """Run this effect's commands before settling its lifecycle counters."""
         if effect.effect_id in self.catalog.effects:
             compiled = self.catalog.effects[effect.effect_id]
 
             if compiled.on_tick and self.command_executor:
                 context = self._lifecycle_context(
                     effect,
+                    effect_ending=False,
                     vfs_registry=vfs_registry,
                     item_manager=item_manager,
                     spawn_depth=0,  # Reset depth for top-level tick
@@ -664,10 +731,6 @@ class EffectManager:
                 )
 
                 self.command_executor.execute_commands(compiled.on_tick, context)
-
-        # Decrement duration
-        effect.duration_remaining -= 1
-        effect.elapsed_ticks += 1
 
     def _despawn_effect(
         self,
@@ -688,6 +751,7 @@ class EffectManager:
             if compiled.on_despawn and self.command_executor:
                 context = self._lifecycle_context(
                     effect,
+                    effect_ending=True,
                     vfs_registry=vfs_registry,
                     item_manager=item_manager,
                     spawn_depth=0,
@@ -716,42 +780,3 @@ class EffectManager:
     def effects_in_world(self, world: int) -> list[ActiveEffect]:
         """Every active effect living in `world`, any scope."""
         return [effect for effect in self.get_all_active_effects() if effect.world == world]
-
-    def cancel_effect(
-        self,
-        instance_id: EffectInstanceId,
-        vfs_registry: Any | None,
-        current_step: int,
-        item_manager: Any | None = None,
-        agent_positions: torch.Tensor | None = None,
-        affordance_layout: AffordanceLayout | None = None,
-        substrate: SpatialSubstrate | None = None,
-    ) -> None:
-        """Manually cancel an effect instance (fail-forward: on_interrupt then remove)."""
-        target_effect = next(
-            (effect for effect in self.get_all_active_effects() if effect.instance_id == instance_id),
-            None,
-        )
-
-        if target_effect is None:
-            raise ValueError(f"Effect instance {instance_id} not found for cancel_effect")
-
-        # A cancelled effect's delayed work never runs, whether or not it has on_interrupt;
-        # it is cancelled before the interrupt commands run.
-        self._cancel_scheduled_for_effect(target_effect)
-        compiled = self.catalog.effects.get(target_effect.effect_id)
-        if compiled and compiled.on_interrupt and self.command_executor:
-            context = self._lifecycle_context(
-                target_effect,
-                vfs_registry=vfs_registry,
-                item_manager=item_manager or NullItemManager(),
-                spawn_depth=0,
-                interrupt_reason="manually_cancelled",
-                current_tick=current_step,
-                spatial=_Spatial(agent_positions, affordance_layout, substrate),
-            )
-
-            self.command_executor.execute_commands(compiled.on_interrupt, context)
-
-        # Remove effect (no on_despawn when manually cancelled).
-        self._remove_from_scope(target_effect)

@@ -49,10 +49,10 @@ def test_tick_matches_value_seen_within_step(tmp_path, monkeypatch):
     seen: dict[str, float] = {}
     original_execute = env._action_executor.move
 
-    def _record_and_execute(actions):
+    def _record_and_execute(actions, selections):
         seen["tick"] = _tick_value(env)
         seen["current_step"] = float(env.global_tick)
-        return original_execute(actions)
+        return original_execute(actions, selections)
 
     monkeypatch.setattr(env._action_executor, "move", _record_and_execute)
     step_named_actions(parent, ("WAIT",) * env.num_agents)

@@ -1,0 +1,48 @@
+# A44 correction of 17 December 2026. Source tree: src/ and configs/ as at f294a04a.
+# scripts/a44_encoder_join/pack_census.py --scratch DIR (standard output; the compiler's 'degraded:' notes on standard error are not kept)
+== Part 1 [compiled]: the six item packs ==
+reference/lunchbox {'brain': 'flat_mlp', 'item_rows': 2, 'item_member_rows': 2, 'item_effect_rows': 0, 'total_dims': 41, 'compact_widths': {'item': 9, 'effect': 6, 'variable_element': 3}}
+reference/model_pack {'brain': 'flat_mlp', 'item_rows': 8, 'item_member_rows': 0, 'item_effect_rows': 0, 'total_dims': 107, 'compact_widths': {'item': 9, 'effect': 6, 'variable_element': 3}}
+test/item_profile_rows {'brain': 'token_set', 'item_rows': 2, 'item_member_rows': 2, 'item_effect_rows': 0, 'total_dims': 42, 'compact_widths': {'item': 9, 'effect': 6, 'variable_element': 3}}
+test/items_smoke {'brain': 'flat_mlp', 'item_rows': 13, 'item_member_rows': 13, 'item_effect_rows': 52, 'total_dims': 487, 'compact_widths': {'item': 9, 'effect': 6, 'variable_element': 3}}
+test/token_transfer_b {'brain': 'token_set', 'item_rows': 2, 'item_member_rows': 0, 'item_effect_rows': 0, 'total_dims': 39, 'compact_widths': {'item': 9, 'effect': 6, 'variable_element': 3}}
+trial_k_cold {'brain': 'flat_mlp', 'item_rows': 3, 'item_member_rows': 0, 'item_effect_rows': 0, 'total_dims': 63, 'compact_widths': {'item': 9, 'effect': 6, 'variable_element': 3}}
+== Part 2 [compiled, stand-in]: items_smoke with an arena of 39 ==
+as shipped: max_items_in_world 10 max_items_per_agent 3
+stand-in: max_items_in_world 36 {'brain': 'flat_mlp', 'item_rows': 39, 'item_member_rows': 39, 'item_effect_rows': 156, 'total_dims': 1423, 'compact_widths': {'item': 9, 'effect': 6, 'variable_element': 3}}
+== Part 3 [counted]: declarations over every pack ==
+packs 61
+packs with item types 6 {'reference/lunchbox': [('lunchbox', 'meal')], 'reference/model_pack': [('apple', 'default_item')], 'test/item_profile_rows': [('battery', 'cell')], 'test/items_smoke': [('apple', 'food'), ('medkit', 'medical'), ('coin', 'currency')], 'test/token_transfer_b': [('pebble', 'default_item')], 'trial_k_cold': [('coat', 'garment_stats')]}
+packs exposing an item variable 3 {'reference/lunchbox': ['meal.servings'], 'test/item_profile_rows': ['cell.charge'], 'test/items_smoke': ['medical.durability']}
+packs declaring an item profile no type uses 29
+  of which without item types 28
+packs with any item profile 34
+packs with an agent-scope variable 61
+packs with an affordance-scope variable ['reference/orbital_foundry', 'test/affordance_yield']
+packs with a variable trait ['test/trait_roles_a', 'test/trait_roles_b']
+encoder types {('flat_mlp',): 48, ('token_set',): 13}
+scope order, exposed registry variables {('agent',): 45, ('agent', 'global'): 14, ('agent', 'affordance', 'global'): 1, ('agent', 'affordance'): 1}
+scope order, all registry variables {('agent',): 35, ('agent', 'global'): 15, ('agent', 'global', 'agent'): 9, ('agent', 'affordance', 'global'): 1, ('agent', 'affordance'): 1}
+token_set packs with item types ['test/item_profile_rows', 'test/token_transfer_b']
+token_set packs exposing an item variable ['test/item_profile_rows']
+== Part 4 [compiled]: variable_schema_hash under a groups declaration ==
+packs with any item profile that compile 34
+  hash moves 34
+  hash equal 0 []
+  did not compile (negative fixtures) []
+== Part 5 [arithmetic]: constructed step-B packs ==
+X: 4 agents, bag 3, ground 10; 6 observed groups, 1 exposed member each, item effect budget 1
+  pool, selector lane (rows, dims) (176, 748)
+  pool, selector expanded to a one-hot for flat_mlp (rows, dims) (176, 858)
+  blocks, each group at the pool size (rows, dims) (396, 2376)
+  blocks, each group capped at 6 (rows, dims) (108, 648)
+Y: 2 agents, bag 4, ground 8; 12 observed groups, no members, no item effects
+  pool, selector lane (rows, dims) (16, 160)
+  pool, selector expanded to a one-hot for flat_mlp (rows, dims) (16, 336)
+  blocks, each group at the pool size (rows, dims) (192, 1728)
+  blocks, each group capped at 3 (rows, dims) (36, 324)
+Z: 2 agents, bag 2, ground 6; 3 observed groups, 2 exposed members each, item effect budget 0
+  pool, selector lane (rows, dims) (70, 280)
+  pool, selector expanded to a one-hot for flat_mlp (rows, dims) (70, 300)
+  blocks, each group at the pool size (rows, dims) (90, 450)
+  blocks, each group capped at 4 (rows, dims) (36, 180)

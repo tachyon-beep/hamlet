@@ -2,23 +2,31 @@
 
 from dataclasses import replace
 
-from townlet.effects.schema import CommandNode
-from townlet.vfs.namespace import ANY_ITEM, ReadContext
-from townlet.world.expression.references import EFFECT_LOCALS
-
-# for_each collections whose iteration target is an item row, not an agent row
-# (executor `_for_each_contexts`: only inventory_items sets target_is_item).
-_ITEM_TARGET_COLLECTIONS = frozenset({"inventory_items"})
+from townlet.effects.collections import COLLECTION_RESOLVERS, REFUSED_COLLECTIONS
+from townlet.effects.schema import CommandNode, CommandType
+from townlet.vfs.namespace import ItemBinding, Namespace, ReadContext
+from townlet.world.expression.references import EFFECT_LOCALS, split_collection_path
 
 LET_TYPES = frozenset({"bool", "int", "float"})
 """What a ``let`` binds: a number or a truth value."""
 
 
-def loop_body_context(node: CommandNode, context: ReadContext) -> ReadContext:
-    """The same binding for a loop during checking, lowering and identity extraction."""
-    if node.collection in _ITEM_TARGET_COLLECTIONS:
-        return context.with_item(ANY_ITEM)
-    return context
+def bind_loop_source(node: CommandNode, namespace: Namespace) -> CommandNode:
+    """Separate a declared object source from an expression before operand checking."""
+    if node.type == CommandType.FOR_EACH and node.collection_expr is not None:
+        source = node.collection_expr
+        _, path = split_collection_path(source)
+        if any(spec.path == path for spec in namespace.collections):
+            return replace(node, collection=source, collection_expr=None)
+    return node
+
+
+def loop_body_context(node: CommandNode, context: ReadContext, namespace: Namespace) -> ReadContext:
+    """Rebind the current item while preserving the pipeline's original owner."""
+    if node.collection is None or node.collection in COLLECTION_RESOLVERS or node.collection in REFUSED_COLLECTIONS:
+        return context
+    spec = namespace.collection(node.collection, context)
+    return replace(context, item=ItemBinding(frozenset(spec.holds)))
 
 
 def with_let(context: ReadContext, name: str, value_type: str) -> ReadContext:

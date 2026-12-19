@@ -21,11 +21,13 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
+from townlet.vfs.collections import CollectionSpec
 from townlet.world.expression.type_checker import TypeCheckError
 
 ITEMS_SMOKE = Path(__file__).resolve().parents[4] / "configs" / "test" / "items_smoke"
@@ -35,14 +37,13 @@ LEVEL = "L0_smoke"
 def _pack(tmp_path: Path, command: dict[str, Any]) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(ITEMS_SMOKE, pack, ignore=shutil.ignore_patterns(".compiled"))
-    variables = yaml.safe_load((pack / "variables.yaml").read_text())
-    variables["variables"]["declarations"].append(
+    variables = yaml.safe_load((pack / "groups.yaml").read_text())
+    agent_members(variables).append(
         {
             "id": "public_state",
-            "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -50,7 +51,7 @@ def _pack(tmp_path: Path, command: dict[str, Any]) -> Path:
             "initial_value": 1.0,
         }
     )
-    (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
+    (pack / "groups.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
     effects = yaml.safe_load((pack / "effects.yaml").read_text())["effects"]
     effects["effect_definitions"].append(
         {
@@ -96,7 +97,7 @@ def test_item_effect_writes_its_item_through_target(tmp_path: Path) -> None:
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("a", "b"))
     registry = env.vfs_registry
     (item,) = [
-        item for item in env.item_manager.worlds[0].active.values() if registry.get_item_profile_for_index(item.vfs_index) == "food"
+        item for item in env.item_manager.worlds[0].active.values() if registry.get_item_profile_for_index(item.vfs_index) == "apple"
     ][:1]
     env.effect_manager.spawn_effect(
         "poke",
@@ -106,10 +107,10 @@ def test_item_effect_writes_its_item_through_target(tmp_path: Path) -> None:
         vfs_registry=registry,
         item_manager=env.item_manager,
     )
-    before = float(registry.read_item("food", "condition", item.vfs_index, reader="engine"))
+    before = float(registry.read_item("apple", "condition", item.vfs_index, reader="engine"))
     wait = next(i for i, action in enumerate(env.action_space.actions) if action.name == "WAIT")
     step(torch.full((2,), wait, dtype=torch.long))
-    after = float(registry.read_item("food", "condition", item.vfs_index, reader="engine"))
+    after = float(registry.read_item("apple", "condition", item.vfs_index, reader="engine"))
     assert after == pytest.approx(before - 10.0)
 
 
@@ -120,14 +121,14 @@ def _modify(path: str, value: str) -> CommandNode:
     return CommandNode(type=CommandType.MODIFY, path=path, value_expr=value)
 
 
-def test_for_each_over_inventory_items_types_target_as_the_item() -> None:
-    """Inside an agent pipeline, an inventory loop binds each element as the item: `item.<x>` is its state."""
+def test_for_each_over_collection_types_target_as_the_item() -> None:
+    """Inside an agent pipeline, a collection loop binds each element as the item: `item.<x>` is its state."""
     loop = CommandNode(
         type=CommandType.FOR_EACH,
-        collection="inventory_items",
+        collection="tray",
         body=[_modify("item.freshness", "item.freshness * 0.5"), _modify("mood", "1.0")],
     )
-    command_compiler(SCHEMA).compile_command(loop)
+    command_compiler(SCHEMA, collections=(CollectionSpec("agent", "agent", "tray", 3, ("fruit",)),)).compile_command(loop)
 
     outside_the_loop = _modify("item.freshness", "1.0")
     with pytest.raises(TypeCheckError, match="bound to no item"):

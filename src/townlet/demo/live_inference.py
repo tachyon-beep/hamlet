@@ -9,7 +9,7 @@ import json
 import logging
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, get_args
 
@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from townlet.config.evaluation_config import RewardMetric
 from townlet.config.exploration_policy import ExplorationRuntime, build_exploration
-from townlet.config.world_roster import WorldRosterDeclaration, validate_world_snapshot
+from townlet.config.world_roster import WorldRosterDeclaration, canonical_hash, validate_world_snapshot
 from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.factory import build_curriculum
 from townlet.demo.database import read_recording_roots, read_scoped_recordings
@@ -39,6 +39,7 @@ from townlet.recording.replay import ReplayManager
 from townlet.substrate.description import SubstrateDescription
 from townlet.training.checkpoint_utils import (
     assert_checkpoint_identity,
+    recorded_seed_refusal,
     validate_demo_checkpoint_payload,
     validate_demo_checkpoint_runtime_fields,
     validate_demo_continuation_fields,
@@ -190,8 +191,8 @@ class LiveInferenceServer:
 
         Args:
             checkpoint_dir: Directory containing training checkpoints
-            level_name: Which curriculum level to run. Required.
-            world_roster: Authored identities for the selected run.
+            level_name: Which level to run. Required.
+            world_roster: World identities recorded for the selected run.
             port: WebSocket port
             step_delay: Delay between steps in seconds (0.2 = 5 steps/sec)
             total_episodes: Expected total episodes for training run (for progress gauge)
@@ -231,6 +232,9 @@ class LiveInferenceServer:
         self.config_dir = Path(config_dir)
         self.compiler = UniverseCompiler()
         self.compiled_universe: CompiledUniverse | None = None
+        self.run_seed: int | None = None
+        # The pack's declared run seed, once this viewer has compiled the pack itself.
+        self.declared_run_seed: int | None = None
 
         self.device = process_device()
         self.clients: set[WebSocket] = set()
@@ -346,12 +350,32 @@ class LiveInferenceServer:
         self.is_running = False
         logger.info("Live inference server shut down")
 
+    def select_run_seed(self, seed: int) -> None:
+        """Serve a run whose training launch selected an explicit seed in place of the declared one.
+
+        Call once, before startup compiles the pack. The viewer builds its world before any
+        checkpoint exists, so it is told the seed (``--run-seed``) and reads the level through the
+        same launch view the trainer used. Each checkpoint then verifies the selection.
+        """
+        if self.run_seed is not None or self.compiled_universe is not None:
+            raise RuntimeError("A run seed is selected once, before the viewer starts")
+        if type(seed) is not int or seed < 0:
+            raise ValueError(f"A run seed must be a non-negative integer, got {seed!r}")
+        self.run_seed = seed
+
     def _initialize_components(self):
         """Initialize environment and agent components."""
         logger.info("Compiling universe for live inference from %s", self.config_dir)
-        self.compiled_universe = self.compiler.compile(self.config_dir)
+        compiled = self.compiler.compile(self.config_dir)
+        self.declared_run_seed = compiled.get_level(self.level_name).run.identity.seed
+        if self.run_seed is not None:
+            compiled = compiled.with_run_seed(self.level_name, self.run_seed)
+        self._initialize_source(compiled)
 
-        level_meta = self.compiled_universe.get_level(self.level_name)
+    def _initialize_source(self, compiled: CompiledUniverse) -> None:
+        """Use the source run's geometry for observer validation, including offline evaluation."""
+        self.compiled_universe = compiled
+        level_meta = compiled.get_level(self.level_name)
 
         run = level_meta.run
         policy = self.compiled_universe.exploration_policy_for_level(self.level_name)
@@ -366,7 +390,6 @@ class LiveInferenceServer:
             training_seed=run.identity.seed,
             lane_world_ids=world_ids,
         )
-        self.curriculum = build_curriculum()
         evaluation_hash = level_meta.evaluation_hash
         assert evaluation_hash is not None
         self.evaluation_view = resolve_evaluation_view(
@@ -374,10 +397,24 @@ class LiveInferenceServer:
             evaluation_hash=evaluation_hash,
             policy_identity=self.compiled_universe.resume_hash_for_level(self.level_name),
             exploration_policy=policy,
-            time_limit=level_meta.curriculum.curriculum.episode.time_limit,
+            time_limit=level_meta.settings.episode.time_limit,
             overrides=self.viewer_overrides,
             world_identity=self.env.semantic_execution_identity,
         )
+
+        self._initialize_population()
+        if policy.strategy == "none" or self.evaluation_view.curiosity_initialization == "fresh":
+            self._bind_serving_curiosity(self._serving_curiosity(source_bank=None))
+
+    def _initialize_population(self) -> None:
+        """The viewer and the evaluator each start with their own rollout memory and clocks."""
+        assert self.env is not None and self.compiled_universe is not None
+        level_meta = self.compiled_universe.get_level(self.level_name)
+        run = level_meta.run
+        policy = self.compiled_universe.exploration_policy_for_level(self.level_name)
+        world_ids = self.env.world_ids
+        num_agents = self.env.num_agents
+        self.curriculum = build_curriculum()
 
         def issue_bank_receipts(bank: CuriosityBank) -> WorldReceiptIssuer:
             self.curiosity_bank = bank
@@ -401,7 +438,7 @@ class LiveInferenceServer:
                 world_ids=world_ids,
                 observation_dim=obs_dim,
                 action_dim=self.env.action_dim,
-                training_seed=run.identity.seed,
+                training_seed=self.env.vfs_randomness.context.training_seed,
             ),
             device=self.device,
             validate_accepted_episode=self.env.validate_accepted_episode,
@@ -422,8 +459,6 @@ class LiveInferenceServer:
             learner_config=level_meta.learner,
             run_config=run,
         )
-        if policy.strategy == "none" or self.evaluation_view.curiosity_initialization == "fresh":
-            self._bind_serving_curiosity(self._serving_curiosity(source_bank=None))
         self.decision_stream = DecisionStream(self.device, self.evaluation_view.seed)
         configure_policy(self.population.q_network, self.evaluation_view.policy_mode)
         self.curriculum.initialize_population(num_agents)
@@ -470,10 +505,44 @@ class LiveInferenceServer:
         if changed is None:
             return False
         latest, checkpoint = changed
-        await self._broadcast_to_clients(self._install_checkpoint(latest, checkpoint=checkpoint))
+        await self._broadcast_to_clients(self._install_checkpoint(latest, checkpoint=checkpoint, held_out=False))
         return True
 
-    def _install_checkpoint(self, latest: CheckpointRef, *, checkpoint: dict[str, Any]) -> dict[str, Any]:
+    def _start_held_out_worlds(self) -> None:
+        """Start the declared experiment worlds from their own initial values and episode zero."""
+        assert self.compiled_universe is not None
+        compiled = self.compiled_universe
+        self.world_roster = compiled.evaluation_worlds.world_roster
+        view = self.evaluation_view
+        self.env = ViewerWorld.from_universe(
+            compiled,
+            level_name=self.level_name,
+            num_agents=len(self.world_roster.world_ids),
+            device=self.device,
+            world_roster=self.world_roster,
+            training_seed=view.seed,
+            lane_world_ids=self.world_roster.world_ids,
+        )
+        # A training execution hash includes the run seed, roster size and learner. A paired
+        # evaluation instead identifies the same physical declarations and experiment inputs.
+        families = compiled.resume_family_hashes_for_level(self.level_name)
+        # The protocol supplies the evaluation cap. The training clock's measure
+        # and the training time limit do not change held-out world draws.
+        settings = compiled.get_level(self.level_name).settings
+        families["level_hash"] = canonical_hash(settings.model_dump(mode="json", exclude={"episode", "progress_measure"}))
+        world_identity = canonical_hash(
+            {
+                "schema": "held-out-worlds-v1",
+                "level": self.level_name,
+                "families": {k: v for k, v in families.items() if k not in {"run_hash", "brain_hash", "learner_hash", "drive_hash"}},
+                "seed": view.seed,
+                "evaluation_worlds_hash": compiled.evaluation_worlds_hash,
+            }
+        )
+        self.evaluation_view = replace(view, world_identity=world_identity)
+        self._initialize_population()
+
+    def _install_checkpoint(self, latest: CheckpointRef, *, checkpoint: dict[str, Any], held_out: bool) -> dict[str, Any]:
         """Validate the verified publication before replacing the served policy."""
         episode_num, latest_checkpoint = latest.next_episode, latest.path
         logger.info("Loading checkpoint %s (next episode %d)", latest_checkpoint.name, episode_num)
@@ -497,6 +566,15 @@ class LiveInferenceServer:
             raise RuntimeError("curriculum is None: _initialize_components() must run before a checkpoint can be validated.")
 
         validate_demo_checkpoint_payload(checkpoint)
+        selected = self.compiled_universe.get_level(self.level_name).run.identity.seed
+        refusal = recorded_seed_refusal(
+            checkpoint,
+            selected=selected,
+            declared=selected if self.declared_run_seed is None else self.declared_run_seed,
+            overridden=self.run_seed is not None,
+        )
+        if refusal is not None:
+            raise ValueError(f"Cannot serve {latest_checkpoint.name}: {refusal} when starting the viewer.")
         assert_checkpoint_identity(checkpoint, self.compiled_universe, self.level_name)
 
         # Validate every outer and nested runtime-bound value before the serving
@@ -519,12 +597,22 @@ class LiveInferenceServer:
         policy = self.compiled_universe.exploration_policy_for_level(self.level_name)
         curiosity_consumed = policy.strategy != "none" and self.evaluation_view.curiosity_initialization == "source_snapshot"
         self.population.validate_observer_checkpoint(population_state, world=world, curiosity_consumed=curiosity_consumed)
-        viewer_curriculum = build_curriculum()
+        viewer_curriculum: CurriculumManager = build_curriculum()
         viewer_curriculum.initialize_population(self.population.num_agents)
         viewer_curriculum.validate_checkpoint_state(checkpoint["curriculum_state"])
+        if held_out:
+            # Check the persistent rows in their source shape. Neither the rows nor the
+            # checkpoint's episode cursors belong to the experiment's held-out worlds.
+            self.env.vfs_registry.project_persistent_rows(
+                checkpoint["vfs_persistent_state"], producer_rows=tuple(range(self.env.num_agents))
+            )
+            self._start_held_out_worlds()
+            assert self.curriculum is not None and self.env is not None and self.population is not None
+            viewer_curriculum = self.curriculum
         # Built off-side from the loaded publication; training state is only read.
         serving_curiosity = self._serving_curiosity(source_bank=population_state["exploration_state"]["bank"])
-        self.env.install_view(kind=boundary["kind"], world=world, persistent=checkpoint["vfs_persistent_state"])
+        if not held_out:
+            self.env.install_view(kind=boundary["kind"], world=world, persistent=checkpoint["vfs_persistent_state"])
         self._bind_serving_curiosity(serving_curiosity)
         self.population.q_network.load_state_dict(population_state["q_network"])
 
@@ -1352,6 +1440,7 @@ def run_server(
     level_name: str | None = None,
     *,
     source_db_path: Path | str,
+    run_seed: int | None,
     viewer_overrides: Mapping[str, object] | None = None,
     host: str = LOOPBACK_HOST,
     extra_origins: Sequence[str] = (),
@@ -1364,8 +1453,10 @@ def run_server(
         step_delay: Delay between steps in seconds
         total_episodes: Expected total training episodes
         config_dir: Config directory (compiled universe source)
-        level_name: Explicit curriculum level to run
+        level_name: Explicit level to run
         source_db_path: The run's metrics database (checkpoint identity, recording index and roots)
+        run_seed: The seed the run's training launch selected with ``--run-seed``, or None when
+            it trained on the declared seed
         host: Interface to listen on; loopback unless a caller explicitly asks for another
         extra_origins: Browser origins allowed by CORS besides ``FRONTEND_DEV_ORIGINS``
     """
@@ -1376,7 +1467,7 @@ def run_server(
     if config_dir is None:
         raise ValueError("config_dir is required for live inference. Provide the path to the config pack directory.")
     if level_name is None:
-        raise ValueError("level_name is required for live inference. Provide the curriculum level to run.")
+        raise ValueError("level_name is required for live inference. Provide the level to run.")
 
     source_run = read_training_run(Path(source_db_path))
     server = LiveInferenceServer(
@@ -1392,6 +1483,8 @@ def run_server(
         config_dir=config_dir,
         extra_origins=extra_origins,
     )
+    if run_seed is not None:
+        server.select_run_seed(run_seed)
 
     logger.info("Starting live inference server on %s:%s", host, port)
     logger.info("Allowed origins: %s", ", ".join(server.allowed_origins))
@@ -1414,6 +1507,12 @@ def main(argv: Sequence[str] | None) -> None:
     parser.add_argument("--source-db", required=True, type=Path)
     parser.add_argument("--config", required=True)
     parser.add_argument("--level", required=True)
+    parser.add_argument(
+        "--run-seed",
+        type=int,
+        help="The seed the run's training launch selected with --run-seed (default: the level's declared run.identity.seed). "
+        "The viewer builds its world before any checkpoint exists, so it is told the seed; each checkpoint verifies it.",
+    )
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument(
         "--host",
@@ -1441,6 +1540,8 @@ def main(argv: Sequence[str] | None) -> None:
         "--viewer-curiosity-source-world-ids", nargs="+", help="per_world source_snapshot: one source world ID per viewer world, in order"
     )
     args = parser.parse_args(argv)
+    if args.run_seed is not None and args.run_seed < 0:
+        parser.error("--run-seed must be non-negative")
     overrides = {key.removeprefix("viewer_"): value for key, value in vars(args).items() if key.startswith("viewer_") and value is not None}
     run_server(
         args.checkpoint_dir,
@@ -1450,6 +1551,7 @@ def main(argv: Sequence[str] | None) -> None:
         args.config,
         args.level,
         source_db_path=args.source_db,
+        run_seed=args.run_seed,
         viewer_overrides=overrides,
         host=args.host,
         extra_origins=tuple(args.allow_origins),

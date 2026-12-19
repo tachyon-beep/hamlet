@@ -26,6 +26,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.helpers.registry_draws import registry_draws
 from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
@@ -71,7 +72,7 @@ def _declaration(variable_id: str, scope: str = "agent", **extra: Any) -> dict[s
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -96,7 +97,7 @@ def _write(variable_id: str, expression: str, *, composition: str = "additive_de
 
 
 def _declare(pack: Path, *declarations: dict[str, Any]) -> None:
-    _edit_yaml(pack / "variables.yaml", lambda payload: payload["variables"]["declarations"].extend(declarations))
+    append_members(pack, declarations)
 
 
 def _advance_writes(pack: Path, *writes: dict[str, Any]) -> None:
@@ -110,9 +111,10 @@ def _advance_writes(pack: Path, *writes: dict[str, Any]) -> None:
 def _transition_rule(pack: Path, write: dict[str, Any]) -> None:
     rule = {
         "id": "typed",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
-        "writes": [{**write, "effect": None}],
+        "writes": [write],
     }
     append_rules(pack, [rule])
 

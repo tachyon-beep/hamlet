@@ -1,14 +1,11 @@
-from pathlib import Path
-
 import torch
 
-from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.helpers.item_catalog import smoke_item_catalog
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
     ItemAppearanceRuleConfig,
     ItemsAppearanceConfig,
-    ItemsCatalogConfig,
 )
 
 
@@ -16,14 +13,36 @@ def _appearance(items):
     return ItemsAppearanceConfig(version="1.0", items=items)
 
 
+def test_random_placement_can_share_a_cell_with_existing_items_and_its_own_batch() -> None:
+    catalog = smoke_item_catalog()
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=1, height=1),
+        items_per_world=3,
+        device="cpu",
+    )
+    assert manager.spawn_item(0, "coin", position=(0, 0), current_tick=0) is not None
+    rule = ItemAppearanceRuleConfig(
+        item_type="apple", spawn_count=2, placement={"mode": "random"}, schedule=None, max_total=None, when=None
+    )
+    manager.spawn_initial_items(_appearance([rule]), current_tick=0)
+
+    active = manager.worlds[0].active.values()
+    assert sorted(item.item_type for item in active) == ["apple", "apple", "coin"]
+    assert {item.position for item in active} == {(0, 0)}
+
+
 def test_fixed_placement_spawns_at_given_positions() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=2,
                 placement={"mode": "fixed", "fixed_positions": [(0, 0), (1, 1), (10, 10)]},
+                max_total=None,
+                when=None,
                 schedule=None,
             )
         ]
@@ -42,13 +61,15 @@ def test_fixed_placement_spawns_at_given_positions() -> None:
 
 
 def test_grid_placement_respects_spacing_and_count() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=3,
                 placement={"mode": "grid", "grid_spacing": 2},
+                max_total=None,
+                when=None,
                 schedule=None,
             )
         ]
@@ -69,7 +90,7 @@ def test_grid_placement_respects_spacing_and_count() -> None:
 
 
 def test_scripted_initial_spawns_only_matching_tick() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     script = [{"tick": 1, "position": (0, 0)}, {"tick": 2, "position": (1, 1)}]
     appearance = _appearance(
         items=[
@@ -77,6 +98,8 @@ def test_scripted_initial_spawns_only_matching_tick() -> None:
                 item_type="apple",
                 spawn_count=0,
                 placement={"mode": "scripted", "script": script},
+                max_total=None,
+                when=None,
                 schedule=None,
             )
         ]
@@ -97,12 +120,14 @@ def test_scripted_initial_spawns_only_matching_tick() -> None:
 
 
 def test_time_window_gates_initial_spawn() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
+                max_total=None,
+                when=None,
                 schedule={"type": "time_window", "start_tick": 5, "end_tick": 10},
                 placement={"mode": "random"},
             )
@@ -123,12 +148,14 @@ def test_time_window_gates_initial_spawn() -> None:
 
 def test_poisson_respawn_probabilistic_gate() -> None:
     torch.manual_seed(0)
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
+                max_total=None,
+                when=None,
                 schedule={"type": "poisson", "rate": 10.0},
                 placement={"mode": "random"},
             )
@@ -149,12 +176,14 @@ def test_poisson_respawn_probabilistic_gate() -> None:
 
 def test_normal_respawn_samples_future_tick() -> None:
     torch.manual_seed(0)
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
+                max_total=None,
+                when=None,
                 schedule={"type": "normal", "mean": 1.0, "std_dev": 0.01},
                 placement={"mode": "random"},
             )
@@ -179,7 +208,7 @@ def test_normal_respawn_samples_future_tick() -> None:
 
 
 def test_max_total_caps_spawns() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
@@ -187,6 +216,7 @@ def test_max_total_caps_spawns() -> None:
                 spawn_count=3,
                 max_total=1,
                 placement={"mode": "fixed", "fixed_positions": [(0, 0), (1, 1), (2, 2)]},
+                when=None,
                 schedule=None,
             )
         ]
@@ -203,12 +233,14 @@ def test_max_total_caps_spawns() -> None:
 
 
 def test_time_window_respawn_stops_after_end() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
+                max_total=None,
+                when=None,
                 schedule={"type": "time_window", "start_tick": 1, "end_tick": 2},
                 placement={"mode": "random"},
             )
@@ -234,7 +266,7 @@ def test_time_window_respawn_stops_after_end() -> None:
 
 
 def test_scripted_respawn_consumes_events_by_tick() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     script = [{"tick": 1, "position": (0, 0)}, {"tick": 2, "position": (1, 1)}]
     appearance = _appearance(
         items=[
@@ -242,6 +274,8 @@ def test_scripted_respawn_consumes_events_by_tick() -> None:
                 item_type="apple",
                 spawn_count=0,
                 placement={"mode": "scripted", "script": script},
+                max_total=None,
+                when=None,
                 schedule=None,
             )
         ]
@@ -263,13 +297,15 @@ def test_scripted_respawn_consumes_events_by_tick() -> None:
 
 
 def test_fixed_placement_skips_occupied_cells() -> None:
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
+    catalog = smoke_item_catalog()
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=2,
                 placement={"mode": "fixed", "fixed_positions": [(0, 0), (0, 0), (1, 1)]},
+                max_total=None,
+                when=None,
                 schedule=None,
             )
         ]

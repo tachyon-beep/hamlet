@@ -1,69 +1,46 @@
-"""Ensure item effects use the current tick when scheduling delays."""
+"""Item command delays start at the physical tick when the item is used."""
 
-from __future__ import annotations
+import shutil
+from pathlib import Path
 
 import torch
+import yaml
 
-from townlet.effects.scheduler import Scheduler
-from townlet.effects.schema import CommandNode, CommandType
-
-
-class DummyItemHandler:
-    """Minimal handler to capture scheduled commands."""
-
-    def __init__(self, scheduler: Scheduler):
-        self.scheduler = scheduler
-
-    def handle_use_slot_action(self, *, agent_idx: int, slot_idx: int, current_tick: int):
-        # Schedule a delayed no-op command to observe base_tick
-        cmd = CommandNode(type=CommandType.DELAY, delay_ticks_ast=None, delay_commands=[])
-        # Emulate executor scheduling with explicit base_tick/current_tick
-        self.scheduler.schedule(commands=[cmd], delay_ticks=1, scope="agent", entity_id=agent_idx, base_tick=current_tick)
+from tests.test_townlet.helpers.item_episode import place_agents_at_origin, place_start_item_at_origin
+from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
+from townlet.universe.compiler import UniverseCompiler
 
 
-def test_item_delay_uses_current_tick(cpu_device):
-    scheduler = Scheduler(time_enabled=True)
-    handler = DummyItemHandler(scheduler)
+def test_item_delay_uses_current_tick(tmp_path: Path, monkeypatch):
+    pack = shutil.copytree("configs/test/items_smoke", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    level = "L0_smoke"
+    place_start_item_at_origin(pack, level, "apple")
+    path = pack / "items.yaml"
+    items = yaml.safe_load(path.read_text())
+    apple = next(t for t in items["items"]["item_types"] if t["id"] == "apple")
+    apple["programs"]["use"] = [{"delay": "2", "do": [{"modify": "money", "value": "money + 1.0"}]}]
+    path.write_text(yaml.safe_dump(items, sort_keys=False))
+    path = pack / "stratum.yaml"
+    stratum = yaml.safe_load(path.read_text())
+    stratum["stratum"]["temporal_support"] = "enabled"
+    path.write_text(yaml.safe_dump(stratum, sort_keys=False))
+    path = pack / "levels" / level / "level.yaml"
+    declaration = yaml.safe_load(path.read_text())
+    declaration["level"].update(active_temporal=True, day_length=24)
+    path.write_text(yaml.safe_dump(declaration, sort_keys=False))
 
-    class DummyEnv:
-        def __init__(self):
-            self.item_handler = handler
-            self.item_inventory = type("Inv", (), {"max_items_per_agent": 1})()
-            self.action_space = type(
-                "AS",
-                (),
-                {
-                    "get_action_by_name": lambda self, name: type("A", (), {"id": 0})(),
-                },
-            )()
-            self.step_counts = torch.tensor([5], device=cpu_device)  # simulate tick 5
-            self.positions = torch.zeros((1, 2), device=cpu_device)
-            self.num_agents = 1
-            self._movement_deltas = torch.zeros((1, 2), device=cpu_device)
-            self.device = cpu_device
-            self.action_ids = {"INTERACT": None}
-            self.action_dim = 1
-
-        def _execute_actions(self, actions):
-            # Inline the relevant part of VectorizedHamletEnv._execute_actions for USE_SLOT_0
-            use_action_id = 0
-            use_mask = actions == use_action_id
-            if use_mask.any():
-                for agent_idx in torch.where(use_mask)[0]:
-                    self.item_handler.handle_use_slot_action(
-                        agent_idx=int(agent_idx.item()),
-                        slot_idx=0,
-                        current_tick=int(self.step_counts[agent_idx].item()),
-                    )
-
-    env = DummyEnv()
-    actions = torch.tensor([0], device=cpu_device)
-    env._execute_actions(actions)
-
-    # Ensure scheduler entry is anchored at tick 5 (not 0)
-    assert scheduler.pending, "Expected a scheduled delayed command"
-    due_tick, items = next(iter(scheduler.pending.items()))
-    assert items, "Scheduled list should not be empty"
-    scheduled = items[0]
-    # due_tick = base_tick + delay_ticks (1); base_tick should be 5 → due_tick 6
-    assert scheduled.due_tick == 6
+    universe = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    env = create_world_environment(universe, level=level, worlds=("first", "second"), device="cpu")
+    place_agents_at_origin(env, monkeypatch)
+    _, step = start_manual_episode(env)
+    ids = env.action_ids
+    for action in ("GET", "WAIT", "WAIT", "WAIT", "WAIT", "USE_SLOT_0"):
+        step(torch.tensor([ids[action], ids["WAIT"]]))
+    assert tuple(env.delayed_commands.scheduler.pending) == (7,)
+    assert env.vfs_registry.get("money", reader="engine").tolist() == [0.0, 0.0]
+    wait = torch.tensor([ids["WAIT"], ids["WAIT"]])
+    step(wait)
+    assert env.vfs_registry.get("money", reader="engine").tolist() == [0.0, 0.0]
+    step(wait)
+    assert env.vfs_registry.get("money", reader="engine").tolist() == [1.0, 0.0]
+    assert not env.delayed_commands.scheduler.pending

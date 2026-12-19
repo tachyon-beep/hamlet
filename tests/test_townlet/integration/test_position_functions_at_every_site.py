@@ -4,7 +4,7 @@ One scenario on a scratch copy of ``test/items_smoke`` with four worlds, each wi
 affordance layout and agent positions, run once for each position function. The function's
 value at the beacon is read at every site that serves positions: an affordance command, an
 effect spawned by one (``on_spawn`` and ``on_tick``), ``available_when``, item commands
-(``on_pickup``, ``on_use``, a custom verb), an effect spawned by an item command, an agent
+(``take``, ``use``, a custom verb), an effect spawned by an item command, an agent
 expression variable, a drive term and a drive potential. In every world the distance is
 non-zero and differs from every other world's, and only some worlds act, so a site that read
 another world's layout or positions (world 0's, say) would give a different value in at least
@@ -27,8 +27,11 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import append_members, group
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.viewer_world import ViewerWorld
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 from townlet.vfs import namespace
@@ -92,7 +95,7 @@ def _probe(name: str, expression: str | None = None) -> dict[str, Any]:
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -128,11 +131,8 @@ def _pack(root: Path, function: str) -> Path:
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     level = pack / "levels" / LEVEL
 
-    _edit(pack / "environment.yaml", lambda p: p["environment"]["affordances"].append({"name": "beacon"}))
-    _edit(
-        pack / "variables.yaml",
-        lambda p: p["variables"]["declarations"].extend([_probe(n) for n in PROBES] + [_probe("probe_expression", value)]),
-    )
+    _edit(pack / "groups.yaml", lambda p: p["groups"]["groups"].append(group("beacon", "affordance", [])))
+    append_members(pack, [_probe(n) for n in PROBES] + [_probe("probe_expression", value)])
 
     def effects(p: dict[str, Any]) -> None:
         p["effects"]["effect_definitions"] += [
@@ -145,9 +145,12 @@ def _pack(root: Path, function: str) -> Path:
 
     def items(p: dict[str, Any]) -> None:
         (apple,) = (item for item in p["items"]["item_types"] if item["id"] == "apple")
-        apple["interactions"]["on_pickup"] = [_write("probe_pickup", value)]
-        apple["interactions"]["on_use"] = [_write("probe_use", value), {"spawn_effect": "from_item", "target": "target", "intensity": 1.0}]
-        apple["interactions"]["inventory_commands"] = [{"name": "PROBE", "effects": [_write("probe_verb", value)]}]
+        apple["programs"]["take"] += [_write("probe_pickup", value)]
+        apple["programs"]["use"] = [_write("probe_use", value), {"spawn_effect": "from_item", "target": "target", "intensity": 1.0}]
+        apple["programs"]["probe"] = [_write("probe_verb", value)]
+        p["items"]["actions"].append(
+            dict(name="PROBE", description=None, source=dict(type="collection", path="bag", slot=None), where="true", run="probe")
+        )
 
     _edit(pack / "items.yaml", items)
 
@@ -159,7 +162,7 @@ def _pack(root: Path, function: str) -> Path:
         station["interactions"]["on_start"] = [
             _write("probe_command", value),
             {"spawn_effect": "from_station", "target": "target", "intensity": 1.0},
-            {"spawn_item": "medkit", "position": "target", "quantity": 1},
+            {"spawn_item": "medkit", "position": "target", "quantity": 1, "do": []},
         ]
         # At the beacon the function is read towards the station. ``requires`` fails only in
         # world 2; read from world 0's station, world 1 would fail too.
@@ -188,7 +191,7 @@ def _pack(root: Path, function: str) -> Path:
                 item["placement"] = {"mode": "fixed", "fixed_positions": [list(APPLE)]}
 
     _edit(level / "items.yaml", appearance)
-    _edit(level / "curriculum.yaml", lambda p: p["curriculum"]["enabled_affordances"].append("beacon"))
+    _edit(level / "level.yaml", lambda p: p["level"]["enabled_affordances"].append("beacon"))
     _edit(
         level / "drive.yaml",
         # The pack's terminal terms stay: each authored terminal (the meters' lethal ones) is paid.
@@ -226,7 +229,7 @@ class Scenario:
         env.affordance_positions[:, slots["beacon"]] = torch.tensor(BEACON, dtype=env.affordance_positions.dtype)
         env.positions[:] = torch.tensor(STATION, dtype=env.positions.dtype)
         names = [action.name for action in env.action_space.actions]
-        self.action = {name: names.index(name) for name in ("WAIT", "INTERACT", "GET", "USE_SLOT_0", "ITEM_INVENTORY_APPLE_PROBE")}
+        self.action = {name: names.index(name) for name in ("WAIT", "INTERACT", "GET", "USE_SLOT_0", "PROBE")}
         self.readings: dict[str, list[float] | list[bool]] = {}
 
     def move(self, delta: tuple[int, int]) -> int:
@@ -292,7 +295,7 @@ class Scenario:
         out["step3_distances"], out["step3_expected"] = self.distances(), self.expected()
         out["probe_pickup"] = self.read("probe_pickup")
         self.step({3: self.move((0, -1))})
-        self.step({2: act["ITEM_INVENTORY_APPLE_PROBE"], 3: act["ITEM_INVENTORY_APPLE_PROBE"]})
+        self.step({2: act["PROBE"], 3: act["PROBE"]})
         self.step({2: act["USE_SLOT_0"], 3: act["USE_SLOT_0"]})
         out["step6_distances"], out["step6_expected"] = self.distances(), self.expected()
         out["probe_verb"] = self.read("probe_verb")
@@ -393,11 +396,11 @@ def test_spawn_item_at_target_from_an_affordance_command(readings: dict[str, Any
 
 
 def test_a_global_expression_refuses_a_position_function(tmp_path: Path) -> None:
-    """A global expression's context carries positions, but each position function has one
-    value per agent, so a global variable refuses it at compile, naming ``scope: agent``."""
+    """A position function returns one value per agent. The compiler directs the author
+    to the agent group's members."""
     pack = _pack(tmp_path, "distance_to_affordance")
-    _edit(pack / "variables.yaml", lambda p: p["variables"]["declarations"].append({**_probe("global_probe", DISTANCE), "scope": "global"}))
-    with pytest.raises(CompilationError, match="scope: agent"):
+    append_members(pack, [{**_probe("global_probe", DISTANCE), "scope": "global"}])
+    with pytest.raises(CompilationError, match="Move 'global_probe' to the agent group's members"):
         UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
@@ -414,6 +417,7 @@ SERVED = {
         "test_available_when",
         "test_requires",
     ),
+    "an effect duration": ("test_shared_position_fallbacks_follow_the_executing_level_after_cache_load",),
     "an effect pipeline": (
         "test_effect_spawned_by_an_affordance_command",
         "test_effect_on_tick_reads_the_position_after_this_steps_movement",
@@ -433,3 +437,114 @@ def test_every_context_that_carries_positions_is_evaluated_here() -> None:
     assert declared == set(SERVED)
     for tests in SERVED.values():
         assert all(callable(globals().get(name)) for name in tests), tests
+
+
+WITH_STATION = "L1_station"
+STATION_DISTANCE = 'distance_to_affordance("energy_station", -7)'
+STATION_HEADING = 'direction_to_affordance("energy_station", idle_heading)'
+
+
+def _two_levels(root: Path) -> Path:
+    """Only the second level deploys the station and uses the pack's original, strict drive."""
+    pack = shutil.copytree(PACK, root / "two_levels", ignore=shutil.ignore_patterns(".compiled"))
+    early = pack / "levels" / LEVEL
+    _edit(early / "arena.yaml", lambda d: d["arena"].update(spawn={"type": "fixed", "at": [0, 0]}))
+
+    def appearance(d: dict) -> None:
+        for item in d["items_appearance"]["items"]:
+            item["spawn_count"] = 1 if item["item_type"] == "apple" else 0
+            if item["item_type"] == "apple":
+                item["placement"] = {"mode": "fixed", "fixed_positions": [[0, 0]]}
+
+    _edit(early / "items.yaml", appearance)
+    late = shutil.copytree(early, early.parent / WITH_STATION)
+    _edit(late / "run.yaml", lambda d: d["run"]["envelope"].update(output_subdir=WITH_STATION))
+    _edit(early / "level.yaml", lambda d: d["level"].update(enabled_affordances=[]))
+    _edit(early / "arena.yaml", lambda d: d["arena"]["placement"].update(affordances={}))
+    _edit(early / "drive.yaml", lambda d: d["drive"].update(shaping=[]))
+    declarations = [
+        {**_probe("idle_heading"), "type": "vec2i", "initial_value": [-3, 4]},
+        _probe("range_now", STATION_DISTANCE),
+        _probe("heading_now", f"gather({STATION_HEADING}, 0)"),
+        _probe("near_now", 'where(in_range("energy_station", 10), 1.0, 0.0)'),
+        _probe("via_action"),
+        _probe("via_effect"),
+        _probe("via_item"),
+    ]
+    append_members(pack, declarations)
+    return pack
+
+
+def test_shared_position_fallbacks_follow_the_executing_level_after_cache_load(tmp_path: Path) -> None:
+    pack = _two_levels(tmp_path)
+
+    def effects(d: dict) -> None:
+        look = _effect("look", [_write("via_effect", f"gather({STATION_HEADING}, 1)")], [])
+        look["duration"] = f"abs({STATION_DISTANCE}) + 1"
+        d["effects"]["effect_definitions"].append(look)
+        d["effects"]["max_active_effects"]["agent"] = 1
+
+    _edit(pack / "effects.yaml", effects)
+    commands = [_write("via_action", STATION_DISTANCE), {"spawn_effect": "look", "target": "target", "intensity": 1.0}]
+    _edit(pack / "actions.yaml", lambda d: d["actions"]["custom_actions"][0].update(commands=commands))
+    _edit(pack / "items.yaml", lambda d: d["items"]["item_types"][0]["programs"]["take"].extend([_write("via_item", STATION_DISTANCE)]))
+    compiled = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    artifact = tmp_path / "spatial.msgpack"
+    compiled.save_to_cache(artifact)
+    for universe in (compiled, CompiledUniverse.load_from_cache(artifact)):
+        # From (0, 0) to (1, 1) on a Manhattan grid, distance 2 and direction (0.5, 0.5).
+        for level, distance, dx, dy, near in ((LEVEL, -7.0, -3.0, 4.0, 0.0), (WITH_STATION, 2.0, 0.5, 0.5, 1.0)):
+            env, step = start_named_action_episode(universe, level=level, worlds=("a", "b", "c"))
+
+            def read(name: str) -> list[float]:
+                return env.vfs_registry.get(name, reader="engine").tolist()
+
+            assert read("range_now") == [distance] * 3
+            assert read("heading_now") == [dx] * 3
+            assert read("near_now") == [near] * 3
+            step("WAIT")
+            assert read("via_action") == [distance] * 3
+            assert read("via_effect") == [dy] * 3
+            assert env.effect_manager is not None
+            for world in range(3):
+                (look,) = env.effect_manager.effects_in_world(world)
+                assert look.duration_total == abs(distance) + 1
+            step("GET")
+            assert read("via_item") == [distance] * 3
+
+
+def test_disabled_shared_commands_still_need_a_fallback_and_a_declared_name(tmp_path: Path) -> None:
+    pack = _two_levels(tmp_path)
+    # Only the later level enables CHECK and spawns apples.
+    early, late = (pack / "levels" / name for name in (LEVEL, WITH_STATION))
+    _edit(late / "level.yaml", lambda d: d["level"]["enabled_actions"]["custom"].append("CHECK"))
+    _edit(early / "items.yaml", lambda d: d["items_appearance"]["items"][0].update(spawn_count=0, placement={"mode": "random"}))
+    strict = 'where(in_range("energy_station", 10), distance_to_affordance("energy_station"), 0.0)'
+    unknown = 'gather(direction_to_affordance("typo", idle_heading), 0)'
+
+    def check_action(d: dict) -> None:
+        actions = d["actions"]["custom_actions"]
+        actions.append({**actions[0], "name": "CHECK", "commands": [_write("via_action", strict)]})
+
+    _edit(pack / "actions.yaml", check_action)
+    _edit(pack / "items.yaml", lambda d: d["items"]["item_types"][0]["programs"]["take"].extend([_write("via_item", strict)]))
+    append_members(pack, [_probe("bad_heading", unknown)])
+    with pytest.raises(CompilationError) as exc:
+        UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+
+    expected = {
+        "actions.yaml": ("EXPRESSION-AFFORDANCE-UNDEPLOYED", "value", strict),
+        "items.yaml": ("EXPRESSION-AFFORDANCE-UNDEPLOYED", "value", strict),
+        "groups.yaml": ("EXPRESSION-AFFORDANCE-UNKNOWN", "expression", unknown),
+    }
+    for issue in exc.value.issues:
+        assert issue.location is not None
+        path, line = issue.location.rsplit(":", 1)
+        code, field, value = expected.pop(Path(path).name)
+        assert issue.code == code and value in issue.message
+        # A long expression may wrap onto the next YAML line. Check the start of the authored field.
+        source = Path(path).read_text().splitlines()[int(line) - 1].strip()
+        assert source.startswith(f"{field}: ") and f"{field}: {value}".startswith(source)
+        if code == "EXPRESSION-AFFORDANCE-UNDEPLOYED":
+            assert LEVEL in issue.message and WITH_STATION not in issue.message and "fallback" in issue.message
+    assert not expected

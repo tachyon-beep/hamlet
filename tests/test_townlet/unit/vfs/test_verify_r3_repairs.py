@@ -16,11 +16,13 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules, mutate_arena_yaml
+from tests.test_townlet.helpers.group_declarations import agent_members, append_members
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
 from townlet.environment.vectorized_env import VectorizedHamletEnv
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -59,7 +61,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "scope": scope,
         "type": type_,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -77,21 +79,20 @@ def _write(variable_id: str, expression: str, *, condition: str | None = None) -
         "composition": "overwrite",
         "condition": condition,
         "clamp": None,
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
     }
 
 
 def _rule(rule_id: str, writes: list[dict], *, condition: str | None = None) -> dict:
-    return {"id": rule_id, "phase": "after_effects", "condition": condition, "writes": writes}
+    return {"id": rule_id, "priority": None, "phase": "after_effects", "condition": condition, "writes": writes}
 
 
 def _pack(tmp_path: Path, declarations: list[dict], *, rules: list[dict] | None = None, name: str = "pack") -> Path:
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "variables.yaml"
-    payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"] += declarations
-    path.write_text(yaml.safe_dump(payload, sort_keys=False))
+    append_members(pack, declarations)
     if rules is not None:
         append_rules(pack, rules)
     return pack
@@ -201,13 +202,13 @@ def test_v2_compiling_a_draw_into_a_reference_write_consumes_no_global_randomnes
 
 
 def test_v2_the_constant_folder_refuses_a_draw() -> None:
-    from townlet.vfs.vtc import _is_constant
     from townlet.world.expression import ExpressionParser
+    from townlet.world.expression.proofs import is_constant
 
     parser = ExpressionParser()
-    assert _is_constant(parser.parse("max(-1, 0) - 1"))
-    assert not _is_constant(parser.parse("where(uniform() < 0.5, -1, 0)"))
-    assert not _is_constant(parser.parse("normal_dist()"))
+    assert is_constant(parser.parse("max(-1, 0) - 1"))
+    assert not is_constant(parser.parse("where(uniform() < 0.5, -1, 0)"))
+    assert not is_constant(parser.parse("normal_dist()"))
 
 
 def test_v2_a_draw_into_a_vector_target_is_not_a_constant(tmp_path: Path) -> None:
@@ -236,9 +237,18 @@ def _same(left: list[dict[str, torch.Tensor]], right: list[dict[str, torch.Tenso
 def test_v3_moving_or_reordering_declarations_rerolls_nothing(tmp_path: Path) -> None:
     base = _trajectory(_compile(_pack(tmp_path, V3_DECLS, rules=V3_RULES, name="base")), V3_VARS, num_agents=3, steps=6)
 
-    moved_pack = _pack(tmp_path, [d for d in V3_DECLS if d["id"] != "a_two"], rules=V3_RULES, name="moved")
+    moved_pack = _pack(tmp_path, V3_DECLS, rules=V3_RULES, name="moved")
+    path = moved_pack / "groups.yaml"
+    data = yaml.safe_load(path.read_text())
+    members = agent_members(data)
+    a_two = next(member for member in members if member["id"] == "a_two")
+    members.remove(a_two)
+    members.insert(0, a_two)
+    agent = next(row for row in data["groups"]["groups"] if row["kind"] == "agent")
+    data["groups"]["groups"].remove(agent)
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
     (moved_pack / "aaa").mkdir()
-    early = {"variables": {"version": "1.0", "traits": {}, "declarations": [d for d in V3_DECLS if d["id"] == "a_two"]}}
+    early = {"groups": {"version": "1.0", "traits": {}, "member_traits": {}, "groups": [agent]}}
     (moved_pack / "aaa" / "early.yaml").write_text(yaml.safe_dump(early, sort_keys=False))
     assert _same(base, _trajectory(_compile(moved_pack), V3_VARS, num_agents=3, steps=6))
 
@@ -450,7 +460,7 @@ def test_v6_an_unknown_affordance_name_refuses_at_the_expression(tmp_path: Path)
 
 
 def _without_cook(pack: Path) -> Path:
-    training = pack / f"levels/{LEVEL}/curriculum.yaml"
+    training = pack / f"levels/{LEVEL}/level.yaml"
     training.write_text(training.read_text().replace("    - COOK\n", ""))
     mutate_arena_yaml(training.parent, lambda arena: arena["placement"]["affordances"].pop("COOK"))
     return pack
@@ -473,6 +483,7 @@ def test_v6_a_deployed_affordance_compiles_exposed_and_reads_a_finite_distance(t
     declaration = _decl(
         "to_cook",
         expression='distance_to_affordance("COOK")',
+        semantic_type="custom",
         exposed_to=["agent"],
         normalization={"kind": "minmax", "min": 0.0, "max": 16.0, "clip": True},
     )
@@ -516,3 +527,61 @@ def test_p3_matching_widths_and_in_range_indices_compile_and_step(tmp_path: Path
     env, execute = _env(_compile(_pack(tmp_path, declarations)), 2)
     execute(torch.full((2,), _wait(env), dtype=torch.long))
     assert _reg(env, "probe").tolist() == pytest.approx([9.0, 9.0])
+
+
+@pytest.mark.parametrize(
+    ("expression", "code"),
+    [
+        ("gather(one_hot(0, 3), 3)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(one_hot(-1, 3), 0)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(normalize(scatter(vn, 2, 1.0)), 4)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(scatter(one_hot(0, 3), -1, 0.0), 0)", "EXPRESSION-INDEX-RANGE"),
+        ('gather(direction_to_affordance("COOK"), 2)', "EXPRESSION-INDEX-RANGE"),
+        ("distance(normalize(vn), one_hot(0, 3))", "EXPRESSION-VECTOR-WIDTH"),
+        ('manhattan_distance(one_hot(0, 4), direction_to_affordance("COOK"))', "EXPRESSION-VECTOR-WIDTH"),
+        ("if within_radius(scatter(vn, 0, 2), one_hot(0, 3), 2.0) then 1 else 0", "EXPRESSION-VECTOR-WIDTH"),
+        ("nearest(normalize(one_hot(0, 3)), candidates)", "EXPRESSION-VECTOR-WIDTH"),
+        ("gather(if true then one_hot(0, 2) else one_hot(1, 2), 2)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(where(true, one_hot(0, 2), one_hot(1, 2)), 2)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(masked_set(vn, one_hot(1, 4), true), 4)", "EXPRESSION-INDEX-RANGE"),
+        ("gather(if true then vn else one_hot(1, 3), 0)", "EXPRESSION-VECTOR-WIDTH"),
+        ("gather(where(false, one_hot(1, 3), vn), 0)", "EXPRESSION-VECTOR-WIDTH"),
+        ("gather(masked_set(vn, one_hot(1, 3), true), 0)", "EXPRESSION-VECTOR-WIDTH"),
+    ],
+)
+def test_call_width_refusal_points_at_the_expression(tmp_path: Path, expression: str, code: str) -> None:
+    declarations = [
+        _decl("vn", type_="vecNf", dims=4, initial_value=[0.0] * 4),
+        _decl("candidates", type_="tensor2d", shape=[2, 4], initial_value=[[0.0] * 4] * 2),
+        _decl("probe", expression=f"({expression}) + energy"),
+    ]
+    pack = _pack(tmp_path, declarations)
+    message = _refusal(pack)
+    assert _located(pack, message, code).startswith("expression:")
+    assert expression in message
+
+
+def test_call_width_proof_is_rebuilt_from_the_cached_pack(tmp_path: Path) -> None:
+    expression = 'gather(normalize(scatter(one_hot(1, 2), 0, 0.0)), 1) + gather(direction_to_affordance("COOK"), 1) * 0.0'
+    payload = _compile(_pack(tmp_path, [_decl("probe", expression=expression)])).to_dict()
+    restored = CompiledUniverse.from_dict(payload)
+    env, execute = _env(restored, 2)
+    execute(torch.full((2,), _wait(env), dtype=torch.long))
+    assert _reg(env, "probe").tolist() == [1.0, 1.0]
+    probe = next(d for d in agent_members(payload) if d["id"] == "probe")
+    probe["expression"] = 'gather(direction_to_affordance("COOK"), 2)'
+    with pytest.raises(ValueError, match="EXPRESSION-INDEX-RANGE"):
+        CompiledUniverse.from_dict(payload)
+
+
+def test_standalone_profile_checks_the_width_of_a_declared_vector_through_scatter() -> None:
+    from townlet.config.variables_config import VariableDeclaration
+    from townlet.vfs.profiles import VariableExpressionError, VFSProfileCompiler
+
+    declarations = [
+        _decl("vn", type_="vecNi", dims=4, initial_value=[0] * 4),
+        _decl("probe", expression="gather(normalize(scatter(vn, 2, 1)), 4)"),
+    ]
+    profile = [VariableDeclaration.model_validate(d) for d in declarations]
+    with pytest.raises(VariableExpressionError, match="width 4"):
+        VFSProfileCompiler().compile_profile(profile, cross_scope=())

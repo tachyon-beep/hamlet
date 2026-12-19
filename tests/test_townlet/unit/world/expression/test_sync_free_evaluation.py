@@ -18,6 +18,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.expression import evaluate_marked_rows
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.universe.compiler import UniverseCompiler
 
@@ -30,7 +31,7 @@ SYNC = "called a synchronizing CUDA operation"
 
 
 def _mood_factor() -> str:
-    declarations = yaml.safe_load((FLAGSHIP / "variables.yaml").read_text())["variables"]["declarations"]
+    declarations = agent_members(yaml.safe_load((FLAGSHIP / "groups.yaml").read_text()))
     (expression,) = [d["expression"] for d in declarations if d["id"] == "mood_factor"]
     return expression
 

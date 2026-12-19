@@ -31,12 +31,12 @@ def test_build_pack_source_map_records_affordance_lines() -> None:
     assert line.isdigit() and int(line) > 0
 
 
-def test_build_pack_source_map_records_drive_modifier_lines() -> None:
+def test_build_pack_source_map_records_learner_weight_lines() -> None:
     source_map = DeclarationStore.discover(Path("configs/test/model_config")).source_map
 
-    located = source_map.lookup("levels/L0_test/drive:modifiers.energy_crisis")
+    located = source_map.lookup("levels/L0_test/learner:intrinsic.weight")
     assert located is not None
-    assert re.search(r"drive\.yaml:\d+$", located)
+    assert re.search(r"learner\.yaml:\d+$", located)
 
 
 def test_build_pack_source_map_records_cascade_lines() -> None:
@@ -56,21 +56,21 @@ def test_build_pack_source_map_records_cascade_lines() -> None:
     assert origin.path.read_text().splitlines()[origin.line - 1].strip() == expected
 
 
-def test_drive_term_error_carries_drive_line(tmp_path: Path) -> None:
+def test_intrinsic_weight_error_carries_learner_line(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
-    drive_path = config_dir / "levels" / "L0_test" / "drive.yaml"
-    drive_doc = yaml.safe_load(drive_path.read_text())
-    drive_doc["drive"]["intrinsic"]["weight"] = "where(missing_energy >= 0.2, 1.0, 0.0)"
-    drive_path.write_text(yaml.safe_dump(drive_doc))
+    learner_path = config_dir / "levels" / "L0_test" / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"]["weight"] = "where(missing_energy >= 0.2, 1.0, 0.0)"
+    learner_path.write_text(yaml.safe_dump(learner_doc))
 
     with pytest.raises(CompilationError) as excinfo:
         UniverseCompiler().compile(config_dir, use_cache=False)
 
     message = str(excinfo.value)
     assert "DRIVE-TERM" in message and "missing_energy" in message
-    line = re.search(r"drive\.yaml:(\d+)", message)
+    line = re.search(r"learner\.yaml:(\d+)", message)
     assert line, message
-    assert drive_path.read_text().splitlines()[int(line.group(1)) - 1].strip().startswith("weight:")
+    assert learner_path.read_text().splitlines()[int(line.group(1)) - 1].strip().startswith("weight:")
 
 
 def test_affordance_semantic_error_carries_affordances_line(tmp_path: Path) -> None:

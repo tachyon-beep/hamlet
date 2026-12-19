@@ -8,6 +8,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import terminal_pay_terms
+from tests.test_townlet.helpers.group_declarations import write_roster
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -20,9 +21,7 @@ def _pack(tmp_path: Path, declaration: dict) -> Path:
     shutil.copytree(Path("configs/simple"), pack)
     path = pack / "variables.yaml"
     payload = yaml.safe_load(path.read_text())
-    # Keep the pack's meters (bounded variables its bars drives); replace everything else.
-    meters = [meter for meter in payload["variables"]["declarations"] if meter["bounds"] is not None]
-    payload["variables"]["declarations"] = [*meters, declaration]
+    payload["variables"]["declarations"] = write_roster(pack, [declaration], retain_meters=True)
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     return pack
 
@@ -35,7 +34,7 @@ def _declaration(scope: str, variable_type: str, initial: float | bool, expressi
         "scope": scope,
         "type": variable_type,
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         "initial_value": initial,
@@ -94,7 +93,8 @@ def test_incompatible_function_shapes_refuse_before_execution(
     pack = _pack(tmp_path, _declaration(scope, variable_type, initial, expression))
     with pytest.raises(CompilationError, match=reason) as error:
         UniverseCompiler().compile(pack, use_cache=False)
-    assert "variables.yaml:" in str(error.value)
+    source = "groups.yaml" if scope == "agent" else "variables.yaml"
+    assert f"{source}:" in str(error.value)
 
 
 @pytest.mark.parametrize("scope", ["global", "agent"])
@@ -105,7 +105,10 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
     path = pack / "levels" / LEVEL / "drive.yaml"
     payload = yaml.safe_load(path.read_text())
     drive = payload["drive"]
-    drive["intrinsic"] = {"strategy": "none"}
+    learner_path = path.with_name("learner.yaml")
+    config = yaml.safe_load(learner_path.read_text())
+    config["learner"]["intrinsic"] = {"strategy": "none"}
+    learner_path.write_text(yaml.safe_dump(config))
     drive["shaping"] = []
     if consumer == "gate":
         drive["extrinsic"] = [{"id": "signal", "kind": "step", "when": "true", "value": "1.0 * where(signal, 2.0, 0.25)"}]

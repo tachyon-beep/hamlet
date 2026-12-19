@@ -19,6 +19,19 @@ the note is current.
 > audit of the code at 07b865072, written in its grammar. The pack contents themselves, and the
 > verdicts, are the audit, not ruled design.
 
+**0.2.1 implementation.** The [runnable examples](../../configs/reference/README.md)
+include Zyjkl, a [paired reward comparison](../config-schemas/comparison.md), a solitaire
+economy and eight mechanics across two packs. The sketches below preserve the original
+audit. Use the linked YAML to run them. The Schoolyard requires several agents per world
+and remains scheduled after step B.
+
+**Schema 5 update, 19 December 2026.** The runnable packs now declare one
+[agent group](../config-schemas/groups.md) with capacity 1. Agent and item
+members and the affordance roster live in `groups`. Earlier examples using
+`scope: agent`, `item_profiles` or `environment` below retain the grammar of
+the original audit. [VFS §0](VFS.md#0-what-vfs-is) gives the current spelling
+for the student's agent group.
+
 > **Grammar removed on 12 Dec (#121), applying to every sketch below.** The sketches were written
 > against the grammar of 07b865072 and keep it, so they no longer parse at 00f971ec. What changed:
 >
@@ -33,7 +46,7 @@ the note is current.
 >   replacement (`config/affordances_v2_config.py:36-40` at 00f971ec): a price is a `requires`
 >   conjunct (`m >= c`) plus a leading command (`modify: m, value: m - c`) in `on_start` or
 >   `per_tick`, on any bounded variable; opening hours are an `available_when` conjunct
->   `time_in_window(<clock>, start, end, <period>)`. See `configs/default_curriculum/affordances.yaml`.
+>   `time_in_window(tick, start, end)` on the level clock in 0.2.1.
 > - **Affordance `modulations` is deleted** (`config/affordances_v2_config.py:172-180` at
 >   00f971ec): a scaling is a `let` in the affordance's command list, read by the commands it
 >   scales, and it scales a benefit, never a cost.
@@ -92,12 +105,12 @@ for what ships.
 | Authored success and failure terminals | Built | `config/terminals_config.py`; `configs/test/terminal_goal` |
 | Rewards as drive terms, paid on terminals | Built | `config/drive_config.py:35-79` |
 | Per-tick rules (`rules` family) | Built, in no shipped pack. *Landed since (#121, 00f971ec):* every survival pack authors its depletion, costs and cascades as rules | `config/rules_config.py`; 00f971ec: `configs/default_curriculum/rules.yaml`, `configs/simple/levels/L0_simple/rules.yaml` |
-| A declared measure separate from reward | Target (not built; user tier, q16) | no family in `universe/families.py:317-452` |
-| Success-based curriculum clock and curiosity annealing | Target (not built; ruled in q19): both read survival time | `curriculum/static.py:20`, `curriculum/completion.py:177`, `exploration/adaptive_intrinsic.py:211-244` |
+| A declared measure separate from reward | Built for terminal and outcome rates and final scalar values (q16) | [Measures](../config-schemas/measures.md) |
+| Success-based curriculum clock and curiosity annealing | Built (q19) | [Select a measure](../config-schemas/measures.md#measure-progress) |
 | Several agents per world | Target (not built): S1 ruling | `docs/remediation/STATUS.md` §3 (deleted in #125; the rule is `CONTRIBUTING.md:120-123` at 00f971ec); `vfs/schema.py:51-53` |
-| Reductions across agents (filtered `*_over`, q27) | Target (not built). *Not built yet: main 00f971ec has `sum_agents` and family (landed 13 Dec against q27), unfiltered; they are to be replaced by filtered `*_over` reductions* | 00f971ec: `world/expression/functions.py:1602-1638, 2092-2151` |
+| Filtered reductions (`*_over`, q27) | Built in 0.2.1 for the world's one agent. Multiple agents per world remain pending. | [VFS §10](VFS.md) |
 | Brain scoping and agent/brain pairings | Target (not built) | `universe/families.py:340-349`; `population/vectorized.py:404` |
-| Comparing two experiments | Target (not built; minimal run-against-run ruled in q20) | `demo/policy_evaluation.py:15-16` ("makes no learning-quality claim; that needs a declared cohort") |
+| Comparing two experiments | Built for two published checkpoints and one declared measure (q20) | [Run comparison](../config-schemas/comparison.md) |
 | A starter tier for brain, learner, evaluation and run | Target (not built) | every field of all four is required with no default |
 
 ---
@@ -112,7 +125,7 @@ that end in the success terminal, and how many ticks that takes.
 
 **What counts as done:** the author chooses. This sketch declares one success
 (`money >= 100`, "saved up") and one failure (`health <= 0`, "collapsed"). Neither is survival
-time; an episode that reaches neither is cut at `curriculum.episode.time_limit`, which is a
+time; an episode that reaches neither is cut at `level.episode.time_limit`, which is a
 truncation, not an ending.
 
 ### The world in plain words
@@ -134,12 +147,12 @@ accepting.
 > creeps up" is a `phase: tick` rule with an `additive_delta` of 0.01 on `tiredness`, and no rule or terminal is
 > needed for a rate of zero), `opening_hours: {enabled: false}` on both affordances (drop it; hours
 > would be an `available_when` conjunct) and `modulations: []` (drop it; a scaling is a `let`).
-> The `variables` and `affordances` wrappers also need `traits: {}`. The `curriculum.yaml` family
-> is still current at 00f971ec; q46 folds it into `level.yaml` (not started).
+> The `variables` and `affordances` wrappers also need `traits: {}`. The level settings below
+> use the 0.2.1 `level:` declaration (q46).
 
-All families but `run` sit at pack scope, so the pack has one level and one level file. The
-compiler discovers declarations by their wrapper key, not their file name, so all of this could
-also be one file split with `---` (`docs/config-schemas/declarations.md`, "Scope and discovery").
+`level` and `run` must be declared under `levels/L0/`. Other declarations in the sketch can
+sit at pack scope. Declarations can share a file within their scope, separated by `---`
+([scope and discovery](../config-schemas/declarations.md#scope-and-discovery)).
 
 ```yaml
 # experiment.yaml
@@ -255,11 +268,12 @@ rules:
   version: "1.0"
   rules:
   - id: exhaustion
+    priority: null
     phase: after_effects
     condition: "tiredness > 0.8"
     writes:
     - {variable_id: health, expression: "-0.02", composition: additive_delta,
-       condition: null, clamp: null, effect: null}
+       condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
 
 # terminals.yaml: what counts as done
 terminals:
@@ -273,17 +287,17 @@ drive:
   - {id: saved_up_pay, kind: terminal, terminal: saved_up, when: "true", value: "1.0"}
   - {id: collapsed_pay, kind: terminal, terminal: collapsed, when: "true", value: "-1.0"}
   shaping: []
-  intrinsic: {strategy: none}
 
-# curriculum.yaml (third mention of Job and Bed)
-curriculum:
+# levels/L0/level.yaml (third mention of Job and Bed)
+level:
+  progress_measure: null
   active_vision: global
   vision_range: null
   active_temporal: false
   day_length: null
   episode: {time_limit: 500}
   enabled_affordances: [Job, Bed]
-  enabled_actions: null           # null: every substrate action, and no custom action (universe/compilers/actions.py:136)
+  enabled_actions: {custom: []}   # keep substrate actions, enable no custom actions
 
 # arena.yaml: the 5 by 5 town (fourth mention of Job and Bed)
 arena:
@@ -304,10 +318,12 @@ brain:
   description: Small Q-network
   encoder: {type: flat_mlp, hidden: [64], activation: relu, dropout: 0.0, layer_norm: false}
   memory: {type: none}
-  head: {type: q, hidden: []}
+  head: {type: q, hidden: [], activation: relu, layer_norm: true, dropout: 0.0}
 
 # learner.yaml
 learner:
+  intrinsic: {strategy: none}
+  reward_transform: {type: none}
   algorithm: {type: dqn, gamma: 0.99, double: true, target_sync_updates: 100}
   optimizer:
     type: adam
@@ -323,7 +339,9 @@ learner:
   behaviour: {type: epsilon_greedy, start: 1.0, end: 0.05, decay: 0.995}
 
 # evaluation.yaml
+evaluation_worlds: {world_ids: [eval0, eval1]}
 evaluation:
+  baselines: {random: {kind: uniform_legal}}
   seed: 1042
   epsilon: 0.05
   policy_mode: greedy_eval
@@ -367,7 +385,7 @@ Counted on the sketch without comments, at `main` 07b865072 (scratch count, not 
 creep rate, the exhaustion rule's condition and amount, the two terminals and their pay, the
 town size and the time limit. Everything else is either vocabulary the compiler insists on or
 training machinery. Job and Bed are each named four times (environment, affordances,
-curriculum, arena).
+level, arena).
 
 The nearest shipped thing to this sketch is `configs/simple`, which has health, money, energy
 and sustenance, a WORK and a SLEEP, but no authored terminals (it ends episodes on lethal meter
@@ -385,18 +403,19 @@ DQN is trained.
 | Family | Fields | Evidence |
 | --- | --- | --- |
 | `brain` | `description`, `encoder.type`, `encoder.hidden`, `encoder.activation`, `encoder.dropout`, `encoder.layer_norm`, `memory.type`, `head.type`, `head.hidden` | `config/brain_config.py:15-20, 116-139` |
-| `learner` | `algorithm.gamma`, `algorithm.double`, `algorithm.target_sync_updates`; `optimizer.type`, `learning_rate`, `weight_decay`, `schedule`, `adam_beta1`, `adam_beta2`, `adam_eps`; `loss.type`; `replay.type`, `capacity`, `batch_size`, `min_size`; `update.train_frequency`, `max_grad_norm`, `sequence_length`; `behaviour.start`, `end`, `decay` | `config/learner_config.py:12-212` |
-| `evaluation` | `seed`, `epsilon`, `policy_mode`, `reward_metric`, `curiosity_initialization`, `curiosity_update_policy` | `config/evaluation_config.py:10-20` |
+| `learner` | `intrinsic.strategy`, `reward_transform.type`, `algorithm.gamma`, `algorithm.double`, `algorithm.target_sync_updates`; `optimizer.type`, `learning_rate`, `weight_decay`, `schedule`, `adam_beta1`, `adam_beta2`, `adam_eps`; `loss.type`; `replay.type`, `capacity`, `batch_size`, `min_size`; `update.train_frequency`, `max_grad_norm`, `sequence_length`; `behaviour.start`, `end`, `decay` | `config/learner_config.py:12-212` |
+| `evaluation_worlds` | `world_ids` | [Held-out evaluation](../config-schemas/evaluation.md) |
+| `evaluation` | `baselines`, `seed`, `epsilon`, `policy_mode`, `reward_metric`, `curiosity_initialization`, `curiosity_update_policy` | `config/evaluation_config.py` |
 | `run` | `identity.seed`, `identity.worlds`, `envelope.checkpoint_interval`, `envelope.recording`, `envelope.output_subdir` | `config/run_config.py:9-14, 73-78` |
 | `variables` | `lifetime`, `semantic_type`, `readable_by`, `writable_by`, `exposed_to`, `normalization` (four sub-fields), `item_profiles` | `config/variables_config.py:54-81, 282-289` |
 | `bars` | `depletion.move`, `depletion.interact`, `bounds.lethal_min`, `bounds.lethal_max`, `cascades` | `config/bars_v2_config.py:46-101, 160-169`. *Landed since (#121, 00f971ec):* family deleted; none of these exist |
 | `affordances` | `interaction_type`, `available_when`, `requires`, `opening_hours`, `modulations` | `config/affordances_v2_config.py:118-141, 252`. *Landed since (#121, 00f971ec):* `opening_hours` and `modulations` deleted; `traits` (`{}` when unused) is now required (`config/affordances_v2_config.py:171`) |
-| `curriculum` | `active_vision`, `vision_range`, `active_temporal`, `day_length`, `enabled_actions` | `config/curriculum_config.py:48-61, 89` |
+| `level` | `progress_measure`, `active_vision`, `vision_range`, `active_temporal`, `day_length`, `enabled_actions` | `config/level_config.py` |
 | `rules` | `phase`, `composition`, `condition` (write level), `clamp`, `effect` | `docs/config-schemas/rules.md`, "Field Reference" |
 | `arena` | `resample`, `avoid_affordances`, `boundary`, `blocked`, `zones` | `config/arena_config.py:15-47, 108-118` |
 | `stratum` | `temporal_support`, `grid.distance_metric`, `grid.diagonals`, `grid.topology` | `config/stratum_config.py:22-29, 177-181` |
 | `actions` | `labels.preset` | `config/actions_config.py:62-75` |
-| `drive` | `shaping`, `intrinsic.strategy` | `config/drive_config.py:157-174` |
+| `drive` | `shaping` | [Authored drive terms](../config-schemas/drive.md) |
 
 The four machinery families alone hold 44 required values. The learner by itself is 23.
 
@@ -406,7 +425,7 @@ These are the edits a student makes in the second hour. Each is checked against 
 
 | Variation | Verdict | Evidence |
 | --- | --- | --- |
-| "The Job is only open 9 to 5" | Friction. Needs `temporal_support: enabled` in the stratum, `active_temporal: true` and a `day_length` in the curriculum, and that day must be exactly 24 ticks. | `universe/validation/semantics.py:466-503`; `time_in_window` fixes the period at 24 (`world/expression/functions.py:1290`); 24 opening-hour lanes in the affordance token (`universe/dto/token_spec.py:393`). *Landed since (#121, 00f971ec):* hours are an `available_when` conjunct, `time_in_window(time, start, end, period)` with an explicit period (`world/expression/functions.py:2408-2420`), and the opening-hour lanes are gone. *Not built yet: q32 rules that the period comes from `day_length`; the explicit period landed against it and is to be replaced.* |
+| "The Job is only open 9 to 5" | Expressible on an active clock. Use `time_in_window(tick, 9, 17)` as an `available_when` conjunct. | [STRATA §9](STRATA.md) describes how the period follows the level's `day_length` (q32). |
 | "The Bed costs 5 money a night" (`costs: {money: 5.0}`) | Expressible, because `money` is a meter. If the student had declared money as a plain variable, refused. | `universe/validation/semantics.py:840-843`. *Landed since (#121, 00f971ec):* `costs` is deleted; the price is `requires: "money >= 5.0"` plus a leading `modify: money, value: money - 5.0`, on any bounded variable (q26; `configs/default_curriculum/affordances.yaml:8-16`) |
 | "Being very tired hurts health" written as a cascade | Blocked as meant. A cascade fires only while its source is *below* the threshold, so a "high is bad" meter like tiredness cannot drive one. Use a rule, as the sketch does. | `vfs/vtc.py:2908` (`condition = f"{source} < {threshold}"`). *Landed since (#121, 00f971ec):* cascades are authored rules with any comparison |
 | A cascade or modulation from money, threshold 20 | Blocked: thresholds are capped at 1.0 though compared with the raw value. | `config/bars_v2_config.py:131`; `config/affordances_v2_config.py:216`; `vfs/vtc.py:2908`. *Landed since (#121, 00f971ec):* both are gone; a rule condition or a `let` factor reads the raw value (q26) |
@@ -431,7 +450,7 @@ These are the edits a student makes in the second hour. Each is checked against 
 | Aspatial town with a job and a bed as places | Blocked as places (first eligible affordance wins) | `environment/action_executor.py:243`; `substrate/aspatial.py:101-110` |
 | Train with no Python | Yes, from the command line (`scripts/run_demo.py`) | README, "Quick start" |
 | Without understanding DQN | No: 44 required machinery values | tables above |
-| Report the success rate | Partly: TensorBoard logs `Episode/Success` only for episodes a terminal ended, so a time-limit cut logs no zero; `evaluate_policy` reports survival steps and `done`/`max_steps`, not which terminal fired | `training/tensorboard_logger.py:324-331`; `demo/policy_evaluation.py:89-90, 161-165` |
+| Report the success rate | Yes in 0.2.1. Evaluation and TensorBoard count a cap as zero. | [Episode results](../config-schemas/evaluation.md#episode-results) |
 
 **Overall: expressible today, with friction.** The world fits in about 40 values; the pack
 takes about 200. The gap is not missing physics. It is required machinery with no starter tier,
@@ -502,6 +521,8 @@ actions:
   - name: PUSH
     description: Add one to zyjkl
     when: "true"
+    commands: []
+    source_affordance: null
     writes:
     - {variable_id: zyjkl, expression: "zyjkl + 1.0", condition: null, composition: overwrite,
        phase: after_interactions, priority: 0, clamp: null, telemetry_label: push}
@@ -526,9 +547,18 @@ drive:
   extrinsic:
   - {id: reached_ten_pay, kind: terminal, terminal: reached_ten, when: "true", value: "1.0"}
   shaping: []
-  intrinsic: {strategy: none}     # deliberate: adaptive_rnd would anneal on survival time (see below)
----
-curriculum:
+
+# measures.yaml
+measures:
+  reached:
+    source: {terminal: reached_ten, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    better: higher
+    empty: null
+
+# levels/L0/level.yaml
+level:
+  progress_measure: reached
   active_vision: global           # FRICTION: vision has no meaning at rank 0, but is required
   vision_range: null
   active_temporal: false
@@ -545,9 +575,10 @@ run:
   envelope: {checkpoint_interval: 100, recording: null, output_subdir: L0}
 ```
 
-Counted the same way: 89 lines and about 115 values to say "one number, one button, done at
-ten". The world part is 69 lines; about 10 of its values (the id, the bounds, the initial
-value, the action's expression, the terminal and its pay, the time limit) are the idea.
+The original sketch counted 89 lines and about 115 values for "one number,
+one button, done at ten". The integration schema adds explicit measurement
+and learner choices. See the [declaration reference](../config-schemas/declarations.md)
+for the complete current format.
 
 `configs/test/terminal_goal` is already almost this experiment: aspatial, a `fuel` meter that
 drains and a `progress` variable that an `ADVANCE` action raises, a success and a failure
@@ -562,20 +593,15 @@ condition. The smallest learnable variant adds one more custom action, `PULL`
 action (INTERACT is disabled when no affordance is deployed, `universe/compilers/actions.py:71,
 87-88`) is not verified.
 
-### Where survival still leaks in
+### Measuring the goal
 
-The pack never mentions survival. Four places in today's code still read it:
+The sketch selects the `reached` measure. Duration remains a diagnostic.
 
 | Site | What it reads | Effect on zyjkl | Evidence |
 | --- | --- | --- | --- |
-| Curriculum completion clock | `survival_time / planned_horizon` per counted episode; a time-limit cut counts (only `budget`, `shutdown` and `checkpoint` cuts are skipped) | A perfect agent (done in 10 of 50 ticks) scores 0.2; an agent that never gets there scores 1.0. The clock reads success backwards. The static curriculum never changes the world, so this is a fault in the clock's state today, not in training. | `curriculum/completion.py:172-177`; `curriculum/static.py:20`; `training/episode.py:21` |
-| Curriculum stage info and transition log | `survival_rate`, `survival_baseline`, `learning_progress` derived from that fraction | Latent: the only readers are the transition log and its TensorBoard scalars, and the static curriculum never emits a transition (`transition_events` is only ever reset to `[]`), so nothing plots it today. A curriculum that advanced on it would advance as the agent got worse at zyjkl. | `curriculum/completion.py:48, 80, 294, 410-431`; `demo/runner.py:1992-1998`; `training/tensorboard_logger.py:374-380` |
-| Adaptive RND curiosity annealing | anneals when the variance of recent survival times is low and their mean is above `min_survival_fraction` of the horizon | An agent that finishes fast never anneals its curiosity; one that dawdles to the cap does. Avoided here only by choosing `strategy: none`. | `exploration/adaptive_intrinsic.py:211-244`; `exploration/scoped_curiosity.py:994-996`; the knobs are named `min_survival_fraction` and `survival_window` (`config/drive_config.py:96-97`) |
-| Evaluation (not held out: it scores the training roster; q56 ruled, not built) | `survival_steps` per world and `mean_survival_steps`; `end_reason` is only `done` or `max_steps` | The report cannot say whether `reached_ten` fired; for zyjkl, "survival steps" is ticks-to-done under the wrong name. | `demo/policy_evaluation.py:49-57, 89-90, 161-165` |
-
-The authored terminal outcome is carried on every episode event
-(`training/episode.py:45, 66`) but only TensorBoard reads it, and only for episodes a terminal
-ended (`training/tensorboard_logger.py:324-331`).
+| Curriculum clock | `level.progress_measure` | Reaching ten gives 1, a cap gives 0 and a cut has no score. | [Progress](../config-schemas/measures.md#measure-progress) |
+| Adaptive RND if enabled | The same per-world samples | Sustained success can lower curiosity even if each run ends after ten steps. | [Annealing](../config-schemas/learner.md#annealing) |
+| Evaluation on the experiment's held-out worlds (q56) | Duration, winning terminal and outcome per world | In 0.2.1 the report shows whether `reached_ten` fired and how long it took. | [Episode results](../config-schemas/evaluation.md#episode-results) |
 
 ### Verdict
 
@@ -587,17 +613,17 @@ ended (`training/tensorboard_logger.py:324-331`).
 | zyjkl hidden from the agent | Not as a meter. As a plain variable it can be hidden, but then the level has zero meters, which no pack does (unverified) | `config/variables_config.py:126-127`; `universe/families.py:389-397`. *Landed since (#121, 00f971ec):* yes: `exposed_to: []` with `normalization: null` (q28; `config/variables_config.py:129-130`) |
 | One action that changes zyjkl | Yes | `config/actions_config.py:42-45`; `vfs/schema.py:284-365` |
 | A declared "done" with no survival | Yes | `config/terminals_config.py`; `configs/test/terminal_goal` |
-| A declared measure | No: the only declarable outputs are reward terms and terminals | no measure family in `universe/families.py:317-452` |
-| Success rate in the evaluation report | No | `demo/policy_evaluation.py:161-165` |
-| Curriculum and curiosity free of survival | No | table above |
+| A declared measure | Yes for the rate of reaching ten. A time-to-terminal statistic needs a clock variable. | [Measures](../config-schemas/measures.md) |
+| Success rate in the evaluation report | Yes in 0.2.1 | `summary.success_rate` |
+| Curriculum and curiosity free of survival | Yes | Select the goal measure above. |
 | Watch it | Yes: the live viewer draws aspatial worlds | README, "Live viewer" row |
 
 **Overall: expressible today.** The world compiles from declarations that say nothing about
-survival, and the engine ends the episode on the declared condition. The survival assumption
-has retreated to the edges: the curriculum clock, curiosity annealing and the evaluation report.
+survival. The engine ends the episode on the declared condition, and the
+training clock measures the chosen goal.
 The remaining embodied vocabulary in the declaration itself is `bars` (movement and interaction
-rates, lethal flags) and the curriculum's vision fields. *Landed since (#121, 00f971ec):* `bars` is gone, so
-only the vision fields remain (q62 makes them defines in `level.yaml`, not built).
+rates, lethal flags) and the level's vision fields. *Landed since (#121, 00f971ec):* `bars` is gone, so
+only the vision fields remain (defines in `level.yaml` since 0.2.1, q62).
 
 ---
 
@@ -623,12 +649,10 @@ empire), or the galaxy's total alloys reaching zero (failure for everyone).
 > conjunct plus a leading command, on any bounded variable, so `galaxy_credit` is no longer
 > refused for not being a meter), `modulations: []`, and the `bars:` block with its cascade (now a
 > rule such as `condition: "alloys > 50.0"` writing `influence`, with a raw threshold, q26).
-> Removed on 13 Dec (#125): `for_each ... as:`. `sum_agents` exists at 00f971ec (landed 13 Dec
-> against q27), admitted only in global expression variables and in rules with a global or
-> affordance target, so `galaxy_alloys` would be accepted and the `galaxy_collapse` terminal would
-> read `galaxy_alloys` by name. Under S1 each reduction equals its argument. The ruled spelling is
-> a filtered reduction, `sum_over(empire, alloys, where: ..., empty: 0.0)`, not built. The landed
-> `mean_agents` takes no `where:`, so the measure line's spelling has no landed form either.
+> #125 removed `for_each ... as:`. In 0.2.1 `galaxy_alloys` can use the filtered
+> `sum_over` in a global expression. The terminal reads that global by name. Under S1
+> the sum only sees the world's one empire. The comparison below still requires
+> multiple empires per world and aggregation by brain.
 > YAML comments below that cite `docs/remediation/STATUS.md` §3 name a file deleted in #125; the S1
 > rule is `CONTRIBUTING.md:120-123` at 00f971ec.
 
@@ -656,7 +680,7 @@ variables:
     lifetime: episode
   - id: galaxy_alloys
     scope: global
-    expression: "sum_agents(alloys)"   # BLOCKED: no reduction across agents (#117); no sum_agents in src/
+    expression: "sum_over(alloys, where: true, empty: 0.0)"   # S1 has one empire per world
   - id: rival_minerals_seen
     readable_by: [engine, agent, ally] # BLOCKED: readers are engine and agent only, writers engine only (vfs/access_policy.py:16-21; config/variables_config.py:64-66)
 
@@ -675,12 +699,16 @@ actions:
   - name: MINE                    # expressible
     description: Mine
     when: "true"
+    commands: []
+    source_affordance: null
     writes:
     - {variable_id: minerals, expression: "minerals + 5.0", condition: null, composition: additive_delta,
        phase: after_interactions, priority: 0, clamp: null, telemetry_label: mine}
   - name: RAID                    # BLOCKED: a write lands on the acting world's agent row only; no pair scope (config/rules_config.py:38-40; docs/remediation/STATUS.md §3)
     description: Take minerals from the nearest rival
     when: "true"
+    commands: []
+    source_affordance: null
     writes:
     - {variable_id: minerals, target: nearest_rival, ...}   # BLOCKED: no target agent; `target` is not a write field (vfs/schema.py:318)
   labels: {preset: gaming}
@@ -711,10 +739,10 @@ effects:
 terminals:
   conditions:
   - {id: dominance, when: "minerals >= 5000.0", outcome: success}            # expressible, per empire
-  - {id: galaxy_collapse, when: "sum_agents(alloys) <= 0.0", outcome: failure}   # BLOCKED: #117
+  - {id: galaxy_collapse, when: "galaxy_alloys <= 0.0", outcome: failure}
 
-measures:                         # BLOCKED: no measure family; evaluation summarises survival steps and reward (demo/policy_evaluation.py:161-165)
-  - {id: mean_wealth_in_game, value: "mean_agents(minerals, where: in_game)", per: brain}
+measures:                         # Proposed per-brain extension, outside the current episode schema
+  - {id: mean_wealth_in_game, value: "mean_over(minerals, where: in_game, empty: 0.0)", per: brain}
 
 evolution:                        # BLOCKED, and itself only a proposal: population/base.py:4-5 promises "genetic reproduction"; nothing implements it
   - {select: tournament, fitness: mean_wealth_in_game, elite: 1}
@@ -741,7 +769,7 @@ the interaction between empires.
 | Several empires in one world | No | S1: the batch is N independent single-agent worlds (`docs/remediation/STATUS.md` §3, deleted in #125, now `CONTRIBUTING.md:120-123`; `vfs/schema.py:51-53`); `configs/L5_multi_agent/experiment.yaml` says so of itself | `AGENTS.md` (agent model, path from S1), `RUNTIME.md` (batch layout, population), `STRATA.md` (placement of several agents) |
 | Different kinds of agent (empires, fleets) with their own variables and actions | No | `scope: agent` gives every agent every agent variable; one action set per pack (`universe/families.py:330-339`) | `AGENTS.md` (agent = instanced variable group + brain + action set) |
 | A planet owned by an empire | No | `agent_ref` is world-local (`config/variables_config.py:230-235`) | `AGENTS.md`, `VFS.md` |
-| Galaxy totals and group fitness | No | no cross-agent reduction, #117. *Not built yet: main 00f971ec has `sum_agents` and family (landed 13 Dec against q27; meaningless under S1); they are to be replaced by filtered `*_over` reductions* | `EXPERIMENTS.md` (group reductions), `VFS.md` (expression language) |
+| Galaxy totals and group fitness | No | The filter works, but only one empire lives in a world (S1). | `EXPERIMENTS.md`, `VFS.md` |
 | Competing brains; brain scoped to all, half, one or a random set; explicit pairings | No | brain and learner are level singletons; one Q-network (`population/vectorized.py:404`) | `AGENTS.md` (binding, scoping, pairings), `BAC.md` |
 | Each brain optimising only its own agents' reward | No (ruled in q3: each agent's reward from its own row; team terms only where declared) | as above | `BAC.md`, `EXPERIMENTS.md` |
 | Allies seeing each other's resources | No | access roles are `engine` and `agent` only (`vfs/access_policy.py:16-21`) | `VFS.md` |
@@ -749,7 +777,7 @@ the interaction between empires.
 | A cost paid from a non-meter pool | No | `universe/validation/semantics.py:840-843`. *Landed since (#121, 00f971ec):* yes: a price is a `requires` conjunct and a command on any bounded variable (q26) | `UAC.md` |
 | Cascades on resources above 1.0 | No | `config/bars_v2_config.py:131`, `vfs/vtc.py:2908`. *Landed since (#121, 00f971ec):* yes: a cascade is a rule with a raw threshold (q26) | `UAC.md` |
 | A galaxy-wide event touching every empire | No (accepted, one row) | `effects/collections.py:13-15`; `for_each ... as:` deleted in #125 | `RUNTIME.md` (effects runtime), `AGENTS.md` |
-| Declared measures, per brain and per galaxy | No | no measure family | `EXPERIMENTS.md` |
+| Declared measures, per brain and per galaxy | No | Episode measures aggregate across worlds, without grouping by brain. | `EXPERIMENTS.md` |
 | Selection and evolution of brains | No | nothing implements `population/base.py:4-5` | `EXPERIMENTS.md` (operator set ruled in q21, after per-brain learners) |
 | Comparing hawk-vs-dove against dove-vs-dove | No | `demo/policy_evaluation.py:15-16` | `EXPERIMENTS.md` |
 
@@ -767,44 +795,30 @@ cannot be written as intended; "friction" means it can, at a cost to the author.
 | Gap | Experiments touched | Kind | Evidence | Owning document |
 | --- | --- | --- | --- | --- |
 | No starter tier for brain, learner, evaluation and run: 44 required values no student understands | 3 (all) | Friction | Schoolyard count above | `EXPERIMENTS.md` (settings tiers), `BAC.md` |
-| No declared measure; evaluation reports survival steps and reward, not the declared terminal outcome | 3 (all) | Blocks the "what are you measuring" half | `demo/policy_evaluation.py:89-90, 161-165`; `training/tensorboard_logger.py:324-331` | `EXPERIMENTS.md` |
-| No way to compare two experiments of similar design | 3 (all; each is naturally run as A against B) | Blocks the kit's stated purpose | `demo/policy_evaluation.py:15-16` | `EXPERIMENTS.md` |
-| Curriculum clock and curiosity annealing read survival time | 3 (any pack with a success terminal) | Latent for the clock (static curriculum, no transitions); live for `adaptive_rnd` curiosity; would block a real curriculum | `curriculum/completion.py:177`; `curriculum/static.py:20`; `exploration/adaptive_intrinsic.py:211-244` | `EXPERIMENTS.md` (done), `RUNTIME.md` (clock and curiosity runtime) |
+| Declaring a measure independently of reward | 3 (all) | Built for episode scores | [Measures](../config-schemas/measures.md) | `EXPERIMENTS.md` |
+| Compare two experiments of similar design | 3 (all) | Built for shared held-out worlds | [Dispatch A and B](../config-schemas/comparison.md) | [Experiments](EXPERIMENTS.md) |
 | Meter vocabulary assumes an embodied "high is good" need: required move and interact rates, `recovery` as the only per-tick rise, `lethal_*` flags, cascades that fire below a threshold, thresholds capped at 1.0 | 3 (Schoolyard tiredness, zyjkl rates, Stellaris cascades) | Friction; blocks cascades on wide resources. *Landed since (#121, 00f971ec):* closed: meters are variables, rates and cascades are rules, lethal bounds are terminals (q12 still wants a template to bring a survival vocabulary back, not built) | `config/bars_v2_config.py:46-69, 131`; `vfs/vtc.py:2908` | `UAC.md` |
 | One agent per world (S1) | 1 (Stellaris; also the Schoolyard "two students" variation) | Blocks | `docs/remediation/STATUS.md` §3 (deleted in #125; `CONTRIBUTING.md:120-123` at 00f971ec) | `AGENTS.md`, `RUNTIME.md`, `STRATA.md` |
-| No reductions across agents (#117) | 1 | Blocks | no `sum_agents` in `src/`. *Not built yet: `sum_agents` and family landed 13 Dec against q27 (`world/expression/functions.py:1602-1638`), unfiltered; to be replaced by filtered `*_over`* | `EXPERIMENTS.md`, `VFS.md` |
+| Reducing several empires' values together | 1 | Blocks | Filtered reductions (#117) work for one agent. Step B supplies the other agents. | `EXPERIMENTS.md`, `VFS.md` |
 | No brain scoping or pairings; one learner | 1 | Blocks | `universe/families.py:340-349, 420`; `population/vectorized.py:404` | `AGENTS.md`, `BAC.md` |
 | Binary access control | 1 | Blocks | `vfs/access_policy.py:16-21` | `VFS.md` |
 | Costs name only meters | 1 (2 if a Schoolyard student declares money as a plain variable) | Blocks. *Landed since (#121, 00f971ec):* closed (q26) | `universe/validation/semantics.py:840-843` | `UAC.md` |
 | No evolution primitives | 1 | Blocks (operator set ruled in q21, not built) | `population/base.py:4-5` | `EXPERIMENTS.md` |
 | Aspatial `INTERACT` takes the first eligible affordance | 1 (Schoolyard aspatial variant) | Friction | `environment/action_executor.py:243`; `substrate/aspatial.py:101-110` | `STRATA.md`, `UAC.md` |
-| Opening hours need a 24-tick day | 1 (Schoolyard variation) | Friction. *Landed since (#121, 00f971ec):* `time_in_window` takes an explicit period (`world/expression/functions.py:2408-2420`). *Not built yet: q32 rules the period comes from `day_length`* | `universe/validation/semantics.py:466-503`; `world/expression/functions.py:1290` | `STRATA.md`, `UAC.md` |
+| Opening hours | 1 (Schoolyard variation) | Resolved | The level clock supplies the period in 0.2.1. | `STRATA.md`, `UAC.md` |
 
-Two things stand out. First, the three gaps that touch every experiment are not world physics at
-all: they are the experiment layer (measure, compare, starter tier). The world half of the kit is
-broadly able to say what a student or a zyjkl author means. Second, the Stellaris case is
+All three experiments benefit from separate measurements, comparisons and a starter
+tier. Episode measures and two-run comparisons are built in 0.2.1. The world half of the kit is
+broadly able to say what a student or a zyjkl author means. The Stellaris case is
 dominated by one ruling, S1, so `AGENTS.md` is the critical path for the motivating example.
 
 ### Hidden defaults met along the way
 
-The "no hidden defaults" rule is mostly honoured: every family the sketches use requires its
-fields. Three exceptions turned up, all in modules the defaults linter whitelists as "To clean up"
-(`.defaults-whitelist.txt:131-134`):
-
-- an affordance's `costs` and `costs_per_tick` default to `{}`, `opening_hours.schedule` to `[]`
-  and `duration_ticks` to `None` (`config/affordances_v2_config.py:58-60, 96-103, 125-129`).
-  *Landed since (#121, 00f971ec):* `costs`, `costs_per_tick` and `opening_hours` are deleted;
-  `duration_ticks=None` stays (`config/affordances_v2_config.py:82-86`), refused where a
-  multi-tick interaction lacks it;
-- a custom action's `source_affordance` defaults to `None` and `writes` to `[]`
-  (`config/actions_config.py:35-45`);
-- a rule write's `phase`, `priority` and `telemetry_label` are derived from the rule when
-  omitted (`docs/config-schemas/rules.md`, "Field Reference").
-
-None changes behaviour in a surprising way ("no cost", "no writes"), but each is a default the
-student never sees. `EXPERIMENTS.md` (settings tiers) is the place to rule on them. q18 rules that
-the compiler enforces no hidden defaults, with the item, action and rule defaults removed in the
-next schema move. *Not built yet: at 00f971ec the action and rule defaults above remain.*
+In 0.2.1, a custom action declares `source_affordance` and `writes` even
+when they are `null` and `[]`. A rule write declares `phase`, `priority`
+and `telemetry_label`. A null requests the [documented derivation](../config-schemas/rules.md).
+Multi-tick affordances still require a duration. Costs and opening hours
+now use commands and expressions.
 
 ---
 
