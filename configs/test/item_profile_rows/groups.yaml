@@ -1,0 +1,41 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+    - name: agent
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        - id: energy
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: A gauge from 0 to 1
+    - name: battery
+      kind: item
+      capacity: 2
+      identity: interchangeable
+      members:
+        - id: charge
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
+          initial_value: 1.0
+          bounds: null
+          description: What a battery has left
+    - {name: BED, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: FOOD, kind: affordance, capacity: 1, identity: observed, members: []}

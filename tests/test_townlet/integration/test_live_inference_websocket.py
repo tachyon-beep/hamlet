@@ -18,12 +18,12 @@ async def test_build_substrate_metadata_grid2d(tmp_path, test_config_pack_path, 
     # Use a writable copy for the no-curiosity declaration.
     import shutil
 
-    from tests.test_townlet.helpers.config_builder import mutate_drive_yaml
+    from tests.test_townlet.helpers.config_builder import mutate_learner_yaml
 
     config_copy = tmp_path / "config_pack"
     shutil.copytree(test_config_pack_path, config_copy)
     if strategy == "none":
-        mutate_drive_yaml(config_copy, lambda data: data["drive"].update(intrinsic={"strategy": "none"}))
+        mutate_learner_yaml(config_copy, lambda data: data["learner"].update(intrinsic={"strategy": "none"}))
 
     server = LiveInferenceServer(
         source_run_id="viewer-test-run",

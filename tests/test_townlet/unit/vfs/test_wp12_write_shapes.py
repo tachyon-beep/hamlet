@@ -17,6 +17,7 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -44,7 +45,7 @@ def _declaration(variable_id: str, scope: str, **extra: Any) -> dict[str, Any]:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -66,10 +67,7 @@ def _pack(
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
 
-    def edit_variables(payload: dict[str, Any]) -> None:
-        payload["variables"]["declarations"].extend(declarations)
-
-    _edit_yaml(pack / "variables.yaml", edit_variables)
+    append_members(pack, declarations)
     if action_write is not None:
 
         def edit_actions(payload: dict[str, Any]) -> None:
@@ -102,6 +100,7 @@ def _action_write(variable_id: str, expression: str, *, condition: str | None = 
 def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | None = None) -> dict[str, Any]:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": "after_effects",
         "condition": condition,
         "writes": [
@@ -111,7 +110,9 @@ def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | N
                 "composition": "additive_delta",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

@@ -9,9 +9,10 @@ and scope semantics. It handles these scope patterns:
 
 The batch is N independent single-agent worlds (S1), so
 ``num_worlds == num_agents`` and world ``i`` is agent ``i``'s world. The world axis is
-engine-internal: an author declares ``scope: global`` (or ``affordance``) and reads it as
-one value (one row per affordance) in their world. No reader or writer reduces across
-worlds. Every scope with registry storage therefore leads with the batch axis.
+engine-internal. A world variable in ``variables.declarations`` has one value per
+world. A member shared by the affordance groups has one row per affordance in
+that world. Every scope with registry storage leads with the batch axis.
+No reader or writer reduces across worlds.
 
 Item-scope state lives in the item arena (``item_vfs``), not in ordinary storage.
 """
@@ -22,7 +23,7 @@ import math
 import os
 import threading
 import weakref
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from copy import deepcopy
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ import torch
 
 from townlet.vfs.access_policy import validate_static_access
 from townlet.vfs.bounds import clamp_where, world_cells
+from townlet.vfs.limits import MAX_TENSOR_ELEMENTS
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableDef, VariableScope, agent_state_roster
 from townlet.vfs.schema_hashes import compute_variable_schema_hash
@@ -170,6 +172,8 @@ class VariableRegistry:
         items_per_world: int = 0,
         item_profiles: dict[str, Any] | None = None,
         num_affordances: int = 0,
+        *,
+        day_length: int | None = None,
     ):
         """Initialize variable registry.
 
@@ -177,8 +181,9 @@ class VariableRegistry:
             variables: List of variable definitions
             num_agents: Number of agents in the environment
             device: PyTorch device (cpu or cuda)
-            items_per_world: Item-arena rows per world (`token_spec.item_capacity`)
+            items_per_world: Item-arena rows per world (the group table's `arena_rows`)
             item_profiles: Compiled item profiles (profile_name → CompiledItemProfile)
+            day_length: Resolved period of the active level clock, in ticks, or None without a clock
             num_affordances: Affordances per world (affordance-scope storage is [num_worlds, num_affordances, ...])
         """
         self.num_agents = num_agents
@@ -195,10 +200,11 @@ class VariableRegistry:
         self.items_per_world = items_per_world
         self.max_items = self.num_worlds * items_per_world
         self.num_affordances = num_affordances
+        self.day_length = day_length
         self.device = device
         self.item_profiles: dict[str, Any] = item_profiles or {}  # Store compiled profiles
         # Guardrail for tensor allocations
-        self._max_tensor_elements = 1_000_000
+        self._max_tensor_elements = MAX_TENSOR_ELEMENTS
 
         # Store variable definitions by ID, guarding against duplicate IDs
         self._definitions: dict[str, VariableDef] = {}
@@ -528,8 +534,8 @@ class VariableRegistry:
                 return base_default.clone()
             prefix_shape = shape[:-1]
             return base_default.reshape((1,) * len(prefix_shape) + (base_default.shape[0],)).expand(shape).clone()
-        if var_def.type == "bool":
-            return torch.full(shape, var_def.default, device=self.device, dtype=torch.bool)
+        if var_def.type in ("bool", "int"):
+            return torch.full(shape, var_def.default, device=self.device, dtype=self._storage_dtype(var_def))
         raise ValueError(f"Unsupported variable type: {var_def.type}")
 
     def _per_affordance_rows(self, var_def: VariableDef, shape: tuple[int, ...]) -> torch.Tensor:
@@ -563,7 +569,7 @@ class VariableRegistry:
             affordance scalar: (num_worlds, num_affordances)
         """
         prefix_shape = self._scope_prefix_shape(var_def)
-        if var_def.type in ("scalar", "bool", "agent_ref", "item_ref", "affordance_ref", "effect_ref"):
+        if var_def.type in ("scalar", "int", "bool", "agent_ref", "item_ref", "affordance_ref", "effect_ref"):
             return prefix_shape
         if var_def.type in ("tensor1d", "tensor2d", "tensor3d", "tensorNd"):
             if not var_def.shape:
@@ -601,6 +607,16 @@ class VariableRegistry:
                 "Item-scoped state requires an item arena and a declared item profile; it cannot enter ordinary registry storage."
             )
         raise ValueError(f"Unsupported variable scope: {var_def.scope}")
+
+    def read_world_scalar(self, variable_id: str, *, world: int, reader: str) -> float:
+        """Read one final sample without copying a full vector for each closing world."""
+        self.authorize_read(variable_id, reader=reader)
+        if type(world) is not int or not 0 <= world < self.num_worlds:
+            raise ValueError(f"Invalid world row {world!r}")
+        tensor = self._storage[variable_id]
+        if tensor.shape != (self.num_worlds,) or tensor.dtype != torch.float32:
+            raise ValueError(f"Variable {variable_id!r} must hold one float32 scalar per world")
+        return float(tensor[world].item())
 
     def get(self, variable_id: str, reader: str) -> torch.Tensor:
         """Get variable value with access control.
@@ -729,15 +745,15 @@ class VariableRegistry:
             if var_def.initial_value_mode in ("random_normal", "random_uniform"):
                 self._write_storage(var_id, self._build_storage_tensor(var_def, draws))
 
-    def reset_tick_scoped(self, draws: DrawInstant) -> None:
-        """Re-initialize tick-lifetime variables."""
-        self._reset_lifetimes({"tick"}, draws)
+    def reset_tick_scoped(self, draws: DrawInstant, *, live: torch.Tensor) -> None:
+        """Re-initialize tick state only in worlds taking this step."""
+        self._reset_lifetimes({"tick"}, draws, live)
 
     def reset_episode_scoped(self, draws: DrawInstant) -> None:
         """Re-initialize tick- and episode-lifetime variables; persistent state is kept."""
-        self._reset_lifetimes({"tick", "episode"}, draws)
+        self._reset_lifetimes({"tick", "episode"}, draws, None)
 
-    def _reset_lifetimes(self, lifetimes: AbstractSet[str], draws: DrawInstant) -> None:
+    def _reset_lifetimes(self, lifetimes: AbstractSet[str], draws: DrawInstant, live: torch.Tensor | None) -> None:
         """A reset IS re-initialization: the declared initializer runs again.
 
         A literal or deterministic mode (zeros/ones/eye) therefore restores the same
@@ -748,7 +764,10 @@ class VariableRegistry:
         """
         for var_id, var_def in self._definitions.items():
             if str(var_def.lifetime) in lifetimes:
-                self._write_storage(var_id, self._build_storage_tensor(var_def, draws))
+                value = self._build_storage_tensor(var_def, draws)
+                if live is not None:
+                    value = torch.where(world_cells(live, value), value, self._storage[var_id])
+                self._write_storage(var_id, value)
 
     def _persistent_ids(self) -> tuple[str, ...]:
         return tuple(var_id for var_id, var_def in self._definitions.items() if str(var_def.lifetime) == "persistent")
@@ -1078,7 +1097,7 @@ class VariableRegistry:
             raise ValueError(
                 f"Item arena [{self.num_worlds} worlds x {self.items_per_world} item slots, {max_vars} profile variables] "
                 f"needs {arena_elements} elements, which exceeds max supported elements ({self._max_tensor_elements}). "
-                "Reduce num_agents, max_items_in_world / max_items_per_agent, or the item-profile variable count."
+                "Reduce the world batch size, items.arena_capacity or the number of variables in the largest item group."
             )
 
         self.item_vfs = torch.zeros(
@@ -1159,7 +1178,7 @@ class VariableRegistry:
         """Write item variable value.
 
         Args:
-            profile_name: Item profile name (e.g., "medical", "food")
+            profile_name: Compiled profile name matching the item group (e.g., "medkit", "apple")
             var_name: Variable name
             value: New value
             vfs_index: Item VFS index (row in item_vfs tensor)
@@ -1198,7 +1217,7 @@ class VariableRegistry:
         """Read item variable value.
 
         Args:
-            profile_name: Item profile name (e.g., "medical", "food")
+            profile_name: Compiled profile name matching the item group (e.g., "medkit", "apple")
             var_name: Variable name
             vfs_index: Item VFS index (row in item_vfs tensor)
 
@@ -1220,6 +1239,33 @@ class VariableRegistry:
             raise KeyError(f"Variable '{var_name}' not found in profile '{profile_name}'. Available: {list(profile_vars.keys())}")
         var_idx = profile_vars[var_name]
         return self.item_vfs[vfs_index, var_idx].item()
+
+    def read_item_rows(self, var_name: str, rows: Sequence[tuple[str, int]], *, reader: str) -> torch.Tensor:
+        """Gather a shared member by (profile, arena row) in the caller's order.
+
+        Each profile can put the same member in a different column. Check every
+        binding before touching storage, then restore the declared storage dtype.
+        """
+        if not rows or len(rows) > self._max_tensor_elements:
+            raise ValueError(f"Invalid item read batch size {len(rows)}")
+        columns: dict[str, int] = {}
+        for profile, index in rows:
+            if profile not in columns:
+                self.authorize_item_read(profile, var_name, reader=reader)
+                columns[profile] = self.item_profile_map[profile][var_name]
+            self._validate_item_row(profile, index)
+        if self.item_vfs is None:
+            raise RuntimeError("Item VFS storage not allocated")
+        types = {self.item_profile_type_map[profile][var_name] for profile in columns}
+        if len(types) != 1:
+            raise ValueError(f"Item member {var_name!r} must have one type across all selected profiles")
+        indices = torch.tensor([index for _, index in rows], dtype=torch.long, device=self.device)
+        if len(columns) == 1:
+            values = self.item_vfs[:, columns[rows[0][0]]].index_select(0, indices)
+        else:
+            offsets = torch.tensor([columns[profile] for profile, _ in rows], dtype=torch.long, device=self.device)
+            values = self.item_vfs[indices, offsets]
+        return values.to(dtype=storage_dtype(types.pop()))
 
     def register_item_instance(self, vfs_index: int, profile_name: str) -> None:
         """Register mapping from vfs_index to profile for an item instance.

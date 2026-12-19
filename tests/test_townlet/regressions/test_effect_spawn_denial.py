@@ -8,19 +8,24 @@ import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
 from tests.test_townlet.helpers.meter_registry import meter_registry
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
+from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsAppearanceConfig
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
+from townlet.effects.programs import CompiledItemType, ItemCatalogProgram
 from townlet.effects.scheduler import Scheduler
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.effects.streams import CommandStreams
+from townlet.items.manager import ItemManager
+from townlet.vfs.collections import CollectionSpec
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.vfs.registry import VariableRegistry
 from townlet.world.expression import ExpressionParser
 
 
-def _setup(policy: str) -> tuple[EffectManager, VariableRegistry, dict[str, torch.Tensor]]:
+def _setup(policy: str, *, items_per_world: int = 2) -> tuple[EffectManager, VariableRegistry, dict[str, torch.Tensor]]:
     profiles = {
         profile: CompiledItemProfile(
             profile_name=profile,
@@ -40,7 +45,7 @@ def _setup(policy: str) -> tuple[EffectManager, VariableRegistry, dict[str, torc
         for profile, writers in [("writable", ("engine",)), ("sealed", ())]
     }
     # Each world's agent carries an energy meter as registry state; `bars` holds its live view.
-    registry, bars = meter_registry({"energy": torch.full((2,), 3.0)}, items_per_world=2, item_profiles=profiles)
+    registry, bars = meter_registry({"energy": torch.full((2,), 3.0)}, items_per_world=items_per_world, item_profiles=profiles)
     for index, profile in enumerate(profiles):
         registry._initialize_item_row(profile, index)
         registry.register_item_instance(index, profile)
@@ -112,15 +117,35 @@ def test_denied_item_spawn_cannot_leave_a_live_effect(entry: str) -> None:
     assert manager.next_instance_ids == [0, 0]
 
 
+@pytest.mark.parametrize("hook", ["on_spawn", "on_interrupt"])
+def test_denied_replacement_never_draws_a_duration(hook: str) -> None:
+    manager, registry, _ = _setup("replace")
+    original = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
+    assert original is not None
+    definition = manager.catalog.effects["charging"]
+    definition.duration = "where(uniform() < 0.5, 2, 3)"
+    definition.duration_program = command_compiler({"item.charge": "float"}, item=True).compile_duration(
+        definition.duration, "duration", definition.id
+    )
+    setattr(definition, hook, [_write("item.charge", "4.0")])
+    rng = manager.streams.world_rng(0, torch.device("cpu"))
+    before = rng.get_state()
+    with pytest.raises(PermissionError, match="sealed"):
+        manager.spawn_effect("charging", 1, 1.0, 1, vfs_registry=registry)
+    assert torch.equal(rng.get_state(), before)
+    assert manager.get_all_active_effects() == [original]
+
+
 @pytest.mark.parametrize(
     "policy, denied_hook", [("stack", "on_spawn"), ("merge", "on_interrupt"), ("replace", "on_interrupt"), ("replace", "on_spawn")]
 )
 def test_denied_reapplication_preserves_existing_effect_and_all_state(policy: str, denied_hook: str) -> None:
     manager, registry, bars = _setup(policy)
     existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
+    assert existing is not None
     existing.duration_remaining = 3
     existing.elapsed_ticks = 2
-    manager.scheduler.schedule([_write("energy", "5.0")], 4, scope="item", entity_id=1)
+    manager.scheduler.schedule([_write("energy", "5.0")], 4, scope="item", entity_id=1, world=0)
     effect = manager.catalog.effects["charging"]
     setattr(effect, denied_hook, _pipeline_with_denial())
     if policy == "replace" and denied_hook == "on_spawn":
@@ -156,6 +181,7 @@ def test_item_spawn_authorizes_the_resolved_profile() -> None:
 def test_reapplication_does_not_authorize_unused_spawn_hook(policy: str) -> None:
     manager, registry, bars = _setup(policy)
     existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
+    assert existing is not None
     existing.duration_remaining = 2
     manager.catalog.effects["charging"].on_spawn = [_write("item.charge", "9.0")]
     reapplied = manager.spawn_effect("charging", 1, 0.5, 1, vfs_registry=registry)
@@ -198,12 +224,163 @@ def _add_child(manager: EffectManager) -> None:
     )
 
 
+def _with_items() -> tuple[EffectManager, ItemManager, VariableRegistry]:
+    effects, registry, _ = _setup("stack", items_per_world=4)
+    _add_child(effects)
+    kinds = ("writable", "sealed")
+    definitions = tuple(
+        CompiledItemType(
+            id=kind,
+            item_profile=kind,
+            name=kind,
+            icon="*",
+            duration=None,
+            cooldown=None,
+            capacity=2,
+            programs={},
+        )
+        for kind in kinds
+    )
+    items = ItemManager(
+        catalog=ItemCatalogProgram(
+            item_types=definitions,
+            max_items_in_world=3,
+            arena_capacity=4,
+            projection="tools",
+            actions=(),
+            collections=(
+                CollectionSpec("agent", "agent", "tools", 1, kinds),
+                CollectionSpec("agent", "agent", "watchlist", 2, kinds),
+                CollectionSpec("writable", "item", "contents", 2, ("sealed",)),
+                CollectionSpec("sealed", "item", "related", 1, ("writable",)),
+            ),
+        ),
+        items_per_world=4,
+        world_context=item_world_context(2),
+        substrate=make_grid2d_substrate(),
+        device="cpu",
+        vfs_registry=registry,
+        effect_manager=effects,
+        scheduler=effects.scheduler,
+    )
+    for index, kind in enumerate(kinds):
+        registry.unregister_item_instance(index)
+        item = items.spawn_item(0, kind, (index, 0), current_tick=0)
+        assert item is not None and item.vfs_index == index
+    return effects, items, registry
+
+
+def test_denied_cascade_releases_its_group_capacity_and_reuses_the_same_row_and_id(monkeypatch) -> None:
+    effects, items, registry = _with_items()
+    _, control, _ = _with_items()
+    for manager in (items, control):
+        assert manager.collections.add(0, "tools", manager.live_items[0], slot=None, owner=None)
+        assert manager.unplace(0) is manager.live_items[0]
+    expected = control.spawn_item(0, "writable", (2, 0), current_tick=3)
+    assert expected is not None
+    # One live writable item, capacity two. One spawn succeeds and one is refused
+    # before the child attempts its forbidden write to the other group.
+    effects.catalog.effects["charging"].on_spawn = [
+        CommandNode(type=CommandType.SPAWN_ITEM, item_type="writable", quantity=2, position=[2, 0]),
+        _child_spawn("1 + 0"),
+    ]
+    attempts = []
+    spawn = items.spawn_item
+
+    def observe(*args, **kwargs):
+        result = spawn(*args, **kwargs)
+        attempts.append(None if result is None else (result.vfs_index, result.instance_id))
+        return result
+
+    monkeypatch.setattr(items, "spawn_item", observe)
+    with pytest.raises(PermissionError, match="sealed"):
+        effects.spawn_effect("charging", 0, 1.0, 2, vfs_registry=registry, item_manager=items)
+    expected_ids = (expected.vfs_index, expected.instance_id)
+    assert attempts == [expected_ids, None]
+    assert items.capacity_refusals() == {}
+    actual = spawn(0, "writable", (2, 0), current_tick=3)
+    assert actual is not None and (actual.vfs_index, actual.instance_id) == expected_ids
+
+
+def test_denied_cascade_restores_a_removed_item_and_its_references_effects_and_timers(monkeypatch) -> None:
+    effects, items, registry = _with_items()
+    item = items.live_items[0]
+    sealed = items.worlds[0].by_row[1]
+    collections = items.collections
+    assert collections.add(0, "tools", item, slot=0, owner=None)
+    assert items.attach_item(0, index=0, is_item=False) is item
+    assert items.attach_item(sealed.instance_id, index=item.vfs_index, is_item=True) is sealed
+    assert collections.add(0, "watchlist", item, slot=1, owner=None)
+    assert collections.add(0, "item.contents", sealed, slot=1, owner=item)
+    assert collections.add(0, "item.related", item, slot=0, owner=sealed)
+    items.catalog.item_types[0].cooldown = 3
+    items.set_appearance_config(
+        ItemsAppearanceConfig(
+            version="1.0",
+            items=[
+                ItemAppearanceRuleConfig(
+                    item_type=item.item_type,
+                    spawn_count=1,
+                    placement={"mode": "random"},
+                    when=None,
+                    max_total=None,
+                    schedule={"type": "periodic", "period": 5},
+                )
+            ],
+        )
+    )
+    world = items.worlds[0]
+    world.cooldown_until["writable"] = 1
+    world.respawn_timers["writable"] = 16
+    by_row, live = world.by_row, items.live_items
+    original_effect = effects.spawn_effect("charging", 0, 1.0, 0, vfs_registry=registry, item_manager=items)
+    effects.scheduler.schedule([_write("energy", "4.0")], 4, scope="item", entity_id=0, world=0)
+    delayed = effects.scheduler.pending[4]
+    slots = collections.slots("tools", owner_group=None)
+    before = registry.item_vfs.clone()
+    # The parent runs on row 1, removes row 0, then a child on row 1 is denied.
+    effects.catalog.effects["charging"].on_spawn = [
+        CommandNode(type=CommandType.FOR_EACH, collection="tools", body=[CommandNode(type=CommandType.REMOVE_ITEM)]),
+        _child_spawn("1 + 0"),
+    ]
+    removed = []
+    despawn = items.despawn_item
+
+    def observe(instance_id, current_tick):
+        despawn(instance_id, current_tick)
+        removed.append(instance_id)
+        assert 0 not in by_row and 0 not in live and 0 in world.free_rows
+        assert items.spatial_origin(item) is None and items.spatial_origin(sealed) is None
+        assert collections.items(0, "watchlist", owner=None) == ()
+        assert collections.items(0, "item.related", owner=sealed) == ()
+        assert not effects.scheduler.pending and 0 not in effects.item_effects
+        assert world.cooldown_until == {"writable": 5} and world.respawn_timers == {"writable": 7}
+
+    monkeypatch.setattr(items, "despawn_item", observe)
+    with pytest.raises(PermissionError, match="sealed"):
+        effects.spawn_effect("charging", 1, 1.0, 2, vfs_registry=registry, item_manager=items)
+    assert removed == [0]
+    assert world.by_row is by_row and items.live_items is live and items.collections is collections
+    assert live[0] is by_row[0] is item
+    assert items.spatial_origin(item) == items.spatial_origin(sealed) == 0 and not items.is_placed(item)
+    assert torch.equal(collections.slots("tools", owner_group=None), slots)
+    assert collections.get(0, "watchlist", 1, owner=None) is item
+    assert collections.get(0, "item.contents", 1, owner=item) is sealed
+    assert collections.get(0, "item.related", 0, owner=sealed) is item
+    assert world.free_rows == {2, 3}
+    assert world.cooldown_until == {"writable": 1} and world.respawn_timers == {"writable": 16}
+    assert effects.item_effects[0][0] is original_effect and effects.scheduler.pending[4] is delayed
+    assert registry.get_item_profile_for_index(0) == "writable" and torch.equal(registry.item_vfs, before)
+
+
 @pytest.mark.parametrize("policy", ["stack", "merge", "replace"])
-def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str) -> None:
+def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str, monkeypatch) -> None:
+    monkeypatch.setattr("townlet.effects.scheduler.MAX_SCHEDULED_ITEMS", 2)
     manager, registry, bars = _setup(policy)
     _add_child(manager)
     existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
-    manager.scheduler.schedule([_write("energy", "5.0")], 4, scope="item", entity_id=1)
+    assert existing is not None
+    manager.scheduler.schedule([_write("energy", "5.0")], 4, scope="item", entity_id=1, world=0)
     pending_list = manager.scheduler.pending[4]
     scope_list = manager.item_effects[1]
     energy = bars["energy"]
@@ -230,6 +407,12 @@ def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str
     assert manager.item_effects[1] is scope_list
     assert manager.scheduler.pending == {4: pending_list}
     assert manager.scheduler.pending[4] is pending_list
+    # The denied descendant must return its one reservation, preserving
+    # the original pending block and the other world's independent budget.
+    manager.scheduler.schedule([], 3, world=0)
+    with pytest.raises(RuntimeError, match="exceed cap"):
+        manager.scheduler.schedule([], 3, world=0)
+    manager.scheduler.schedule([], 3, world=1)
     assert asdict(existing) == before_effect
     assert manager.next_instance_ids == [1, 0]
     assert torch.equal(torch.get_rng_state(), before_rng)

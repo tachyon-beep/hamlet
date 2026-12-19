@@ -63,7 +63,7 @@ The central fixture surface is `tests/test_townlet/conftest.py`, with additional
 Common fixtures include:
 
 - `cpu_device` and `device` for deterministic CPU runs or CUDA-aware tests.
-- `test_config_pack_path` for the canonical v2.1 test config pack.
+- `test_config_pack_path` for the canonical test config pack.
 - `config_pack_factory` / temporary config-pack helpers for isolated config mutations.
 - Environment fixtures such as `basic_env`, `pomdp_env`, `temporal_env`, and `multi_agent_env`.
 - Training fixtures such as replay buffers, curricula, exploration strategies, and vectorized populations.

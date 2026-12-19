@@ -1,0 +1,10 @@
+level:
+  progress_measure: null
+  active_vision: global
+  vision_range: null
+  active_temporal: true
+  day_length: {period_of: day_phase}
+  episode: {time_limit: 100}
+  enabled_affordances: [NIGHT, LATE, DAY]
+  enabled_actions:
+    custom: [WAIT]

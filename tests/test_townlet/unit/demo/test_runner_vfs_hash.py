@@ -8,7 +8,6 @@ import torch
 
 from tests.test_townlet.integration.test_checkpointing import write_unbound_checkpoint
 from tests.test_townlet.integration.test_live_inference_checkpoint_identity import LEVEL, _copy_pack
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo import live_inference
 from townlet.demo import runner as runner_module
 from townlet.demo.live_inference import LiveInferenceServer
@@ -27,7 +26,6 @@ def completed_runner(tmp_path, monkeypatch):
         db_path=tmp_path / "run.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=7,
-        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         level_name=LEVEL,
     ) as runner:
         runner.run()
@@ -83,7 +81,6 @@ async def test_both_checkpoint_consumers_call_the_shared_identity_guard(complete
                     db_path=runner.db_path,
                     checkpoint_dir=runner.checkpoint_dir,
                     max_episodes=7,
-                    world_roster=runner.world_roster,
                     level_name=LEVEL,
                 ) as receiver:
                     receiver.run()

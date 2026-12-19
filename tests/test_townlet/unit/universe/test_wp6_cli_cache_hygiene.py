@@ -20,7 +20,7 @@ from townlet.universe import __main__ as cli
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.declarations import DeclarationStore
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 
 LEVEL = "L0_test"
 
@@ -45,14 +45,14 @@ def _artifact(pack: Path) -> Path:
 
 
 def _count_lowerings(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
-    original = RawConfigsV21.from_declarations
+    original = ParsedPack.from_declarations
     counter = {"calls": 0}
 
-    def _wrapped(_cls: type[RawConfigsV21], store: DeclarationStore) -> RawConfigsV21:
+    def _wrapped(_cls: type[ParsedPack], store: DeclarationStore) -> ParsedPack:
         counter["calls"] += 1
         return original(store)
 
-    monkeypatch.setattr(RawConfigsV21, "from_declarations", classmethod(_wrapped))
+    monkeypatch.setattr(ParsedPack, "from_declarations", classmethod(_wrapped))
     return counter
 
 

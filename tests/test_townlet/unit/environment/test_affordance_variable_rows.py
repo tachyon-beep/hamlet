@@ -132,11 +132,14 @@ def test_each_row_binds_its_affordance_slot_with_no_slot_index_in_the_payload(un
 def test_an_unexposed_affordance_scope_variable_adds_no_row(universe: CompiledUniverse, tmp_path: Path) -> None:
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "variables.yaml"
+    path = pack / "groups.yaml"
     document = yaml.safe_load(path.read_text())
-    declaration = next(d for d in document["variables"]["declarations"] if d["id"] == "yield_amount")
-    declaration["exposed_to"] = []
-    del declaration["normalization"]
+    for group in document["groups"]["groups"]:
+        if group["kind"] == "affordance":
+            declaration = next(d for d in group["members"] if d["id"] == "yield_amount")
+            declaration["exposed_to"] = []
+            del declaration["normalization"]
+            del declaration["semantic_type"]
     path.write_text(yaml.safe_dump(document, sort_keys=False))
     hidden = UniverseCompiler().compile(pack, use_cache=False).get_level(PARTIAL).token_spec
     exposed = universe.get_level(PARTIAL).token_spec

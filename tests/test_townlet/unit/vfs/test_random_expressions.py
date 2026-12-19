@@ -19,6 +19,7 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.expression import evaluate_profile
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
 from townlet.config.world_roster import WorldRosterDeclaration
@@ -73,7 +74,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "scope": scope,
         "type": type_,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -87,6 +88,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
 def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | None = None, composition: str = "overwrite") -> dict:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": "after_effects",
         "condition": condition,
         "writes": [
@@ -96,7 +98,9 @@ def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | N
                 "composition": composition,
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -112,10 +116,7 @@ def _pack(
 ) -> Path:
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "variables.yaml"
-    payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"] += declarations
-    path.write_text(yaml.safe_dump(payload, sort_keys=False))
+    append_members(pack, declarations)
     if rules is not None:
         append_rules(pack, rules)
     if advance_writes is not None:
@@ -153,6 +154,7 @@ RANDOM_DECLARATIONS = [
         "weather",
         scope="global",
         expression="where(tick % 4 == 0, uniform(0.0, 3.0), lag(weather, 1))",
+        semantic_type="custom",
         exposed_to=["agent"],
         normalization=MINMAX,
     ),
@@ -464,6 +466,7 @@ def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
             literals=program.bind_literals(torch.device("cpu")),
             variable_bounds={},
+            day_length=None,
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),
@@ -474,6 +477,7 @@ def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
             literals=program.bind_literals(torch.device("cpu")),
             variable_bounds={},
+            day_length=None,
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),

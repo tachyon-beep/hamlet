@@ -10,6 +10,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -21,15 +22,14 @@ def _copy_l5_pack(tmp_path: Path, name: str) -> Path:
     """L5 plus one rule-writable agent-scope variable, ``reputation`` (initial 0.5)."""
     target = tmp_path / name
     shutil.copytree(Path("configs") / LEVEL_NAME, target, ignore=shutil.ignore_patterns(".compiled"))
-    variables_path = target / "variables.yaml"
+    variables_path = target / "groups.yaml"
     payload = yaml.safe_load(variables_path.read_text())
-    payload["variables"]["declarations"].append(
+    agent_members(payload).append(
         {
             "id": "reputation",
-            "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -47,12 +47,15 @@ def _write_transition_rule(config_dir: Path, *, variable_id: str = "reputation",
         "rules": [
             {
                 "id": "constant_reputation_delta",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": None,
                 "writes": [
                     {
                         "variable_id": variable_id,
-                        "effect": "reputation_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "reputation_delta",
                         "expression": str(delta),
                         "composition": "additive_delta",
                         "condition": None,
@@ -106,12 +109,15 @@ def test_transition_rules_typo_key_fails_at_load_not_silently(tmp_path: Path) ->
         "rules": [
             {
                 "id": "constant_reputation_delta",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": None,
                 "writes": [
                     {
                         "variable_id": "reputation",
-                        "effect": "reputation_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "reputation_delta",
                         "expression": "0.1",
                         "composition": "additive_delta",
                         "clamp": [0.0, 1.0],

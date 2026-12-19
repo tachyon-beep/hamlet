@@ -16,6 +16,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 
@@ -38,10 +39,9 @@ def _dump(path: Path, payload: Any) -> None:
 def _variable(variable_id: str) -> dict:
     return {
         "id": variable_id,
-        "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -60,13 +60,14 @@ def _pack(root: Path, *, stage: str, commands: list[dict], medkit: dict | None =
     _dump(pack / "stratum.yaml", stratum)
 
     variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"] += [_variable(name) for name in COUNTERS]
+    groups = _yaml(pack / "groups.yaml")
+    agent_members(groups).extend(_variable(name) for name in COUNTERS)
+    _dump(pack / "groups.yaml", groups)
     variables["variables"]["declarations"].append(
         {
             "id": "day_phase",
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
-            "scope": "global",
             "type": "scalar",
             "lifetime": "episode",
             "semantic_type": "temporal",
@@ -80,10 +81,10 @@ def _pack(root: Path, *, stage: str, commands: list[dict], medkit: dict | None =
     _dump(pack / "variables.yaml", variables)
 
     level = pack / "levels" / LEVEL
-    curriculum = _yaml(level / "curriculum.yaml")
-    curriculum["curriculum"]["active_temporal"] = True
-    curriculum["curriculum"]["day_length"] = {"period_of": "day_phase"}
-    _dump(level / "curriculum.yaml", curriculum)
+    level_doc = _yaml(level / "level.yaml")
+    level_doc["level"]["active_temporal"] = True
+    level_doc["level"]["day_length"] = {"period_of": "day_phase"}
+    _dump(level / "level.yaml", level_doc)
 
     affordances = _yaml(level / "affordances.yaml")
     (station,) = affordances["affordances"]["affordances"]
@@ -151,7 +152,7 @@ def test_a_multi_tick_spawn_checks_the_cooldown_at_the_world_tick(tmp_path: Path
 
     Item lifetimes advance with the clock at the end of a step, so the medkit that is gone
     after a step expired at the tick that step advanced to."""
-    commands = [{"spawn_item": "medkit", "position": "target", "quantity": 1}]
+    commands = [{"spawn_item": "medkit", "position": "target", "quantity": 1, "do": []}]
     env, step = _start(_pack(tmp_path, stage="per_tick", commands=commands, medkit={"duration": 2, "cooldown": 3}))
 
     def medkits() -> list[int]:

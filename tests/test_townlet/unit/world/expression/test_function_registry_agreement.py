@@ -44,11 +44,18 @@ SCHEMA = {
     "n": "vecNf",
     "sites": "tensor2d",
     "started": "int",
+    "owner": "agent_ref",
 }
 
 # One expression per registered function. Every row carries a per-agent argument so the
 # shape half of the contract is exercised, not just the dtype half.
 CASES: dict[str, str] = {
+    "count": "count(kit, apple)",
+    "contains": "contains(kit, item)",
+    "capacity": "capacity(Locker.box)",
+    "occupied": "occupied(kit, 0)",
+    "located": "located(item)",
+    "placed": "placed(item)",
     # Math
     "max": "max(f, g)",
     "min": "min(i, 2)",
@@ -80,14 +87,15 @@ CASES: dict[str, str] = {
     "argmin": "argmin(f, g)",
     "argmax": "argmax(f, 0.5)",
     "count_where": "count_where(b, true)",
-    # Agent reductions (one agent per world: each world's value is its agent's)
-    "sum_agents": "sum_agents(f)",
-    "min_agents": "min_agents(f - 0.5)",
-    "max_agents": "max_agents(i)",
-    "mean_agents": "mean_agents(i)",
-    "any_agents": "any_agents(b)",
-    "all_agents": "all_agents(f > 0.2)",
+    # Agent reductions (one candidate per world, filtered by b)
+    "sum_over": "sum_over(f, where: b, empty: 0.0)",
+    "min_over": "min_over(f - 0.5, where: b, empty: 0.0)",
+    "max_over": "max_over(i, where: b, empty: 0)",
+    "mean_over": "mean_over(i, where: b, empty: 0.0)",
+    "any_over": "any_over(b, where: b, empty: false)",
+    "all_over": "all_over(f > 0.2, where: b, empty: true)",
     # Logic and masks
+    "is_null": "is_null(owner)",
     "all": "all(b, b)",
     "any": "any(b, true)",
     "xor": "xor(b, f > 0.5)",
@@ -101,9 +109,8 @@ CASES: dict[str, str] = {
     "normal_dist": "normal_dist(f, 0.1)",
     "uniform": "uniform(f, 1.0)",
     "perlin_noise": "perlin_noise(f, g)",
-    "simplex_noise": "simplex_noise(f, g, 3)",
     # Temporal
-    "time_in_window": "time_in_window(i, 1, 3, 24)",
+    "time_in_window": "time_in_window(i, 1, 3)",
     "phase_sin": "phase_sin(i, 24.0)",
     "phase_cos": "phase_cos(i, 24)",
     "lag": "lag(f, 1)",
@@ -125,6 +132,7 @@ CASES: dict[str, str] = {
     "direction_to_affordance": 'direction_to_affordance("WORK")',
     "completed": 'completed("WORK")',
     "interacted": 'interacted("WORK")',
+    "interaction_progress": 'interaction_progress("WORK")',
     "acted": 'acted("WORK")',
     "acted_movement": "acted_movement()",
     "fraction": "fraction(f)",
@@ -145,9 +153,9 @@ MIXED_CASES: dict[str, str] = {
     "sign": "sign(i - 2)",
     "min_all": "min_all(i, f)",
     "max_all": "max_all(i, 0.5)",
-    "sum_agents": "sum_agents(i)",
-    "min_agents": "min_agents(i)",
-    "max_agents": "max_agents(f)",
+    "sum_over": "sum_over(i, where: b, empty: 0)",
+    "min_over": "min_over(i, where: b, empty: 0)",
+    "max_over": "max_over(f, where: b, empty: 0.0)",
     "where": "where(b, i, 0.5)",
     "masked_add": "masked_add(i, 0.5, b)",
     "masked_set": "masked_set(i, 0.5, b)",
@@ -183,6 +191,7 @@ def make_context() -> ExecutionContext:
         "n": torch.zeros(BATCH, 5),
         "sites": SITES.clone(),
         "started": torch.tensor([3, 7, 9]),
+        "owner": torch.tensor([0, -1, 2]),
     }
     history = TemporalHistory({"vfs.f": 4, "vfs.b": 4, "vfs.i": 4}, torch.device("cpu"))
     history.seed(
@@ -190,7 +199,9 @@ def make_context() -> ExecutionContext:
     )
     return expression_context(
         Frame(BATCH, ()),
+        collection_read=lambda op, path, arg: bars["i" if op in ("count", "capacity") else "b"],
         schema=SCHEMA,
+        day_length=24,
         bars=bars,
         vfs=vfs,
         temporal={},
@@ -205,6 +216,8 @@ def make_context() -> ExecutionContext:
             torch.tensor([0, 0, -1]),
             {"WORK": 0},
             ActionsTaken(torch.tensor([1, -1, 0]), {"WAIT": 0, "WORK": 1}, torch.tensor([False, False, False])),
+            ticks=torch.tensor([0, 2, 0]),
+            durations={"WORK": 3},
         ),
     )
 
@@ -286,6 +299,64 @@ def _assert_agreement(expression: str) -> None:
             assert value.shape[1] == 2
     else:
         assert tuple(value.shape) == (BATCH,), f"{expression}: declared {declared}, shape {tuple(value.shape)}"
+
+
+@pytest.mark.parametrize(
+    "choice",
+    [
+        "where(true, i, owner)",
+        "if true then owner else i",
+        "where(b, where(b, i, -1), owner)",
+        "if b then owner else (if b then -1 else i)",
+        "where(b, owner, 0)",
+        "where(b, owner, agent_id * 0)",
+        "where(b, item.held, agent_id)",
+        "masked_set(owner, i, b)",
+        "masked_set(owner, where(b, i, owner), b)",
+    ],
+)
+def test_reference_choice_cannot_turn_an_arbitrary_int_into_a_reference(choice: str) -> None:
+    schema = {**SCHEMA, "agent_id": "int", "item.held": "item_ref"}
+    with pytest.raises(TypeCheckError, match="agent_ref|item_ref"):
+        TypeChecker(schema).check(ExpressionParser().parse(f"is_null({choice})"))
+
+
+@pytest.mark.parametrize(
+    "choice",
+    [
+        "where(b, owner, -1)",
+        "if b then owner else (0 - 1)",
+        "if b then (if b then -1 else agent_id) else owner",
+        "where(b, item.held, -1)",
+        "where(b, agent_id, owner)",
+        "masked_set(owner, where(b, -1, owner), b)",
+    ],
+)
+def test_reference_choice_accepts_only_proven_world_local_values(choice: str) -> None:
+    schema = {**SCHEMA, "agent_id": "int", "item.held": "item_ref"}
+    assert TypeChecker(schema).check(ExpressionParser().parse(f"is_null({choice})")) == "bool"
+
+
+@pytest.mark.parametrize("kind", ["agent_ref", "item_ref", "affordance_ref", "effect_ref"])
+def test_is_null_distinguishes_the_null_reference_from_row_zero_and_assigned_rows(kind: str) -> None:
+    frame = Frame(3, ())
+    schema = {"item.owner": kind}
+    ast = ExpressionParser().parse("is_null(item.owner)")
+    assert TypeChecker(schema).check(ast) == "bool"
+    context = expression_context(frame, schema=schema, bars={}, vfs={}, temporal={}, item_state={"owner": torch.tensor([0, -1, 2])})
+    assert Evaluator(frame, context).settled(ast).tolist() == [False, True, False]
+
+
+@pytest.mark.parametrize("arg", ["-1", "i", "f", "b", "pos", "sites", '"owner"'])
+def test_is_null_rejects_non_reference_operands(arg: str) -> None:
+    with pytest.raises(TypeCheckError, match="requires a reference"):
+        TypeChecker(SCHEMA).check(ExpressionParser().parse(f"is_null({arg})"))
+
+
+@pytest.mark.parametrize("expression", ["owner == -1", "0 != owner", "owner == i"])
+def test_references_do_not_compare_with_integers(expression: str) -> None:
+    with pytest.raises(TypeCheckError, match="compatible operands"):
+        TypeChecker(SCHEMA).check(ExpressionParser().parse(expression))
 
 
 def test_mean_of_ints_promotes_to_float() -> None:
@@ -442,6 +513,19 @@ def test_a_vecn_width_mismatch_is_a_named_error_at_evaluation(expression: str) -
     name = expression.split("(")[0]
     with pytest.raises(ValueError, match=rf"Function '{name}' requires vectors of one width, got widths"):
         Evaluator(Frame(BATCH, ()), make_context()).settled(ast)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "gather(one_hot(0, 3), 3)",
+        "scatter(normalize(pos), 2, 1.0)",
+        "distance(one_hot(1, 4), scatter(v3, 0, 1.0))",
+    ],
+)
+def test_type_checker_rejects_call_widths_known_without_a_pack(expression: str) -> None:
+    with pytest.raises(TypeCheckError, match="width"):
+        TypeChecker(SCHEMA).check(ExpressionParser().parse(expression))
 
 
 def test_a_result_built_only_from_literals_is_world_invariant() -> None:

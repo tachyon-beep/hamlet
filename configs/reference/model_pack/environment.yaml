@@ -1,8 +1,0 @@
-environment:
-  version: "1.0"
-
-
-  affordances:
-    - name: EAT
-    - name: SLEEP
-    - name: WORK

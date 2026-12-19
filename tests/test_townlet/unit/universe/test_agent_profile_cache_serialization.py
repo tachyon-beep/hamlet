@@ -27,7 +27,6 @@ def _write_profiles_with_agent(experiment_dir: Path) -> None:
         "variables": {
             "version": "1.0",
             "traits": {},
-            "item_profiles": [],
             "declarations": [
                 {
                     "readable_by": ["engine", "agent"],
@@ -36,7 +35,7 @@ def _write_profiles_with_agent(experiment_dir: Path) -> None:
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "persistent",
-                    "semantic_type": "custom",
+                    "expression": None,
                     "exposed_to": [],
                     "bounds": None,
                     "initial_value": 0,
@@ -48,7 +47,7 @@ def _write_profiles_with_agent(experiment_dir: Path) -> None:
                     "scope": "agent",
                     "type": "scalar",
                     "lifetime": "episode",
-                    "semantic_type": "custom",
+                    "expression": None,
                     "exposed_to": [],
                     "bounds": None,
                     "initial_value": 0.0,
@@ -60,7 +59,6 @@ def _write_profiles_with_agent(experiment_dir: Path) -> None:
                     "scope": "agent",
                     "type": "bool",
                     "lifetime": "episode",
-                    "semantic_type": "custom",
                     "exposed_to": [],
                     "bounds": None,
                     "initial_value": False,
@@ -106,7 +104,7 @@ def test_agent_profile_round_trips_through_dict(compiled_with_agent_profile) -> 
     weight = by_name["inventory_weight"]
     assert weight.type == "float"
     assert weight.initial_value == 0.0
-    assert weight.semantic_type == "custom"
+    assert weight.semantic_type is None
     assert weight.lifetime == "episode"
 
     encumbered = by_name["is_encumbered"]
@@ -122,7 +120,7 @@ def test_global_profile_round_trip_preserves_semantic_type(compiled_with_agent_p
     restored = CompiledUniverse.from_dict(compiled_with_agent_profile.to_dict())
     var = restored.compiled_vfs_profiles.global_profile.variables[0]
     assert var.name == "day_count"
-    assert var.semantic_type == "custom"
+    assert var.semantic_type is None
     assert var.lifetime == "persistent"
 
 

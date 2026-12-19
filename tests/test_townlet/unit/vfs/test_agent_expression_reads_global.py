@@ -15,6 +15,7 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import copy_config_pack
 from tests.test_townlet.helpers.expression import evaluate_profile
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode, walk_to_affordances
 from townlet.config.variables_config import VariablesConfig
 from townlet.universe.compiler import UniverseCompiler
@@ -32,7 +33,7 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None, 
         "scope": scope,
         "type": extra.pop("type", "scalar"),
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"] if writable else [],
         "exposed_to": [],
@@ -47,10 +48,7 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None, 
 
 def _pack_with(tmp_path: Path, declarations: list[dict]) -> Path:
     pack = copy_config_pack(PACK, tmp_path)
-    path = pack / "variables.yaml"
-    payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"].extend(declarations)
-    path.write_text(yaml.safe_dump(payload, sort_keys=False))
+    append_members(pack, declarations)
     return pack
 
 

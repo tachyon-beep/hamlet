@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from townlet.config.actions_config import ActionsConfig
-from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.curriculum_config import EnabledActionsConfig
-from townlet.config.items_config import ItemsCatalogConfig, build_item_command_action_name
+from townlet.config.affordances_config import AffordancesConfig
+from townlet.config.items_config import ItemsCatalogConfig
+from townlet.config.level_config import EnabledActionsConfig
 from townlet.environment.action_labels import PRESET_LABELS, CanonicalAction, directional_preset_labels
 from townlet.substrate.base import SpatialSubstrate
 from townlet.substrate.grid_geometry import DiscreteGridSubstrate
@@ -23,8 +23,8 @@ class ActionCompiler:
         self,
         substrate: SpatialSubstrate,
         actions: ActionsConfig,
-        enabled_actions: EnabledActionsConfig | None,
-        affordances: AffordancesV2Config,
+        enabled_actions: EnabledActionsConfig,
+        affordances: AffordancesConfig,
         items: ItemsCatalogConfig | None,
         action_label_overrides: dict[int, str] | None,
         *,
@@ -69,13 +69,9 @@ class ActionCompiler:
 
         allow_interact = len(affordances.affordances) > 0
 
-        allowed_names_raw = enabled_actions.custom if enabled_actions is not None else None
+        allowed_names = set(enabled_actions.custom)
         custom_action_names = {custom.name for custom in actions.actions.custom_actions}
-        complete_set: frozenset[str] | None = None
-        if enabled_actions is not None:
-            complete_set = enabled_actions.complete_set(custom_action_names)
-        apply_global_filter = complete_set is not None
-        allowed_names = set(allowed_names_raw) if allowed_names_raw is not None else None
+        complete_set = enabled_actions.complete_set(custom_action_names)
 
         substrate_actions = substrate.get_default_actions()
         substrate_names = {a.name for a in substrate_actions}
@@ -99,22 +95,14 @@ class ActionCompiler:
 
         reserved_names: set[str] = {"INTERACT"}
         if items is not None:
-            reserved_names.add("GET")
-            for slot_idx in range(items.max_items_per_agent):
-                reserved_names.add(f"USE_SLOT_{slot_idx}")
-                reserved_names.add(f"DROP_SLOT_{slot_idx}")
-            for item in items.item_types:
-                for item_cmd in item.interactions.local_commands:
-                    reserved_names.add(build_item_command_action_name(item.id, item_cmd.name, "local"))
-                for item_cmd in item.interactions.inventory_commands:
-                    reserved_names.add(build_item_command_action_name(item.id, item_cmd.name, "inventory"))
+            reserved_names.update(items.action_names())
 
         for custom in actions.actions.custom_actions:
             if custom.name in reserved_names or custom.name in substrate_names:
                 if custom.name in substrate_names:
                     owner = "the substrate's own action vocabulary"
                 else:
-                    owner = "the engine (INTERACT and the item actions)"
+                    owner = "INTERACT or an object action"
                 raise CompilationError(
                     CompilationStage.LEVELS.label,
                     [
@@ -132,7 +120,7 @@ class ActionCompiler:
             # Classify custom actions by their declared writes and affordance binding,
             # never by their name.
             action_type = "passive" if not custom.writes and custom.source_affordance is None else "interaction"
-            enabled = allowed_names is not None and custom.name in allowed_names
+            enabled = custom.name in allowed_names
             _add(
                 custom.name,
                 action_type,
@@ -143,32 +131,21 @@ class ActionCompiler:
                 writes=tuple(write.model_dump() for write in custom.writes),
             )
 
-        if items is not None and items.max_items_per_agent > 0 and items.max_items_in_world > 0:
-            get_enabled = True
-            if apply_global_filter and allowed_names is not None:
-                get_enabled = "GET" in allowed_names
-            _add("GET", "interaction", "item", get_enabled)
-            for slot_idx in range(items.max_items_per_agent):
-                use_enabled = True
-                drop_enabled = True
-                if apply_global_filter and allowed_names is not None:
-                    use_enabled = f"USE_SLOT_{slot_idx}" in allowed_names
-                    drop_enabled = f"DROP_SLOT_{slot_idx}" in allowed_names
-                _add(f"USE_SLOT_{slot_idx}", "interaction", "item", use_enabled)
-                _add(f"DROP_SLOT_{slot_idx}", "interaction", "item", drop_enabled)
-            for item in items.item_types:
-                for item_cmd in item.interactions.local_commands:
-                    name = build_item_command_action_name(item.id, item_cmd.name, "local")
-                    enabled = True
-                    if apply_global_filter and allowed_names is not None:
-                        enabled = name in allowed_names
-                    _add(name, "interaction", "item", enabled)
-                for item_cmd in item.interactions.inventory_commands:
-                    name = build_item_command_action_name(item.id, item_cmd.name, "inventory")
-                    enabled = True
-                    if apply_global_filter and allowed_names is not None:
-                        enabled = name in allowed_names
-                    _add(name, "interaction", "item", enabled)
+        if items is not None:
+            for index, object_action in enumerate(items.actions):
+                name = object_action.name
+                if name in substrate_names or name == "INTERACT":
+                    raise CompilationError(
+                        CompilationStage.LEVELS.label,
+                        [
+                            CompilationMessage(
+                                code=ErrorCode.ACTION_NAME_RESERVED,
+                                message=f"Object action {name!r} collides with a substrate action. Choose another name.",
+                                location=locate(source_map, f"items:actions[{index}].name"),
+                            )
+                        ],
+                    )
+                _add(name, "interaction", "item", complete_set is None or name in complete_set, description=object_action.description or "")
 
         # Grid extent can make a movement unavailable without changing its action ID.
         if isinstance(substrate, DiscreteGridSubstrate) and any(mode in {"clamp", "sticky"} for mode in substrate.boundaries):

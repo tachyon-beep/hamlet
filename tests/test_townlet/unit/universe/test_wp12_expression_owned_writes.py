@@ -41,7 +41,7 @@ def _edit_yaml(path: Path, edit: Any) -> None:
 
 
 def _declaration_line(pack: Path) -> int:
-    lines = (pack / "variables.yaml").read_text().splitlines()
+    lines = (pack / "groups.yaml").read_text().splitlines()
     return next(number for number, line in enumerate(lines, start=1) if line.strip() == f"- id: {OWNED}")
 
 
@@ -55,7 +55,7 @@ def _assert_cites_both_origins(message: str, pack: Path, write_file: str) -> Non
     assert "[UAC-STATIC-WRITE]" in message
     assert f"writes variable '{OWNED}', which is computed by its expression" in message
     assert re.search(rf"{re.escape(write_file)}:\d+", message), message
-    assert f"(declared at {pack / 'variables.yaml'}:{_declaration_line(pack)})" in message
+    assert f"(declared at {pack / 'groups.yaml'}:{_declaration_line(pack)})" in message
 
 
 def test_action_write_to_an_expression_variable_refuses_at_compile(tmp_path: Path) -> None:
@@ -84,6 +84,7 @@ def test_transition_rule_write_to_an_expression_variable_refuses_at_compile(tmp_
     pack = _pack(tmp_path)
     rule = {
         "id": "boost",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -93,7 +94,9 @@ def test_transition_rule_write_to_an_expression_variable_refuses_at_compile(tmp_
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

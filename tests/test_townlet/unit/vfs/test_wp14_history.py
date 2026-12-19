@@ -24,6 +24,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.expression import evaluate_profile
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.config.variables_config import VariableDeclaration
@@ -50,7 +51,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "scope": scope,
         "type": type_,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -64,10 +65,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
 def _pack(tmp_path: Path, declarations: list[dict], name: str = "pack") -> Path:
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "variables.yaml"
-    payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"] += declarations
-    path.write_text(yaml.safe_dump(payload, sort_keys=False))
+    append_members(pack, declarations)
     return pack
 
 
@@ -175,7 +173,7 @@ def test_a_temporal_call_the_runtime_cannot_serve_refuses_at_compile(tmp_path: P
     with pytest.raises(CompilationError, match=message) as refusal:
         _compile(pack)
     assert "VFS-PROFILE-COMPILE" in str(refusal.value)
-    assert "variables.yaml" in str(refusal.value)
+    assert "groups.yaml" in str(refusal.value)
 
 
 def test_a_temporal_operator_in_an_action_write_refuses_it_keeps_no_history(tmp_path: Path) -> None:
@@ -198,7 +196,6 @@ def _declaration(var_id: str, expression: str | None, *, type_: str = "scalar", 
         scope="agent",
         type=type_,
         lifetime="episode",
-        semantic_type="custom",
         readable_by=["engine", "agent"],
         writable_by=["engine"],
         exposed_to=[],
@@ -446,8 +443,8 @@ def test_a_done_worlds_history_freezes_in_the_environment(tmp_path: Path) -> Non
     assert _reg(env, "prev_tick") == [2.0, 2.0]
     for _ in range(2):
         step(_all(env, "WAIT"))
-    # World 0's last committed tick is 3 (the step it was last live); world 1 reads tick 4.
-    assert _reg(env, "prev_tick") == [3.0, 4.0]
+    # World 0 keeps the lag it published on tick 3. Only world 1 reads tick 4.
+    assert _reg(env, "prev_tick") == [2.0, 4.0]
 
 
 # --- history in the hash ------------------------------------------------------------------------

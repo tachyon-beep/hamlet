@@ -12,15 +12,13 @@ from townlet.items.instance import ItemInstance
 def test_item_instance_initialization():
     """ItemInstance stores runtime state."""
     item = ItemInstance(
-        exclusive=True,
         name="Apple",
         icon="🍎",
-        tags=("food",),
         item_type="apple",
         instance_id=42,
         position=(3, 5),  # Grid position
         vfs_index=7,  # Index into item_vfs tensor
-        vfs_profile="food_stats",
+        item_profile="food_stats",
         spawn_tick=1000,
         duration_total=200,
         duration_remaining=200,
@@ -36,15 +34,13 @@ def test_item_instance_initialization():
 def test_item_instance_tracks_age():
     """ItemInstance calculates age from spawn_tick."""
     item = ItemInstance(
-        exclusive=True,
         name="Medkit",
         icon="💊",
-        tags=("medical",),
         item_type="medkit",
         instance_id=1,
         position=(0, 0),
         vfs_index=0,
-        vfs_profile="consumable_stats",
+        item_profile="consumable_stats",
         spawn_tick=500,
         duration_total=None,  # Permanent
         duration_remaining=None,
@@ -58,34 +54,35 @@ def test_item_instance_tracks_age():
 @pytest.fixture
 def items_catalog():
     """Minimal items catalog for testing."""
-    from townlet.config.items_config import ItemInteractionsConfig, ItemTypeConfig
+    from townlet.config.items_config import ItemTypeConfig
 
     return ItemsCatalogConfig(
+        collections=(),
+        projection=None,
+        actions=[],
         version="1.0",
-        max_items_per_agent=3,
+        arena_capacity=10,
         max_items_in_world=10,
         item_types=[
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 name="Apple",
                 icon="🍎",
-                tags=["food"],
                 id="apple",
-                vfs_profile="food",
+                item_profile="food",
                 duration=200,
                 cooldown=50,
-                interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                programs={},
             ),
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 name="Medkit",
                 icon="💊",
-                tags=["medical"],
                 id="medkit",
-                vfs_profile="medical",
+                item_profile="medical",
                 duration=None,  # Permanent
                 cooldown=None,
-                interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                programs={},
             ),
         ],
     )
@@ -104,7 +101,7 @@ def test_item_manager_initialization(items_catalog):
     assert [item.id for item in manager.catalog.item_types] == [item.id for item in items_catalog.item_types]
     assert manager.items_per_world == 10
     assert manager.num_worlds == 1
-    assert manager.next_instance_id == 0
+    assert manager.worlds[0].next_instance_ordinal == 0
     assert len(manager.worlds[0].active) == 0
 
 

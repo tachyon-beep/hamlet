@@ -23,6 +23,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode, walk_to_affordances
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
@@ -54,7 +55,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
         "scope": scope,
         "type": type,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -82,9 +83,7 @@ def _pack(tmp_path: Path, *, declarations: list[dict], writes: list[dict], rules
     """The witness pack with extra variables, ADVANCE's writes replaced, and optional transition rules."""
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"] += declarations
-    _dump(pack / "variables.yaml", variables)
+    append_members(pack, declarations)
     actions = _yaml(pack / "actions.yaml")
     advance = next(action for action in actions["actions"]["custom_actions"] if action["name"] == "ADVANCE")
     advance["writes"] = writes
@@ -186,6 +185,7 @@ def test_transition_rule_reads_an_expression_variable_on_the_same_tick(tmp_path:
     """A rule after the action phases sees `rich_t` evaluated on the post-action state, not its reset literal."""
     rule = {
         "id": "reward_rich",
+        "priority": None,
         "phase": RULE_PHASE,
         "condition": "rich_t",
         "writes": [
@@ -195,7 +195,9 @@ def test_transition_rule_reads_an_expression_variable_on_the_same_tick(tmp_path:
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -355,9 +357,21 @@ def test_tick_history_expression_read_by_a_write_refuses(condition: str) -> None
 def test_tick_history_expression_read_by_a_rule_refuses() -> None:
     rule = {
         "id": "r",
+        "priority": None,
         "phase": RULE_PHASE,
         "condition": "dropping",
-        "writes": [{"variable_id": "state", "expression": "1.0", "composition": "overwrite", "condition": None}],
+        "writes": [
+            {
+                "variable_id": "state",
+                "expression": "1.0",
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
+                "clamp": None,
+                "composition": "overwrite",
+                "condition": None,
+            }
+        ],
     }
     with pytest.raises(VTCWriteRefusalError, match="tick-lifetime expression variable 'lagged'"):
         compile_vtc_transition_rules([rule], _history_targets("tick"))
@@ -404,6 +418,35 @@ def test_episode_lifetime_history_read_compiles_and_reads_storage(tmp_path: Path
 #
 # `aref <- agent_id * 0` reads state, so the constant check passed it, and it killed the batch
 # at runtime ("Engine defect: agent_ref ... names agent 0") in every world but world 0.
+
+
+def test_is_null_inlined_in_a_write_tracks_assignment_and_clearing_after_cache_rebuild(tmp_path: Path) -> None:
+    pack = _pack(
+        tmp_path,
+        declarations=[
+            _decl("buddy", type="agent_ref", initial_value=None),
+            _decl("unassigned", type="bool", expression="is_null(buddy)"),
+            _decl("hits"),
+        ],
+        writes=[
+            {**_write("buddy", "where(unassigned, agent_id, -1)", phase=EARLY_PHASE), "composition": "overwrite"},
+            _write("hits", "1.0", condition="not unassigned"),
+        ],
+    )
+    fresh = _compile(pack)
+    cache = tmp_path / "refs.msgpack"
+    fresh.save_to_cache(cache)
+    for universe in (fresh, CompiledUniverse.load_from_cache(cache)):
+        env, step = _episode(universe, num_agents=2)
+        assert _read(env, "unassigned") == [True, True]
+        step("ADVANCE")
+        assert _read(env, "buddy") == [0, 1]
+        assert _read(env, "unassigned") == [False, False]
+        assert _read(env, "hits") == [1.0, 1.0]
+        step("ADVANCE")
+        assert _read(env, "buddy") == [-1, -1]
+        assert _read(env, "unassigned") == [True, True]
+        assert _read(env, "hits") == [1.0, 1.0]
 
 
 def _ref_targets() -> dict:

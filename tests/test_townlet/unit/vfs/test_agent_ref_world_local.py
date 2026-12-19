@@ -25,6 +25,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from tests.test_townlet.unit.vfs.test_vtc_action_writes import _action, _write
 from townlet.universe.compiler import UniverseCompiler
@@ -126,9 +127,9 @@ def test_an_item_profile_agent_ref_names_its_items_world() -> None:
 def _pack_with(tmp_path: Path, declaration: dict) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "variables.yaml"
+    path = pack / "groups.yaml"
     payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"].append(declaration)
+    agent_members(payload).append(declaration)
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     return pack
 
@@ -140,10 +141,9 @@ def test_a_constant_reference_initial_value_is_refused_at_its_declaration(tmp_pa
         tmp_path,
         {
             "id": "buddy",
-            "scope": "agent",
             "type": var_type,
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -155,7 +155,7 @@ def test_a_constant_reference_initial_value_is_refused_at_its_declaration(tmp_pa
         UniverseCompiler().compile(pack, use_cache=False)
     message = str(refusal.value)
     assert f"{var_type} initial_value {initial} names one fixed batch row" in message
-    assert re.search(r"variables\.yaml:\d+", message), message
+    assert re.search(r"groups\.yaml:\d+", message), message
 
 
 @pytest.mark.parametrize("initial", [None, -1])
@@ -164,10 +164,9 @@ def test_a_null_reference_initial_value_compiles(tmp_path: Path, initial: int | 
         tmp_path,
         {
             "id": "buddy",
-            "scope": "agent",
             "type": "agent_ref",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -201,6 +200,7 @@ def test_agent_id_and_null_are_the_agent_ref_writes() -> None:
     program = compile_vtc_action_writes([_ref_write("agent_id")], _REF_TARGETS)
     values = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([3, 0, 3]),
         vfs_state={"buddy": torch.full((3,), -1)},
         active_mask=torch.ones(3, dtype=torch.bool),

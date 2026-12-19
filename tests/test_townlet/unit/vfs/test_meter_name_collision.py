@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -49,7 +50,7 @@ def _declaration(variable_id: str, scope: str = "agent", **extra: Any) -> dict[s
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -74,7 +75,7 @@ def _write(variable_id: str, expression: str, *, composition: str = "additive_de
 
 
 def _declare(pack: Path, *declarations: dict[str, Any]) -> None:
-    _edit_yaml(pack / "variables.yaml", lambda payload: payload["variables"]["declarations"].extend(declarations))
+    append_members(pack, declarations)
 
 
 def _set_advance_writes(pack: Path, writes: list[dict[str, Any]]) -> None:
@@ -89,13 +90,18 @@ def _line_of(path: Path, needle: str) -> int:
     return next(number for number, line in enumerate(path.read_text().splitlines(), start=1) if needle in line)
 
 
-def _assert_refused_as_a_duplicate(pack: Path, refusal: CompilationError) -> None:
-    variables_yaml = pack / "variables.yaml"
-    lines = [number for number, line in enumerate(variables_yaml.read_text().splitlines(), start=1) if f"id: {METER}" in line]
-    first, second = lines
-    assert f"{variables_yaml}:{second} - Duplicate variables identifier '{METER}'; first declared at {variables_yaml}:{first}" in str(
-        refusal
-    )
+def _assert_refused_as_a_duplicate(pack: Path, refusal: CompilationError, scope: str) -> None:
+    locations = [
+        f"{path}:{number}"
+        for path in (pack / "groups.yaml", pack / "variables.yaml")
+        for number, line in enumerate(path.read_text().splitlines(), start=1)
+        if f"id: {METER}" in line
+    ]
+    assert len(locations) == 2
+    message = str(refusal)
+    duplicate = f"agent:{METER}" if scope == "agent" else METER
+    assert "Duplicate" in message and repr(duplicate) in message
+    assert all(location in message for location in locations), message
 
 
 @pytest.mark.parametrize("scope", ["agent", "global"])
@@ -106,7 +112,7 @@ def test_a_second_variable_with_a_meters_id_refuses_citing_both_declarations(tmp
 
     with pytest.raises(CompilationError) as refusal:
         _compile(pack)
-    _assert_refused_as_a_duplicate(pack, refusal.value)
+    _assert_refused_as_a_duplicate(pack, refusal.value, scope)
 
 
 def test_the_retired_meter_spelling_in_a_vtc_expression_refuses_naming_the_bare_id(tmp_path: Path) -> None:
@@ -145,7 +151,7 @@ def test_item_variable_named_like_a_meter_is_a_separate_namespace(tmp_path: Path
         _declaration(
             METER,
             scope="item",
-            profile="garment_stats",
+            item_profile="coat",
             readable_by=["engine", "agent"],
             bounds=None,
             initial_value=0.6,

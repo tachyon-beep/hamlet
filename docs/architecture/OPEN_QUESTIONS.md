@@ -101,7 +101,7 @@ Leftover parts not covered by the accepted defaults (still open):
 | # | Question | Default today | My lean and why |
 | --- | --- | --- | --- |
 | 10 | Is the primitive test right (own semantics, can't be composed)? | Proposed in PRIMITIVES.md | Yes |
-| 11 | Object array: a member of a group (an agent's `bag`), its own group with an owner, or either? | Not built | A member of a group first; ownership as its own group is a later template |
+| 11 | Object array: a member of a group (an agent's `bag`), its own group with an owner, or either? | [Named collection members in 0.2.1](VFS.md#91-capacity-and-storage) | A member of a group first. Ownership as its own group is a later template. |
 | 13 | Affordance: primitive, or template with multi-tick progress as the primitive? | Core entity today | Template, with multi-tick progress as the primitive part |
 | 14 | Where templates live; may a pack define local ones? | No template stage | A versioned `std/` library in the repo, and yes to pack-local templates, namespaced and hashed as expanded |
 | 17 | Starters: named fragments expanded at compile, files written into the pack, or both? (with UAC q2: a shorter on-ramp for the high-school example) | None | Both: `learner: {starter: small_dqn_v1}` expanded and shown by `inspect`, plus a command that writes the files out when a student wants to edit them. This is the on-ramp |
@@ -197,9 +197,13 @@ John's rulings of 13 Dec, made after checking the 66 against main 00f971ec (PRs 
   `time_in_window` with an explicit period (q32) and a separate world-roster JSON file (q58).
   The ruling wins and the code is to be undone. Not done yet at 00f971ec.
 - **Item join (q53a, v3 §2.4):** v3's premise does not hold in code. The `item` token's
-  `owner_slot` is the holder's inventory slot (-1 on the ground); an item's `variable_element`
+  `owner_slot` originally described the holder's inventory slot. An item's `variable_element`
   rows carry the item's own slot. Ruled: the item token gets its own slot field beside the
-  holder's slot (option a). Not built.
+  holder's slot (option a). Built in 0.2.1 as `item_slot`, with encoding `token-2.1`
+  ([items reference](../config-schemas/items.md#item-observations)). A44 now lets the
+  author choose which collection supplies `owner_slot`. The 20 December clarification
+  puts pickup, use and drop in editable pack programs. The engine supplies only the
+  underlying operations. See [the primitive test](PRIMITIVES.md#2-what-a-primitive-is).
 - **One more schema move:** q57, q30, the item slot field and the leftover hidden defaults (q18)
   go in one move, so packs and checkpoints break once. Standing rule (his words): "schema
   changes are pre-approved if they're for sound technical reasons (under the same no tech debt
@@ -215,3 +219,132 @@ John's rulings of 13 Dec, made after checking the 66 against main 00f971ec (PRs 
 - **Still open:** whether the learning check counts as passed for the step B gate (q53). It
   landed in #125, but L0_5_dual_resource and L1_full_observability only tie a policy that waits.
 
+### Release 0.2.1 decisions
+
+These decisions followed the initial 13 Dec review.
+
+- Land changes, including #179 through #184, on `release-0.2.1` through
+  reviewed branches. PR #185
+  remains on `main`. PR #187 brought its documentation to the release branch.
+  The release branch reaches `main` at release.
+- Separate work owns the CI configuration. Report a blocked check to the owner.
+- Combine the level and token changes, expression and evaluation declarations,
+  measures, learner settings, explicit fields and renames in one migration.
+  Change each affected format version once. The migration covers A05,
+  A07, A08, A10–A16, A18 and A19.
+- Keep the rulings above on schema changes, q27, q30, q32, q58, the
+  item's own slot, mid-episode RNG custody and README gap markers.
+  Require explicit settings and a single spelling for each concept.
+  Remove superseded interfaces without compatibility shims.
+- Preserve the entire contribution from each branch or external repository
+  before retiring its branch. Keeping its Git history is optional.
+- Codex implementation agents use the Sol model. The integration agent
+  coordinates their work, reviews each contribution and checks the complete
+  migration before merging.
+
+The [integration record](../../planning/release-0.2.1/WORKPLAN.md) tracks the
+result of these decisions, including the item slot and held-out evaluation.
+
+## 15 Dec 2026
+
+**Terminal precision (release question Q2).** Keep comparing the stored float32 values.
+Rounding may shift a terminal by a tick. Have `check` warn about sampled thresholds close
+to the rounding error. The warning is advisory. It does not change a predicate, the
+winning terminal or the tick when an episode ends. No tolerance field is needed in packs.
+
+## 16 Dec 2026
+
+### Step B and teaching quality
+
+> Allow step B and track teaching-level quality separately
+
+The [held-out study](../experiments/learning-0.2.1.md) completes the evaluation
+requirement for release question Q1. Work on multiple agents per world may begin.
+The single-agent levels still need investigation. With exploration off, the trained
+L0_5 and L1 checkpoints chose WAIT throughout evaluation.
+
+### Item identity
+
+> Flag item identity for design review now
+
+[Issue #135](https://github.com/tachyon-beep/hamlet/issues/135) is up for review
+under release question Q3. The [v3 observation rule](VFS.md#earlier-decisions)
+remains in force. A slot links an instance to its exposed state. It does not
+identify the authored type. The review must consider what a policy can distinguish
+and what survives transfer to a pack with different types or capacity.
+
+The [review](../design/item-identity-review.md) reported on 16 December. The owner
+accepted its recommendation and asked for the detailed design to start: item type
+identity becomes observable where the author declares it, built with step B's
+groups (A44). Until that lands the v3 rule stays in force and no contract changes.
+The review also measured that set brains do not learn the item-to-state slot join
+with today's coordinate; A44 re-decides that encoding. The part of the recommendation
+that changes no contract is built: `check` reports
+[aliased item types](../config-schemas/items.md#what-the-brain-sees-of-an-item-type).
+
+On 17 December the owner confirmed the acceptance was of the recommendation as a
+whole. That revises the v3 rule that the observation carries no item-type fact:
+identity is keyed by item type, and the declared spelling is
+`identity: observed | interchangeable`. The
+[selector design](../design/item-identity-selector.md#rulings-and-what-remains)
+lists what is ruled and what waits for A44.
+
+### Public issue scope
+
+> Open one teaching-quality issue only
+
+For this round of release question Q4, track the teaching-level investigation in
+[#213](https://github.com/tachyon-beep/hamlet/issues/213). Keep the rest of the
+unfiled work in the [activity catalogue](../../planning/release-0.2.1/ACTIVITIES.md).
+
+## 18 Dec 2026
+
+### A44 groups and capacity
+
+> Accept all five recommendations of the corrected A44 plan
+
+The [A44 plan](../design/a44-groups-and-capacity.md#rulings-18-december-2026) was
+corrected after an independent review on 17 December. The owner accepted its five
+recommendations as written:
+
+1. One pooled item arena with a selector lane on the item row. A group's capacity is
+   a limit on live instances. The design ruled on 17 December stands; a block of rows
+   per group is not built.
+2. The two `effect_`-prefixed hash keys keep their names in A44, and the lane is
+   present only where a level has an observed item group. This sets aside the part of
+   the 17 December ruling that had A44 rename them.
+3. A `groups` family is declared now, in all 61 packs. A45 and A46 each add a required
+   field to it.
+4. `item_slot` and `owner_slot` stay published. A `token_set` encoder that joins item
+   state does not read them, if the A44 join measurement confirms the join and the
+   zeroed arm on rollouts. Otherwise they are read as now.
+5. The encoder-side join is a declared, required setting of the `token_set` encoder.
+
+## 19 Dec 2026
+
+### A44 measurement outcome
+
+The condition in decision 4 above resolved to **4(a)**. Zeroing the two slot
+coordinates improved withheld-slot means in all eight M1 comparisons but
+worsened seen-slot means in three. Both `item_join: coordinates` and
+`item_join: members` therefore retain the two coordinates. The
+[production confirmation](../experiments/a44-encoder-join.md#p3-confirmation-on-the-integrated-compiler-and-networks)
+supports the member join on the tested training slots. See [VFS §9](VFS.md#9-variable-groups-and-instancing)
+for the implemented group and selector contract.
+
+## 20 Dec 2026
+
+### Authorship and collections
+
+This implementation note applies the 20 December clarification of q10 and
+q11 to [A44 §2.4](../design/a44-groups-and-capacity.md#24-membership-and-bag).
+Authors must be able to build inventory from general VFS primitives. A library
+may package those declarations for convenience. The author can edit, replace
+or omit the library. It adds no engine behaviour.
+
+If a faithful solution requires Python or is impractical to author or run,
+investigate the missing capability. Prefer the smallest reusable operation
+that resolves the gap.
+
+[The authoring test](PRIMITIVES.md#2-what-a-primitive-is) applies to the
+language, examples and any future libraries. The author needs no Python.

@@ -7,19 +7,44 @@
 # changes how much of the incoming cold effect lands, and nothing else.
 items:
   version: '1.0'
+  arena_capacity: 3
+  projection: bag
+  actions:
+  - name: GET
+    description: null
+    source:
+      type: ground
+      at: here
+    where: count(bag) < capacity(bag) and not contains(bag, item)
+    run: take
+  - name: USE_SLOT_0
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 0
+    where: 'true'
+    run: use
+  - name: DROP_SLOT_0
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 0
+    where: 'true'
+    run: release
   item_types:
     - id: coat
       name: Coat
       icon: "C"
-      tags: [garment]
-      exclusive: true
-      vfs_profile: garment_stats
       duration: null
       cooldown: null
       description: "A garment carrying an item-scoped insulation value; wearing it reduces how much cold lands"
-      interactions:
-        on_pickup: []
-        on_use:
+      programs:
+        take:
+          - {insert: item, into: bag, slot: null}
+          - {attach: item, to: target}
+        use:
           # Publish the ITEM's declared insulation onto the wearer, so the
           # world-driven cold effect can read it. The VALUE is declared on the
           # item; this is the propagation hop, recorded honestly in the trial.
@@ -27,8 +52,9 @@ items:
             value: item.insulation
         # Boundary case 10 (unequip residual): taking the garment off must
         # return the incoming cold to its unmitigated magnitude exactly.
-        on_drop:
+        release:
+          - {discard: item, from: bag}
+          - {place: item, position: target}
           - modify: insulation_worn
             value: "0.0"
-  max_items_per_agent: 1
   max_items_in_world: 2

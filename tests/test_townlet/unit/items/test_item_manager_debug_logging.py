@@ -8,7 +8,7 @@ from townlet.items.manager import ItemManager
 
 def test_item_manager_debug_logging(monkeypatch, caplog):
     monkeypatch.setenv("HAMLET_DEBUG_ITEMS", "1")
-    catalog = ItemCatalogProgram(item_types=(), max_items_in_world=1, max_items_per_agent=1)
+    catalog = ItemCatalogProgram(item_types=(), max_items_in_world=1, arena_capacity=1, collections=(), projection=None, actions=())
 
     with caplog.at_level(logging.DEBUG):
         manager = ItemManager(
@@ -25,7 +25,7 @@ def test_item_manager_debug_logging(monkeypatch, caplog):
 
 
 def test_item_manager_debug_disabled_by_default(caplog):
-    catalog = ItemCatalogProgram(item_types=(), max_items_in_world=1, max_items_per_agent=1)
+    catalog = ItemCatalogProgram(item_types=(), max_items_in_world=1, arena_capacity=1, collections=(), projection=None, actions=())
 
     with caplog.at_level(logging.DEBUG):
         manager = ItemManager(

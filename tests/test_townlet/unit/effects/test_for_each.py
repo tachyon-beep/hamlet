@@ -1,16 +1,17 @@
 """Tests for for_each command."""
 
-from types import SimpleNamespace
-
 import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.item_catalog import collection_manager
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.collections import MAX_COLLECTION_SIZE
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.vfs.collections import CollectionSpec
+from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.world.expression import ExpressionParser
 
 
@@ -24,12 +25,7 @@ class DummyItemManager:
         raise RuntimeError("spawn_item not supported in DummyItemManager")
 
 
-class DummyInventory:
-    """Minimal inventory stub with slots tensor."""
-
-    def __init__(self, slots: torch.Tensor):
-        self.slots = slots
-        self.items = {}
+SHELF = CollectionSpec("agent", "agent", "shelf", 3, ("binder",))
 
 
 def test_for_each_all_agents():
@@ -87,9 +83,9 @@ def test_for_each_unknown_collection_raises():
         self_index=0,
         target_index=None,
         effect_manager=DummyEffectManager(),
-        item_manager=DummyItemManager(),
+        item_manager=collection_manager(specs=(SHELF,), projection=None),
     )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Unknown collection 'not_a_collection'"):
         executor.execute(command, context)
 
 
@@ -133,15 +129,15 @@ def test_for_each_collection_expression_executes():
 
 
 def test_for_each_empty_collection_noop():
-    """A for_each over an empty collection (an empty inventory) runs its body for no one."""
+    """A for_each over an empty collection runs its body for no one."""
     executor = CommandExecutor()
 
     command = CommandNode(
         type=CommandType.FOR_EACH,
-        collection="inventory_items",
+        collection="shelf",
         body=[CommandNode(type=CommandType.MODIFY, path="health", value_expr="0.0")],
     )
-    command = command_compiler({"health": "float"}).compile_command(command)
+    command = command_compiler({"health": "float"}, collections=(SHELF,)).compile_command(command)
 
     bars = {"health": torch.tensor([0.5, 0.6])}
     meter_store, bars = meter_registry(bars)
@@ -150,8 +146,7 @@ def test_for_each_empty_collection_noop():
         self_index=0,
         target_index=None,
         effect_manager=DummyEffectManager(),
-        item_manager=DummyItemManager(),
-        inventory=DummyInventory(torch.full((2, 2), -1)),
+        item_manager=collection_manager(specs=(SHELF,), projection=None),
     )
 
     executor.execute(command, context)
@@ -188,84 +183,43 @@ def test_for_each_iteration_cap_raises():
             executor.execute(command, context)
 
 
-def test_for_each_inventory_items_skips_empty_and_uses_ints():
-    """inventory_items should skip empty slots and provide int instance ids."""
-    executor = CommandExecutor()
-    command = CommandNode(
-        type=CommandType.FOR_EACH,
-        collection="inventory_items",
-        body=[
-            CommandNode(
-                type=CommandType.MODIFY,
-                path="item.durability",
-                value_expr="item.durability + 1.0",
-            )
-        ],
-    )
-
-    schema = {"item.durability": "float"}
-    compiler = command_compiler(schema, item=True)
-    command = compiler.compile_command(command)
-
-    # Inventory slots: agent 0 has items 2 and -1 (empty)
-    inventory = DummyInventory(slots=torch.tensor([[2, -1], [-1, -1]], dtype=torch.long))
-
-    # Minimal item metadata mapping instance_id -> ItemInstance-like with vfs_index
-    class DummyItem:
-        def __init__(self, vfs_index):
-            self.vfs_index = vfs_index
-
-    inventory.items[2] = DummyItem(vfs_index=2)
-
-    # Mock VFS registry for item durability values indexed by item_id
-    class DummyVFS:
-        device = torch.device("cpu")
-        agent_state_names = ()  # no meters: the loop writes item state only
-
-        def __init__(self):
-            self.values = {"durability": torch.tensor([5.0, 6.0, 7.0])}
-            self.variables = {}
-            self.item_profiles = {"default": SimpleNamespace(variables=[SimpleNamespace(name="durability", type="scalar")])}
-            self.item_profile_map = {"default": {"durability": 0}}
-            self.variable_bounds = {}
-            self.item_bounds = {"default": {}}
-
-        def read_item(self, profile_name, name, vfs_index, *, reader):
-            return self.values[name][vfs_index]
-
-        def authorize_item_write(self, profile_name, var_name, *, writer):
-            assert writer == "engine"
-            assert profile_name == "default"
-
-        def write_item(self, profile_name, name, value, vfs_index, *, writer):
-            self.values[name][vfs_index] = value
-
-        def get(self, name, *, reader):
-            return self.values[name]
-
-        def get_item_profile_for_index(self, vfs_index):
-            return "default"
-
-        def item_world(self, vfs_index):
-            return 0  # one world: every item row belongs to agent 0's world
-
-        def get_item_variable_type(self, profile_name, name):
-            return "float"
-
-    vfs = DummyVFS()
-
-    context = ExecutionContext(
-        vfs_registry=vfs,
-        self_index=0,
-        target_index=None,
-        effect_manager=DummyEffectManager(),
-        item_manager=DummyItemManager(),
-    )
-    context.inventory = inventory
-
-    executor.execute(command, context)
-
-    # Only item id 2 should be touched (durability +1)
-    assert vfs.values["durability"][2].item() == pytest.approx(8.0)
-    assert vfs.values["durability"][0].item() == pytest.approx(5.0)
-    assert vfs.values["durability"][1].item() == pytest.approx(6.0)
+def test_nested_collections_skip_empty_slots_and_select_only_the_linked_item_in_this_world():
+    specs = (SHELF, CollectionSpec("binder", "item", "links", 2, ("box",)))
+    manager = collection_manager(specs=specs, projection=None)
+    profiles = {
+        name: CompiledItemProfile(
+            profile_name=name,
+            variables=[
+                CompiledVariable(
+                    bounds=None,
+                    name="durability",
+                    type="float",
+                    exposed_to=(),
+                    lifetime="episode",
+                    readable_by=("engine",),
+                    writable_by=("engine",),
+                    initial_value=7.0,
+                )
+            ],
+        )
+        for name in ("binder", "box")
+    }
+    registry, _ = meter_registry({"energy": torch.zeros(2)}, items_per_world=manager.items_per_world, item_profiles=profiles)
+    manager.vfs_registry = registry
+    instances = []
+    for world in range(2):
+        binder = manager.spawn_item(world, "binder", (0, 0), current_tick=0)
+        loose = manager.spawn_item(world, "box", (0, 0), current_tick=0)
+        linked = manager.spawn_item(world, "box", (0, 0), current_tick=0)
+        assert binder is not None and loose is not None and linked is not None
+        assert manager.collections.add(world, "shelf", binder, owner=None, slot=2)
+        assert manager.collections.add(world, "item.links", linked, owner=binder, slot=1)
+        instances.extend((binder, loose, linked))
+    update = CommandNode(type=CommandType.MODIFY, path="item.durability", value_expr="item.durability + 1.0")
+    inner = CommandNode(type=CommandType.FOR_EACH, collection="item.links", body=[update])
+    outer = CommandNode(type=CommandType.FOR_EACH, collection="shelf", body=[inner])
+    command = command_compiler({"item.durability": "float"}, collections=specs).compile_command(outer)
+    context = ExecutionContext(vfs_registry=registry, self_index=1, item_manager=manager)
+    CommandExecutor().execute(command, context)
+    after = [float(registry.read_item(item.item_type, "durability", item.vfs_index, reader="engine")) for item in instances]
+    assert after == [7.0, 7.0, 7.0, 7.0, 7.0, 8.0]

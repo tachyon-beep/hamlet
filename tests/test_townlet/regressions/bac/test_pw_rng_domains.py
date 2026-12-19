@@ -18,13 +18,13 @@ import numpy as np
 import pytest
 import torch
 
-from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto, yaml_document
+from tests.test_townlet._fixtures.curiosity import adaptive_provider, declare_intrinsic, rnd_provider
+from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto
 from townlet.exploration import rng_custody
 from townlet.exploration import world_curiosity_state as ws
 from townlet.exploration.adaptive_intrinsic import ADAPTIVE_STATE_SCHEMA, AdaptiveIntrinsicExploration
 from townlet.exploration.icm import ICM_STATE_SCHEMA, ICMExploration
-from townlet.exploration.rnd import RND_SERVICE_VERSION, RND_STATE_SCHEMA, RNDExploration
+from townlet.exploration.rnd import RND_SERVICE_VERSION, RND_STATE_SCHEMA
 
 KINDS = ("rnd", "icm", "adaptive_rnd")
 
@@ -137,7 +137,8 @@ def _icm_policy():
         drive,
         behaviour=learner_dto(level).behaviour,
         worlds=run_dto(level).identity.worlds,
-        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+        progress_measure="episode_length",
+        progress_better="higher",
     )
 
 
@@ -156,14 +157,14 @@ def _icm_context(observations, tick):
 def _factory(kind, *, service_clock_unit):
     def create(candidate_rng):
         if kind == "rnd":
-            backend = RNDExploration(
+            backend = rnd_provider(
                 **_parameters(kind),
                 rng=candidate_rng,
                 service_clock_unit=service_clock_unit,
                 cardinality=1 if service_clock_unit == "world_eligible_admission" else 2,
             )
         elif kind == "adaptive_rnd":
-            backend = AdaptiveIntrinsicExploration(
+            backend = adaptive_provider(
                 **_parameters(kind),
                 rng=candidate_rng,
                 service_clock_unit=service_clock_unit,
@@ -494,7 +495,7 @@ def test_owned_snapshot_restore_aliases_and_late_load_failure(kind):
     exposed = owner.call(lambda backend, sources: backend.checkpoint_state(), lineage=None)
     _mutate_arrays(exposed)
     if kind == "adaptive_rnd":
-        exposed["survival_history"].append(9999)
+        exposed["measure_history"].append(9999)
     _equal(pristine, owner.snapshot(lineage=None))
     _mutate_arrays(saved)
     _equal(pristine, owner.snapshot(lineage=None))
@@ -934,19 +935,19 @@ def test_object_array_result_does_not_alias_live_adaptive_history(array_kind):
     def history_array(backend, sources):
         if array_kind == "plain":
             result = np.empty(1, dtype=object)
-            result[0] = backend.survival_history
+            result[0] = backend.measure_history
         else:
             result = np.empty(1, dtype=[("history", object)])
-            result["history"][0] = backend.survival_history
+            result["history"][0] = backend.measure_history
         return result
 
     exported = owner.call(history_array, lineage=None)
     # Compare native history AFTER the callback: wrapper revision changes are irrelevant.
-    before_history = owner.call(lambda backend, sources: backend.checkpoint_state(), lineage=None)["survival_history"]
+    before_history = owner.call(lambda backend, sources: backend.checkpoint_state(), lineage=None)["measure_history"]
     assert before_history and exported.dtype.hasobject
     returned_history = exported[0] if array_kind == "plain" else exported["history"][0]
     returned_history.append(12345.0)
-    after_history = owner.call(lambda backend, sources: backend.checkpoint_state(), lineage=None)["survival_history"]
+    after_history = owner.call(lambda backend, sources: backend.checkpoint_state(), lineage=None)["measure_history"]
     _equal(before_history, after_history)
     assert returned_history == [*before_history, 12345.0]
 

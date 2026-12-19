@@ -277,7 +277,7 @@ def test_tick_and_natural_despawn_execute_for_all_effect_scopes():
     assert manager.get_all_active_effects() == []
 
 
-def test_item_scope_context_is_authoritative_across_spawn_merge_and_cancel():
+def test_item_scope_context_is_authoritative_across_spawn_and_merge():
     class RecordingExecutor(CommandExecutor):
         def __init__(self) -> None:
             self.calls: list[tuple[object, ...]] = []
@@ -319,13 +319,11 @@ def test_item_scope_context_is_authoritative_across_spawn_merge_and_cancel():
         scheduler=Scheduler(time_enabled=True),
     )
 
-    active = manager.spawn_effect("item_effect", 42, 1.0, 0, world=0)
+    manager.spawn_effect("item_effect", 42, 1.0, 0, world=0)
     manager.spawn_effect("item_effect", 42, 0.5, 1, world=0)
-    manager.cancel_effect(active.instance_id, vfs_registry=None, current_step=2)
 
     assert executor.calls == [
         ("spawn", 42, 42, True, True),
-        ("interrupt", 42, 42, True, True),
         ("interrupt", 42, 42, True, True),
     ]
 
@@ -699,126 +697,6 @@ def test_get_all_active_effects_includes_all_scopes(catalog_fixture):
     assert aff_eff in all_effects
 
 
-# --- cancel_effect tests ---
-
-
-def test_cancel_effect_agent_scope(catalog_fixture):
-    """cancel_effect() removes agent-scoped effect."""
-
-    manager = EffectManager(
-        catalog=catalog_fixture,
-        device="cpu",
-        streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
-    )
-    effect = manager.spawn_effect("regen", 3, 1.0, 0)
-
-    manager.cancel_effect(effect.instance_id, None, current_step=10)
-
-    assert 3 not in manager.agent_effects or effect not in manager.agent_effects.get(3, [])
-
-
-def test_cancel_effect_global_scope(catalog_fixture):
-    """cancel_effect() removes global-scoped effect."""
-
-    # Add global effect to catalog
-    catalog_fixture.effects["global_buff"] = catalog_fixture.effects["regen"].__class__(
-        id="global_buff",
-        scope=EffectScope.GLOBAL,
-        duration=100,
-        reapply_policy="stack",
-        observable=True,
-        on_spawn=[],
-        on_tick=[],
-        on_despawn=[],
-        on_interrupt=[],
-    )
-
-    manager = EffectManager(
-        catalog=catalog_fixture,
-        device="cpu",
-        streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
-    )
-    effect = manager.spawn_effect("global_buff", 0, 1.0, 0, world=0)
-
-    manager.cancel_effect(effect.instance_id, None, current_step=10)
-
-    assert effect not in manager.global_effects.get(0, [])
-
-
-def test_cancel_effect_item_scope(catalog_fixture):
-    """cancel_effect() removes item-scoped effect."""
-
-    # Add item effect to catalog
-    catalog_fixture.effects["item_decay"] = catalog_fixture.effects["regen"].__class__(
-        id="item_decay",
-        scope=EffectScope.ITEM,
-        duration=100,
-        reapply_policy="stack",
-        observable=True,
-        on_spawn=[],
-        on_tick=[],
-        on_despawn=[],
-        on_interrupt=[],
-    )
-
-    manager = EffectManager(
-        catalog=catalog_fixture,
-        device="cpu",
-        streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
-    )
-    effect = manager.spawn_effect("item_decay", 42, 1.0, 0, world=0)
-
-    manager.cancel_effect(effect.instance_id, None, current_step=10)
-
-    assert 42 not in manager.item_effects or effect not in manager.item_effects.get(42, [])
-
-
-def test_cancel_effect_affordance_scope(catalog_fixture):
-    """cancel_effect() removes affordance-scoped effect."""
-
-    # Add affordance effect to catalog
-    catalog_fixture.effects["depleted"] = catalog_fixture.effects["regen"].__class__(
-        id="depleted",
-        scope=EffectScope.AFFORDANCE,
-        duration=100,
-        reapply_policy="stack",
-        observable=True,
-        on_spawn=[],
-        on_tick=[],
-        on_despawn=[],
-        on_interrupt=[],
-    )
-
-    manager = EffectManager(
-        catalog=catalog_fixture,
-        device="cpu",
-        streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
-    )
-    effect = manager.spawn_effect("depleted", 7, 1.0, 0, world=0)
-
-    manager.cancel_effect(effect.instance_id, None, current_step=10)
-
-    assert effect not in manager.affordance_effects.get((0, 7), [])
-
-
-def test_cancel_effect_not_found_raises(catalog_fixture):
-    """cancel_effect() raises when effect not found."""
-
-    manager = EffectManager(
-        catalog=catalog_fixture,
-        device="cpu",
-        streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
-        scheduler=Scheduler(time_enabled=True),
-    )
-
-    with pytest.raises(ValueError, match="not found"):
-        manager.cancel_effect(instance_id=("agent-0", 99999), vfs_registry=None, current_step=10)
-
-
 # --- Scheduler tests ---
 
 
@@ -864,8 +742,8 @@ def test_reset_clears_every_store_scheduler_and_counter():
     for target, scope in enumerate(("global", "agent", "item", "affordance")):
         manager.spawn_effect(f"{scope}_probe", target, 1.0, current_step=0, world=target if scope == "agent" else 0)
     tick_with_delays(manager, vfs_registry=None, current_step=5)
-    manager.scheduler.schedule(commands=[], delay_ticks=3, scope="agent", entity_id=1)
-    manager.scheduler.schedule(commands=[], delay_ticks=7, scope=None, entity_id=None)
+    manager.scheduler.schedule(commands=[], delay_ticks=3, scope="agent", entity_id=1, world=1)
+    manager.scheduler.schedule(commands=[], delay_ticks=7, scope=None, entity_id=None, world=0)
     assert len(manager.get_all_active_effects()) == 4
     assert manager.next_instance_ids == [3, 1, 0, 0, 0, 0, 0, 0]
     executor.reset_mock()

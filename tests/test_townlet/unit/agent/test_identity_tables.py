@@ -1,7 +1,7 @@
 """`slot_identity: learned` tables are keyed by the declared thing a token stands for, not its slot.
 
 - A static type's table has one row per identity key; each slot reads its key's row. The rows of
-  one item-profile variable share a key, so every owner slot reads one row.
+  one item group member share a key, so every owner slot reads one row.
 - The effect table has one row per catalog entry; a present effect token reads the row its
   `context_index` lane selects, so an effect is identified wherever the runtime put it.
 - Neither table draws RNG: every other parameter is seeded exactly as under `none`.
@@ -39,7 +39,9 @@ def _spec(pack: Path, level: str) -> TokenSpec:
 
 
 def _encoder(spec: TokenSpec, slot_identity: str, *, seed: int = 0) -> TokenSetEncoder:
-    config = TokenSetConfig.model_validate({"type": "token_set", "token_embed_dim": 8, "slot_identity": slot_identity, **MLP_MEAN})
+    config = TokenSetConfig.model_validate(
+        {"type": "token_set", "token_embed_dim": 8, "slot_identity": slot_identity, "item_join": "coordinates", **MLP_MEAN}
+    )
     torch.manual_seed(seed)
     return TokenSetEncoder(spec, config).double()
 
@@ -114,10 +116,10 @@ def test_learned_tables_draw_no_rng_and_change_no_other_parameter(pack, level):
     }
 
 
-def test_the_rows_of_an_item_profile_variable_share_one_table_row():
+def test_the_rows_of_an_item_member_share_one_table_row():
     spec = _spec(ITEM_ROWS, "L0_items")
     keys = [key.label for key in identity_keys(spec)["variable_element"]]
-    assert keys == ["energy", "cell:charge", "cell:charge"]
+    assert keys == ["energy", "battery:charge", "battery:charge"]
     encoder = _encoder(spec, "learned")
     assert encoder.slot_embeddings is not None
     assert tuple(encoder.slot_embeddings["variable_element"].shape) == (2, 64)

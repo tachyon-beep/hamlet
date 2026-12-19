@@ -7,6 +7,7 @@ environment with tensor operations [num_agents, ...].
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
@@ -55,10 +56,11 @@ from townlet.environment.token_publishers import (
     TokenCapacityError,
     TokenPublishContext,
 )
-from townlet.items import InventoryState, ItemActionHandler, ItemManager
+from townlet.items import ItemActionHandler, ItemManager
 from townlet.universe.compilers.legality import Gate
 from townlet.universe.dto import RuntimeActionSpace
-from townlet.universe.dto.token_spec import item_capacity
+from townlet.universe.dto.token_spec import encode_effect_duration
+from townlet.vfs.collection_reads import batch_collection_read
 from townlet.vfs.evaluator import VFSEvaluator
 from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace
 from townlet.vfs.profiles import CompiledGlobalProfile
@@ -74,6 +76,7 @@ from townlet.world.expression.frame import Frame
 if TYPE_CHECKING:
     from townlet.environment.restore_attempt import WorldRestoreAttempt
     from townlet.exploration.world_curiosity_state import CuriosityStepStamp
+    from townlet.items.action_handlers import ObjectSelection
     from townlet.population.runtime_registry import AgentRuntimeRegistry
     from townlet.population.vectorized import VectorizedPopulation
     from townlet.training.checkpoint_utils import TokenRosterReport
@@ -376,8 +379,8 @@ class VectorizedHamletEnv:
         Initialize vectorized environment.
 
         Args:
-            universe: CompiledUniverse artifact produced by UniverseCompiler (v2.1 hierarchical configs)
-            level_name: Which curriculum level to instantiate (e.g., "L0_0_minimal")
+            universe: CompiledUniverse artifact produced by UniverseCompiler
+            level_name: Which level to instantiate (e.g., "L0_0_minimal")
             num_agents: Number of parallel agents to simulate
             device: PyTorch device or device string (must be provided explicitly)
 
@@ -403,28 +406,27 @@ class VectorizedHamletEnv:
         self._reward_calculator = RewardCalculator(self)
         self.metadata = self.universe.level_summary(level_name)
 
-        curriculum = level.curriculum.curriculum
-        self.partial_observability = curriculum.active_vision != "global"
+        settings = level.settings
+        self.partial_observability = settings.active_vision != "global"
         # Normalized [0, 1] radius under partial vision; None (pass-all) under global vision.
-        self.vision_range = curriculum.vision_range
-        self.enabled_affordances = list(curriculum.enabled_affordances)
+        self.vision_range = settings.vision_range
+        self.enabled_affordances = list(settings.enabled_affordances)
         self.temporal_support_enabled = self.universe.stratum.stratum.temporal_support == "enabled"
-        self.temporal_active = level.curriculum.curriculum.active_temporal
+        self.temporal_active = settings.active_temporal
         # Temporal mechanics (day/night cycle) are only active when support is enabled
-        # and the curriculum marks temporal as active.
+        # and the level marks temporal as active.
         self.enable_temporal_mechanics = self.temporal_support_enabled and self.temporal_active
         # Curriculum day_length controls temporal encoding when mechanics are enabled.
         # When temporal mechanics are active, day_length must be explicitly specified.
         if self.enable_temporal_mechanics:
-            if level.curriculum.curriculum.day_length is None:
+            if settings.day_length is None:
                 raise ValueError(
-                    "curriculum.day_length is required when active_temporal=true and "
-                    "stratum.temporal_support='enabled'. No defaults allowed."
+                    "level.day_length is required when active_temporal=true and " "stratum.temporal_support='enabled'. No defaults allowed."
                 )
-            self.day_length = level.curriculum.curriculum.day_length
+            self.day_length = settings.day_length
         else:
             # Temporal inactive: allow day_length to be null; use metadata ticks_per_day (may be 0) when absent.
-            inactive_day_length = level.curriculum.curriculum.day_length
+            inactive_day_length = settings.day_length
             if inactive_day_length is None:
                 self.day_length = self.metadata.ticks_per_day
             else:
@@ -451,20 +453,32 @@ class VectorizedHamletEnv:
 
         # Metadata and observation activity
         # Experiment-level label for batching/logging, derived from experiment.yaml.
-        # experiment_name is mandatory in v2.1; treat missing or empty values as a configuration error.
+        # Reject a missing or empty experiment_name.
         experiment_root = self.universe.experiment.experiment
         experiment_label = getattr(experiment_root, "experiment_name", None)
         if not experiment_label:
             raise ValueError(
                 "Missing mandatory experiment_name in experiment.yaml. "
-                "Set experiment.experiment_name in your v2.1 experiment config and recompile."
+                "Set experiment.experiment_name in your experiment config and recompile."
             )
         self.experiment_batch_label = experiment_label
         # The compiled token artifact IS the observation ABI (unit-3 Task-10 cut).
-        # Layout is stable across curriculum levels, while level-authored meter and
+        # Layout is stable across levels, while level-authored meter and
         # affordance parameters can change compiled static identity. The encoder must
         # therefore consume this selected level's spec.
         self.token_spec = level.token_spec
+        # Catalog order belongs to the compiled spec. Behaviour and spawn order can differ.
+        catalogs = {
+            schema.type_name: {context.context_ref: index for index, context in enumerate(schema.catalog_contexts)}
+            for schema in self.token_spec.types
+            if schema.uses_catalog
+        }
+        self._effect_indices: dict[str, int] = {}
+        if "effect" in catalogs:
+            self._effect_indices = {ref.removeprefix("effect:"): index for ref, index in catalogs["effect"].items()}
+        self._item_indices: dict[str, int] = {}
+        if "item" in catalogs:
+            self._item_indices = {group.name: catalogs["item"][f"group:{group.key}"] for group in level.group_table.of_kind("item")}
 
         # Serialization width of the compiled token observation.
         self.observation_dim = self.token_spec.total_dims
@@ -550,6 +564,9 @@ class VectorizedHamletEnv:
         self._terminal_literals = level.terminal_program.bind_literals(self.device)
         self.vtc_action_write_program: VTCActionWriteProgram = self.vtc_transition_schedule.action_write_program
         self.vtc_interaction_progress_program: VTCInteractionProgressProgram = self.vtc_transition_schedule.interaction_progress_program
+        self._interaction_durations = {
+            rule.target_affordance_id: rule.duration_ticks for rule in self.vtc_interaction_progress_program.progress_rules
+        }
         self._action_predicates = dict(level.legality_program.actions)
         self._availability_predicates = dict(level.legality_program.affordances)
         self._requirement_predicates = dict(level.legality_program.requirements)
@@ -629,7 +646,7 @@ class VectorizedHamletEnv:
             # When temporal mechanics are disabled, interaction progress is unused but kept for typing consistency.
             self.interaction_progress.zero_()
 
-        # Initialize positions only for the curriculum's enabled affordances.
+        # Initialize positions only for the level's enabled affordances.
         self._place_episode_layout(self._current_vfs_context())
 
         # Built last: the token encoder reads the substrate, the meter columns, the
@@ -644,7 +661,7 @@ class VectorizedHamletEnv:
     def _build_token_publish_context(self) -> TokenPublishContext:
         """One tick's publisher inputs (token-obs spec §3).
 
-        `vision_range` is the substrate's visibility radius argument: the curriculum declares
+        `vision_range` is the substrate's visibility radius argument: the level declares
         `None` under full observability (pass-all) and the normalized fraction under POMDP. That is
         the ONLY thing partial observability changes about the observation — the TokenSpec
         is identical (spec §3; POMDP does not shrink or reshape the tensor).
@@ -756,6 +773,7 @@ class VectorizedHamletEnv:
             return self._no_worlds_open
         return gate.evaluate(
             live=live,
+            collection_read=batch_collection_read(self.item_manager),
             registry=self.vfs_registry,
             positions=self.positions,
             layout=self.affordance_layout,
@@ -790,14 +808,16 @@ class VectorizedHamletEnv:
         legal = self._build_action_masks().gather(1, actions.clamp(min=0).unsqueeze(1)).squeeze(1)
         return torch.where(legal & (actions >= 0), actions, torch.full_like(actions, -1))
 
-    def _step_interactions(self) -> InteractionSlots:
+    def _step_interactions(self, *, include_actions: bool) -> InteractionSlots:
         """This step's interactions and actions, as an expression context carries them."""
         executor = self._action_executor
         return InteractionSlots(
             executor.completed_slot,
             executor.interacted_slot,
             self.affordance_slots,
-            ActionsTaken(executor.acted_action, self.action_ids, executor.moved),
+            ActionsTaken(executor.acted_action, self.action_ids, executor.moved) if include_actions else None,
+            ticks=self.interaction_progress,
+            durations=self._interaction_durations,
         )
 
     def _pre_action_availability(self, actions: torch.Tensor) -> dict[str, torch.Tensor] | None:
@@ -860,18 +880,9 @@ class VectorizedHamletEnv:
         universe = self.universe
         self.vfs_variables: list[VariableDef] = list(self.level.vfs_variables)
 
-        # Items are per world (S1). One world's arena is its ground slots plus its agents'
-        # carried slots (`item_capacity`, the same count that sizes the `item` token); the
-        # registry holds one such block per world, flat: row = world * C + slot.
-        self.items_per_world = (
-            item_capacity(
-                max_items_in_world=universe.items_catalog.max_items_in_world,
-                max_items_per_agent=universe.items_catalog.max_items_per_agent,
-                declared_agents_per_world=None,
-            )
-            if universe.items_catalog
-            else 0
-        )
+        # The declared per-world arena sizes item tokens and state rows. Collection
+        # membership never allocates an arena row. Row = world * capacity + slot.
+        self.items_per_world = universe.group_table(self.level_name).rows("item")
         item_profiles = None
         if universe.compiled_vfs_profiles is not None:
             item_profiles = universe.compiled_vfs_profiles.item_profiles
@@ -882,6 +893,7 @@ class VectorizedHamletEnv:
             device=self.device,
             items_per_world=self.items_per_world,
             num_affordances=self.metadata.affordance_count,
+            day_length=self.level.settings.day_length if self.enable_temporal_mechanics else None,
             item_profiles=item_profiles,
         )
 
@@ -899,7 +911,7 @@ class VectorizedHamletEnv:
             self.vfs_evaluation_marks = None
 
     def _initialize_item_subsystem(self) -> None:
-        """Build the item manager, inventory, and action handler — or leave
+        """Build the object manager and action handler — or leave
         every slot None when the universe has no items catalog.
 
         Phase method of __init__. Must run after meters
@@ -908,17 +920,17 @@ class VectorizedHamletEnv:
         """
         universe = self.universe
         self.item_manager: ItemManager | None = None
-        self.item_inventory: InventoryState | None = None
         self.item_handler: ItemActionHandler | None = None
 
         item_program = self.level.interactions.items
-        if item_program is None or not (item_program.item_types or item_program.max_items_in_world or item_program.max_items_per_agent):
+        if item_program is None or not (item_program.item_types or self.items_per_world):
             return
 
         if universe.compiled_vfs_profiles is None or not universe.compiled_vfs_profiles.item_profiles:
             raise ValueError(
                 "items_catalog provided but compiled_vfs_profiles.item_profiles is missing. "
-                "Declare item profile names and state in the canonical variables declaration for all item types."
+                "For each item type, declare a group with kind: item and the same name as the item id. "
+                "Put its state in the group's members."
             )
 
         item_token = self.token_spec.get_type("item")
@@ -940,9 +952,9 @@ class VectorizedHamletEnv:
             effect_manager=self.effect_manager,
             scheduler=self.delayed_commands.scheduler,
         )
-        self.item_inventory = self.item_manager.inventory
         self.item_handler = ItemActionHandler(
             manager=self.item_manager,
+            enabled=frozenset(action.name for action in self.action_space.actions if action.enabled),
             command_executor=self.command_executor,
             vfs_registry=self.vfs_registry,
             effect_manager=self.effect_manager,
@@ -1114,7 +1126,7 @@ class VectorizedHamletEnv:
 
         Args:
             universe: CompiledUniverse with hierarchical configs
-            level_name: Curriculum level to instantiate (e.g., \"L0_0_minimal\").
+            level_name: Level to instantiate (e.g., \"L0_0_minimal\").
                 Must be provided explicitly; no default level selection is performed.
             num_agents: Number of parallel agents
             device: PyTorch device (explicit)
@@ -1145,25 +1157,23 @@ class VectorizedHamletEnv:
         return self._observation_encoder.encode(self.num_agents, self._build_token_publish_context())
 
     def _item_slot_batch(self) -> ItemSlotBatch | None:
-        """Every world's live items keyed by compiled `item` token slot.
+        """Publish spatially located objects in their stable arena slots.
 
-        Items are per world (S1): world `w`'s item at arena row `r` occupies compiled slot
-        `r - w * C` (`C` = the per-world arena = the `item` token capacity, checked at
-        init). Ground and carried items both publish: a carried item (an exclusive one is
-        lifted into `held`; a shared one stays on the ground) takes its holder's position
-        and inventory slot, in the holder's world.
+        Coordinates follow spatial placement. An explicitly projected member
+        supplies a membership flag and slot, independently of placement.
         """
         manager = self.item_manager
         if manager is None or self.items_per_world == 0:
             return None
-        inventory = self.item_inventory
         dim = self.substrate.position_dim
         per_world = self.items_per_world
-        # Host-side assembly in plain Python lists, then one tensor per field: no per-item
-        # tensor ops. Holder inventories and agent positions cross to the host once.
-        inventory_rows: list[list[int]] | None = None
-        if inventory is not None:
-            inventory_rows = inventory.slots.tolist()
+        projection = manager.catalog.projection
+        projected_rows: list[dict[int, int]] = []
+        if projection is not None:
+            projected_rows = [
+                {identifier: slot for slot, identifier in enumerate(row) if identifier >= 0}
+                for row in manager.collections.slots(projection, owner_group=None).tolist()
+            ]
         agent_positions: list[list[Any]] | None = None
         if dim > 0:
             agent_positions = self.positions.tolist()
@@ -1172,22 +1182,28 @@ class VectorizedHamletEnv:
         entry_positions: list[list[Any]] = []
         entry_carried: list[bool] = []
         entry_owner: list[int] = []
+        entry_groups: list[int] = []
         for world in range(self.num_agents):
             for item in manager.items_in_world(world):
-                position: list[Any] = list(item.position)
-                carried = False
-                inventory_slot = -1
-                holder = manager.holder_of(item)
-                if holder is not None and inventory_rows is not None and item.instance_id in inventory_rows[holder]:
-                    carried = True
-                    inventory_slot = inventory_rows[holder].index(item.instance_id)
+                projected_slot = -1
+                if projected_rows and item.instance_id in projected_rows[world]:
+                    projected_slot = projected_rows[world][item.instance_id]
+                origin = manager.spatial_origin(item)
+                if origin is None:
+                    continue
+                if isinstance(origin, tuple):
+                    position: list[Any] = list(origin)
+                else:
+                    position = []
                     if agent_positions is not None:
-                        position = agent_positions[holder]
+                        position = agent_positions[origin]
                 entry_worlds.append(world)
                 entry_slots.append(item.vfs_index - world * per_world)
                 entry_positions.append(position)
-                entry_carried.append(carried)
-                entry_owner.append(inventory_slot)
+                entry_carried.append(isinstance(origin, int))
+                entry_owner.append(projected_slot)
+                if self._item_indices:
+                    entry_groups.append(self._item_indices[item.item_type])
 
         if not entry_slots:
             return None
@@ -1209,7 +1225,12 @@ class VectorizedHamletEnv:
         carried_mask[world_index, column_index] = torch.tensor(entry_carried, dtype=torch.bool, device=self.device)
         owner_slot = torch.full((n, k), -1, dtype=torch.long, device=self.device)
         owner_slot[world_index, column_index] = torch.tensor(entry_owner, dtype=torch.long, device=self.device)
+        selectors = None
+        if entry_groups:
+            selectors = torch.zeros((n, k), dtype=torch.long, device=self.device)
+            selectors[world_index, column_index] = torch.tensor(entry_groups, dtype=torch.long, device=self.device)
         return ItemSlotBatch(
+            group_indices=selectors,
             slot_indices=slot_tensor,
             active=active,
             positions=positions,
@@ -1233,25 +1254,16 @@ class VectorizedHamletEnv:
         effect_type = self.token_spec.get_type("effect")
         if manager is None or effect_type is None or effect_type.capacity == 0:
             return None
-        catalog_order: dict[str, int] = {}
-        for index, context in enumerate(effect_type.effect_catalog_contexts):
-            prefix = "effect:"
-            if not context.context_ref.startswith(prefix) or len(context.context_ref) == len(prefix):
-                raise ValueError(f"Compiled effect catalog context {context.context_ref!r} must use the non-empty 'effect:<id>' authority")
-            effect_id = context.context_ref[len(prefix) :]
-            if effect_id in catalog_order:
-                raise ValueError(f"Compiled effect catalog contains duplicate context authority for {effect_id!r}")
-            catalog_order[effect_id] = index
         block_slots: dict[str, list[int]] = {}
         for binding in effect_type.slot_bindings:
             scope = binding.filler_ref.split(":")[1]
             block_slots.setdefault(scope, []).append(binding.slot_index)
 
-        # per world: scope -> list of (slot, catalog index, remaining fraction, intensity)
-        occupied: dict[int, list[tuple[int, int, float, float]]] = {}
+        # Per world: slot, catalog index, remaining fraction, intensity and latest total ticks.
+        occupied: dict[int, list[tuple[int, int, float, float, int]]] = {}
         for world in range(self.num_agents):
             cursor = dict.fromkeys(block_slots, 0)
-            rows: list[tuple[int, int, float, float]] = []
+            rows: list[tuple[int, int, float, float, int]] = []
             for effect in self._observable_effects_for_world(world):
                 scope = effect.scope.value if hasattr(effect.scope, "value") else str(effect.scope)
                 slots = block_slots.get(scope)
@@ -1261,34 +1273,40 @@ class VectorizedHamletEnv:
                 if index >= len(slots):
                     raise TokenCapacityError("effect", len(slots), index + 1, f"effect_manager scope {scope!r}")
                 cursor[scope] = index + 1
-                catalog_index = catalog_order.get(effect.effect_id)
+                catalog_index = self._effect_indices.get(effect.effect_id)
                 if catalog_index is None:
                     raise ValueError(f"Active effect {effect.effect_id!r} is not in the compiled effect catalog")
                 total = max(1, int(effect.duration_total))
                 remaining = max(0, int(effect.duration_remaining))
-                rows.append((slots[index], catalog_index, remaining / total, float(effect.intensity)))
+                rows.append((slots[index], catalog_index, remaining / total, float(effect.intensity), total))
             occupied[world] = rows
 
-        used = sorted({slot for rows in occupied.values() for slot, _, _, _ in rows})
+        used = sorted({slot for rows in occupied.values() for slot, _, _, _, _ in rows})
         if not used:
             return None
         column_of = {slot: column for column, slot in enumerate(used)}
         k = len(used)
         effect_indices = torch.zeros((self.num_agents, k), dtype=torch.long, device=self.device)
         remaining_fraction = torch.zeros((self.num_agents, k), dtype=torch.float32, device=self.device)
+        encoded_duration = None
+        if effect_type.has_dynamic_effect_duration:
+            encoded_duration = torch.zeros_like(remaining_fraction)
         intensity = torch.zeros((self.num_agents, k), dtype=torch.float32, device=self.device)
         active = torch.zeros((self.num_agents, k), dtype=torch.bool, device=self.device)
         for world, rows in occupied.items():
-            for slot, catalog_index, fraction, live_intensity in rows:
+            for slot, catalog_index, fraction, live_intensity, ticks in rows:
                 column = column_of[slot]
                 effect_indices[world, column] = catalog_index
                 remaining_fraction[world, column] = fraction
+                if encoded_duration is not None:
+                    encoded_duration[world, column] = encode_effect_duration(ticks)
                 intensity[world, column] = live_intensity
                 active[world, column] = True
         return EffectSlotBatch(
             slot_indices=torch.tensor(used, dtype=torch.long, device=self.device),
             effect_indices=effect_indices,
             remaining_fraction=remaining_fraction,
+            encoded_duration=encoded_duration,
             intensity=intensity,
             active=active,
             owner_slot=torch.full((k,), -1, dtype=torch.long, device=self.device),
@@ -1323,8 +1341,6 @@ class VectorizedHamletEnv:
             num_agents=self.num_agents,
             positions=self.positions,
             dones=self.dones if hasattr(self, "dones") else None,
-            item_inventory=self.item_inventory,
-            item_manager=self.item_manager,
             item_handler=self.item_handler,
             affordance_layout=self.affordance_layout,
             affordance_open=self._affordance_open_mask,
@@ -1457,12 +1473,16 @@ class VectorizedHamletEnv:
             write_actions = self._legal_vtc_actions(actions)
         availability = self._pre_action_availability(actions)
         acted = self._acted_on_entry(actions)
+        selections = self._action_executor.bind_objects(actions)
         # The reward program's entry point: which worlds are live, and Phi(s) over the
         # committed entry state when the drive has potential terms.
         self._reward_calculator.begin_step(active_on_entry)
         self._world_revision += 1
-        self.vfs_registry.reset_tick_scoped(self._vfs_draws())
+        self.vfs_registry.reset_tick_scoped(self._vfs_draws(), live=active_on_entry)
         refusals_before = 0
+        item_refusals_before: Counter[tuple[int, str]] = Counter()
+        if self.item_manager is not None:
+            item_refusals_before = self.item_manager.capacity_refusals()
         if self.effect_manager is not None:
             refusals_before = len(self.effect_manager.spawn_refusals)
         # 1. The action phases, with the engine's own steps at their phases: movement opens
@@ -1470,6 +1490,7 @@ class VectorizedHamletEnv:
         # phase's rules and action writes.
         successful_interactions = self._run_action_phases(
             actions=actions,
+            selections=selections,
             write_actions=write_actions,
             availability=availability,
             active_on_entry=active_on_entry,
@@ -1539,6 +1560,11 @@ class VectorizedHamletEnv:
         self.global_tick += 1  # HIGH-01: Track global time independently of agent 0
         self._publish_engine_tick()
 
+        # Expiry can empty a collection slot. Apply it before committing this instant's
+        # expressions and history so stored counts agree with the next action mask.
+        if self.item_manager is not None:
+            self.item_manager.tick(self.global_tick, live=active_on_entry)
+
         # 3.7. Evaluate VFS expressions over the committed state at the new instant: after
         # every transition phase that writes VFS variables (action writes, transition rules)
         # and after clamp_and_validate, so expressions never lag a transition write or
@@ -1554,12 +1580,8 @@ class VectorizedHamletEnv:
         # 5. Count eligible transitions, including the transition that ends a lane.
         self.step_counts += active_on_entry.to(dtype=self.step_counts.dtype)
 
-        # 5.1. Age items and process periodic respawning at the new instant; respawn
-        # predicates read the expressions evaluated at 3.7.
+        # 5.1. Respawn predicates read the expressions evaluated at 3.7.
         if self.item_manager is not None:
-            # Age all items (expire items that reach duration limit)
-            self.item_manager.tick(self.global_tick, live=active_on_entry)
-            # Respawn items whose periodic schedule timer has expired.
             self.item_manager.process_respawns(self.global_tick, live=active_on_entry)
 
         # 6. Calculate rewards (interoception-aware). The reward is the declared drive and
@@ -1593,8 +1615,13 @@ class VectorizedHamletEnv:
                 f"pack={self.config_pack_path}, level={self.level_name}, tick={self.global_tick}, agents={agent_ids}"
             )
 
+        item_refusals: tuple[dict[str, int | str], ...] = ()
+        if self.item_manager is not None:
+            delta = self.item_manager.capacity_refusals() - item_refusals_before
+            item_refusals = tuple({"world": world, "group": group, "count": count} for (world, group), count in sorted(delta.items()))
         info = {
             "successor_action_masks": successor_action_masks,
+            "item_group_capacity_refusals": item_refusals,
             "active_on_entry": active_on_entry.clone(),
             "newly_terminal": newly_terminal,
             "terminal": terminal.winner,
@@ -1650,6 +1677,7 @@ class VectorizedHamletEnv:
                     frame=frame,
                     namespace=namespace,
                     read_context=GLOBAL_EXPRESSION,
+                    collection_read=None,
                     vfs_state=current_vfs_state,
                     marks=marks,
                     device=self.device,
@@ -1658,6 +1686,7 @@ class VectorizedHamletEnv:
                     draws=self._vfs_draws(),
                     substrate=self.substrate,
                     variable_bounds=self._variable_bounds_by_name,
+                    day_length=self.vfs_registry.day_length,
                     interactions=None,
                     live=live,
                 )
@@ -1682,6 +1711,7 @@ class VectorizedHamletEnv:
                     frame=frame,
                     namespace=namespace,
                     read_context=AGENT_EXPRESSION,
+                    collection_read=batch_collection_read(self.item_manager),
                     vfs_state=current_vfs_state,
                     marks=agent_marks,
                     device=self.device,
@@ -1690,9 +1720,8 @@ class VectorizedHamletEnv:
                     draws=self._vfs_draws(),
                     substrate=self.substrate,
                     variable_bounds=self._variable_bounds_by_name,
-                    interactions=InteractionSlots(
-                        self._action_executor.completed_slot, self._action_executor.interacted_slot, self.affordance_slots, None
-                    ),
+                    day_length=self.vfs_registry.day_length,
+                    interactions=self._step_interactions(include_actions=False),
                     live=live,
                 )
                 self._write_back_profile_expressions("Agent-profile", "agent_profile", agent_profile, updated_agent_vfs)
@@ -1745,6 +1774,7 @@ class VectorizedHamletEnv:
         self,
         *,
         actions: torch.Tensor,
+        selections: tuple[ObjectSelection, ...],
         write_actions: torch.Tensor,
         availability: Mapping[str, torch.Tensor] | None,
         active_on_entry: torch.Tensor,
@@ -1767,7 +1797,7 @@ class VectorizedHamletEnv:
         # An illegal action writes nothing, a cost included: only a world that acted moved.
         executor.moved = (acted >= 0) & self._movement_actions[acted.clamp(min=0)]
         self._run_vtc_transition_phases(phases[:movement_at], actions=write_actions, active_mask=active_on_entry)
-        executor.move(actions)
+        executor.move(actions, selections)
         self._run_vtc_transition_phases(phases[movement_at:interaction_at], actions=write_actions, active_mask=active_on_entry)
         successful_interactions = executor.interact(actions, availability=availability)
         self._run_vtc_transition_phases(phases[interaction_at:], actions=write_actions, active_mask=active_on_entry)
@@ -1800,12 +1830,13 @@ class VectorizedHamletEnv:
             phases,
             VTCTransitionContext(
                 actions=actions,
-                interactions=self._step_interactions(),
+                interactions=self._step_interactions(include_actions=True),
                 vfs_state=self._current_vfs_state(),
                 active_mask=active_mask,
                 device=self.device,
                 draws=self._vfs_draws(),
                 variable_bounds=self._variable_bounds_by_name,
+                day_length=self.vfs_registry.day_length,
             ),
         )
         self._commit_vtc_transition_state(result)
@@ -2873,7 +2904,7 @@ class VectorizedHamletEnv:
     ) -> WorldRecord:
         self._require_phase("fresh-bound")
         if not isinstance(world_roster, WorldRosterDeclaration) or world_roster.to_dict() != self._world_roster.to_dict():
-            raise ValueError("restore must preserve the original authored roster manifest")
+            raise ValueError("restore must preserve the original roster manifest")
         destination = exact_world_ids(destination_world_ids)
         if set(destination) != set(self.world_ids) or destination != self.world_ids:
             raise ValueError("restore destination must be the fresh ENV's actual binding")

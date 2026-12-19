@@ -94,13 +94,19 @@ models/
 # Data
 data/
 *.csv
-# JSON is treated as run output by default; track a specific file with a negation.
-*.json
-# Dependency manifests are never data. These MUST be tracked.
-!frontend/package.json
-!frontend/package-lock.json
-!package.json
-!package-lock.json
+# Generated run records and reports from the root-level evaluation examples.
+# Training, learning checks and regression runs use the output directories above.
+*.db.run.json
+*.sqlite.run.json
+*.sqlite3.run.json
+*.db.transfer.json
+*.sqlite.transfer.json
+*.sqlite3.transfer.json
+/eval.json
+/trained.json
+/random.json
+/wait.json
+/coverage.json
 *.pkl
 *.pickle
 

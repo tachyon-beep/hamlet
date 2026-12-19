@@ -5,16 +5,21 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from townlet.config.effects_config import CommandConfig
+from townlet.config.errors import DuplicateIdentifierError
+from townlet.vfs.collections import CollectionSpec
+from townlet.world.expression.references import is_identifier
 
 __all__ = [
     "ItemTypeConfig",
-    "ItemInteractionsConfig",
+    "ObjectAction",
     "ItemsCatalogConfig",
     "ItemAppearanceRuleConfig",
     "ItemsAppearanceConfig",
-    "ItemCustomCommand",
+    "GroundSource",
+    "CollectionSource",
     "SpawnPlacementConfig",
     "SpawnScheduleConfig",
     "PeriodicSchedule",
@@ -26,102 +31,45 @@ __all__ = [
     "GridItemPlacement",
     "ScriptedItemPlacement",
     "ScriptedSpawnEvent",
-    "build_item_command_action_name",
 ]
 
 
-class ItemCustomCommand(BaseModel):
-    """Custom item verb definition."""
+class GroundSource(BaseModel):
+    """Read spatially placed objects in insertion order."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    type: Literal["ground"]
+    at: Literal["here", "anywhere"]
 
-    name: str = Field(..., description="Action name for the custom verb (must be unique in action space)")
-    description: str | None = Field(
-        default=None, description="Human readable description of the custom verb", json_schema_extra={"identity": False}
-    )
-    effects: list[dict[str, Any]] = Field(
-        default_factory=list,
-        description="Effects command list executed when this verb is invoked",
-    )
 
-    @field_validator("name")
+class CollectionSource(BaseModel):
+    """Read a static owner's member, in slot order or at one address."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    type: Literal["collection"]
+    path: str = Field(min_length=1)
+    slot: StrictInt | None = Field(ge=0)
+
+
+class ObjectAction(BaseModel):
+    """Bind the first source object with a matching program and true predicate."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    name: str = Field(min_length=1)
+    description: str | None = Field(json_schema_extra={"identity": False})
+    source: Annotated[GroundSource | CollectionSource, Field(discriminator="type")]
+    where: str = Field(min_length=1)
+    run: str
+
+    @field_validator("run")
     @classmethod
-    def validate_name(cls, v: str) -> str:
-        """Ensure command names are non-empty and use uppercase/snake for action space stability."""
-        if not v or not v.strip():
-            raise ValueError("Custom command name must be non-empty")
-        if not v.replace("_", "").isalnum():
-            raise ValueError(f"Custom command name must be alphanumeric/underscores only: {v}")
-        return v
-
-    @field_validator("effects")
-    @classmethod
-    def validate_effects(cls, v: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Validate through the effects command DTO; the same grammar the executor runs."""
-        if not v:
-            raise ValueError("Custom commands must provide at least one effect command")
-        for cmd in v:
-            if not isinstance(cmd, dict):
-                raise ValueError(f"Command must be dict, got {type(cmd)}")
-            # The same grammar the effects compiler executes: a malformed shape refuses here,
-            # not at ItemManager construction.
-            CommandConfig.model_validate(cmd)
-        return v
+    def valid_program(cls, value: str) -> str:
+        if not is_identifier(value):
+            raise ValueError("run must be a program identifier")
+        return value
 
 
-def build_item_command_action_name(item_id: str, command_name: str, scope: Literal["local", "inventory"]) -> str:
-    """Stable action name for item custom verbs."""
-    return f"ITEM_{scope.upper()}_{item_id.upper()}_{command_name.upper()}"
-
-
-class ItemInteractionsConfig(BaseModel):
-    """Item interaction commands (using Effects syntax).
-
-    All interactions are Effects commands (modify, spawn_effect, etc.).
-    Phase 1-3 does NOT support custom item commands.
-    """
-
-    model_config = ConfigDict(extra="forbid")  # Reject unknown fields (like local_commands, inventory_commands)
-
-    on_pickup: list[dict[str, Any]] = Field(
-        default_factory=list,
-        description="Commands executed when item picked up into inventory",
-    )
-
-    on_use: list[dict[str, Any]] = Field(
-        default_factory=list,
-        description="Commands executed when USE_SLOT_N action used",
-    )
-
-    on_drop: list[dict[str, Any]] = Field(
-        default_factory=list,
-        description="Commands executed when item dropped from inventory",
-    )
-
-    # Custom verbs
-    local_commands: list[ItemCustomCommand] = Field(
-        default_factory=list,
-        description="Custom commands usable when agent is co-located with the item",
-    )
-    inventory_commands: list[ItemCustomCommand] = Field(
-        default_factory=list,
-        description="Custom commands usable only when the item is held in inventory",
-    )
-
-    @field_validator("on_pickup", "on_use", "on_drop")
-    @classmethod
-    def validate_commands(cls, v: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Validate through the effects command DTO; the same grammar the executor runs."""
-        for cmd in v:
-            if not isinstance(cmd, dict):
-                raise ValueError(f"Command must be dict, got {type(cmd)}")
-            # The same grammar the effects compiler executes: a malformed shape refuses here,
-            # not at ItemManager construction.
-            CommandConfig.model_validate(cmd)
-        return v
-
-
-class ItemTypeConfig(BaseModel):
+class ItemBehaviorConfig(BaseModel):
     """Item type definition (experiment-level catalog)."""
 
     model_config = ConfigDict(extra="forbid")
@@ -137,37 +85,24 @@ class ItemTypeConfig(BaseModel):
         max_length=16,
     )
 
-    tags: list[str] = Field(
-        ...,
-        min_length=1,
-        description="Categorization tags for expressions/UI",
-    )
-    exclusive: bool = Field(
-        ...,
-        description="True for single-holder items (a pickup lifts the item off the ground), False for shared items",
-    )
+    id: str = Field(..., description="Unique item type identifier matching the name of a group with kind: item")
+    programs: dict[str, list[CommandConfig]]
 
-    id: str = Field(..., description="Unique item type identifier")
-
-    vfs_profile: str = Field(
-        ...,
-        description="Named item schema from the canonical variables declaration (item scope)",
-    )
-
-    interactions: ItemInteractionsConfig = Field(
-        ...,
-        description="Item interaction commands (pickup/use/drop)",
-    )
+    @field_validator("programs")
+    @classmethod
+    def valid_programs(cls, programs: dict[str, list[CommandConfig]]) -> dict[str, list[CommandConfig]]:
+        for key in programs:
+            if not is_identifier(key):
+                raise ValueError(f"Program name {key!r} must be an identifier")
+        return programs
 
     duration: int | None = Field(
-        default=None,
-        description="Item lifetime in ticks (None = permanent)",
+        description="Item lifetime in ticks, or null for a permanent item",
         ge=1,
     )
 
     cooldown: int | None = Field(
-        default=None,
-        description="Ticks before item can spawn again after despawn",
+        description="Ticks before the item can spawn again after despawn, or null for no cooldown",
         ge=0,
     )
 
@@ -187,15 +122,6 @@ class ItemTypeConfig(BaseModel):
             raise ValueError(f"Item ID must be alphanumeric with underscores: {v}")
         return v
 
-    @field_validator("tags")
-    @classmethod
-    def validate_tags(cls, v: list[str]) -> list[str]:
-        """Ensure tags are strings without whitespace."""
-        for tag in v:
-            if not tag or not tag.strip():
-                raise ValueError("Tags must be non-empty strings")
-        return v
-
     @field_validator("name", "icon")
     @classmethod
     def validate_metadata_str(cls, v: str, field: Any) -> str:
@@ -205,55 +131,66 @@ class ItemTypeConfig(BaseModel):
         return v
 
 
-class ItemsCatalogConfig(BaseModel):
-    """Experiment-level item catalog (items.yaml)."""
+class _ObjectCatalog(BaseModel):
+    """The spawn limit, live storage, observed member and action vocabulary are independent."""
 
     model_config = ConfigDict(extra="forbid")
+    version: Literal["1.0"]
+    max_items_in_world: StrictInt = Field(ge=0, le=1000)
+    # Keep the largest previously supported per-world arena independent of member sizes.
+    arena_capacity: StrictInt = Field(ge=0, le=1010)
+    projection: str | None
+    actions: list[ObjectAction]
 
-    version: Literal["1.0"] = Field(..., description="Config schema version")
+    @model_validator(mode="after")
+    def validate_storage_and_actions(self) -> _ObjectCatalog:
+        if self.max_items_in_world > self.arena_capacity:
+            raise ValueError("max_items_in_world exceeds arena_capacity")
+        if len({action.name for action in self.actions}) != len(self.actions):
+            raise DuplicateIdentifierError("Duplicate object action names")
+        return self
 
-    item_types: list[ItemTypeConfig] = Field(
-        ...,
-        description="Item type definitions",
-    )
 
-    max_items_per_agent: int = Field(..., description="Maximum items agent can carry", ge=0, le=10)
+class AuthoredItemsConfig(_ObjectCatalog):
+    """Object programs, before resolving sources against group declarations."""
 
-    max_items_in_world: int = Field(..., description="Maximum items that can exist in world simultaneously", ge=0, le=1000)
+    item_types: list[ItemBehaviorConfig]
+
+    @model_validator(mode="after")
+    def unique_ids(self) -> AuthoredItemsConfig:
+        if len({item.id for item in self.item_types}) != len(self.item_types):
+            raise DuplicateIdentifierError("Duplicate item type IDs")
+        return self
+
+
+class ItemTypeConfig(ItemBehaviorConfig):
+    """Runtime behaviour with its bound roster and per-world limit."""
+
+    item_profile: str
+    capacity: StrictInt = Field(ge=1)
+
+
+class ItemsCatalogConfig(_ObjectCatalog):
+    """Resolved collection layouts and object programs in the compiled level."""
+
+    item_types: list[ItemTypeConfig]
+    collections: tuple[CollectionSpec, ...]
 
     @property
     def has_arena(self) -> bool:
-        return self.max_items_in_world > 0 or self.max_items_per_agent > 0
+        return self.arena_capacity > 0
 
-    @field_validator("item_types")
-    @classmethod
-    def validate_unique_ids(cls, v: list[ItemTypeConfig]) -> list[ItemTypeConfig]:
-        """Ensure item type IDs are unique."""
-        ids = [item.id for item in v]
-        if len(ids) != len(set(ids)):
-            duplicates = [id for id in ids if ids.count(id) > 1]
-            raise ValueError(f"Duplicate item type IDs: {duplicates}")
-        return v
+    def action_names(self) -> tuple[str, ...]:
+        return tuple(action.name for action in self.actions)
 
-    @model_validator(mode="after")
-    def validate_item_arena(self) -> ItemsCatalogConfig:
-        """Declared item types need an arena.
-
-        The item arena is `max_items_in_world + max_items_per_agent × agents_per_world`
-        (`token_spec.item_capacity`). Both terms are >= 0 and agents_per_world is >= 1, so the
-        arena is empty exactly when both capacities are 0. Either capacity alone may be 0: items
-        on the ground with no inventory, or inventories with nothing on the ground, are both
-        legitimate shapes. Item types declared into an empty arena are refused here, never
-        silently discarded. An empty `item_types` list with an empty arena declares no items at
-        all and lowers to "no catalog" (`RawConfigsV21.from_declarations`).
-        """
-        if self.item_types and not self.has_arena:
-            raise ValueError(
-                f"items declares {len(self.item_types)} item type(s) but "
-                "max_items_in_world + max_items_per_agent × agents_per_world is 0: there is no item arena "
-                "for them. Give at least one capacity a positive value, or delete the item types."
-            )
-        return self
+    def candidates(self, action: ObjectAction) -> tuple[str, ...]:
+        """The only groups the predicate and its commands can run against."""
+        groups = [item.id for item in self.item_types if action.run in item.programs]
+        source = action.source
+        if isinstance(source, CollectionSource):
+            spec = next(spec for spec in self.collections if spec.kind != "item" and spec.path == source.path)
+            return tuple(group for group in groups if group in spec.holds)
+        return tuple(groups)
 
 
 class PeriodicSchedule(BaseModel):
@@ -397,19 +334,22 @@ class ItemAppearanceRuleConfig(BaseModel):
     )
 
     max_total: int | None = Field(
-        default=None,
-        description="Maximum total spawns for this rule (cumulative)",
+        description="Maximum total spawns for this rule, or null for no cumulative limit",
         ge=1,
     )
 
     # Optional spawn predicate (compiled to when_ast at compile time)
     when: str | None = Field(
-        default=None,
-        description="Condition expression (bool) gating the spawn rule",
+        description="Boolean expression gating the spawn rule, or null for no condition",
     )
 
     # Stored compiled expression AST (set by UniverseCompiler)
-    when_ast: Any | None = Field(default=None, exclude=True, repr=False, json_schema_extra={"identity": False})
+    when_ast: SkipJsonSchema[Any | None] = Field(default=None, exclude=True, repr=False, json_schema_extra={"identity": False})
+
+    @field_validator("when_ast", mode="before")
+    @classmethod
+    def refuse_authored_predicate_ast(cls, value: Any) -> Any:
+        raise ValueError("when_ast is compiler-owned. Declare the spawn predicate in when")
 
     @model_validator(mode="after")
     def validate_scripted_rule(self) -> ItemAppearanceRuleConfig:
@@ -430,13 +370,12 @@ class ItemAppearanceRuleConfig(BaseModel):
 
 
 class ItemsAppearanceConfig(BaseModel):
-    """Level-specific item spawn rules (levels/*/items.yaml)."""
+    """Level-specific item spawn rules for an authored appearance declaration."""
 
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["1.0"] = Field(..., description="Config schema version")
 
     items: list[ItemAppearanceRuleConfig] = Field(
-        default_factory=list,
         description="Item spawn rules for this level",
     )

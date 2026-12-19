@@ -1,0 +1,89 @@
+task | arm | brain | join | steps lr schedule | n | INTER mean±sd [min,max] | SHIFT mean±sd [min,max] | train | sec/job | refs
+binding | B    identical marker (INTER) | set learned imlp/mean | binary8 | 12000 0.001 constant | 5 | 0.0016±0.0003 [0.0011,0.0019] | 0.623±0.199 [0.293,0.810] | 0.0011 | 102 | n_test=709 counts_no_binding=0.3370
+      probe_base: mean 0.001698 max 0.001952 min 0.001289
+      probe_swap: mean 0.001576 max 0.001859 min 0.001192
+      probe_swap_pred_shift_rel: mean 0.002496 max 0.003142 min 0.001695
+      probe_reassign_vs_new: mean 0.001629 max 0.001971 min 0.001183
+      probe_reassign_vs_old: mean 0.6897 max 0.7034 min 0.683
+binding | B    identical marker (INTER) | set learned linear/attn | binary8 | 3000 0.002 linear | 5 | 0.0007±0.0002 [0.0004,0.0010] | 0.565±0.455 [0.179,1.331] | 0.0004 | 115 | n_test=709 counts_no_binding=0.3370
+      SPREAD (items at random slots of the whole arena) mean±sd [min,max]: 0.6155±0.2679 [0.3518,1.0599]
+      probe_base: mean 0.0006752 max 0.0009665 min 0.0004468
+      probe_swap: mean 0.0006739 max 0.0009377 min 0.0004267
+      probe_swap_pred_shift_rel: mean 0.0003982 max 0.0005665 min 0.0002977
+      probe_reassign_vs_new: mean 0.0006183 max 0.0009294 min 0.0003956
+      probe_reassign_vs_old: mean 0.689 max 0.6899 min 0.6874
+binding | B    identical marker (INTER) | set learned imlp/mean | fourier4 | 12000 0.001 constant | 5 | 0.0009±0.0004 [0.0006,0.0016] | 0.624±0.335 [0.323,1.195] | 0.0006 | 102 | n_test=709 counts_no_binding=0.3370
+      probe_base: mean 0.0009477 max 0.001585 min 0.0006476
+      probe_swap: mean 0.0009426 max 0.001607 min 0.0007168
+      probe_swap_pred_shift_rel: mean 0.001225 max 0.002067 min 0.0006494
+      probe_reassign_vs_new: mean 0.0009458 max 0.001371 min 0.0007684
+      probe_reassign_vs_old: mean 0.6894 max 0.6963 min 0.6856
+binding | B    identical marker (INTER) | set learned linear/attn | fourier4 | 3000 0.002 linear | 5 | 0.0009±0.0003 [0.0006,0.0013] | 1.244±1.525 [0.181,3.904] | 0.0006 | 121 | n_test=709 counts_no_binding=0.3370
+      SPREAD (items at random slots of the whole arena) mean±sd [min,max]: 1.5946±0.3548 [1.1366,2.0822]
+      probe_base: mean 0.0008275 max 0.001231 min 0.0006142
+      probe_swap: mean 0.0008874 max 0.001198 min 0.0006591
+      probe_swap_pred_shift_rel: mean 0.0007308 max 0.001002 min 0.0004873
+      probe_reassign_vs_new: mean 0.0008072 max 0.001175 min 0.0006362
+      probe_reassign_vs_old: mean 0.6901 max 0.6916 min 0.6894
+binding | B    identical marker (INTER) | set learned imlp/mean | fourier8 | 12000 0.001 constant | 5 | 0.0017±0.0013 [0.0007,0.0039] | 0.568±0.102 [0.432,0.669] | 0.0014 | 102 | n_test=709 counts_no_binding=0.3370
+      probe_base: mean 0.00174 max 0.004004 min 0.0006361
+      probe_swap: mean 0.001825 max 0.004055 min 0.0007461
+      probe_swap_pred_shift_rel: mean 0.002483 max 0.006494 min 0.001016
+      probe_reassign_vs_new: mean 0.001665 max 0.003746 min 0.0006969
+      probe_reassign_vs_old: mean 0.6934 max 0.7009 min 0.6892
+binding | B    identical marker (INTER) | set learned linear/attn | fourier8 | 3000 0.002 linear | 5 | 0.0009±0.0004 [0.0006,0.0016] | 0.460±0.257 [0.248,0.891] | 0.0006 | 124 | n_test=709 counts_no_binding=0.3370
+      SPREAD (items at random slots of the whole arena) mean±sd [min,max]: 0.8712±0.2381 [0.6789,1.2596]
+      probe_base: mean 0.000868 max 0.001609 min 0.0005981
+      probe_swap: mean 0.0008892 max 0.001692 min 0.000592
+      probe_swap_pred_shift_rel: mean 0.0006773 max 0.001416 min 0.0003404
+      probe_reassign_vs_new: mean 0.0007963 max 0.001374 min 0.0005488
+      probe_reassign_vs_old: mean 0.688 max 0.6903 min 0.6829
+binding | B    identical marker (INTER) | set learned imlp/mean | identity | 12000 0.001 constant | 5 | 0.3500±0.0059 [0.3465,0.3605] | 0.665±0.197 [0.489,0.956] | 0.3065 | 100 | n_test=709 counts_no_binding=0.3370
+      probe_base: mean 0.347 max 0.3583 min 0.342
+      probe_swap: mean 0.3491 max 0.3593 min 0.346
+      probe_swap_pred_shift_rel: mean 0.002496 max 0.003672 min 0.001873
+      probe_reassign_vs_new: mean 0.3461 max 0.3622 min 0.3385
+      probe_reassign_vs_old: mean 0.3495 max 0.3603 min 0.3444
+binding | B    identical marker (INTER) | set learned imlp/mean | identity | 3000 0.002 linear | 5 | 0.3407±0.0005 [0.3401,0.3414] | 0.408±0.021 [0.386,0.442] | 0.3118 | 25 | n_test=709 counts_no_binding=0.3370
+      probe_base: mean 0.3397 max 0.3405 min 0.3391
+      probe_swap: mean 0.3402 max 0.3411 min 0.3399
+      probe_swap_pred_shift_rel: mean 0.0003768 max 0.0005778 min 0.0002028
+      probe_reassign_vs_new: mean 0.3337 max 0.3348 min 0.3325
+      probe_reassign_vs_old: mean 0.3404 max 0.3413 min 0.3397
+binding | B    identical marker (INTER) | set learned linear/attn | identity | 3000 0.002 linear | 5 | 0.3426±0.0015 [0.3407,0.3443] | 0.387±0.044 [0.346,0.457] | 0.3126 | 333 | n_test=709 counts_no_binding=0.3370
+      SPREAD (items at random slots of the whole arena) mean±sd [min,max]: 0.3899±0.0409 [0.3492,0.4529]
+      probe_base: mean 0.3408 max 0.3422 min 0.3388
+      probe_swap: mean 0.342 max 0.3436 min 0.34
+      probe_swap_pred_shift_rel: mean 0.0006801 max 0.0009653 min 0.0004037
+      probe_reassign_vs_new: mean 0.3353 max 0.3362 min 0.3328
+      probe_reassign_vs_old: mean 0.3418 max 0.3434 min 0.3399
+binding | B    identical marker (INTER) | set learned imlp/mean | xC | 12000 0.001 constant | 5 | 0.0932±0.0087 [0.0833,0.1048] | 2.956±3.199 [0.673,8.335] | 0.0573 | 102 | n_test=709 counts_no_binding=0.3370
+      probe_base: mean 0.07773 max 0.08968 min 0.06803
+      probe_swap: mean 0.08136 max 0.09212 min 0.07069
+      probe_swap_pred_shift_rel: mean 0.08868 max 0.1001 min 0.07776
+      probe_reassign_vs_new: mean 0.08971 max 0.1056 min 0.08076
+      probe_reassign_vs_old: mean 0.6054 max 0.622 min 0.588
+binding | B    identical marker (INTER) | set learned imlp/mean | xC | 3000 0.002 linear | 5 | 0.2788±0.0641 [0.2144,0.3454] | 1.642±1.034 [0.491,3.142] | 0.2357 | 23 | n_test=709 counts_no_binding=0.3370
+      probe_base: mean 0.2702 max 0.3404 min 0.1985
+      probe_swap: mean 0.2742 max 0.3433 min 0.2069
+      probe_swap_pred_shift_rel: mean 0.066 max 0.1307 min 0.002283
+      probe_reassign_vs_new: mean 0.2778 max 0.3371 min 0.2249
+      probe_reassign_vs_old: mean 0.4015 max 0.4619 min 0.3424
+binding | B    identical marker (INTER) | set learned linear/attn | xC | 3000 0.002 linear | 5 | 0.0792±0.0067 [0.0713,0.0873] | 1.293±0.528 [0.807,2.192] | 0.0494 | 119 | n_test=709 counts_no_binding=0.3370
+      probe_base: mean 0.07609 max 0.08746 min 0.06671
+      probe_swap: mean 0.07534 max 0.08545 min 0.06298
+      probe_swap_pred_shift_rel: mean 0.1107 max 0.1212 min 0.09351
+      probe_reassign_vs_new: mean 0.07446 max 0.08054 min 0.06142
+      probe_reassign_vs_old: mean 0.5951 max 0.6134 min 0.5747
+binding | B*   identical marker (SPREAD) | set learned imlp/mean | binary8 | 12000 0.001 constant | 5 | 0.1472±0.0220 [0.1212,0.1657] | 0.139±0.018 [0.128,0.171] | 0.0373 | 107 | n_test=709 counts_no_binding=0.3370
+      SPREAD (items at random slots of the whole arena) mean±sd [min,max]: 0.1112±0.0042 [0.1074,0.1170]
+      trained under SPREAD: the SPREAD line is this arm's held-out error; binding probes are not reported
+binding | B*   identical marker (SPREAD) | set learned imlp/mean | fourier4 | 12000 0.001 constant | 5 | 0.1419±0.0150 [0.1274,0.1643] | 0.097±0.035 [0.075,0.159] | 0.0328 | 106 | n_test=709 counts_no_binding=0.3370
+      SPREAD (items at random slots of the whole arena) mean±sd [min,max]: 0.1175±0.0100 [0.1091,0.1313]
+      trained under SPREAD: the SPREAD line is this arm's held-out error; binding probes are not reported
+binding | B*   identical marker (SPREAD) | set learned imlp/mean | identity | 12000 0.001 constant | 5 | 0.3723±0.0122 [0.3581,0.3876] | 0.305±0.040 [0.243,0.337] | 0.2187 | 125 | n_test=709 counts_no_binding=0.3370
+      SPREAD (items at random slots of the whole arena) mean±sd [min,max]: 0.2575±0.0105 [0.2450,0.2727]
+      trained under SPREAD: the SPREAD line is this arm's held-out error; binding probes are not reported
+binding | B*   identical marker (SPREAD) | set learned imlp/mean | xC | 12000 0.001 constant | 5 | 0.3504±0.0137 [0.3335,0.3667] | 0.249±0.021 [0.223,0.266] | 0.1444 | 110 | n_test=709 counts_no_binding=0.3370
+      SPREAD (items at random slots of the whole arena) mean±sd [min,max]: 0.2125±0.0088 [0.1988,0.2217]
+      trained under SPREAD: the SPREAD line is this arm's held-out error; binding probes are not reported

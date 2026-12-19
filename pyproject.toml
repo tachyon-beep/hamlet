@@ -1,6 +1,6 @@
 [project]
 name = "townlet"
-version = "0.2.0"
+version = "0.2.1"
 description = "Deep reinforcement-learning environments authored as configuration: declare a world in YAML, compile it, and train on it with PyTorch"
 readme = "README.md"
 requires-python = ">=3.14"

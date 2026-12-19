@@ -7,6 +7,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.group_declarations import add_item
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.helpers.meter_variables import declared_meters, keep_pack_meters
 from townlet.universe.compiled import CompiledUniverse
@@ -19,7 +20,6 @@ def _declare(experiment_dir: Path, declarations: list[dict]) -> None:
         "variables": {
             "version": "1.0",
             "traits": {},
-            "item_profiles": ["default_item"],
             "declarations": declarations,
         }
     }
@@ -32,7 +32,7 @@ def _variable(identifier: str, scope: str, lifetime: str, dtype: str, **fields) 
         "scope": scope,
         "type": dtype,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
@@ -155,6 +155,7 @@ def test_exposed_deterministic_tensor_lowers_to_one_literal_default(tmp_path: Pa
                 "tensor2d",
                 shape=shape,
                 initial_value_mode=mode,
+                semantic_type="custom",
                 exposed_to=["agent"],
                 normalization={"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True},
             )
@@ -185,6 +186,7 @@ def test_exposed_random_tensor_refuses_before_runtime_allocation(tmp_path: Path,
                 shape=[2, 2],
                 initial_value_mode=mode,
                 initial_value_params=params,
+                semantic_type="custom",
                 exposed_to=["agent"],
                 normalization={"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True},
             )
@@ -196,13 +198,21 @@ def test_exposed_random_tensor_refuses_before_runtime_allocation(tmp_path: Path,
 
 def test_static_policy_survives_cold_and_messagepack_reload(tmp_path):
     experiment_dir = prepare_config_dir(tmp_path, name="epistemic")
+    add_item(experiment_dir, "default_item", ground=1, bag=0)
     _declare(
         experiment_dir,
         [
             _variable("literal", "global", "persistent", "scalar", initial_value=3.0, readable_by=["engine"], writable_by=[]),
             _variable("agent_literal", "agent", "episode", "scalar", initial_value=4.0, readable_by=["engine", "agent"], writable_by=[]),
             _variable(
-                "literal", "item", "episode", "scalar", profile="default_item", initial_value=5.0, readable_by=["engine"], writable_by=[]
+                "literal",
+                "item",
+                "episode",
+                "scalar",
+                item_profile="default_item",
+                initial_value=5.0,
+                readable_by=["engine"],
+                writable_by=[],
             ),
         ],
     )

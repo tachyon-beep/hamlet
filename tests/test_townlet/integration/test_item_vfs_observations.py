@@ -22,7 +22,7 @@ def _item_slots(env) -> list[int]:
     bindings = env.token_spec.get_type("variable_element").slot_bindings
     assert [b.filler_ref for b in bindings if b.scope is not VariableScope.ITEM] == ITEMS_SMOKE_AGENT_ROWS
     item_slots = [b.slot_index for b in bindings if b.scope is VariableScope.ITEM]
-    assert item_slots and all(bindings[slot].filler_ref.startswith("medical.durability[") for slot in item_slots)
+    assert item_slots and all(bindings[slot].filler_ref.startswith("medkit.durability[") for slot in item_slots)
     return item_slots
 
 
@@ -43,7 +43,7 @@ def spawn_and_pickup_item(
     sidesteps GET's position-arbitration (which picks the oldest item at the
     cell by insertion order) so a co-located initial-spawned item cannot
     shadow the helper's spawn. Side effects of GET that this helper does NOT
-    reproduce: `on_pickup` interaction commands, env tick advancement, and
+    reproduce: `take` interaction commands, env tick advancement, and
     bar depletion. None of the tests in this file depend on those.
 
     Args:
@@ -62,7 +62,7 @@ def spawn_and_pickup_item(
 
     # Spawn item at agent's position
     item = env.item_manager.spawn_item(
-        0,
+        env.item_manager.world_of_agent(agent_idx),
         item_type=item_type,
         position=agent_pos,
         current_tick=current_tick,
@@ -78,13 +78,10 @@ def spawn_and_pickup_item(
     # agent would shadow this helper's spawn — silently turning every
     # `initial_state` override into the profile default. Direct insertion
     # guarantees the test sees the item it asked for.
-    if not env.item_inventory.add_item(agent_idx, item):
+    if not env.item_manager.collections.add(agent_idx, "bag", item, slot=None, owner=None):
         raise RuntimeError(f"Inventory full; could not add {item_type} for agent {agent_idx}")
 
-    # Exclusive items leave the world on pickup (matches GET semantics).
-    if item.exclusive:
-        env.item_manager.lift_item(item.instance_id)
-
+    assert env.item_manager.attach_item(item.instance_id, index=agent_idx, is_item=False)
     return item.instance_id
 
 
@@ -117,13 +114,13 @@ def test_spawn_and_pickup_helper_is_robust_to_colocated_items():
 
     helper_id = spawn_and_pickup_item(env, 0, "apple", initial_state={"freshness": 42.0})
 
-    held_id = env.item_inventory.slots[0, 0].item()
+    held_id = env.item_manager.collections.get(0, "bag", 0, owner=None).instance_id
     assert held_id == helper_id, (
         f"Helper's spawn (instance_id={helper_id}) should be in slot 0; " f"got instance_id={held_id} (pre-existing was {preexisting_id})."
     )
 
-    held_instance = env.item_inventory.items[held_id]
-    freshness_idx = env.vfs_registry.item_profile_map["food"]["freshness"]
+    held_instance = env.item_manager.live_items[held_id]
+    freshness_idx = env.vfs_registry.item_profile_map["apple"]["freshness"]
     held_freshness = env.vfs_registry.item_vfs[held_instance.vfs_index, freshness_idx].item()
     assert held_freshness == 42.0, (
         f"Held apple's freshness should be the helper's custom value 42.0, got {held_freshness}. "
@@ -133,11 +130,11 @@ def test_spawn_and_pickup_helper_is_robust_to_colocated_items():
 
 def test_exposed_item_variable_publishes_through_the_item_arena():
     """Config-in/behaviour-out for the item-arena `variable_element` scope: `durability` is
-    declared exposed on the `medical` profile, so a world-resident medkit's row carries its
+    declared exposed on the `medkit` profile, so a world-resident medkit's row carries its
     normalized value and toggles absent when the item leaves the world.
 
     `items_smoke`'s `L0_smoke` level auto-spawns one medkit (and three apples) at reset
-    (`levels/L0_smoke/items.yaml`), so the medical-profile `durability` row is already
+    (`levels/L0_smoke/items.yaml`), so the medkit `durability` row is already
     present before any test-driven spawn: the present-row count increases by exactly one
     after a spawn, and the newly-present row carries the spawned item's own value. A lifted
     (held) exclusive item keeps its row: the item batch is every live item of the world,
@@ -163,10 +160,10 @@ def test_exposed_item_variable_publishes_through_the_item_arena():
     before = rows()
     baseline = present_count(before)
     # Pins the profile-match fix (token_publishers.py `ItemArenaVariableElementPublisher`):
-    # `L0_smoke` auto-spawns 3 apples (`food` profile) + 1 medkit (`medical` profile) at
+    # `L0_smoke` auto-spawns 3 apples (`apple` profile) + 1 medkit (`medkit` profile) at
     # reset. Without the occupant-profile check, ANY live item in a compiled item-token
-    # slot would satisfy this `medical.durability` declaration — including the 3 apples,
-    # whose `food.freshness` shares column 0 with `medical.durability` in items_smoke —
+    # slot would satisfy this `medkit.durability` declaration — including the 3 apples,
+    # whose `apple.freshness` shares column 0 with `medkit.durability` in items_smoke —
     # making baseline 4, not 1. Asserting the exact value (not just the later relative
     # deltas) is what actually exercises the profile check: reverting it leaves every
     # relative assertion below unchanged but flips this one from 1 to 4.
@@ -186,8 +183,9 @@ def test_exposed_item_variable_publishes_through_the_item_arena():
 
     # Lifting the same instance (GET's exclusive-pickup semantics) moves it to held state;
     # the item and its VFS state still exist, so its durability row stays present.
-    env.item_manager.lift_item(spawned.instance_id)
-    assert spawned.instance_id in env.item_manager.worlds[0].held
+    assert env.item_manager.collections.add(0, "bag", spawned, slot=None, owner=None)
+    assert env.item_manager.attach_item(spawned.instance_id, index=0, is_item=False)
+    assert not env.item_manager.is_placed(spawned) and env.item_manager.collections.contains(0, "bag", spawned, owner=None)
     after_lift = rows()
     assert present_count(after_lift) == baseline + 1
     assert after_lift[newly_present][0, v0].item() == pytest.approx(0.5)
@@ -210,10 +208,11 @@ def test_qualified_item_policy_and_observation_cold_cache_two_resets(tmp_path, c
     pack = tmp_path / "items"
     shutil.copytree("configs/test/items_smoke", pack)
     (pack / "levels/L0_smoke/items.yaml").unlink()
-    path = pack / "variables.yaml"
+    path = pack / "groups.yaml"
     declarations = yaml.safe_load(path.read_text())
-    food = next(v for v in declarations["variables"]["declarations"] if v.get("profile") == "food")
-    food["readable_by"] = ["engine"]
+    apple_group = next(g for g in declarations["groups"]["groups"] if g["name"] == "apple")
+    freshness = next(m for m in apple_group["members"] if m["id"] == "freshness")
+    freshness["readable_by"] = ["engine"]
     path.write_text(yaml.safe_dump(declarations, sort_keys=False))
     training_path = pack / "levels/L0_smoke/run.yaml"
     training = yaml.safe_load(training_path.read_text())
@@ -262,10 +261,10 @@ def test_qualified_item_policy_and_observation_cold_cache_two_resets(tmp_path, c
         advance_with_item_event(spawn)
         apple, medkit = spawned
         assert apple is not None and medkit is not None
-        with pytest.raises(PermissionError, match="food.*freshness"):
-            env.vfs_registry.read_item("food", "freshness", apple.vfs_index, reader="agent")
-        assert env.vfs_registry.read_item("medical", "durability", medkit.vfs_index, reader="agent") == 30.0
-        variable = env.vfs_registry.item_profiles["medical"].variables[0]
+        with pytest.raises(PermissionError, match="apple.*freshness"):
+            env.vfs_registry.read_item("apple", "freshness", apple.vfs_index, reader="agent")
+        assert env.vfs_registry.read_item("medkit", "durability", medkit.vfs_index, reader="agent") == 30.0
+        variable = env.vfs_registry.item_profiles["medkit"].variables[0]
         variable.readable_by = ("engine",)
         variable.exposed_to = ()
         # Reconstruct from the same immutable policy authority after source DTO mutation.

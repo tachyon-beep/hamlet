@@ -1,7 +1,11 @@
 """Idempotent removal of file sinks beyond a verified checkpoint boundary."""
 
+import os
 import re
 import stat
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 from tensorboard.backend.event_processing.event_file_loader import RawEventFileLoader  # type: ignore[import-untyped]
@@ -33,9 +37,17 @@ def require_output_directory(path: Path) -> None:
         break
 
 
-def plan_recording_cleanup(namespace: Path, *, saved_roots: set[Path], next_episode: int) -> tuple[Path, ...]:
+@dataclass(frozen=True)
+class RecordingCut:
+    lane: Path
+    root_stat: os.stat_result
+    lane_stat: os.stat_result
+    files: tuple[tuple[str, os.stat_result], ...]
+
+
+def plan_recording_cleanup(namespace: Path, *, saved_roots: set[Path], next_episode: int) -> tuple[RecordingCut, ...]:
     """Plan cuts only in explicitly admitted, run-relative recording subtrees."""
-    cut: list[Path] = []
+    cut: list[RecordingCut] = []
     owner = namespace.resolve()
     for locator in sorted(saved_roots):
         root = owner / locator
@@ -45,36 +57,69 @@ def plan_recording_cleanup(namespace: Path, *, saved_roots: set[Path], next_epis
         if resolved != root:
             raise ValueError(f"Admitted recording root was redirected: {root}")
         cut.extend(recording_files_to_truncate(root, next_episode=next_episode))
-    return tuple(sorted(cut))
+    return tuple(sorted(cut, key=lambda entry: entry.lane))
 
 
-def recording_files_to_truncate(root: Path, *, next_episode: int) -> tuple[Path, ...]:
+def recording_files_to_truncate(root: Path, *, next_episode: int) -> tuple[RecordingCut, ...]:
     require_output_directory(root)
+    try:
+        root_stat = root.lstat()
+    except FileNotFoundError:
+        return ()
+    if not stat.S_ISDIR(root_stat.st_mode):
+        raise ValueError(f"Invalid recording root: {root}")
     cut = []
     for lane in root.glob("lane-*"):
-        if not stat.S_ISDIR(lane.lstat().st_mode) or not re.fullmatch(r"lane-(?:0|[1-9][0-9]*)", lane.name):
+        lane_stat = lane.lstat()
+        if not stat.S_ISDIR(lane_stat.st_mode) or not re.fullmatch(r"lane-(?:0|[1-9][0-9]*)", lane.name):
             raise ValueError(f"Invalid recording lane directory: {lane}")
+        files = []
         for path in lane.iterdir():
             staged = path.name.startswith(".recording-")
             recording = path.name.startswith("episode_") and ".msgpack" in path.name
             if not (staged or recording):
                 continue
-            if not stat.S_ISREG(path.lstat().st_mode):
+            file_stat = path.lstat()
+            if not stat.S_ISREG(file_stat.st_mode):
                 raise ValueError(f"Invalid recording file: {path}")
-            if staged:
-                cut.append(path)
-            else:
+            if not staged:
                 match = _RECORDING_NAME.fullmatch(path.name)
                 if match is None or match[1] != f"{int(match[1]):06d}":
                     raise ValueError(f"Invalid recording filename: {path}")
-                if int(match[1]) >= next_episode:
-                    cut.append(path)
+                if int(match[1]) < next_episode:
+                    continue
+            files.append((path.name, file_stat))
+        if files:
+            cut.append(RecordingCut(lane, root_stat, lane_stat, tuple(sorted(files))))
     return tuple(cut)
 
 
-def truncate_recording_files(paths: tuple[Path, ...]) -> None:
-    for path in paths:
-        path.unlink()
+@contextmanager
+def _verified_directory(path: Path, expected: os.stat_result, parent: int | None) -> Iterator[int]:
+    try:
+        fd = os.open(path if parent is None else path.name, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent)
+    except (FileNotFoundError, NotADirectoryError) as exc:
+        raise ValueError(f"Recording directory changed after planning: {path}") from exc
+    try:
+        if not os.path.samestat(expected, os.fstat(fd)):
+            raise ValueError(f"Recording directory changed after planning: {path}")
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def truncate_recording_files(cuts: tuple[RecordingCut, ...]) -> None:
+    """Resolve each name relative to its verified lane through the unlink."""
+    for cut in cuts:
+        with (
+            _verified_directory(cut.lane.parent, cut.root_stat, None) as root,
+            _verified_directory(cut.lane, cut.lane_stat, root) as lane,
+        ):
+            for name, expected in cut.files:
+                actual = os.stat(name, dir_fd=lane, follow_symlinks=False)
+                if not os.path.samestat(expected, actual):
+                    raise ValueError(f"Recording file changed after planning: {cut.lane / name}")
+                os.unlink(name, dir_fd=lane)
 
 
 def _judge_boundary_events(path: Path, *, next_episode: int, status: str) -> tuple[bool, bool]:

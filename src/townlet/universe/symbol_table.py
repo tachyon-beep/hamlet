@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from townlet.config.actions_config import CustomActionConfig
-from townlet.config.environment_config import AffordanceDefinition
+from townlet.config.groups_config import GroupDeclaration
 from townlet.config.items_config import ItemTypeConfig
 from townlet.config.variables_config import VariableDeclaration
 
@@ -23,7 +23,7 @@ def _duplicate(message: str) -> CompilationMessage:
 class UniverseSymbolTable:
     """Stores registered entities for cross-stage validation. A meter is a variable."""
 
-    affordances: dict[str, AffordanceDefinition] = field(default_factory=dict)
+    affordances: dict[str, GroupDeclaration] = field(default_factory=dict)
     variables: dict[str, VariableDeclaration] = field(default_factory=dict)
     item_variables: dict[tuple[str, str], VariableDeclaration] = field(default_factory=dict)
     actions: dict[str, CustomActionConfig] = field(default_factory=dict)
@@ -32,11 +32,11 @@ class UniverseSymbolTable:
     def register_variable(self, config: VariableDeclaration) -> None:
         identifier = config.id
         if config.scope == "item":
-            assert config.profile is not None
-            identity = (config.profile, identifier)
+            assert config.item_profile is not None
+            identity = (config.item_profile, identifier)
             if identity in self.item_variables:
                 raise CompilationError(
-                    CompilationStage.SYMBOLS.label, [_duplicate(f"Duplicate variable '{config.profile}:{identifier}' detected.")]
+                    CompilationStage.SYMBOLS.label, [_duplicate(f"Duplicate variable '{config.item_profile}:{identifier}' detected.")]
                 )
             self.item_variables[identity] = config
             return
@@ -49,7 +49,7 @@ class UniverseSymbolTable:
             raise CompilationError(CompilationStage.SYMBOLS.label, [_duplicate(f"Duplicate action id '{config.name}' detected.")])
         self.actions[config.name] = config
 
-    def register_affordance(self, config: AffordanceDefinition) -> None:
+    def register_affordance(self, config: GroupDeclaration) -> None:
         if config.name in self.affordances:
             raise CompilationError(CompilationStage.SYMBOLS.label, [_duplicate(f"Duplicate affordance '{config.name}' detected.")])
         self.affordances[config.name] = config

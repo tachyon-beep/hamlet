@@ -8,10 +8,15 @@ import os
 import sys
 from pathlib import Path
 
+import msgpack  # type: ignore[import]
+import numpy
+import pydantic
+import pydantic_core
+import pyparsing
 import torch
 import yaml
 
-from townlet.config.arena_config import ArenaConfig, GridArena
+from townlet.config.arena_config import BoxZone, GridArena
 from townlet.config.rules_config import effective_rule_sources
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.schema import CommandNode
@@ -21,16 +26,20 @@ from townlet.substrate.factory import SubstrateFactory
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.dto import UniverseMetadata
+from townlet.universe.dto.group_table import derive_group_table
 from townlet.universe.dto.token_spec import degraded_lines, identity_keys
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.families import (
+    LEVEL_ARENA,
     FamilyHashes,
     HashContext,
     effective_values,
+    encode_declarations,
     level_hashes,
     pack_hashes,
+    scope_values,
 )
-from townlet.universe.raw_configs_v21 import CurriculumLevel, RawConfigsV21
+from townlet.universe.parsed_pack import ParsedLevel, ParsedPack
 from townlet.universe.token_hashes import (
     compute_observation_schema_hash,
     compute_token_layout_hash,
@@ -53,9 +62,9 @@ from townlet.world.expression.type_checker import TypeCheckError
 
 from .compiled import CompiledVFSProfiles
 from .compilers.actions import ActionCompiler
-from .compilers.artifact import pack_registry_variables
+from .compilers.artifact import pack_registry_variables, require_declaration, require_product
 from .compilers.effects import EffectCompileError, EffectsCompiler, level_command_prefixes
-from .compilers.expressions import CheckedExpressions, resolve_expressions
+from .compilers.expressions import CheckedExpressions, expression_origin, resolve_expressions
 from .compilers.legality import lower_legality
 from .compilers.metadata import SCHEMA_VERSION, MetadataCompiler
 from .compilers.observation import ObservationCompiler, declared_traits
@@ -69,17 +78,17 @@ from .source_map import SourceMap, locate, variable_location_key
 from .stages import CompilationStage
 from .validation.limits import (
     MAX_CACHE_FILE_SIZE,
-    validate_v21_limits,
+    validate_pack_limits,
 )
 from .validation.references import build_symbol_table, resolve_references
-from .validation.semantics import validate_arena_reachability, validate_v21_semantics
+from .validation.semantics import grid_zone_error, validate_level_actions, validate_pack_semantics
 
 logger = logging.getLogger(__name__)
 
 COMPILER_VERSION = "0.1.0"
 
 
-def _write_ref_location(ref: tuple[str, str | int, int], raw: RawConfigsV21, level_name: str) -> str:
+def _write_ref_location(ref: tuple[str, str | int, int], raw: ParsedPack, level_name: str) -> str:
     """``file:line`` of one write a write-order refusal names."""
     kind, owner, write_index = ref
     if kind == "action":
@@ -95,7 +104,7 @@ def _write_ref_location(ref: tuple[str, str | int, int], raw: RawConfigsV21, lev
     return locate(raw.source_map, f"rules:rules[{owner}].writes[{write_index}]")
 
 
-def _write_order_message(refusal: WriteOrderRefusal, raw: RawConfigsV21, level_name: str) -> str:
+def _write_order_message(refusal: WriteOrderRefusal, raw: ParsedPack, level_name: str) -> str:
     """The located message for one write-order refusal."""
     first_at = _write_ref_location(refusal.first_ref, raw, level_name)
     second_at = _write_ref_location(refusal.second_ref, raw, level_name)
@@ -106,7 +115,7 @@ def _write_order_message(refusal: WriteOrderRefusal, raw: RawConfigsV21, level_n
             f"{refusal.first} ({first_at}) clamps an `additive_delta` on `{refusal.target}` in `{refusal.phase}`, which "
             f"{refusal.second} ({second_at}) also writes. The deltas on one target are summed and the declared bounds "
             "clamp once when the phase commits, so a clamp between them would make the result depend on their order. "
-            f"Remove the `clamp:`, or declare bounds on `{refusal.target}`."
+            f"Set `clamp: null`. For a limit on the total, declare bounds on `{refusal.target}`."
         )
     if refusal.first.startswith("rule ") and refusal.second.startswith("rule "):
         pair = f"rules `{first_name}` ({first_at}) and `{second_name}` ({second_at})"
@@ -118,7 +127,7 @@ def _write_order_message(refusal: WriteOrderRefusal, raw: RawConfigsV21, level_n
         consequence = f"if both fire, the result depends on which of `{first_name}` and `{second_name}` composes first"
     return (
         f"{pair} both store `{refusal.target}` in `{refusal.phase}`. They read one snapshot, so {consequence}. "
-        "Use `additive_delta` with value `-c`, or give each a `priority`."
+        "Use `additive_delta` with value `-c`, or give each a numeric `priority`."
     )
 
 
@@ -126,6 +135,7 @@ class UniverseCompiler:
     """Entry point for compiling config packs into CompiledUniverse artifacts."""
 
     def __init__(self) -> None:
+        self.source_map: SourceMap | None = None
         self._observation_compiler = ObservationCompiler()
         self._action_compiler = ActionCompiler()
         self._effects_compiler = EffectsCompiler()
@@ -142,13 +152,17 @@ class UniverseCompiler:
 
     def compile(self, experiment_dir: Path, *, use_cache: bool = True, write_cache: bool = True) -> CompiledUniverse:
         """Compile every level of a pack, optionally reading but never writing when write_cache is false."""
+        self.source_map = None
+        self._log_stage(CompilationStage.PREFLIGHT)
         experiment_dir = Path(experiment_dir).resolve()
         self.config_pack_path = experiment_dir
 
         validate_config_dir(experiment_dir)
 
-        # Stage 0 preflight: scoping (no YAML parsing yet)
+        # Discover and parse the YAML before checking the cache. The fingerprint
+        # and the declaration comparison both use this same snapshot.
         declarations = DeclarationStore.discover(experiment_dir)
+        self.source_map = declarations.source_map
 
         # Optional cache fast-path. The artifact is content-addressed: its file name is
         # derived from the provenance of everything it depends on, one file per pack.
@@ -164,25 +178,22 @@ class UniverseCompiler:
                     return cached
                 logger.info("Cache stale for %s (%s); recompiling.", cache_path, "; ".join(staleness))
 
-        # Stage 0 preflight: YAML syntax validation (lightweight)
-
         self._log_stage(CompilationStage.PARSE)
-        raw = RawConfigsV21.from_declarations(declarations)
+        raw = ParsedPack.from_declarations(declarations)
         # Discovery retains source marks outside authored mapping keys;
         # the typed declaration products never receive metadata fields.
         source_map = declarations.source_map
 
         self._log_stage(CompilationStage.LIMITS)
-        validate_v21_limits(raw, experiment_dir, source_map)
+        validate_pack_limits(raw, experiment_dir, source_map)
 
         self._log_stage(CompilationStage.SEMANTICS)
         substrates = self._build_substrates(raw)
-        validate_v21_semantics(raw, experiment_dir, source_map)
+        validate_pack_semantics(raw, experiment_dir, source_map)
         arena_errors = CompilationErrorCollector(stage=CompilationStage.SEMANTICS.label)
-        custom_names = {custom.name for custom in raw.actions.actions.custom_actions}
         for name, level in raw.levels.items():
             location = locate(source_map, f"levels/{name}/arena", f"{experiment_dir}/levels/{name}/arena.yaml:1")
-            validate_arena_reachability(level, substrates[name], custom_names, location, arena_errors)
+            validate_level_actions(level, substrates[name], raw, location, arena_errors)
         arena_errors.check_and_raise()
 
         self._log_stage(CompilationStage.SYMBOLS)
@@ -253,6 +264,7 @@ class UniverseCompiler:
             compiled_effect_catalog = self._effects_compiler.lower_catalog(
                 shared_artifacts.effect_metadata,
                 self._effects_compiler.build_symbols(
+                    collections=raw.groups.collections,
                     variables=pack_registry_variables(raw),
                     compiled_vfs_profiles=shared_profiles,
                     expressions=expression_sources((shared_profiles.global_profile, shared_profiles.agent_profile)),
@@ -303,7 +315,7 @@ class UniverseCompiler:
         )
         return compiled
 
-    def _resolve_presentation(self, raw: RawConfigsV21, source_map: SourceMap) -> None:
+    def _resolve_presentation(self, raw: ParsedPack, source_map: SourceMap) -> None:
         """Stage 5 – a presentation entry must name a variable it can draw, or an affordance the pack declares.
 
         ``presentation.meters`` lists variables to draw as bars: each names a bounded agent-scope
@@ -317,7 +329,7 @@ class UniverseCompiler:
         presentation = raw.presentation
         if presentation is None:
             return
-        env = raw.environment.environment
+        env = raw.groups
         drawable = {
             variable.id: variable.bounds
             for variable in raw.variables.declarations
@@ -382,7 +394,7 @@ class UniverseCompiler:
 
     def _stage_6_prepare_shared_artifacts(
         self,
-        raw: RawConfigsV21,
+        raw: ParsedPack,
         *,
         temporal_supported: bool,
         checked: CheckedExpressions,
@@ -401,7 +413,7 @@ class UniverseCompiler:
         )
 
     @staticmethod
-    def _build_substrates(raw: RawConfigsV21) -> dict[str, SpatialSubstrate]:
+    def _build_substrates(raw: ParsedPack) -> dict[str, SpatialSubstrate]:
         substrates = {}
         for name, level in raw.levels.items():
             try:
@@ -417,7 +429,7 @@ class UniverseCompiler:
 
     def _stage_7_compile_levels(
         self,
-        raw: RawConfigsV21,
+        raw: ParsedPack,
         experiment_dir: Path,
         *,
         substrates: dict[str, SpatialSubstrate],
@@ -477,9 +489,9 @@ class UniverseCompiler:
 
     def _compile_level(
         self,
-        raw: RawConfigsV21,
+        raw: ParsedPack,
         level_name: str,
-        level: CurriculumLevel,
+        level: ParsedLevel,
         *,
         substrate: SpatialSubstrate,
         compiled_vfs_profiles: CompiledVFSProfiles | None,
@@ -490,7 +502,7 @@ class UniverseCompiler:
         action_metadata = self._action_compiler.build_action_space_metadata(
             substrate,
             raw.actions,
-            level.curriculum.curriculum.enabled_actions,
+            level.settings.enabled_actions,
             level.affordances,
             raw.items,
             raw.action_label_overrides,
@@ -503,13 +515,11 @@ class UniverseCompiler:
         affordance_metadata = self._metadata_compiler.build_affordance_metadata(level.affordances)
 
         level_values, replacements = effective_values(raw.family_values, level.family_values)
-        if level.arena is not None and isinstance(level.arena.arena, GridArena):
-            level_values["arena"] = ArenaConfig(arena=level.arena.arena.lower_zones())
         brain = raw.brain_for_level(level)
         vfs_variables = self._vfs_compiler.build_runtime_variables(
             raw.variables,
             affordances=[affordance.name for affordance in level.affordances.affordances],
-            deployed=level.curriculum.curriculum.enabled_affordances,
+            deployed=level.settings.enabled_affordances,
         )
 
         # The token observation artifact IS the compiler's observation product
@@ -518,25 +528,25 @@ class UniverseCompiler:
         # VFS identity alongside the action, state and dynamics products.
         # Token-spec refusals (exposure, capacity, identity) leave the observation
         # compiler as located LEVELS-stage CompilationErrors with their error code.
+        group_table = derive_group_table(
+            declarations=raw.groups, affordances=level.affordances, items_catalog=raw.items, compiled_vfs_profiles=compiled_vfs_profiles
+        )
         token_spec, token_advisories, binding_degradations = self._observation_compiler.build_token_spec(
             substrate,
             level.affordances,
-            raw.items,
+            group_table,
             effect_metadata,
-            compiled_vfs_profiles,
             vfs_variables,
             # The level's effective brain determines whether the token identity check applies.
             brain,
-            traits=declared_traits(raw.variables, raw.effects, level.affordances),
-            enabled_affordances=level.curriculum.curriculum.enabled_affordances,
-            partial_vision=level.curriculum.curriculum.active_vision == "partial",
+            traits=declared_traits(raw.variables, raw.effects, level.affordances, raw.groups),
+            enabled_affordances=level.settings.enabled_affordances,
+            partial_vision=level.settings.active_vision == "partial",
             level_name=level_name,
             source_map=raw.source_map,
         )
         token_type_schema_hash = compute_token_type_schema_hash(token_spec)
         layout_hash = compute_token_layout_hash(token_spec)
-        for advisory in token_advisories:
-            logger.warning("[%s] %s", level_name, advisory)
         for line in degraded_lines(binding_degradations):
             logger.warning("[%s] %s", level_name, line)
 
@@ -605,6 +615,7 @@ class UniverseCompiler:
             raw.items,
             raw.actions.actions.custom_actions,
             self._effects_compiler.build_symbols(
+                collections=raw.groups.collections,
                 variables=vfs_variables,
                 compiled_vfs_profiles=compiled_vfs_profiles,
                 expressions=sources,
@@ -628,7 +639,7 @@ class UniverseCompiler:
         )
         return CompiledUniverse.LevelMetadata(
             family_values=level_values,
-            curriculum=level.curriculum,
+            settings=level.settings,
             substrate=substrate,
             level_expressions=level_expressions,
             level_commands=level_commands,
@@ -650,6 +661,7 @@ class UniverseCompiler:
             vfs_variables=vfs_variables,
             variable_schema_hash=variable_schema_hash,
             transition_schedule=transition_schedule,
+            _group_table=group_table,
             token_spec=token_spec,
             token_type_schema_hash=token_type_schema_hash,
             layout_hash=layout_hash,
@@ -660,7 +672,7 @@ class UniverseCompiler:
 
     def _stage_8_emit_artifact(
         self,
-        raw: RawConfigsV21,
+        raw: ParsedPack,
         experiment_dir: Path,
         cache_path: Path,
         write_cache: bool,
@@ -703,7 +715,7 @@ class UniverseCompiler:
                         superseded.unlink()
             except Exception as exc:
                 raise CompilationError(
-                    stage="Cache Write",
+                    stage=CompilationStage.EMIT.label,
                     errors=[
                         CompilationMessage(
                             code=ErrorCode.CACHE_WRITE_FAILED,
@@ -718,7 +730,7 @@ class UniverseCompiler:
         return compiled
 
     def _build_cache_fingerprint(self, declarations: DeclarationStore) -> tuple[str, str]:
-        """Return ``(config_hash, provenance_id)`` for the pack at ``config_dir``.
+        """Return ``(config_hash, provenance_id)`` for the discovered pack.
 
         ``config_hash`` is the pack's content (two identical packs share it). The
         provenance carries everything else an artifact depends on: the resolved pack
@@ -726,19 +738,22 @@ class UniverseCompiler:
         bytes of the townlet source tree (an uncommitted compiler edit moves it; a commit
         that touches no source does not), and the interpreter/dependency versions.
         """
-        config_hash = self._compute_config_hash(declarations)
-        config_dir = declarations.experiment_dir
-        python_version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-        from pydantic import __version__ as pydantic_version  # lazy import to avoid startup penalty
-
-        provenance = self._compute_provenance_id(
-            config_hash=config_hash,
-            experiment_dir=str(Path(config_dir).resolve()),
-            compiler_version=COMPILER_VERSION,
-            source_digest=self._compute_package_source_digest(),
-            python_version=python_version,
-            torch_version=torch.__version__,
-            pydantic_version=pydantic_version,
+        config_hash = declarations.config_hash()
+        provenance = identity(
+            {
+                "config_hash": config_hash,
+                "experiment_dir": str(declarations.experiment_dir.resolve()),
+                "compiler_version": COMPILER_VERSION,
+                "source_digest": self._compute_package_source_digest(),
+                "python": sys.version.split()[0],
+                "torch": torch.__version__,
+                "pydantic": pydantic.__version__,
+                "pydantic_core": pydantic_core.__version__,
+                "pyyaml": yaml.__version__,
+                "pyparsing": pyparsing.__version__,
+                "numpy": numpy.__version__,
+                "msgpack": msgpack.__version__,
+            }
         )
         return config_hash, provenance
 
@@ -747,17 +762,18 @@ class UniverseCompiler:
 
         The single freshness rule, shared by the compile cache fast-path and ``inspect``:
         the artifact must have been compiled from this pack path, with this pack content
-        and executable provenance, and no pack file may be newer than the compile.
+        and executable provenance, its declarations must agree with the pack, and
+        no pack file may be newer than the compile.
         """
         config_dir = Path(config_dir).resolve()
         if not config_dir.is_dir():
             return [f"source pack {config_dir} does not exist"]
         try:
             declarations = DeclarationStore.discover(config_dir)
+            config_hash, provenance_id = self._build_cache_fingerprint(declarations)
+            return self._snapshot_staleness(compiled, declarations, config_hash, provenance_id)
         except CompilationError as exc:
             return [str(exc)]
-        config_hash, provenance_id = self._build_cache_fingerprint(declarations)
-        return self._snapshot_staleness(compiled, declarations, config_hash, provenance_id)
 
     def _snapshot_staleness(
         self, compiled: CompiledUniverse, declarations: DeclarationStore, config_hash: str, provenance_id: str
@@ -770,10 +786,58 @@ class UniverseCompiler:
             reasons.append("pack content changed since compile (config_hash differs)")
         elif meta.provenance_id != provenance_id:
             # provenance_id folds in config_hash, so it is only informative when the content matches.
-            reasons.append("compiler provenance changed (pack path, townlet source, or python/torch/pydantic version)")
+            reasons.append("compiler provenance changed (pack path, townlet source, compiler, Python or dependency version)")
         if meta.config_mtime < declarations.config_mtime:
             reasons.append("a pack file was modified after compile")
+        if not reasons:
+            try:
+                self._check_cached_declarations(compiled, declarations)
+            except ValueError as exc:
+                reasons.append(str(exc))
         return reasons
+
+    @staticmethod
+    def _check_cached_declarations(compiled: CompiledUniverse, declarations: DeclarationStore) -> None:
+        """Compare the declarations themselves, including fields outside the runtime hashes."""
+
+        def check_origins(expressions: dict[str, Expr]) -> None:
+            # A standalone artifact can verify the expression proof, but only the pack has the source marks.
+            for site, expr in expressions.items():
+                stored = expr.origin
+                expected = expression_origin(declarations.source_map, declarations.experiment_dir, site)
+                require_product(
+                    (stored.path, stored.line, stored.column, stored.pointer),
+                    (expected.path, expected.line, expected.column, expected.pointer),
+                    field_name=f"{site}.origin",
+                )
+
+        if compiled.all_levels.keys() != set(declarations.level_names):
+            raise ValueError("Compiled universe cache levels disagree with the pack")
+        parsed, _ = declarations.load()
+        pack = scope_values(parsed, None)
+        require_declaration(
+            encode_declarations(compiled.family_values, frozenset(), level=False),
+            encode_declarations(pack, frozenset(), level=False),
+            field_name="pack",
+        )
+        check_origins(compiled.effect_expressions)
+        for name, cached in compiled.all_levels.items():
+            level = scope_values(parsed, name)
+            arena = LEVEL_ARENA.read(level)
+            if arena is not None and isinstance(grid := arena.arena, GridArena):
+                # Only expand source boxes inside the already validated artifact's grid.
+                if cached.arena is None or not isinstance(cached.arena.arena, GridArena) or grid.sizes != cached.arena.arena.sizes:
+                    raise ValueError(f"Compiled universe cache grid for {name!r} disagrees with the pack")
+                for zone in grid.zones.values():
+                    if isinstance(zone, BoxZone) and (error := grid_zone_error(grid, zone.box)):
+                        raise ValueError(f"Grid zone for {name!r} {error}")
+            values, replacements = effective_values(pack, level)
+            require_declaration(
+                encode_declarations(cached.family_values, cached.replacements, level=True),
+                encode_declarations(values, replacements, level=True),
+                field_name=f"all_levels.{name}",
+            )
+            check_origins(cached.level_expressions)
 
     def _cache_directory_for(self, config_dir: Path) -> Path:
         """Return the cache directory path for a config pack."""
@@ -823,44 +887,6 @@ class UniverseCompiler:
 
         if not os.access(cache_dir, os.W_OK):
             raise RuntimeError(f"Cache directory {cache_dir} is not writable")
-
-    def _compute_config_hash(self, declarations: DeclarationStore) -> str:
-        """Hash the normalized documents actually consumed by this compilation."""
-        digest = hashlib.sha256()
-        for path, source in declarations.document_text.items():
-            normalized = yaml.safe_dump_all(yaml.safe_load_all(source), sort_keys=True)
-            digest.update(str(path.relative_to(declarations.experiment_dir)).encode("utf-8"))
-            digest.update(normalized.encode("utf-8"))
-        return digest.hexdigest()
-
-    def _compute_provenance_id(
-        self,
-        *,
-        config_hash: str,
-        experiment_dir: str,
-        compiler_version: str,
-        source_digest: str,
-        python_version: str,
-        torch_version: str,
-        pydantic_version: str,
-    ) -> str:
-        """Compute full provenance ID including all dependencies.
-
-        Cache validity includes this ID so compiler and dependency changes cannot
-        reuse an artifact compiled under different executable provenance.
-        """
-        payload = "|".join(
-            [
-                config_hash,
-                experiment_dir,
-                compiler_version,
-                source_digest,
-                python_version,
-                torch_version,
-                pydantic_version,
-            ]
-        )
-        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @staticmethod
     def _package_root() -> Path:

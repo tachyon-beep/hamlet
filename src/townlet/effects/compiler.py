@@ -7,13 +7,16 @@ from dataclasses import replace
 from typing import Any
 
 from townlet.config.effects_config import EffectScope
-from townlet.effects.command_context import LET_TYPES, delay_body_context, let_names, loop_body_context, with_let
-from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.catalog import DurationProgram
+from townlet.effects.command_context import LET_TYPES, bind_loop_source, delay_body_context, let_names, loop_body_context, with_let
+from townlet.effects.schema import OBJECT_WRITES, CommandNode, CommandType
 from townlet.effects.sites import CommandSite, admits
 from townlet.vfs.namespace import (
     ANY_ITEM,
+    EFFECT_DURATION,
     EFFECT_PIPELINE,
     ExpressionSource,
+    ItemBinding,
     Namespace,
     ReadContext,
     SpellingError,
@@ -22,11 +25,37 @@ from townlet.vfs.namespace import (
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.checked import Expr, Origin, check_expr
 from townlet.world.expression.references import ENTITY_NAMES, RESERVED_NAMES
-from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
+from townlet.world.expression.type_checker import TypeCheckError
 
 __all__ = ["CommandCompileError", "CommandCompiler"]
 
 _POSITION_OPERANDS = frozenset({"random", *ENTITY_NAMES})
+_REMOVAL_ORDER = "remove_item must be the last command in its list: the bound item leaves the world"
+
+
+def _check_object_write(node: CommandNode, context: ReadContext, namespace: Namespace) -> None:
+    """Prove the selected object's type, path and slot before any writes."""
+    if context.item is None:
+        raise TypeCheckError(f"{node.type.value} requires a bound item in an item pipeline or a collection loop")
+    if node.type == CommandType.ATTACH and node.target not in ENTITY_NAMES:
+        raise TypeCheckError("attach requires a self or target anchor")
+    if node.type == CommandType.PLACE and node.position not in _POSITION_OPERANDS:
+        raise TypeCheckError("place position must name self, target or random")
+    if node.type not in (CommandType.INSERT, CommandType.DISCARD):
+        return
+    if not node.collection:
+        raise TypeCheckError(f"{node.type.value} requires a collection member")
+    try:
+        spec = namespace.collection(node.collection, context)
+    except ValueError as exc:
+        raise TypeCheckError(str(exc)) from exc
+    if node.slot is not None and (type(node.slot) is not int or not 0 <= node.slot < spec.capacity):
+        raise TypeCheckError(f"slot {node.slot!r} outside collection {node.collection!r} of capacity {spec.capacity}")
+    profiles = context.item.profiles
+    if profiles is None:
+        profiles = frozenset(namespace.item_groups)
+    if refused := sorted(profiles.difference(spec.holds)):
+        raise TypeCheckError(f"Collection {node.collection!r} does not hold all candidate groups. Incompatible groups {refused}")
 
 
 class CommandCompileError(TypeCheckError):
@@ -106,25 +135,37 @@ class CommandCompiler:
         return self
 
     def _checked(self, text: str, context: ReadContext, key: str) -> Expr:
+        return self._checked_value(text, context, key, self.namespace)
+
+    def _checked_value(self, text: str, context: ReadContext, key: str, namespace: Namespace) -> Expr:
         if self.checked is not None:
             expr = self.checked[key]
-            if expr.context != context:
+            if not expr.matches_context(context):
                 raise AssertionError(f"Expression {key!r} was checked in the wrong context")
             return expr
-        expr = check_expr(text, Origin.synthetic("<command>", key), context, self.namespace)
+        expr = check_expr(text, Origin.synthetic("<command>", key), context, namespace)
         if expr.rows not in {"scalar", "agent"}:
             raise TypeCheckError(f"{context.label} does not admit {expr.rows}-shaped values")
         return expr
 
     def _lower(self, expr: Expr) -> tuple[ASTNode, str]:
-        """Lower checked reads and prove the emitted operand's type if a read was substituted."""
+        """Inline checked profiles without reinterpreting substituted values as authored literals.
+
+        The profile compiler proves each source's type in its own context, and
+        expression_sources preserves any scalar storage conversion. The original
+        expression's type, clock proofs and literal-index checks therefore stand.
+        """
         try:
             ast = inline_expression_reads(expr.ast, self.expressions, consumer="a command pipeline", enclosing_depth=0)
-            if ast is expr.ast:
-                return ast, expr.type
-            return ast, TypeChecker(self.namespace.schema(expr.context)).check(ast)
-        except (SpellingError, TypeCheckError) as exc:
+        except SpellingError as exc:
             raise TypeCheckError(f"Expression {expr.origin.pointer} {exc}") from exc
+        return ast, expr.type
+
+    def compile_duration(self, text: str, origin: str, effect_id: str) -> DurationProgram:
+        """Apply the same variable inlining as the effect's command operands."""
+        expr = self._checked(text, EFFECT_DURATION.with_item(self.context.item), origin)
+        ast, _ = self._lower(expr)
+        return DurationProgram(ast, f"{expr.origin.location} effect {effect_id!r} duration (positive integer ticks)")
 
     def compile_command(self, node: CommandNode) -> CommandNode:
         """Compile and validate command.
@@ -171,6 +212,8 @@ class CommandCompiler:
         for index, node in enumerate(nodes):
             child = f"{segment}[{index}]"
             try:
+                if node.type == CommandType.REMOVE_ITEM and index + 1 != len(nodes):
+                    raise TypeCheckError(_REMOVAL_ORDER)
                 compiled.append(self._compile_command(node, binding, f"{origin}.{child}"))
             except CommandCompileError as exc:
                 raise CommandCompileError(str(exc), (child, *exc.path)) from exc
@@ -180,6 +223,10 @@ class CommandCompiler:
         return compiled
 
     def _compile_command(self, node: CommandNode, binding: ReadContext, origin: str) -> CommandNode:
+        node = bind_loop_source(node, self.namespace)
+        if node.type in OBJECT_WRITES:
+            _check_object_write(node, binding, self.namespace)
+            return node
         schema = self._schema(binding)
         if node.type == CommandType.MODIFY:
             # Validate required fields are present
@@ -193,7 +240,7 @@ class CommandCompiler:
                 raise TypeCheckError(f"Path '{path}' not found in schema. Available: {list(schema.keys())}")
 
             # Parse and type-check value expression
-            checked_expr = self._checked(node.value_expr, binding, f"{origin}.value")
+            checked_expr = self._checked_value(node.value_expr, binding, f"{origin}.value", self.namespace.for_write(path))
             value_ast, value_type = self._lower(checked_expr)
 
             # Verify type matches target path
@@ -253,7 +300,9 @@ class CommandCompiler:
             if dist not in required_params:
                 raise TypeCheckError(f"Unsupported sample distribution '{dist}'")
 
-            params = node.sample_params or {}
+            params = node.sample_params
+            if params is None:
+                raise TypeCheckError(f"SAMPLE '{dist}' requires sample_params")
             missing = [p for p in required_params[dist] if p not in params]
             if missing:
                 raise TypeCheckError(f"SAMPLE '{dist}' missing params: {missing}")
@@ -324,7 +373,7 @@ class CommandCompiler:
 
         elif node.type == CommandType.FOR_EACH:
             # Validate required fields are present
-            from townlet.effects.collections import COLLECTION_RESOLVERS, REFUSED_COLLECTIONS
+            from townlet.effects.collections import REFUSED_COLLECTIONS
 
             has_collection = node.collection is not None
             has_collection_expr = node.collection_expr is not None
@@ -342,41 +391,11 @@ class CommandCompiler:
             elif has_collection:
                 if node.collection in REFUSED_COLLECTIONS:
                     raise TypeCheckError(REFUSED_COLLECTIONS[node.collection])
-                if node.collection not in COLLECTION_RESOLVERS:
-                    available = sorted(COLLECTION_RESOLVERS.keys())
-                    raise TypeCheckError(f"Unknown for_each collection '{node.collection}'. Available: {available}")
-
-            # The body runs once per element with `target` rebound to it: an agent row
-            # for every collection except the item-row ones.
-            # An inventory element is an item of any profile; any other collection keeps the binding.
-            body_binding = loop_body_context(node, binding)
-
+            try:
+                body_binding = loop_body_context(node, binding, self.namespace)
+            except ValueError as exc:
+                raise TypeCheckError(str(exc)) from exc
             nested = self._compile_children(node.body, body_binding, origin, "do")
-
-            # Explicitly reject nested for_each until vectorized semantics are defined
-            def _child_commands(cmd: CommandNode) -> list[CommandNode]:
-                children: list[CommandNode] = []
-                children.extend(cmd.then_commands or [])
-                children.extend(cmd.else_commands or [])
-                children.extend(cmd.body or [])
-                children.extend(cmd.default_commands or [])
-                children.extend(cmd.parallel_commands or [])
-                children.extend(cmd.delay_commands or [])
-                for _, case_body in cmd.case_asts or ():
-                    children.extend(case_body)
-                return children
-
-            def _contains_for_each(commands: list[CommandNode]) -> bool:
-                for c in commands:
-                    if c.type == CommandType.FOR_EACH:
-                        return True
-                    nested_cmds = _child_commands(c)
-                    if nested_cmds and _contains_for_each(nested_cmds):
-                        return True
-                return False
-
-            if _contains_for_each(nested):
-                raise TypeCheckError("Nested for_each is not supported under current vectorized constraints")
             return replace(node, collection_ast=coll_ast, collection_expr=None, body=nested)
 
         elif node.type == CommandType.SWITCH:
@@ -407,16 +426,24 @@ class CommandCompiler:
             )
 
         elif node.type == CommandType.PARALLEL:
-            branches = node.parallel_commands or []
+            branches = node.parallel_commands
             if not branches:
                 raise TypeCheckError("PARALLEL command requires at least one branch")
 
-            # Collect target paths written by branches to detect conflicts (modify targets only for now).
+            # Collect direct writes even in nested conditional branches.
             # One spelling per reference, so two branches writing one target spell it alike.
             def collect_writes(cmd: CommandNode) -> set[str]:
                 writes: set[str] = set()
-                if cmd.type == CommandType.MODIFY and cmd.path:
-                    writes.add(cmd.path)
+                if cmd.type in {CommandType.MODIFY, CommandType.SAMPLE}:
+                    if target := cmd.path or cmd.sample_store_path:
+                        writes.add(target)
+                if cmd.type in {CommandType.INSERT, CommandType.DISCARD} and cmd.collection:
+                    writes.add("collection:" + cmd.collection.removeprefix("self.").removeprefix("item."))
+                if cmd.type in {CommandType.PLACE, CommandType.ATTACH, CommandType.UNPLACE, CommandType.REMOVE_ITEM}:
+                    writes.add("item position")
+                for _, case in cmd.cases:
+                    for child in case:
+                        writes.update(collect_writes(child))
                 # Recurse into nested blocks
                 for seq in (
                     cmd.then_commands or [],
@@ -473,6 +500,8 @@ class CommandCompiler:
             if node.quantity is None or node.quantity < 1:
                 raise TypeCheckError(f"SPAWN_ITEM '{node.item_type}' requires a declared quantity >= 1, got {node.quantity}")
 
+            child = replace(binding, item=ItemBinding.of_profile(node.item_type))
+            node = replace(node, body=self._compile_children(node.body, child, origin, "do"))
             # Validate position expression if provided (not simple "random"/"self"/"target")
             if node.position_expr is not None and node.position_expr not in _POSITION_OPERANDS:
                 position_ast, _ = self._lower(self._checked(node.position_expr, binding, f"{origin}.position"))
@@ -494,6 +523,8 @@ class CommandCompiler:
         binding = self.context
         for index, node in enumerate(nodes):
             origin = f"command[{index}]"
+            if node.type == CommandType.REMOVE_ITEM and index + 1 != len(nodes):
+                raise TypeCheckError(_REMOVAL_ORDER)
             compiled.append(self.compile_at(node, origin, binding))
             binding = self.binding_after(node, binding, origin)
         return compiled
@@ -539,7 +570,7 @@ class CommandListChecker:
 
     A ``let`` binds its name for the commands after it in its own list and in the lists nested in
     them (a delayed block excepted: it runs after its list has ended). ``check(key, text,
-    binding)`` proves one operand and returns its type, or None when it is refused (and reported),
+    binding, namespace)`` proves one operand against its registry target, if any, and returns its type or None when refused,
     with the read paths ``binding`` refused; ``refuse(key, message)`` reports a refused ``let``, and
     explains a refused read of a ``let`` name where it is not bound.
     """
@@ -548,7 +579,7 @@ class CommandListChecker:
         self,
         namespace: Namespace,
         *,
-        check: Callable[[str, str, ReadContext], tuple[str | None, frozenset[str]]],
+        check: Callable[[str, str, ReadContext, Namespace], tuple[str | None, frozenset[str]]],
         refuse: Callable[[str, str], None],
         locate: Callable[[str], str],
         site: CommandSite,
@@ -570,14 +601,30 @@ class CommandListChecker:
     ) -> None:
         own = dict(bound)
         for index, node in enumerate(nodes):
+            if node.type == CommandType.REMOVE_ITEM and index + 1 != len(nodes):
+                self.refuse(f"{prefix}[{index}].remove_item", _REMOVAL_ORDER)
             binding = self._node(node, f"{prefix}[{index}]", binding, lets, own)
 
     def _node(self, node: CommandNode, origin: str, binding: ReadContext, lets: Mapping[str, str], bound: dict[str, str]) -> ReadContext:
         """Check ``node`` and its nested lists; the binding of the command after it."""
         if not admits(self.site, node.type):
             self.refuse(origin, f"{self.site.value} does not admit `{node.type.value}` commands")
+        node = bind_loop_source(node, self.namespace)
+        if node.type in OBJECT_WRITES:
+            try:
+                _check_object_write(node, binding, self.namespace)
+            except TypeCheckError as exc:
+                self.refuse(f"{origin}.{node.type.value}", str(exc))
+        if node.type == CommandType.SPAWN_ITEM:
+            if node.item_type not in self.namespace.item_groups:
+                self.refuse(f"{origin}.spawn_item", f"spawn_item names undeclared item group {node.item_type!r}")
+            if node.position not in _POSITION_OPERANDS:
+                self.refuse(f"{origin}.position", "spawn_item position must name self, target or random")
+        namespace = self.namespace
+        if node.type == CommandType.MODIFY and node.path is not None:
+            namespace = namespace.for_write(node.path)
         for key, text in self._operands(node, origin):
-            self._operand(key, text, binding, lets)
+            self._operand(key, text, binding, lets, namespace)
         if node.type == CommandType.LET:
             binding = self._let(node, origin, binding, lets, bound)
         for suffix, body, delayed in _nested(node):
@@ -586,7 +633,13 @@ class CommandListChecker:
             else:
                 child = binding
                 if node.type == CommandType.FOR_EACH:
-                    child = loop_body_context(node, binding)
+                    try:
+                        child = loop_body_context(node, binding, self.namespace)
+                    except ValueError as exc:
+                        self.refuse(f"{origin}.for_each", str(exc))
+                        continue
+                elif node.type == CommandType.SPAWN_ITEM and node.item_type is not None:
+                    child = replace(binding, item=ItemBinding.of_profile(node.item_type))
                 self._list(body, f"{origin}.{suffix}", child, lets, bound)
         for index, branch in enumerate(node.parallel_commands or ()):
             branch_origin = f"{origin}.parallel[{index}]"
@@ -599,9 +652,9 @@ class CommandListChecker:
             self._node(branch, branch_origin, binding, lets, dict(bound))
         return binding
 
-    def _operand(self, key: str, text: str, binding: ReadContext, lets: Mapping[str, str]) -> str | None:
+    def _operand(self, key: str, text: str, binding: ReadContext, lets: Mapping[str, str], namespace: Namespace) -> str | None:
         """Check one operand; its type, or None when it is refused."""
-        value_type, refused = self.check(key, text, binding)
+        value_type, refused = self.check(key, text, binding, namespace)
         for name in sorted((refused & lets.keys()) - let_names(binding)):
             self.refuse(
                 key,
@@ -613,13 +666,15 @@ class CommandListChecker:
     def _let(self, node: CommandNode, origin: str, binding: ReadContext, lets: Mapping[str, str], bound: dict[str, str]) -> ReadContext:
         assert node.path is not None and node.value_expr is not None
         name, key = node.path, f"{origin}.let"
-        value_type = self._operand(f"{origin}.value", node.value_expr, binding, lets)
+        value_type = self._operand(f"{origin}.value", node.value_expr, binding, lets, self.namespace)
         if name in bound:
             self.refuse(
                 key,
                 f"let '{name}' is already bound by the let at {self.locate(bound[name])}; "
                 "a name is bound once in a list and the lists nested in it",
             )
+        elif any(spec.kind == "agent" and name == spec.path for spec in self.namespace.collections):
+            self.refuse(key, f"let '{name}' is the name of a declared collection. Choose another name.")
         elif self.namespace.variable(name) is not None:
             self.refuse(key, f"let '{name}' is the name of a declared variable; a let takes a name no variable has")
         elif name in RESERVED_NAMES or name in binding.engine or name in binding.locals:

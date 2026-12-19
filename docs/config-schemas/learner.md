@@ -6,6 +6,8 @@ This example uses flat, uniform replay.
 
 ```yaml
 learner:
+  intrinsic: {strategy: none}
+  reward_transform: {type: none}
   algorithm: {type: dqn, gamma: 0.99, double: true, target_sync_updates: 1000}
   optimizer:
     type: adam
@@ -39,6 +41,135 @@ learner:
 - `behaviour`: `epsilon_greedy` multiplies epsilon by `decay` at each completed
   batch episode and floors at `end`, which cannot exceed `start`.
 
+## Curiosity
+
+Set `learner.intrinsic` to `{strategy: none}` to disable curiosity. Otherwise
+declare all of the fields below, plus only the blocks for the chosen strategy.
+Each level inherits a whole pack learner or supplies a complete replacement.
+
+| Field | Meaning |
+| --- | --- |
+| `base_weight` | Fixed coefficient in [0, 1] |
+| `weight` | Numeric expression over the successor, such as `'1.0'` or `'where(energy >= 0.2, 1.0, 0.0)'` |
+| `initial_weight` | Nonnegative initial runtime multiplier |
+| `scope` | `shared` for one provider across worlds or `per_world` for one per world |
+
+| `strategy` | Required blocks |
+| --- | --- |
+| `rnd` | `rnd_config: {feature_dim, learning_rate, predictor_batch_size}` |
+| `adaptive_rnd` | `rnd_config` and `adaptive_config` as below |
+| `icm` | `icm_config: {feature_dim, hidden_dim, learning_rate, inverse_weight, forward_weight, predictor_batch_size}` |
+| `count_based` | `count_config: {quantization_width, max_entries}` |
+
+All three fixed weight fields (`base_weight`, `initial_weight` and any
+`min_weight`) must be finite in float32. Explicit zero is allowed. Tiny
+positive settings that would become zero are refused.
+
+The [reward program](drive.md#2-semantics) checks the weight expression
+against each level. It multiplies provider novelty by the three weights on
+step transitions. A winning terminal gets no curiosity bonus.
+
+### Annealing
+
+For an adaptive learner, select a [progress measure](measures.md#measure-progress)
+on the level. For example, to reduce exploration after sustained success, use
+a success rate with `better: higher` and the following learner fields.
+
+```yaml
+# doc-guard: skip
+intrinsic:
+  strategy: adaptive_rnd
+  scope: per_world
+  base_weight: 0.1
+  weight: '1.0'
+  initial_weight: 1.0
+  rnd_config: {feature_dim: 128, learning_rate: 0.0001, predictor_batch_size: 32}
+  adaptive_config:
+    measure_window: 20
+    target: 0.8
+    threshold: 0.1
+    decay_rate: 0.995
+    min_weight: 0.01
+```
+
+Each eligible world completion contributes one sample. A shared provider
+consumes samples in accepted lane order at batch completion, even when
+worlds finish on different ticks. A private provider sees only its own world. Once the
+last `measure_window` samples fill the window (at least two), anneal if both
+conditions hold.
+
+- The sample variance, using divisor `n − 1`, is strictly below the positive
+  `threshold`.
+- The mean strictly beats `target` in the measure's direction. A lower-is-better
+  measure such as fuel consumed requires a mean below the target.
+
+Each qualifying sample multiplies the runtime weight by `decay_rate` (strictly
+between 0 and 1), with a floor of `min_weight` in [0, 1] no greater than
+`initial_weight`. The target is in the units of the individual samples.
+The episode cap does not rescale it. A checkpoint carries each provider's
+window and current weight. On resume the loader replays the latest completion
+in accepted world order from the saved pre-completion window and weight.
+It verifies the resulting window and weight before training continues.
+
+### Provider scaling
+
+Choosing a provider also chooses its novelty scale. ICM returns half the
+mean squared forward prediction error in feature space. RND returns the mean
+squared prediction error divided by its running root mean square (RMS) plus
+`1e-8`. Training includes the current observations in that RMS. With frozen
+statistics and no earlier samples, RND returns its raw error. Adaptive RND
+uses the same provider scale and also changes the runtime weight.
+
+On four fixed CPU transitions with seed 87, four features and no predictor
+updates, the same `0.25 × 0.5 × 0.5` multiplier produced these means.
+
+| Provider | Raw novelty | Provider output | Delivered bonus |
+| --- | ---: | ---: | ---: |
+| ICM | 0.12179136 | 0.12179136 | 0.00761196 |
+| RND | 0.01002615 | 0.94195616 | 0.05887226 |
+
+These numbers describe the fixture. The ratio changes with observations,
+network weights and RND history. The ledger's `provider_intrinsic_raw` is
+the **provider output** before the three weights. Reproduce the comparison
+and its frozen restore checks with
+
+```sh
+uv run pytest -n 0 --no-cov -s tests/test_townlet/regressions/bac/test_novelty_scaling.py
+```
+
+## Reward transforms
+
+`learner.reward_transform` is required. It changes the immediate reward
+used to build each DQN or Double DQN target, before the discounted successor
+value is added. Replay, per-term ledgers, training returns, live views and
+evaluation retain the delivered reward.
+
+| Declaration | Target reward for delivered reward `r` |
+| --- | --- |
+| `{type: none}` | `r` |
+| `{type: clip, min: -2.0, max: 2.0}` | Clamp `r` to the ordered finite float32 bounds |
+| `{type: running_scale, min_scale: 1.0e-8}` | `r / max(min_scale, sqrt(sum_squares / count))` with a positive floor |
+
+For running scaling, one learner accumulates the uncentred sum of squares
+in float64 and the sample count. All targets in one optimizer update use
+one scale including that batch. Count each sampled reward, including repeated
+draws and real recurrent prefix rows. Exclude padding. Importance weights and
+loss masks do not alter the scale. A successful update commits the statistics.
+Exact resume restores them. Only `retain_compatible` keeps the receiver’s
+scale across transfer. `fresh_target` and direct token-weight transfers
+start a new scale. The donor’s statistics stay with the donor.
+
+Head transfer checks the target transform and the reward inputs used by
+the level. These include the discount for potential shaping, the day length
+for clock-dependent expressions and the progress measure for adaptive RND.
+The donor checkpoint must agree with its compiled transform. A change to a
+reporting-only measure leaves the transfer comparison unchanged.
+
+For example, a first batch containing only `−7` gives target rewards of `−7`,
+`−2` and `−1` under the three policies above. Nonlinear clipping can change the
+incentives of a potential-shaped task. Use `none` to preserve the original
+target semantics.
+
 ## Replay
 
 | `type` | Additional fields |
@@ -60,6 +191,12 @@ or `anchor_transition`. In sequential prioritized replay, declare the
 objective as a mapping with `type`. Only `window_mean` also takes
 `priority_reduction` (`max_abs` or `mean_abs`).
 
+Flat prioritized replay uses the run seed for its own NumPy generator. Direct
+Python callers of `PrioritizedReplayBuffer` supply both `sampling_mode` and
+`rng` (a `numpy.random.Generator`). The buffer copies the generator state.
+Both `sample` and `sample_batch` advance that copy, which the checkpoint
+stores so the next draw is reproducible on resume.
+
 Extra fields, including fields from other branches, are refused. Flat capacity
 must retain one vector tick's worlds. Compile checks the declared horizon,
 episode time limit, update cadence and replay geometry for a possible learner
@@ -67,5 +204,5 @@ update. Completed recurrent lanes enter replay **after** learning on the
 ending tick, so that tick cannot train on their rows.
 
 The full declaration contributes to `learner_hash`, a resume gate. See [run](run.md)
-for runtime bounds and [evaluation](evaluation.md) for measurement (meant to be held out,
-q56; not built yet: evaluation reuses the training roster).
+for runtime bounds and [evaluation](evaluation.md) for measuring a policy on
+the experiment's held-out worlds.

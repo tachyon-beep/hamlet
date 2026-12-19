@@ -44,8 +44,8 @@ FACTS = (
         "rate",
         L1,
         "rules.yaml",
-        '- {variable_id: energy, expression: "-0.01",',
-        '- {variable_id: energy, expression: "-0.02",',
+        'variable_id: energy, expression: "-0.01",',
+        'variable_id: energy, expression: "-0.02",',
         "rules_hash",
     ),
     MovedFact(
@@ -61,8 +61,8 @@ FACTS = (
         "cost",
         L1,
         "rules.yaml",
-        '- {variable_id: energy, expression: "-0.05",',
-        '- {variable_id: energy, expression: "-0.06",',
+        'variable_id: energy, expression: "-0.05",',
+        'variable_id: energy, expression: "-0.06",',
         "rules_hash",
     ),
     MovedFact(
@@ -77,8 +77,8 @@ FACTS = (
         "hours_window",
         L3,
         f"levels/{L3}/affordances.yaml",
-        "time_in_window(day_phase, 9, 17, 24)",
-        "time_in_window(day_phase, 9, 18, 24)",
+        "time_in_window(day_phase, 9, 17)",
+        "time_in_window(day_phase, 9, 18)",
         "affordances_hash",
     ),
     MovedFact(
@@ -92,10 +92,14 @@ FACTS = (
     MovedFact(
         "bound",
         L1,
-        "variables.yaml",
-        "    bounds: [0.0, 1.0]\n" "    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}\n" "    description: Physical energy",
-        "    bounds: [0.0, 2.0]\n" "    normalization: {kind: minmax, clip: true, min: 0.0, max: 2.0}\n" "    description: Physical energy",
-        "variables_hash",
+        "groups.yaml",
+        "          bounds: [0.0, 1.0]\n"
+        "          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}\n"
+        "          description: Physical energy",
+        "          bounds: [0.0, 2.0]\n"
+        "          normalization: {kind: minmax, clip: true, min: 0.0, max: 2.0}\n"
+        "          description: Physical energy",
+        "groups_hash",
     ),
 )
 

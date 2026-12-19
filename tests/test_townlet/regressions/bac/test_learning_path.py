@@ -15,7 +15,6 @@ from tests.test_townlet.helpers.config_builder import append_rules, read_level_d
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.bac.test_shutdown_discards_open_episode import _same as _same_checkpoint
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import read_checkpoint_frontier
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
@@ -26,7 +25,7 @@ from townlet.training.load_modes import select_latest_checkpoint
 from townlet.training.q_targets import legal_td_target
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
-from townlet.universe.raw_configs_v21 import CurriculumLevel
+from townlet.universe.parsed_pack import ParsedLevel
 from townlet.universe.validation.semantics import _learner_cross_checks
 
 PACKS = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation"
@@ -58,7 +57,7 @@ def _pack(
     document = read_level_documents(level_dir)
     block = document["learner"]
     document["run"]["identity"].update(worlds=worlds, episodes=episodes)
-    document["curriculum"]["episode"]["time_limit"] = max_steps
+    document["level"]["episode"]["time_limit"] = max_steps
     block["replay"].update(capacity=capacity, batch_size=batch, min_size=minimum)
     if family == "recurrent":
         block["update"]["sequence_length"] = sequence
@@ -72,10 +71,9 @@ def _pack(
     return dest
 
 
-def _runner(pack: Path, work: Path, *, worlds: int = 1, max_episodes: int | None = None, max_environment_steps: int | None = None):
+def _runner(pack: Path, work: Path, *, max_episodes: int | None = None, max_environment_steps: int | None = None):
     return DemoRunner(
         config_dir=pack,
-        world_roster=WorldRosterDeclaration(tuple(f"w{i}" for i in range(worlds))),
         level_name=LEVEL,
         db_path=work / "demo.db",
         checkpoint_dir=work / "ckpt",
@@ -119,6 +117,8 @@ def _dropout(family: str):
     def edit(brain):
         if family == "recurrent":
             brain["memory"].update(num_layers=2, dropout=0.5)
+        elif family == "token_set":
+            brain["head"]["dropout"] = 0.5
         else:
             brain["encoder"]["dropout"] = 0.5
 
@@ -132,6 +132,7 @@ def _die_early(root: Path) -> None:
 def _die_on_second_tick(root: Path) -> None:
     rule = {
         "id": "end_at_tick_two",
+        "priority": None,
         "phase": "after_effects",
         "condition": "tick >= 1",  # Transition rules read the tick before it advances.
         "writes": [
@@ -141,7 +142,9 @@ def _die_on_second_tick(root: Path) -> None:
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -153,7 +156,7 @@ def _beta(population: VectorizedPopulation) -> float:
     return state["priority_state"]["beta"] if population.is_recurrent else state["beta"]
 
 
-@pytest.mark.parametrize("family", ["feedforward", "dueling", "recurrent"])
+@pytest.mark.parametrize("family", ["feedforward", "dueling", "recurrent", "token_set"])
 def test_rollout_selects_actions_in_eval_mode(tmp_path, monkeypatch, family):
     """Dropout belongs to the learning update: the same observation must give the same rollout Q."""
     rows = []
@@ -176,12 +179,12 @@ def test_rollout_selects_actions_in_eval_mode(tmp_path, monkeypatch, family):
     assert rows and all(row == (False, False, True) for row in rows)
 
 
-@pytest.mark.parametrize("family", ["feedforward", "recurrent"])
+@pytest.mark.parametrize("family", ["feedforward", "recurrent", "token_set"])
 def test_resume_with_dropout_is_bit_exact(tmp_path, family):
     pack = _pack(tmp_path / "pack", family, brain=_dropout(family), training=_double_dqn, worlds=2, episodes=6)
-    whole = _run(pack, tmp_path / "whole", worlds=2)
-    _run(pack, tmp_path / "split", worlds=2, stop_at=3)
-    resumed = _run(pack, tmp_path / "split", worlds=2)
+    whole = _run(pack, tmp_path / "whole")
+    _run(pack, tmp_path / "split", stop_at=3)
+    resumed = _run(pack, tmp_path / "split")
     assert resumed.population.clock_ledger.completed_batch_episodes == 6
     assert resumed.population.training_step_counter == whole.population.training_step_counter > 0
     assert _same(_weights(whole.population.q_network), _weights(resumed.population.q_network))
@@ -190,14 +193,14 @@ def test_resume_with_dropout_is_bit_exact(tmp_path, family):
 
 def test_resume_after_replay_wrap_is_bit_exact(tmp_path):
     pack = _pack(tmp_path / "pack", "feedforward", worlds=2, capacity=100, max_steps=9, episodes=7)
-    whole = _run(pack, tmp_path / "whole", worlds=2)
-    first = _run(pack, tmp_path / "split", worlds=2, stop_at=6)
+    whole = _run(pack, tmp_path / "whole")
+    first = _run(pack, tmp_path / "split", stop_at=6)
     cut = first._last_native_checkpoint
     live_replay = first.population.replay_buffer
     assert cut["completed_live_agent_steps"] == 108
     assert (live_replay.size, live_replay.position, live_replay.has_wrapped) == (100, 8, True)
 
-    resumed = _run(pack, tmp_path / "split", worlds=2)
+    resumed = _run(pack, tmp_path / "split")
     assert resumed._loaded_model.checkpoint.next_episode == 6
     expected = whole._last_native_checkpoint["population_state"]
     actual = resumed._last_native_checkpoint["population_state"]
@@ -231,11 +234,11 @@ def test_per_beta_anneals_over_declared_episodes(tmp_path, monkeypatch, family):
 def test_per_schedule_ignores_stop_limit_and_extension(tmp_path, family):
     """Run-to-8 and run-to-3-then-extend-to-8 are the same learner; the declared run horizon does not change."""
     pack = _pack(tmp_path / "pack", family, prioritized=True, worlds=2, episodes=20)
-    whole = _run(pack, tmp_path / "whole", worlds=2, max_episodes=8)
-    first = _run(pack, tmp_path / "split", worlds=2, max_episodes=3)
+    whole = _run(pack, tmp_path / "whole", max_episodes=8)
+    first = _run(pack, tmp_path / "split", max_episodes=3)
     assert first.population.clock_ledger.completed_batch_episodes == 3
     assert _beta(first.population) == pytest.approx(0.4 + 0.6 * 3 / 20)
-    resumed = _run(pack, tmp_path / "split", worlds=2, max_episodes=8)
+    resumed = _run(pack, tmp_path / "split", max_episodes=8)
     assert resumed.population.clock_ledger.completed_batch_episodes == 8
     assert _beta(whole.population) == _beta(resumed.population) == pytest.approx(0.4 + 0.6 * 8 / 20)
     assert resumed.population.training_step_counter == whole.population.training_step_counter > 0
@@ -553,7 +556,7 @@ def test_flat_prioritized_replay_can_train_with_replacement_above_available_rows
         capacity=capacity,
     )
     _compile(pack)
-    assert _run(pack, tmp_path / "work", worlds=2).population.training_step_counter == 2
+    assert _run(pack, tmp_path / "work").population.training_step_counter == 2
 
 
 def test_cosine_floor_above_the_learning_rate_refuses_at_compile(tmp_path):
@@ -585,7 +588,7 @@ def test_flat_replay_diagnostic_accounts_for_retention_capacity(tmp_path):
     learner = level.learner.model_copy(update={"replay": buffer})
 
     errors = CompilationErrorCollector(stage="semantics")
-    raw_level = CurriculumLevel(name=LEVEL, family_values={**level.family_values, "learner": learner}, curriculum=level.curriculum)
+    raw_level = ParsedLevel(name=LEVEL, family_values={**level.family_values, "learner": learner}, settings=level.settings)
     _learner_cross_checks(raw_level, brain=level.brain, directory=pack, source_map=None, errors=errors)
     with pytest.raises(CompilationError, match="6 retained transitions at most .*fewer than learner.replay.min_size \\(7\\)"):
         errors.check_and_raise()
@@ -604,25 +607,28 @@ def test_nonfinite_gradient_stops_the_update(tmp_path, monkeypatch):
         _run(pack, tmp_path / "work", max_episodes=4)
 
 
-@pytest.mark.parametrize("family", ["feedforward", "recurrent"])
+@pytest.mark.parametrize("family", ["feedforward", "recurrent", "token_set"])
 def test_double_dqn_selects_successor_actions_without_dropout(tmp_path, monkeypatch, family):
     """Only the gradient-carrying prediction forward sees a dropout mask; action selection does not."""
-    modes = []
+    online_modes, target_modes = set(), set()
     pack = _pack(tmp_path / "pack", family, brain=_dropout(family), training=_double_dqn)
     runner = _runner(pack, tmp_path / "work", max_episodes=4)
     load = DemoRunner.load_checkpoint
 
     def observe(target):
         result = load(target)
-        target.population.q_network.register_forward_hook(lambda module, *_: modes.append((module.training, torch.is_grad_enabled())))
+        for network, modes in ((target.population.q_network, online_modes), (target.population.target_network, target_modes)):
+            for layer in network.modules():
+                if isinstance(layer, torch.nn.Dropout):
+                    layer.register_forward_hook(lambda module, *_, seen=modes: seen.add((module.training, torch.is_grad_enabled())))
         return result
 
     monkeypatch.setattr(DemoRunner, "load_checkpoint", observe)
     with runner:
         runner.run()
     assert runner.population.training_step_counter > 0
-    assert (True, True) in modes and (False, False) in modes
-    assert (True, False) not in modes, "a no-grad online forward ran with dropout active"
+    assert online_modes == {(True, True), (False, False)}
+    assert target_modes == {(False, False)}
 
 
 def test_flat_double_dqn_restores_training_mode_when_successor_forward_raises(tmp_path, monkeypatch):
@@ -683,11 +689,11 @@ def test_recurrent_double_dqn_selection_uses_an_eval_prefix(tmp_path, monkeypatc
         try:
             with torch.random.fork_rng(devices=[]), patch.object(dqn_learner, "legal_td_target", new=observe_target):
                 torch.manual_seed(11)
-                prediction_a, target_a, _ = self._learner._recurrent_predictions(batch)
+                prediction_a, target_a = self._learner._recurrent_predictions(batch, batch.rewards)
                 selected_a = selections.copy()
                 selections.clear()
                 torch.manual_seed(37)
-                prediction_b, target_b, _ = self._learner._recurrent_predictions(batch)
+                prediction_b, target_b = self._learner._recurrent_predictions(batch, batch.rewards)
         finally:
             hook.remove()
 

@@ -21,8 +21,9 @@ import pytest
 import torch
 
 import townlet.environment.token_publishers as token_publishers
+from tests.test_townlet.helpers.group_tables import bare_table
 from townlet.agent.token_input import TokenInputAssembler
-from townlet.config.affordances_v2_config import AffordanceParamConfig
+from townlet.config.affordances_config import AffordanceParamConfig
 from townlet.environment.observation_encoder import TokenObservationEncoder, _split_variable_element_slots, build_token_observation_encoder
 from townlet.environment.token_publishers import (
     AffordanceTokenPublisher,
@@ -103,7 +104,7 @@ def _static_type(type_name: str, refs: list[str], contexts: list[tuple[float, ..
             for i, ref in enumerate(refs)
         ),
         slot_context_payloads=contexts,
-        effect_catalog_contexts=(),
+        catalog_contexts=(),
     )
 
 
@@ -113,7 +114,7 @@ def _dynamic_type(type_name: str, capacity: int):
         type_name,
         bindings,
         slot_context_payloads=() if type_name == "effect" else tuple(_payload(type_name) for _ in bindings),
-        effect_catalog_contexts=(),
+        catalog_contexts=(),
     )
 
 
@@ -344,10 +345,11 @@ def test_rank_zero_publishers_have_no_position_lane_or_context_requirement():
     item_schema = _dynamic_type("item", 1)
     item_layout = rank_zero_layout(item_schema)
     item_rows = torch.zeros((2, 1, item_layout.compact_row_width), dtype=torch.float32)
-    ItemTokenPublisher(item_schema, item_layout, substrate, owner_slot_capacity=2).publish(
+    ItemTokenPublisher(item_schema, item_layout, substrate, owner_slot_capacity=2, device=DEVICE).publish(
         item_rows,
         TokenPublishContext(
             item_slots=ItemSlotBatch(
+                group_indices=None,
                 slot_indices=torch.tensor([0]),
                 active=torch.tensor([[True], [True]]),
                 positions=torch.empty((2, 1, 0), dtype=torch.long),
@@ -360,6 +362,7 @@ def test_rank_zero_publishers_have_no_position_lane_or_context_requirement():
     assert item_layout.dynamic_features == (
         "presence",
         "carried",
+        "item_slot",
         "owner_slot",
         "owner_slot_applicable",
     )
@@ -494,7 +497,7 @@ def _walled_substrate() -> Grid2DSubstrate:
 
 
 def _structure_type(cells=((2, 3), (7, 7))):
-    return _static_type("structure", [structure_ref(cell) for cell in cells])
+    return _static_type("structure", [structure_ref((cell,)) for cell in cells])
 
 
 class TestStructureTokenPublisher:
@@ -502,7 +505,7 @@ class TestStructureTokenPublisher:
         schema = _structure_type()
         return StructureTokenPublisher(schema, _layout(schema), _walled_substrate(), DEVICE)
 
-    def test_full_observability_publishes_every_blocked_cell_with_its_delta(self):
+    def test_full_observability_publishes_both_single_cell_regions_with_deltas(self):
         rows = _rows(2, "structure")
         self._publisher().publish(rows, TokenPublishContext(positions=torch.tensor([[0, 0], [2, 3]])))
         ego0 = _lane("structure", "egocentric_0")
@@ -522,12 +525,12 @@ class TestStructureTokenPublisher:
 
     def test_a_binding_the_substrate_does_not_block_refuses(self):
         schema = _structure_type(((2, 3), (6, 6)))
-        with pytest.raises(ValueError, match="'cell:6,6'.*does not block"):
+        with pytest.raises(ValueError, match="region:6,6:.*does not match"):
             StructureTokenPublisher(schema, _layout(schema), _walled_substrate(), DEVICE)
 
-    def test_capacity_must_equal_the_substrates_blocked_cells(self):
+    def test_capacity_must_equal_the_substrates_blocked_regions(self):
         schema = _structure_type(((2, 3),))
-        with pytest.raises(ValueError, match="2 blocked cell.*capacity is 1"):
+        with pytest.raises(ValueError, match="2 blocked region.*capacity is 1"):
             StructureTokenPublisher(schema, _layout(schema), _walled_substrate(), DEVICE)
 
     def test_encoder_builds_the_structure_publisher_from_the_substrate(self):
@@ -587,6 +590,7 @@ def _item_batch(slot_indices, positions, vfs_rows, carried, owner_slot, active=N
         owner_t = owner_t.unsqueeze(0).expand(n, k).clone()
     active_t = torch.ones((n, k), dtype=torch.bool) if active is None else torch.tensor(active)
     return ItemSlotBatch(
+        group_indices=None,
         slot_indices=torch.tensor(slot_indices),
         active=active_t,
         positions=positions_t,
@@ -599,7 +603,7 @@ def _item_batch(slot_indices, positions, vfs_rows, carried, owner_slot, active=N
 class TestItemTokenPublisher:
     def _publisher(self, capacity: int = 2):
         schema = _dynamic_type("item", capacity)
-        return ItemTokenPublisher(schema, _layout(schema), _substrate(), owner_slot_capacity=2)
+        return ItemTokenPublisher(schema, _layout(schema), _substrate(), owner_slot_capacity=2, device=DEVICE)
 
     def test_extra_union_column_in_world_zero_does_not_flip_absent_sign_bits(self):
         publisher = self._publisher()
@@ -643,6 +647,16 @@ class TestItemTokenPublisher:
         assert rows[0, 1, _lane("item", "owner_slot")].item() == pytest.approx(0.5)
         assert rows[0, 1, _lane("item", "owner_slot_applicable")].item() == 1.0
 
+    def test_sparse_slots_keep_holder_and_item_coordinates_separate_and_hide_both(self):
+        publisher = self._publisher(capacity=5)
+        rows = _rows(5, "item")
+        batch = _item_batch([3, 1], [[7, 7], [0, 0]], [8, 6], [[True, False], [False, False]], [[1, -1], [-1, -1]])
+        publisher.publish(rows, TokenPublishContext(positions=torch.tensor([[0, 0], [0, 0]]), item_slots=batch, vision_range=0.5))
+        assert rows[0, 3, _lane("item", "item_slot")].item() == pytest.approx(3 / 5)
+        assert rows[0, 3, _lane("item", "owner_slot")].item() == pytest.approx(1 / 2)
+        assert rows[1, 1, _lane("item", "item_slot")].item() == pytest.approx(1 / 5)
+        assert not rows[1, 3].any()
+
     def test_overflow_at_capacity_plus_one(self):
         publisher = self._publisher(capacity=2)
         batch = _item_batch([0, 1, 2], [[0, 0], [1, 1], [2, 2]], [0, 1, 2], [[False, False, False]], [-1, -1, -1])
@@ -672,7 +686,7 @@ class TestEffectTokenPublisher:
             "effect",
             bindings,
             slot_context_payloads=(),
-            effect_catalog_contexts=tuple(contexts),
+            catalog_contexts=tuple(contexts),
         )
 
     def test_constructor_has_no_declarations_authority(self):
@@ -701,7 +715,7 @@ class TestEffectTokenPublisher:
 
         publisher.publish(rows, TokenPublishContext(effect_slots=batch))
 
-        expected = schema.effect_catalog_contexts[1].fixed_payload[: len(EFFECT_STATIC_FEATURES)]
+        expected = schema.catalog_contexts[1].fixed_payload[: len(EFFECT_STATIC_FEATURES)]
         expanded = _expand(schema, rows)
         assert expanded[0, 0, 1 : 1 + len(EFFECT_STATIC_FEATURES)].tolist() == pytest.approx(expected)
 
@@ -888,7 +902,7 @@ def _variable_type(bindings: list[SlotBinding]):
         "variable_element",
         bindings,
         slot_context_payloads=tuple(_variable_context(binding.filler_ref, binding.slot_index) for binding in bindings),
-        effect_catalog_contexts=(),
+        catalog_contexts=(),
     )
 
 
@@ -985,7 +999,7 @@ class TestRegistryVariableElementPublisher:
             "variable_element",
             bindings,
             slot_context_payloads=(tuple(context),),
-            effect_catalog_contexts=(),
+            catalog_contexts=(),
         )
         rows = _rows(1, "variable_element")
 
@@ -1071,7 +1085,7 @@ class TestRegistryVariableElementPublisher:
     def test_missing_slot_context_refuses(self):
         bindings = [SlotBinding(slot_index=0, filler_kind="static", filler_ref="temp", scope=VariableScope.GLOBAL)]
         with pytest.raises(ValueError, match="slot context payloads"):
-            build_token_type("variable_element", bindings, slot_context_payloads=(), effect_catalog_contexts=())
+            build_token_type("variable_element", bindings, slot_context_payloads=(), catalog_contexts=())
 
 
 class _ProfileVar:
@@ -1305,7 +1319,7 @@ def _encoder(registry: VariableRegistry, spec: TokenSpec) -> TokenObservationEnc
         SelfTokenPublisher(self_type, layout_for("self"), substrate),
         AffordanceTokenPublisher(affordance_type, layout_for("affordance"), substrate),
         AgentTokenPublisher(agent_type, layout_for("agent"), substrate),
-        ItemTokenPublisher(item_type, layout_for("item"), substrate, owner_slot_capacity=2),
+        ItemTokenPublisher(item_type, layout_for("item"), substrate, owner_slot_capacity=2, device=DEVICE),
         EffectTokenPublisher(effect_type, layout_for("effect"), owner_slot_capacity=1),
         RegistryVariableElementPublisher(
             element_type, layout_for("variable_element"), registry, tuple(range(element_type.capacity)), DEVICE
@@ -1535,13 +1549,14 @@ def test_token_binding_derivation_refuses_mutated_exposure_policy(item_scope):
         )
         variable.readable_by = ("engine",)
         profile = CompiledItemProfile(profile_name="food", variables=[variable])
-        products = SimpleNamespace(item_profiles={"food": profile})
+        rosters = {"food": profile.variables}
         registry_variables = ()
     else:
-        products = None
+        rosters = {}
         registry_variables = (_var("temp").model_copy(update={"readable_by": ["engine"]}),)
+    groups = bare_table(agents=1, arena_rows=1, rosters=rosters, affordances=())
     with pytest.raises(ValueError, match="exposure requires read"):
-        _variable_element_artifacts(products, registry_variables, item_capacity_value=1, affordance_bindings=())
+        _variable_element_artifacts(groups, registry_variables)
 
 
 def test_item_slot_partition_does_not_reinterpret_mutated_exposure_lists():

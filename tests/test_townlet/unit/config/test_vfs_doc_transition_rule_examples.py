@@ -26,6 +26,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import agent_members, append_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from tests.test_townlet.helpers.meter_variables import declared_meters
 from townlet.universe.compiler import UniverseCompiler
@@ -45,7 +46,7 @@ def _declaration(var_id: str, *, scope: str, type: str, initial_value: Any, writ
         "scope": scope,
         "type": type,
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": writable_by,
         "exposed_to": [],
@@ -96,15 +97,15 @@ def test_the_docs_carry_the_transition_rule_examples() -> None:
 def _pack(tmp_path: Path, rules: dict[str, Any] | None, name: str, initial: float) -> Path:
     pack = tmp_path / name
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    variables_path = pack / "variables.yaml"
+    variables_path = pack / "groups.yaml"
     variables = yaml.safe_load(variables_path.read_text())
     meters = set(declared_meters(pack))
     assert meters
-    for declaration in variables["variables"]["declarations"]:
+    for declaration in agent_members(variables):
         if declaration["id"] in meters:
             declaration["initial_value"] = initial
-    variables["variables"]["declarations"] += ILLUSTRATIVE_DECLARATIONS
     variables_path.write_text(yaml.safe_dump(variables, sort_keys=False))
+    append_members(pack, ILLUSTRATIVE_DECLARATIONS)
     if rules is not None:
         append_rules(pack, rules["rules"]["rules"])
     return pack

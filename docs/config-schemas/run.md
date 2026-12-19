@@ -12,26 +12,159 @@ run:
     recording: null
 ```
 
-`seed` is nonnegative. `worlds` and `episodes` are positive. The launch must
-supply a world-roster declaration of exactly that size. Per-world seeds use the
-authored roster IDs, not an index synthesized from the world count. The declared
+`seed` is nonnegative. `episodes` is positive. Write `worlds` as a positive YAML
+integer. Booleans, quoted counts and floating-point numbers are refused. The declared
 episode horizon controls PER beta annealing and the end-of-horizon learner
 verdict. An explicit `--episodes` changes the launch stop bound only.
+A launch can also select another seed. See [launch overrides](#launch-overrides).
 
-> **Ruling q58 (12 Dec 2026): to be replaced.** A training run may derive its roster
-> `w0..wN-1` from `worlds`, shown by `inspect` and kept in the run. The separate
-> `--world-roster` JSON file that `scripts/run_demo.py` requires today (`scripts/run_demo.py:57`)
-> landed against that ruling and is to be dropped; per-world seeds will then use the derived
-> IDs.
+The compiler expands each level's `run.identity.worlds` into an ordered training
+roster. The example above has eight lanes, `w0` through `w7`. Lane 10 in a
+larger batch is `w10`. Per-world random streams use these IDs. The count is
+the only roster input.
+
+To see every ID, compile the pack and inspect the saved artifact.
+
+```bash
+uv run python -m townlet.universe compile configs/default_curriculum
+uv run python -m townlet.universe inspect configs/default_curriculum --level L1_full_observability
+```
+
+The table shows **World Roster** for each level. Above 16 worlds it shows
+the range and count. Select a level to see every ID. With `--format json`, IDs
+are in `world_roster.world_ids` for the selected level or
+`levels.<level>.world_roster.world_ids` for the whole pack. Training records
+the same ordered roster in `<metrics-db>.run.json` and in the native checkpoint
+world state. Resume checks the saved roster against the compiled run.
+
+## Launch overrides
+
+`scripts/run_demo.py` takes two overrides, so a quick run on another seed or a
+shorter bound needs no pack copy. Neither edits the pack or its compiled artifact.
+
+| Flag | Replaces | Scope |
+| --- | --- | --- |
+| `--run-seed S` | `run.identity.seed` | The run. Resume must select the same seed. |
+| `--episodes N` | the launch stop bound | One launch. Each resume states its own. |
+
+```bash
+uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
+    --run-seed 7 --episodes 200 --inference-port 8766
+```
+
+`--run-seed S` trains the level as if its `run.yaml` declared `S`. Every seeded
+stream, the level's `run_hash`, the world execution identity and each
+checkpoint's `run_identity.seed` take `S`. The run is bit-identical to the run
+of a pack copy that declares `S`. The pack's `config_hash`, every other hash and
+`config_snapshot/` keep the declared pack. `S` must be a nonnegative integer
+other than the level's `evaluation.seed`.
+
+`--episodes N` stops the launch after `N` completed batch episodes. The
+declared horizon stays `run.identity.episodes`: it still sets PER beta annealing
+and the end-of-horizon verdict, and it stays in `run_hash`. A short launch is
+therefore the start of the declared run, not the run of a pack that declares `N`
+episodes. To get that run, edit `run.identity.episodes` in a pack copy.
+
+Every launch that trains writes one record, overridden or not. It is the
+`launch_overrides` key of the metrics database's `system_state` and a
+`Launch overrides:` line in `training.log`. The launch's first completed episode
+adds the TensorBoard text `Training/Launch_Overrides`.
+
+```json
+{"schema_version": 1,
+ "seed": {"declared": 42, "override": 7, "effective": 7},
+ "episodes": {"declared": 10000, "override": 200, "effective": 200}}
+```
+
+`override` is `null` when the launch gave no flag, and `effective` then equals
+`declared`. The database holds the latest launch's record, `training.log` holds
+every launch's. The existing `effective_telemetry` record and the HParams
+`run_hash` also carry the effective seed.
+
+Resume compares the seed the run trained on, from its checkpoint, with the seed
+the launch selects. A different seed is refused before any output changes, and
+so is a resume that leaves `--run-seed` out: the launch command is repeated in
+full, as for the pack. Raise `--episodes` on resume to extend the run. Without
+`--episodes` a resume continues to the declared horizon.
+
+### Which tools are told the seed
+
+One rule covers every tool that meets a run trained on an overridden seed.
+
+| Tool | Learns the run seed from |
+| --- | --- |
+| `scripts/run_demo.py`: first launch, resume and the viewer it starts | `--run-seed S` |
+| `python -m townlet.demo.live_inference` | `--run-seed S` |
+| `scripts/evaluate_policy.py` | the checkpoint |
+| Policy transfer, for its source checkpoint | the checkpoint |
+
+A tool that starts before it holds a checkpoint is told the seed with
+`--run-seed`, and each checkpoint then verifies it. Training, resume and both
+viewers build their worlds before they read a checkpoint. A wrong or missing
+`--run-seed` is refused, and the message names the seed the run trained on and
+the flag to pass.
+
+A tool that already holds a checkpoint follows the checkpoint's recorded seed.
+Evaluation and policy transfer read the pack's level on the checkpoint's
+`run_identity.seed`. They take no seed flag and need no pack copy. When that
+seed differs from the pack's declared seed, the tool says so once, on stderr:
+
+```text
+Run seed 7, from the checkpoint; the pack declares 42. Level 'L0_0_minimal' is read on the checkpoint's seed.
+```
+
+The evaluation report's `seeds.training` and its `run_hash` carry the
+checkpoint's seed. The report format is unchanged, and a run on the declared
+seed gives the same report as before. `evaluate_policy.py --seed` is still the
+evaluation seed.
+
+Evaluation and transfer therefore no longer compare a checkpoint with the
+pack's declared seed. That is sound because a launch with `--run-seed S` and a
+pack that declares `S` are the same run by construction, so the declared seed
+says nothing about a checkpoint that an override could not also produce.
+Everything else still gates against the pack: the run's `worlds` and
+`episodes`, which stay in `run_hash`, and every other identity hash.
+
+`scripts/compare_runs.py` evaluates each side this way. A checkpoint given for a
+pack that differs from its own only in the declared seed is read on the
+checkpoint's seed. The declared seed therefore no longer tells two runs apart,
+so the comparison refuses one checkpoint given for both sides and names its run
+and training seed. Each side's `training_seed` and `source_run_id` in the
+comparison report name the run that was measured.
+
+The seed is trusted only after the checkpoint has been verified:
+
+- the SHA-256 sidecar matches the file;
+- `run_hash` is the hash of the checkpoint's `run_identity`;
+- the saved world's `training_seed` equals `run_identity.seed`;
+- the saved world's execution identity is the one computed from the
+  checkpoint's own hashes, its world roster and that seed.
+
+A checkpoint whose seed was changed without all of these is refused. The
+evaluation seed must still differ from the training seed: evaluation refuses a
+checkpoint whose seed equals the level's `evaluation.seed` or the `--seed`
+override.
+
+## Checkpoints and recordings
 
 `checkpoint_interval` counts completed batch episodes. `output_subdir` names
 the folder for a new server launch without explicit output locations.
-Recording must be null or explicit. To enable it, declare the sink and the
-selection rule.
+
+In `checkpoint_save00001_next00014.pt`, save 1 follows 14 completed batch
+episodes. Resume starts at episode 14. Episodes are numbered from zero, so
+the last completed episode was 13. An initial save has `next00000`.
+Several saves can capture the same boundary. For `--rewind-to-sequence`,
+use the save number. Keep the matching `.pt.sha256` digest with each file.
+The loader checks both numbers against the saved state. If a save stops
+after writing the digest, resume removes that incomplete save before
+reusing its number. A direct retry must use the same episode boundary
+while the digest remains.
+
+Every envelope must declare `recording`. Use `recording: null` to turn
+recording off. A recording block turns it on and requires a selection rule.
 
 ```yaml
 recording:
-  enabled: true
   output_dir: recordings
   max_queue_size: 1000
   compression: lz4
@@ -40,20 +173,20 @@ recording:
   lane: 0
 ```
 
-Only periodic selection is implemented: an enabled recorder records every
-episode whose id is a multiple of `interval`. `enabled` on the recorder is the
-only switch; the criterion has no switch of its own. `compression` is `lz4` or
-`none`. An enabled recorder requires `criteria`. A disabled recorder can
-declare null criteria.
+The recorder selects episodes whose ID is a multiple of the positive integer
+`criteria.periodic.interval`, including episode zero. Choose `lz4` or `none`
+for `compression`. The old `recording.enabled` field is rejected. The
+[pack migration](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
+removes a true switch and replaces a disabled block with `recording: null`.
 
-`lane` is required: the world of the batch whose episodes are recorded, as its
-index in the run's world roster (`0 <= lane < identity.worlds`). One world is
-recorded per run; the recording index and the files under `lane-<lane>/` carry
-that lane, and video export (`--lane`) and replay read it back. The envelope
-does not gate resume, so a resumed segment may declare a different lane; each
-recording keeps the lane it was captured from.
+`lane` is required. It selects one world by index in the run's roster
+(`0 <= lane < identity.worlds`). The recording index and files under
+`lane-<lane>/` identify that world for video export (`--lane`) and replay.
+A resumed segment may select a different lane. Each recording retains
+its original lane.
 
-`run_hash` covers only `run.identity`. Checkpoints retain that identity and use
+`run_hash` covers only `run.identity`, with the launch's seed when `--run-seed`
+selects one. Checkpoints retain that identity and use
 its `episodes` for the declared-horizon verdict. The envelope is stamped and
 does not gate resume. Checkpoint cadence and recording settings may change on
 any resume. Recovery cuts later recordings and staging files at the verified
@@ -62,16 +195,23 @@ database and the selected checkpoint's saved recording root. Other directories,
 including backups, are untouched. The new binding is stored before recording
 can start. Changing `output_subdir` does not move sinks in an existing run tree.
 
-`recording.output_dir` is relative to the run's checkpoint namespace. It must be a plain relative path: absolute paths, `..` and dot-prefixed components
-(reserved for checkpoint staging) are refused at compile. The
-recording index stores locators relative to that namespace so replay can find
+`recording.output_dir` is relative to the run's checkpoint namespace.
+The compiler rejects absolute paths, `..` and dot-prefixed components.
+The first component must also avoid `writer.lock`, `checkpoint_save*.pt`, `checkpoint_ep*.pt`
+and their `.sha256` digest names. For example, `recordings/checkpoint_saves.pt`
+is allowed because only the top level holds checkpoint files.
+The runner checks these rules again after resolving symbolic links.
+
+The recording index stores locators relative to that namespace so replay can find
 old and new recordings even when the sink moves. Use that namespace as the
 recordings base directory for playback or export.
 
 TensorBoard HParams have their own application `schema_version`
 (`HPARAMS_SCHEMA_VERSION` in `src/townlet/demo/effective_telemetry.py`) and
-include the resume-gated family hashes. An optional family that was not
-declared is stamped as `absent`.
+include the resume-gated family hashes. Version 6 records the authored
+`level_hash` in place of `curriculum_hash`. The effective settings record also
+includes the resolved level settings and the level name. An optional family
+that was not declared is stamped as `absent`.
 
 A run records what its level's brain cannot bind, the `degraded:` lines `compile` prints: as the
 database's `system_state` key `binding_degradations` (a JSON list, `[]` when nothing), as the

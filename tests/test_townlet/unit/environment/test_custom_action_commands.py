@@ -18,8 +18,9 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
-from townlet.effects.schema import CommandType
+from townlet.effects.schema import OBJECT_WRITES, CommandType
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
@@ -70,14 +71,13 @@ def _pack(
     ``commands``."""
     pack = tmp_path / "pack"
     shutil.copytree(ITEMS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"].append(
+    variables = _yaml(pack / "groups.yaml")
+    agent_members(variables).append(
         {
             "id": "apples",
-            "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -85,20 +85,20 @@ def _pack(
             "initial_value": APPLES,
         }
     )
-    _dump(pack / "variables.yaml", variables)
+    _dump(pack / "groups.yaml", variables)
     declared = _yaml(pack / "effects.yaml")
     declared["effects"]["effect_definitions"].extend([_effect("sated", "renew", []), *effects])
     declared["effects"]["max_active_effects"]["agent"] = 4
     _dump(pack / "effects.yaml", declared)
     actions = _yaml(pack / "actions.yaml")
     actions["actions"]["custom_actions"].append(
-        {"name": "EAT", "when": "apples > 0", "description": "Eat an apple", "writes": [], "commands": commands}
+        {"name": "EAT", "when": "apples > 0", "description": "Eat an apple", "writes": [], "source_affordance": None, "commands": commands}
     )
     _dump(pack / "actions.yaml", actions)
-    curriculum_path = pack / "levels" / LEVEL / "curriculum.yaml"
-    curriculum = _yaml(curriculum_path)
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "EAT"]}
-    _dump(curriculum_path, curriculum)
+    level_path = pack / "levels" / LEVEL / "level.yaml"
+    level_doc = _yaml(level_path)
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "EAT"]}
+    _dump(level_path, level_doc)
     if temporal:
         stratum = _yaml(pack / "stratum.yaml")
         stratum["stratum"]["temporal_support"] = "enabled"
@@ -174,7 +174,13 @@ EVERY_KIND: dict[CommandType, list[dict]] = {
     CommandType.MODIFY: [{"modify": "apples", "value": "apples - 1"}],
     CommandType.LET: [{"let": "left", "value": "apples - 1"}, {"modify": "apples", "value": "left"}],
     CommandType.SPAWN_EFFECT: [{"spawn_effect": "sated", "target": "target", "intensity": 1.0}],
-    CommandType.SPAWN_ITEM: [{"spawn_item": "apple", "position": "target", "quantity": 1}],
+    CommandType.SPAWN_ITEM: [{"spawn_item": "apple", "position": "target", "quantity": 1, "do": []}],
+    CommandType.INSERT: [{"insert": "item", "into": "bag", "slot": None}],
+    CommandType.DISCARD: [{"insert": "item", "into": "bag", "slot": None}, {"discard": "item", "from": "bag"}],
+    CommandType.PLACE: [{"unplace": "item"}, {"for_each": "all_agents", "do": [{"place": "item", "position": "target"}]}],
+    CommandType.ATTACH: [{"for_each": "all_agents", "do": [{"attach": "item", "to": "target"}]}],
+    CommandType.UNPLACE: [{"unplace": "item"}],
+    CommandType.REMOVE_ITEM: [{"remove_item": "item"}],
     CommandType.SAMPLE: [{"sample": "uniform", "params": {"min": 0.0, "max": 1.0}, "store_in": "apples"}],
     CommandType.IF: [{"if": "apples > 1", "then": [{"modify": "apples", "value": "apples - 1"}], "else": []}],
     CommandType.FOR_EACH: [{"for_each": "all_agents", "do": [{"modify": "apples", "value": "apples - 1"}]}],
@@ -197,9 +203,16 @@ def test_every_command_kind_is_decided_for_custom_actions() -> None:
 def test_every_command_kind_compiles_and_runs_in_a_custom_action(tmp_path: Path, kind: CommandType) -> None:
     """Each kind the table admits at a custom action compiles there and runs in a batch where
     worlds 0 and 2 act; world 1, which waits, is untouched."""
-    universe = _compile(_pack(tmp_path, EVERY_KIND[kind], temporal=kind is CommandType.DELAY))
+    commands = EVERY_KIND[kind]
+    if kind in OBJECT_WRITES:
+        # An empty member loop would never run the command under test.
+        body = [{"modify": "apples", "value": "apples - 1"}, *commands]
+        commands = [{"spawn_item": "apple", "position": "target", "quantity": 1, "do": body}]
+    universe = _compile(_pack(tmp_path, commands, temporal=kind is CommandType.DELAY))
     env = _run(universe, [["EAT", "WAIT", "EAT"], ["WAIT", "WAIT", "WAIT"]])
     assert _apples(env)[1] == APPLES
+    if kind in OBJECT_WRITES:
+        assert _apples(env) == [APPLES - 1, APPLES, APPLES - 1]
 
 
 SITES = ("custom_action", "effect", "affordance", "item")
@@ -216,7 +229,7 @@ def _site_pack(tmp_path: Path, site: str) -> tuple[Path, str]:
         return _pack(tmp_path, [], affordance_commands=[command]), "affordances.yaml"
     pack = _pack(tmp_path, [])
     items = _yaml(pack / "items.yaml")
-    items["items"]["item_types"][0]["interactions"]["on_use"] = [command]
+    items["items"]["item_types"][0]["programs"]["use"] = [command]
     _dump(pack / "items.yaml", items)
     return pack, "items.yaml"
 
@@ -335,3 +348,40 @@ def test_a_conditional_cycle_that_reaches_the_depth_limit_fails_naming_its_cycle
     assert "world 1" in message
     assert "depth 10 (limit 10)" in message
     assert "The cycle `loop` -> `loop`" in message
+
+
+def test_check_restores_a_delayed_command_bound_to_the_live_effect(tmp_path: Path) -> None:
+    from townlet.config.world_roster import WorldRosterDeclaration
+    from townlet.environment.viewer_world import ViewerWorld
+    from townlet.universe.behavior_check import _apply, _restore_branch, _world_state, check
+
+    timer = _effect("timer", "renew", [{"delay": "2", "do": [{"modify": "apples", "value": "elapsed_ticks"}]}])
+    universe = _compile(_pack(tmp_path, [{**_spawn("timer"), "target": "target"}], effects=(timer,), temporal=True))
+
+    def viewer():
+        world = ViewerWorld.from_universe(
+            universe,
+            level_name=LEVEL,
+            num_agents=1,
+            device="cpu",
+            world_roster=WorldRosterDeclaration(("check",)),
+            training_seed=7,
+            lane_world_ids=("check",),
+        )
+        world.begin_viewer_episode()
+        return world
+
+    source, branch = viewer(), viewer()
+    _apply(source, source.action_ids["EAT"], 100)
+    _restore_branch(source, branch)
+    pending = next(iter(branch.delayed_commands.scheduler.pending.values()))[0]
+    live = branch.effect_manager.agent_effects[0][0]
+    assert pending.context_overrides["effect"] is live
+    assert live is not source.effect_manager.agent_effects[0][0]
+    for _ in range(2):
+        _apply(branch, branch.action_ids["WAIT"], 100)
+        assert live.elapsed_ticks == source.effect_manager.agent_effects[0][0].elapsed_ticks + 1
+        _apply(source, source.action_ids["WAIT"], 100)
+        assert _world_state(source) == _world_state(branch)
+    assert not branch.delayed_commands.scheduler.pending
+    assert check(universe, level_name=LEVEL, ticks=4, seed=7).sampled_ticks == 4

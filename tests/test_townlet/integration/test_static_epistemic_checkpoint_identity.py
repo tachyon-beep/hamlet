@@ -9,6 +9,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members, group
 from tests.test_townlet.integration.test_live_inference_checkpoint_identity import (
     LEVEL,
     SOURCE_PACK,
@@ -25,16 +26,15 @@ TOKEN_BRAIN = SOURCE_PACK.parents[1] / "benchmarks/l2_token_regression/brain_tem
 
 def _policy_pack(tmp_path: Path, name: str, architecture: str) -> Path:
     pack = _copy_pack(tmp_path, name)
-    variables = yaml.safe_load((pack / "variables.yaml").read_text())
-    variables["variables"]["item_profiles"] = ["policy_item"]
-    variables["variables"]["declarations"].append(
+    groups = yaml.safe_load((pack / "groups.yaml").read_text())
+    agent_members(groups).append({"id": "bag", "type": "collection", "capacity": 1, "holds": ["policy_cell"]})
+    members = []
+    members.append(
         {
             "id": "policy_charge",
-            "profile": "policy_item",
-            "scope": "item",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "bounds": None,
             "initial_value": 2.0,
             "exposed_to": [],
@@ -42,13 +42,12 @@ def _policy_pack(tmp_path: Path, name: str, architecture: str) -> Path:
             "writable_by": ["engine"],
         }
     )
-    variables["variables"]["declarations"].append(
+    members.append(
         {
             "id": "public_charge",
-            "profile": "policy_item",
-            "scope": "item",
             "type": "scalar",
             "lifetime": "episode",
+            "expression": None,
             "semantic_type": "custom",
             "bounds": None,
             "initial_value": 3.0,
@@ -60,39 +59,36 @@ def _policy_pack(tmp_path: Path, name: str, architecture: str) -> Path:
     )
     items_path = pack / "items.yaml"
     items = yaml.safe_load(items_path.read_text())
-    items["items"]["max_items_in_world"] = 2
-    items["items"]["max_items_per_agent"] = 1
+    items["items"].update(max_items_in_world=2, arena_capacity=3, actions=[], projection=None)
+    groups["groups"]["groups"].append(group("policy_cell", "item", members, capacity=3, identity="interchangeable"))
     items["items"]["item_types"] = [
         {
             "id": "policy_cell",
             "name": "Policy cell",
             "icon": "P",
-            "tags": ["policy"],
-            "exclusive": True,
-            "vfs_profile": "policy_item",
             "description": "Permission identity fixture",
             "duration": None,
             "cooldown": None,
-            "interactions": {"on_pickup": [], "on_use": [], "on_drop": [], "local_commands": [], "inventory_commands": []},
+            "programs": {},
         }
     ]
     items_path.write_text(yaml.safe_dump(items, sort_keys=False))
-    (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
+    (pack / "groups.yaml").write_text(yaml.safe_dump(groups, sort_keys=False))
     if architecture == "token_set":
         shutil.copyfile(TOKEN_BRAIN, pack / "brain.yaml")
     return pack
 
 
 def _policy_edit(pack: Path, target: str, permission: str) -> None:
-    path = pack / "variables.yaml"
-    variables = yaml.safe_load(path.read_text())
+    path = pack / "groups.yaml"
+    groups = yaml.safe_load(path.read_text())
     name = {"public": "deficit_energy", "hidden": "position", "item": "policy_charge", "public_item": "public_charge"}[target]
-    declaration = next(v for v in variables["variables"]["declarations"] if v["id"] == name)
+    declaration = next(member for row in groups["groups"]["groups"] for member in row["members"] if member["id"] == name)
     if permission == "writer":
         declaration["writable_by"] = []
     else:
         declaration["readable_by"] = ["engine"]
-    path.write_text(yaml.safe_dump(variables, sort_keys=False))
+    path.write_text(yaml.safe_dump(groups, sort_keys=False))
 
 
 @pytest.mark.asyncio
@@ -131,7 +127,7 @@ async def test_policy_only_change_refuses_serving_and_resume_before_weight_mutat
     assert changed.current_checkpoint_path is None
 
     # Check the training receiver's own weights immediately around its real restore.
-    with DemoRunner(changed_pack, tmp_path / "training.db", checkpoint_dir, level_name=LEVEL, world_roster=changed.world_roster) as runner:
+    with DemoRunner(changed_pack, tmp_path / "training.db", checkpoint_dir, level_name=LEVEL) as runner:
         load = runner.load_checkpoint
         attempted = []
 
@@ -159,10 +155,12 @@ async def test_equivalent_role_order_reloads_and_serves_the_same_identity(
     monkeypatch.chdir(tmp_path)
     base_pack = _policy_pack(tmp_path, "base", architecture)
     reordered_pack = _policy_pack(tmp_path, "reordered", architecture)
-    path = reordered_pack / "variables.yaml"
+    path = reordered_pack / "groups.yaml"
     data = yaml.safe_load(path.read_text())
-    for declaration in data["variables"]["declarations"]:
-        declaration["readable_by"].reverse()
+    for row in data["groups"]["groups"]:
+        for member in row["members"]:
+            if member["type"] != "collection":
+                member["readable_by"].reverse()
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     checkpoint_dir = tmp_path / "checkpoints"
     base = _make_server(base_pack, checkpoint_dir)

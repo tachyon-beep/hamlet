@@ -1,22 +1,14 @@
 # effects.yaml Configuration
 
-> ⚠️ **Restored to the live tree 2026-08-26. The body does not document `max_active_effects`, and two commands have no section.**
->
-> **⚠️ `max_active_effects` is conditionally REQUIRED whenever effects are declared, and this
-> 1700-line document mentions it zero times.** Omit it and the pack is refused. Its value per
-> scope is the number of instances one scope entity (a world's agent, an item row, a world's
-> affordance, the world itself) may carry at once; a spawn that would add one beyond it is not
-> admitted in that world and is recorded in the step's `info["effect_spawn_refusals"]`. Other
-> worlds are untouched; the publisher never sees an overflow. Each value is at most 64, a
-> compile-time limit (`CONFIG_LIMIT_EXCEEDED`): every scope entity reserves that many effect
-> tokens in every observation.
->
-> **⚠️ `delay` and `sample` have no command section.** The `for_each` collections
-> (`all_agents`, `inventory_items`, an expression) are in the `for_each` command section below;
-> `for_each: all_agents` is the surface for a declarative step over every agent of a world.
->
+In schema 5 the `scope` of an **effect** still selects the entity that
+owns the effect. The location of a **variable** now determines its scope.
+See [groups](groups.md) for agent, item and affordance members and
+[variables](variables.md) for world state. For items, see
+[collection and placement commands](#collection-and-placement-commands),
+[iteration](#for_each-command) and [removal](#remove_item-command).
+
 > **Time and position in effects.**
-> One account for every command pipeline (effects, affordance interactions, item interactions):
+> The following rules apply to effects, affordance interactions, custom actions and item programs.
 > - **✅ Time: the bare `tick` variable**, the engine-written step counter. The effects
 >   schema admits the engine's ambient names by bare name, exactly as VFS profile
 >   expressions do. A declared clock (a global variable whose `expression` derives from
@@ -26,19 +18,18 @@
 >   (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`,
 >   `falling_edge`) — **refuse at compile**, by one
 >   predicate on the function registry: only the VFS profile evaluator keeps a history. Declare a variable
->   with `expression: "lag(energy, 1)"` in the pack-scope variables declaration and read
+>   with `expression: "lag(energy, 1)"` in the agent group's `members` and read
 >   that variable from the command.
-> - **✅ Position: `distance_to_affordance`, `in_range`, `direction_to_affordance`** evaluate
->   per agent. The environment hands every effect tick the agent positions, the deployed
->   affordance positions and the substrate. An undeployed affordance is at distance `inf`.
->   They measure with the substrate's declared `distance_metric` and boundary (the shortest
->   path around a `wrap` axis) and take no metric argument.
-> - Inside an interaction pipeline (`affordances.yaml`, `items.yaml`) position reads still
->   raise at runtime: the affordance engine passes no positions, and the item handler passes
->   only agent positions (so `spawn_item position: self` from a carried item is its holder's).
+> - **Position reads** use the current world’s agent positions, deployed affordances and substrate
+>   in effect hooks, affordance interactions, item programs and custom action commands.
+>   Use `distance_to_affordance("EAT", -1.0)` when some levels omit `EAT`.
+>   `direction_to_affordance` takes a fallback vector with one component per position axis.
+>   Without a fallback, both calls require a deployment in every applicable level.
+>   `in_range` reads false where the affordance is absent.
+>   See the [affordance functions](expressions.md#affordance).
 
-> Note `sqrt` / `sin` / `cos` fail at **type-check**, not parse — they are absent from
-> `FUNCTION_SPECS`. See `expressions.md`, which carries a banner of its own.
+> The [expression reference](expressions.md) lists the supported math functions.
+> `sqrt` requires a nonnegative argument. `sin` and `cos` take radians.
 
 
 ---
@@ -49,7 +40,10 @@
 **When to Read**: Working with effects system, affordance interactions, item behaviors, temporal mechanics, or any state mutation logic
 
 **AI-Friendly Summary**:
-The Effects System is HAMLET's foundational command pipeline language for all simulation behavior. It provides declarative, reusable effect definitions (buffs/debuffs) that attach to agents, items, affordances, or global world state. Each effect has lifecycle hooks (on_spawn, on_tick, on_despawn, on_interrupt) that execute command pipelines for state mutation. Effects support four reapply policies (stack, renew, merge, replace) and use VFS expression language for all value computations. Commands include modify, spawn_effect, spawn_item, if/else conditionals, and for_each loops. All commands are compile-time validated for path correctness and type safety. Effects are the bedrock of World Compiler (T0 Pillar 3) - bars, VFS, cascades, items, and affordances all use effects for mutation logic.
+An effect runs command lists on spawn, tick, despawn or interruption. Hooks share
+their command language with item programs, affordance interactions and custom actions.
+Use `spawn_effect` to start an effect, `spawn_item` to create an item and
+`remove_item` to despawn the bound item.
 
 **Reading Strategy**:
 - **Quick Reference**: Jump to "Field Reference" for specific field documentation
@@ -124,38 +118,41 @@ Effects is the **bedrock** of the World Compiler (T0 Pillar 3):
 
 ## File Structure
 
+This complete declaration gives each agent room for two simultaneous instances of
+`focus`. Each instance lasts 20 ticks and is observable while active.
+
 ```yaml
 effects:
   version: "1.0"
-  traits: {}                         # role -> [effect ids]; {} when none (see variables.md#traits)
-
+  traits: {}
+  max_active_effects:
+    global: 0
+    agent: 2
+    item: 0
+    affordance: 0
   effect_definitions:
-    - id: string                     # Unique effect identifier
-      description: string            # Human-readable description (optional)
-      scope: global|agent|item|affordance  # Where effect attaches
-      duration: int                  # Ticks until auto-despawn (REQUIRED)
-      intensity: float               # Default intensity multiplier (default: 1.0)
-      reapply_policy: stack|renew|merge|replace  # Reapply behavior (REQUIRED)
-      observable: bool               # Whether agents can observe this effect (default: true)
-
-      # Lifecycle command pipelines
-      on_spawn: CommandConfig[]      # Execute when effect spawned
-      on_tick: CommandConfig[]       # Execute each step while active
-      on_despawn: CommandConfig[]    # Execute on natural expiration, before removal
-      on_interrupt: CommandConfig[]  # Execute when a replace/merge reapplication interrupts it
+    - id: focus
+      description: "Show a focus marker on the agent."
+      scope: agent
+      duration: 20
+      reapply_policy: stack
+      observable: true
+      on_spawn: []
+      on_tick: []
+      on_despawn: []
+      on_interrupt: []
 ```
 
-**Required Fields**:
+**Required fields on each effect**
 - `id`: Unique identifier for referencing this effect
 - `scope`: Determines attachment point and available context
 - `duration`: Lifecycle length (auto-despawn when reaches 0)
+- `observable`: Whether the agent receives a token for a live instance
 - `reapply_policy`: Behavior when same effect spawned on same target
 - All command pipeline fields (`on_spawn`, `on_tick`, `on_despawn`, `on_interrupt`) must be present (can be empty lists)
 
-**Optional Fields**:
+**Optional fields on each effect**
 - `description`: Documentation string
-- `intensity`: Default 1.0 (can be overridden at spawn time)
-- `observable`: Default true (visible in agent observations)
 
 ---
 
@@ -189,6 +186,37 @@ non-empty lists, entities of this family, fragments merging by trait name) are t
 
 ---
 
+#### `max_active_effects` (mapping, required for a nonempty catalog)
+
+When `effect_definitions` contains at least one effect, supply all four keys below.
+Omit the map for `effect_definitions: []`. Each value is an integer from **0 through 64**
+and limits how many instances can be active at once on **one target**. All effect ids
+on the target share its limit, including hidden effects.
+
+| Key | Target in one world | Effect slots reserved per observation |
+| --- | --- | --- |
+| `global` | The world itself | `global` |
+| `agent` | One agent | `agent` × agents per world |
+| `item` | One item row | `item` × `items.arena_capacity` |
+| `affordance` | One affordance | `affordance` × affordance capacity |
+
+Add the four contributions to get the observation's effect slot count. The
+[example above](#file-structure) reserves two slots in a single-agent world, even
+before anything spawns. Only observable instances populate those slots.
+
+Use zero for a scope with no spawns. An authored `spawn_effect` into a zero-capacity
+scope fails compilation with `EFFECT-SPAWN-CAPACITY` at that budget, naming the
+effect and spawn site. A value above 64 fails with `CONFIG_LIMIT_EXCEEDED`.
+
+At runtime a full target refuses any spawn that would add an instance, including
+`stack`. In the example, a third `focus` spawn before either instance expires leaves
+both existing timers counting down as usual. The step records the refusal in `info["effect_spawn_refusals"]`
+with the world, effect id, scope, target key, budget, live count and step. Other worlds
+continue independently. Reapplying an existing effect with `renew`, `merge` or
+`replace` needs no additional slot.
+
+---
+
 #### `effect_definitions` (list, REQUIRED)
 
 **Type**: `list[EffectDefinition]`
@@ -207,7 +235,8 @@ List of effect definitions. Each effect is a reusable simulation behavior with l
 **Required**: Yes
 **Example**: `id: "energy_regen"`
 
-Unique identifier for this effect. Used to spawn effects via `spawn_effect(effect_id=...)` or reference in affordance/item configs.
+Use the effect's unique identifier in the `spawn_effect` command of an
+item program, custom action, interaction or another effect.
 
 **Validation**:
 - Must be unique across all effects in catalog
@@ -278,7 +307,7 @@ Determines where the effect can attach and what context is available to commands
 - an **agent**-scoped effect lives in its agent's world, an **item**-scoped one in its item's
   world (a spawn naming an agent or item of another world is refused: worlds are independent);
 - a **global**- or **affordance**-scoped effect lives in the world whose event spawned it (the
-  interaction, item verb or effect cascade that ran `spawn_effect`). Each world that triggers
+  interaction, item program or effect cascade that ran `spawn_effect`). Each world that triggers
   it gets its own instance, its own reapply policy (`renew`/`merge`/`stack`/`replace` act per
   world), its own duration and its own delayed work;
 - a spawner bound to no world (none exists in a pack today: there is no level-start spawner;
@@ -296,17 +325,14 @@ global carries no posthumous advance into the next episode.
 **Path Resolution** (one spelling per reference, the same in every consumer):
 - `x`: a registry variable, read and written in the effect's world by its declared scope (a
   global is the world's value, an agent variable — a meter included — the world's agent's row)
-- `item.<name>`: the state of the item the pipeline is bound to (an item-scoped effect, an item
-  interaction, a `for_each: inventory_items` element); refused where no item is bound. An item
-  interaction reads its item type's `vfs_profile` only. An item-scoped effect's or an inventory
-  element's item is chosen at run time, so it reads only state every item profile declares with
-  one type (the intersection); a name some profile lacks refuses at compile, naming the profiles
-  that declare it.
-- A variable may not take a reserved name (`tick`, `agent_id`, `intensity`, `elapsed_ticks`,
-  `duration_remaining`): it refuses at its declaration line. `tick` and `agent_id` are read-only
-  engine names; a write to either refuses ("the engine name, which is no state a write can change").
+- `item.<name>` reads the bound item's member. An item program binds its
+  own group. In an item-scoped effect the member needs a compatible type
+  on every possible target group. A loop over a named collection checks
+  the groups in its `holds`. A `spawn_item` body checks the new group.
+- Bare variables cannot use the [reserved names](variables.md#one-spelling-per-reference)
+  or an agent collection's name. `tick` and `agent_id` are read-only.
 - `delay` needs a substrate that keeps time (`stratum.temporal_support: enabled`) in every
-  pipeline, interactions and item hooks included; otherwise it refuses at the command's line.
+  pipeline, interactions and item programs included; otherwise it refuses at the command's line.
   It does not need an effects declaration: a custom action, an affordance or an item can delay
   in a pack that declares no effects. See [delayed work](#delayed-work) for when a pending block
   is dropped instead of run.
@@ -316,19 +342,39 @@ global carries no posthumous advance into the next episode.
 
 ---
 
-#### `duration` (int, REQUIRED)
+#### `duration`
 
-**Type**: `int` (positive)
-**Required**: Yes
-**Example**: `duration: 20`
+Every effect declares its duration in ticks. Write a positive YAML integer such as
+`duration: 20` or quote an [expression](expressions.md) such as
+`duration: "where(intensity >= 2.0, 12, 6)"`. The latter lasts 12 ticks when the
+incoming intensity is at least 2 and 6 ticks otherwise. There is no seconds unit.
 
-Number of ticks before effect auto-despawns. Counts down each time `effect_manager.tick()` is called.
+The runtime evaluates an expression **once per admitted spawn**, before any hook runs.
+It reads the target's world, including that world's agent variables and the incoming
+`intensity`. An item effect can also read the bound item's shared state, for example
+`duration: "where(item.condition > 50.0, 8, 4)"`. The counters `elapsed_ticks` and
+`duration_remaining` are unavailable here. A masked or over-budget spawn never
+evaluates the duration expression.
 
-**Lifecycle**:
-1. Spawn at tick N: `duration_remaining = duration`, `elapsed_ticks = 0`
-2. Each tick: `duration_remaining -= 1`, `elapsed_ticks += 1`
-3. Execute `on_tick` commands while `duration_remaining > 0`
-4. When `duration_remaining == 0`: Execute `on_despawn`, remove from active effects
+The count must fit a positive signed 64-bit integer. A YAML literal must be an integer.
+An expression may yield an exactly integral float such as `2.0`. Float expressions use
+the usual float32 precision. The timer never rounds or truncates the evaluated result.
+A zero, negative, fractional, nonfinite, out-of-range or nonnumeric
+result on a live spawn raises `ExpressionDomainError` with the effect id, source line
+and world. Syntax errors and unavailable names fail at compile time.
+
+On spawn, both total and remaining ticks take this count and `elapsed_ticks` starts at zero.
+Each effects tick runs `on_tick`, reduces the remaining count by one, and increases
+`elapsed_ticks` by one. When the count reaches zero, `on_despawn` runs and the instance
+leaves. A duration of one therefore allows one `on_tick` execution.
+
+- `stack` gives each instance its own count.
+- `renew` evaluates the duration again with the incoming intensity. It replaces both
+  counts and preserves the instance, its original intensity and its elapsed ticks.
+  It runs no lifecycle hooks.
+- `merge` adds intensity to the live instance and keeps its timer without evaluating duration.
+- `replace` evaluates the new duration before interrupting the old instance. An invalid
+  count leaves the old instance intact.
 
 **Episode boundary**: effects are episode-scoped. `env.reset()` discards them before anything
 in the new episode can spawn: every global, agent, item and affordance effect is discarded,
@@ -340,10 +386,16 @@ spawn path re-creates after the reset (an interaction, a cascade, or a `delay` b
 the new episode); it starts fresh, with full `duration` and `elapsed_ticks = 0`. There is no
 `on_reset` hook, so an effect cannot be declared live at tick 0.
 
-**Special Values**:
-- `duration: 1` - Instant effect (only on_spawn executes, then immediate despawn)
-
 #### Delayed work
+
+Each world can hold up to 10,000 pending blocks across its pipelines.
+The limit for one delay is 1,000 ticks. A full queue in another world
+does not use any of this world's allowance.
+
+The tick count must be an integer expression. You can read a variable declared
+with [`type: int`](variables.md#integer-indices) directly. A `scalar` variable is read as float32,
+even if its formula is an integer literal. To choose a delay using a scalar, return
+integers on both branches, for example `delay: "where(energy > 0.0, 2, 0)"`.
 
 A `delay` block, from any pipeline, waits in the environment's schedule and runs at its due
 tick, before effects tick that tick; a zero-delay block runs later in the same tick. It runs
@@ -354,11 +406,15 @@ with the context it was scheduled in, narrowed to the worlds still live. A pendi
   scheduled four ticks before the episode's end never runs, in this episode or the next (a
   checkpoint is taken only at a completed boundary, so none crosses one either);
 - **its agent dies**: an agent that reaches a terminal loses its pending agent-scoped work;
-- **its item despawns**: an item's pending work goes with it;
-- **its effect leaves**: cancelling, replacing or despawning an effect instance drops the work
-  that instance scheduled, and no other instance's.
-
-Nothing else drops a pending block.
+- **its item despawns** by expiry or removal. A delay created by a collection
+  loop loses its work if either the item owner or the bound target leaves.
+  This includes work already due when a sibling command removes the item.
+- **its effect leaves**. Replacing or despawning an effect instance drops its
+  work, including any due block still waiting its turn and any delay in its
+  final hook. Immediate writes in that hook still apply. A final hook's
+  delay takes no queue space and does not evaluate its tick count. Renewing
+  or merging a live instance keeps its work. A surviving merge can also
+  schedule work from its interrupt hook.
 
 A delay is measured from the tick its command runs, in every list: an effect hook's, a custom
 action's, an item's, an instant interaction's, and each `per_tick` and `on_completion` firing
@@ -368,21 +424,12 @@ in every list.
 
 **Validation**: a non-negative integer, at most 1000 ticks
 
-**Interaction with Reapply Policies**:
-- `renew` policy resets `duration_remaining` to `duration`
-- `merge` policy does NOT affect duration (only intensity)
-- `stack` creates new instance with own duration
-- `replace` interrupts the old instance (its `on_interrupt` runs, not `on_despawn`) and spawns a new one with full duration
-
 ---
 
-#### `intensity` (float, OPTIONAL)
+#### `intensity` on the spawn command
 
-**Type**: `float`
-**Required**: No (default: 1.0)
-**Example**: `intensity: 1.0`
-
-Default intensity multiplier for effect strength. Can be overridden when spawning via `spawn_effect(..., intensity=2.5)`.
+Each `spawn_effect` command must supply a finite float32 intensity, such as
+`intensity: 1.0`. The effect definition can read that value in its duration expression.
 
 **Usage in Commands**:
 ```yaml
@@ -399,11 +446,9 @@ on_tick:
 
 **Interaction with Reapply Policies**:
 - `stack`: Each instance has own intensity (can differ)
-- `renew`: Keeps existing intensity (or uses new if higher)
+- `renew`: Keeps the existing intensity for lifecycle commands
 - `merge`: `intensity += new_intensity` (cumulative stacking)
 - `replace`: Old intensity discarded, new intensity used
-
-**Validation**: Must be non-negative float
 
 ---
 
@@ -425,8 +470,8 @@ Determines behavior when `spawn_effect(effect_id)` is called on entity that alre
 reapply_policy: stack
 
 # Timeline:
-# Tick 1: spawn_effect("health_boost", duration=5) → Instance A (expires tick 6)
-# Tick 3: spawn_effect("health_boost", duration=5) → Instance B (expires tick 8)
+# A five-tick health_boost spawns on tick 1 and again on tick 3.
+# Each instance runs for five effects ticks.
 # Result: Both instances tick independently, both execute commands
 ```
 
@@ -443,14 +488,14 @@ reapply_policy: stack
 
 ##### `renew` - Refresh Duration
 
-**Behavior**: Reset `duration_remaining` to `duration`, keep single instance
+Renewal refreshes the total and remaining tick counts on the same instance.
 
 ```yaml
 reapply_policy: renew
 
 # Timeline:
-# Tick 1: spawn_effect("energy_regen", duration=20) → Instance A (expires tick 21)
-# Tick 15: spawn_effect("energy_regen", duration=20) → Instance A refreshed (now expires tick 35)
+# A 20-tick energy_regen spawns on tick 1 and renews on tick 15.
+# The same instance receives a fresh 20 ticks.
 # Result: Single instance, timer extended
 ```
 
@@ -463,7 +508,8 @@ reapply_policy: renew
 
 **Command Execution**: Single execution per tick (no compounding)
 
-**Implementation Detail**: Intensity can optionally be updated to max(old, new)
+The duration expression reads the incoming intensity. Later hooks keep reading the
+instance's original intensity.
 
 ---
 
@@ -475,8 +521,8 @@ reapply_policy: renew
 reapply_policy: merge
 
 # Timeline:
-# Tick 1: spawn_effect("poison", intensity=1.0, duration=20) → Instance A (intensity=1.0)
-# Tick 5: spawn_effect("poison", intensity=0.5, duration=20) → Instance A (intensity=1.5)
+# A 20-tick poison starts at intensity 1.0.
+# Another 0.5 brings the intensity to 1.5 and leaves the timer running.
 # Result: Single instance, stronger effect
 ```
 
@@ -507,8 +553,8 @@ on_tick:
 reapply_policy: replace
 
 # Timeline:
-# Tick 1: spawn_effect("currently_eating", duration=10) → Instance A
-# Tick 5: spawn_effect("currently_eating", duration=10) → Instance A interrupted and removed, Instance B spawned
+# A ten-tick currently_eating starts on tick 1.
+# Reapplying on tick 5 interrupts it and creates a fresh ten-tick instance.
 # Result: Only newest instance exists
 ```
 
@@ -524,10 +570,10 @@ effect's `on_despawn` does not run: put cleanup that must also run on replacemen
 
 ---
 
-#### `observable` (bool, OPTIONAL)
+#### `observable` (bool, REQUIRED)
 
 **Type**: `bool`
-**Required**: No (default: `true`)
+**Required**: Yes
 **Example**: `observable: true`
 
 Whether agents can observe this effect in their observations.
@@ -546,7 +592,18 @@ observable: false
 # Agent cannot directly observe, but may infer from consequences
 ```
 
-**Future Integration**: Observable effects will be added to observation spec by VFS observation builder.
+The token carries the current instance's total duration and remaining fraction. A
+renewal updates both. The compiler uses zero for the static duration feature of an
+expression, since the value is unknown until spawn. A catalog containing an expression
+adds one field to each compact effect row so replay retains the evaluated total.
+The network's duration feature keeps its usual bounded log encoding.
+
+With a `token_set` encoder and `slot_identity: none`, two observable effects can
+be distinguished by duration alone only when both declare integer literals with
+different encoded values. The compiler treats any duration expression, even
+`"10"`, as potentially matching another timer. Scope, reapply policy and traits
+also distinguish effects. If the effects have different identities but play the
+same role, `slot_identity: learned` gives each catalog entry its own embedding.
 
 **Pedagogical Value**: Hidden effects teach agents to infer latent state from consequences (e.g., "Why is my boss mad? Oh, I must be in trouble")
 
@@ -626,7 +683,7 @@ Command pipeline executed **every tick** while effect active. Core effect behavi
 ```yaml
 on_despawn:
   - modify: is_buffed
-    value: false
+    value: "false"
 ```
 
 Command pipeline executed **immediately** before an expiring effect is removed from active effects.
@@ -660,7 +717,7 @@ every removal belongs in both `on_despawn` and `on_interrupt`.
 ```yaml
 on_interrupt:
   - modify: interrupted
-    value: true
+    value: "true"
 ```
 
 Command pipeline executed when a reapplication interrupts an active instance.
@@ -670,8 +727,7 @@ Command pipeline executed when a reapplication interrupts an active instance.
 - `reapply_policy: merge` — the existing instance is interrupted and kept, with the summed intensity
 
 There is no cancel command, and entity death or removal does not run it (the episode reset and an
-item leaving its row are hard clears). Ending an effect early by writing its remaining duration
-(writing 0 removes it at the end of the tick) is planned with #90; it is not declarable today.
+item leaving its row are hard clears). The remaining duration is read-only.
 
 **Difference from on_despawn**:
 - `on_despawn`: Executes ONLY on natural expiration
@@ -690,21 +746,22 @@ item leaving its row are hard clears). Ending an effect early by writing its rem
 
 ## Command Pipeline Language
 
-Effects execute commands at lifecycle stages (on_spawn, on_tick, on_despawn, on_interrupt). Commands are typed, validated at compile-time, and executed on GPU tensors.
+Effects execute commands at lifecycle stages (on_spawn, on_tick, on_despawn, on_interrupt). Commands are typed, validated at compile-time, and executed against the current world's state.
 
 ### Supported Command Types
 
-**Implemented Commands**:
-- ✅ `modify` - Set variable/bar value using expression
-- ✅ `let` - Name a value for the commands after it in the same list
-- ✅ `spawn_effect` - Spawn another effect
-- ✅ `spawn_item` - Create item instance
-- ✅ `if` - Conditional execution
-- ✅ `for_each` - Iterate over collections
-
-All command types are fully implemented and production-ready.
-
----
+| Command | Purpose |
+| --- | --- |
+| `modify`, `let` | Write a value or bind a local name for later commands in the list. |
+| `spawn_effect` | Apply an effect to a permitted entity. |
+| `spawn_item`, `remove_item` | Create instances or remove the bound one. |
+| `insert`, `discard` | Add or remove a reference in a named collection. |
+| `place`, `unplace`, `attach` | Set a position, remove it or follow another entity. |
+| `if`, `switch` | Select a branch. |
+| `for_each` | Visit agents or the items in a named collection in this world. |
+| `parallel` | Run branches with disjoint writes. |
+| `delay` | Schedule a command list for a later point in the same episode. |
+| `sample` | Draw from a distribution and store the result. |
 
 ### `modify` Command
 
@@ -722,11 +779,11 @@ All command types are fully implemented and production-ready.
 
 **Path Resolution** (one spelling per reference):
 - `energy`: the world's agent's energy meter (a bounded agent variable)
-- `item.durability`: the bound item's durability (an item-scoped effect, an item interaction,
-  an inventory loop element)
+- `item.durability`: the bound item's durability (an item program, item-scoped effect,
+  collection loop or `spawn_item` body)
 - `is_night`: a global variable, the world's value
 - `mood`: an agent variable, the world's agent's row
-- Every pipeline is bound to one world: an affordance or item interaction to its agent's, an
+- Every pipeline is bound to one world: an affordance interaction or item program to its agent's, an
   effect to its own (see "Every effect lives in one world" above). It reads and writes that
   world's rows only, never the batch (S1: a world has one agent, so an agent variable or a
   meter names the same row from an agent-, item-, global- or affordance-scoped effect).
@@ -831,7 +888,7 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 - The value is evaluated **once, where the command stands**. A later write to a variable the
   value read does not change it.
 - The commands after the `let` in the **same list** read the name bare, and so do the lists
-  nested in them (`if` branches, `switch` cases, `for_each` bodies, `parallel` branches).
+  nested in them (`if` branches, `switch` cases, `for_each` and `spawn_item` bodies, `parallel` branches).
 - The binding **ends with its list**. Each hook (`on_spawn`, `on_tick`, …) and each interaction
   stage (`on_start`, `per_tick`, `on_completion`) is a list of its own: `on_completion` does
   not see what `per_tick` bound, and an `on_start` binding is not there on a later tick. A
@@ -841,8 +898,8 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 **Refused at compile**, at the command's `file:line`:
 - reading the name before its `let`, after its list has ended, or in a `delay` block
 - binding a name twice in one list or in a list nested in it
-- a name a variable already has, or a name the engine binds (`tick`, `agent_id`, `self`,
-  `target`, `intensity`, `elapsed_ticks`, `duration_remaining`)
+- an agent collection's name, a variable name or a
+  [reserved name](variables.md#one-spelling-per-reference)
 - a `value` that is not a number or a bool
 - a `let` that is itself a `parallel` branch (no command could read it)
 
@@ -884,15 +941,17 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 | item-scoped effect | the effect's item | the effect's item |
 | global- or affordance-scoped effect | nothing | nothing |
 | affordance interaction | nothing | the interacting agent |
-| item interaction (`on_pickup`, `on_use`, `on_drop`, local and inventory commands) | the item | the acting agent |
+| item program selected by an action | the selected item | the acting agent |
 | custom action (`commands`) | nothing | the acting agent |
-| inside `for_each` | unchanged | the loop's element (an item for `inventory_items`, else an agent) |
+| inside a collection loop | unchanged | the current item |
+| inside an agent loop | unchanged | the current agent |
+| inside `spawn_item.do` | unchanged | the newly created item |
 
 An agent-scoped effect must target a name bound to an agent, and an item-scoped one a name
 bound to an item; a global-scoped effect lives in the spawning world and takes any bound name.
 (No pipeline binds an affordance, so an affordance-scoped effect spawned on `self` or `target`
 is keyed by an agent or item row: avoid it until an affordance spelling exists.) Anything else (a name bound to nothing, or to the wrong kind of entity, such as
-`target: "self"` for an agent-scoped effect from an item's `on_use`) is refused at compile as
+`target: "self"` for an agent-scoped effect from an item program) is refused at compile as
 `[EFFECT-SPAWN-TARGET]`, at the command's `file:line`, naming the spelling to write. An
 `agent_ref` or `item_ref` target expression is held to the same rule.
 - Expression: an `int` expression that reads state (e.g. `slot`), evaluated when
@@ -958,56 +1017,118 @@ its cycle: the run fails; no world goes on with the cascade cut short.
 
 ### `spawn_item` Command
 
-**Purpose**: Create item instances in the world (loot drops, crafting, resource generation)
-
-**Schema** (every field required):
-```yaml
-- spawn_item: <item_type_id>
-  position: self | target | random
-  quantity: <int >= 1>
-```
-
-**Fields**:
-- `spawn_item` (string, REQUIRED): Item type ID from the item catalog
-- `position` (string, REQUIRED): `self` or `target` (that entity's cell; a carried item's is
-  its holder's), or `random` (a free cell found from `self`'s position). The name must bind
-  an entity in the pipeline (see the table under `spawn_effect`): `self`/`random` from an
-  affordance interaction or a global-scoped effect, and `target` from a global-scoped effect,
-  are refused at compile as `[COMMAND-ENTITY]`.
-- `quantity` (int ≥ 1, REQUIRED): number of items placed by one execution of the command;
-  each finds its own spawn location. An item arena at capacity places fewer, silently.
-- No `initial_state`: an authored override map is refused as an extra field, because
-  compile-time write authorization cannot see one. A spawned item starts from its VFS
-  profile's declared initial values; change them afterwards with `modify` on the item.
-
-**Examples**:
+Each execution attempts `quantity` spawns in the pipeline's world.
+This command in an apple program creates a coin at the apple's current
+position and reduces the new coin's `condition`. All three item groups in
+[items_smoke](../../configs/test/items_smoke/groups.yaml) declare
+`condition`.
 
 ```yaml
-# Drop loot on death
-- id: "enemy_death"
-  on_despawn:
-    - spawn_item: "gold_coin"
-      position: target
-      quantity: 3
-
-# Periodic resource generation
-- id: "apple_tree"
-  on_tick:
-    - if: "tick % 100 == 0"
-      then:
-        - spawn_item: "apple"
-          position: random
-          quantity: 1
-      else: []
+- spawn_item: coin
+  position: self
+  quantity: 1
+  do:
+    - {modify: item.condition, value: "item.condition - 1.0"}
 ```
 
-**Validation**:
-- `quantity` is required; a missing or null one refuses at parse
-- Item type must exist in the item catalog
-- `spawn_item` has no per-agent row: inside an `if`/`switch` branch that holds for only
-  some agents it is refused at runtime (see `if`)
+All four fields are required. Name an existing item group with a matching
+behaviour and use a positive integer quantity. Use `do: []` for no
+follow-up work. The new instance starts with the group's declared initial
+values. The schema refuses an `initial_state` override.
 
----
+The engine runs `do` once per successful creation, before the next attempt.
+The new instance becomes `item` and `target` in that body. `self` stays
+bound to the original owner when there is one. After the body, the
+enclosing bindings resume. A failed attempt creates nothing and skips
+its body. Every attempt checks the [spawn limits](items.md#three-capacity-checks)
+and cooldown.
+
+Both `spawn_item` and `place` take a `position` of `self`, `target`
+or `random`. The first two use the named entity's current position.
+`random` tries nearby steps from `self` and can fail if it finds no
+free position. These selectors require the corresponding entity to be
+bound. To spawn at the acting agent in a custom action, use
+`position: target`. Before using the current item as the origin, check
+[`located(item)`](expressions.md#spatial-state). A reference alone
+supplies no position.
+
+### Collection and placement commands
+
+These commands operate on the **current item**. Use the literal `item`
+as the operand. The [binding table](#spawn_effect-command) shows when
+`self` and `target` can name other entities.
+
+| Command | Change |
+| --- | --- |
+| `{insert: item, into: bag, slot: null}` | Record the instance in the first free slot of `bag`. |
+| `{insert: item, into: bag, slot: 1}` | Record it in slot 1, which must be empty. |
+| `{discard: item, from: bag}` | Clear that item's slot. Other slots keep their positions. |
+| `{attach: item, to: target}` | Leave the ground and follow a bound agent or another live item. `to: self` also works when it identifies a different entity. |
+| `{unplace: item}` | Clear its ground position or attachment. |
+| `{place: item, position: target}` | Disconnect any attachment and place or move the instance at the target's position. |
+
+Use a [declared collection path](groups.md#declare-a-collection) for
+`into` or `from`. Every possible group of the current item must be in
+that collection's `holds`. The compiler checks the slot against its
+capacity. At runtime, inserting a duplicate, filling an occupied slot,
+inserting into a full collection or discarding a nonmember raises an
+error. Guard writes with an action predicate or an `if`. For example,
+this command uses the [watchlist](items.md#tracking-objects-without-moving-them)
+to remember an apple without moving it.
+
+```yaml
+- if: "count(watchlist) < capacity(watchlist) and not contains(watchlist, item)"
+  then:
+    - {insert: item, into: watchlist, slot: null}
+  else: []
+```
+
+For a fixed slot, test `not occupied(watchlist, 0)` in place of the
+capacity comparison. A fresh [collection read](expressions.md#named-collections)
+sees all preceding commands.
+
+Placement and attachment leave memberships intact. Repositioning a
+placed object keeps its ground order. Returning an unplaced or attached
+item to the ground puts it last. An attachment must stay in the same
+world and cannot create a cycle. Attaching an item to itself is invalid.
+If its parent disappears, the item survives without an attachment.
+
+### `remove_item` Command
+
+Use `remove_item: item` as the last command in its immediate list.
+This replacement `use` program consumes the smoke pack's apple after
+restoring energy.
+
+```yaml
+use:
+  - {modify: energy, value: "energy + 0.3"}
+  - remove_item: item
+```
+
+An item program, item-scoped effect, collection loop or `spawn_item`
+body binds the instance to remove. Removal destroys that instance,
+releases its arena row and clears all references to it. Any lists it
+owned disappear, leaving their targets alive. Directly attached children
+become unplaced. The engine discards effects on the removed item and
+[delayed work](#delayed-work) bound to it, starts the configured cooldown
+and arms any applicable respawn timer. To keep the instance alive, use
+`discard` to edit a list and `place` to return the item to the ground.
+
+A command list stops once its current item disappears, even through a
+branch or nested effect. A loop can still act on other selected items
+that remain live. If an earlier iteration removed the original `self`,
+commands that need it as a spatial origin, attachment parent or effect
+target are skipped. A delay owned by it is skipped too. Accessing a
+departed `self`'s collection ends the list that needs it. Reusing the
+arena row never transfers pending work to the new occupant.
+
+**Rollback.** If a nested effect write is denied during an immediate
+`spawn_effect` cascade, the engine restores the state from before that
+admission attempt. This includes removed and spawned items, state rows,
+collection slots, ground order, attachments, effects, scheduled commands,
+cooldowns, respawn timers and group refusal counters. A full item group
+or effect budget simply refuses that spawn. Earlier commands outside the
+cascade stay committed. A delayed block runs separately when due.
 
 ### `if` Command
 
@@ -1169,66 +1290,72 @@ later case's aggregate reads see earlier cases' writes.
       value: "0.9"
 ```
 
-The no-per-agent-row rule from `if` applies: an item, affordance, `spawn_item` or
-`delay` target inside a case that holds for only some agents is refused at runtime.
+As with `if`, the selected case runs in the pipeline's live world. A delayed block
+keeps the mask under which it was scheduled.
 
 ---
 
 ### `for_each` Command
 
-**Purpose**: Run a command list once per element of a collection, with `target` bound to it
+`for_each` takes a source and a `do` list. It selects elements once
+when execution reaches the loop and processes them sequentially. Each
+element becomes `target`. The original `self` stays bound. There is no
+`as` key. The limit is 256 elements per loop.
 
-**Schema**:
-```yaml
-- for_each: all_agents | inventory_items | <expression>
-  do:
-    - <command>           # an inventory_items element is the bound item (`item.<x>`)
-```
+| Source | Elements |
+| --- | --- |
+| A [named collection](groups.md#declare-a-collection), such as `bag`, `Workshop.inbox` or `item.contents` | Live items in occupied slots, lowest slot first. Empty slots are skipped. |
+| `all_agents` | The agents of this world. Each world currently has one. |
+| An agent row expression | Agent rows of this world. A row belonging to another world fails at runtime. |
 
-**Fields**:
-- `for_each` (string, REQUIRED): a collection name, or an expression evaluating to indices
-- `do` (list[Command], REQUIRED): commands run once per element; for `inventory_items` the
-  element is the bound item, read and written as `item.<x>`; for `all_agents` it is the
-  world's one agent (per-world isolation), the same row a bare agent variable (a meter included) names anyway
-- There is no iterator name: the element is `target` (or the bound item). An authored `as:` is
-  refused as an extra field.
+The compiler refuses `active_effects` because no command binds an effect
+instance as a loop element. Put per-instance work in the effect's own hook.
 
-**Collections**:
-- `all_agents`: every agent of the pipeline's world. Under S1 a world holds one agent, so
-  this is that agent, the same row a bare agent variable (a meter included) names from any effect.
-  It keeps its meaning when agents-per-world becomes a declared parameter.
-- `inventory_items`: the attached agent's held items (item rows). Resolved from `self` as an
-  agent, so it is refused at compile (`[COMMAND-ENTITY]`) wherever `self` is not an agent
-  (item interactions, affordance interactions, item-, global- and affordance-scoped effects).
-  No runtime pipeline serves the inventory yet, so it also raises from an agent-scoped effect.
-- An `<expression>` collection names agent rows; every element must be an agent of the
-  pipeline's world (refused at runtime otherwise: worlds are independent).
-- `nearby_agents` (and its `radius`) is deleted: no other agent shares an agent's world, so it
-  was always empty. Authoring it is refused at parse (`radius` is not a field).
-- `active_effects` is refused at compile (`[EFFECT-COMPILE]`) in every pipeline. It would run the
-  body on the agent's own row once per active effect on that agent, never on an effect: no command
-  binds an effect. To act once per active instance, put the commands in that effect's own `on_tick`
-  (or `on_spawn`/`on_despawn`) pipeline.
-
-**Examples**:
+To penalise the agent from a global effect, use a bare variable id.
 
 ```yaml
-# doc-guard: skip
-# Penalise the world's agent(s), from a global-scoped effect
 - for_each: all_agents
   do:
     - modify: comfort
       value: "comfort - 0.1"
 ```
 
-**Validation**:
-- Body commands type-checked with `target` bound to the element's row kind
-- No nested `for_each`; collections over 256 elements raise
+To wear down each item listed in the smoke agent's `bag`, use this loop.
+Each group in `bag.holds` must have a writable numeric `condition`
+member. An empty collection runs the body zero times.
 
-**Performance**:
-- Loops execute sequentially (not vectorized); keep collections small
+```yaml
+- for_each: bag
+  do:
+    - modify: item.condition
+      value: "item.condition - 1.0"
+    - if: "item.condition <= 0.0"
+      then:
+        - remove_item: item
+      else: []
+```
 
----
+A collection loop binds `item` and `target` to each selected instance.
+Inserting a new member during the loop does not add it to the current
+pass. Removing an instance skips any pending turn for that instance.
+A group filter in `count(bag, apple)` only affects that count. A loop
+over `bag` visits all occupied slots.
+
+A program on a container can use `item.contents` to select the
+container's members. Inside the loop `self.contents` still addresses the
+original container's list. This example attaches each listed object to
+the container. Give `contents` a `holds` list that excludes the container
+type and keep the attachment graph free of cycles.
+
+```yaml
+- for_each: item.contents
+  do:
+    - {attach: item, to: self}
+```
+
+Inside a nested agent loop, `target` becomes the agent and `item` stays
+bound to the enclosing item. A nested collection loop rebinds both to
+its own current item. Leaving the loop restores the enclosing bindings.
 
 ## Effect Examples
 
@@ -1289,7 +1416,7 @@ Real examples demonstrating common patterns and use cases:
 
 **Behavior**:
 - Instant +20% health when spawned
-- Duration 1 means immediate despawn after spawn (no ticks)
+- The first effects tick expires the instance. Its `on_tick` list is empty.
 - Each application stacks (multiple boosts possible)
 - All logic in on_spawn (instant effect pattern)
 
@@ -1435,7 +1562,6 @@ Real examples demonstrating common patterns and use cases:
   description: "Updates global day/night state based on time"
   scope: global
   duration: 10000
-  intensity: 1.0
   reapply_policy: stack
   observable: false
 
@@ -1468,59 +1594,40 @@ with a declared clock variable (`expression: "tick % 24"`) can read that instead
 
 ### Example 7: Item Decay (ITEM Scope)
 
+This item-scoped effect uses the `condition` member declared by all item groups in
+[items_smoke](../../configs/test/items_smoke/groups.yaml). Its `on_tick` removes
+an exhausted item and clears every reference to it.
+
 ```yaml
-- id: "item_decay"
-  description: "Food items spoil over time, become inedible"
+- id: item_decay
   scope: item
   duration: 200
-  intensity: 1.0
-  reapply_policy: stack
+  reapply_policy: renew
   observable: false
-
   on_spawn: []
-
   on_tick:
-    - modify: item.freshness
-      value: "clamp(item.freshness - (0.005 * intensity), 0.0, 1.0)"
-    - if: "item.freshness < 0.1"
+    - modify: item.condition
+      value: "item.condition - (1.0 * intensity)"
+    - if: "item.condition <= 0.0"
       then:
-        - modify: item.is_spoiled
-          value: true
-        - spawn_effect: "spoiled"
-          target: "self"
-          intensity: 1.0
+        - remove_item: item
       else: []
-
   on_despawn: []
   on_interrupt: []
 ```
 
-**Behavior**:
-- Reduces item freshness over time
-- When freshness drops below 10%, marks as spoiled
-- Spawns "spoiled" effect for additional consequences
-- Stack policy allows multiple decay effects (compounding decay)
+### Example 8: Affordance variables and collections
 
-**Use Case**: Perishable food items in simulation
+An effect cannot read or write an affordance's scalar variable. An
+[affordance interaction](affordances.md) can read its own row. A
+transition rule or occupancy claim can write that row. The affordance's
+`available_when` controls availability.
 
-**Key Pattern**: Item scope + conditional state transitions
-
-**Note**: Items have their own VFS variables (`item.<name>`)
-
----
-
-### Example 8: Affordance State (not reachable from an effect)
-
-An effect cannot read or write affordance state. There is no affordance-availability path
-(the engine-side `affordance.X.available` store that nothing could reach was deleted on
-2026-10-31) and no affordance-scoped variable path, so a pipeline that names either is refused
-at compile (`[EFFECT-COMPILE]`, at the command's line). An affordance's availability is its
-`available_when`. An affordance-scoped effect still lives in its world and runs its
-pipelines there, reading and writing its world's agent by bare variable ids (meters included).
-
-Affordance-scoped state (one row per affordance in each world, see
-[variables.md](variables.md)) is written by an action's occupancy claim
-(`claim_if_free` / `capacity_claim`) or by a transition rule.
+A [named collection](groups.md#declare-a-collection) on the affordance
+has an explicit path. For example, an effect can use
+`count(Workshop.inbox)` or `for_each: Workshop.inbox` to work with
+that world's list. This requires a `Workshop` group with an `inbox`
+collection.
 
 ---
 
@@ -1630,11 +1737,13 @@ effects.yaml → EffectsConfig (Pydantic) → EffectCatalog (runtime) → Effect
 - Expressions parse correctly (valid syntax)
 - Types inferred correctly (type checker validates operations)
 - Return type matches target path type
-- Variables referenced exist in context (target, global, temporal, intensity)
+- The pipeline binds the variables, item members and effect locals the expression uses.
 
 **Reference Validation**:
 - `spawn_effect` effect_id exists in catalog
-- `spawn_item` item_type exists in item catalog
+- `spawn_item` names a group with a matching item behaviour.
+- `remove_item: item` has a bound item and ends its immediate command list.
+- A collection path resolves on every possible owner. A write fits the collection's allowed groups and any specified slot is in range.
 - Circular dependencies detected (effect A spawns B spawns A)
 
 ### Compilation Errors
@@ -1665,88 +1774,57 @@ ReferenceError: Effect 'nonexistent_effect' not found in catalog
 
 ### Performance Optimization
 
-**Pre-Compilation**:
-- Expression strings → AST at world load time (one-time cost)
-- ASTs stored in CommandNode.value_ast (reused every execution)
-- Eliminates runtime parsing overhead
-
-**Vectorized Execution**:
-- CommandExecutor evaluates ASTs on GPU tensors
-- Entire batch of agents processed in parallel
-- Single CUDA kernel for expression evaluation
-
-**Scoped Collections**:
-- Effects stored in scope-specific collections (agent_effects, global_effects, etc.)
-- Prevents O(all_effects) searches for scoped operations
-- Typical overhead: <1% of step time for 10-50 active effects
-
----
+The compiler stores checked expressions on the command nodes. The executor
+reuses them without reparsing. A collection loop visits its selected items
+sequentially, so the work per invocation depends on occupied slots.
 
 ## Integration with Other Systems
 
 ### Affordances
 
-Affordances spawn effects when interacted with:
+To apply an agent effect on interaction, put this command under
+`interactions.on_start` on an instant [affordance](affordances.md).
+The pack must declare an agent effect named `energy_regen`.
 
 ```yaml
-# affordances.yaml
-affordances:
-  - name: "BED"
-    interactions:
-      on_start:
-        - spawn_effect: "energy_regen"
-          target: "target"   # the interacting agent; `self` binds nothing here
-          intensity: 1.5
+- spawn_effect: energy_regen
+  target: target
+  intensity: 1.5
 ```
-
-**Integration**: AffordanceEngine validates `spawn_effect` references exist in EffectCatalog
 
 ### Items
 
-Items apply effects when used/equipped/consumed:
+A medkit can start the `wear_and_tear` item effect from
+[items_smoke](../../configs/test/items_smoke/effects.yaml). Replace the
+medkit's `use` program with this list. `self` is the medkit and `target`
+is the acting agent.
 
 ```yaml
-# items.yaml
-items:
-  item_types:
-    - id: "healing_potion"
-      interactions:
-        on_use:
-          - spawn_effect: "health_boost"
-            target: "target"   # the acting agent; `self` is the item
-            intensity: 2.0
+use:
+  - spawn_effect: wear_and_tear
+    target: self
+    intensity: 1.0
 ```
-
-**Integration**: Items use same command language as effects
 
 ### Declared variables
 
-Effects read/write supported variables from the canonical pack-scope roster. Every
-declaration states its access roles; an effect's write needs `writable_by: [engine]`.
+For an effect to change the agent's `is_caffeinated` flag, add the following
+entry to the agent group's `members`. The write needs `engine` in `writable_by`.
 
 ```yaml
-# doc-guard: skip
-variables:
-  version: '1.0'
-  traits: {}
-  item_profiles: []
-  declarations:
-  - id: is_caffeinated
-    scope: agent
-    type: bool
-    lifetime: episode
-    semantic_type: custom
-    readable_by: [engine]
-    writable_by: [engine]
-    initial_value: false
-    bounds: null
-    exposed_to: []
+- id: is_caffeinated
+  type: bool
+  lifetime: episode
+  expression: null
+  readable_by: [engine]
+  writable_by: [engine]
+  initial_value: false
+  bounds: null
+  exposed_to: []
 ```
 
-See [variables](variables.md) for scope and consumer restrictions. A registered symbol
-is not a promise that every effect execution context supports every scope.
-
----
+See [groups](groups.md) for ownership and [variables](variables.md) for
+access and consumer restrictions.
 
 ## Best Practices
 
@@ -1881,7 +1959,7 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 - Verify commands are in correct lifecycle hook (on_spawn vs on_tick)
 
 **Q: Type check error for valid path**
-- Check VFS schema includes the path (the canonical variables declaration)
+- Check the world variables or the members of each reachable group
 - Verify path accessible from effect scope
 - Ensure expression return type matches path type (bool vs float)
 
@@ -1893,7 +1971,7 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 **Q: Intensity not scaling properly**
 - Verify expressions multiply by `intensity` variable
 - Check merge policy used if expecting intensity stacking
-- Ensure intensity passed at spawn time (defaults to 1.0)
+- Check the required intensity on the `spawn_effect` command.
 
 **Q: Effects despawning too early/late**
 - Check `duration` field matches intended tick count

@@ -112,14 +112,3 @@ drive:
     kind: step
     when: 'interacted("WORK") and (prev_hour >= 23 or prev_hour <= 4)'
     value: '0.2 * 2.0'
-  intrinsic:
-    strategy: rnd
-    base_weight: 0.1
-    # A modifier on curiosity: full weight above 0.6 energy, half above 0.3, a tenth below.
-    weight: 'where(energy >= 0.6, 1.0, where(energy >= 0.3, 0.5, 0.1))'
-    scope: per_world
-    initial_weight: 1.0
-    rnd_config:
-      feature_dim: 32
-      learning_rate: 0.0001
-      predictor_batch_size: 16

@@ -31,13 +31,17 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
         [
             {
                 "id": "seen_stealing_damages_reputation",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": "was_observed and chosen_action == 7",
                 "writes": [
                     {
                         "variable_id": "public_reputation",
-                        "effect": "seen_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "seen_delta",
                         "expression": "-0.15",
+                        "condition": None,
                         "composition": "additive_delta",
                         "clamp": (0.0, 1.0),
                     }
@@ -45,12 +49,15 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
             },
             {
                 "id": "working_wears_affordances",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": None,
                 "writes": [
                     {
                         "variable_id": "wear",
-                        "effect": "wear_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "wear_delta",
                         "condition": None,
                         "expression": "0.20",
                         "composition": "additive_delta",
@@ -60,13 +67,17 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
             },
             {
                 "id": "ambulance_abuse_social_penalty",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": "chosen_action == 9",
                 "writes": [
                     {
                         "variable_id": "public_reputation",
-                        "effect": "reputation_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "reputation_delta",
                         "expression": "-0.10",
+                        "condition": None,
                         "composition": "additive_delta",
                         "clamp": (0.0, 1.0),
                     }
@@ -75,7 +86,7 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
         ]
     )
 
-    assert [rule.effect for rule in program.rules] == ["seen_delta", "wear_delta", "reputation_delta"]
+    assert [rule.telemetry_label for rule in program.rules] == ["seen_delta", "wear_delta", "reputation_delta"]
     assert {rule.phase for rule in program.rules} == {"after_effects"}
     # Derived from the condition AST (the expression is a literal), sorted.
     assert program.rules[0].reads == ("chosen_action", "was_observed")
@@ -89,12 +100,15 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
         [
             {
                 "id": "observed_help_raises_reputation",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": "chosen_action == 4",
                 "writes": [
                     {
                         "variable_id": "public_reputation",
-                        "effect": "reputation_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "reputation_delta",
                         "condition": "was_observed",
                         "expression": "0.05",
                         "composition": "additive_delta",
@@ -104,13 +118,17 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
             },
             {
                 "id": "ambulance_abuse_social_penalty",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": "chosen_action == 9",
                 "writes": [
                     {
                         "variable_id": "public_reputation",
-                        "effect": "reputation_delta",
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": "reputation_delta",
                         "expression": "-0.10",
+                        "condition": None,
                         "composition": "additive_delta",
                         "clamp": None,
                     }
@@ -121,6 +139,7 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
 
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={
             "public_reputation": torch.tensor([0.5, 0.5, 0.5]),
             "was_observed": torch.tensor([True, False, False]),
@@ -139,9 +158,21 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
 def _rule(variable_id: str, *, expression: str = "1.0", composition: str = "additive_delta") -> dict:
     return {
         "id": f"bump_{variable_id}",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
-        "writes": [{"variable_id": variable_id, "expression": expression, "composition": composition}],
+        "writes": [
+            {
+                "variable_id": variable_id,
+                "expression": expression,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
+                "clamp": None,
+                "condition": None,
+                "composition": composition,
+            }
+        ],
     }
 
 
@@ -154,6 +185,7 @@ def test_global_target_advances_only_in_worlds_whose_agent_is_active() -> None:
 
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"pressure": torch.zeros(2)},
         active_mask=torch.tensor([True, False]),
         device=torch.device("cpu"),
@@ -170,6 +202,7 @@ def test_affordance_target_rows_are_masked_by_their_own_worlds_agent() -> None:
     program = _compile([_rule("wear")])
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"wear": torch.zeros(2, 3)},
         active_mask=torch.tensor([False, True]),
         device=torch.device("cpu"),
@@ -185,6 +218,7 @@ def test_agent_target_masks_the_done_agent_row() -> None:
     program = _compile([_rule("public_reputation")])
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"public_reputation": torch.zeros(3)},
         active_mask=torch.tensor([True, False, True]),
         device=torch.device("cpu"),
@@ -202,6 +236,7 @@ def test_agent_target_without_an_agent_axis_is_an_assertion() -> None:
     with pytest.raises(AssertionError, match="public_reputation"):
         program.apply(
             variable_bounds={},
+            day_length=None,
             vfs_state={"public_reputation": torch.zeros(5)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),

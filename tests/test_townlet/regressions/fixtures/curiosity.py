@@ -66,8 +66,10 @@ def compiled():
 
 def policy(compiled, family, scope):
     level = compiled.get_level("L0_test")
-    drive = declare_intrinsic(family, scope=scope, min_survival_fraction=0.01, max_entries=4)
-    return resolve_exploration_policy(drive, behaviour=level.learner.behaviour, worlds=2, max_episode_length=20)
+    drive = declare_intrinsic(family, scope=scope, target=0.0, max_entries=4)
+    return resolve_exploration_policy(
+        drive, behaviour=level.learner.behaviour, worlds=2, progress_measure="episode_length", progress_better="higher"
+    )
 
 
 class Rig:
@@ -170,6 +172,9 @@ class Rig:
                     final_observation=torch.zeros(3),
                     final_state=self.env.vfs_registry.agent_state()[token.world_ids.index(world)].detach().cpu().clone(),
                 ),
+                progress_measure="episode_length",
+                progress_better="higher",
+                progress_value=float(self.env.step_counts[token.world_ids.index(world)].item()),
                 batch_episode=token.batch_episode,
                 planned_horizon=20,
                 reward_total=1.0,

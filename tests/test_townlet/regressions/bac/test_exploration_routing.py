@@ -9,13 +9,11 @@ from typing import Any
 
 import pytest
 import torch
-import yaml
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.checkpoint_publication import episode_publication
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from townlet.config.exploration_policy import ExplorationRuntime
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.exploration import scoped_curiosity
@@ -23,7 +21,7 @@ from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.checkpoint_utils import load_verified_demo_checkpoint
 
-IDS = ("short-world", "continuing-world")
+IDS = ("w0", "w1")
 CLASSES = {
     "none": "NoneExploration",
     "count_based": "CountExploration",
@@ -44,30 +42,27 @@ def _pack(tmp_path: Path, architecture: str, family: str, weight: float, base: f
     pack = tmp_path / "pack"
     shutil.copytree(Path("configs/test/bac_remediation") / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
     level = pack / "levels/L0_0_minimal"
-    drive_path = level / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
     level_dir = level
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = 2
     batch = 2 if adaptive_pressure else 5
     document["learner"]["replay"].update(capacity=64, batch_size=batch, min_size=batch)
     document["run"]["identity"]["episodes"] = episodes
-    document["curriculum"]["episode"]["time_limit"] = 3
+    document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1
-    drive["drive"]["intrinsic"] = declare_intrinsic(
+    document["learner"]["intrinsic"] = declare_intrinsic(
         family,
         scope="shared",
         initial_weight=weight,
         base_weight=base,
         predictor_batch_size=batch,
         min_weight=0.0,
-        min_survival_fraction=0.1,
-        survival_window=10,
+        target=0.0,
+        measure_window=10,
         threshold=100.0,
         decay_rate=0.5,
     ).model_dump()
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     write_level_documents(level_dir, document)
     return pack
 
@@ -77,7 +72,6 @@ def _run(pack: Path, output: Path, *, budget: int | None, episodes: int) -> Any:
         config_dir=pack,
         db_path=output / "run.db",
         checkpoint_dir=output / "checkpoints",
-        world_roster=WorldRosterDeclaration(IDS),
         level_name="L0_0_minimal",
         max_episodes=episodes,
         max_environment_steps=budget,
@@ -315,7 +309,7 @@ def test_epsilon_and_adaptive_completion_once(tmp_path: Path, monkeypatch: pytes
         survival = [1.0, 3.0] * i
         if budget == 7 and i == 2:
             survival.pop()  # the budget-cut lane (2 of 3 steps) is no survival reading
-        assert native["survival_history"] == survival[-10:]
+        assert native["measure_history"] == survival[-10:]
     weights = [native["current_intrinsic_weight"] for native in natives]
     if budget == 7:
         assert weights == [0.8, 0.8]

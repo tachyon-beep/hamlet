@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from copy import copy, deepcopy
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from functools import partial, wraps
 from threading import RLock
 from typing import Any, Protocol, cast
@@ -42,7 +42,7 @@ from townlet.exploration.world_curiosity_state import (
     WorldCuriosityDescriptor,
     WorldRNGState,
 )
-from townlet.training.episode import EXTERNAL_TRUNCATION_REASONS, LaneOutcome, freeze_lane_outcome, lane_outcome_state
+from townlet.training.episode import LaneOutcome, freeze_lane_outcome, lane_outcome_state
 
 
 class AcceptedEpisodeValidator(Protocol):
@@ -136,6 +136,7 @@ class _CompletionCandidate:
     values: dict[str, tuple[list[float], float]]
     payload: dict[str, Any]
     outcomes: tuple[LaneOutcome, ...]
+    adaptive_before: dict[str | None, dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -234,7 +235,8 @@ def _allocation_estimate(
     )
     if operation == "complete":
         if policy.strategy == "adaptive_rnd":
-            history = 16 * (policy.provider_parameters["survival_window"] + 1)
+            owners = min(k, participants)
+            history = 8 * (owners + 2) * (policy.provider_parameters["measure_window"] + 1)
         else:
             history = 0
         components = (("outcome_transport", 2 * outcome_bytes), ("history_workspace", history), ("model_copies", 0))
@@ -256,7 +258,7 @@ def _allocation_estimate(
         components,
         (
             "float32 models; lazy Adam and gradients reserved",
-            "sequential completion candidates; retained Python histories <= participants*window",
+            "sequential completion candidates with one prior window per participating adaptive owner",
         ),
         ("Python containers/count integer keys", "RNG tensors", "allocator/activation/library workspace"),
     )
@@ -291,24 +293,10 @@ def _observation_boundary(method: Callable[..., Any]) -> Callable[..., Any]:
 
 
 def _same_outcome(left: LaneOutcome, right: LaneOutcome) -> bool:
-    for field in (
-        "batch_episode",
-        "planned_horizon",
-        "reward_total",
-        "reward_extrinsic",
-        "reward_intrinsic",
-        "reward_shaping",
-        "reward_composition",
-        "policy_entropy",
-        "world_id",
-        "world_episode_seq",
-    ):
-        if not _same(getattr(left, field), getattr(right, field)):
+    for field in fields(LaneOutcome):
+        if field.name != "outcome" and not _same(getattr(left, field.name), getattr(right, field.name)):
             return False
-    for field in ("agent_idx", "reason", "survival_time", "final_observation", "final_state"):
-        if not _same(getattr(left.outcome, field), getattr(right.outcome, field)):
-            return False
-    return True
+    return all(_same(getattr(left.outcome, field.name), getattr(right.outcome, field.name)) for field in fields(left.outcome))
 
 
 _NO_SERVICE_LOSSES: tuple[float, int, float, float, int] = (0.0, 0, 0.0, 0.0, 0)
@@ -324,16 +312,15 @@ def _backend_readings(strategy: str, backend: Any) -> dict[str, float]:
     if strategy == "rnd":
         return {"RND/Novelty_RMS": backend.reward_rms.scale}
     if strategy == "adaptive_rnd":
-        history = list(backend.survival_history)
+        window = backend.window_reading(backend.measure_history)
         readings = {
             "RND/Novelty_RMS": backend.rnd.reward_rms.scale,
-            "Adaptive/Gate_Open_Frac": float(backend._history_decision(history)),
-            "Adaptive/Window_Fill_Frac": len(history) / backend.survival_window,
+            "Adaptive/Gate_Open_Frac": float(window is not None and window.gate_open),
+            "Adaptive/Window_Fill_Frac": len(backend.measure_history) / backend.measure_window,
         }
-        if len(history) == backend.survival_window:
-            values = torch.tensor(history, dtype=torch.float32)
-            readings["Adaptive/Survival_Mean"] = values.mean().item()
-            readings["Adaptive/Survival_Variance_Mean"] = values.var().item() if len(history) > 1 else 0.0
+        if window is not None:
+            readings["Adaptive/Measure_Mean"] = window.mean
+            readings["Adaptive/Measure_Variance_Mean"] = window.variance
         return readings
     if strategy == "count_based":
         return {"Count/Table_Size": float(len(backend._counts)), "Count/Evictions_Count": float(backend.eviction_count)}
@@ -399,6 +386,7 @@ class CuriosityBank:
         self._completion_payload: dict[str, Any] = {}
         self._completion_outcomes: tuple[LaneOutcome, ...] = ()
         self._completion_values: dict[str, tuple[list[float], float]] = {}
+        self._adaptive_before: dict[str | None, dict[str, Any]] = {}
         self._failed = False
         self._completion_uncertain = False
         self._installation_active: Any = None
@@ -580,6 +568,7 @@ class CuriosityBank:
         self._accepted, self._activation, self._pending, self._committed = accepted, receipt, None, None
         self._history, self._historical_step = None, None
         self._completion_payload, self._completion_outcomes, self._completion_values = {}, (), {}
+        self._adaptive_before = {}
         self.mutation_revision += 1
         return receipt
 
@@ -916,6 +905,7 @@ class CuriosityBank:
     def _publish_completion(self, candidate: _CompletionCandidate) -> None:
         self._prepared = candidate.handle
         self._completion_values = candidate.values
+        self._adaptive_before = candidate.adaptive_before
         self._completion_payload = candidate.payload
         self._completion_outcomes = candidate.outcomes
         self.mutation_revision += 1
@@ -948,6 +938,11 @@ class CuriosityBank:
                 and event.outcome.agent_idx == index,
                 "outcome accepted identity mismatch",
             )
+            if self.policy.strategy == "adaptive_rnd":
+                _require(
+                    event.progress_measure == self.policy.progress_measure and event.progress_better == self.policy.progress_better,
+                    "completion progress measure disagrees with adaptive policy",
+                )
         # Metadata-only size pass; admission precedes outcome cloning/candidates.
         outcome_bytes = sum(
             value.numel() * value.element_size()
@@ -976,6 +971,7 @@ class CuriosityBank:
         _require(_same(canonical, completion_content), "completion content must contain exact full canonical payload and fingerprint")
         owned_outcomes = deepcopy(outcomes)
         values: dict[str, tuple[list[float], float]] = {}
+        adaptive_before: dict[str | None, dict[str, Any]] = {}
         observed = False
         try:
             if self.policy.strategy == "adaptive_rnd":
@@ -987,16 +983,25 @@ class CuriosityBank:
                 for world, events in groups:
 
                     def candidate(backend: Any) -> Any:
+                        # Preserve the crossing windows even when this batch
+                        # displaces every prior sample in the shared provider.
+                        owner = None
+                        if self.scope == "per_world":
+                            owner = world
+                        adaptive_before[owner] = dict(
+                            measure_history=list(backend.measure_history),
+                            current_intrinsic_weight=backend.current_intrinsic_weight,
+                        )
                         offside = copy(backend)
-                        offside.survival_history = list(backend.survival_history)
+                        offside.measure_history = list(backend.measure_history)
                         try:
                             for event in events:
-                                # An external cut is not a survival reading (see EXTERNAL_TRUNCATION_REASONS).
-                                if event.outcome.reason not in EXTERNAL_TRUNCATION_REASONS:
-                                    offside.update_on_episode_end(event.outcome.survival_time)
+                                # The outcome owns one selected sample per eligible world. Cuts carry none.
+                                if event.progress_value is not None:
+                                    offside.update_on_episode_end(event.progress_value)
                         except ValueError as error:
                             return (False, str(error))
-                        return (True, (list(offside.survival_history), offside.current_intrinsic_weight))
+                        return (True, (list(offside.measure_history), offside.current_intrinsic_weight))
 
                     observed = True
                     result = self._call(world, candidate)
@@ -1038,7 +1043,7 @@ class CuriosityBank:
             receipt,
             False,
         )
-        reservation = _CompletionCandidate(prepared, receipt, values, payload, owned_outcomes)
+        reservation = _CompletionCandidate(prepared, receipt, values, payload, owned_outcomes, adaptive_before)
         if self._completion_group is None:
             self._publish_completion(reservation)
         else:
@@ -1065,7 +1070,7 @@ class CuriosityBank:
             for world, (history, weight) in self._completion_values.items():
 
                 def publish(backend: Any) -> None:
-                    backend.survival_history = history
+                    backend.measure_history = history
                     backend.current_intrinsic_weight = weight
 
                 self._call(world, publish)
@@ -1377,6 +1382,7 @@ class CuriosityBank:
                     participated_world_ids=payload["participated_world_ids"],
                     dispositions=payload["dispositions"],
                     outcomes=tuple(lane_outcome_state(event) for event in self._completion_outcomes),
+                    adaptive_before=deepcopy(self._adaptive_before),
                 )
             step = deepcopy(self._historical_step)
             if self._pending is not None:
@@ -1663,6 +1669,7 @@ class CuriosityBank:
             _completion_payload={},
             _completion_outcomes=(),
             _completion_values={},
+            _adaptive_before={},
             _restore_tokens={},
             _learning_reset_origin=checkpoint.owned(saved["learning_reset_origin"]),
             _curiosity_epoch=saved["curiosity_epoch"],

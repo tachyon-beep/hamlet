@@ -5,7 +5,7 @@ affordances:
   affordances:
   - name: WORK_HOURS
     interaction_type: instant
-    available_when: 'time_in_window(day_phase, 9, 17, 24)'
+    available_when: 'time_in_window(day_phase, 9, 17)'
     requires: "true"
     interactions:
       on_start:
@@ -14,7 +14,7 @@ affordances:
       on_completion: []
   - name: WORK_WHEN
     interaction_type: instant
-    available_when: time_in_window(day_phase, 9, 17, 24)
+    available_when: time_in_window(day_phase, 9, 17)
     requires: "true"
     interactions:
       on_start:

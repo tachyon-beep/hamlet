@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 
 VariableBounds = Mapping[str, tuple[torch.Tensor, torch.Tensor]]
 """Each bounded variable's declared ``(low, high)`` as float32 scalar tensors, by variable id."""
+
+CollectionRead = Callable[[str, str, str | int | None], torch.Tensor]
+"""Read (operation, collection path, literal argument) in exactly the worlds of this frame."""
 
 
 @dataclass(frozen=True)
@@ -44,13 +47,16 @@ class InteractionSlots:
     ``completed`` and ``interacted`` hold the deployed affordance slot each world's
     interaction completed / succeeded at this step, or -1; ``slots`` maps a deployed
     affordance name to its slot. ``actions`` is this step's actions where the read context
-    carries them (a transition rule), else None.
+    carries them (a transition rule), else None. ``ticks`` is the progress program's
+    unfinished tick count per world. ``durations`` holds the multi-tick lengths.
     """
 
     completed: torch.Tensor
     interacted: torch.Tensor
     slots: Mapping[str, int]
     actions: ActionsTaken | None
+    ticks: torch.Tensor = field(kw_only=True)
+    durations: Mapping[str, int] = field(kw_only=True)
 
 
 @dataclass
@@ -68,6 +74,9 @@ class ExecutionContext:
     substrate: SpatialSubstrate | None = field(kw_only=True)
     variable_bounds: VariableBounds | None = field(kw_only=True)
     interactions: InteractionSlots | None = field(kw_only=True)
+    #: Resolved day length in ticks. A context without a level clock cannot evaluate a window.
+    day_length: int | None = field(kw_only=True)
+    collection_read: CollectionRead | None = field(kw_only=True)
 
     def __post_init__(self) -> None:
         for symbol, value in self.reads.values():
@@ -81,6 +90,7 @@ class ExecutionContext:
                 raise ValueError("Interaction slots require a frame with no row axes")
             self.frame.validate(self.interactions.completed, 0)
             self.frame.validate(self.interactions.interacted, 0)
+            self.frame.validate(self.interactions.ticks, 0)
             if self.interactions.actions is not None:
                 self.frame.validate(self.interactions.actions.acted, 0)
 

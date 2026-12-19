@@ -59,6 +59,9 @@ def _outcome(world_id: Any) -> LaneOutcome:
         reward_shaping=0.25,
         reward_composition=0.0,
         policy_entropy=0.5,
+        progress_measure="episode_length",
+        progress_better="higher",
+        progress_value=1.0,
         world_id=world_id,
         world_episode_seq=1,
     )

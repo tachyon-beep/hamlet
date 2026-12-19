@@ -3,7 +3,9 @@
 Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
 Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
 [OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
-New document. Almost everything here is **target design**; §2 says what exists today.
+**A44 update, 19 December 2026.** Named groups and fixed capacity are built.
+§2 describes the single-agent implementation. Additional agents per world
+and configurable brain bindings remain **target design**.
 
 File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since* notes
 mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree, the note is
@@ -22,12 +24,12 @@ EXPERIMENTS.md owns how agents and brains are measured, compared and evolved.
 | One agent per world, N worlds per batch (S1) | Built | S1 ruling (2026-10-25), now the design rule "Worlds are independent" in `CONTRIBUTING.md` (00f971ec; `docs/remediation/` was deleted in #125); RUNTIME.md §3 |
 | Agent state as `agent`-scope variables, one row per world | Built | `vfs/registry.py:188`; RUNTIME.md §3 table |
 | Agent position | Built, but as substrate state, not an agent variable | `environment/vectorized_env.py:578-589`; STRATA.md §8 |
-| One brain (network, learner, replay) for every world | Built | `population/vectorized.py:399-470` |
-| Named variable groups beyond the fixed `agent`/`item`/`affordance` scopes | Target, not built | VFS.md §9 |
+| One brain (network, learner, replay) shared across all worlds of the level | Built | `population/vectorized.py:399-470` |
+| Named groups and compile-time capacity for agents, items and affordances | Built in A44 | [VFS §9](VFS.md#9-variable-groups-and-instancing) |
 | Several agents per world | Target, not built (S1 forbids it); next on the path by John's ruling of 11 Dec 2026 | `CONTRIBUTING.md` "Worlds are independent"; §5 |
 | Several brains in one experiment | Target, not built | `brain` and `learner` are singleton families per level, `universe/families.py:340-346, 420` |
 | Brain scoping (all, half, one, random set) and explicit pairings | Target, not built | none in `src/` |
-| Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) | Target, not built | *Not built yet:* main 00f971ec has unfiltered `sum_agents` and family (`world/expression/functions.py:2092-2150`, landed 13 Dec in #123 against q27); they are to be replaced by filtered `*_over` reductions. VFS.md §10 |
+| Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) | Built for S1. Step B adds the group argument. | [VFS §10](VFS.md) |
 
 ---
 
@@ -57,7 +59,7 @@ Everything else is the same kind of thing without a brain:
 
 - an **item** is an instanced variable group with no brain;
 - an **affordance** is an instanced variable group with no brain that agents act on;
-- the **world** (`global` scope) is a group with exactly one instance per world.
+- the **world** has its own variables (`global` scope) in `variables.declarations`.
 
 This is what makes the zyjkl experiment honest: a 0-D stratum, one group with one member
 `zyjkl`, one instance, one action, one brain. There is no health, no position and no survival
@@ -65,34 +67,38 @@ for the engine to assume.
 
 > **Open question for John:** should items and affordances become groups in the same declaration
 > as agents (one mechanism, with or without a brain), or stay as separate families? VFS.md §9
-> sketches the unified form; UAC.md §7 keeps them separate for now.
+> sketched the unified form in the original proposal.
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q5):** One group mechanism for agents, items and affordances.
 
 ## 2. What exists today
 
-Under the S1 ruling (2026-10-25; "Worlds are independent" in `CONTRIBUTING.md`) a batch is N
-independent single-agent worlds:
+A44 implements q5 and q6. The pack declares one named agent group, any item
+groups and one group per affordance in the required [groups family](../config-schemas/groups.md).
+These groups describe state. A level supplies a single brain, learner and
+action space. There is no `bindings` family yet.
 
-- the `agent` scope is an implicit, unnamed group with exactly one instance per world;
-- world *i*'s agent is row *i* of every agent-scope tensor;
-- one network, one learner, one replay buffer and one epsilon serve every world
-  (`population/vectorized.py:399-470`; `config/exploration_policy.py:799-800`);
-- position is substrate state, written by movement, not a member of the agent's variables
-  (STRATA.md §8);
-- `pair`, `message`, `group`, `zone` and `agent_private` scopes were deleted until agents per world
-  are declarable.
+The engine still runs N independent single-agent worlds (S1).
 
-The item arena is the working precedent for instancing: a declared item profile, a fixed
-per-world capacity (`max_items_in_world`, `max_items_per_agent`), rows keyed by world and slot
-(`items/manager.py:229-231`), presence per row. VFS.md §9.1 compares the three existing scopes.
+- The agent group declares `capacity: 1` and `identity: observed`. A larger
+  capacity is refused until A45. Its name can be any valid, available group
+  name. Agent variables are addressed by bare id. Bag reads use `count`.
+- World *i*'s agent occupies row *i* of every agent-scope tensor. Position
+  remains substrate state. One network, learner, replay buffer and exploration
+  schedule serve the batch.
+- The observer has a `self` token. There are zero other-agent rows. Its
+  members' identity keys have `owner_kind: none`. The key builder can bind a
+  group as the owner of another agent's state, without giving a slot index
+  a learned identity. No current level publishes such a row.
+- Named collections hold item instance ids in the same world.
+  Their capacities and the pooled arena size are independent.
+  [VFS §9.1](VFS.md#91-capacity-and-storage) describes the storage limits.
 
-## 3. Instancing (target, not built)
+## 3. Instancing several agents (target, not built)
 
-> **Proposal (capacity fixed at compile is decided, q6; one group mechanism, q5):** an agent kind
-> is declared as a named variable group with an explicit per-world capacity and an explicit count
-> present at reset (VFS.md §9.2 has the sketch). Capacity is fixed at compile so token layouts and
-> checkpoint shapes stay fixed.
+The per-world capacity is fixed at compile time. The remaining design must
+provide an agent axis and specify how many instances are present at reset.
+Schema 5 has no `present_at_reset` field.
 
 What instancing must settle, each as a declaration rather than a default:
 
@@ -259,7 +265,7 @@ head, and something decides which proposal the agent takes.
 
 Competing brains across agents (the selectors above) stay on the list too.
 
-## 5. The path from S1 (target, not built)
+## 5. The path from S1 (A44 built, multiple agents pending)
 
 > **John's ruling (11 Dec 2026):** several agents per world comes first. Step B below is the next
 > step; step A (several brains) follows it. The step names are kept so references elsewhere in the
@@ -278,14 +284,19 @@ Competing brains across agents (the selectors above) stay on the list too.
 
 *Status of this gate at main 00f971ec:* the token type schema change landed in #121 and the
 learning check in #125 (results in README "Learning check": `L0_0_minimal` beats random and
-wait-only; `L0_5_dual_resource` and `L1_full_observability` tie wait-only). *Not built yet:* the
-evaluator fixes (`demo/policy_evaluation.py:91` names no terminal; `:109-114` uses the training
-roster), and the item join. v3's premise did not hold in code: the item token's `owner_slot` is
-the holder's inventory slot, -1 on the ground (`environment/token_publishers.py:322`), while the
-rows carry the item's own slot (`universe/dto/token_spec.py:1185-1190`). John ruled on 13 Dec
-2026 (q53a, option a) that the item token gets its own slot field beside the holder's slot. The
-four bans are respected. Whether the learning check counts as passed while two of three levels
-only tie a wait-only policy is an open question for John.
+wait-only; `L0_5_dual_resource` and `L1_full_observability` tie wait-only). In 0.2.1 the
+item token's `item_slot` matches `owner_slot` on its exposed state rows in that world
+(q53a, [VFS §9.2](VFS.md)). The projected collection slot remains separate. The four
+constraints in v3 still hold.
+
+**16 December 2026.** The [held-out study](../experiments/learning-0.2.1.md)
+completed the evaluation requirement. The owner
+[authorised step B](OPEN_QUESTIONS.md#step-b-and-teaching-quality) and kept
+teaching-level quality as a separate investigation.
+
+*Landed since (#176).* The [0.2.1 evaluator](../config-schemas/evaluation.md#episode-results)
+identifies the terminal that fired and its outcome. Checkpoints and named baselines now
+use one held-out world set per experiment (#88).
 
 > **John's ruling (11 Dec 2026, after the Gemini review triage):** step B's first cut ships the
 > **shared network only**. `per_agent` stays a required setting with no default, and
@@ -302,15 +313,15 @@ where it was recorded, was deleted in #125), so the change is written there when
 **Step B, first: several agents per world, one brain.** Agents that meet, all bound to the one
 brain the level already declares (shared parameters, one replay, one learner). What it needs:
 
-- named agent groups with per-world capacity (VFS.md §9);
+- named groups with per-world capacity (A44 supplies this declaration for one agent).
 - an agent arena in place of "row = world" (RUNTIME.md §13.1);
 - simultaneous action resolution and declared contention rules (two agents, one bed);
 - per-instance terminals and done, separate from the world's episode end;
 - a reward per agent instance, evaluated per agent row, so the one brain learns from each agent's
   own outcome (RUNTIME.md §13.3 keeps this training signal apart from group measures);
 - reductions across instances with filters (VFS.md §10; `*_over`, q27), for group measures such
-  as "average health of every living agent". The unfiltered `sum_agents` family on main (#123)
-  goes against q27 and is to be replaced;
+  as "average health of every living agent". Step B extends the existing filter and fallback
+  to a group of agents within a world.
 - a decision on what each agent observes of the others: one brain sees every agent through its
   own agent's eyes, so the question in VFS.md §11 is about observation, not yet about rival
   brains;
@@ -398,9 +409,11 @@ bindings:
   - {brain: starter_brain, select: all}
 ```
 
-Today the same experiment takes 16 files and about 159 lines (REFERENCE_EXPERIMENTS.md §1), most
-of it machinery rather than world. Templates (PRIMITIVES.md §4) and settings tiers
-(EXPERIMENTS.md §5) are how that comes down toward John's 20-minute target.
+That sketch shows intended use. For schema 5, put the student's variables under
+`members` in the agent group, declare a group for each affordance and define
+their interactions in `affordances`. See [VFS §0](VFS.md#0-what-vfs-is) for
+the student group and [the reference experiments](REFERENCE_EXPERIMENTS.md)
+for the original authoring cost estimate.
 
 ## 7. Open questions for John (collected)
 

@@ -5,7 +5,6 @@ import torch
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
-    ItemInteractionsConfig,
     ItemsCatalogConfig,
     ItemTypeConfig,
 )
@@ -15,43 +14,40 @@ from townlet.vfs.registry import VariableRegistry
 
 def _catalog(item_types):
     return ItemsCatalogConfig(
+        collections=(),
+        projection=None,
+        actions=[],
         version="1.0",
         item_types=item_types,
-        max_items_per_agent=3,
+        arena_capacity=10,
         max_items_in_world=10,
     )
 
 
 def test_item_manager_assigns_vfs_profile_on_spawn():
-    """ItemManager should assign vfs_profile from item type on spawn."""
-    # Setup: Catalog with item types that have vfs_profile
+    """ItemManager should assign item_profile from item type on spawn."""
+    # Setup: Catalog with item types that have item_profile
     catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 id="apple",
                 name="Apple",
                 icon="🍎",
-                tags=["food"],
-                vfs_profile="food_stats",
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                item_profile="food_stats",
+                duration=None,
+                cooldown=None,
+                programs={},
             ),
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 id="sword",
                 name="Sword",
                 icon="🗡️",
-                tags=["weapon"],
-                vfs_profile="weapon_stats",
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                item_profile="weapon_stats",
+                duration=None,
+                cooldown=None,
+                programs={},
             ),
         ]
     )
@@ -146,10 +142,10 @@ def test_item_manager_assigns_vfs_profile_on_spawn():
         current_tick=0,
     )
 
-    # Verify: Instance has vfs_profile assigned
+    # Verify: Instance has item_profile assigned
     assert apple_instance is not None
-    assert hasattr(apple_instance, "vfs_profile")
-    assert apple_instance.vfs_profile == "food_stats"
+    assert hasattr(apple_instance, "item_profile")
+    assert apple_instance.item_profile == "food_stats"
 
     # Exercise: Spawn a sword
     sword_instance = manager.spawn_item(
@@ -161,8 +157,8 @@ def test_item_manager_assigns_vfs_profile_on_spawn():
 
     # Verify: Different profile assigned
     assert sword_instance is not None
-    assert hasattr(sword_instance, "vfs_profile")
-    assert sword_instance.vfs_profile == "weapon_stats"
+    assert hasattr(sword_instance, "item_profile")
+    assert sword_instance.item_profile == "weapon_stats"
 
 
 def test_item_manager_preserves_vfs_profile_across_operations():
@@ -171,17 +167,14 @@ def test_item_manager_preserves_vfs_profile_across_operations():
     catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 id="potion",
                 name="Potion",
                 icon="🧪",
-                tags=["consumable"],
-                vfs_profile="consumable_stats",
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                item_profile="consumable_stats",
+                duration=None,
+                cooldown=None,
+                programs={},
             )
         ]
     )
@@ -246,15 +239,15 @@ def test_item_manager_preserves_vfs_profile_across_operations():
     )
 
     assert item is not None
-    original_profile = item.vfs_profile
+    original_profile = item.item_profile
     assert original_profile == "consumable_stats"
 
     # Lift item (pickup)
-    lifted = manager.lift_item(item.instance_id)
+    lifted = manager.unplace(item.instance_id)
     assert lifted is not None
-    assert lifted.vfs_profile == original_profile
+    assert lifted.item_profile == original_profile
 
     # Place item (drop)
     placed = manager.place_item(item.instance_id, position=(4, 5))
     assert placed is not None
-    assert placed.vfs_profile == original_profile
+    assert placed.item_profile == original_profile

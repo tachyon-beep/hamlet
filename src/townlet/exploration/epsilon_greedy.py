@@ -57,16 +57,16 @@ class EpsilonGreedyExploration(ExplorationStrategy):
 
     def __init__(
         self,
-        epsilon: float = 1.0,
-        epsilon_decay: float = 0.995,
-        epsilon_min: float = 0.01,
+        epsilon: float,
+        epsilon_decay: float,
+        epsilon_min: float,
     ):
         """
         Initialize epsilon-greedy exploration.
 
         Args:
             epsilon: Initial exploration rate (1.0 = full random)
-            epsilon_decay: Decay per episode (0.995 = ~1% decay)
+            epsilon_decay: Multiplicative decay per episode
             epsilon_min: Minimum epsilon (prevents pure greedy)
         """
         self.epsilon = epsilon

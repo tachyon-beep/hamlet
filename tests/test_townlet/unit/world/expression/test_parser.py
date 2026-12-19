@@ -479,6 +479,15 @@ def test_syntax_errors_name_the_problem_briefly(text, found):
     assert len(message) < 120, message
 
 
+@pytest.mark.parametrize("inner", ["sum_over(x, where: true, empty: )", "sum_over(x, where: , empty: 1)"])
+def test_missing_nested_reduction_argument_points_to_its_empty_slot(inner):
+    text = f"max({inner}, backup)"
+    with pytest.raises(ParseException, match="expression") as exc:
+        ExpressionParser().parse(text)
+    gap = " )" if " )" in inner else " ,"
+    assert exc.value.loc == text.index(gap) + 1
+
+
 def test_parse_raises_on_unclosed_parenthesis():
     """Parser raises on missing closing parenthesis."""
     parser = ExpressionParser()

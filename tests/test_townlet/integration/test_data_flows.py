@@ -22,9 +22,9 @@ from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPol
 def _parent(tmp_path, *, partial=False):
     pack = copy_authored_config(tmp_path / "lanes", lifespan=20, num_agents=2)
     if partial:
-        path = pack / "levels" / LEVEL_NAME / "curriculum.yaml"
+        path = pack / "levels" / LEVEL_NAME / "level.yaml"
         config = yaml.safe_load(path.read_text())
-        config["curriculum"].update(active_vision="partial", vision_range=0.5)
+        config["level"].update(active_vision="partial", vision_range=0.5)
         path.write_text(yaml.safe_dump(config))
         brain = pack / "brain.yaml"
         config = yaml.safe_load(brain.read_text())["brain"]
@@ -63,13 +63,13 @@ def adaptive_reward_parent(tmp_path, test_config_pack_path):
     document["run"]["identity"]["worlds"] = 1
     document["learner"]["replay"].update(capacity=100, batch_size=16, min_size=16)
     write_level_documents(level_dir, document)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    intrinsic = drive["drive"]["intrinsic"]
+    learner_path = level_dir / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    intrinsic = learner_doc["learner"]["intrinsic"]
     intrinsic["initial_weight"] = 0.5
-    intrinsic["adaptive_config"]["survival_window"] = 50
+    intrinsic["adaptive_config"]["measure_window"] = 50
     intrinsic["rnd_config"].update(feature_dim=64, predictor_batch_size=16)
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     rig = build_authored_parent(pack, ("reward-world",))
     assert rig.bank.policy.strategy == "adaptive_rnd"
     rig.enter()

@@ -385,13 +385,12 @@ Or reduce FPS:
 
 ### 1. Record Episodes During Training
 
-Make sure recording is enabled in the level's `run.yaml`:
+Declare a recording block in the level’s `run.yaml`. Use `recording: null` to stop recording.
 
 ```yaml
 run:
   envelope:
     recording:
-      enabled: true
       output_dir: recordings
       max_queue_size: 1000
       compression: lz4

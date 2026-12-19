@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.helpers.meter_variables import meter_columns, meter_roster
 from townlet.environment.vectorized_env import VectorizedHamletEnv
@@ -95,11 +96,11 @@ def test_meter_affordance_mismatch_fails_fast(tmp_path: Path, compile_universe: 
 
     broken_pack = tmp_path / "broken_vfs_pack"
     copytree(test_config_pack_path, broken_pack, ignore=lambda *_: {".compiled"})
-    variables_path = broken_pack / "variables.yaml"
+    variables_path = broken_pack / "groups.yaml"
     document = yaml.safe_load(variables_path.read_text())
-    declarations = document["variables"]["declarations"]
+    declarations = agent_members(document)
     assert any(declaration["id"] == "hygiene" for declaration in declarations)
-    document["variables"]["declarations"] = [declaration for declaration in declarations if declaration["id"] != "hygiene"]
+    declarations[:] = [declaration for declaration in declarations if declaration["id"] != "hygiene"]
     variables_path.write_text(yaml.safe_dump(document, sort_keys=False))
 
     # Leave affordances and rules unchanged; their references to the removed meter must refuse.

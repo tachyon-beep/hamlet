@@ -1,14 +1,13 @@
 """Agent reductions on fixture pack R: one-agent equivalence, telescoping, and the world-0 differential.
 
 Pack R and its harness live in ``tests/test_townlet/helpers/agent_reductions.py``. A world holds one
-agent (S1), so every reduction's value is its argument's; the tests prove that at every site the
+agent (S1), so an unfiltered reduction's value is its argument's; the tests prove that at every site the
 engine wires (a global expression, a global-target rule, an affordance-target rule), and that no
 reduction reads across the batch axis: two runs that differ only in world 0's actions leave worlds
 1..N-1 bitwise identical, and a test-only kernel that does reduce over the batch axis is caught at
 all three sites.
 
-The int argument is the expression ``where(flag, 1, 0)``: no declared variable type reads as ``int``
-(an authored int type does not exist yet). Tests marked by the ``device`` parameter run on CPU, and on
+The int argument is the expression ``where(flag, 1, 0)``. Tests marked by the ``device`` parameter run on CPU, and on
 CUDA where available.
 """
 
@@ -22,6 +21,7 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers import agent_reductions as ar
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.identity import identity
 from townlet.universe.compiled import COMPILED_SCHEMA_VERSION, CompiledUniverse
@@ -76,7 +76,7 @@ def traces(universe: CompiledUniverse, device: str) -> tuple[list[dict], list[di
 def _variant(tmp_path: Path, *, declarations: list[dict] = (), change: Any = None) -> CompiledUniverse:  # type: ignore[assignment]
     pack = ar.build(tmp_path / "pack")
     if declarations:
-        ar.edit(pack / "variables.yaml", lambda v: v["variables"]["declarations"].extend(declarations))
+        append_members(pack, declarations)
     if change is not None:
         change(pack)
     return UniverseCompiler().compile(pack, use_cache=False)
@@ -135,12 +135,12 @@ def test_28_result_types_on_pack_rs_compiled_artifact(universe: CompiledUniverse
     level = universe.get_level(ar.LEVEL)
     namespace = Namespace.of_registry(level.vfs_variables, item_profiles={})
     expected = {
-        f"sum_agents({ar.INT_ARG})": "int",
-        f"min_agents({ar.INT_ARG})": "int",
-        f"max_agents({ar.INT_ARG})": "int",
-        f"mean_agents({ar.INT_ARG})": "float",
-        "any_agents(flag)": "bool",
-        "all_agents(flag)": "bool",
+        ar.call("sum", ar.INT_ARG): "int",
+        ar.call("min", ar.INT_ARG): "int",
+        ar.call("max", ar.INT_ARG): "int",
+        ar.call("mean", ar.INT_ARG): "float",
+        ar.call("any", "flag"): "bool",
+        ar.call("all", "flag"): "bool",
     }
     for text, kind in expected.items():
         expr = check_expr(text, Origin.synthetic("<test 28>", text), GLOBAL_EXPRESSION, namespace)
@@ -163,23 +163,38 @@ def test_28_int_mean_is_bitwise_the_float32_cast_of_its_argument(universe: Compi
 @pytest.mark.parametrize("device", DEVICES)
 def test_28_a_hand_built_int_variable(device: str) -> None:
     """Pins the int *variable* path for when an authored int type exists."""
-    namespace = Namespace(variables=[("count", "agent", "int", ())], item_profiles={})
-    count = torch.tensor([0, 3, -7, 2**40], dtype=torch.long, device=device)
+    namespace = Namespace(variables=[("total", "agent", "int", ())], item_profiles={})
+    total = torch.tensor([0, 3, -7, 2**40], dtype=torch.long, device=device)
     for fn, kind in (("sum", "int"), ("min", "int"), ("max", "int"), ("mean", "float")):
-        expr = check_expr(f"{fn}_agents(count)", Origin.synthetic("<test 28>", fn), GLOBAL_EXPRESSION, namespace)
+        fallback = "0.0" if kind == "float" else "0"
+        expr = check_expr(
+            f"{fn}_over(total, where: true, empty: {fallback})", Origin.synthetic("<test 28>", fn), GLOBAL_EXPRESSION, namespace
+        )
         assert (expr.type, expr.rows) == (kind, "scalar")
-        frame = Frame(count.shape[0], ())
-        context = _context(frame, {"count": (namespace.variable("count"), count)}, device)
+        frame = Frame(total.shape[0], ())
+        context = _context(frame, {"total": (namespace.variable("total"), total)}, device)
         value = Evaluator(frame, context).evaluate(expr.ast).value
         assert isinstance(value, torch.Tensor)
-        assert bit_equal(value, count.to(torch.float32) if fn == "mean" else count), fn
+        assert bit_equal(value, total.to(torch.float32) if fn == "mean" else total), fn
 
 
 def _context(frame: Frame, reads: dict, device: str) -> Any:
     from townlet.world.expression.context import ExecutionContext
 
     return ExecutionContext(
-        frame, reads, torch.device(device), None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
+        frame,
+        reads,
+        torch.device(device),
+        None,
+        None,
+        None,
+        None,
+        None,
+        substrate=None,
+        day_length=None,
+        variable_bounds=None,
+        interactions=None,
+        collection_read=None,
     )
 
 
@@ -300,7 +315,7 @@ MIN_FLIPS = 12
 def test_30_a_spawn_predicate_reads_the_stored_reduction(tmp_path: Path, device: str) -> None:
     variant = _variant(
         tmp_path,
-        declarations=[_global("g_spawn", "max_agents(energy)")],
+        declarations=[_global("g_spawn", "max_over(energy, where: true, empty: 0.0)")],
         change=lambda pack: ar.add_items(pack, when=f"g_spawn > {SPAWN_THRESHOLD}"),
     )
     for which in ("A", "B"):
@@ -325,7 +340,7 @@ def _started_env(universe: CompiledUniverse, device: str) -> Any:
 
 @pytest.mark.parametrize("device", DEVICES)
 def test_31_a_domain_mark_raises_only_in_a_live_world(tmp_path: Path, device: str) -> None:
-    variant = _variant(tmp_path, declarations=[_global("g_inv", "sum_agents(1.0 / energy)")])
+    variant = _variant(tmp_path, declarations=[_global("g_inv", "sum_over(1.0 / energy, where: true, empty: 0.0)")])
     energy = torch.tensor([0.5, 0.0, 0.25, 0.5], device=device)
 
     env = _started_env(variant, device)
@@ -446,7 +461,7 @@ def test_36_the_differential_bites_a_batch_axis_leak(
 ) -> None:
     a, b = traces(universe, device)
     assert ar.differing(a, b) == [], "the unpatched runs are the positive control"
-    name = f"{fn}_agents"
+    name = f"{fn}_over"
     honest = registry.FUNCTION_SPECS[name]
     monkeypatch.setitem(registry.FUNCTION_SPECS, name, dataclasses.replace(registry.FUNCTION_SPECS[name], eval_fn=_leak(fn)))
     leaked_a, leaked_b = ar.run(universe, "A", device), ar.run(universe, "B", device)
@@ -463,6 +478,7 @@ def test_36_the_differential_bites_a_batch_axis_leak(
 STEP_STATE = {
     "completed": 'where(completed("station"), 1.0, 0.0)',
     "interacted": 'where(interacted("station"), 1.0, 0.0)',
+    "progress": 'interaction_progress("station")',
     "acted": 'where(acted("CHARGE"), 1.0, 0.0)',
 }
 
@@ -476,7 +492,7 @@ def test_a_global_target_rule_reduces_this_steps_interactions_and_actions(tmp_pa
     def rules(pack: Path) -> None:
         def add(doc: dict) -> None:
             for fn, arg in STEP_STATE.items():
-                for target, value in ((f"xg_{fn}", f"sum_agents({arg})"), (f"xt_{fn}", arg)):
+                for target, value in ((f"xg_{fn}", ar.call("sum", arg)), (f"xt_{fn}", arg)):
                     doc["rules"]["rules"].append({**ar.rule(f"r_{target}", target, value), "phase": "after_interactions"})
 
         ar.edit(pack / "rules.yaml", add)
@@ -493,7 +509,6 @@ def test_a_global_target_rule_reduces_this_steps_interactions_and_actions(tmp_pa
 
 
 def test_39_pack_r_round_trips_and_a_stale_artifact_is_refused(tmp_path: Path, universe: CompiledUniverse) -> None:
-    assert COMPILED_SCHEMA_VERSION == "1.93"
     path = tmp_path / "universe.msgpack"
     universe.save_to_cache(path)
     restored = CompiledUniverse.load_from_cache(path)
@@ -512,7 +527,8 @@ def test_39_pack_r_round_trips_and_a_stale_artifact_is_refused(tmp_path: Path, u
             else:
                 assert x == y, field.name
     payload = universe.to_dict()
-    payload["compiled_schema_version"] = "1.91"
+    assert payload["compiled_schema_version"] == COMPILED_SCHEMA_VERSION
+    payload["compiled_schema_version"] = f"stale-{COMPILED_SCHEMA_VERSION}"
     with pytest.raises(ValueError, match="Compiled universe schema mismatch"):
         CompiledUniverse.from_dict(payload)
 
@@ -522,3 +538,82 @@ def test_reducing_globals_in_pack_r_are_unexposed_sinks(universe: CompiledUniver
     level = universe.get_level(ar.LEVEL)
     exposed = {v.id for v in level.vfs_variables if v.exposed_to}
     assert not exposed, exposed
+
+
+def test_filtered_globals_and_rules_follow_agent_masks_and_frozen_worlds_after_reload(tmp_path: Path) -> None:
+    # The fallback is declared after its consumer so it must be a dependency of the expression.
+    def change(pack: Path) -> None:
+        def add(doc: dict) -> None:
+            doc["rules"]["rules"].append(ar.rule("filtered", "filtered_rule", "min_over(energy, where: flag, empty: -3.0)"))
+
+        ar.edit(pack / "rules.yaml", add)
+
+    variant = _variant(
+        tmp_path,
+        declarations=[
+            _global("filtered", "mean_over(energy, where: flag and energy > 0.0, empty: backup)"),
+            _global("backup", "tick + 8.0"),
+            ar.var("filtered_rule", "global", "scalar", 0.0),
+        ],
+        change=change,
+    )
+    path = tmp_path / "filtered.msgpack"
+    variant.save_to_cache(path)
+    env = create_world_environment(CompiledUniverse.load_from_cache(path), level=ar.LEVEL, worlds=("a", "b", "c", "d"), device="cpu")
+    _, step = start_manual_episode(env, training_seed=7)
+
+    def read(name: str) -> list:
+        return env.vfs_registry.get(name, reader="engine").tolist()
+
+    assert read("filtered") == [8.0] * 4
+    step(torch.tensor([env.action_ids[name] for name in ("SET_FLAG", "WAIT", "END", "SET_FLAG")]))
+    assert read("filtered") == [0.5, 9.0, 9.0, 0.5]
+    assert read("filtered_rule") == [0.5, -3.0, -3.0, 0.5]
+    step(torch.tensor([env.action_ids[name] for name in ("CLEAR_FLAG", "SET_FLAG", "WAIT", "WAIT")]))
+    assert read("filtered") == [10.0, 0.5, 9.0, 0.5]
+    assert read("filtered_rule") == [-3.0, 0.5, -3.0, 0.5]
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_inlined_scalar_reads_match_profile_float32_storage_before_arithmetic_and_reductions(tmp_path: Path, device: str) -> None:
+    # 2**24 + 1 rounds to 2**24 in storage. Subtracting 2**24 exposes an integer that escaped the conversion.
+    pack = ar.build(tmp_path / "scalar_storage", reductions=False)
+    cases = {
+        "mean_candidate": "mean_over(where(flag, 16777217, 16777217), where: true, empty: fallback) - 16777216",
+        "mean_empty": "mean_over(where(flag, 1, 2), where: false, empty: large) - 16777216",
+        "direct": "large - 16777216",
+        "nested": "twice - 33554432",
+        "fractional": "fractional + 0.25",
+    }
+    for fn in ("sum", "min", "max"):
+        cases[fn] = f"{fn}_over(where(flag, large, large), where: true, empty: fallback) - 16777216"
+        cases[f"{fn}_reciprocal"] = f"{fn}_over(where(flag, 3, 2) + fallback, where: true, empty: fallback) ** -1"
+        cases[f"{fn}_empty"] = f"{fn}_over(energy, where: false, empty: large) - 16777216"
+    declarations = [
+        _global("fallback", "0"),
+        _global("large", "16777217"),
+        _global("twice", "large + large"),
+        _global("fractional", "0.25"),
+    ]
+    rules = []
+    for name, expression in cases.items():
+        declarations.extend([_global(f"profile_{name}", expression), ar.var(f"rule_{name}", "global", "scalar", 0.0)])
+        rules.append(ar.rule(f"read_{name}", f"rule_{name}", expression))
+    append_members(pack, declarations)
+    ar.edit(pack / "rules.yaml", lambda d: d["rules"]["rules"].extend(rules))
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
+    cache = tmp_path / "scalar_storage.msgpack"
+    compiled.save_to_cache(cache)
+    for universe in (compiled, CompiledUniverse.load_from_cache(cache)):
+        env = create_world_environment(universe, level=ar.LEVEL, worlds=("a", "b"), device=device)
+        _, step = start_manual_episode(env, training_seed=7)
+        step(torch.tensor([env.action_ids["WAIT"], env.action_ids["SET_FLAG"]], device=device))
+
+        def read(prefix: str) -> dict[str, list]:
+            return {name: env.vfs_registry.get(f"{prefix}_{name}", reader="engine").tolist() for name in cases}
+
+        expected = {name: [0.5 if name == "fractional" else 0.0] * 2 for name in cases}
+        for fn in ("sum", "min", "max"):
+            expected[f"{fn}_reciprocal"] = [0.5, torch.tensor(1.0 / 3.0, dtype=torch.float32).item()]
+        assert read("profile") == expected
+        assert read("rule") == expected

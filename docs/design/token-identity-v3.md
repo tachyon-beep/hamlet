@@ -1,5 +1,12 @@
 # Token identity: build spec (v3)
 
+**A44 update, 19 December 2026.** The original v3 specification and its
+measurements describe the pin below. [Section 2.4](#24-items-and-agents) records
+the current group keys, selector and member join. It supersedes P4, the old
+`item_profile` and `affordance` key vocabulary in §2.1 and the original
+dynamic-table and trait assumptions elsewhere. See [VFS §9](../architecture/VFS.md#9-variable-groups-and-instancing)
+for the storage and observation contracts.
+
 **Status, 13 Dec 2026.** Built in PR #121 (12 Dec): learned identity keyed by declaration, the
 per-level twin rule and its stamps, effect tables, traits and keyed transfer. Kept here as the
 build spec. Rulings made after it was written supersede it where they differ (decisions log:
@@ -11,13 +18,14 @@ build spec. Rulings made after it was written supersede it where they differ (de
   R1 fires, per token type with two or more value-carrying slots.
 - **D:** traits are one root mapping per family, `traits: {role: [entity, ...]}` (`traits: {}`
   when none), replacing §3.1's per-entity list.
-- **Item join, §2.4 (13 Dec):** §2.4's premise does not hold in code. The `item` token's
-  `owner_slot` is the holder's inventory slot (-1 on the ground); the item's `variable_element`
-  rows carry the item's own slot. Ruled: the item token gets its own slot field beside the
-  holder's slot. Not built yet.
+- **Item join, §2.4 (q53a, built in 0.2.1).** Use `item_slot` on an item token to match
+  `owner_slot` on that item's state rows. The item's `owner_slot` describes its holder.
+- **Structure (q30, built in 0.2.1).** The per-cell examples below predate
+  [blocked regions](../architecture/STRATA.md#74-walls-and-the-structure-token). A learned
+  region identity is keyed by the complete set of cells.
 
 Pin: `/home/john/hamlet/.claude/worktrees/id-design` at `edae10bd2d3`. v1 and v2 are unchanged
-and are cited here only for evidence tables. Everything normative is in this file.
+and are cited here only for evidence tables. The dated updates take precedence.
 
 Labels: **[measured]** run here, CPU, real `TokenSetEncoder`; **[read]** read in the source at
 the pin; **[inferred]** reasoned, not run; **[unmeasured]**; **[judgement]**.
@@ -139,7 +147,7 @@ recomputed on load (`require_product`, as `token_advisories` is). It enters no h
 |---|---|---|
 | scalar variable | `(variable, id, 0, none, "")` | `energy` |
 | tensor element | `(variable, id, i, none, "")` | `grid[3]` |
-| item-profile row, **every owner slot** | `(variable, id, i, item_profile, profile)` | `default_item.charge` |
+| item-profile row, **every owner slot** | `(variable, id, i, item_profile, profile)` | `default_item:charge` |
 | affordance-scope row | `(variable, id, 0, affordance, affordance name)` | `yield_amount@EAT` |
 | affordance | `(affordance, name, 0, none, "")` | `EAT` |
 | blocked cell | `(structure, "3,4", 0, none, "")` | `cell 3,4` |
@@ -210,37 +218,87 @@ and leaves `owner_kind` open for a later `agent` owner (§2.4).
 
 ### 2.4 Items and agents
 
-**Item tokens** [read: `token_spec.py:351-355`, `networks.py:137`, `token_spec.py:1659`]:
+**Current contract, 19 December 2026.** The original rule at the pin treated
+all item instances as interchangeable on the item token and deferred group
+traits (P4). The [#135 decision](../architecture/OPEN_QUESTIONS.md#item-identity)
+and the [A44 rulings](a44-groups-and-capacity.md#rulings-18-december-2026)
+replace that rule. Schema 5 declares identity on the group. Item behaviour
+still lives under `items.item_types`.
 
-- The payload is position, egocentric offset, `carried`, `owner_slot`, `owner_slot_applicable`.
-  There is **no profile lane**. Slots are dynamic, bound `item:{index}` at runtime.
-- `learned` creates no table for a dynamic type today, and this spec keeps that. A per-slot
-  embedding would make "the thing in slot 3" an identity, and slot assignment is a runtime fact.
-- So item instances are exchangeable to the brain, **across profiles as well as within one**.
-  What a profile is reaches the brain only through its exposed variables: one
-  `variable_element` row per (variable, owner slot), whose descriptor carries `owner_slot`, the
-  same number the `item` token carries [read: `token_spec.py:210`, `1581`].
-- **Key for those rows: the profile and the variable, shared by every owner slot** (§2.1). This
-  changes v2, which keyed `profile.id[k]`. Reasons: instances of one profile are exchangeable;
-  the owner slot is already in the payload, so the row-to-item join does not need the embedding;
-  and a target pack with a different item capacity carries the whole table instead of the first
-  `min(k)` rows. Nothing shipped moves (§2.2).
-- **Item traits stay out (P4).** When P4 is taken up, the mechanism is the effect one: a
-  catalog index lane on the `item` token selecting a row keyed by the declared profile. Nothing
-  here blocks it.
+The current [identity builder](../../src/townlet/universe/dto/token_spec.py)
+uses the following keys. The five fields are `kind`, `name`, `element`,
+`owner_kind` and `owner`. The display label never affects equality.
 
-**Agent tokens:** capacity 0 on every level under S1; payload is position and egocentric offset;
-dynamic. No table, no key, no trait. This defers cleanly to "agents per world is declarable",
-provided the lane does not build any of these:
+| Entity | Example key |
+| --- | --- |
+| Observer's own variable or a world variable | `(variable, energy, 0, none, "")` |
+| Affordance | `(group, EAT, 0, none, "")` |
+| Affordance member | `(variable, yield_amount, 0, group, EAT)` |
+| Observed item catalog entry | `(group, medkit, 0, none, "")` |
+| Interchangeable entry in a mixed catalog | `(group, *, 0, none, "")` |
+| Exposed item member, every owner slot | `(variable, durability, 0, group, medkit)` |
 
-- a per-slot embedding for any dynamic type (it would have to be torn out when agents arrive:
-  whether two agents are exchangeable or play declared roles is that design's question);
-- a key that contains a slot index (owner slot, agent slot). `IdentityKey` has none;
-- `presence_varies` or the table builder branching on the names `item` or `effect`. Both read
-  `TOKEN_TYPE_FILLER_KIND`, so `agent` falls in with no edit;
-- an assumption that an agent-scope variable has one owner. Today's key for it has
-  `owner_kind: none`; another agent's rows would later take `owner_kind: agent`, which is why the
-  field is a vocabulary and not a boolean.
+**Catalog.** With at least one observed item group, compact item rows carry
+`context_index`. The catalog follows declared item group order for observed
+groups and appends `*` if interchangeable groups also exist. Each present
+row selects the entry of its live instance. An all-interchangeable pack has
+no item catalog, selector lane or item identity table. A mixed catalog has
+one learned row for `*` under `slot_identity: learned`. Interchangeable
+groups can still differ in the state they expose.
+
+**Traits and twins.** `groups.traits` maps roles to observed item groups.
+`groups.member_traits` uses `group:member` for agent, affordance and item
+variables. These member traits share the `variable_element` vocabulary with
+`variables.traits` on world variables. Effect and affordance token traits stay
+with their families. A set encoder gathers identity and traits by catalog
+index, with presence masking. Under `none` the item entry signature is its
+trait set. Two equal signatures, including a traitless observed entry paired
+with `*`, trigger the per-brain twin policy in §4 as amended above. Flat
+brains expand each present item selector to a one-hot vector at network input.
+
+**Binding.** An item's `item_slot` matches `owner_slot` on its present state
+rows in the same world. The item's own `owner_slot` describes the holder's
+bag slot. A `token_set` encoder must declare `item_join`. With `coordinates`
+it receives the separate tokens. With `members` it also injects a sum of
+value-weighted member projections into the item encoding. The network uses
+compiled row bindings for this operation and retains both coordinates.
+For a binding encoder (`interaction_mlp` or `attention`) with `members`,
+the exact and near-twin checks on member rows also compare the owning
+groups' published trait sets. Equal member descriptors can be distinguished
+by different owner traits in a single frame. A shared owner supplies the
+same traits to each of its members. Neither the group's name nor an
+interchangeable entry adds a role. The selector twin rule still applies.
+
+Linear rows with mean pooling retain the `sums_only` classification in §4.
+When `members` reaches exposed item state, the warning accounts for weighted
+projections. A member swap can change the pooled result through the member's
+descriptor, owner slot, traits or identity. Item positions and group roles
+still enter the mean separately from the member contribution. They cannot
+resolve a member twin on this encoder.
+
+The [M1 and P3 study](../experiments/a44-encoder-join.md) found strong
+binding for `members` on seen slots and large errors on some withheld slots.
+
+**Transfer.** Keyed transfer matches learned rows by key and trait vectors
+by type and name. A capacity change alone adds no new key for copies of
+the same member. A rename or an identity change can add or remove keys.
+`TransferReport.group_changes` records groups added, removed or switched
+between identity settings. `trait_changes` records changes of published
+carriers, including effects. Membership alone leaves the parameter match
+intact. New or dropped parameter rows prevent `strict_complete`. The
+source and target brain hashes must still agree, including `item_join`.
+
+**Agents.** There is one observer per world. Its `self` row and variable
+keys retain their original meaning. Other-agent capacity is zero. The key
+builder supports a `group:<name>` agent binding and `owner_kind: group` for
+another instance's members. How another agent becomes visible is still
+pending. The four v3 constraints remain in force.
+
+1. Dynamic instances never get a per-slot embedding.
+2. No key contains an arena, owner or agent slot index.
+3. Presence and table selection use filler and catalog metadata, without
+   branching on `item` or `effect` by name.
+4. The key model represents owners beyond the observer.
 
 ## 3. Traits
 
@@ -479,6 +537,30 @@ printed with the existing reports. None changes the exit code.
 - **R8** (any) `Trait carried by one thing: vital (energy). A trait on one thing is a name, not a
   role; slot_identity: learned does that without a declaration.` and `Trait nothing published
   carries: spendable.`
+- **R9** (any; added in 0.2.1 by the [item identity review](item-identity-review.md) §5, not
+  part of the v3 lane) `Aliased item types: apple, coin differ in what they do (on_pickup,
+  on_use), and this brain's observation cannot tell them apart: an item token carries no type,
+  and neither item profile (food, currency) exposes a variable. Custom-verb action names are
+  per type, so the action mask may still separate them where either declares one. On flat_mlp,
+  an exposed variable on a profile only one of them uses separates them by row position.`
+  - **Criterion.** Two catalogued item types, both of:
+    - *they act differently:* the structural identity of `exclusive`, `duration`, `cooldown`,
+      the lowered `on_pickup`, `on_use` and `on_drop` commands, or the lowered commands of a
+      custom verb (by verb name, local and inventory separately) differs. Not compared: `id`,
+      `name`, `icon`, `description`, `item_profile`, appearance rules.
+    - *this brain observes them as the same:* under `token_set` with `slot_identity: none`,
+      the tokens their profiles' exposed variables publish are equal as a multiset of (static
+      payload signature, traits), the signature `token_identities` builds. Under `learned` and
+      under `flat_mlp`, they share a profile or neither profile exposes a variable.
+  - **Scope.** Every catalogued type, whether or not the level places or spawns it: what a
+    level can spawn is not a compiled fact. A `linear` + `mean` set brain is treated as any
+    other set brain.
+  - **Text.** The cause is one of "both use item profile p", "neither item profile (p, q)
+    exposes a variable" and "item profiles p, q expose variables equal in every declared
+    parameter and trait". On a set brain the last sentence is `On a set brain, an exposed
+    variable separates them by row presence only: set brains did not learn to bind such a row
+    to its item with today's slot coordinate (measured in
+    docs/design/item-identity-review.md, sections 2.3 and 2.4).`
 
 ## 7. Refusal texts
 

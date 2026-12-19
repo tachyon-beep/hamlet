@@ -21,6 +21,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members, group
 from townlet.agent.networks import QNetwork, TokenSetEncoder
 from townlet.config.brain_config import BrainConfig, TokenSetConfig
 from townlet.universe.__main__ import main
@@ -37,6 +38,7 @@ SUMS_ONLY = Path("configs/test/token_sums_only")
 NONE_MLP: dict[str, Any] = {
     "type": "token_set",
     "slot_identity": "none",
+    "item_join": "coordinates",
     "row_encoder": {"mode": "interaction_mlp", "hidden_width": 64},
     "token_embed_dim": 8,
     "aggregator": {"type": "mean"},
@@ -66,10 +68,15 @@ def _set_traits(path: Path, family: str, traits: dict[str, list[str]]) -> None:
     _edit(path, edit)
 
 
+def _set_members(pack: Path, roles: dict[str, list[str]]) -> None:
+    _edit(pack / "groups.yaml", lambda data: data["groups"].update(member_traits=roles))
+
+
 def _strip_traits(pack: Path) -> None:
     """Every trait removed. Without them L1_none's twins refuse, so the copy keeps L0_learned alone."""
     shutil.rmtree(pack / "levels" / "L1_none")
     _set_traits(pack / "variables.yaml", "variables", {})
+    _set_members(pack, {})
     _set_traits(pack / "effects.yaml", "effects", {})
     for level in (pack / "levels").iterdir():
         _set_traits(level / "affordances.yaml", "affordances", {})
@@ -90,7 +97,7 @@ def _trait_parameters(module: torch.nn.Module) -> set[str]:
 def _add_unpublished(pack: Path, *, unexposed: bool) -> None:
     """Traits only unpublished things carry: an affordance declared and never enabled (GONE), an
     effect that is not observable (hidden), and with ``unexposed`` a variable not exposed (secret)."""
-    _edit(pack / "environment.yaml", lambda payload: payload["environment"]["affordances"].append({"name": "GONE"}))
+    _edit(pack / "groups.yaml", lambda payload: payload["groups"]["groups"].append(group("GONE", "affordance", [])))
     for level in (pack / "levels").iterdir():
 
         def gone(payload: dict[str, Any]) -> None:
@@ -110,16 +117,15 @@ def _add_unpublished(pack: Path, *, unexposed: bool) -> None:
         return
 
     def secret(payload: dict[str, Any]) -> None:
-        payload["variables"]["traits"]["hidden_role"] = ["secret"]
-        payload["variables"]["declarations"].append(
+        payload["groups"]["member_traits"]["hidden_role"] = ["agent:secret"]
+        agent_members(payload).append(
             {
                 "id": "secret",
                 "readable_by": ["engine"],
                 "writable_by": ["engine"],
-                "scope": "agent",
                 "type": "scalar",
                 "lifetime": "episode",
-                "semantic_type": "custom",
+                "expression": None,
                 "exposed_to": [],
                 "initial_value": 0.0,
                 "normalization": None,
@@ -127,7 +133,7 @@ def _add_unpublished(pack: Path, *, unexposed: bool) -> None:
             }
         )
 
-    _edit(pack / "variables.yaml", secret)
+    _edit(pack / "groups.yaml", secret)
 
 
 # --------------------------------------------------------------------------- compile outcomes
@@ -148,12 +154,12 @@ def test_ship_a_compiles_under_none_because_its_traits_differ():
     [
         pytest.param({}, id="no-traits"),
         # Equal trait sets: a shared role does not tell two things apart.
-        pytest.param({"burned_by_moving": ["fuel", "hull"]}, id="one-role-for-both"),
+        pytest.param({"burned_by_moving": ["agent:fuel", "agent:hull"]}, id="one-role-for-both"),
     ],
 )
 def test_ship_a_refuses_under_none_when_fuel_and_hull_carry_equal_traits(tmp_path, traits):
     pack = _copy(tmp_path, SHIP_A, "ship")
-    _set_traits(pack / "variables.yaml", "variables", traits)
+    _set_members(pack, traits)
     message = _refusal(pack, "L1_none")
     assert message.startswith("Variable 'fuel' and Variable 'hull' are identical as this brain sees them.")
     assert "and its traits, not its name" in message
@@ -189,24 +195,28 @@ def test_an_affordance_scope_row_carries_its_variable_traits_never_its_affordanc
     pack = _copy(tmp_path, SHIP_A, "ship")
 
     def add_stock(payload: dict[str, Any]) -> None:
-        payload["variables"]["traits"]["stocked"] = ["stock"]
-        payload["variables"]["declarations"].append(
-            {
-                "id": "stock",
-                "readable_by": ["engine", "agent"],
-                "writable_by": ["engine"],
-                "scope": "affordance",
-                "type": "scalar",
-                "lifetime": "episode",
-                "semantic_type": "custom",
-                "exposed_to": ["agent"],
-                "initial_value": {"REFUEL": 0.5, "REPAIR": 0.25},
-                "normalization": {"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True},
-                "bounds": None,
-            }
-        )
+        payload["groups"]["member_traits"]["stocked"] = ["REFUEL:stock", "REPAIR:stock"]
+        initial = {"REFUEL": 0.5, "REPAIR": 0.25}
+        for owner in payload["groups"]["groups"]:
+            if owner["kind"] != "affordance":
+                continue
+            owner["members"].append(
+                {
+                    "id": "stock",
+                    "readable_by": ["engine", "agent"],
+                    "writable_by": ["engine"],
+                    "type": "scalar",
+                    "lifetime": "episode",
+                    "expression": None,
+                    "semantic_type": "custom",
+                    "exposed_to": ["agent"],
+                    "initial_value": initial[owner["name"]],
+                    "normalization": {"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True},
+                    "bounds": None,
+                }
+            )
 
-    _edit(pack / "variables.yaml", add_stock)
+    _edit(pack / "groups.yaml", add_stock)
     spec = _compile(pack).get_level("L0_learned").token_spec
     variables = spec.traits["variable_element"]
     carried = {
@@ -245,7 +255,7 @@ def test_a_trait_parameter_exists_exactly_for_each_published_type_and_trait(tmp_
 
 def test_traits_named_like_parameter_dict_attributes_build_and_train_one_step(tmp_path):
     pack = _copy(tmp_path, SHIP_A, "ship")
-    _set_traits(pack / "variables.yaml", "variables", {"items": ["fuel"], "type": ["hull"]})
+    _set_members(pack, {"items": ["agent:fuel"], "type": ["agent:hull"]})
     level = _compile(pack).get_level("L1_none")
     torch.manual_seed(0)
     network = QNetwork(level.brain, obs_dim=level.token_spec.total_dims, action_dim=3, token_spec=level.token_spec)
@@ -319,6 +329,7 @@ def test_the_observation_schema_names_traits_only_where_a_published_token_carrie
     assert _schema_traits(unpublished.token_spec) == {}
     bare = _copy(tmp_path, hidden, "bare")
     _set_traits(bare / "variables.yaml", "variables", {})
+    _set_members(bare, {})
     _set_traits(bare / "effects.yaml", "effects", {})
     _set_traits(bare / "levels" / "L0_learned" / "affordances.yaml", "affordances", {})
     untraited = _compile(bare).get_level("L0_learned")
@@ -430,6 +441,7 @@ def _spatial_ship(tmp_path: Path) -> TokenSpec:
     shutil.copy(SUMS_ONLY / "stratum.yaml", pack / "stratum.yaml")
     arena = {
         "arena": {
+            "max_structure_regions": 0,
             "blocked": [],
             "axes": [{"size": 5, "boundary": "clamp"}, {"size": 5, "boundary": "clamp"}],
             "zones": {},
@@ -474,7 +486,7 @@ def test_check_names_each_trait_carried_once_and_each_trait_nothing_published_ca
     # GONE is declared in the pack's vocabulary and never enabled: its token is never published.
     for level in ("L0_learned", "L1_none"):
         _edit(pack / "levels" / level / "affordances.yaml", gone)
-    _edit(pack / "environment.yaml", lambda payload: payload["environment"]["affordances"].append({"name": "GONE"}))
+    _edit(pack / "groups.yaml", lambda payload: payload["groups"]["groups"].append(group("GONE", "affordance", [])))
     lines = _check(pack, "L1_none", capsys)
     trait_lines = [line for line in lines if line.startswith("Trait")]
     assert trait_lines == [
@@ -506,7 +518,7 @@ def test_a_flat_brain_reports_the_traits_it_never_reads(tmp_path, capsys):
             "description": "flat",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "none"},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     )
     (pack / "brain.yaml").write_text(yaml.safe_dump({"brain": flat.model_dump(mode="json")}, sort_keys=False))
@@ -535,10 +547,10 @@ def test_a_linear_mean_brain_can_use_traits_on_tokens_whose_presence_varies(tmp_
     pack = _copy(tmp_path, SUMS_ONLY, "partial")
 
     def partial(payload: dict[str, Any]) -> None:
-        payload["curriculum"]["active_vision"] = "partial"
-        payload["curriculum"]["vision_range"] = 0.5
+        payload["level"]["active_vision"] = "partial"
+        payload["level"]["vision_range"] = 0.5
 
-    _edit(pack / "levels" / "L1_sums_only_traits" / "curriculum.yaml", partial)
+    _edit(pack / "levels" / "L1_sums_only_traits" / "level.yaml", partial)
     lines = _check(pack, "L1_sums_only_traits", capsys)
     assert any(line.startswith("Brain reads sums only") for line in lines)
     assert not any(line.startswith("Traits this brain cannot use") for line in lines)

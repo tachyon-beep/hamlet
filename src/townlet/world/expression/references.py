@@ -9,8 +9,8 @@ reference to state one way:
   variable is this world's per-affordance row). An engine-provided name (``tick``,
   ``agent_id``) or a pipeline-local name (``intensity``) is also bare.
 - ``item.x``: the state of the item the context is bound to (an item interaction, an
-  item-scoped effect, an inventory loop). It is the only qualifier, because an item is
-  the only second entity a context can have: under S1 a world has one agent.
+  item-scoped effect, a collection loop). A collection operand is a separate
+  syntactic position. Its path names a collection member, never a state read.
 
 The grammar is shared by compile time (``townlet.vfs.namespace.Namespace``, which
 resolves a spelling against the symbol table and refuses every other spelling with the
@@ -25,6 +25,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 __all__ = [
+    "BATCH_ROW_REFERENCE_TYPES",
+    "COLLECTION_OPERANDS",
+    "ITEM_PREDICATES",
     "EFFECT_LOCALS",
     "ENGINE_AGENT_ID",
     "ENGINE_TICK",
@@ -37,12 +40,20 @@ __all__ = [
     "IDENTIFIER_START_CHARS",
     "ITEM_ROOT",
     "LEGACY_ROOTS",
+    "REFERENCE_TYPES",
     "RESERVED_NAMES",
     "Reference",
     "ReferenceKind",
     "is_identifier",
     "parse_reference",
+    "split_collection_path",
 ]
+
+BATCH_ROW_REFERENCE_TYPES = frozenset({"agent_ref", "item_ref"})
+"""References into the batch. A stored row belongs to the writing world or is null."""
+
+REFERENCE_TYPES = BATCH_ROW_REFERENCE_TYPES | {"affordance_ref", "effect_ref"}
+"""All nullable reference types. Each stores -1 for null and an integer row when assigned."""
 
 IDENTIFIER_START_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_"
 IDENTIFIER_BODY_CHARS = IDENTIFIER_START_CHARS + "0123456789"
@@ -84,11 +95,35 @@ EFFECT_LOCALS: dict[str, str] = {"intensity": "float", "elapsed_ticks": "float",
 ENTITY_SELF = "self"
 ENTITY_TARGET = "target"
 ENTITY_NAMES: frozenset[str] = frozenset({ENTITY_SELF, ENTITY_TARGET})
-"""The two entities a pipeline context binds, named by a ``spawn_effect`` target, a ``spawn_item``
-position and the item-state read qualifier (``self.<x>``, ``target.<x>``)."""
+"""The entities named by a ``spawn_effect`` target or a ``spawn_item`` position."""
 
-RESERVED_NAMES: frozenset[str] = frozenset({ENGINE_TICK, ENGINE_AGENT_ID, *EFFECT_LOCALS, *ENTITY_NAMES})
-"""Every bare name the engine or a pipeline binds, and the two entity names. A registry variable may
+ITEM_PREDICATES = frozenset({"located", "placed"})
+"""Predicates on the bound item, independent of its memberships."""
+
+COLLECTION_OPERANDS: dict[str, str | None] = {
+    "count": "group",
+    "capacity": None,
+    "contains": ITEM_ROOT,
+    "occupied": "slot",
+    **dict.fromkeys(sorted(ITEM_PREDICATES)),
+}
+"""The second operand, if any. The first names a collection path or the bound item."""
+
+
+def split_collection_path(path: str) -> tuple[str | None, str]:
+    """Return the dynamic owner role, if any, and the declared storage path.
+
+    A loop changes ``item`` to the current element and keeps ``self`` as the original
+    item. Either role can refer to the same member declaration on a different instance.
+    """
+    root, separator, member = path.partition(".")
+    if separator and root in (ITEM_ROOT, ENTITY_SELF):
+        return root, f"{ITEM_ROOT}.{member}"
+    return None, path
+
+
+RESERVED_NAMES: frozenset[str] = frozenset({ENGINE_TICK, ENGINE_AGENT_ID, *EFFECT_LOCALS, *ENTITY_NAMES, *COLLECTION_OPERANDS})
+"""Bare names for the engine, pipeline locals, entities and collection reads. A registry variable may
 not take one: its bare spelling would name two things (``VariableDeclaration`` refuses it at the
 declaration line)."""
 

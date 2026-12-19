@@ -16,7 +16,6 @@ def test_expression_result_must_match_runtime_scope_shape(scope, expression):
         scope=scope,
         type="scalar",
         lifetime="episode",
-        semantic_type="custom",
         exposed_to=[],
         bounds=None,
         initial_value=0.0,
@@ -39,7 +38,7 @@ def test_agent_expression_static_dependency_retains_batched_shape():
             scope="agent",
             type="scalar",
             lifetime="episode",
-            semantic_type="custom",
+            expression=None,
             exposed_to=[],
             bounds=None,
             initial_value=2.0,
@@ -51,7 +50,6 @@ def test_agent_expression_static_dependency_retains_batched_shape():
             scope="agent",
             type="scalar",
             lifetime="episode",
-            semantic_type="custom",
             exposed_to=[],
             bounds=None,
             initial_value=0.0,
@@ -68,7 +66,7 @@ def test_build_dependency_graph_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
+            expression=None,
             id="day_count",
             type="scalar",
             bounds=None,
@@ -80,7 +78,7 @@ def test_build_dependency_graph_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
+            expression=None,
             id="hour",
             type="scalar",
             bounds=None,
@@ -108,7 +106,7 @@ def test_build_dependency_graph_with_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
+            expression=None,
             id="hour",
             type="scalar",
             bounds=None,
@@ -120,7 +118,6 @@ def test_build_dependency_graph_with_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="is_night",
             type="bool",
             expression="hour % 24 >= 18",
@@ -142,7 +139,7 @@ def test_build_dependency_graph_nested_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
+            expression=None,
             id="a",
             type="scalar",
             bounds=None,
@@ -154,7 +151,6 @@ def test_build_dependency_graph_nested_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="b",
             type="scalar",
             expression="a + 1",
@@ -167,7 +163,6 @@ def test_build_dependency_graph_nested_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="c",
             type="scalar",
             expression="b + 1",
@@ -190,7 +185,6 @@ def test_detect_circular_dependency_simple():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="a",
             type="scalar",
             expression="b + 1",
@@ -203,7 +197,6 @@ def test_detect_circular_dependency_simple():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="b",
             type="scalar",
             expression="a + 1",
@@ -225,7 +218,6 @@ def test_detect_circular_dependency_complex():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="a",
             type="scalar",
             expression="c + 1",
@@ -238,7 +230,6 @@ def test_detect_circular_dependency_complex():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="b",
             type="scalar",
             expression="a + 1",
@@ -251,7 +242,6 @@ def test_detect_circular_dependency_complex():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="c",
             type="scalar",
             expression="b + 1",
@@ -273,7 +263,7 @@ def test_topological_sort_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
+            expression=None,
             id="a",
             type="scalar",
             bounds=None,
@@ -285,7 +275,7 @@ def test_topological_sort_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
+            expression=None,
             id="b",
             type="scalar",
             bounds=None,
@@ -306,7 +296,6 @@ def test_topological_sort_linear_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="c",
             type="scalar",
             expression="b + 1",
@@ -319,7 +308,7 @@ def test_topological_sort_linear_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
+            expression=None,
             id="a",
             type="scalar",
             bounds=None,
@@ -331,7 +320,6 @@ def test_topological_sort_linear_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="b",
             type="scalar",
             expression="a + 1",
@@ -353,7 +341,6 @@ def test_compile_variable_with_expression():
     var = VariableDeclaration(
         readable_by=["engine", "agent"],
         writable_by=["engine"],
-        semantic_type="custom",
         id="is_night",
         type="bool",
         expression="tick % 24 >= 18",
@@ -376,7 +363,7 @@ def test_compile_variable_with_initial_value():
     var = VariableDeclaration(
         readable_by=["engine", "agent"],
         writable_by=["engine"],
-        semantic_type="custom",
+        expression=None,
         id="day_count",
         type="scalar",
         bounds=None,
@@ -400,7 +387,6 @@ def test_compile_variable_type_mismatch():
     var = VariableDeclaration(
         readable_by=["engine", "agent"],
         writable_by=["engine"],
-        semantic_type="custom",
         id="invalid",
         type="bool",
         expression="tick + 1",
@@ -422,7 +408,6 @@ def test_compile_global_profile():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="c",
             type="scalar",
             expression="b + 1",
@@ -435,7 +420,7 @@ def test_compile_global_profile():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
+            expression=None,
             id="a",
             type="scalar",
             bounds=None,
@@ -447,7 +432,6 @@ def test_compile_global_profile():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="b",
             type="scalar",
             expression="a + 1",
@@ -470,7 +454,6 @@ def test_compile_agent_profile_with_bars():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
-            semantic_type="custom",
             id="avg_energy",
             type="scalar",
             expression="energy",
@@ -498,7 +481,7 @@ def test_agent_static_dependency_proves_a_batched_output():
             scope="agent",
             type="scalar",
             lifetime="episode",
-            semantic_type="custom",
+            expression=None,
             exposed_to=[],
             bounds=None,
             initial_value=2.0,
@@ -510,7 +493,6 @@ def test_agent_static_dependency_proves_a_batched_output():
             scope="agent",
             type="scalar",
             lifetime="episode",
-            semantic_type="custom",
             exposed_to=[],
             bounds=None,
             initial_value=0.0,
@@ -529,7 +511,7 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None, 
         "scope": scope,
         "type": type,
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         "initial_value": False if type == "bool" else 0.0,
@@ -555,8 +537,11 @@ def test_agent_expression_reads_globals_by_bare_name_without_a_dependency_edge()
 
 
 def test_agent_expression_over_a_global_alone_is_still_batch_shaped_at_compile():
-    """A global-only agent expression has no agent axis; the shape proof refuses it, naming `scope: global`."""
-    with pytest.raises(TypeCheckError, match="is agent-scope but its expression 'day_phase > 0.5' reads no per-agent state.*scope: global"):
+    """A global-only expression has no agent axis. The compiler points to world declarations."""
+    with pytest.raises(
+        TypeCheckError,
+        match=r"is agent-scope but its expression 'day_phase > 0\.5' reads no per-agent state.*Move 'flag' to variables\.declarations",
+    ):
         VFSProfileCompiler().compile_profile(
             [_declaration("flag", scope="agent", type="bool", expression="day_phase > 0.5")],
             cross_scope=[_declaration("day_phase", scope="global", expression="tick")],

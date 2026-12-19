@@ -30,13 +30,16 @@ from typing import Any, Protocol
 
 import torch
 
-from townlet.vfs.schema import VariableScope
-from townlet.world.expression.ast_nodes import ASTNode, PathAccess, Variable, read_paths
+from townlet.vfs.collections import CollectionSpec
+from townlet.vfs.schema import VariableScope, VariableShape, variable_element_shape
+from townlet.world.expression.ast_nodes import ASTNode, OperatorType, PathAccess, UnaryOp, Variable, read_paths
 from townlet.world.expression.checked import MAX_EXPRESSION_DEPTH
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
     REQUIRES_ACTIONS,
     REQUIRES_AGENT_ROSTER,
+    REQUIRES_COLLECTIONS,
+    REQUIRES_DAY_LENGTH,
     REQUIRES_HISTORY,
     REQUIRES_INTERACTIONS,
     REQUIRES_POSITIONS,
@@ -50,12 +53,14 @@ from townlet.world.expression.references import (
     ENGINE_AGENT_ID,
     ENGINE_TICK,
     ENTITY_NAMES,
+    ENTITY_SELF,
     ITEM_ROOT,
     LEGACY_ROOTS,
     RESERVED_NAMES,
     Reference,
     ReferenceKind,
     parse_reference,
+    split_collection_path,
 )
 from townlet.world.expression.types import element_rank
 
@@ -63,6 +68,7 @@ __all__ = [
     "AGENT_EXPRESSION",
     "ANY_ITEM",
     "EFFECT_LOCALS",
+    "EFFECT_DURATION",
     "ENGINE_AGENT_ID",
     "RESERVED_NAMES",
     "EFFECT_PIPELINE",
@@ -158,12 +164,10 @@ class Symbol:
 class ItemBinding:
     """The item a context is bound to.
 
-    ``profiles`` is the set of item profiles the bound item can have: one when it is
-    statically known (an item interaction binds its item type's ``vfs_profile``), and
-    None when the item is chosen at run time (an item-scoped effect, an inventory loop
-    element). Only state declared, with one type, in every candidate profile is
-    readable: for None that is the intersection over every declared profile, so a name
-    one profile lacks is refused at compile, never served to an item that does not have it.
+    ``profiles`` holds the names of the possible item groups. An item interaction
+    binds the group named by the item type's id. A collection loop binds
+    the groups in its member's ``holds``. None means any declared item group.
+    A read requires the same member name and type in every candidate group.
     """
 
     profiles: frozenset[str] | None
@@ -175,7 +179,7 @@ class ItemBinding:
 
 
 ANY_ITEM = ItemBinding(None)
-"""An item chosen at run time: the state every declared item profile shares is readable."""
+"""An unrestricted item binding reads the state every item group shares."""
 
 
 @dataclass(frozen=True)
@@ -185,6 +189,9 @@ class ReadContext:
     label: str = field(metadata={"identity": False})
     variable_scopes: frozenset[VariableScope]
     item: ItemBinding | None
+    #: The pipeline's original item. The AST records the chosen owner in the path,
+    #: and the enclosing command site determines this proof, even in a loop.
+    self_item: ItemBinding | None = field(metadata={"identity": False})
     engine: Mapping[str, str]
     locals: Mapping[str, str]
     carries: frozenset[str]
@@ -194,15 +201,16 @@ class ReadContext:
     affordance_row: bool
 
     def with_item(self, item: ItemBinding | None) -> ReadContext:
-        """This context bound to ``item`` (None: to no item)."""
-        return replace(self, item=item)
+        """Bind a pipeline's original item. Loop bodies replace only ``item``."""
+        return replace(self, item=item, self_item=item)
 
 
-_PROFILE_REQUIREMENTS = frozenset({REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS})
+_LEVEL_REQUIREMENTS = frozenset({REQUIRES_VARIABLE_BOUNDS, REQUIRES_DAY_LENGTH})
+_PROFILE_REQUIREMENTS = _LEVEL_REQUIREMENTS | {REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM}
 """What the profile evaluator serves every profile: the history rings, the agent and
 affordance positions with the substrate (the environment sets them before the instant-0
 evaluation at reset, so a position read is live from the first observation), one random
-stream per world, and the declared variable bounds. The agent profile is also served this
+stream per world, the declared variable bounds and the level clock. The agent profile is also served this
 step's interactions (``REQUIRES_INTERACTIONS``), which are per agent row and read as no
 interaction at reset. Nothing else carries them: a value evaluated from state alone,
 such as a potential, must not read the previous step's interactions."""
@@ -211,6 +219,7 @@ GLOBAL_EXPRESSION = ReadContext(
     label="a global variable expression",
     variable_scopes=frozenset({VariableScope.GLOBAL}),
     item=None,
+    self_item=None,
     engine={},
     locals={},
     carries=_PROFILE_REQUIREMENTS | {REQUIRES_AGENT_ROSTER},
@@ -218,14 +227,15 @@ GLOBAL_EXPRESSION = ReadContext(
     affordance_row=False,
 )
 """A global expression: globals by bare name, and this world's agents only through a reduction
-(``sum_agents(energy)``), the one place outside a transition rule an author may reduce."""
+(``sum_over(energy, where: true, empty: 0.0)``), the one place outside a transition rule an author may reduce."""
 AGENT_EXPRESSION = ReadContext(
     label="an agent variable expression",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
     item=None,
+    self_item=None,
     engine={},
     locals={},
-    carries=_PROFILE_REQUIREMENTS | {REQUIRES_INTERACTIONS},
+    carries=_PROFILE_REQUIREMENTS | {REQUIRES_INTERACTIONS, REQUIRES_COLLECTIONS},
     draw_rows="agent",
     affordance_row=False,
 )
@@ -243,9 +253,10 @@ TRANSITION_WRITE = ReadContext(
     label="a transition write or rule",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT, VariableScope.AFFORDANCE}),
     item=None,
+    self_item=None,
     engine={ENGINE_AGENT_ID: "int"},
     locals={},
-    carries=frozenset({REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS | {REQUIRES_RANDOM},
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -259,15 +270,16 @@ TRANSITION_RULE = replace(
 )
 """A transition rule: what an action write reads, plus this step's actions and interactions
 (``acted``, ``interacted``, ``completed``). A rule before the interaction phase reads no
-interaction of this step yet. A rule may reduce over this world's agents (``sum_agents``); the
+interaction of this step yet. A rule may reduce over this world's agents (``sum_over``); the
 compiler admits that only where the rule's target is global or affordance scope."""
 SPAWN_PREDICATE = ReadContext(
     label="an item spawn predicate",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
     item=None,
+    self_item=None,
     engine={},
     locals={},
-    carries=frozenset({REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS,
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -277,20 +289,22 @@ TERMINAL_PREDICATE = ReadContext(
     label="a terminal predicate or reward",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
     item=None,
+    self_item=None,
     engine={},
     locals={},
-    carries=frozenset({REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS,
     draw_rows="scalar",
     affordance_row=False,
 )
-ACTION_PREDICATE = replace(TERMINAL_PREDICATE, label="an action legality predicate")
+ACTION_PREDICATE = replace(TERMINAL_PREDICATE, label="an action legality predicate", carries=_LEVEL_REQUIREMENTS | {REQUIRES_COLLECTIONS})
 REWARD_TERM = ReadContext(
     label="a drive term",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
     item=None,
+    self_item=None,
     engine={},
     locals={},
-    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS | {REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS},
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -304,9 +318,10 @@ INTERACTION_PIPELINE = ReadContext(
     label="an interaction pipeline",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
     item=None,
+    self_item=None,
     engine={},
     locals={},
-    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS | {REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_COLLECTIONS},
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -323,13 +338,16 @@ EFFECT_PIPELINE = ReadContext(
     label="an effect pipeline",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
     item=None,
+    self_item=None,
     engine={},
     locals=EFFECT_LOCALS,
-    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS}),
+    carries=_LEVEL_REQUIREMENTS | {REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_COLLECTIONS},
     draw_rows="scalar",
     affordance_row=False,
 )
 """An effect of any scope; an item-scoped effect is ``with_item(ANY_ITEM)``."""
+EFFECT_DURATION = replace(EFFECT_PIPELINE, label="an effect duration", locals={"intensity": "float"})
+"""The incoming intensity is available before an instance has timers or any hook has run."""
 
 _WRITABLE_KINDS = frozenset({SymbolKind.VARIABLE, SymbolKind.ITEM_STATE})
 """What a write may target: state. An engine name or a pipeline local is read-only."""
@@ -337,18 +355,12 @@ _WRITABLE_KINDS = frozenset({SymbolKind.VARIABLE, SymbolKind.ITEM_STATE})
 _LEGACY_ENTITY_QUALIFIERS = frozenset({*ENTITY_NAMES, "global", "agent"})
 
 
-class _RegistryVariable(Protocol):
+class _RegistryVariable(VariableShape, Protocol):
     @property
     def id(self) -> str: ...
 
     @property
     def scope(self) -> VariableScope | str: ...
-
-    @property
-    def type(self) -> str: ...
-
-    @property
-    def shape(self) -> list[int] | None: ...
 
 
 class _ItemVariable(Protocol):
@@ -373,7 +385,7 @@ class Namespace:
         variables: Iterable[tuple[str, VariableScope | str, str, tuple[int, ...]]],
         item_profiles: Mapping[str, Mapping[str, str]],
     ) -> None:
-        """``variables`` are ``(id, scope, declared type)`` registry variables; ``item_profiles`` maps each
+        """``variables`` are ``(id, scope, declared type, element shape)`` registry variables; ``item_profiles`` maps each
         item profile to its state ``{name: declared type}``.
 
         The engine clock ``tick`` is an engine name, not a variable: a ``tick`` entry in
@@ -381,12 +393,18 @@ class Namespace:
         name refuses here as well as at its declaration.
         """
         self.function_facts: FunctionFacts | None = None
+        self.collections: tuple[CollectionSpec, ...] = ()
+        self.item_groups: tuple[str, ...] = ()
+        self.write_target: Symbol | None = None
+        self.widths: dict[str, int] = {}
         self._variables: dict[str, Symbol] = {}
         for name, scope, declared_type, shape in variables:
             if name == ENGINE_TICK:
                 continue
             if name in RESERVED_NAMES:
                 raise ValueError(f"Variable '{name}' takes a reserved engine or pipeline-local name")
+            if shape:
+                self.widths[name] = shape[-1]
             self._variables[name] = Symbol(
                 SymbolKind.VARIABLE,
                 name,
@@ -405,6 +423,64 @@ class Namespace:
         namespace.function_facts = facts
         return namespace
 
+    def with_collections(self, *, collections: tuple[CollectionSpec, ...], item_groups: tuple[str, ...]) -> Namespace:
+        """Bind all possible owners, including groups that have no variable members."""
+        namespace = copy(self)
+        namespace.collections = collections
+        namespace.item_groups = item_groups
+        namespace._item_profiles = {group: {} for group in item_groups} | self._item_profiles
+        return namespace
+
+    def collection(self, path: str, context: ReadContext) -> CollectionSpec:
+        """Prove the path's slot count and target groups for every possible owner.
+
+        For a relative path, the returned declaration describes the shared type.
+        The actual owner is always the bound instance at execution.
+        """
+        if REQUIRES_COLLECTIONS not in context.carries:
+            raise ValueError(f"{context.label} does not carry {REQUIRES_COLLECTIONS}")
+        role, storage_path = split_collection_path(path)
+        matches = [spec for spec in self.collections if spec.path == storage_path]
+        if role is None:
+            if not matches:
+                raise ValueError(f"unknown collection {path!r}")
+            if len(matches) > 1:
+                raise ValueError(f"ambiguous collection {path!r}")
+            return matches[0]
+
+        binding = context.item
+        if role == ENTITY_SELF:
+            binding = context.self_item
+            if binding is None:
+                raise ValueError(f"collection {path!r} requires an original item owner")
+        if binding is None:
+            raise ValueError(f"collection {path!r} requires a bound item")
+        owners = self.item_groups
+        if binding.profiles is not None:
+            owners = tuple(sorted(binding.profiles))
+        if not owners:
+            raise ValueError(f"collection {path!r} has no possible item owners")
+        by_owner: dict[str, CollectionSpec] = {}
+        for spec in matches:
+            if spec.kind != "item" or spec.owner in by_owner:
+                raise ValueError(f"ambiguous collection {path!r}")
+            by_owner[spec.owner] = spec
+        missing = sorted(set(owners) - by_owner.keys())
+        if missing:
+            raise ValueError(f"collection {path!r} is missing from candidate item groups {missing}")
+        first = by_owner[owners[0]]
+        for owner in owners[1:]:
+            other = by_owner[owner]
+            if other.capacity != first.capacity or set(other.holds) != set(first.holds):
+                raise ValueError(f"collection {path!r} needs the same capacity and holds in every candidate item group {sorted(owners)}")
+        return first
+
+    def for_write(self, path: str) -> Namespace:
+        """Bind the destination of one command value while proving its element width."""
+        namespace = copy(self)
+        namespace.write_target = self.variable(path)
+        return namespace
+
     @classmethod
     def of_registry(cls, variables: Iterable[_RegistryVariable], *, item_profiles: Mapping[str, _ItemProfile]) -> Namespace:
         """The namespace of a compiled roster: the registry's variables (``VFSCompiler.build_runtime_variables``)
@@ -414,7 +490,7 @@ class Namespace:
         through this one constructor, from the same compiled products.
         """
         return cls(
-            variables=[(variable.id, variable.scope, variable.type, tuple(variable.shape or ())) for variable in variables],
+            variables=[(variable.id, variable.scope, variable.type, variable_element_shape(variable)) for variable in variables],
             item_profiles={
                 name: {variable.name: variable.type for variable in profile.variables} for name, profile in item_profiles.items()
             },
@@ -489,12 +565,14 @@ class Namespace:
         entry = self.entries(context).get(path)
         if entry is not None:
             return entry
-        raise SpellingError(self._refusal(path, context))
+        raise SpellingError(self._refusal(path, context, write=False))
 
     def resolve_write(self, path: str, context: ReadContext) -> Symbol:
         """What a write target ``path`` names; raises ``SpellingError`` for a spelling ``context`` refuses or a
         name that is no state (an engine name such as ``tick`` or ``agent_id``, a pipeline local)."""
-        symbol = self.resolve(path, context)
+        symbol = self.entries(context).get(path)
+        if symbol is None:
+            raise SpellingError(self._refusal(path, context, write=True))
         if symbol.kind not in _WRITABLE_KINDS:
             raise SpellingError(f"'{path}', the {symbol.kind}, which is no state a write can change.")
         if symbol.own_row:
@@ -508,9 +586,9 @@ class Namespace:
         """Why ``context`` refuses ``path``, naming the one spelling to use; None when it reads it."""
         if path in self.entries(context):
             return None
-        return self._refusal(path, context)
+        return self._refusal(path, context, write=False)
 
-    def _refusal(self, path: str, context: ReadContext) -> str:
+    def _refusal(self, path: str, context: ReadContext, *, write: bool) -> str:
         entries = self.entries(context)
         intended = self._intended(path, context)
         if intended is not None and intended.spelling != path:
@@ -532,6 +610,8 @@ class Namespace:
         reference = parse_reference(path)
         if reference is None or reference.kind != ReferenceKind.NAME:
             return f"'{path}' is not a reference {context.label} can read. {SPELLING_RULE}"
+        if write:
+            return f"'{path}' names no variable. Check the spelling of this undeclared write target in {context.label}. {SPELLING_RULE}"
         return f"'{path}' names no variable or item state {context.label} can read. {SPELLING_RULE}"
 
     def _declaring_profiles(self, name: str) -> list[str]:
@@ -557,16 +637,18 @@ class Namespace:
             if context.item is None:
                 return (
                     f"but {context.label} is bound to no item ('item.' names the item of an item interaction, an "
-                    "item-scoped effect or an inventory loop)."
+                    "item-scoped effect or a collection loop)."
                 )
             if context.item.profiles is None:
                 return (
-                    f"which only item profile(s) {declared} declare. {context.label.capitalize()} may be bound to an item "
-                    "of any profile (an item-scoped effect or an inventory loop), so it reads only state every item "
-                    "profile declares with one type."
+                    f"which is declared by item groups [{declared}]. {context.label.capitalize()} can bind any item. "
+                    f"Declare '{symbol.name}' with the same type in every item group."
                 )
             bound = ", ".join(sorted(context.item.profiles))
-            return f"which the bound item's profile ({bound}) does not declare (declared by item profile(s) {declared})."
+            return (
+                f"which is declared by item groups [{declared}]. "
+                f"Declare '{symbol.name}' with the same type in each candidate item group [{bound}]."
+            )
         assert symbol.scope is not None
         if context is GLOBAL_EXPRESSION and symbol.scope == VariableScope.AGENT:
             reduce = reduction_suggestion(symbol.name, symbol.type)
@@ -615,11 +697,17 @@ class Namespace:
 def reduction_suggestion(text: str, value_type: str) -> str:
     """The reductions that make an agent-shaped ``text`` one value per world, chosen by its type, never its name."""
     if value_type in {"int", "float"}:
+        empty = {"int": "0", "float": "0.0"}[value_type]
         return (
-            f" Reduce it over this world's agents: sum_agents({text}), min_agents({text}), max_agents({text}) " f"or mean_agents({text})."
+            f" Reduce it over this world's agents with sum_over({text}, where: true, empty: {empty}), "
+            f"min_over({text}, where: true, empty: {empty}), max_over({text}, where: true, empty: {empty}) "
+            f"or mean_over({text}, where: true, empty: 0.0)."
         )
     if value_type == "bool":
-        return f" Reduce it over this world's agents: any_agents({text}) or all_agents({text})."
+        return (
+            f" Reduce it over this world's agents with any_over({text}, where: true, empty: false) "
+            f"or all_over({text}, where: true, empty: true)."
+        )
     return ""
 
 
@@ -708,6 +796,12 @@ class _CompiledVariable(Protocol):
     @property
     def lifetime(self) -> str: ...
 
+    @property
+    def type(self) -> str: ...
+
+    @property
+    def result_type(self) -> str | None: ...
+
 
 class _CompiledProfile(Protocol):
     @property
@@ -728,11 +822,18 @@ def expression_sources(profiles: Sequence[_CompiledProfile | None]) -> dict[str,
         for variable in profile.variables:
             if variable.ast is None:
                 continue
-            context_call = unserved_requirement(variable.ast, frozenset())
+            # Every consumer runs on the same level clock as the profile. A window
+            # can therefore expand at the read site like any other pure expression.
+            context_call = unserved_requirement(variable.ast, frozenset({REQUIRES_DAY_LENGTH}))
             expansion = None
             if context_call is None:
                 try:
-                    expansion = _expand_reads(variable.ast, sources, enclosing_depth=0)
+                    # Reading the profile's stored scalar converts an integer expression
+                    # to float32. Preserve that conversion before the consumer's arithmetic.
+                    ast = variable.ast
+                    if variable.type == "float" and variable.result_type == "int":
+                        ast = UnaryOp(OperatorType.STORAGE_FLOAT32, ast)
+                    expansion = _expand_reads(ast, sources, enclosing_depth=0)
                 except ExpansionDepthError:
                     pass  # Refuse at the site that consumes the expansion.
             sources[variable.name] = ExpressionSource(expansion, variable.lifetime, context_call)

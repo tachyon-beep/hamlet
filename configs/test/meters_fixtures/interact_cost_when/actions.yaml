@@ -1,8 +1,9 @@
 actions:
   version: '1.0'
   custom_actions:
-  - {name: WAIT, when: 'true', description: Do nothing, commands: []}
+  - {source_affordance: null, writes: [], name: WAIT, when: 'true', description: Do nothing, commands: []}
   - name: BUY
+    source_affordance: null
     when: gold >= 2.0
     description: Spend gold for energy
     writes:

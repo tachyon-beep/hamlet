@@ -13,11 +13,10 @@ from unittest.mock import patch
 
 import pytest
 import torch
-import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME, copy_authored_config
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
@@ -37,7 +36,7 @@ def _variable(var_id: str, *, scope: str, lifetime: str, initial_value: float) -
         "scope": scope,
         "type": "scalar",
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         "initial_value": initial_value,
@@ -47,7 +46,9 @@ def _variable(var_id: str, *, scope: str, lifetime: str, initial_value: float) -
 def _advance(var_id: str, expression: str) -> dict[str, object]:
     return {
         "variable_id": var_id,
-        "effect": "advance",
+        "phase": None,
+        "priority": None,
+        "telemetry_label": "advance",
         "expression": expression,
         "composition": "additive_delta",
         "condition": None,
@@ -59,19 +60,20 @@ def _author_pack(destination: Path, *, season_initial: float = 0.0) -> Path:
     """The episode-lanes pack plus a persistent global, a persistent agent variable and an
     episode-lifetime control, all advanced once per tick by one transition rule."""
     pack = copy_authored_config(destination, lifespan=LIFESPAN, num_agents=NUM_AGENTS)
-    variables_path = pack / "variables.yaml"
-    payload = yaml.safe_load(variables_path.read_text())
-    payload["variables"]["declarations"] += [
-        _variable("season", scope="global", lifetime="persistent", initial_value=season_initial),
-        _variable("standing", scope="agent", lifetime="persistent", initial_value=0.0),
-        _variable(EPISODE, scope="global", lifetime="episode", initial_value=0.0),
-    ]
-    variables_path.write_text(yaml.safe_dump(payload, sort_keys=False))
+    append_members(
+        pack,
+        [
+            _variable("season", scope="global", lifetime="persistent", initial_value=season_initial),
+            _variable("standing", scope="agent", lifetime="persistent", initial_value=0.0),
+            _variable(EPISODE, scope="global", lifetime="episode", initial_value=0.0),
+        ],
+    )
     rules = {
         "version": "1.0",
         "rules": [
             {
                 "id": "advance_world",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": None,
                 "writes": [
@@ -94,7 +96,6 @@ def _runner(pack: Path, tmp_path: Path) -> DemoRunner:
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=4,
         level_name=LEVEL_NAME,
-        world_roster=WorldRosterDeclaration(tuple(f"authored-lane-{i}" for i in range(NUM_AGENTS))),
     )
 
 
@@ -198,9 +199,10 @@ def test_a_mismatched_pack_is_refused_before_any_state_is_applied(tmp_path: Path
 def _server(pack: Path, checkpoint_dir: Path):
     from townlet.demo.live_inference import LiveInferenceServer
 
+    run = read_training_run(checkpoint_dir.parent / "training.db")
     server = LiveInferenceServer(
-        source_run_id=read_training_run(checkpoint_dir.parent / "training.db").run_id,
-        world_roster=WorldRosterDeclaration(tuple(f"authored-lane-{i}" for i in range(NUM_AGENTS))),
+        source_run_id=run.run_id,
+        world_roster=run.world_roster,
         checkpoint_dir=checkpoint_dir,
         level_name=LEVEL_NAME,
         port=8799,

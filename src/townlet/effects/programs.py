@@ -1,8 +1,17 @@
 """Device-independent lifecycle programs consumed by the runtime."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from townlet.config.items_config import CollectionSource, GroundSource
+    from townlet.vfs.collections import CollectionSpec
+    from townlet.world.expression.checked import Expr
 
 from townlet.effects.schema import CommandNode
+from townlet.identity import identity
 
 
 @dataclass
@@ -23,29 +32,44 @@ class CompiledItemType:
     """
 
     id: str
-    vfs_profile: str
+    item_profile: str
+    capacity: int
     duration: int | None
     cooldown: int | None
     name: str | None
     icon: str | None
-    tags: tuple[str, ...]
-    exclusive: bool
+    programs: dict[str, list[CommandNode]]
 
-    # Pre-compiled Effects commands (ready for CommandExecutor)
-    compiled_on_pickup: list[CommandNode]
-    compiled_on_use: list[CommandNode]
-    compiled_on_drop: list[CommandNode]
-    compiled_local_commands: dict[str, list[CommandNode]]
-    compiled_inventory_commands: dict[str, list[CommandNode]]
+
+def item_behavior(item_type: CompiledItemType) -> dict[str, str]:
+    """Compare the typed programs each group exposes, including their names."""
+    return {
+        "duration": identity(item_type.duration),
+        "cooldown": identity(item_type.cooldown),
+        "programs": identity(item_type.programs),
+    }
+
+
+@dataclass(frozen=True)
+class CompiledObjectAction:
+    """A checked selection over the providers of one named program."""
+
+    name: str
+    source: GroundSource | CollectionSource
+    where: Expr
+    run: str
 
 
 @dataclass(frozen=True)
 class ItemCatalogProgram:
-    """Compiled item definitions and per-world inventory and ground capacities."""
+    """Spatial limits and observations are independent of storage and action selection."""
 
     item_types: tuple[CompiledItemType, ...]
     max_items_in_world: int
-    max_items_per_agent: int
+    arena_capacity: int
+    collections: tuple[CollectionSpec, ...]
+    projection: str | None
+    actions: tuple[CompiledObjectAction, ...]
 
 
 @dataclass(frozen=True)

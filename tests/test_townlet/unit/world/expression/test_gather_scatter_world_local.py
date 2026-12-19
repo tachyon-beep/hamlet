@@ -14,9 +14,11 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from townlet.effects.compiler import CommandCompiler
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.vfs.namespace import EFFECT_PIPELINE, Namespace
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef
 from townlet.world.expression.type_checker import TypeCheckError
@@ -98,3 +100,15 @@ def test_an_index_outside_the_element_axis_refuses() -> None:
     command = _modify("pick", "gather(inv, 3)")
     with pytest.raises(ValueError, match=r"outside its domain in worlds \(2,\)"):
         _world2_pipeline(torch.zeros(3, 3), command)
+
+
+def test_standalone_commands_use_registry_dimensions_for_call_inputs_and_outputs() -> None:
+    registry = _registry(torch.zeros(3, 3))
+    namespace = Namespace.of_registry(registry.variables.values(), item_profiles={})
+    compiler = CommandCompiler(namespace, context=EFFECT_PIPELINE, time_enabled=False, expressions={})
+    for target, expression in (("pick", "gather(normalize(inv), 3)"), ("inv", "normalize(one_hot(0, 2))")):
+        with pytest.raises(TypeCheckError, match="width"):
+            compiler.compile_command(CommandNode(type=CommandType.MODIFY, path=target, value_expr=expression))
+    command = compiler.compile_command(CommandNode(type=CommandType.MODIFY, path="inv", value_expr="normalize(one_hot(2, 3))"))
+    CommandExecutor().execute(command, ExecutionContext(vfs_registry=registry, target_index=2))
+    assert registry.get("inv", reader="engine").tolist() == [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 1.0]]

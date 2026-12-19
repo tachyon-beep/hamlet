@@ -1,9 +1,9 @@
 """Lower a level's drive to a compiled reward program and evaluate it per world.
 
-The program is a list of checked terms, each booked to the extrinsic or the shaping ledger
-column, plus the intrinsic weight. The compiler lowers it once per level from the drive
-declaration's authored terms, checking each expression at its own origin; the artifact carries
-it and re-lowers it on load; the runtime evaluates it and compiles nothing.
+The drive supplies the extrinsic and shaping terms. The learner supplies
+``intrinsic.weight`` and the discount for potential shaping. The compiler checks
+each expression at its own origin and lowers the program once per level. The
+artifact carries the program and re-lowers it on load. The runtime evaluates it.
 
 Per world, on one transition (S1: every operation is per row):
 
@@ -25,13 +25,14 @@ from typing import Any, Literal
 import torch
 
 from townlet.config.drive_config import DriveConfig, DriveTerm, PotentialTerm, StepTerm, TerminalTerm
+from townlet.config.intrinsic_config import IntrinsicStrategyConfig
 from townlet.environment.reward_ledger import NonFiniteRewardError
 from townlet.universe.ast_codec import encode_ast
 from townlet.universe.compilers.expressions import level_namespace
 from townlet.universe.compilers.terminals import CompiledTerminals
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap
 from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import REWARD_POTENTIAL, REWARD_TERM, Namespace, ReadContext, Symbol
@@ -43,7 +44,7 @@ from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.domain import ExpressionDomainError
 from townlet.world.expression.evaluator import BoundLiterals, Evaluator, FoldedEvaluator, same_device
 from townlet.world.expression.frame import Frame
-from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_POSITIONS
+from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_DAY_LENGTH, REQUIRES_POSITIONS
 
 Ledger = Literal["extrinsic", "shaping"]
 TermKind = Literal["step", "terminal", "potential"]
@@ -88,6 +89,11 @@ class CompiledRewards:
     @property
     def potential_reads(self) -> frozenset[Symbol]:
         return frozenset(read for term in self.potentials for read in term.value.reads)
+
+    @property
+    def uses_day_length(self) -> bool:
+        """Whether any payout expression depends on the resolved day length."""
+        return any(REQUIRES_DAY_LENGTH in _requirements(expr.ast) for expr in self._exprs())
 
     def uses_positions(self, *, potentials_only: bool) -> bool:
         if potentials_only:
@@ -311,7 +317,7 @@ class RewardRuntime:
                 weight = torch.ones(self.worlds, device=self.device)
             else:
                 weight = self._evaluate(
-                    context, evaluator, program.weight, site="drive:intrinsic.weight", term="intrinsic", live=stepping, draws=instant
+                    context, evaluator, program.weight, site="learner:intrinsic.weight", term="intrinsic", live=stepping, draws=instant
                 )
                 intrinsic = intrinsic * weight
                 if id(program.weight) in self._literals:
@@ -400,6 +406,9 @@ class _Lowering:
         self.experiment_dir = experiment_dir
         self.source_map = source_map
         self.prefix = f"levels/{level}/drive:"
+        self.day_length: int | None = None
+        if namespace.function_facts is not None:
+            self.day_length = namespace.function_facts.day_lengths[level]
         self.problems: list[CompilationMessage] = []
 
     def locate(self, key: str) -> tuple[Origin, str]:
@@ -443,7 +452,7 @@ class _Lowering:
         when = self.check(term.when, key, REWARD_TERM, "bool")
         if when is None:
             return None
-        truth = _constant_truth(when)
+        truth = _constant_truth(when, day_length=self.day_length)
         if truth is True:
             return _UNCONDITIONAL
         if truth is False:
@@ -482,7 +491,7 @@ class _Lowering:
         return None
 
 
-def _constant_truth(expr: Expr) -> bool | None:
+def _constant_truth(expr: Expr, *, day_length: int | None) -> bool | None:
     """The value of a gate that reads nothing and draws nothing, or None when it depends on the world."""
     if isinstance(expr.ast, Constant):
         return bool(expr.ast.value)
@@ -490,7 +499,19 @@ def _constant_truth(expr: Expr) -> bool | None:
         return None
     frame = Frame(1, ())
     context = ExecutionContext(
-        frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
+        frame,
+        {},
+        torch.device("cpu"),
+        None,
+        None,
+        None,
+        None,
+        None,
+        substrate=None,
+        variable_bounds=None,
+        interactions=None,
+        collection_read=None,
+        day_length=day_length,
     )
     try:
         value = Evaluator(frame, context).settled(expr.ast)
@@ -499,7 +520,7 @@ def _constant_truth(expr: Expr) -> bool | None:
     return bool(value.item())
 
 
-def lower_rewards(raw: RawConfigsV21, level_name: str, terminals: CompiledTerminals, *, source_map: SourceMap | None) -> CompiledRewards:
+def lower_rewards(raw: ParsedPack, level_name: str, terminals: CompiledTerminals, *, source_map: SourceMap | None) -> CompiledRewards:
     """The level's drive as a reward program, every term checked at its authored origin.
 
     A potential term's discount is the level learner's: both families are level families, in
@@ -507,6 +528,7 @@ def lower_rewards(raw: RawConfigsV21, level_name: str, terminals: CompiledTermin
     level = raw.levels[level_name]
     return lower_drive(
         level.drive,
+        curiosity=level.learner.intrinsic,
         level=level_name,
         namespace=level_namespace(raw, level_name),
         terminals=terminals,
@@ -519,6 +541,7 @@ def lower_rewards(raw: RawConfigsV21, level_name: str, terminals: CompiledTermin
 def lower_drive(
     drive: DriveConfig,
     *,
+    curiosity: IntrinsicStrategyConfig,
     level: str,
     namespace: Namespace,
     terminals: CompiledTerminals,
@@ -565,10 +588,10 @@ def lower_drive(
     intrinsic: Literal["none", "curiosity"] = "none"
     base_weight: float | None = None
     weight: Expr | None = None
-    if drive.intrinsic.strategy != "none":
+    if curiosity.strategy != "none":
         intrinsic = "curiosity"
-        base_weight = float(drive.intrinsic.base_weight)
-        weight = lowering.check(drive.intrinsic.weight, f"{prefix}intrinsic.weight", REWARD_TERM, "numeric")
+        base_weight = float(curiosity.base_weight)
+        weight = lowering.check(curiosity.weight, f"levels/{level}/learner:intrinsic.weight", REWARD_TERM, "numeric")
         if weight is not None and isinstance(weight.ast, Constant) and weight.ast.value == 1:
             weight = None  # literal 1.0: the published weight is ones and the intrinsic term is unscaled
 

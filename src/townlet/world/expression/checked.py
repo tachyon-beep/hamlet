@@ -21,7 +21,10 @@ from townlet.world.expression.ast_nodes import (
 )
 from townlet.world.expression.functions import (
     FUNCTION_SPECS,
+    REQUIRES_ACTIONS,
     REQUIRES_AGENT_ROSTER,
+    REQUIRES_COLLECTIONS,
+    REQUIRES_HISTORY,
     REQUIRES_POSITIONS,
     SHAPE_AGENT_REDUCTION,
     SHAPE_AGENT_ROWS,
@@ -30,7 +33,10 @@ from townlet.world.expression.functions import (
     arity_problem,
 )
 from townlet.world.expression.parser import BracketIndexError, ExpressionParser
+from townlet.world.expression.proofs import calls_requiring
+from townlet.world.expression.references import ITEM_PREDICATES
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
+from townlet.world.expression.types import VectorWidthError
 
 if TYPE_CHECKING:
     from townlet.vfs.namespace import Namespace, ReadContext, Symbol
@@ -62,6 +68,20 @@ class Expr:
     reads: frozenset[Symbol]
     context: ReadContext
     origin: Origin = field(metadata={"identity": False})
+
+    def matches_context(self, context: ReadContext) -> bool:
+        """Test a command's lowering context against the services its checked tree needed."""
+        uses_collections = calls_requiring(self.ast, REQUIRES_COLLECTIONS) > 0
+        if uses_collections and REQUIRES_COLLECTIONS not in context.carries:
+            return False
+        return self.context == _proof_context(context, uses_collections=uses_collections)
+
+
+def _proof_context(context: ReadContext, *, uses_collections: bool) -> ReadContext:
+    """An optional service only contributes to the expression's proof and identity when used."""
+    if REQUIRES_COLLECTIONS in context.carries and not uses_collections:
+        return replace(context, carries=context.carries - {REQUIRES_COLLECTIONS})
+    return context
 
 
 class ExpressionCheckError(TypeCheckError):
@@ -119,9 +139,11 @@ def reduction_calls(ast: ASTNode) -> list[FunctionCall]:
 
 
 def split_read_paths(ast: ASTNode) -> tuple[frozenset[str], frozenset[str]]:
-    """``(outside, inside)``: the paths read outside any reduction's argument, and those read inside one.
+    """Classify reads by whether they have a reduction's candidate agent in scope.
 
-    A path read on both sides is in both sets."""
+    Each reduction's value and filter introduce agent reads. Its fallback runs in
+    the enclosing scope. A path read on both sides belongs to both sets.
+    """
     inside: set[str] = set()
     outside: set[str] = set()
     pending: list[object] = [ast]
@@ -141,8 +163,12 @@ def split_read_paths(ast: ASTNode) -> tuple[frozenset[str], frozenset[str]]:
             and node.function_name in FUNCTION_SPECS
             and (FUNCTION_SPECS[node.function_name].shape == SHAPE_AGENT_REDUCTION)
         ):
-            for argument in node.arguments:
-                inside.update(read_paths(argument))
+            # The value and filter run for each candidate. The fallback belongs to
+            # the enclosing world and has no implicit agent binding.
+            value, predicate, empty = node.arguments
+            inside.update(read_paths(value))
+            inside.update(read_paths(predicate))
+            pending.append(empty)
         else:
             pending.extend(getattr(node, ast_field.name) for ast_field in fields(node))
     return frozenset(outside), frozenset(inside)
@@ -174,7 +200,7 @@ def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
     extra = "scalar"
     children: tuple[ASTNode, ...]
     if isinstance(node, FunctionCall) and FUNCTION_SPECS[node.function_name].shape == SHAPE_AGENT_REDUCTION:
-        argument = node.arguments[0]
+        argument, predicate, empty = node.arguments
         argument_rows = _rows(argument, symbols, draw_rows)
         if argument_rows != "agent":
             raise TypeCheckError(
@@ -183,6 +209,12 @@ def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
                 f"A reduction's argument reads per-agent state (an agent variable, a position function); "
                 "a value with one row per world already is that world's value."
             )
+        predicate_rows = _rows(predicate, symbols, draw_rows)
+        if predicate_rows not in {"agent", "scalar"}:
+            raise TypeCheckError(f"{node.function_name}() needs a where: filter per agent or world, got {predicate_rows}-shaped.")
+        empty_rows = _rows(empty, symbols, draw_rows)
+        if empty_rows != "scalar":
+            raise TypeCheckError(f"{node.function_name}() needs one empty: fallback per world, got {empty_rows}-shaped.")
         return "scalar"
     if isinstance(node, Constant):
         return "scalar"
@@ -212,10 +244,32 @@ def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
     return next(iter(axes)) if axes else "scalar"
 
 
-def advice(missing: list[str] | tuple[str, ...]) -> str:
+def _history_advice(call: FunctionCall, symbols: dict[str, Symbol], *, valid_arguments: bool) -> str:
+    """Suggest a profile only when the call can run there and its result survives until the read."""
+    requirement = "Only global and agent variables and the clock 'tick' can supply history."
+    if not valid_arguments or not call.arguments or not isinstance(call.arguments[0], Variable):
+        return requirement
+    source = symbols.get(call.arguments[0].name)
+    if source is None or not source.stored or source.scope not in {"global", "agent"}:
+        return requirement
+    # History operators take a single named read and, where needed, literal parameters.
+    try:
+        TypeChecker({source.name: source.type}).check(call)
+    except TypeCheckError:
+        return requirement
+    if source.scope == "agent":
+        return "Declare the result as an agent expression variable with lifetime: episode and read it by name."
+    return "Declare the result as a global expression variable with lifetime: episode and read it by name."
+
+
+def advice(missing: list[str] | tuple[str, ...], *, agent_rows: bool) -> str:
     """Where to compute a value whose function the reading context does not carry."""
+    if REQUIRES_ACTIONS in missing:
+        return "Read this step's actions in a transition rule."
     if REQUIRES_AGENT_ROSTER in missing:
         return "Declare the quantity as a global expression variable and read it by name."
+    if agent_rows:
+        return "Declare the quantity as an agent expression variable and read it by name where agent variables are in scope."
     return "Declare the quantity as a global or agent expression variable and read it by name."
 
 
@@ -223,14 +277,44 @@ _PARSER = ExpressionParser()
 
 
 def _with_item_bounds(facts: FunctionFacts, profiles: frozenset[str] | None) -> FunctionFacts:
-    """``facts`` with the bound item's state as bounded reads (``item.<name>``) where every profile the
-    item can have (every declared profile when chosen at run time) bounds it."""
+    """Expose ``item.<name>`` as bounded when every candidate item group bounds that member.
+
+    A collection loop checks the groups its member holds. An unrestricted
+    binding checks every declared item group.
+    """
     candidates = sorted(facts.item_bounds if profiles is None else profiles)
-    if not candidates:
+    if not candidates or any(profile not in facts.item_bounds for profile in candidates):
         return facts
     first, *rest = (facts.item_bounds[profile] for profile in candidates)
     shared = {f"item.{name}": bound for name, bound in first.items() if all(name in other for other in rest)}
     return replace(facts, bounds={**facts.bounds, **shared})
+
+
+def _check_collection(call: FunctionCall, context: ReadContext, namespace: Namespace) -> None:
+    """The parser proved literal syntax and the caller proved arity and service availability."""
+    first = call.arguments[0]
+    assert isinstance(first, Constant) and isinstance(first.value, str)
+    if call.function_name in ITEM_PREDICATES:
+        if context.item is None:
+            raise ValueError(f"{call.function_name} requires a bound item")
+        return
+    member = namespace.collection(first.value, context)
+    if len(call.arguments) == 1:
+        return
+    second = call.arguments[1]
+    assert isinstance(second, Constant)
+    argument = second.value
+    if call.function_name == "count":
+        if argument not in namespace.item_groups:
+            raise ValueError(f"count names unknown item group {argument!r}")
+        if argument not in member.holds:
+            raise ValueError(f"count names item group {argument!r} absent from {first.value}.holds")
+    elif call.function_name == "occupied":
+        assert type(argument) is int
+        if not 0 <= argument < member.capacity:
+            raise ValueError(f"collection {first.value!r} slot {argument} is outside [0, {member.capacity})")
+    elif call.function_name == "contains" and context.item is None:
+        raise ValueError("contains requires a bound item")
 
 
 def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Namespace) -> Expr:
@@ -243,6 +327,7 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
         raise ExpressionCheckError(origin, text, [("EXPRESSION-SYNTAX", f"does not parse: {exc}")], refused=frozenset()) from exc
 
     calls = _checked_calls(ast, origin, text)
+    uses_collections = False
     # A reduction's argument reads this world's agents: it is checked against the context's
     # reduction entries (its entries plus agent scope); every other read against its entries.
     outside_entries = namespace.entries(context)
@@ -260,7 +345,10 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
         problems.append((None, f"is refused: {namespace.refusal(path, inside_context)}"))
     facts = namespace.function_facts
     if facts is not None and context.item is not None:
-        facts = _with_item_bounds(facts, context.item.profiles)
+        profiles = context.item.profiles
+        if profiles is None and namespace.item_groups:
+            profiles = frozenset(namespace.item_groups)
+        facts = _with_item_bounds(facts, profiles)
     for call in calls:
         spec = FUNCTION_SPECS.get(call.function_name)
         if spec is None:
@@ -269,6 +357,15 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
         arity_refusal = arity_problem(spec.name, len(call.arguments), spec.min_args, spec.max_args)
         if arity_refusal is not None:
             problems.append((None, f"does not type-check: {arity_refusal}"))
+        literal_problems = [problem for rule in spec.literal_rules for problem in rule(spec.name, tuple(call.arguments), facts, symbols)]
+        if REQUIRES_COLLECTIONS in spec.requires:
+            uses_collections = True
+            if arity_refusal is None and REQUIRES_COLLECTIONS in context.carries:
+                try:
+                    _check_collection(call, context, namespace)
+                except ValueError as exc:
+                    problems.append((None, str(exc)))
+        missing = [requirement for requirement in spec.requires if requirement not in context.carries]
         if facts is not None and facts.aspatial and REQUIRES_POSITIONS in spec.requires:
             problems.append(
                 (
@@ -276,16 +373,28 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
                     f"calls '{spec.name}', which needs agent and affordance positions, but the substrate is aspatial: it has no positions.",
                 )
             )
-        missing = [requirement for requirement in spec.requires if requirement not in context.carries]
-        if missing:
+        elif missing:
             needs = " and ".join(missing)
-            problems.append((None, f"calls '{spec.name}', which needs {needs}, which {context.label} does not carry. {advice(missing)}"))
-        for rule in spec.literal_rules:
-            problems.extend(rule(spec.name, tuple(call.arguments), facts, symbols))
+            if REQUIRES_HISTORY in missing:
+                remedy = _history_advice(call, symbols, valid_arguments=arity_refusal is None and not literal_problems)
+            else:
+                agent_rows = spec.shape == SHAPE_AGENT_ROWS
+                if any(path in symbols and symbols[path].shape == "agent" for path in read_paths(call)):
+                    agent_rows = True
+                remedy = advice(missing, agent_rows=agent_rows)
+            problems.append((None, f"calls '{spec.name}', which needs {needs}, which {context.label} does not carry. {remedy}"))
+        problems.extend(literal_problems)
 
     checker = TypeChecker({spelling: symbol.type for spelling, symbol in symbols.items()})
-    result, type_problems = checker.check_all(ast, refused, {name: symbol.element_rank for name, symbol in symbols.items()})
-    problems.extend((None, f"does not type-check: {reason}") for reason in type_problems)
+    result, width, type_problems = checker.check_all(
+        ast, refused, {name: symbol.element_rank for name, symbol in symbols.items()}, namespace.widths, facts
+    )
+    problems.extend((code, f"does not type-check: {reason}") for code, reason in type_problems)
+    target = namespace.write_target
+    if target is not None and result == target.type and width is not None:
+        expected = namespace.widths.get(target.spelling)
+        if expected is not None and width != expected:
+            problems.append((VectorWidthError.code, f"has width {width}, but the target '{target.spelling}' has width {expected}."))
     if problems:
         raise ExpressionCheckError(origin, text, list(dict.fromkeys(problems)), refused=frozenset(refused))
     assert result is not None
@@ -293,4 +402,5 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
         rows = _rows(ast, symbols, context.draw_rows)
     except TypeCheckError as exc:
         raise ExpressionCheckError(origin, text, [(None, f"has no provable shape: {exc}")], refused=frozenset()) from exc
+    context = _proof_context(context, uses_collections=uses_collections)
     return Expr(ast, result, rows, frozenset(symbols[path] for path in paths), context, origin)

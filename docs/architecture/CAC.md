@@ -5,7 +5,7 @@ Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
 [OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
 New document. John ruled CAC a sixth pillar with its own compile step and record (q45), and ruled
 its limits (q47), capacity (q48), hand changes (q49), its relation to evolution (q50), its tier
-(q51), reward drift (q55) and the level fold (q46). None of CAC itself is built. The shape of the drift
+(q51), reward drift (q55) and the level fold (q46). The level fold is built in 0.2.1. The drift plan remains unbuilt. The shape of the drift
 plan (§2), the stage checks (§5) and the provenance record (§6) stay **proposals** where no ruling
 covers them.
 
@@ -32,7 +32,7 @@ it points here for anything that changes during a run.
 | Several agents per world | Not built (S1) | AGENTS.md §2, §5 |
 | Resume across a change of identity | Not built: every identity mismatch is refused | `training/checkpoint_utils.py:598-632`; VFS.md §8 |
 | Drift plan, triggers, actions, stage checking | Target, not built (pillar ruled q45; plan shape a proposal) | this document |
-| Level fold: one `level.yaml` per level (q46) | Ruled, not started | 00f971ec: 80 `curriculum.yaml` files under `configs/`, no `level.yaml` |
+| Level fold (q46, q62) | Built in 0.2.1 | The 80 shipped levels each have a `level.yaml` with vision and clock defines |
 
 ---
 
@@ -59,14 +59,10 @@ paths. CAC is the proposal to build one, under the name the pack already half us
 
 ### 1.1 What "curriculum" means today
 
-The word is already in the code twice, and neither is a plan:
-
-- **A level-scoped `curriculum` family** (`levels/<level>/curriculum.yaml` in
-  `configs/default_curriculum`) holds a level's enabled actions and affordances, vision, day
-  length and step cap (UAC.md §3). It is the *content* of one stage, not a schedule.
-- **The `curriculum/` module** builds `StaticCurriculum` only (`curriculum/factory.py:6-8`), a
-  completion clock whose stage is always 0 and which reads survival time (RUNTIME.md §7;
-  EXPERIMENTS.md §2).
+The [`level:` declaration](../config-schemas/declarations.md#level-settings) describes one
+level's actions, affordances, vision, day length and step cap. These settings stay fixed for
+the run. The `curriculum/` module builds `StaticCurriculum`, a separate completion clock
+whose stage is always 0 (RUNTIME.md §7). A pack-level plan is still a proposal.
 
 The demonstration pack's five levels (`L0_0_minimal` to `L3_temporal_mechanics`) read like
 curriculum stages, but a run names one level at launch and never moves.
@@ -82,19 +78,18 @@ curriculum stages, but a run names one level at launch and never moves.
 > **John's ruling (11 Dec 2026):** **one `level.yaml` per level.** The fields move, unchanged, into
 > a level-scoped `level` family (`levels/<level>/level.yaml`): `episode.time_limit`,
 > `enabled_affordances`, `enabled_actions`, `active_vision`, `vision_range`, `active_temporal` and
-> `day_length` (`config/curriculum_config.py:42-112`). A student or a front end then finds all of a
+> `day_length` (`config/level_config.py`). A student or a front end then finds all of a
 > level's own settings in one place. A stage of the plan names a level and overrides only what the
 > plan changes.
 
-**Migration (not done).** Every existing pack has to move: the repo held 72 `curriculum.yaml`
-files across `configs/` at 07b865072 (five in `configs/default_curriculum`, five in each
-`bac_remediation` pack, the rest in test and trial packs). At 00f971ec it holds 80 and no
-`level.yaml` (five in `configs/default_curriculum`, 68 in `configs/test`, the rest one each in
-single-level packs); the fold has not started. The `curriculum` family name, its DTOs
-(`config/curriculum_config.py`), the clock-period reference resolved at parse (COMPILER.md §2,
-stage 1, lowered by `universe/clocks.py`) and the family registry entry (`universe/families.py`) all change with
-it, and the family hash moves (STATUS.md §3, deleted in #125, called a hash move free while no
-checkpoints exist; under John's no-backward-compatibility policy, HLD.md §1, the packs move in one step with no old-format support).
+**Migration in 0.2.1.** The shipped packs moved all 80 `curriculum.yaml` declarations to
+`level.yaml`. The compiler requires exactly one `level:` declaration under each `levels/<id>/`
+directory and rejects the old wrapper and pack defaults for this family. With no custom
+actions, declare `enabled_actions: {custom: []}`. The four vision and clock fields are defines
+(q62). The authored declaration supplies `level_hash` for resume. The compiler resolves any
+`day_length.period_of` link against `variables` at parse time and again on artifact load
+(`universe/clocks.py`).
+
 The demonstration pack's name, `default_curriculum`, stays for now: John plans to rationalise all
 the packs later ("we'll rationalise all those later on anyway"), and its name is part of that
 cleanup.
@@ -161,7 +156,7 @@ identity checks, the limits fall into three bands:
 
 Two softer limits are known from the code:
 
-- **Mean pooling dilutes as counts grow.** The compiler already prints an advisory when a `mean`
+- **Mean pooling dilutes as counts grow.** `check` prints an advisory when a `mean`
   pooled type can exceed 64 tokens (`MEAN_CENSUS_ADVISORY`, `token_spec.py:132-134`; `:120` and
   `:2068-2077` at 00f971ec). A plan that grows a group past that should get the same advisory at
   compile; attention pooling is the usual answer. *Landed since (#121, 00f971ec):* a linear row

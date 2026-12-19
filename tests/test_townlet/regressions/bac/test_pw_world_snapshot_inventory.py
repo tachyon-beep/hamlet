@@ -47,7 +47,7 @@ def build_profile(profile, compiled, tmp_path, *, end_lane=False):
     authored["run"]["identity"]["worlds"] = 8
     training.write_text(yaml.safe_dump(authored))
     if profile == "history-ema":
-        variables = target / "variables.yaml"
+        variables = target / "groups.yaml"
         authored_variables = variables.read_text()
         expression = "where(delta(energy) > 0.0, 0.0, lag(time_since_last_sleep, 1) + 1.0)"
         assert authored_variables.count(expression) == 1
@@ -75,8 +75,8 @@ def actual_step(rig, monkeypatch):
 
 def seed_items_and_effect(env, row):
     item = env.item_manager.items_in_world(row)[0]
-    held = env.item_manager.lift_item(item.instance_id)
-    assert held is item and env.item_inventory.add_item(row, held)
+    assert env.item_manager.attach_item(item.instance_id, index=row, is_item=False) is item
+    assert env.item_manager.collections.add(row, env.item_manager.catalog.projection, item, slot=None, owner=None)
     manager = env.effect_manager
     manager.next_instance_ids[row] = 4  # Leave a gap before the only active effect.
     effect = manager.spawn_effect("ate_food", row, 1.0, env.global_tick, vfs_registry=env.vfs_registry, world=row)
@@ -89,6 +89,7 @@ def seed_items_and_effect(env, row):
         context_overrides={"world": row, "effect": effect},
         base_tick=env.global_tick,
         effect_instance=effect.instance_id,
+        world=row,
     )
     return item.instance_id
 
@@ -172,13 +173,19 @@ def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monke
     if profile == "items":
         items, effects = snap.owned["items"], snap.owned["effects"]
         raw = snap.shared["raw_world_items"]
-        assert item_id in raw["inventory_items"]
-        instance = env.item_inventory.items[item_id]
+        manager = env.item_manager
+        path = manager.catalog.projection
+        spec = manager.collections.spec(row, path, owner=None)
+        key = (spec.owner, spec.name, None)
+        assert item_id in raw["collections"][key]
+        instance = manager.live_items[item_id]
         slot = instance.vfs_index - row * env.items_per_world
-        assert items["inventory_items"][slot]["holder_agent_ids"] == {env.world_ids[row]}
-        assert slot in items["slots"] and raw["inventory_items"][item_id]["vfs_index"] == instance.vfs_index
+        assert items["collections"][key][manager.projected_slot(instance)] == slot
+        assert slot not in items["world"]["active"]
+        assert items["world"]["attachments"] == {slot: ("agent", 0)}
+        assert raw["world"]["by_row"][instance.vfs_index]["instance_id"] == item_id
         with monkeypatch.context() as patch:
-            patch.delitem(env.item_inventory.items, item_id)
+            patch.delitem(manager.live_items, item_id)
             with pytest.raises(ValueError, match=f"occupied item slot {item_id}"):
                 api.capture_world_snapshot(env, row=row, step_result=step, world_ids=env.world_ids, inventory=expected)
         assert any(entry["instance_id"] == item_id for entry in raw["items_in_world"])
@@ -201,27 +208,29 @@ def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monke
         assert effects["rng"]["state"] == reading(env.command_streams.world_rngs[row].get_state())
         other = api.capture_world_snapshot(env, row=3, step_result=step, world_ids=env.world_ids, inventory=expected)
         assert not other.owned["effects"]["effects_in_world"] and not other.owned["effects"]["scheduled"]
-        inventory_slot = int((env.item_inventory.slots[row] == item_id).nonzero().item())
-        assert env.item_inventory.remove_item(row, inventory_slot) == item_id
+        assert manager.collections.remove_at(row, path, manager.projected_slot(instance), owner=None) is instance
         position = instance.position
         assert env.item_manager.place_item(item_id, position) is instance
         released = api.capture_world_snapshot(env, row=row, step_result=step, world_ids=env.world_ids, inventory=expected)
-        assert released.owned["items"]["inventory_items"] != items["inventory_items"]
-        assert item_id in raw["inventory_items"] and released.shared["raw_world_items"]["inventory_items"] == {}
-        assert env.item_manager.lift_item(item_id) is instance
+        assert released.owned["items"]["world"]["attachments"] == {}
+        assert released.owned["items"]["collections"] != items["collections"]
+        assert item_id in raw["collections"][key] and released.shared["raw_world_items"]["collections"][key] == (-1,) * spec.capacity
+        assert manager.unplace(item_id) is instance
         moved = (int(position[0] == 0), *position[1:])
         assert moved != position and env.item_manager.place_item(item_id, moved) is instance
         relocated = api.capture_world_snapshot(env, row=row, step_result=step, world_ids=env.world_ids, inventory=expected)
         assert released.owned["items"]["world"]["position_index"] != relocated.owned["items"]["world"]["position_index"]
         assert released.owned["items"]["items_in_world"] != relocated.owned["items"]["items_in_world"]
         alternate = next(record for record in env.item_manager.items_in_world(row) if record is not instance)
-        assert env.item_manager.lift_item(alternate.instance_id) is alternate
-        assert env.item_inventory.add_item(row, alternate)
+        assert manager.attach_item(alternate.instance_id, index=instance.vfs_index, is_item=True) is alternate
+        assert manager.collections.add(row, path, alternate, slot=None, owner=None)
         switched = api.capture_world_snapshot(env, row=row, step_result=step, world_ids=env.world_ids, inventory=expected)
-        assert len(switched.owned["items"]["inventory_items"]) == len(items["inventory_items"]) == 1
-        assert switched.owned["items"]["slots"] != items["slots"]
-        assert switched.owned["items"]["inventory_items"] != items["inventory_items"]
-        assert slot in switched.owned["items"]["inventory_registry"]
+        switched_members = switched.owned["items"]["collections"][key]
+        assert sum(value != -1 for value in switched_members) == sum(value != -1 for value in items["collections"][key]) == 1
+        assert switched_members != items["collections"][key]
+        assert switched_members[0] == alternate.vfs_index - row * env.items_per_world
+        assert switched.owned["items"]["world"]["attachments"] == {switched_members[0]: ("item", slot)}
+        assert slot in switched.owned["items"]["world"]["by_row"]
         placement = env.item_manager.world_rngs[row]
         torch.rand(1, generator=placement, device=placement.device)
         assert items["placement_rng"]["state"] != reading(placement.get_state())

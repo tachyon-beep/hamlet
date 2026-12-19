@@ -68,7 +68,7 @@ def test_same_value_write_denies_without_mutation(method: str) -> None:
     with pytest.raises(PermissionError, match="constant"):
         getattr(registry, method)("constant", before.clone(), **kwargs)
     assert torch.equal(before, registry.get("constant", reader="engine"))
-    registry.reset_tick_scoped(registry_draws(registry))
+    registry.reset_tick_scoped(registry_draws(registry), live=torch.tensor([True, True]))
     registry.reset_episode_scoped(registry_draws(registry))
     assert torch.equal(before, registry.get("constant", reader="engine"))
 

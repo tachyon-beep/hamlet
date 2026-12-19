@@ -23,12 +23,23 @@ class CommandType(enum.Enum):
     LET = "let"
     SPAWN_EFFECT = "spawn_effect"
     SPAWN_ITEM = "spawn_item"
+    REMOVE_ITEM = "remove_item"
+    INSERT = "insert"
+    DISCARD = "discard"
+    ATTACH = "attach"
+    UNPLACE = "unplace"
+    PLACE = "place"
     SAMPLE = "sample"
     IF = "if"
     FOR_EACH = "for_each"
     SWITCH = "switch"
     PARALLEL = "parallel"
     DELAY = "delay"
+
+
+OBJECT_WRITES = frozenset(
+    {CommandType.INSERT, CommandType.DISCARD, CommandType.ATTACH, CommandType.UNPLACE, CommandType.PLACE, CommandType.REMOVE_ITEM}
+)
 
 
 @dataclass(frozen=True)
@@ -76,7 +87,8 @@ class CommandNode:
     else_commands: Sequence[CommandNode] = ()
 
     # for_each command fields
-    collection: str | None = None  # Simple collection type ("nearby_agents", "all_agents")
+    collection: str | None = None  # Named resolver or collection member path
+    slot: int | None = None  # insert into a fixed address, or the first free slot
     collection_expr: str | None = None  # Expression string (for complex expressions)
     collection_ast: Any | None = None  # ✅ Pre-compiled AST
     body: Sequence[CommandNode] = ()  # Body commands

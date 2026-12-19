@@ -12,6 +12,7 @@ from townlet.environment.null_managers import NullItemManager
 
 if TYPE_CHECKING:
     from townlet.environment.vectorized_env import VectorizedHamletEnv
+    from townlet.items.action_handlers import ObjectSelection
     from townlet.vfs import VTCInteractionProgressResult
 
 
@@ -56,10 +57,16 @@ class ActionExecutor:
         if self._env._custom_action_lists:
             # Only a custom action's list reads the verdict here: no phase runs outside the schedule.
             self.acted_action = self._env._acted_on_entry(actions)
-        self.move(actions)
+        self.move(actions, self.bind_objects(actions))
         return self.interact(actions, availability=availability)
 
-    def move(self, actions: torch.Tensor) -> None:
+    def bind_objects(self, actions: torch.Tensor) -> tuple[ObjectSelection, ...]:
+        env = self._env
+        if env.item_handler is None:
+            return ()
+        return env.item_handler.bind_actions(actions, env.action_ids, env.dones)
+
+    def move(self, actions: torch.Tensor, selections: tuple[ObjectSelection, ...]) -> None:
         """The movement engine step: movement and its costs, velocity, item actions and custom
         actions' command lists.
 
@@ -88,79 +95,11 @@ class ActionExecutor:
 
         # The worlds whose item or custom-action list runs this step: committed once, below.
         listed = torch.zeros_like(active_on_entry)
-        if env.item_handler is not None:
-            try:
-                get_action = env.action_space.get_action_by_name("GET")
-            except ValueError:
-                get_action = None
-
-            if get_action is not None:
-                get_action_id = get_action.id
-                get_mask = (actions == get_action_id) & active_on_entry
-                listed = listed | get_mask
-                if get_mask.any():
-                    for agent_idx in torch.where(get_mask)[0]:
-                        env.item_handler.handle_get_action(
-                            agent_idx=int(agent_idx.item()),
-                            agent_position=env.positions[agent_idx],
-                            current_tick=env.global_tick,
-                        )
-
-            if env.item_inventory is not None:
-                for slot_idx in range(env.item_inventory.max_items_per_agent):
-                    use_action_name = f"USE_SLOT_{slot_idx}"
-                    try:
-                        use_action = env.action_space.get_action_by_name(use_action_name)
-                    except ValueError:
-                        use_action = None
-
-                    if use_action is not None:
-                        use_action_id = use_action.id
-                        use_mask = (actions == use_action_id) & active_on_entry
-                        listed = listed | use_mask
-                        if use_mask.any():
-                            for agent_idx in torch.where(use_mask)[0]:
-                                env.item_handler.handle_use_slot_action(
-                                    agent_idx=int(agent_idx.item()),
-                                    slot_idx=slot_idx,
-                                    current_tick=env.global_tick,
-                                )
-
-                for slot_idx in range(env.item_inventory.max_items_per_agent):
-                    drop_action_name = f"DROP_SLOT_{slot_idx}"
-                    try:
-                        drop_action = env.action_space.get_action_by_name(drop_action_name)
-                    except ValueError:
-                        drop_action = None
-
-                    if drop_action is not None:
-                        drop_action_id = drop_action.id
-                        drop_mask = (actions == drop_action_id) & active_on_entry
-                        listed = listed | drop_mask
-                        if drop_mask.any():
-                            for agent_idx in torch.where(drop_mask)[0]:
-                                env.item_handler.handle_drop_slot_action(
-                                    agent_idx=int(agent_idx.item()),
-                                    slot_idx=slot_idx,
-                                    agent_position=env.positions[agent_idx],
-                                    current_tick=env.global_tick,
-                                )
-
-            for action_name in env.item_handler.custom_action_specs.keys():
-                try:
-                    action_id = env.action_space.get_action_by_name(action_name).id
-                except ValueError:
-                    continue
-                action_mask = (actions == action_id) & active_on_entry
-                listed = listed | action_mask
-                if action_mask.any():
-                    for agent_idx in torch.where(action_mask)[0]:
-                        env.item_handler.handle_custom_action(
-                            action_name=action_name,
-                            agent_idx=int(agent_idx.item()),
-                            agent_position=env.positions[agent_idx],
-                            current_tick=env.global_tick,
-                        )
+        if selections:
+            handler = env.item_handler
+            assert handler is not None
+            ran = [choice.world for choice in selections if handler.execute_bound(choice, current_tick=env.global_tick)]
+            listed[ran] = True
 
         if env._custom_action_lists:
             listed = listed | self._run_custom_action_lists()

@@ -25,7 +25,6 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.population.vectorized import VectorizedPopulation
@@ -43,7 +42,7 @@ def _pack(root: Path, *, epsilon: float, min_size: int, zoned: bool) -> Path:
     level_dir = pack / "levels" / LEVEL
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = len(WORLDS)
-    document["curriculum"]["episode"]["time_limit"] = EPISODE_CAP
+    document["level"]["episode"]["time_limit"] = EPISODE_CAP
     document["learner"]["update"]["train_frequency"] = 1
     document["learner"]["behaviour"].update(start=epsilon, end=epsilon)
     document["learner"]["replay"].update(batch_size=4, min_size=min_size)
@@ -55,10 +54,10 @@ def _pack(root: Path, *, epsilon: float, min_size: int, zoned: bool) -> Path:
             arena["placement"]["affordances"]["EAT"] = {"type": "random", "zone": "home"}
             arena["placement"]["affordances"]["SLEEP"] = {"type": "fixed", "at": [0, 0]}
             arena["spawn"]["zone"] = "home"
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["scope"] = "per_world"
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path = level_dir / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"]["scope"] = "per_world"
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     return pack
 
 
@@ -104,7 +103,6 @@ def _run(
         config_dir=pack,
         db_path=root / "run.db",
         checkpoint_dir=root / "checkpoints",
-        world_roster=WorldRosterDeclaration(WORLDS),
         level_name=LEVEL,
         max_episodes=2,
     ) as runner:

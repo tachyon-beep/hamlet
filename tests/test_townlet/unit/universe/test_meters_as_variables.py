@@ -1,6 +1,6 @@
 """Meters are bounded agent variables.
 
-A meter is declared in the pack's ``variables`` with ``bounds``; its rates and cascades are
+A meter is a member of the agent group with ``bounds``; its rates and cascades are
 ``rules`` and its lethal bounds are ``terminals``. There is no ``bars`` declaration and no meter
 role: a former meter is an ordinary variable. This file holds the refusals of the old surface and of
 bounds, ``fraction()`` over any bounded variable, and what a level that does not deploy an
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import shutil
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode, walk_to_affordances
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -68,22 +70,38 @@ def _located_line(message: str, code: str) -> str:
     return Path(match.group(1)).read_text().splitlines()[int(match.group(2)) - 1].strip()
 
 
-def _variables(pack: Path) -> dict[str, Any]:
-    return _yaml(pack / "variables.yaml")
-
-
 def _edit_variable(pack: Path, var_id: str, **fields: Any) -> None:
-    payload = _variables(pack)
-    (declaration,) = [d for d in payload["variables"]["declarations"] if d["id"] == var_id]
+    path = pack / "groups.yaml"
+    payload = _yaml(path)
+    members = agent_members(payload)
+    (declaration,) = [d for d in members if d["id"] == var_id]
     declaration.update(fields)
-    _dump(pack / "variables.yaml", payload)
+    if fields.get("exposed_to") == []:
+        del declaration["semantic_type"]
+    if fields.get("scope") == "global":
+        members.remove(declaration)
+        _add_variables(pack, declaration)
+    _dump(path, payload)
 
 
 def _add_variables(pack: Path, *declarations: dict[str, Any], first: bool = False) -> None:
-    payload = _variables(pack)
-    roster = payload["variables"]["declarations"]
-    payload["variables"]["declarations"] = [*declarations, *roster] if first else [*roster, *declarations]
-    _dump(pack / "variables.yaml", payload)
+    groups = _yaml(pack / "groups.yaml")
+    world = _yaml(pack / "variables.yaml")
+    owners = [*groups["groups"]["groups"], {"kind": "global", "members": world["variables"]["declarations"]}]
+    for group in owners:
+        added = []
+        for row in declarations:
+            if row["scope"] != group["kind"]:
+                continue
+            member = deepcopy(row)
+            del member["scope"]
+            if group["kind"] == "affordance" and isinstance(member.get("initial_value"), dict):
+                member["initial_value"] = member["initial_value"][group["name"]]
+            added.append(member)
+        roster = group["members"]
+        roster[:] = [*added, *roster] if first else [*roster, *added]
+    _dump(pack / "groups.yaml", groups)
+    _dump(pack / "variables.yaml", world)
 
 
 def _decl(var_id: str, *, type_: str = "scalar", scope: str = "agent", bounds: Any = None, **extra: Any) -> dict[str, Any]:
@@ -92,7 +110,7 @@ def _decl(var_id: str, *, type_: str = "scalar", scope: str = "agent", bounds: A
         "scope": scope,
         "type": type_,
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -198,12 +216,12 @@ def test_the_bare_meter_id_reads_the_meter(tmp_path: Path) -> None:
 # -- 2. The meter declaration moved: environment.meters refuses; a former meter is a plain variable ---
 
 
-def test_environment_meters_refuses_naming_the_variables_declaration(tmp_path: Path) -> None:
+def test_environment_meters_refuses_naming_the_agent_group(tmp_path: Path) -> None:
     pack = _copy(tmp_path, TIE)
-    environment = _yaml(pack / "environment.yaml")
+    environment: dict[str, Any] = {"environment": {}}
     environment["environment"]["meters"] = [{"name": "fuel", "description": "fuel", "range_type": {"kind": "minmax", "clip": True}}]
     _dump(pack / "environment.yaml", environment)
-    _refused(pack, TIE_LEVEL, "environment.meters is deleted", "variables")
+    _refused(pack, TIE_LEVEL, "environment family was removed", "meters as bounded members of the agent group")
 
 
 @pytest.mark.parametrize(
@@ -341,7 +359,7 @@ def test_a_bounded_exposed_variable_adds_one_variable_row(tmp_path: Path) -> Non
     pack = _copy(tmp_path, TIE)
     before = _compile(pack).get_level(TIE_LEVEL)
     normalization = {"kind": "minmax", "clip": True, "min": 0.0, "max": 4.0}
-    _add_variables(pack, _decl("stamina", bounds=[0.0, 4.0], exposed_to=["agent"], normalization=normalization))
+    _add_variables(pack, _decl("stamina", bounds=[0.0, 4.0], semantic_type="custom", exposed_to=["agent"], normalization=normalization))
     level = _compile(pack).get_level(TIE_LEVEL)
     refs = [b.filler_ref for b in level.token_spec.get_type("variable_element").slot_bindings]
     assert refs == [b.filler_ref for b in before.token_spec.get_type("variable_element").slot_bindings] + ["stamina"]
@@ -353,9 +371,9 @@ def test_a_bounded_exposed_variable_adds_one_variable_row(tmp_path: Path) -> Non
 
 def test_bounds_is_required_on_every_declaration(tmp_path: Path) -> None:
     pack = _copy(tmp_path, TIE)
-    payload = _variables(pack)
-    del payload["variables"]["declarations"][-1]["bounds"]
-    _dump(pack / "variables.yaml", payload)
+    payload = _yaml(pack / "groups.yaml")
+    del agent_members(payload)[-1]["bounds"]
+    _dump(pack / "groups.yaml", payload)
     _refused(pack, TIE_LEVEL, "bounds", "Field required")
 
 
@@ -422,7 +440,6 @@ def test_the_runtime_definition_holds_the_declarations_bounds_contract() -> None
         "writable_by": ["engine"],
         "exposed_to": [],
         "default": 0.0,
-        "semantic_type": "custom",
     }
     for bounds, needle in (((0.0, 0.0), "ordered"), ((-3e38, 3e38), "overflows float32")):
         with pytest.raises(ValidationError, match=needle):
@@ -441,18 +458,20 @@ def test_a_bounded_affordance_variable_takes_one_initial_value_per_affordance(tm
     assert env.vfs_registry.get("wear", reader="engine")[0].tolist() == [initial[name] for name in slots]
     outside = _copy(tmp_path / "outside", CURRICULUM)
     _add_variables(outside, _decl("wear", scope="affordance", bounds=[2.0, 8.0], initial_value={**initial, "SLEEP": 9.0}))
-    _refused(outside, WITHOUT_SHOWER, "initial_value for affordance 'SLEEP' 9.0 lies outside its bounds [2.0, 8.0]")
+    groups = _yaml(outside / "groups.yaml")["groups"]["groups"]
+    sleep = next(index for index, group in enumerate(groups) if group["name"] == "SLEEP")
+    _refused(outside, WITHOUT_SHOWER, f"groups[{sleep}].members[0]", "Variable 'wear' initial_value 9.0 lies outside its bounds [2.0, 8.0]")
 
 
 def test_an_undeployed_row_of_a_bounded_affordance_variable_starts_inside_its_bounds(tmp_path: Path) -> None:
-    """An affordance the level does not deploy, and the declaration leaves out, starts at the nearest bound."""
+    """A row outside the deployed set starts at its own declared value, including a boundary value."""
     pack = _copy(tmp_path, CURRICULUM)
-    # Only the level that leaves SHOWER undeployed, so no level needs SHOWER's value declared.
+    # Keep only the level that leaves SHOWER undeployed.
     for level in (pack / "levels").iterdir():
         if level.name != WITHOUT_SHOWER:
             shutil.rmtree(level)
     names = [entry["name"] for entry in _yaml(pack / "affordances.yaml")["affordances"]["affordances"]]
-    initial = {name: 4.0 for name in names if name != "SHOWER"}
+    initial = {name: 2.0 if name == "SHOWER" else 4.0 for name in names}
     _add_variables(pack, _decl("wear", scope="affordance", bounds=[2.0, 8.0], initial_value=initial))
     universe = _compile(pack)
     env, _ = start_vector_action_episode(universe, level=WITHOUT_SHOWER, worlds=("a",))
@@ -532,17 +551,18 @@ def test_a_stored_agent_scalar_declared_ahead_of_the_meters_joins_the_roster_and
 
 
 def test_declaration_order_is_identity(tmp_path: Path) -> None:
-    """Declaration order sets the agent state roster and the meter order, so reordering moves variables_hash."""
+    """Declaration order sets the agent state roster and the meter order, so reordering moves groups_hash."""
     pack = _copy(tmp_path / "base", CURRICULUM)
     swapped = _copy(tmp_path / "swapped", CURRICULUM)
-    payload = _variables(swapped)
-    declarations = payload["variables"]["declarations"]
+    payload = _yaml(swapped / "groups.yaml")
+    declarations = agent_members(payload)
     declarations[0], declarations[1] = declarations[1], declarations[0]
-    _dump(swapped / "variables.yaml", payload)
+    _dump(swapped / "groups.yaml", payload)
     before = _compile(pack)
     after = _compile(swapped)
     assert before.get_level(WITHOUT_SHOWER).vfs_variables != after.get_level(WITHOUT_SHOWER).vfs_variables
-    assert before.variables_hash != after.variables_hash
+    assert before.groups_hash != after.groups_hash
+    assert before.variables_hash == after.variables_hash
 
 
 def test_fraction_of_an_unbounded_variable_refuses(tmp_path: Path) -> None:
@@ -563,6 +583,7 @@ def test_a_write_to_a_bounded_non_meter_variable_clamps(tmp_path: Path) -> None:
                 "rules": [
                     {
                         "id": "overcharge",
+                        "priority": None,
                         "phase": "after_effects",
                         "condition": None,
                         "writes": [
@@ -572,7 +593,9 @@ def test_a_write_to_a_bounded_non_meter_variable_clamps(tmp_path: Path) -> None:
                                 "composition": "additive_delta",
                                 "condition": None,
                                 "clamp": None,
-                                "effect": None,
+                                "phase": None,
+                                "priority": None,
+                                "telemetry_label": None,
                             }
                         ],
                     }
@@ -595,6 +618,7 @@ ITEMS_LEVEL = "L0_smoke"
 def _rule(rule_id: str, phase: str, variable_id: str, expression: str, *, composition: str = "additive_delta") -> dict[str, Any]:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": phase,
         "condition": None,
         "writes": [
@@ -604,7 +628,9 @@ def _rule(rule_id: str, phase: str, variable_id: str, expression: str, *, compos
                 "composition": composition,
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -690,7 +716,19 @@ def test_fraction_evaluated_without_its_bounds_names_the_variable(bounds: dict[s
     symbols = Namespace(variables=[("fuel", VariableScope.AGENT, "scalar", ())], item_profiles={}).entries(TERMINAL_PREDICATE)
     reads = bind_reads(frame, symbols, {"fuel": torch.tensor([2.0])})
     context = ExecutionContext(
-        frame, reads, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=bounds, interactions=None
+        frame,
+        reads,
+        torch.device("cpu"),
+        None,
+        None,
+        None,
+        None,
+        None,
+        substrate=None,
+        day_length=None,
+        variable_bounds=bounds,
+        interactions=None,
+        collection_read=None,
     )
     with pytest.raises(RuntimeError, match=r"fraction\(fuel\) was evaluated without the declared bounds of 'fuel'"):
         Evaluator(frame, context).settled(ExpressionParser().parse("fraction(fuel)"))
@@ -816,9 +854,9 @@ def claim_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
         }
     )
     _dump(pack / "actions.yaml", actions)
-    curriculum = _yaml(pack / "levels" / WITNESS_LEVEL / "curriculum.yaml")
-    curriculum["curriculum"]["enabled_actions"]["custom"].append("CLAIM_SLEEP")
-    _dump(pack / "levels" / WITNESS_LEVEL / "curriculum.yaml", curriculum)
+    level_doc = _yaml(pack / "levels" / WITNESS_LEVEL / "level.yaml")
+    level_doc["level"]["enabled_actions"]["custom"].append("CLAIM_SLEEP")
+    _dump(pack / "levels" / WITNESS_LEVEL / "level.yaml", level_doc)
     _write_rules(pack, WITNESS_LEVEL, _rule("look", "after_effects", "seen_occupied", "occupied_by", composition="overwrite"))
     return _compile(pack)
 
@@ -854,12 +892,13 @@ def test_an_occupancy_claim_on_a_bounded_affordance_variable_clamps_its_own_cell
 
 def _item_pack(tmp_path: Path, bounded_profiles: tuple[str, ...]) -> Path:
     pack = _copy(tmp_path, ITEMS)
-    payload = _variables(pack)
-    for declaration in payload["variables"]["declarations"]:
-        if declaration["id"] == "condition" and declaration["profile"] in bounded_profiles:
-            declaration["bounds"] = [90.0, 110.0]
-    payload["variables"]["declarations"].append(_decl("worn", initial_value=0.0))
-    _dump(pack / "variables.yaml", payload)
+    payload = _yaml(pack / "groups.yaml")
+    for group in payload["groups"]["groups"]:
+        if group["kind"] == "item" and group["name"] in bounded_profiles:
+            condition = next(row for row in group["members"] if row["id"] == "condition")
+            condition["bounds"] = [90.0, 110.0]
+    _dump(pack / "groups.yaml", payload)
+    _add_variables(pack, _decl("worn", initial_value=0.0))
     effects = _yaml(pack / "effects.yaml")
     (wear,) = [e for e in effects["effects"]["effect_definitions"] if e["id"] == "wear_and_tear"]
     wear["on_tick"].insert(0, {"modify": "worn", "value": "fraction(item.condition)"})
@@ -868,7 +907,7 @@ def _item_pack(tmp_path: Path, bounded_profiles: tuple[str, ...]) -> Path:
 
 
 def test_a_bounded_item_variable_clamps_and_reads_through_fraction_in_an_item_effect(tmp_path: Path) -> None:
-    pack = _item_pack(tmp_path, ("food", "medical", "currency"))
+    pack = _item_pack(tmp_path, ("apple", "medkit", "coin"))
     universe = _compile(pack)
     env, step = start_vector_action_episode(universe, level=ITEMS_LEVEL, worlds=("a", "b"))
     medkits = [env.item_manager.spawn_item(world, "medkit", (4, 4), current_tick=0) for world in range(2)]
@@ -879,7 +918,7 @@ def test_a_bounded_item_variable_clamps_and_reads_through_fraction_in_an_item_ef
     )
     step(torch.full((2,), env.action_ids["WAIT"], dtype=torch.long, device=env.device))
     # World 0's medkit wears 30 below 100, past the floor of 90, and holds there; world 1's is untouched.
-    conditions = [env.vfs_registry.read_item("medical", "condition", row, reader="engine") for row in rows]
+    conditions = [env.vfs_registry.read_item("medkit", "condition", row, reader="engine") for row in rows]
     assert conditions == [90.0, 100.0]
     # The effect read the medkit before wearing it: (100 - 90) / (110 - 90).
     assert env.vfs_registry.get("worn", reader="engine").tolist() == [0.5, 0.0]
@@ -887,7 +926,7 @@ def test_a_bounded_item_variable_clamps_and_reads_through_fraction_in_an_item_ef
 
 def test_the_item_clamp_gathers_rows_once_per_row_map_change(tmp_path: Path) -> None:
     """clamp_item_state reuses its row index until an item spawns, despawns or the map is restored."""
-    universe = _compile(_item_pack(tmp_path, ("food", "medical", "currency")))
+    universe = _compile(_item_pack(tmp_path, ("apple", "medkit", "coin")))
     env, _ = start_vector_action_episode(universe, level=ITEMS_LEVEL, worlds=("a",))
     registry = env.vfs_registry
     first = registry._bounded_item_rows()
@@ -895,28 +934,34 @@ def test_the_item_clamp_gathers_rows_once_per_row_map_change(tmp_path: Path) -> 
     medkit = env.item_manager.spawn_item(0, "medkit", (4, 4), current_tick=0)
     assert medkit is not None
     rows = registry._bounded_item_rows()
-    assert rows is not first and medkit.vfs_index in rows["medical"].tolist()
-    registry.write_item("medical", "condition", 500.0, medkit.vfs_index, writer="engine")
+    assert rows is not first and medkit.vfs_index in rows["medkit"].tolist()
+    registry.write_item("medkit", "condition", 500.0, medkit.vfs_index, writer="engine")
     registry.clamp_item_state()
-    assert registry.read_item("medical", "condition", medkit.vfs_index, reader="engine") == 110.0
+    assert registry.read_item("medkit", "condition", medkit.vfs_index, reader="engine") == 110.0
     # A failed admission restores the row map in place: the rows follow it.
     from townlet.effects.admission import _RegistryState
 
-    before = registry._bounded_item_rows()["medical"].tolist()
+    before = registry._bounded_item_rows()["medkit"].tolist()
     snapshot = _RegistryState.capture(registry)
     second = env.item_manager.spawn_item(0, "medkit", (5, 5), current_tick=0)
-    assert second is not None and second.vfs_index in registry._bounded_item_rows()["medical"].tolist()
+    assert second is not None and second.vfs_index in registry._bounded_item_rows()["medkit"].tolist()
     snapshot.restore()
-    assert registry._bounded_item_rows()["medical"].tolist() == before
+    assert registry._bounded_item_rows()["medkit"].tolist() == before
     # An episode reset clears every item: no rows remain to clamp.
     env.item_manager.reset_state(env.vfs_randomness.context)
     assert registry._bounded_item_rows() == {}
 
 
 def test_fraction_of_item_state_one_candidate_profile_leaves_unbounded_refuses(tmp_path: Path) -> None:
-    """An item-scoped effect can land on an item of any profile, so each must bound the state it scales."""
-    pack = _item_pack(tmp_path, ("food", "medical"))
-    message = _refused(pack, ITEMS_LEVEL, "EXPRESSION-FRACTION-UNBOUNDED", "'condition' declares bounds: null in an item profile")
+    """An item-scoped effect can reach every item group. Each must bound the member it scales."""
+    pack = _item_pack(tmp_path, ("apple", "medkit"))
+    message = _refused(
+        pack,
+        ITEMS_LEVEL,
+        "EXPRESSION-FRACTION-UNBOUNDED",
+        "'condition' declares bounds: null in a possible item group",
+        "Declare bounds: [low, high] on 'condition' in each item group this pipeline can reach",
+    )
     assert _located_line(message, "EXPRESSION-FRACTION-UNBOUNDED") == "value: fraction(item.condition)"
 
 
@@ -942,7 +987,7 @@ def _shower_probes(tmp_path: Path) -> Path:
 
 def test_the_pack_omits_shower_at_one_level_only() -> None:
     deployed = {
-        level: _yaml(CURRICULUM / "levels" / level / "curriculum.yaml")["curriculum"]["enabled_affordances"]
+        level: _yaml(CURRICULUM / "levels" / level / "level.yaml")["level"]["enabled_affordances"]
         for level in (WITHOUT_SHOWER, WITH_SHOWER)
     }
     assert "SHOWER" not in deployed[WITHOUT_SHOWER] and "SHOWER" in deployed[WITH_SHOWER]
@@ -989,7 +1034,7 @@ def test_a_position_read_has_no_value_there_and_refuses_located(tmp_path: Path, 
         WITH_SHOWER,
         "EXPRESSION-AFFORDANCE-UNDEPLOYED",
         f"level '{WITHOUT_SHOWER}' does not deploy 'SHOWER'",
-        "curriculum.enabled_affordances",
+        "level.enabled_affordances",
     )
     assert "training.enabled_affordances" not in message
     assert f"level '{WITH_SHOWER}' does not deploy" not in message

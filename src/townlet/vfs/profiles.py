@@ -44,7 +44,7 @@ class CompiledVariable:
     initial_value_mode: str | None = None
     initial_value_params: dict | None = None
     dims: int | None = None
-    # The author's declared observation group, retained for every compiled scope.
+    # Only exposed variables carry a semantic type in their observation descriptor.
     semantic_type: str | None = None
     # The declared normalization — REQUIRED at exposure, absent when unexposed
     # (token-obs spec §2, normalization authority).
@@ -263,10 +263,7 @@ class VFSProfileCompiler:
                 raise ValueError(
                     f"cross_scope for a {scope} profile holds {other_scope} declarations only; got {sorted(str(v) for v in stray)}"
                 )
-        namespace = Namespace(
-            variables=[(var.id, var.scope, var.type, tuple(var.shape or ())) for var in (*variables, *cross_scope)],
-            item_profiles={},
-        )
+        namespace = Namespace.of_registry((*variables, *cross_scope), item_profiles={})
         checked = {}
         for var in variables:
             if var.expression is None:
@@ -312,36 +309,36 @@ class VFSProfileCompiler:
         """Prove that a checked expression fits its variable's scope and storage."""
         compiled = self._lower_variable(var, expr)
         if compiled.ast is not None:
-            if var.type not in {"scalar", "bool"}:
+            if var.type not in {"scalar", "int", "bool"}:
                 raise TypeCheckError(
                     f"Variable '{var.id}' declares type '{var.type}' with an expression, but an expression variable is "
-                    "scalar or bool: a vector or tensor variable takes initial_value / initial_value_mode and is written "
+                    "scalar, int or bool. A vector or tensor variable takes initial_value / initial_value_mode and is written "
                     "by action writes, rules or effects. Read a vector through a function that consumes it "
-                    "(distance, within_radius, gather) in a scalar or bool expression variable."
+                    "(distance, within_radius, gather) in a scalar, int or bool expression variable."
                 )
             expected_shape = "agent" if var.scope == VariableScope.AGENT else "scalar"
             assert expr is not None
             if expr.rows != expected_shape:
-                raise TypeCheckError(self._scope_shape_refusal(var, expr.rows))
+                raise TypeCheckError(self._scope_shape_refusal(var, expr))
         return compiled
 
     @staticmethod
-    def _scope_shape_refusal(var: VariableDeclaration, output_shape: str) -> str:
+    def _scope_shape_refusal(var: VariableDeclaration, expr: Expr) -> str:
         """Why an expression's row shape does not fit its declared scope, and what to declare instead."""
+        output_shape = expr.rows
         if var.scope == VariableScope.AGENT:
             return (
                 f"Variable '{var.id}' is agent-scope but its expression '{var.expression}' reads no per-agent state: "
-                f"its shape is {output_shape}, one value per world. Declare '{var.id}' with scope: global, or read "
+                f"its shape is {output_shape}, one value per world. Move '{var.id}' to variables.declarations, or read "
                 "agent state (an agent variable, a position function) so it varies per agent."
             )
         reduce = ""
         if output_shape == "agent":
-            reduce = reduction_suggestion(str(var.expression), "bool" if var.type == "bool" else "float")
-            reduce = reduce.replace(" Reduce it over this world's agents:", " Or reduce it over this world's agents:")
+            reduce = reduction_suggestion(str(var.expression), expr.type)
         return (
             f"Variable '{var.id}' is global-scope but its expression '{var.expression}' is {output_shape}-shaped, "
-            f"one value per agent (it reads agent state or calls a position function). Declare '{var.id}' with "
-            f"scope: agent, or read global state only.{reduce}"
+            f"one value per agent (it reads agent state or calls a position function). Move '{var.id}' to the "
+            f"agent group's members, or read global state only.{reduce}"
         )
 
     def compile_item_profile(
@@ -352,7 +349,7 @@ class VFSProfileCompiler:
         """Compile item VFS profile.
 
         Args:
-            profile_name: Named item schema from the variables declaration
+            profile_name: Name of the item group that declares these members
 
         Returns:
             Compiled item profile with variables in topological order
@@ -363,10 +360,9 @@ class VFSProfileCompiler:
         for item_var in variables:
             if item_var.expression is not None:
                 raise ValueError(
-                    f"Item-profile variable '{item_var.id}' declares an expression, but item-profile "
-                    "expressions have no evaluator — nothing would ever run it. "
-                    "Declare initial_value and drive the variable via effects, or wait for the "
-                    "evaluation build. Refusing loudly beats silent inertness."
+                    f"Item group '{profile_name}' member '{item_var.id}' declares an expression. "
+                    "Only world and agent variables evaluate expressions. Set expression: null, "
+                    "declare initial_value and update the member through effects."
                 )
 
         # Sort variables in dependency order

@@ -39,6 +39,9 @@ brain:
     type: none
   head:
     type: q
+    activation: relu
+    layer_norm: true
+    dropout: 0.0
     hidden: []
 
 
@@ -67,6 +70,7 @@ brain:
     aggregator:
       type: mean
     slot_identity: none
+    item_join: coordinates
   memory:
     type: lstm
     hidden_size: 256
@@ -74,6 +78,9 @@ brain:
     dropout: 0.0
   head:
     type: q
+    activation: relu
+    layer_norm: true
+    dropout: 0.0
     hidden:
     - 128
 
@@ -89,7 +96,7 @@ def flat_brain(*, hidden, activation, dropout, layer_norm, head=None):
             "description": "Flat Q-network fixture",
             "encoder": {"type": "flat_mlp", "hidden": hidden, "activation": activation, "dropout": dropout, "layer_norm": layer_norm},
             "memory": {"type": "none"},
-            "head": {"type": "q", "hidden": []} if head is None else head,
+            "head": {"type": "q", "hidden": [], "activation": "relu", "layer_norm": True, "dropout": 0.0} if head is None else head,
         }
     )
 
@@ -104,8 +111,9 @@ def token_brain(*, embed_dim, head_width, aggregator, memory=None, row_encoder=N
                 "token_embed_dim": embed_dim,
                 "aggregator": aggregator,
                 "slot_identity": slot_identity,
+                "item_join": "coordinates",
             },
             "memory": {"type": "none"} if memory is None else memory,
-            "head": {"type": "q", "hidden": [head_width]},
+            "head": {"type": "q", "hidden": [head_width], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     )

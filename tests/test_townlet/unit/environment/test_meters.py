@@ -1,4 +1,4 @@
-"""Consolidated tests for meter dynamics and cascade effects (v2.1 configs)."""
+"""Consolidated tests for meter dynamics and cascade effects."""
 
 import shutil
 
@@ -50,7 +50,7 @@ class TestBaseDepletion:
         # Run one depletion cycle
         env._run_tick_phase(~env.dones)
 
-        # Expected after depletion (configs/default_curriculum v2.1, L0_0_minimal):
+        # Expected after depletion (configs/default_curriculum, L0_0_minimal):
         # energy:   1.0 - 0.010 = 0.990
         # health:   1.0 - 0.005 + 0.001 = 0.996
         # satiation:1.0 - 0.008 = 0.992

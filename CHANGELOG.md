@@ -6,7 +6,265 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-Pre-release, version 0.2.0.
+Nothing yet.
+
+## [0.2.1] - 2026-12-20
+
+Use the [migration tool](scripts/migration_0_2_1/README.md)
+to copy 0.2.0 configurations to a new directory. The loader does not upgrade old files.
+Validate each converted pack, recompile it and start a new training run.
+
+### Breaking changes
+
+- Declare [groups](docs/config-schemas/groups.md) for the agent, items and
+  affordances. Each group defines its members, capacity and identity. Move
+  world variables to `variables.declarations`. The groups replace the old
+  `environment` roster and `variables.item_profiles`. This release keeps one
+  agent per independent world.
+- Every `token_set` encoder declares `item_join: coordinates` or `item_join: members`.
+  Both retain the slot coordinates. The latter also projects member values into
+  the owning item. Observed item groups have distinct catalog entries. A mixed
+  catalog shares one entry across interchangeable groups.
+- Each level now declares `level:` in `levels/<id>/level.yaml`. Move the former
+  `curriculum:` fields there, including any pack defaults, and replace `enabled_actions: null`
+  with `enabled_actions: {custom: []}`. Artifacts and checkpoints use `level_hash` in place of
+  `curriculum_hash`. Set `level.progress_measure` to a measure name or `null`.
+  The static clock and adaptive RND consume eligible per-world samples, with
+  cuts excluded. A selected measure's declaration now gates exact resume.
+- Move `drive.intrinsic` to `learner.intrinsic`. For `adaptive_rnd` declare a
+  progress measure, `measure_window` and an absolute `target`. The migrator
+  preserves the old duration rule as an explicit live-transition measure.
+  See [annealing and provider scaling](docs/config-schemas/learner.md#annealing).
+- Declare `learner.reward_transform`. The migration writes `{type: none}`.
+  Optional `clip` and `running_scale` affect DQN targets. Replay and evaluation
+  retain the original reward. Checkpoints carry the running scale.
+- A `q` head must declare `activation`, `layer_norm` and `dropout`, even when its hidden layer
+  list is empty. The migration uses `relu`, `true` and `0.0` to retain the former behavior.
+  The brain identity changes. The `dueling_q` fields stay the same.
+- Every grid arena, including a character map, requires `max_structure_regions`. Use `0` on
+  an open grid. The compiler refuses a count above the cap. Each orthogonally connected
+  blocked region publishes one `structure` token. Partial vision reports the position,
+  extent and count of visible cells only.
+- The `item` token gains `item_slot` for joining the item's exposed `variable_element` rows,
+  including on the ground. The chosen collection supplies `owner_slot`. The new encoding
+  `token-2.1` moves `token_type_schema_hash` from `1bfd0b775e0034eb…` to `5381c6505095d490…`.
+- In-world reductions now require a filter and an empty value. Replace the six `*_agents`
+  calls with `*_over(value, where: predicate, empty: fallback)`. A filter can exclude the
+  world's only agent. A reduction never pools worlds.
+- Inlined scalar variables now keep their float32 storage type. A delay that read a
+  scalar with an integer formula must supply an [integer expression](docs/config-schemas/effects.md#delayed-work).
+- `time_in_window(time, start, end)` uses the active level's `day_length`. Reconcile any
+  conflicting fourth argument before migration. Use `perlin_noise` for the gradient field
+  previously also named `simplex_noise`. Clock periods and integer literals must fit in
+  signed 64 bits. The clock capability enters the identity of checked expressions, so
+  action and rule hashes can change even where no window is used.
+- Training derives world IDs in order from the positive integer `run.identity.worlds`.
+  Strings, floats and booleans are refused. Remove `--world-roster`
+  from launch and resume commands. See the roster in `inspect` and `<metrics-db>.run.json`.
+- The declaration schema is now `5.0.0`, the compiled schema is `1.96` and the checkpoint
+  format is `37`. Effective telemetry v6 records `settings.level_name` and the resolved
+  `settings.level`. TensorBoard HParams v6 uses `level_hash`.
+- Each pack now requires [`evaluation_worlds.world_ids`](docs/config-schemas/evaluation.md)
+  disjoint from every training roster. Each evaluation protocol requires `baselines`.
+  Use `--baseline NAME` to score a declared uniform legal or constant action policy
+  against the same held-out worlds as a checkpoint.
+- Policy evaluation writes `policy-evaluation-v9`. Reports include both rosters, the
+  chosen policy, action counts, the winning terminal, outcome and success score.
+  A cap counts as zero on the success curve.
+- Declare `source_affordance` and `writes` on actions, `expression` on
+  variables, and `priority` on rules. Rule writes require `phase`,
+  `priority` and `telemetry_label`. Use `null` to select the documented
+  derivation. Priorities, including derived ones, must be nonnegative signed
+  64-bit integers. Remove the old `effect` label. Replace `composition: clamp`
+  and `composition: last_write_wins` with `overwrite` and keep any `clamp`
+  bounds. Changing a diagnostic label preserves exact resume.
+- Declare `items.arena_capacity`, `max_items_in_world`, `projection` and
+  `actions` explicitly. Each item type declares `duration`, `cooldown` and
+  named `programs`. Fixed inventory fields and implicit verbs have been removed.
+  Review migrated shared pickups. A reference alone leaves the object in
+  place, including its position for observation and spawning.
+- `items_appearance` requires `items` and each spawn needs `max_total` and
+  `when`. Use `[]` for no entries and `null` for no limit or predicate.
+  The compiler owns `when_ast`. Give `spawn_item` a `do` list to run for
+  each successful creation. Use `[]` when there is no follow-up work.
+- Omit `semantic_type` on hidden variables, even if its value was `null`.
+  Exposed variables, including clocks, still need `semantic_type` and
+  `normalization`. Their labels contribute to observation and resume identity.
+- Remove `run.envelope.recording.enabled`. A recording block turns recording
+  on. To turn it off, replace the entire block with `recording: null`.
+- [Checkpoint names](docs/config-schemas/run.md#checkpoints-and-recordings)
+  now identify the save sequence and the next zero-based batch episode.
+  For example, `checkpoint_save00001_next00014.pt` is save 1 after 14
+  completed episodes. Use the save number for `--rewind-to-sequence`.
+  Keep the matching `.pt.sha256` file. Old `checkpoint_ep*.pt` files
+  require a fresh training run.
+
+### Constructing interactions
+
+- [Named collections](docs/config-schemas/groups.md#declare-a-collection) hold
+  same-world references. Authors choose action names, sources, predicates
+  and programs. Selection binds the object before tick values reset. Programs
+  can edit membership, move or attach objects, and end their lifetimes.
+- Try the [editable YAML examples](examples/collections/README.md). Carry a box,
+  monitor it from a distance or apply a per-tick change to every current member.
+  Each example uses ordinary declarations.
+- [Policy transfer](docs/architecture/BAC.md#210-transfer) checks the source,
+  predicate and program requested by each object action. Changing what a provider
+  does can preserve the action's meaning for transfer while preventing exact resume.
+
+### Episode measures
+
+- Packs can declare [measures](docs/config-schemas/measures.md) for terminal and outcome
+  rates, final scalar values and live transition counts. Training and evaluation record
+  the declaration, its hash, each world's reading and the aggregate over eligible worlds.
+  A level can replace the whole declaration. The migration writes an explicit duration
+  measure for adaptive learners.
+- `python -m townlet.universe check` validates sources and prints the latest completed
+  sample. Reporting-only edits preserve rewards, observations and resume compatibility.
+  The selected progress measure also controls the clock and any adaptive annealing.
+
+### Diagnostics
+
+- Run `python -m townlet.universe check` for token census advice. Compilation
+  and text inspection no longer emit the advisory lines.
+- `python -m townlet.universe check` warns when a sampled scalar change leaves a value
+  close to a literal terminal threshold. The advisory leaves float32 comparisons, episode
+  timing and the command's exit status unchanged.
+- `python -m townlet.universe check` reports types whose programs, duration
+  or cooldown differ while their observations look alike. It accounts for the
+  group selector, traits and exposed members. See
+  [what the brain sees of an item type](docs/config-schemas/items.md#what-the-brain-sees-of-an-item-type).
+
+### Comparisons and examples
+
+- [Compare two checkpoints](docs/config-schemas/comparison.md) on the same declared
+  measure, evaluation seed and held-out worlds. The report includes paired scores,
+  terminal outcomes and the configuration families that differ.
+- Try the [reference packs](configs/reference/README.md) for a one-meter experiment,
+  two dispatch rewards, a solitaire economy and eight mechanics written in YAML.
+
+### Compiler and recording fixes
+
+- Spawning an object leaves other worlds' stored references unchanged.
+  Each world has its own allowance for [delayed work](docs/config-schemas/effects.md#delayed-work).
+  A replaced effect loses pending work even when due that tick. Finished
+  worlds stop advancing effects and drawing random numbers from their hooks.
+- [Query the compiler](docs/config-schemas/authoring.md) for structured diagnostics,
+  authored schemas and the legal names in an expression. Diagnostics identify the
+  reporting stage and the YAML field. Some include suggested edits.
+- A cache hit checks the stored declarations against the current pack, including
+  order and level overrides. The fingerprint uses the same source snapshot as
+  parsing and tracks the versions of libraries that affect compiled values.
+- Zero-count grid and random item rules no longer cause unreachable-cell errors.
+  [Random placement](docs/config-schemas/items.md) permits overlap with existing
+  items and other items from the same batch.
+- Frame capture rejects incorrect coordinate types before queueing. The viewer
+  shows recording progress during replay and restores checkpoint progress on return
+  to live inference.
+
+### Expression capabilities
+
+- Test references with `is_null`, use [integer indices](docs/config-schemas/variables.md#integer-indices)
+  for `gather` and `scatter`, and catch known vector width mismatches during compilation.
+  Integer storage is exact. Use a separate scalar expression for observations.
+- Supply a fallback for a declared affordance's position in levels without that
+  deployment. Read [unfinished interactions](docs/config-schemas/variables.md#observe-an-unfinished-interaction)
+  with `interaction_progress`.
+- [Effect duration](docs/config-schemas/effects.md#duration) accepts an expression
+  evaluated at spawn and renewal. The result must be a positive integer tick count.
+  The [reference](docs/config-schemas/effects.md) covers capacity for all four scopes.
+
+### Learning study
+
+- The [A44 encoder comparison](docs/experiments/a44-encoder-join.md) found a
+  member join that passed all 40 production fits on the training slots. Error
+  remained high on unseen slots. This measures representation on a supervised
+  task. It does not establish that an agent learns the intended strategy.
+- In [six further L0_5 training runs](docs/experiments/teaching-quality-213-training.md#results),
+  slower exploration decay raised the count of recorded low-energy sleep episodes
+  in each seed. One seed stayed below the declared threshold. All six greedy
+  policies waited on every decision in the fresh cohort. Teaching quality remains open.
+- The [held-out study](docs/experiments/learning-0.2.1.md) compares checkpoint,
+  uniform legal and WAIT policies across three training seeds. It also changes
+  the reward settings in a fixed L0_0 world to test low-energy behavior.
+- The harness verifies training clocks, final checkpoints and per-world samples
+  before combining results. [The protocol](scripts/learning_check/PROTOCOL.md)
+  explains the training budgets, paired decision rules and recovery checks.
+
+### Transfer, checking and observations
+
+- [Transfer a published policy](README.md#transfer-a-policy) into a new training run.
+  The command checks the source checkpoint, action meanings and transfer policies
+  before opening the receiver's training outputs. Keep the `.transfer.json` report
+  alongside the receiving metrics database.
+- `check` explores alternatives from a snapshot and checks its chosen steps against
+  independent replay. Observation publishers reuse visibility masks for each entity
+  and its state within one publication.
+- Remove the unused checkpoint ending. Recovery validates each committed world's
+  recorded ending and can still discard an incomplete suffix.
+
+### Launch overrides
+
+- `scripts/run_demo.py --run-seed S` trains a level on another seed than its declared
+  `run.identity.seed` without a pack copy. The run equals that of a pack declaring `S`:
+  the level's `run_hash` and each checkpoint's run identity take `S`, and the pack, its
+  `config_hash` and its artifact are unchanged. Resume must repeat `--run-seed`.
+  A different or missing seed is refused before any output changes. The standalone viewer
+  (`python -m townlet.demo.live_inference`) takes the same `--run-seed`, and each checkpoint
+  it loads verifies it.
+- `scripts/evaluate_policy.py` and policy transfer read the run seed from the checkpoint they
+  hold, so a run trained with `--run-seed` needs no flag and no pack copy. They no longer
+  compare a checkpoint with the pack's declared seed: an override to `S` and a pack declaring
+  `S` are the same run. The run's worlds and episodes and every other identity hash still
+  gate against the pack. The seed is used only after the checkpoint's digest, `run_hash`,
+  saved world seed and world execution identity agree. When the seed differs from the
+  declared one, the tool says so once on stderr. Reports for runs on the declared seed are
+  unchanged, and `evaluate_policy.py --seed` is still the evaluation seed.
+  `scripts/compare_runs.py` therefore reads a checkpoint on its own seed when the pack
+  given for it differs only in the declared seed. Because the declared seed no longer tells
+  two runs apart, it refuses one checkpoint given for both sides. See
+  [which tools are told the seed](docs/config-schemas/run.md#which-tools-are-told-the-seed).
+- Every launch records its seed and episode bound as declared, overridden and effective:
+  the `launch_overrides` key of the metrics database's `system_state`, the TensorBoard text
+  `Training/Launch_Overrides` and `training.log`. `--episodes` stays a per-launch stop
+  bound, and raising it on resume still extends the run. See
+  [launch overrides](docs/config-schemas/run.md#launch-overrides). No checkpoint,
+  run declaration, evaluation report or telemetry format changes.
+- Python callers: `DemoRunner.select_run_seed`, `UnifiedServer.select_run_seed` and
+  `LiveInferenceServer.select_run_seed` select the seed before start.
+  `UnifiedServer(total_episodes=None)` now means no episode override. `InferenceSession`,
+  `serve_live_viewer` and `live_inference.run_server` take a required `run_seed`.
+
+### Python API cleanup
+
+- The parser now returns `ParsedPack` and `ParsedLevel`. Use `AffordancesConfig`
+  for the current declaration type. Typed family accessors preserve the effective
+  per-level overrides and the on-disk identity of existing 0.2.1 artifacts.
+- Remove obsolete action-label helpers, unused effect cancellation and unreachable
+  validation paths.
+- `load_v21_configs`, the `raw_configs_v21` and `affordances_v2_config` modules and
+  the `validate_v21_*` functions are gone. The `ErrorCode` members
+  `TEMPORAL_DAY_LENGTH_MISSING`, `LEVEL_DRIVE_MISSING` and
+  `LEVEL_DRIVE_EXTRINSIC_MISSING` are removed; the parser already refuses those cases.
+- Stage 1 diagnostics now read "Parse pack declarations", and the limits messages
+  no longer mention v2.1. `family_schema("affordances")` titles the schema
+  `AffordancesConfig`. No hash or artifact changes.
+
+### Item declarations and the group table
+
+- The compiler refuses, naming the declaration to change, a negative item capacity, item
+  types declared for an empty item arena, a repeated item type or affordance, and an item
+  type whose profile is not declared.
+- Each compiled level stores a [group table](docs/config-schemas/groups.md)
+  with the agent count, arena size, affordance slots and item rosters.
+  Loading checks this table against the declarations. Inspecting the table
+  gives a detached copy. Edits to that copy cannot change a running world.
+- The [A44 design](docs/design/a44-groups-and-capacity.md) records the
+  capacity, identity and encoder decisions. Group declarations contribute
+  to `groups_hash`. The token and observation layouts also depend on the
+  selected identities, member exposure and traits.
+
+## 0.2.0 pre-release
 
 - Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.
 - A universe compiler that turns a YAML config pack (variables, rules, affordances, effects,
@@ -19,7 +277,6 @@ Pre-release, version 0.2.0.
   opening hours are an `available_when` conjunct. Meters publish as `variable_element` tokens, and a
   token-set brain declares `encoder.slot_identity`. The viewer's meter labels, formats, colours and
   critical thresholds are declared in the observer-only `presentation` family.
-- Each blocked arena cell publishes a `structure` token.
 - A pack compiles to one artifact that serves every level; there is no primary level. The cache is
   `.compiled/universe-<provenance>.msgpack`, one per pack. `compile`, `validate` and `inspect` print
   one row per level, `inspect --level` shows one level, and every consumer (environment, checkpoint,

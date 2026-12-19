@@ -44,7 +44,7 @@ VALID_PLACEMENTS: dict[str, dict[str, Any]] = {
 
 
 def _rule(*, placement: Any = RANDOM, schedule: Any = None, **extra: Any) -> dict[str, Any]:
-    return {"item_type": "apple", "spawn_count": 1, "placement": placement, "schedule": schedule, **extra}
+    return {"item_type": "apple", "spawn_count": 1, "placement": placement, "max_total": None, "when": None, "schedule": schedule, **extra}
 
 
 def _without(payload: dict[str, Any], field: str) -> dict[str, Any]:

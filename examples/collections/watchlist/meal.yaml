@@ -1,0 +1,77 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+  - name: agent
+    kind: agent
+    identity: observed
+    capacity: 1
+    members:
+    - id: energy
+      type: scalar
+      lifetime: episode
+      expression: null
+      initial_value: 0.0
+      bounds: [0.0, 3.0]
+      readable_by: [engine, agent]
+      writable_by: [engine]
+      exposed_to: [agent]
+      semantic_type: custom
+      normalization: {kind: minmax, clip: true, min: 0.0, max: 3.0}
+    - {id: watch, type: collection, capacity: 1, holds: [lunchbox]}
+    - id: last_reading
+      type: scalar
+      lifetime: episode
+      expression: null
+      initial_value: -1.0
+      bounds: [-1.0, 1.0]
+      readable_by: [engine, agent]
+      writable_by: [engine]
+      exposed_to: [agent]
+      semantic_type: custom
+      normalization: {kind: minmax, clip: true, min: -1.0, max: 1.0}
+
+items:
+  version: "1.0"
+  arena_capacity: 1
+  max_items_in_world: 1
+  projection: watch
+  actions:
+  - name: EAT
+    description: Eat here
+    source: {type: ground, at: here}
+    where: 'item.servings > 0.0'
+    run: eat
+  - name: MARK
+    description: Watch this box
+    source: {type: ground, at: here}
+    where: 'not occupied(watch, 0)'
+    run: mark
+  - name: REPORT
+    description: Read a change in servings from anywhere
+    source: {type: collection, path: watch, slot: 0}
+    where: 'last_reading != item.servings'
+    run: report
+  - name: FORGET
+    description: End monitoring
+    source: {type: collection, path: watch, slot: 0}
+    where: 'true'
+    run: forget
+  item_types:
+  - id: lunchbox
+    name: Lunchbox
+    icon: L
+    duration: null
+    cooldown: null
+    programs:
+      eat:
+      - {modify: item.servings, value: 'item.servings - 1.0'}
+      - {spawn_effect: nourished, target: target, intensity: 1.0}
+      mark:
+      - {insert: item, into: watch, slot: 0}
+      report:
+      - {modify: last_reading, value: 'item.servings'}
+      forget:
+      - {discard: item, from: watch}
+      - {modify: last_reading, value: '-1.0'}

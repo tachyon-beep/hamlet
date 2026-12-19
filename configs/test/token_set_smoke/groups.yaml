@@ -1,0 +1,168 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+    - name: agent
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        - id: energy
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Physical energy for movement and actions
+        - id: health
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Physical health, death at 0
+        - id: satiation
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Hunger level, affects health cascade
+        - id: hygiene
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Cleanliness, affects mood and social
+        - id: money
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 0.0
+          bounds: [0.0, 999999.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 999999.0}
+          description: Economic resource for purchasing
+        - id: fitness
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 0.5
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Physical conditioning from exercise
+        - id: mood
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Mental state, affects energy cascade
+        - id: social
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Social connection level
+        - id: deficit_energy
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: tick
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 0.0
+          normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
+          description: How far below target energy (0.0 = at/above target)
+          bounds: null
+        - id: time_since_last_eat
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: tick
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 0.0
+          normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
+          description: Timesteps since last EAT action
+          bounds: null
+        - id: need_tokens
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: tensor2d
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value_mode: zeros
+          shape: [4, 3]
+          normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
+          description: "Flattened variable-element token rows: 4 tokens x 3 features."
+          bounds: null
+        - id: position
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: vecNf
+          lifetime: tick
+          exposed_to: []
+          initial_value: [0.0, 0.0]
+          description: Normalized agent position (2D) in [0, 1]^2 range
+          dims: 2
+          bounds: null
+    - {name: EAT, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: SLEEP, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: SHOWER, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: EXERCISE, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: WORK, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: SOCIALIZE, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: MEDITATE, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: DRINK_WATER, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: BRUSH_TEETH, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: LAUNDRY, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: COOK, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: CLEAN_HOUSE, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: ENTERTAINMENT, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: DOCTOR, kind: affordance, capacity: 1, identity: observed, members: []}

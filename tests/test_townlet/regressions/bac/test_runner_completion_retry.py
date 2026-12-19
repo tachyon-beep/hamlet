@@ -1,6 +1,8 @@
 """Genuine DemoRunner boundary interruptions on two authored worlds."""
 
 import json
+import sqlite3
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
@@ -8,8 +10,28 @@ import pytest
 import yaml
 
 from tests.test_townlet.regressions.bac.test_exploration_routing import _pack, _run
+from townlet.demo.database import OWNED_BATCH_PREFIX
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
+
+
+def test_resume_rejects_retired_completion_on_a_nonzero_lane(tmp_path):
+    pack = pack_for(tmp_path, episodes=2)
+    output = tmp_path / "receiver"
+    _run(pack, output, budget=None, episodes=1)
+    db = output / "run.db"
+    key = f"{OWNED_BATCH_PREFIX}0"
+    with closing(sqlite3.connect(db)) as connection:
+        contents = connection.execute("SELECT value FROM system_state WHERE key=?", (key,)).fetchone()[0]
+        batch = json.loads(contents)
+        assert len(batch["lanes"]) == 2
+        batch["lanes"][1]["completion_reason"] = "checkpoint"
+        connection.execute("UPDATE system_state SET value=? WHERE key=?", (json.dumps(batch), key))
+        connection.commit()
+    before = db.read_bytes()
+    with pytest.raises(ValueError, match="completion reason.*checkpoint"):
+        _run(pack, output, budget=None, episodes=2)
+    assert db.read_bytes() == before
 
 
 class BoundaryInterruptionError(RuntimeError):
@@ -150,9 +172,9 @@ def test_later_completion_sink_refusal_leaves_all_owners_unchanged(tmp_path, mon
 
 def run_ten_step_curriculum(tmp_path, monkeypatch, episodes):
     pack = pack_for(tmp_path, episodes)
-    file = Path(pack) / "levels/L0_0_minimal/curriculum.yaml"
+    file = Path(pack) / "levels/L0_0_minimal/level.yaml"
     config = yaml.safe_load(file.read_text())
-    config["curriculum"]["episode"]["time_limit"] = 10
+    config["level"]["episode"]["time_limit"] = 10
     file.write_text(yaml.safe_dump(config, sort_keys=False))
     native = DemoRunner._complete_training_episode
     batches = []
@@ -160,16 +182,16 @@ def run_ten_step_curriculum(tmp_path, monkeypatch, episodes):
     def complete(runner):
         events = runner.population.completed_outcomes
         assert len(events) == 2 and all(e.outcome.survival_time == e.planned_horizon == 10 for e in events)
-        runner.flush_all_agents()
+        assert all(e.outcome.reason == "cap" for e in events)
         native(runner)
         state = runner.curriculum.checkpoint_state()
         # The retained receipts are this batch's alone, however many episodes ran.
         assert [row["identity"] for row in state["completion"]["last_commit"]] == [(runner.current_episode, 0), (runner.current_episode, 1)]
         stages = [runner.curriculum.get_stage_info(i)["current_stage"] for i in range(2)]
         metrics = state["completion"]["metrics"]
-        assert all(m["event"]["outcome"]["survival_time"] / m["event"]["planned_horizon"] == 1.0 for m in metrics)
-        assert [m["previous_fraction"] for m in metrics] == [float(runner.current_episode)] * 2
-        batches.append((stages, [lane["dwell"] for lane in state["completion"]["lanes"]]))
+        assert all(m["measure_value"] == 10.0 for m in metrics)
+        assert [m["previous_value"] for m in metrics] == [10.0 if runner.current_episode else None] * 2
+        batches.append((stages, [lane["measure_total"] for lane in state["completion"]["lanes"]]))
         native(runner)
         assert stored_state(runner.curriculum.checkpoint_state()) == stored_state(state)
 

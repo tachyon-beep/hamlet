@@ -1,0 +1,12 @@
+level:
+  progress_measure: episode_length
+  active_vision: global
+  vision_range: null
+  active_temporal: false
+  day_length: null
+  episode:
+    time_limit: 10
+  enabled_affordances:
+    - Bed
+    - Job
+  enabled_actions: {custom: [WAIT]}

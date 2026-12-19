@@ -1,0 +1,100 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+    - name: agent
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        - id: energy
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Energy for actions
+        - id: health
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Health state
+        - id: mood
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Mood state
+        - id: inventory_weight
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          exposed_to: []
+          initial_value: 0.0
+          bounds: null
+        - id: is_encumbered
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: bool
+          lifetime: episode
+          exposed_to: []
+          expression: inventory_weight > 1.0
+          initial_value: false
+          bounds: null
+        - id: is_digesting
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: bool
+          lifetime: episode
+          exposed_to: []
+          initial_value: false
+          bounds: null
+        - {id: bag, type: collection, holds: [apple], capacity: 2}
+    - name: apple
+      kind: item
+      capacity: 8
+      identity: interchangeable
+      members:
+        - id: freshness
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          exposed_to: []
+          initial_value: 1.0
+          bounds: null
+        - id: calories
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          exposed_to: []
+          initial_value: 10.0
+          bounds: null
+    - {name: EAT, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: SLEEP, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: WORK, kind: affordance, capacity: 1, identity: observed, members: []}

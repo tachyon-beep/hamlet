@@ -2,10 +2,11 @@
 
 This snapshot covers the finite mutation surface of CommandExecutor lifecycle
 commands: registry (meter, ordinary and item) writes, affordance availability, effect
-admission/reapplication, scheduling/cancellation, item spawning, and torch RNG.
+admission/reapplication, scheduling/cancellation, object membership, placement,
+spawning/removal and torch RNG.
 It shares immutable catalog/compiler objects and retains original runtime
 objects. It is not a transaction for arbitrary callbacks, environment ticks,
-item pickup/despawn, variable declaration changes, or future delayed execution.
+variable declaration changes, or future delayed execution.
 
 The manager captures once at the outer admission boundary, lets nested spawns
 execute in their normal order, and restores only on PermissionError. In
@@ -23,18 +24,31 @@ from typing import TYPE_CHECKING, Any
 import torch
 
 if TYPE_CHECKING:
+    from townlet.effects.context import ExecutionContext
     from townlet.effects.manager import ActiveEffect, EffectManager
     from townlet.effects.scheduler import ScheduledItem, Scheduler
-    from townlet.items.instance import ItemInstance
+    from townlet.items.instance import ItemInstance, SpatialParent
     from townlet.items.manager import ItemManager, WorldItemState
+    from townlet.vfs.collections import CollectionSnapshot
     from townlet.vfs.registry import VariableRegistry
 
 __all__ = ["EffectAdmissionSnapshot", "permission_denial_rng"]
 
 
 @contextmanager
-def permission_denial_rng() -> Iterator[None]:
+def permission_denial_rng(context: ExecutionContext) -> Iterator[None]:
     """Undo target-expression sampling if resolving/admitting a spawn is denied."""
+    # The target is evaluated before the manager starts the admission transaction.
+    # Capture its one stream without materializing an unused world generator.
+    stream = context.rng
+    streams = context.streams
+    world = None
+    if stream is None and streams is not None:
+        world = context.world_row()
+        stream = streams.world_rngs.get(world)
+    before = None
+    if stream is not None:
+        before = stream.get_state()
     cpu_rng = torch.get_rng_state()
     if torch.cuda.is_initialized():
         cuda_rng = torch.cuda.get_rng_state_all()
@@ -43,6 +57,10 @@ def permission_denial_rng() -> Iterator[None]:
     try:
         yield
     except PermissionError:
+        if stream is not None and before is not None:
+            stream.set_state(before)
+        elif streams is not None and world is not None:
+            streams.world_rngs.pop(world, None)
         torch.set_rng_state(cpu_rng)
         if cuda_rng is not None:
             torch.cuda.set_rng_state_all(cuda_rng)
@@ -118,11 +136,18 @@ class _RegistryState:
 
 @dataclass
 class _WorldSpawnState:
-    """One world's spawn-mutable item state: ground items, free arena rows, occupancy."""
+    """One world's live rows, ground occupancy, item positions and lifecycle timers."""
 
     state: WorldItemState
+    next_instance_ordinal: int
     active_items: dict[int, ItemInstance]
     active_entries: dict[int, ItemInstance]
+    row_entries: dict[int, ItemInstance]
+    attachments: dict[int, SpatialParent]
+    item_positions: list[tuple[ItemInstance, tuple[int, ...] | tuple[float, ...]]]
+    cooldowns: dict[str, int]
+    respawn_timers: dict[str, int]
+    capacity_refusals: dict[str, int]
     free_rows: set[int]
     free_values: set[int]
     positions: dict[Any, set[int]]
@@ -133,8 +158,15 @@ class _WorldSpawnState:
     def capture(cls, state: WorldItemState) -> _WorldSpawnState:
         return cls(
             state=state,
+            next_instance_ordinal=state.next_instance_ordinal,
             active_items=state.active,
             active_entries=state.active.copy(),
+            row_entries=state.by_row.copy(),
+            attachments=state.attachments.copy(),
+            item_positions=[(item, item.position) for item in state.by_row.values()],
+            cooldowns=state.cooldown_until.copy(),
+            respawn_timers=state.respawn_timers.copy(),
+            capacity_refusals=state.capacity_refusals.copy(),
             free_rows=state.free_rows,
             free_values=state.free_rows.copy(),
             positions=state.position_index,
@@ -143,9 +175,22 @@ class _WorldSpawnState:
         )
 
     def restore(self) -> None:
+        self.state.next_instance_ordinal = self.next_instance_ordinal
         self.state.active = self.active_items
         self.active_items.clear()
         self.active_items.update(self.active_entries)
+        self.state.by_row.clear()
+        self.state.by_row.update(self.row_entries)
+        self.state.attachments.clear()
+        self.state.attachments.update(self.attachments)
+        for item, position in self.item_positions:
+            item.position = position
+        self.state.cooldown_until.clear()
+        self.state.cooldown_until.update(self.cooldowns)
+        self.state.respawn_timers.clear()
+        self.state.respawn_timers.update(self.respawn_timers)
+        self.state.capacity_refusals.clear()
+        self.state.capacity_refusals.update(self.capacity_refusals)
         self.state.free_rows = self.free_rows
         self.free_rows.clear()
         self.free_rows.update(self.free_values)
@@ -164,7 +209,7 @@ class _ItemSpawnState:
     world_states: list[_WorldSpawnState]
     live_items: dict[int, ItemInstance]
     live_entries: dict[int, ItemInstance]
-    next_instance_id: int
+    collections: CollectionSnapshot
     world_rng_states: list[torch.Tensor]
 
     @classmethod
@@ -175,7 +220,7 @@ class _ItemSpawnState:
             world_states=[_WorldSpawnState.capture(state) for state in manager.worlds],
             live_items=manager.live_items,
             live_entries=manager.live_items.copy(),
-            next_instance_id=manager.next_instance_id,
+            collections=manager.collections.snapshot(),
             world_rng_states=[generator.get_state() for generator in manager.world_rngs],
         )
 
@@ -186,7 +231,8 @@ class _ItemSpawnState:
         self.manager.live_items = self.live_items
         self.live_items.clear()
         self.live_items.update(self.live_entries)
-        self.manager.next_instance_id = self.next_instance_id
+        # Resolve every owner and target against the restored object identities.
+        self.manager.collections.restore(self.collections)
         for generator, state in zip(self.manager.world_rngs, self.world_rng_states, strict=True):
             generator.set_state(state)
 
@@ -209,6 +255,7 @@ class EffectAdmissionSnapshot:
     affordance_effects: _ListMappingState[tuple[int, int], ActiveEffect]
     effect_values: list[tuple[ActiveEffect, dict[str, Any]]]
     next_instance_ids: list[int]
+    refusal_count: int
     current_step: int
     scheduler: Scheduler
     pending: _ListMappingState[int, ScheduledItem]
@@ -237,6 +284,7 @@ class EffectAdmissionSnapshot:
             affordance_effects=_ListMappingState.capture(manager.affordance_effects),
             effect_values=[(effect, {field.name: getattr(effect, field.name) for field in fields(effect)}) for effect in effects],
             next_instance_ids=manager.next_instance_ids.copy(),
+            refusal_count=len(manager.spawn_refusals),
             current_step=manager.current_step,
             scheduler=manager.scheduler,
             pending=_ListMappingState.capture(manager.scheduler.pending),
@@ -268,10 +316,11 @@ class EffectAdmissionSnapshot:
         self.manager.affordance_effects = self.affordance_effects.mapping
         self.affordance_effects.restore()
         self.manager.next_instance_ids[:] = self.next_instance_ids
+        del self.manager.spawn_refusals[self.refusal_count :]
         self.manager.current_step = self.current_step
         self.manager.scheduler = self.scheduler
-        self.scheduler.pending = self.pending.mapping
         self.pending.restore()
+        self.scheduler.restore_pending(self.pending.mapping)
         self.scheduler.current_tick = self.scheduler_tick
         torch.set_rng_state(self.cpu_rng)
         if self.cuda_rng is not None:

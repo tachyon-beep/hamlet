@@ -3,10 +3,9 @@
 Each publisher writes only its type's dynamic compact lanes into the per-tick token
 observation allocated by :class:`TokenObservationEncoder`. Immutable slot and catalog
 context stays in the compiled schema and is attached one type at a time at the network
-boundary. The live ``variable_element`` path currently publishes registry-backed
-slots from ``VariableRegistry.scope_arenas``. The item-arena publisher is available,
-but the live encoder does not wire it until the compiler emits item-profile slots and
-a pack declares them.
+boundary. The live ``variable_element`` path reads registry, affordance and item
+state. Each spatial entity and its state rows share one visibility mask per
+observation.
 
 Implementation constraints carried verbatim (spec §6):
 
@@ -29,7 +28,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass, field, replace
 from typing import Protocol
 
 import torch
@@ -43,6 +42,7 @@ from townlet.universe.dto.token_spec import (
     CompactTokenTypeLayout,
     TokenSubject,
     TokenTypeSchema,
+    normalized_slot,
     require_exposure_normalization,
     structure_ref,
     value_block_width_used,
@@ -319,7 +319,8 @@ class ItemSlotBatch:
     positions: torch.Tensor  # [N, K, D] ground position, or the holder's when carried
     vfs_rows: torch.Tensor  # [N, K] long — flat item-arena row (w * C + slot)
     carried: torch.Tensor  # [N, K] bool — carried by this world's agent
-    owner_slot: torch.Tensor  # [N, K] long — the holder's inventory slot; -1 = not carried
+    owner_slot: torch.Tensor  # [N, K] long — the projected member slot, -1 for no projection
+    group_indices: torch.Tensor | None  # [N, K] selector in the compiled catalog, absent for positional contexts
     source: str = "item_manager"
 
 
@@ -341,6 +342,15 @@ class EffectSlotBatch:
     active: torch.Tensor  # [N, K] bool — is this slot occupied in this world
     owner_slot: torch.Tensor  # [K] long; -1 = not applicable
     source: str = "effect_manager"
+    encoded_duration: torch.Tensor | None = None  # [N, K] required for catalogs with a duration expression
+
+
+@dataclass(slots=True)
+class _PublicationMasks:
+    """Read-only tensor results shared by publishers on the same substrate."""
+
+    items: dict[int, torch.Tensor]
+    affordances: dict[tuple[int, int, int], torch.Tensor]
 
 
 @dataclass(frozen=True)
@@ -351,7 +361,7 @@ class TokenPublishContext:
 
     positions: torch.Tensor | None = None  # [N, D] observer positions (substrate dtype)
     velocities: torch.Tensor | None = None  # [N, D] velocity features (bounded, caller's contract)
-    # `[C, D]` in COMPILED SLOT ORDER, precomputed by the caller whenever the affordance
+    # `[N, C, D]` in COMPILED SLOT ORDER, precomputed by the caller whenever the affordance
     # layout changes — never per tick (affordance layouts are
     # static between resets, and the per-tick Python loop + `torch.stack` this replaced
     # was the measured cost). `D == 0` is legal and is the aspatial case (review Minor-8):
@@ -366,6 +376,35 @@ class TokenPublishContext:
     agent_slots: AgentSlotBatch | None = None
     item_slots: ItemSlotBatch | None = None
     effect_slots: EffectSlotBatch | None = None
+
+    # An InitVar keeps dataclasses.replace from carrying masks into a context
+    # with different inputs. Standalone publishers have no shared storage.
+    _publication: InitVar[_PublicationMasks | None] = None
+    _masks: _PublicationMasks | None = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self, _publication: _PublicationMasks | None) -> None:
+        object.__setattr__(self, "_masks", _publication)
+
+    def for_publication(self) -> TokenPublishContext:
+        """Borrow the input tensors for one encode, even when callers reuse this context."""
+        return replace(self, _publication=_PublicationMasks(items={}, affordances={}))
+
+    def item_visibility(self, substrate: SpatialSubstrate) -> torch.Tensor:
+        assert self.item_slots is not None
+        if self._masks is None:
+            return item_slot_visibility(substrate, self, self.item_slots)
+        key = id(substrate)
+        if key not in self._masks.items:
+            self._masks.items[key] = item_slot_visibility(substrate, self, self.item_slots)
+        return self._masks.items[key]
+
+    def affordance_visibility(self, substrate: SpatialSubstrate, *, num_worlds: int, capacity: int) -> torch.Tensor:
+        if self._masks is None:
+            return affordance_slot_visibility(substrate, self, num_worlds=num_worlds, capacity=capacity)
+        key = (id(substrate), num_worlds, capacity)
+        if key not in self._masks.affordances:
+            self._masks.affordances[key] = affordance_slot_visibility(substrate, self, num_worlds=num_worlds, capacity=capacity)
+        return self._masks.affordances[key]
 
 
 class TokenTypePublisher(Protocol):
@@ -509,7 +548,7 @@ class AffordanceTokenPublisher:
         if self._schema.capacity == 0:
             return
         dim = self._substrate.position_dim
-        visible = affordance_slot_visibility(self._substrate, ctx, num_worlds=rows.shape[0], capacity=self._schema.capacity)
+        visible = ctx.affordance_visibility(self._substrate, num_worlds=rows.shape[0], capacity=self._schema.capacity)
         visible = visible.to(device=rows.device)
         if dim > 0:
             assert self._pos0 is not None and self._ego0 is not None
@@ -526,11 +565,11 @@ class AffordanceTokenPublisher:
 
 
 class StructureTokenPublisher:
-    """`structure` (static, one slot per blocked cell): presence and the egocentric delta.
+    """One static slot per blocked region. Geometry describes only the visible cells.
 
-    A blocked cell's normalized position is compiled context; only what moves with the
-    observer is live. A cell outside the observer's vision range publishes presence 0 and
-    a zero payload, like every other spatial token.
+    The anchor is the lexicographically first visible cell. Axis extents are the
+    minimum and maximum signed offsets from that anchor, with the same wrap and
+    normalization rules as the observer's egocentric delta.
     """
 
     type_name = "structure"
@@ -539,21 +578,64 @@ class StructureTokenPublisher:
         self._schema = _require_type(schema, "structure")
         self._layout = _require_layout(schema, layout, "structure")
         self._substrate = substrate
-        cells = substrate.blocked_cells()
-        by_ref = {structure_ref(cell): cell for cell in cells}
-        if len(by_ref) != schema.capacity:
-            raise ValueError(f"Substrate declares {len(by_ref)} blocked cell(s); compiled structure capacity is {schema.capacity}")
-        ordered: list[tuple[int, ...]] = []
+        regions = substrate.blocked_regions()
+        if len(regions) != schema.capacity:
+            raise ValueError(f"Substrate declares {len(regions)} blocked region(s); compiled structure capacity is {schema.capacity}")
+        if not regions:
+            return
+        by_ref = {structure_ref(region): region for region in regions}
+        cells: list[tuple[int, ...]] = []
+        slots: list[int] = []
+        lengths: list[int] = []
         for binding in schema.slot_bindings:
-            cell = by_ref.get(binding.filler_ref)
-            if cell is None:
+            region = by_ref.pop(binding.filler_ref, None)
+            if region is None:
                 raise ValueError(
-                    f"Structure token slot {binding.slot_index} is bound to {binding.filler_ref!r}, which the substrate "
-                    "does not block; recompile the config pack"
+                    f"Structure slot {binding.slot_index} is bound to {binding.filler_ref!r}, which does not match "
+                    "a distinct blocked region of this substrate; recompile the config pack"
                 )
-            ordered.append(cell)
-        self._cells = torch.tensor(ordered, dtype=substrate.position_dtype, device=device).reshape(len(ordered), substrate.position_dim)
+            cells.extend(region)
+            slots.extend([binding.slot_index] * len(region))
+            lengths.append(len(region))
+        self._cells = torch.tensor(cells, dtype=substrate.position_dtype, device=device)
+        # Grid capacity is capped at 10,000 cells. All ordinals and counts are
+        # therefore exact in the float32 reductions, including the sentinel.
+        self._ordinals = torch.arange(len(cells), device=device, dtype=torch.float32)
+        self._slots = torch.tensor(slots, dtype=torch.long, device=device)
+        self._lengths = torch.tensor(lengths, dtype=torch.long, device=device)
+        self._pos0 = _lane(layout, "position_0")
         self._ego0 = _lane(layout, "egocentric_0")
+        self._min0 = _lane(layout, "extent_min_0")
+        self._max0 = _lane(layout, "extent_max_0")
+        self._size = _lane(layout, "log_visible_cells")
+        # Global vision never needs a per-world scan of the wall cells.
+        self._global_rows = torch.zeros((1, schema.capacity, layout.compact_row_width), device=device, dtype=torch.float32)
+        self._global_anchors = self._geometry(self._global_rows, torch.ones((1, len(cells)), device=device, dtype=torch.bool))[0]
+
+    def _geometry(self, rows: torch.Tensor, visible: torch.Tensor) -> torch.Tensor:
+        """Reduce the flattened cell list by region on device, independently per observer."""
+        worlds, cells = visible.shape
+        dim = self._substrate.position_dim
+        # Every region occupies one contiguous segment. Lengths come directly
+        # from the same cell list, so skip synchronizing to recheck them on CUDA.
+        lengths = self._lengths.expand(worlds, -1)
+        first = torch.segment_reduce(torch.where(visible, self._ordinals, cells), "min", lengths=lengths, axis=1, unsafe=True).long()
+        # An absent region has only the sentinel. Its entire row is masked below.
+        anchors = self._cells[first.clamp_max(cells - 1)]
+        rows[:, :, 0] = first < cells
+        rows[:, :, self._pos0 : self._pos0 + dim] = self._substrate.normalize_positions(anchors.flatten(0, 1)).view_as(anchors)
+
+        # The anchor contributes zero on every axis. Masking invisible offsets to
+        # zero therefore leaves both extrema unchanged even at a wrapped seam.
+        origins = anchors.index_select(1, self._slots).flatten(0, 1)
+        targets = self._cells.expand(worlds, -1, -1).reshape(worlds * cells, 1, dim)
+        offsets = self._substrate.egocentric_delta(origins, targets).view(worlds, cells, dim)
+        offsets.masked_fill_(~visible.unsqueeze(-1), 0.0)
+        rows[:, :, self._min0 : self._min0 + dim] = torch.segment_reduce(offsets, "min", lengths=lengths, axis=1, unsafe=True)
+        rows[:, :, self._max0 : self._max0 + dim] = torch.segment_reduce(offsets, "max", lengths=lengths, axis=1, unsafe=True)
+        size = torch.segment_reduce(visible.float(), "sum", lengths=lengths, axis=1, unsafe=True).log1p()
+        rows[:, :, self._size] = size / (1.0 + size)
+        return anchors
 
     def publish(self, rows: torch.Tensor, ctx: TokenPublishContext) -> None:
         if self._schema.capacity == 0:
@@ -561,11 +643,14 @@ class StructureTokenPublisher:
         _require_input(ctx.positions, "StructureTokenPublisher", "positions")
         assert ctx.positions is not None
         dim = self._substrate.position_dim
-        cells = self._cells.unsqueeze(0).expand(rows.shape[0], -1, -1)
-        visible = self._substrate.visible(ctx.positions, cells, ctx.vision_range).to(device=rows.device)
-        rows[:, :, self._ego0 : self._ego0 + dim] = self._substrate.egocentric_delta(ctx.positions, cells)
-        rows.masked_fill_(~visible.unsqueeze(-1), 0.0)
-        rows[:, :, 0] = visible.to(dtype=rows.dtype)
+        if ctx.vision_range is None:
+            rows.copy_(self._global_rows)
+            anchors = self._global_anchors
+        else:
+            visible = self._substrate.visible(ctx.positions, self._cells, ctx.vision_range)
+            anchors = self._geometry(rows, visible)
+        rows[:, :, self._ego0 : self._ego0 + dim] = self._substrate.egocentric_delta(ctx.positions, anchors)
+        rows.masked_fill_(~rows[:, :, :1].bool(), 0.0)
 
 
 class AgentTokenPublisher:
@@ -631,6 +716,7 @@ class ItemTokenPublisher:
         layout: CompactTokenTypeLayout,
         substrate: SpatialSubstrate,
         owner_slot_capacity: int,
+        device: torch.device,
     ) -> None:
         self._schema = _require_type(schema, "item")
         self._layout = _require_layout(schema, layout, "item")
@@ -647,6 +733,15 @@ class ItemTokenPublisher:
             self._pos0 = None
             self._ego0 = None
         self._carried = _lane(layout, "carried")
+        self._item_slot = _lane(layout, "item_slot")
+        self._selector: int | None = None
+        if schema.uses_catalog:
+            self._selector = _lane(layout, "context_index")
+        # Round once exactly as the compiler does for variable_element.owner_slot.
+        # CUDA division by a scalar can use a rounded reciprocal (e.g. slot 3 of 7).
+        self._slot_keys = torch.tensor(
+            [normalized_slot(slot, schema.capacity) for slot in range(schema.capacity)], dtype=torch.float32, device=device
+        )
         self._owner_slot = _lane(layout, "owner_slot")
         self._owner_applicable = _lane(layout, "owner_slot_applicable")
 
@@ -660,7 +755,7 @@ class ItemTokenPublisher:
         dim = self._substrate.position_dim
         carried = batch.carried.to(dtype=torch.bool)
         # The one per-slot mask shared with the item-state companion rows.
-        visible = item_slot_visibility(self._substrate, ctx, batch)
+        visible = ctx.item_visibility(self._substrate)
         payload = torch.zeros((rows.shape[0], slots.shape[0], rows.shape[2]), dtype=rows.dtype, device=rows.device)
         if dim > 0:
             assert self._pos0 is not None and self._ego0 is not None
@@ -674,10 +769,17 @@ class ItemTokenPublisher:
             payload[:, :, self._ego0 : self._ego0 + dim] = ego
         applicable = batch.owner_slot >= 0
         payload[:, :, self._carried] = carried.to(dtype=rows.dtype)
+        # Match the owner_slot descriptor of this item's variable_element rows. A
+        # sparse batch's column number and a projected collection slot are independent.
+        payload[:, :, self._item_slot] = self._slot_keys.index_select(0, slots)
         payload[:, :, self._owner_slot] = (batch.owner_slot.clamp(min=0).to(dtype=rows.dtype) / self._owner_slot_capacity) * applicable.to(
             dtype=rows.dtype
         )
         payload[:, :, self._owner_applicable] = applicable.to(dtype=rows.dtype)
+        if self._selector is not None:
+            if batch.group_indices is None or batch.group_indices.shape != batch.active.shape or batch.group_indices.dtype != torch.long:
+                raise ValueError("An observed item requires one integer group index per world and slot")
+            payload[:, :, self._selector] = batch.group_indices.to(device=rows.device, dtype=rows.dtype)
         payload.masked_fill_(~visible.unsqueeze(-1), 0.0)
         payload[:, :, 0] = visible.to(dtype=rows.dtype)
         rows[:, slots, :] = payload
@@ -741,6 +843,13 @@ class EffectTokenPublisher:
         payload = torch.zeros((num_worlds, n_slots, rows.shape[2]), dtype=rows.dtype, device=rows.device)
         payload[:, :, self._context_index] = indices.to(device=rows.device, dtype=rows.dtype)
         payload[:, :, self._remaining] = remaining.to(device=rows.device).clamp(0.0, 1.0).to(dtype=rows.dtype)
+        if "duration" in self._layout.dynamic_features:
+            duration = batch.encoded_duration
+            if duration is None or duration.shape != active.shape or not duration.is_floating_point():
+                raise ValueError(f"EffectTokenPublisher: encoded_duration must be a floating tensor of shape [{num_worlds}, {n_slots}]")
+            if not ((duration > 0) & (duration <= 1) | ~active.bool()).all():
+                raise ValueError("EffectTokenPublisher: every live encoded duration must be in (0, 1]")
+            payload[:, :, _lane(self._layout, "duration")] = duration.to(device=rows.device, dtype=rows.dtype)
         intensity = intensity.to(device=rows.device, dtype=rows.dtype)
         payload[:, :, self._intensity] = intensity / (1.0 + intensity.abs())
         applicable = batch.owner_slot >= 0
@@ -939,10 +1048,8 @@ class ItemArenaVariableElementPublisher:
     variable's live reading. A dead owner slot, or one occupied by the wrong profile,
     publishes presence 0 with zeroed payload.
 
-    Presence is further gated, PER OBSERVER WORLD, by the same `item_slot_visibility`
-    mask the `item` token publishes under: a state row is present exactly when its
-    owner item token is present. Value and presence are both
-    per world: each world reads its own arena rows (`ItemSlotBatch.vfs_rows`).
+    A matching row uses the same per-world `item_slot_visibility` mask as the
+    `item` token. Each world reads its own arena rows (`ItemSlotBatch.vfs_rows`).
     """
 
     type_name = "variable_element"
@@ -1056,10 +1163,8 @@ class ItemArenaVariableElementPublisher:
             raise ValueError("ItemArenaVariableElementPublisher declared slots but the registry has no item_vfs arena")
         num_worlds = rows.shape[0]
         capacity = self._owner_capacity
-        # Per observer world, scattered from live-batch column order onto compiled owner
-        # slots: which slots hold this world's item, the arena row behind each, and which
-        # slots this world can see (the item token's own mask).
-        live = torch.zeros((num_worlds, capacity), dtype=torch.bool, device=rows.device)
+        # Scatter sparse batch columns onto compiled owner slots. The item token's
+        # mask already excludes inactive items, even under global vision.
         vfs_rows = torch.zeros((num_worlds, capacity), dtype=torch.long, device=rows.device)
         visible = torch.zeros((num_worlds, capacity), dtype=torch.bool, device=rows.device)
         # -1 = no item at this owner slot in this world (never overwritten below, so it
@@ -1073,9 +1178,8 @@ class ItemArenaVariableElementPublisher:
         batch = ctx.item_slots
         if batch is not None and batch.slot_indices.shape[0]:
             owner_slots = batch.slot_indices.to(device=rows.device, dtype=torch.long)
-            live[:, owner_slots] = batch.active.to(device=rows.device, dtype=torch.bool)
             vfs_rows[:, owner_slots] = batch.vfs_rows.to(device=rows.device, dtype=torch.long)
-            visible[:, owner_slots] = item_slot_visibility(self._substrate, ctx, batch).to(device=rows.device)
+            visible[:, owner_slots] = ctx.item_visibility(self._substrate).to(device=rows.device)
             # `item_vfs` is profile-agnostic storage shared by every item profile
             # (docstring above) — the occupying item's OWN registered profile, not
             # mere slot liveness, decides whether this declaration's column holds a
@@ -1090,12 +1194,8 @@ class ItemArenaVariableElementPublisher:
                 occupant_profile_ids[worlds.to(rows.device), owner_slots[columns.to(rows.device)]] = torch.tensor(
                     profile_ids, dtype=torch.long, device=rows.device
                 )
-        mine_live = live.index_select(1, self._owner_slots) & (
-            occupant_profile_ids.index_select(1, self._owner_slots) == self._declared_profile_ids.unsqueeze(0)
-        )  # [N, n] bool
-        # Present for a world iff live there, right profile AND that world sees the owner
-        # item token — the state row and the item row share one mask by construction.
-        present = mine_live & visible.index_select(1, self._owner_slots)  # [N, n] bool
+        profile_matches = occupant_profile_ids.index_select(1, self._owner_slots) == self._declared_profile_ids.unsqueeze(0)
+        present = profile_matches & visible.index_select(1, self._owner_slots)  # [N, n] bool
         source_rows = vfs_rows.index_select(1, self._owner_slots)  # [N, n]
         # Gather COPIES: no view of item_vfs survives this call (spec §6).
         values = item_vfs[source_rows, self._columns.unsqueeze(0)].to(dtype=torch.float32)  # [N, n]
@@ -1202,7 +1302,7 @@ class AffordanceVariableElementPublisher:
         ).to(
             device=rows.device, dtype=torch.float32
         )  # [N, n]
-        visible = affordance_slot_visibility(self._substrate, ctx, num_worlds=num_worlds, capacity=self._affordance_capacity)
+        visible = ctx.affordance_visibility(self._substrate, num_worlds=num_worlds, capacity=self._affordance_capacity)
         present = visible.to(device=rows.device).index_select(1, self._owners.to(rows.device))  # [N, n] bool
         lanes = self._normalizer.apply(values.masked_fill(~present, 0.0))  # [N, n, VALUE_BLOCK_WIDTH]
         slots = self._slots

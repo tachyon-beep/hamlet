@@ -1,6 +1,7 @@
 brain:
   description: Token transfer fixture, a binding set encoder (interaction MLP under mean) with a learned embedding per declaration
   encoder:
+    item_join: coordinates
     type: token_set
     slot_identity: learned
     row_encoder:
@@ -12,6 +13,9 @@ brain:
   memory:
     type: none
   head:
+    activation: relu
+    layer_norm: true
+    dropout: 0.0
     type: q
     hidden:
     - 32

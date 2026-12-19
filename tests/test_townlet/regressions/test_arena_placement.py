@@ -68,8 +68,8 @@ def test_invalid_placement_refuses_at_arena(effects, case, message):
     if case == "missing":
         del entries["FOOD"]
     elif case == "disabled":
-        with edit(arena_file.with_name("curriculum.yaml")) as doc:
-            doc["curriculum"]["enabled_affordances"].remove("FOOD")
+        with edit(arena_file.with_name("level.yaml")) as doc:
+            doc["level"]["enabled_affordances"].remove("FOOD")
     elif case == "undeclared":
         entries["GHOST"] = {"type": "fixed", "at": [0, 0]}
     elif case == "rank":
@@ -106,7 +106,7 @@ def test_invalid_placement_refuses_at_arena(effects, case, message):
     _refuses_at(pack, EFFECTS_LEVEL, moved, message, code)
 
 
-@pytest.mark.parametrize(("file", "field"), [("affordances", "deployment"), ("curriculum", "randomize_affordances")])
+@pytest.mark.parametrize(("file", "field"), [("affordances", "deployment"), ("level", "randomize_affordances")])
 def test_deleted_placement_keys_refuse_as_extra(effects, file, field):
     pack, arena_file = effects
     source = arena_file.with_name(f"{file}.yaml")
@@ -318,6 +318,7 @@ def test_non_avoiding_spawn_does_not_reuse_the_layout_ranking():
 
     arena = GridArena.model_validate(
         {
+            "max_structure_regions": 0,
             "blocked": [],
             "axes": [{"size": 6, "boundary": "clamp"}, {"size": 6, "boundary": "clamp"}],
             "zones": {},
@@ -351,9 +352,10 @@ def _walled_items_pack(tmp_path):
     with edit(level / "arena.yaml") as doc:
         # Wall off every cell but a 2x2 corner and the fixed station's cell, so items have few free cells.
         free = {(0, 0), (0, 1), (1, 0), (1, 1)}
+        doc["arena"]["max_structure_regions"] = 1
         doc["arena"]["blocked"] = [[x, y] for x in range(5) for y in range(5) if (x, y) not in free]
-    with edit(level / "curriculum.yaml") as doc:
-        doc["curriculum"]["episode"]["time_limit"] = 450  # outlast the 100- and 200-tick respawn periods
+    with edit(level / "level.yaml") as doc:
+        doc["level"]["episode"]["time_limit"] = 450  # outlast the 100- and 200-tick respawn periods
     for meter in declared_meters(pack):
         drop_meter_tick_drain(level, meter)  # a waiting agent lives through every respawn
     return pack, level

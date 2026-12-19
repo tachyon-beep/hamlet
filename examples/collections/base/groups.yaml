@@ -1,0 +1,38 @@
+# Shared by all three variants. meal.yaml supplies the agent and the object's programs.
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+  - name: lunchbox
+    kind: item
+    identity: interchangeable
+    capacity: 1
+    members:
+    - id: servings
+      type: scalar
+      lifetime: episode
+      expression: null
+      initial_value: 1.0
+      bounds: [0.0, 1.0]
+      readable_by: [engine, agent]
+      writable_by: [engine]
+      exposed_to: [agent]
+      semantic_type: custom
+      normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+
+effects:
+  version: "1.0"
+  traits: {}
+  max_active_effects: {global: 0, agent: 1, item: 0, affordance: 0}
+  effect_definitions:
+  - id: nourished
+    scope: agent
+    duration: 3
+    reapply_policy: renew
+    observable: true
+    on_spawn: []
+    on_tick:
+    - {modify: energy, value: 'energy + 1.0'}
+    on_despawn: []
+    on_interrupt: []

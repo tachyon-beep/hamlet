@@ -1,0 +1,15 @@
+# A44 correction of 17 December 2026. Source tree: src/ and configs/ as at f294a04a. CPU, one thread per job.
+# Data: 12 shards of 500 worlds, mode identical, --nverify 400, merged by merge_shards.py.
+# Jobs: flat_spread_train.py --placement {lowest,random} --seed {0..4} --steps 3000 --lr 2e-3 --schedule linear --n-train 5000,
+#       and --placement random --seed {0,1,2} --steps 12000 with the same other arguments.
+# 2.3 CPU-minutes in training loops. Report: scripts/a44_encoder_join/flat_report.py --runs flat_spread
+probe | arm | steps lr schedule | n | held-out range | per seed | train | n_train n_test input_dim
+flat_spread | trained_lowest | 3000 0.002 linear | 5 | 0.0047 to 0.0055 | s0=0.0053 s1=0.0055 s2=0.0047 s3=0.0050 s4=0.0048 | 0.0019 | - 709 -
+      held-out worlds placed lowest: 0.0047 to 0.0055
+      held-out worlds placed random: 1.0421 to 1.8991
+flat_spread | trained_random | 12000 0.002 linear | 3 | 0.0372 to 0.0453 | s0=0.0453 s1=0.0418 s2=0.0372 | 0.0000 | - 709 -
+      held-out worlds placed lowest: 0.0374 to 0.0414
+      held-out worlds placed random: 0.0372 to 0.0453
+flat_spread | trained_random | 3000 0.002 linear | 5 | 0.0539 to 0.0622 | s0=0.0622 s1=0.0601 s2=0.0545 s3=0.0539 s4=0.0567 | 0.0027 | - 709 -
+      held-out worlds placed lowest: 0.0520 to 0.0648
+      held-out worlds placed random: 0.0539 to 0.0622

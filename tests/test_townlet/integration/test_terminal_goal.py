@@ -7,6 +7,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import add_item, agent_members, append_members, group
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode
 from tests.test_townlet.helpers.meter_variables import meter_roster
 from townlet.environment.reward_ledger import NonFiniteRewardError
@@ -94,12 +95,54 @@ def test_terminal_world_zero_differential():
     assert a.rewards[0].view(torch.int32) == 0
 
 
+@pytest.mark.parametrize("lifetime", ["episode", "tick"])
+def test_finished_world_keeps_its_last_expression_values_and_observation(tmp_path, lifetime):
+    pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    mutate(pack, "run", lambda run: run["identity"].update(worlds=2))
+    document = yaml.safe_load((pack / "groups.yaml").read_text())
+    variables = []
+    template = next(v for v in agent_members(document) if v["id"] == "progress")
+    for name, scope, expression, upper in (
+        ("clock_probe", "global", "tick * 2", 10.0),
+        ("sample_probe", "agent", "uniform(0.0, 1.0)", 1.0),
+    ):
+        variables.append(
+            dict(
+                template,
+                id=name,
+                scope=scope,
+                lifetime=lifetime,
+                expression=expression,
+                normalization={"kind": "minmax", "min": 0.0, "max": upper, "clip": True},
+            )
+        )
+    append_members(pack, variables)
+    universe = compile_goal(pack)
+    env, advance = start_vector_action_episode(universe, level=LEVEL, worlds=("zero", "one"))
+    control, wait = start_vector_action_episode(universe, level=LEVEL, worlds=env.world_ids)
+    for tick in range(1, 5):
+        result = advance(torch.tensor([env.action_ids["ADVANCE"], env.action_ids["WAIT"]]))
+        reference = wait(torch.full((2,), control.action_ids["WAIT"]))
+        assert torch.equal(result.observations[1].view(torch.uint8), reference.observations[1].view(torch.uint8))
+        clock = env.vfs_registry.get("clock_probe", reader="engine")
+        sample = env.vfs_registry.get("sample_probe", reader="engine")
+        assert clock.tolist() == [2 * min(tick, 3), 2 * tick]
+        assert sample[1] == control.vfs_registry.get("sample_probe", reader="engine")[1]
+        if tick == 3:
+            assert result.dones.tolist() == [True, False]
+            final_sample = sample.clone()
+            final_observation = result.observations[0].clone()
+    assert sample[0] == final_sample[0]
+    assert sample[1] != final_sample[1]
+    assert torch.equal(result.observations[0].view(torch.uint8), final_observation.view(torch.uint8))
+
+
 @pytest.mark.parametrize("lethal_first", [False, True])
 def test_terminal_precedence(tmp_path, lethal_first):
     pack = shutil.copytree(PACK, tmp_path / "pack")
-    variables = pack / "variables.yaml"
+    variables = pack / "groups.yaml"
     doc = yaml.safe_load(variables.read_text())
-    next(v for v in doc["variables"]["declarations"] if v["id"] == "fuel").update(initial_value=3.0)
+    next(v for v in agent_members(doc) if v["id"] == "fuel").update(initial_value=3.0)
     variables.write_text(yaml.safe_dump(doc, sort_keys=False))
     if lethal_first:
         author_lethal_bounds(pack, ("fuel_lethal_min", "fuel <= 0.0"), ("fuel_lethal_max", "fuel >= 10.0"))
@@ -132,8 +175,22 @@ def test_terminal_precedence(tmp_path, lethal_first):
 def test_terminal_predicate_refusals_are_located(tmp_path, expression, message):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     if expression.startswith("item."):
-        _add_variable(pack, {"id": "x", "scope": "item", "profile": "default_item", "exposed_to": [], "initial_value": 0.0})
+        add_item(pack, "default_item", ground=1, bag=0)
+        _add_variable(pack, {"id": "x", "scope": "item", "item_profile": "default_item", "exposed_to": [], "initial_value": 0.0})
     elif expression.startswith("score"):
+        groups = pack / "groups.yaml"
+        doc = yaml.safe_load(groups.read_text())
+        doc["groups"]["groups"].append(group("station", "affordance", []))
+        groups.write_text(yaml.safe_dump(doc))
+        mutate(
+            pack,
+            "affordances",
+            lambda doc: doc["affordances"].append(
+                dict(
+                    name="station", interactions={}, interaction_type="instant", duration_ticks=None, available_when="true", requires="true"
+                )
+            ),
+        )
         _add_variable(pack, {"id": "score", "scope": "affordance", "exposed_to": [], "initial_value": 0.0})
     mutate(pack, "terminals", lambda terminals: terminals["conditions"][0].update(when=expression))
     with pytest.raises(CompilationError) as caught:
@@ -149,19 +206,22 @@ def test_terminal_predicate_refusals_are_located(tmp_path, expression, message):
     [
         ("progress[0]", "gather(x, i)"),
         ("perlin_noise(progress, 0.0, argmax(progress, 1.5))", "integer literal"),
-        ("simplex_noise(progress, 0.0, argmax(progress, 1.5))", "integer literal"),
+        ("simplex_noise(progress, 0.0, 3)", "unknown function 'simplex_noise'"),
     ],
 )
 def test_terminal_expression_site_refusals_are_located(tmp_path, family, expression, reason):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     if expression == "progress[0]":
-        variables = pack / "variables.yaml"
-        document = yaml.safe_load(variables.read_text())
-        next(d for d in document["variables"]["declarations"] if d["id"] == "progress")["scope"] = "global"
-        variables.write_text(yaml.safe_dump(document))
+        groups = pack / "groups.yaml"
+        doc = yaml.safe_load(groups.read_text())
+        agent = agent_members(doc)
+        progress = next(d for d in agent if d["id"] == "progress")
+        agent.remove(progress)
+        groups.write_text(yaml.safe_dump(doc))
+        append_members(pack, [dict(progress, scope="global")])
         actions = pack / "actions.yaml"
         document = yaml.safe_load(actions.read_text())
-        del document["actions"]["custom_actions"][1]["writes"]
+        document["actions"]["custom_actions"][1]["writes"] = []
         actions.write_text(yaml.safe_dump(document))
     if family == "terminals":
         predicate = expression if expression == "matrix" else f"{expression} {'>= 1.0' if expression == 'progress[0]' else '> 0.0'}"
@@ -206,13 +266,12 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
         mutate(pack, "terminals", lambda terminals: terminals["conditions"].pop())
         mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
         author_lethal_bounds(pack, ("fuel_lethal_min", "fuel <= 0.0"))
-    mutate(pack, "curriculum", lambda curriculum: curriculum["episode"].update(time_limit=steps))
+    mutate(pack, "level", lambda settings: settings["episode"].update(time_limit=steps))
     mutate(
         pack,
         "run",
         lambda run: run["envelope"].update(
             recording={
-                "enabled": True,
                 "output_dir": "recordings",
                 "max_queue_size": 100,
                 "lane": 0,
@@ -236,13 +295,16 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
     monkeypatch.setattr(VectorizedPopulation, "reset", scripted_reset)
     with DemoRunner(
         config_dir=pack,
-        world_roster=roster,
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=1,
         level_name=LEVEL,
     ) as runner:
         runner.run()
+        info = runner.curriculum.get_stage_info(0)
+        assert info["survival_time"] == steps
+        assert (info["terminal_id"], info["terminal_outcome"]) == (expected_id, outcome)
+        assert info["success"] == float(outcome == "success")
         replay_state = runner.population.replay_buffer.serialize()
     with closing(sqlite3.connect(runner.db_path)) as connection:
         assert connection.execute("SELECT completion_reason,terminal_id,terminal_outcome FROM episodes").fetchall() == [
@@ -308,20 +370,20 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
 
 
 def _add_variable(pack, fields):
-    path = pack / "variables.yaml"
-    doc = yaml.safe_load(path.read_text())
-    doc["variables"]["declarations"].append(
-        {
-            "readable_by": ["engine"],
-            "writable_by": ["engine"],
-            "type": "scalar",
-            "lifetime": "episode",
-            "semantic_type": "custom",
-            "bounds": None,
-            **fields,
-        }
+    append_members(
+        pack,
+        [
+            {
+                "readable_by": ["engine"],
+                "writable_by": ["engine"],
+                "type": "scalar",
+                "lifetime": "episode",
+                "expression": None,
+                "bounds": None,
+                **fields,
+            }
+        ],
     )
-    path.write_text(yaml.safe_dump(doc, sort_keys=False))
 
 
 @pytest.mark.parametrize("malformed", ["duplicate_id", "invalid_id", "outcome", "extra_field", "empty", "duplicate_family"])
@@ -470,9 +532,9 @@ def test_nonfinite_reward_on_nonfiring_lane_never_reaches_the_ledger(tmp_path):
 def test_zero_meter_terminal_level_compiles(tmp_path):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     # The pack's one meter is fuel, a bounded agent variable: drop its declaration and its tick rule.
-    variables = pack / "variables.yaml"
+    variables = pack / "groups.yaml"
     body = yaml.safe_load(variables.read_text())
-    body["variables"]["declarations"] = [d for d in body["variables"]["declarations"] if d["id"] != "fuel"]
+    agent_members(body)[:] = [d for d in agent_members(body) if d["id"] != "fuel"]
     variables.write_text(yaml.safe_dump(body, sort_keys=False))
     mutate(pack, "rules", lambda rules: rules.update(rules=[rule for rule in rules["rules"] if rule["id"] != "tick_fuel"]))
     mutate(pack, "terminals", lambda terminals: terminals["conditions"].pop())

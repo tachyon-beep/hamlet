@@ -1,0 +1,747 @@
+{
+  "L5_multi_agent": {
+    "levels": {
+      "L5_multi_agent": [
+        "5f56ecd4ca61cbc38871b4e9a7f88846294173b1b15d9a96b72e10002be9bf7e",
+        24
+      ]
+    }
+  },
+  "aspatial_test": {
+    "levels": {
+      "L0": [
+        "21f7daa8ed8ce09abea786168bd7ab0f164f5714a5258fd8a637cfc44b7332f8",
+        24
+      ]
+    }
+  },
+  "default_curriculum": {
+    "levels": {
+      "L0_0_minimal": [
+        "b5ef99f929830cc46e3fb56036813ca2d487f72e24efeeedf7e785b1dba82ad8",
+        24
+      ],
+      "L0_5_dual_resource": [
+        "3e32ff38bea36de1b5cecf2e55b39b57ef156726396a4fcf48881ac5807b6450",
+        24
+      ],
+      "L1_full_observability": [
+        "67a32537867a6196204dd9ab9f149adac05c3d443bff6398fe825ba342ce27cf",
+        24
+      ],
+      "L2_partial_observability": [
+        "e3571c83aa543aaa336971ef97440afb8eee5048ba91b9e9342e826c6a4b9da4",
+        24
+      ],
+      "L3_temporal_mechanics": [
+        "67a32537867a6196204dd9ab9f149adac05c3d443bff6398fe825ba342ce27cf",
+        24
+      ]
+    }
+  },
+  "reference/dispatch_a": {
+    "levels": {
+      "L0": [
+        "e696e97871772dc8055729090c4465f04618a7dadca9736d5e8719f1d6cdebb4",
+        1
+      ]
+    }
+  },
+  "reference/dispatch_b": {
+    "levels": {
+      "L0": [
+        "3fecfca613091f7c4e9ca9a3830c34ecf1c72af799973dd86ddec111700e2872",
+        1
+      ]
+    }
+  },
+  "reference/lunchbox": {
+    "item_levels": {
+      "L0": {
+        "actions": [
+          "UP",
+          "DOWN",
+          "LEFT",
+          "RIGHT",
+          "INTERACT",
+          "WAIT",
+          "GET",
+          "USE_SLOT_0",
+          "DROP_SLOT_0",
+          "ITEM_INVENTORY_LUNCHBOX_EAT"
+        ],
+        "digest": "bf3038a35eecc1147a1d2ab2e4a152912fbff685386b2d45be7544d6bae63a6f",
+        "played": {
+          "DROP_SLOT_0": 9,
+          "GET": 12,
+          "ITEM_INVENTORY_LUNCHBOX_EAT": 9
+        },
+        "steps": 10
+      }
+    },
+    "levels": {
+      "L0": [
+        "323c7cc2bda4e965a5eb3ee322f89c6e1d211132d1041e3beedc9cd2066e5cf2",
+        24
+      ]
+    }
+  },
+  "reference/model_pack": {
+    "item_levels": {
+      "L0_demo": {
+        "actions": [
+          "UP",
+          "DOWN",
+          "LEFT",
+          "RIGHT",
+          "UP_LEFT",
+          "UP_RIGHT",
+          "DOWN_LEFT",
+          "DOWN_RIGHT",
+          "INTERACT",
+          "WAIT",
+          "GET",
+          "USE_SLOT_0",
+          "DROP_SLOT_0",
+          "USE_SLOT_1",
+          "DROP_SLOT_1"
+        ],
+        "digest": "52e794b0046cb308b04e95fe09d54a8288200119c7a708d27712b2e7c36a2165",
+        "played": {
+          "DOWN": 5,
+          "DOWN_LEFT": 9,
+          "DOWN_RIGHT": 7,
+          "DROP_SLOT_0": 4,
+          "GET": 4,
+          "LEFT": 9,
+          "RIGHT": 4,
+          "UP": 3,
+          "UP_LEFT": 7,
+          "UP_RIGHT": 11,
+          "USE_SLOT_0": 4,
+          "WAIT": 5
+        },
+        "steps": 24
+      }
+    },
+    "levels": {
+      "L0_demo": [
+        "05d75f8932e325bd50b245ed60ee7876b8c6805307afa7e32bd0856839c9d5eb",
+        24
+      ]
+    }
+  },
+  "reference/orbital_foundry": {
+    "levels": {
+      "L0": [
+        "1083dbca937b65a1f50c37b30a7ca7e8f559459b267bd51d0ceb8b6d4d2cb23a",
+        24
+      ]
+    }
+  },
+  "reference/workshop": {
+    "levels": {
+      "L0": [
+        "2a2410d33e087fb7ba0532886b25cd2ac26ea7d1d56002708a00f5fe137cf3cb",
+        13
+      ]
+    }
+  },
+  "reference/zyjkl": {
+    "levels": {
+      "L0": [
+        "61ea92d920b992afe41217d5564411f8d8909dfe2fcdeb1686308e0c15ce199f",
+        10
+      ]
+    }
+  },
+  "simple": {
+    "levels": {
+      "L0_simple": [
+        "cbcd33db62d48f423d89b29df65d8c4ba2dd6086daf649360020a8e52c7bc502",
+        24
+      ]
+    }
+  },
+  "static_epistemic_access": {
+    "levels": {
+      "L0_simple": [
+        "b35cd8bab9ea11d0e04d5efed1fc075349d58f42af17a3197121ca5c4d02bcd0",
+        24
+      ]
+    }
+  },
+  "test/action_masking": {
+    "levels": {
+      "L0_masking": [
+        "dd64d24868d947ae52104154d3db816e12a2688db80086ea6c18e4fe683cc922",
+        24
+      ]
+    }
+  },
+  "test/action_space/aspatial": {
+    "levels": {
+      "L0": [
+        "21f7daa8ed8ce09abea786168bd7ab0f164f5714a5258fd8a637cfc44b7332f8",
+        24
+      ]
+    }
+  },
+  "test/action_space/continuous1d": {
+    "levels": {
+      "L0": [
+        "63d3556070bceeff60aa35c99ac9ce4897fadda6f9619d816448bb90b9187b26",
+        24
+      ]
+    }
+  },
+  "test/action_space/grid2d": {
+    "levels": {
+      "L0": [
+        "867a62933f48190f3a71acd3775c9a92f4cffd84d8b5a2c625257cad7e058a01",
+        24
+      ]
+    }
+  },
+  "test/affordance_yield": {
+    "levels": {
+      "L0_global": [
+        "9b8977086fd45f6d2aea0a1f8297ed30b7e3166cba16e83e3fb3186ca304a3eb",
+        24
+      ],
+      "L1_partial": [
+        "e14f86729aab7be78863b99a6843c77fbd4f86655d0748185bd5a32fd0eaa94f",
+        24
+      ]
+    }
+  },
+  "test/bac_remediation/dueling": {
+    "levels": {
+      "L0_0_minimal": [
+        "2015b282c648021d3c4f082e5d8e81aabc2fddc694779d80dedc842b7b1027bc",
+        24
+      ],
+      "L0_5_dual_resource": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ],
+      "L1_full_observability": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ],
+      "L2_partial_observability": [
+        "54d5d1ac8794e09d7d890387c9a3a17b392030c236809a04133cf9274894592b",
+        24
+      ],
+      "L3_temporal_mechanics": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ]
+    }
+  },
+  "test/bac_remediation/feedforward": {
+    "levels": {
+      "L0_0_minimal": [
+        "2015b282c648021d3c4f082e5d8e81aabc2fddc694779d80dedc842b7b1027bc",
+        24
+      ],
+      "L0_5_dual_resource": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ],
+      "L1_full_observability": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ],
+      "L2_partial_observability": [
+        "54d5d1ac8794e09d7d890387c9a3a17b392030c236809a04133cf9274894592b",
+        24
+      ],
+      "L3_temporal_mechanics": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ]
+    }
+  },
+  "test/bac_remediation/recurrent": {
+    "levels": {
+      "L0_0_minimal": [
+        "2015b282c648021d3c4f082e5d8e81aabc2fddc694779d80dedc842b7b1027bc",
+        24
+      ],
+      "L0_5_dual_resource": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ],
+      "L1_full_observability": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ],
+      "L2_partial_observability": [
+        "54d5d1ac8794e09d7d890387c9a3a17b392030c236809a04133cf9274894592b",
+        24
+      ],
+      "L3_temporal_mechanics": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ]
+    }
+  },
+  "test/bac_remediation/token_set": {
+    "levels": {
+      "L0_0_minimal": [
+        "2015b282c648021d3c4f082e5d8e81aabc2fddc694779d80dedc842b7b1027bc",
+        24
+      ],
+      "L0_5_dual_resource": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ],
+      "L1_full_observability": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ],
+      "L2_partial_observability": [
+        "54d5d1ac8794e09d7d890387c9a3a17b392030c236809a04133cf9274894592b",
+        24
+      ],
+      "L3_temporal_mechanics": [
+        "1aad08b0e7d6c10838ac4f29fb4ec5b4906294fef92d0e701fd88e2fadd3a7b4",
+        24
+      ]
+    }
+  },
+  "test/check_wait": {
+    "levels": {
+      "L0_check": [
+        "35ecc99566136bfe080d207592aeba23171d80b8634fc96fb4acd2b5f1e87447",
+        24
+      ]
+    }
+  },
+  "test/drive_recipes": {
+    "levels": {
+      "L0_recipes": [
+        "7202c0548e0f9edc1f932fced61513e61658528608ec316f5137e17652c8ac8d",
+        24
+      ],
+      "L1_potential": [
+        "9d7c372f6dc2f5548b7db33e6de68fa62ac4d84a26cc6a4c30f7306742286b3b",
+        24
+      ]
+    }
+  },
+  "test/drive_vfs_variable": {
+    "levels": {
+      "L0_deps": [
+        "4b3873bae370ab31f8b9487330ef4fa6dc955d648413c8b4dfd06ca9e7b935e8",
+        24
+      ]
+    }
+  },
+  "test/effect_twins": {
+    "levels": {
+      "L0_effects": [
+        "40379d0aceadef8db7bcbaf967df875508e95744b98f22e82f5667c2d693b783",
+        24
+      ]
+    }
+  },
+  "test/effects_smoke": {
+    "levels": {
+      "L0_effects": [
+        "3f77e3108e14485dac961a385d0f53403c39f669eca6a76b7d08a1298138b804",
+        24
+      ]
+    }
+  },
+  "test/episode_lanes": {
+    "levels": {
+      "L0_test": [
+        "f88b34d31cccd6f56d6b4239d60ee4310e0025470787665af88fcfa673dbbaa2",
+        7
+      ]
+    }
+  },
+  "test/gridnd_4d_pack": {
+    "levels": {
+      "L0_test": [
+        "38b8898002d5cc48415be3061ea6aeba0947bae2b66fb0dc6992b4af84ff2242",
+        24
+      ]
+    }
+  },
+  "test/item_profile_rows": {
+    "item_levels": {
+      "L0_items": {
+        "actions": [
+          "UP",
+          "DOWN",
+          "LEFT",
+          "RIGHT",
+          "INTERACT",
+          "WAIT"
+        ],
+        "digest": "5c0ba771b218c0b072a74b2054929713fc034bbad2739b40bcb632c555f9d87f",
+        "played": {
+          "DOWN": 10,
+          "INTERACT": 1,
+          "LEFT": 20,
+          "RIGHT": 12,
+          "UP": 12,
+          "WAIT": 17
+        },
+        "steps": 24
+      }
+    },
+    "levels": {
+      "L0_items": [
+        "5c0ba771b218c0b072a74b2054929713fc034bbad2739b40bcb632c555f9d87f",
+        24
+      ]
+    }
+  },
+  "test/items_smoke": {
+    "item_levels": {
+      "L0_smoke": {
+        "actions": [
+          "UP",
+          "DOWN",
+          "LEFT",
+          "RIGHT",
+          "INTERACT",
+          "WAIT",
+          "GET",
+          "USE_SLOT_0",
+          "DROP_SLOT_0",
+          "USE_SLOT_1",
+          "DROP_SLOT_1",
+          "USE_SLOT_2",
+          "DROP_SLOT_2"
+        ],
+        "digest": "77afb9808202e8004fe088ff1c5bfc326aa802579cd347ce13dcb78aa07a06a0",
+        "played": {
+          "DOWN": 1,
+          "DROP_SLOT_0": 19,
+          "GET": 21,
+          "LEFT": 5,
+          "RIGHT": 1,
+          "UP": 1,
+          "USE_SLOT_0": 20,
+          "WAIT": 4
+        },
+        "steps": 24
+      }
+    },
+    "levels": {
+      "L0_smoke": [
+        "6438fa73a883bf51139151ee8d6c49364c825f812e9ae596538a5495a3687cab",
+        24
+      ]
+    }
+  },
+  "test/legality_trade": {
+    "levels": {
+      "L0_trade": [
+        "6d961a35131fe14f921fe1d5f046e8c0ae39cb466a707d3eb6036e8af6a6025e",
+        24
+      ]
+    }
+  },
+  "test/meters_fixtures/colocated_gate": {
+    "levels": {
+      "L0": [
+        "dcb722e6fd9d947c76bc7330374e7afc04c382db9dae00b47f022c3e65f32897",
+        24
+      ]
+    }
+  },
+  "test/meters_fixtures/hours_exposed": {
+    "levels": {
+      "L0": [
+        "2c169640e7c24540ff39f3387688d402db1526f93ce3f48ce997303c8a5277d6",
+        24
+      ]
+    }
+  },
+  "test/meters_fixtures/interact_cost_when": {
+    "levels": {
+      "L0": [
+        "183151ee9464c40de1d96c49bbe86e77e8e73a4482aca3646e2a89e3df1f1945",
+        24
+      ]
+    }
+  },
+  "test/meters_fixtures/lethal_tie": {
+    "levels": {
+      "L0": [
+        "7064a75dcfb809b629f233f60e30ac734c3f50a96234f0481dec49398702da57",
+        4
+      ]
+    }
+  },
+  "test/meters_fixtures/modulated_multitick": {
+    "levels": {
+      "L0": [
+        "40a8f2078dbe475fc54eaa0451655b7d769033c29f8265e10cb54d4098a60fd0",
+        8
+      ]
+    }
+  },
+  "test/meters_fixtures/wrapping_hours": {
+    "levels": {
+      "L0": [
+        "c04d1e608ab730d5cc12435d6cbbe24441c61508f937868cf94dcc847de23755",
+        24
+      ]
+    }
+  },
+  "test/model_config": {
+    "levels": {
+      "L0_test": [
+        "97c72f9c05df19d9083c697c7950718d05ea30073b5f5d4a3d7a67862aa79999",
+        24
+      ]
+    }
+  },
+  "test/model_config_12meter": {
+    "levels": {
+      "L0_12meter": [
+        "ebe3fc5ab1472a2f1c7b7bdf1202a66a0ddb7df062e92ad02e165d2a6142efef",
+        24
+      ]
+    }
+  },
+  "test/model_config_4meter": {
+    "levels": {
+      "L0_4meter": [
+        "207307e8ef3448721356463a50445b43a052cc409f62418e533a75e0eb72a0e1",
+        24
+      ]
+    }
+  },
+  "test/substrate_variants/boundary_wrap": {
+    "levels": {
+      "L1_full_observability": [
+        "47bdbf6efebde9ad2ddbd899e33744330e6948f3629238fdd5695392b99cd98e",
+        24
+      ]
+    }
+  },
+  "test/substrate_variants/cubic_partial": {
+    "levels": {
+      "L2_partial_observability": [
+        "068f890256940a9cace841cc6cd7319a7edaf54d626547ee4232574ea716f240",
+        24
+      ]
+    }
+  },
+  "test/substrate_variants/rect": {
+    "levels": {
+      "L1_full_observability": [
+        "8330d8a458acdfa28ec83cd0eaf37cd3fb57e1e0e4afca451250aa14a90d26ee",
+        24
+      ]
+    }
+  },
+  "test/terminal_goal": {
+    "levels": {
+      "L0_goal": [
+        "9d4c026c788b62d9fca28f401a346702dcdd5ad85aabaa05c37f48048d795f7a",
+        4
+      ]
+    }
+  },
+  "test/token_none_distinct": {
+    "levels": {
+      "L0_distinct": [
+        "af4e9b10ea3838d5e15d66e00f3fb7da6f1103c826dcec809023f433c8ba0cc7",
+        24
+      ]
+    }
+  },
+  "test/token_set_smoke": {
+    "levels": {
+      "L0_test": [
+        "2c3844fbbef40dd6b290ff190631dd525532bb7ecf31f31ab03eaecabbb42dcf",
+        24
+      ],
+      "L1_attention": [
+        "2c3844fbbef40dd6b290ff190631dd525532bb7ecf31f31ab03eaecabbb42dcf",
+        24
+      ]
+    }
+  },
+  "test/token_sums_only": {
+    "levels": {
+      "L0_sums_only": [
+        "159ddb155ffcd86455567f13970f339cf72e554514b6bfa6fbfadfa4de621fcf",
+        24
+      ],
+      "L1_sums_only_traits": [
+        "159ddb155ffcd86455567f13970f339cf72e554514b6bfa6fbfadfa4de621fcf",
+        24
+      ]
+    }
+  },
+  "test/token_transfer_a": {
+    "levels": {
+      "L0_transfer": [
+        "159ddb155ffcd86455567f13970f339cf72e554514b6bfa6fbfadfa4de621fcf",
+        24
+      ]
+    }
+  },
+  "test/token_transfer_b": {
+    "item_levels": {
+      "L0_transfer": {
+        "actions": [
+          "UP",
+          "DOWN",
+          "LEFT",
+          "RIGHT",
+          "INTERACT",
+          "WAIT",
+          "GET",
+          "USE_SLOT_0",
+          "DROP_SLOT_0"
+        ],
+        "digest": "5a31fcc061272c5c55da45db09fe7f8ee49b905e3b27bf071e86c239f6d154fc",
+        "played": {
+          "DOWN": 10,
+          "GET": 1,
+          "INTERACT": 1,
+          "LEFT": 20,
+          "RIGHT": 12,
+          "UP": 12,
+          "WAIT": 16
+        },
+        "steps": 24
+      }
+    },
+    "levels": {
+      "L0_transfer": [
+        "5a31fcc061272c5c55da45db09fe7f8ee49b905e3b27bf071e86c239f6d154fc",
+        24
+      ]
+    }
+  },
+  "test/token_transfer_c": {
+    "levels": {
+      "L0_transfer": [
+        "b09686f562edca6d7a4d6ff433c6e7e8b50540cf76d26667ed0ce0eddbc0d0ec",
+        24
+      ]
+    }
+  },
+  "test/trait_roles_a": {
+    "levels": {
+      "L0_learned": [
+        "ae25794ce71b06312c7698148030d08f45f10d3e640a67307e85b9deee429664",
+        24
+      ],
+      "L1_none": [
+        "ae25794ce71b06312c7698148030d08f45f10d3e640a67307e85b9deee429664",
+        24
+      ]
+    }
+  },
+  "test/trait_roles_b": {
+    "levels": {
+      "L0_learned": [
+        "af75410dc25f6cc6e4c6733b5575385ed561da3bb18382a213638beac685d8c8",
+        24
+      ]
+    }
+  },
+  "test/two_rooms": {
+    "levels": {
+      "L1_two_rooms": [
+        "30096c099acd1ef9f5d593d1465cf1ed3d407cd7c50f4da84531debac2876998",
+        24
+      ]
+    }
+  },
+  "test/two_zones": {
+    "levels": {
+      "L1_two_zones": [
+        "18eea958fe63ca8581f1c727f10e25c1670cf0100f8d17898fbc84b69b0ad3cd",
+        24
+      ]
+    }
+  },
+  "test/vfs_bar_access": {
+    "levels": {
+      "L0_bars": [
+        "bd98415d54e43b35b8dc4d6c3d256798344edc55ece29992d61ac0f7f55b7611",
+        24
+      ]
+    }
+  },
+  "test/vfs_circular_dependency": {
+    "diagnostics": [
+      "VFS-PROFILE-COMPILE"
+    ]
+  },
+  "test/vfs_dependency_chain": {
+    "levels": {
+      "L0_deps": [
+        "bd98415d54e43b35b8dc4d6c3d256798344edc55ece29992d61ac0f7f55b7611",
+        24
+      ]
+    }
+  },
+  "test/vfs_type_mismatch": {
+    "diagnostics": [
+      "VFS-PROFILE-COMPILE"
+    ]
+  },
+  "test/vfs_undefined_var": {
+    "diagnostics": [
+      "VFS-PROFILE-COMPILE"
+    ]
+  },
+  "trial002_money_log_gdp": {
+    "levels": {
+      "L0_simple": [
+        "a2e65fe9a6c1b82e056f33924110ea13e69ba89afc4654d481ceb927280ec629",
+        24
+      ]
+    }
+  },
+  "trial_k_cold": {
+    "item_levels": {
+      "L0_cold": {
+        "actions": [
+          "UP",
+          "DOWN",
+          "LEFT",
+          "RIGHT",
+          "INTERACT",
+          "WAIT",
+          "GET",
+          "USE_SLOT_0",
+          "DROP_SLOT_0"
+        ],
+        "digest": "7eb2266251b04759948dbd2b2f72900000642a79dafb4d074ce78a07240d94a9",
+        "played": {
+          "DOWN": 9,
+          "DROP_SLOT_0": 1,
+          "GET": 2,
+          "LEFT": 21,
+          "RIGHT": 12,
+          "UP": 14,
+          "USE_SLOT_0": 2,
+          "WAIT": 11
+        },
+        "steps": 24
+      }
+    },
+    "levels": {
+      "L0_cold": [
+        "074d897fa1172850ed1c0db3d47c8699e363808e2c6cc94a7332056738f49b4d",
+        24
+      ]
+    }
+  }
+}

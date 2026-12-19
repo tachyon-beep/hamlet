@@ -15,6 +15,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules, copy_config_pack
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -27,6 +28,7 @@ _INCREMENT_GCOUNT = {
     "rules": [
         {
             "id": "inc",
+            "priority": None,
             "phase": "after_effects",
             "condition": None,
             "writes": [
@@ -36,7 +38,9 @@ _INCREMENT_GCOUNT = {
                     "composition": "overwrite",
                     "condition": None,
                     "clamp": None,
-                    "effect": None,
+                    "phase": None,
+                    "priority": None,
+                    "telemetry_label": None,
                 }
             ],
         }
@@ -50,7 +54,7 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None) 
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -67,8 +71,8 @@ def _pack(tmp_path: Path, declarations: list[dict], headers: dict, *, rules: dic
     path = pack / "variables.yaml"
     payload = yaml.safe_load(path.read_text())
     payload["variables"].update(headers)
-    payload["variables"]["declarations"].extend(declarations)
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
+    append_members(pack, declarations)
     if rules is not None:
         append_rules(pack, rules["rules"])
     return pack

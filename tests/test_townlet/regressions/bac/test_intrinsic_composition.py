@@ -32,7 +32,8 @@ def controlled_policy(compiled: Any, scope: str, scale: float) -> Any:
         drive,
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
     assert resolved.initial_intrinsic_weight == scale
     return resolved
@@ -218,6 +219,7 @@ def test_real_effect_pending_cancellation_preserves_successor(temporal_compiled:
             entity_id=0,
             context_overrides={"effect": active},
             effect_instance=active.instance_id,
+            world=0,
         )
         due = manager.current_step + 10
         pending = tuple(manager.scheduler.pending[due])

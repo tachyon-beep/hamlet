@@ -10,6 +10,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import terminal_pay_terms
+from tests.test_townlet.helpers.group_declarations import add_item
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent, controlled_action_schedule
@@ -28,10 +29,11 @@ def _pack(tmp_path: Path, declarations: list[dict]) -> Path:
         "variables": {
             "version": "1.0",
             "traits": {},
-            "item_profiles": ["default_item"],
             "declarations": declarations,
         }
     }
+    if any(declaration["scope"] == "item" for declaration in declarations):
+        add_item(pack, "default_item", ground=2, bag=0)
     payload = keep_pack_meters(pack, payload)
     (pack / "variables.yaml").unlink()
     (pack / "concepts").mkdir()
@@ -47,7 +49,7 @@ def _variable(identifier: str, *, scope: str = "global", lifetime: str = "episod
         "scope": scope,
         "type": "scalar",
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "bounds": None,
         "initial_value": initial,
         "exposed_to": [],
@@ -128,12 +130,12 @@ def test_lifetime_and_derived_state_do_not_depend_on_transport(tmp_path: Path, c
     reset_tick = env.vfs_registry.reset_tick_scoped
     inputs = []
 
-    def write_before_tick_reset(draws):
+    def write_before_tick_reset(draws, *, live):
         for identifier in ("per_tick", "per_episode", "persistent"):
             original = env.vfs_registry.get(identifier, reader="engine")
             env.vfs_registry.set_engine_value(identifier, torch.full_like(original, 9.0))
         inputs.append(env.global_tick)
-        reset_tick(draws)
+        reset_tick(draws, live=live)
 
     def wait():
         with controlled_action_schedule(parent.runtime, env, [("WAIT", "WAIT")]):

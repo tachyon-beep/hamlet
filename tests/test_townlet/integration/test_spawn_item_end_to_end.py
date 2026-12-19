@@ -5,7 +5,6 @@ import torch
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
-    ItemInteractionsConfig,
     ItemsCatalogConfig,
     ItemTypeConfig,
 )
@@ -29,7 +28,10 @@ def _catalog(item_types):
     return ItemsCatalogConfig(
         version="1.0",
         item_types=item_types,
-        max_items_per_agent=3,
+        arena_capacity=10,
+        actions=[],
+        projection=None,
+        collections=(),
         max_items_in_world=10,
     )
 
@@ -38,9 +40,9 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
     """Effect on_despawn should spawn item using real ItemManager."""
     # Create VFS registry with compiled item profiles (no legacy item variables)
     item_profiles = {
-        "currency": CompiledItemProfile(profile_name="currency", variables=[]),
-        "treasure": CompiledItemProfile(
-            profile_name="treasure",
+        "gold_coin": CompiledItemProfile(profile_name="gold_coin", variables=[]),
+        "rare_gem": CompiledItemProfile(
+            profile_name="rare_gem",
             variables=[
                 CompiledVariable(
                     bounds=None,
@@ -84,34 +86,24 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
     items_catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
                 id="gold_coin",
                 name="Gold Coin",
                 icon="🪙",
-                tags=["currency"],
-                vfs_profile="currency",
+                item_profile="gold_coin",
+                capacity=10,
                 duration=None,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                programs={},
             ),
             ItemTypeConfig(
-                exclusive=True,
                 id="rare_gem",
                 name="Rare Gem",
                 icon="💎",
-                tags=["treasure"],
-                vfs_profile="treasure",
+                item_profile="rare_gem",
+                capacity=10,
                 duration=200,
                 cooldown=50,
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                programs={},
             ),
         ]
     )
@@ -210,8 +202,8 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
 
     # Verify rare gem has custom initial_state
     gem = rare_gems[0]
-    durability = vfs_registry.read_item(gem.vfs_profile, "durability", gem.vfs_index, reader="engine")
-    quality = vfs_registry.read_item(gem.vfs_profile, "quality", gem.vfs_index, reader="engine")
+    durability = vfs_registry.read_item(gem.item_profile, "durability", gem.vfs_index, reader="engine")
+    quality = vfs_registry.read_item(gem.item_profile, "quality", gem.vfs_index, reader="engine")
 
     assert abs(durability - 80.0) < 0.01
     assert abs(quality - 0.9) < 0.01
@@ -222,19 +214,14 @@ def test_spawn_item_respects_itemmanager_capacity():
     catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
                 id="trash",
                 name="Trash",
                 icon="🗑️",
-                tags=["junk"],
-                vfs_profile="junk",
+                item_profile="trash",
+                capacity=2,
                 duration=None,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                programs={},
             )
         ]
     )
@@ -284,19 +271,14 @@ def test_spawn_item_respects_cooldown():
     catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
                 id="rare_item",
                 name="Rare Item",
                 icon="✨",
-                tags=["rare"],
-                vfs_profile="rare",
+                item_profile="rare_item",
+                capacity=10,
                 duration=None,
                 cooldown=10,  # 10 tick cooldown
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                programs={},
             )
         ]
     )

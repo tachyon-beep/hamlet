@@ -9,19 +9,20 @@ leaves this compiler as a located ``CompilationError`` carrying its error code.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections import Counter
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Final
+from typing import Final, Literal
 
-import torch
-
-from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.brain_config import BrainConfig, TokenSetConfig
 from townlet.config.effects_config import EffectsConfig
-from townlet.config.items_config import ItemsCatalogConfig
+from townlet.config.groups_config import GroupsConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.effects.catalog import EffectCatalog
+from townlet.effects.programs import CompiledItemType, item_behavior
 from townlet.substrate.base import SpatialSubstrate
+from townlet.universe.dto.group_table import GroupTable
 from townlet.universe.dto.token_spec import (
     AFFORDANCE_SIGNATURE_WIDTH,
     PAYLOAD_SCHEMAS,
@@ -31,6 +32,7 @@ from townlet.universe.dto.token_spec import (
     BindingDegradation,
     DeclaredTraits,
     IdentityKey,
+    IdentityKind,
     SlotBinding,
     TokenIdentity,
     TokenSpec,
@@ -55,18 +57,6 @@ from townlet.universe.source_map import SourceMap, variable_location_key
 from townlet.universe.stages import CompilationStage
 from townlet.vfs.schema import VariableDef, VariableScope
 
-if TYPE_CHECKING:
-    from townlet.universe.compiled import CompiledVFSProfiles
-
-
-def blocked_cell_positions(substrate: SpatialSubstrate, cells: tuple[tuple[int, ...], ...]) -> tuple[tuple[float, ...], ...]:
-    """Each blocked cell's position, normalized by the substrate as every token position is."""
-    if not cells:
-        return ()
-    normalized = substrate.normalize_positions(torch.tensor(cells, dtype=substrate.position_dtype))
-    return tuple(tuple(float(value) for value in row) for row in normalized.tolist())
-
-
 #: Below this largest-lane distance two declarations are near-twins: the smallest separation
 #: measured to train like a clearly distinct pair was 0.5 (gaps of 0.2, 0.1 and 0.05 cost 2.7x,
 #: 4.3x and failed seeds respectively).
@@ -74,16 +64,39 @@ NEAR_TWIN_DISTANCE: Final[float] = 0.5
 
 
 def binds_tokens(encoder: TokenSetConfig) -> bool:
-    """Whether a set encoder can bind a token's identity to its value before pooling: an
-    interaction MLP row encoder or an attention aggregator. A linear row encoder under mean
-    cannot."""
+    """Whether a row can mix its identity with its content before pooling.
+
+    The member join alone weights member descriptors by their values. The owning
+    item's identity enters separately and still needs an interaction MLP or attention.
+    """
     return encoder.row_encoder.mode == "interaction_mlp" or encoder.aggregator.type == "attention"
 
 
+def _joins_item_members(spec: TokenSpec, encoder: TokenSetConfig) -> bool:
+    variables = spec.get_type("variable_element")
+    return (
+        encoder.item_join == "members"
+        and variables is not None
+        and any(binding.scope is VariableScope.ITEM for binding in variables.slot_bindings)
+    )
+
+
+def _binding_group_traits(
+    spec: TokenSpec, encoder: TokenSetConfig, keys: Mapping[str, tuple[IdentityKey, ...]]
+) -> dict[str, tuple[int, ...]]:
+    """Only a binding join can combine a member value with its owner's published roles.
+
+    Names identify the catalog rows to look up. Equal role sets remain equal, and
+    interchangeable groups have no roles even in a mixed catalog.
+    """
+    if encoder.item_join != "members" or not binds_tokens(encoder) or spec.get_type("item") is None:
+        return {}
+    owners = keys["item"]
+    return {key.name: row for key, row in zip(owners, _key_traits(spec, "item", len(owners)), strict=True) if row}
+
+
 def sums_only_types(spec: TokenSpec) -> tuple[str, ...]:
-    """The token types a linear row encoder under mean cannot read token by token: those with two
-    or more slots, whose values it can only add up. A type with one slot is read through that
-    token's own lanes."""
+    """Types pooled across slots under linear + mean, including any weighted member contributions."""
     return tuple(t.type_name for t in spec.types if t.capacity >= 2)
 
 
@@ -94,7 +107,7 @@ def presence_varies(
 
     A dynamically bound slot is assigned at runtime: always. An item-profile variable's row is
     present exactly when its owner item slot holds that profile and is visible: always. An
-    affordance, a blocked cell and an affordance-scope variable's row are hidden out of vision
+    affordance, a blocked region and an affordance-scope variable's row are hidden out of vision
     range: only under partial vision, and an undeployed affordance (with its rows) is never
     present. Every other variable row and ``self``: never.
     """
@@ -147,6 +160,10 @@ def _twin_refusal(first: TokenIdentity, second: TokenIdentity, *, sums_only: boo
             "Do not change a declared parameter to make them differ; that changes your world. A `flat_mlp` encoder reads "
             "the catalog index and compiles this pack unchanged."
         )
+    elif kind == "group":
+        carries = "an item token exposes position, carrying state, slot coordinates and traits"
+        learned = "each observed item group and the shared interchangeable entry get distinct learned embeddings"
+        unchanged = "A flat_mlp reads the selector as a one-hot vector. Use identity: interchangeable only for exchangeable groups."
     else:
         if kind == "affordance":
             carries = _AFFORDANCE_CARRIES
@@ -154,7 +171,13 @@ def _twin_refusal(first: TokenIdentity, second: TokenIdentity, *, sums_only: boo
             carries = _VARIABLE_CARRIES
         learned = "each declaration then gets its own learned embedding, carried to another pack wherever the declaration has the same id"
         unchanged = _DO_NOT_MOVE_THE_WORLD
-    if sums_only:
+    if sums_only and first.subject.item_profile is not None:
+        way_out = (
+            "Declare `encoder.slot_identity: learned` or give the members distinct traits. With `item_join: members` "
+            "the values then weight distinct member projections. To combine them with the item's position or group "
+            f"before pooling, also declare {_BINDING_WAYS}."
+        )
+    elif sums_only:
         way_out = (
             "Declare `encoder.slot_identity: learned`, or give one of them a trait the other lacks. On this brain (a linear "
             "row encoder under aggregator mean) either tells the agent which of the two is present, not which holds which "
@@ -165,11 +188,18 @@ def _twin_refusal(first: TokenIdentity, second: TokenIdentity, *, sums_only: boo
             f"Either declare `encoder.slot_identity: learned`: {learned}. Or give one of them a trait the other lacks, if "
             "they play different roles."
         )
-    message = (
-        f"{first.display} and {second.display} are identical as this brain sees them. A token_set encoder reads tokens as "
-        f"a set, and {carries}. Every one of those is equal here, so the brain cannot know which of the two holds which "
-        f"value. {way_out} {unchanged}"
-    )
+    if first.has_duration_expression or second.has_duration_expression:
+        message = (
+            f"{first.display} and {second.display} can produce indistinguishable tokens. Their scope, reapply policy "
+            "and traits match. This brain reads the evaluated tick count, so a duration expression cannot guarantee "
+            f"a distinct identity. {way_out} {unchanged}"
+        )
+    else:
+        message = (
+            f"{first.display} and {second.display} are identical as this brain sees them. A token_set encoder reads tokens as "
+            f"a set, and {carries}. Every one of those is equal here, so the brain cannot know which of the two holds which "
+            f"value. {way_out} {unchanged}"
+        )
     return TokenSpecRefusalError(ErrorCode.TOKEN_IDENTITY, second.subject, message, related=first.subject)
 
 
@@ -200,11 +230,14 @@ def _identity_label(identity: TokenIdentity) -> str:
     subject = identity.subject
     assert subject.name is not None
     name = subject.name
-    if subject.profile is not None:
-        name = f"{subject.profile}:{name}"
+    if subject.item_profile is not None:
+        name = f"{subject.item_profile}:{name}"
     if identity.affordance is not None:
         name = f"{name}@{identity.affordance}"
     return name
+
+
+_IDENTITY_KINDS: Final[Mapping[str, IdentityKind]] = {"affordance": "group", "effect": "effect", "group": "group"}
 
 
 def _identity_key(identity: TokenIdentity) -> IdentityKey:
@@ -213,14 +246,15 @@ def _identity_key(identity: TokenIdentity) -> IdentityKey:
     assert subject.name is not None
     label = _identity_label(identity)
     if subject.kind == "variable":
-        if subject.profile is not None:
-            return IdentityKey("variable", subject.name, 0, "item_profile", subject.profile, label)
+        if subject.item_profile is not None:
+            return IdentityKey("variable", subject.name, 0, "group", subject.item_profile, label)
         if identity.affordance is not None:
-            return IdentityKey("variable", subject.name, 0, "affordance", identity.affordance, label)
+            return IdentityKey("variable", subject.name, 0, "group", identity.affordance, label)
         return IdentityKey("variable", subject.name, 0, "none", "", label)
-    if subject.kind == "affordance":
-        return IdentityKey("affordance", subject.name, 0, "none", "", label)
-    return IdentityKey("effect", subject.name, 0, "none", "", label)
+    kind = _IDENTITY_KINDS.get(subject.kind)
+    if kind is None:
+        raise ValueError(f"Unknown identity subject {subject.kind!r}")
+    return IdentityKey(kind, subject.name, 0, "none", "", label)
 
 
 def _identity_presence_varies(spec: TokenSpec, identity: TokenIdentity, *, partial_vision: bool, deployed: Collection[str]) -> bool:
@@ -276,19 +310,34 @@ def binding_findings(
         )
         if not embedded_presence_varies:
             refusals.append(_inert_refusal(level_name))
-    for group in twin_groups(identity for identity in identities if identity.token_type not in tabled):
+    joined = _joins_item_members(spec, encoder)
+    roles = _binding_group_traits(spec, encoder, keys)
+    candidates = []
+    for identity in identities:
+        if identity.token_type in tabled:
+            continue
+        owner = identity.subject.item_profile
+        if owner is not None and owner in roles:
+            identity = replace(identity, signature=(*identity.signature, roles[owner]))
+        candidates.append(identity)
+    for group in twin_groups(candidates):
         if not binds:
             if any(_identity_presence_varies(spec, member, partial_vision=partial_vision, deployed=deployed) for member in group):
                 refusals.append(_twin_refusal(group[0], group[1], sums_only=True))
         elif recurrent and encoder.slot_identity == "none":
             members = tuple(sorted(_identity_label(member) for member in group))
-            degradations.append(BindingDegradation("history_only", group[0].token_type, members))
+            dynamic = any(member.has_duration_expression for member in group)
+            degradations.append(
+                BindingDegradation(
+                    "history_only", group[0].token_type, members, joined_item_members=joined, has_duration_expression=dynamic
+                )
+            )
         else:
             refusals.append(_twin_refusal(group[0], group[1], sums_only=False))
     if not binds:
         for type_name in sums_only_types(spec):
             members = tuple(sorted({key.label for key in keys[type_name]}))
-            degradations.append(BindingDegradation("sums_only", type_name, members))
+            degradations.append(BindingDegradation("sums_only", type_name, members, joined_item_members=joined))
     return BindingFindings(tuple(refusals), tuple(degradations))
 
 
@@ -320,6 +369,7 @@ class SumsOnlyReport:
     """A linear row encoder under mean pools every present token into one average."""
 
     merged: tuple[tuple[str, int], ...]
+    joined_item_members: bool
 
     @property
     def text(self) -> str:
@@ -328,6 +378,13 @@ class SumsOnlyReport:
             merged = ", ".join(counts[:-1]) + f" and {counts[-1]}"
         else:
             merged = "".join(counts)
+        if self.joined_item_members:
+            return (
+                "A linear row encoder under aggregator mean averages all present tokens. With item_join: members, "
+                "each member value weights its own projection, so some member swaps change the result. "
+                "Item position and group roles still enter separately from those values. "
+                f"On this level that merges up to {merged} tokens."
+            )
         return (
             "Brain reads sums only: a linear row encoder under aggregator mean adds every present token's projected lanes "
             "together and divides by the number of present tokens of all types. It sees totals and how many tokens are "
@@ -382,9 +439,15 @@ class HistoryOnlyReport:
     """Twins a recurrent set encoder under ``slot_identity: none`` can separate only over time."""
 
     members: tuple[str, ...]
+    has_duration_expression: bool = False
 
     @property
     def text(self) -> str:
+        if self.has_duration_expression:
+            return (
+                f"Effects {', '.join(self.members)} can look identical when their timers match. A recurrent brain "
+                "can then use history to distinguish them. Use slot_identity: learned for distinct effect identities."
+            )
         return (
             f"Twins under slot_identity none: {', '.join(self.members)} are identical in every frame. A recurrent brain can "
             "tell them apart only from how they change over time, if your rules treat them differently. Declare "
@@ -447,6 +510,46 @@ class UnpublishedTraitReport:
         return f"Trait nothing published carries: {self.trait}."
 
 
+ItemAliasCause = Literal["nothing_exposed", "equal_rows"]
+
+
+@dataclass(frozen=True)
+class AliasedItemTypesReport:
+    """Two item groups with distinct behaviour but indistinguishable observations."""
+
+    types: tuple[str, str]
+    differs: tuple[str, ...]
+    cause: ItemAliasCause
+    set_encoder: bool
+    both_interchangeable: bool
+
+    @property
+    def text(self) -> str:
+        if self.both_interchangeable:
+            selector = "The groups are both interchangeable"
+        else:
+            selector = "This brain sees identical selector signatures"
+        if self.cause == "nothing_exposed":
+            cause = "neither group exposes a member"
+        else:
+            cause = "the groups expose equal member signatures and traits"
+        if self.set_encoder:
+            remedy = (
+                "Use identity: observed with distinct traits or learned identities. "
+                "Use item_join: members with interaction_mlp or attention to combine exposed state with the item's position and group."
+            )
+        else:
+            remedy = (
+                "A flat_mlp can exploit row position and spawn order. "
+                "Use identity: observed for a distinct selector or expose a member in its own row."
+            )
+        return (
+            f"Aliased item types: {', '.join(self.types)} differ in what they do ({', '.join(self.differs)}). "
+            f"{selector} and {cause}. "
+            f"The action mask may still distinguish them through selection predicates or the programs they provide. {remedy}"
+        )
+
+
 @dataclass(frozen=True)
 class TokenIdentityReports:
     """What a level's set encoder cannot bind, and what its traits do, read from the compiled level."""
@@ -501,18 +604,20 @@ def token_identity_reports(
     encoder = brain.encoder
     if not isinstance(encoder, TokenSetConfig):
         unread = None
-        families = tuple(family for family in ("variables", "effects", "affordances") if getattr(declared, family))
+        families = tuple(family for family in ("variables", "effects", "affordances", "groups") if getattr(declared, family))
         if families:
             unread = UnreadTraitsReport(families)
         return TokenIdentityReports(None, (), (), None, unread, lone, unpublished)
     sums_only = None
     if not binds_tokens(encoder) and sums_only_types(spec):
-        sums_only = SumsOnlyReport(tuple((t.type_name, t.capacity) for t in spec.types if t.capacity > 0))
+        sums_only = SumsOnlyReport(
+            tuple((t.type_name, t.capacity) for t in spec.types if t.capacity > 0), joined_item_members=_joins_item_members(spec, encoder)
+        )
     near_twins: tuple[NearTwinReport, ...] = ()
     anonymous: tuple[AnonymousAffordancesReport, ...] = ()
     if encoder.slot_identity == "none":
         if binds_tokens(encoder):
-            near_twins = _near_twins(spec, deployed=deployed, observable_effects=observable_effects)
+            near_twins = _near_twins(spec, encoder, deployed=deployed, observable_effects=observable_effects)
         if spec.position_rank > 0:
             anonymous = _anonymous_affordances(spec, deployed=deployed, random_placement=random_placement)
     unusable = None
@@ -521,7 +626,7 @@ def token_identity_reports(
     return TokenIdentityReports(sums_only, near_twins, anonymous, unusable, None, lone, unpublished)
 
 
-def _published_carriers(
+def published_trait_carriers(
     spec: TokenSpec, *, deployed: Collection[str], observable_effects: Collection[str]
 ) -> dict[str, dict[str, list[tuple[int, IdentityKey]]]]:
     """Per trait-carrying type, per trait name, the published identity keys (with their index)
@@ -542,7 +647,7 @@ def _published_carriers(
 def _trait_carriers(
     spec: TokenSpec, declared: DeclaredTraits, *, deployed: Collection[str], observable_effects: Collection[str]
 ) -> tuple[tuple[LoneTraitReport, ...], tuple[UnpublishedTraitReport, ...]]:
-    carriers = _published_carriers(spec, deployed=deployed, observable_effects=observable_effects)
+    carriers = published_trait_carriers(spec, deployed=deployed, observable_effects=observable_effects)
     lone: list[LoneTraitReport] = []
     unpublished: list[UnpublishedTraitReport] = []
     for type_name, family in TRAIT_FAMILIES.items():
@@ -567,7 +672,7 @@ def _unusable_traits(
     """Traits whose every published carrier is always present: a linear row encoder under mean
     reads a trait only as a constant on each present token."""
     found: list[tuple[str, tuple[str, ...]]] = []
-    for type_name, by_trait in _published_carriers(spec, deployed=deployed, observable_effects=observable_effects).items():
+    for type_name, by_trait in published_trait_carriers(spec, deployed=deployed, observable_effects=observable_effects).items():
         token_type = _type(spec, type_name)
         for name, members in by_trait.items():
             varies = False
@@ -590,17 +695,23 @@ def _key_traits(spec: TokenSpec, type_name: str, count: int) -> tuple[tuple[int,
     return ((),) * count
 
 
+# Member and owner indices live in different trait tables.
+_RowRoles = tuple[tuple[int, ...], tuple[int, ...]]
+_ComparedRow = tuple[IdentityKey, tuple[float, ...], _RowRoles]
+
+
 def _compared_rows(
-    spec: TokenSpec, *, deployed: Collection[str], observable_effects: Collection[str]
-) -> dict[str, list[tuple[IdentityKey, tuple[float, ...], tuple[int, ...]]]]:
+    spec: TokenSpec, encoder: TokenSetConfig, *, deployed: Collection[str], observable_effects: Collection[str]
+) -> dict[str, list[_ComparedRow]]:
     """Per type, one static payload per identity key that near-twin detection compares.
 
     Variable rows (one per key, so an item-profile variable's owner-slot copies count once);
     affordances only on an aspatial substrate (position separates them otherwise); observable
     effect catalog entries. Undeployed affordances and their rows are never present. Each row
-    carries its traits: only rows with equal traits are compared."""
+    carries its traits and, where the join binds them, its owner's traits."""
     keys = identity_keys(spec)
-    rows: dict[str, list[tuple[IdentityKey, tuple[float, ...], tuple[int, ...]]]] = {
+    roles = _binding_group_traits(spec, encoder, keys)
+    rows: dict[str, list[_ComparedRow]] = {
         "variable_element": [],
         "affordance": [],
         "effect": [],
@@ -610,25 +721,32 @@ def _compared_rows(
         seen: set[IdentityKey] = set()
         variable_keys = keys["variable_element"]
         variable_traits = _key_traits(spec, "variable_element", len(variable_keys))
-        for key, payload, traits in zip(variable_keys, variables.slot_context_payloads, variable_traits, strict=True):
-            if key in seen or (key.owner_kind == "affordance" and key.owner not in deployed):
+        for key, binding, payload, traits in zip(
+            variable_keys, variables.slot_bindings, variables.slot_context_payloads, variable_traits, strict=True
+        ):
+            if key in seen or (binding.scope is VariableScope.AFFORDANCE and key.owner not in deployed):
                 continue
             seen.add(key)
-            rows["variable_element"].append((key, payload, traits))
+            owner: tuple[int, ...] = ()
+            if binding.scope is VariableScope.ITEM and key.owner in roles:
+                owner = roles[key.owner]
+            rows["variable_element"].append((key, payload, (traits, owner)))
     affordances = spec.get_type("affordance")
     if affordances is not None and spec.position_rank == 0:
         affordance_keys = keys["affordance"]
         affordance_traits = _key_traits(spec, "affordance", len(affordance_keys))
         for key, payload, traits in zip(affordance_keys, affordances.slot_context_payloads, affordance_traits, strict=True):
             if key.name in deployed:
-                rows["affordance"].append((key, payload, traits))
+                rows["affordance"].append((key, payload, (traits, ())))
     effects = spec.get_type("effect")
     if effects is not None:
         effect_keys = keys["effect"]
         effect_traits = _key_traits(spec, "effect", len(effect_keys))
-        for key, context, traits in zip(effect_keys, effects.effect_catalog_contexts, effect_traits, strict=True):
-            if key.name in observable_effects:
-                rows["effect"].append((key, context.fixed_payload, traits))
+        duration = effects.payload_features.index("duration")
+        for key, context, traits in zip(effect_keys, effects.catalog_contexts, effect_traits, strict=True):
+            # An expression has no fixed timer for a static distance comparison.
+            if key.name in observable_effects and context.fixed_payload[duration] > 0.0:
+                rows["effect"].append((key, context.fixed_payload, (traits, ())))
     return rows
 
 
@@ -637,14 +755,16 @@ def _declaration(key: IdentityKey) -> tuple[str, str, str]:
     return (key.name, key.owner_kind, key.owner)
 
 
-def _near_twins(spec: TokenSpec, *, deployed: Collection[str], observable_effects: Collection[str]) -> tuple[NearTwinReport, ...]:
+def _near_twins(
+    spec: TokenSpec, encoder: TokenSetConfig, *, deployed: Collection[str], observable_effects: Collection[str]
+) -> tuple[NearTwinReport, ...]:
     reports: list[NearTwinReport] = []
-    for type_name, rows in _compared_rows(spec, deployed=deployed, observable_effects=observable_effects).items():
+    for type_name, rows in _compared_rows(spec, encoder, deployed=deployed, observable_effects=observable_effects).items():
         features = PAYLOAD_SCHEMAS[type_name]
         grouped: set[frozenset[tuple[str, str, str]]] = set()
         # Three or more declarations with equal traits that differ in one lane only, at any spacing.
         for lane, feature in enumerate(features):
-            buckets: dict[tuple[tuple[int, ...], tuple[float, ...]], dict[tuple[str, str, str], tuple[IdentityKey, float]]] = {}
+            buckets: dict[tuple[_RowRoles, tuple[float, ...]], dict[tuple[str, str, str], tuple[IdentityKey, float]]] = {}
             for key, payload, traits in rows:
                 rest = (traits, payload[:lane] + payload[lane + 1 :])
                 if rest not in buckets:
@@ -695,13 +815,70 @@ def _anonymous_affordances(
     return tuple(AnonymousAffordancesReport(tuple(names)) for names in groups.values() if len(names) >= 2)
 
 
-def declared_traits(variables: VariablesConfig, effects: EffectsConfig | None, affordances: AffordancesV2Config) -> DeclaredTraits:
+def aliased_item_types(
+    groups: GroupTable, item_types: Sequence[CompiledItemType], brain: BrainConfig, identities: Iterable[TokenIdentity]
+) -> tuple[AliasedItemTypesReport, ...]:
+    """Compare all declared behaviours, even those currently absent from the level.
+
+    Learned embeddings and flat one-hot lanes distinguish catalog entries. Under
+    slot_identity=none, only their published signatures (including traits) count.
+    Member rows can independently distinguish groups by key, position or signature.
+    """
+    rows: dict[str, Counter[tuple[object, ...]]] = {item.id: Counter() for item in item_types}
+    entries: dict[str, tuple[object, ...]] = {}
+    for declaration in identities:
+        subject = declaration.subject
+        if subject.kind == "group":
+            assert subject.name is not None
+            entries[subject.name] = declaration.signature
+        if subject.kind == "variable" and subject.item_profile in rows:
+            rows[subject.item_profile][declaration.signature] += 1
+
+    encoder = brain.encoder
+    by_signature = isinstance(encoder, TokenSetConfig) and encoder.slot_identity == "none"
+
+    def selector(name: str) -> tuple[object, ...]:
+        if not entries:
+            return ()
+        entry = name
+        if groups.group("item", name).identity == "interchangeable":
+            entry = "*"
+        if by_signature:
+            return entries[entry]
+        return (entry,)
+
+    behaviors = [item_behavior(item_type) for item_type in item_types]
+    reports: list[AliasedItemTypesReport] = []
+    for index, first in enumerate(item_types):
+        for other in range(index + 1, len(item_types)):
+            second = item_types[other]
+            if selector(first.id) != selector(second.id):
+                continue
+            differs = tuple(field for field, value in behaviors[index].items() if value != behaviors[other][field])
+            if not differs:
+                continue
+            cause: ItemAliasCause
+            if not rows[first.id] and not rows[second.id]:
+                cause = "nothing_exposed"
+            elif by_signature and rows[first.id] == rows[second.id]:
+                cause = "equal_rows"
+            else:
+                continue
+            pair = (first.id, second.id)
+            shared = all(groups.group("item", name).identity == "interchangeable" for name in pair)
+            reports.append(AliasedItemTypesReport(pair, differs, cause, isinstance(encoder, TokenSetConfig), shared))
+    return tuple(reports)
+
+
+def declared_traits(
+    variables: VariablesConfig, effects: EffectsConfig | None, affordances: AffordancesConfig, groups: GroupsConfig
+) -> DeclaredTraits:
     """The traits a level's declarations name: the pack's variables and effects, the level's
     effective affordances. A pack that declares no effects names no effect traits."""
     effect_roles: Mapping[str, list[str]] = {}
     if effects is not None:
         effect_roles = effects.traits
-    return DeclaredTraits.from_roles(variables=variables.traits, effects=effect_roles, affordances=affordances.traits)
+    return DeclaredTraits.from_roles(variables=variables.traits, effects=effect_roles, affordances=affordances.traits, groups=groups.traits)
 
 
 def observable_effect_ids(compiled_effect_catalog: EffectCatalog | None) -> tuple[str, ...]:
@@ -726,11 +903,16 @@ def published_identities(
             continue
         match type_name:
             case "variable_element":
-                shown = tuple(key.owner_kind != "affordance" or key.owner in deployed for key in keys[type_name])
+                shown = tuple(
+                    binding.scope is not VariableScope.AFFORDANCE or key.owner in deployed
+                    for binding, key in zip(_type(spec, type_name).slot_bindings, keys[type_name], strict=True)
+                )
             case "affordance":
                 shown = tuple(key.name in deployed for key in keys[type_name])
             case "effect":
                 shown = tuple(key.name in observable for key in keys[type_name])
+            case _:
+                shown = (True,) * len(keys[type_name])
         published[type_name] = shown
     return published
 
@@ -741,10 +923,9 @@ class ObservationCompiler:
     def build_token_spec(
         self,
         substrate: SpatialSubstrate,
-        affordances: AffordancesV2Config,
-        items_catalog: ItemsCatalogConfig | None,
+        affordances: AffordancesConfig,
+        groups: GroupTable,
         compiled_effect_catalog: EffectCatalog | None,
-        compiled_vfs_profiles: CompiledVFSProfiles | None,
         vfs_variables: tuple[VariableDef, ...],
         brain: BrainConfig,
         *,
@@ -756,7 +937,8 @@ class ObservationCompiler:
     ) -> tuple[TokenSpec, tuple[str, ...], tuple[BindingDegradation, ...]]:
         """Compile the TokenSpec for one level (token-obs spec §§1–2).
 
-        Capacities follow the spec §2 table through ``token_spec.py``'s derivations:
+        Capacities follow the spec §2 table through ``token_spec.py``'s derivations, which read
+        the level's compiled group table:
 
         - ``effect``: Σ per-scope declared budget × denominator; the budget is required
           by the effects DTO whenever any effect is declared (No-Defaults).
@@ -764,9 +946,9 @@ class ObservationCompiler:
           canonical registry and item variables with authored ``exposed_to``.
           Exposure-rule failures (unbounded kind, ``one_hot``, ``rank_scaled``, missing
           normalization) are compile refusals.
-        - ``agent``: 0 — no shared-world declaration surface exists; ``num_agents`` is
-          a batch of independent worlds and must never size this (plan Global
-          Constraints).
+        - ``agent``: the agent group's rows less the observer, which is 0 while the group
+          holds one agent; ``num_agents`` is a batch of independent worlds and must never
+          size this (plan Global Constraints).
 
         What the level's EFFECTIVE brain cannot bind is decided by ``binding_findings``:
         twins (declarations of one kind with equal static identity) enter it as affordances
@@ -782,9 +964,8 @@ class ObservationCompiler:
             return self._build_token_spec(
                 substrate,
                 affordances,
-                items_catalog,
+                groups,
                 compiled_effect_catalog,
-                compiled_vfs_profiles,
                 vfs_variables,
                 brain,
                 traits=traits,
@@ -798,10 +979,9 @@ class ObservationCompiler:
     def _build_token_spec(
         self,
         substrate: SpatialSubstrate,
-        affordances: AffordancesV2Config,
-        items_catalog: ItemsCatalogConfig | None,
+        affordances: AffordancesConfig,
+        groups: GroupTable,
         compiled_effect_catalog: EffectCatalog | None,
-        compiled_vfs_profiles: CompiledVFSProfiles | None,
         vfs_variables: tuple[VariableDef, ...],
         brain: BrainConfig,
         *,
@@ -813,25 +993,23 @@ class ObservationCompiler:
         advisories: list[str] = []
 
         position_rank = require_position_rank(substrate.position_dim, substrate_type=type(substrate).__name__)
-        structure_cells = substrate.blocked_cells()
+        structure_regions = substrate.blocked_regions()
+        # The one source of instance counts, rosters and the arena's size for everything below.
 
         bindings = canonical_token_bindings(
-            structure_cells=structure_cells,
-            affordances=affordances,
-            items_catalog=items_catalog,
+            structure_regions=structure_regions,
+            groups=groups,
             compiled_effect_catalog=compiled_effect_catalog,
-            compiled_vfs_profiles=compiled_vfs_profiles,
             vfs_variables=vfs_variables,
         )
         contexts = {
-            type_name: (slot_context_payloads, effect_catalog_contexts)
-            for type_name, slot_context_payloads, effect_catalog_contexts in lower_token_contexts(
+            type_name: (slot_context_payloads, catalog_contexts)
+            for type_name, slot_context_payloads, catalog_contexts in lower_token_contexts(
                 position_rank=position_rank,
-                structure_positions=blocked_cell_positions(substrate, structure_cells),
+                structure_regions=structure_regions,
                 affordances=affordances,
-                items_catalog=items_catalog,
+                groups=groups,
                 compiled_effect_catalog=compiled_effect_catalog,
-                compiled_vfs_profiles=compiled_vfs_profiles,
                 vfs_variables=vfs_variables,
             )
         }
@@ -841,7 +1019,7 @@ class ObservationCompiler:
                     type_name,
                     type_bindings,
                     slot_context_payloads=contexts[type_name][0],
-                    effect_catalog_contexts=contexts[type_name][1],
+                    catalog_contexts=contexts[type_name][1],
                 )
                 for type_name, type_bindings in bindings
             ),
@@ -867,10 +1045,10 @@ class ObservationCompiler:
                 brain,
                 token_identities(
                     affordances=affordances,
+                    groups=groups,
                     enabled_affordances=enabled_affordances,
                     position_rank=position_rank,
                     compiled_effect_catalog=compiled_effect_catalog,
-                    compiled_vfs_profiles=compiled_vfs_profiles,
                     vfs_variables=vfs_variables,
                     traits=traits,
                 ),
@@ -916,7 +1094,9 @@ def _subject_location_keys(subject: TokenSubject, *, level_name: str) -> tuple[s
     """
     if subject.kind == "variable":
         assert subject.name is not None
-        return (variable_location_key(subject.profile, subject.name), "variables")
+        return (variable_location_key(subject.item_profile, subject.name), "variables")
+    if subject.kind == "group":
+        return (f"groups:{subject.name}", "groups")
     if subject.kind == "affordance":
         return (
             f"levels/{level_name}/affordances:{subject.name}",

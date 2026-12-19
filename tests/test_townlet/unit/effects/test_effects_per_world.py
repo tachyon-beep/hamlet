@@ -19,7 +19,8 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
-from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from tests.test_townlet.helpers.group_declarations import agent_members
+from tests.test_townlet.helpers.item_catalog import smoke_item_catalog
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances, walk_to_positions
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
@@ -60,7 +61,7 @@ def _declaration(var_id: str, *, scope: str = "global", lifetime: str = "episode
         "scope": scope,
         "type": "scalar",
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -87,7 +88,14 @@ def _epistemic_pack(tmp_path: Path, *, declarations: list[dict], effects: list[d
     pack = tmp_path / "pack"
     shutil.copytree(EPISTEMIC, pack, ignore=shutil.ignore_patterns(".compiled"))
     variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"] += declarations
+    groups = _yaml(pack / "groups.yaml")
+    for row in declarations:
+        member = dict(row)
+        if member.pop("scope") == "agent":
+            agent_members(groups).append(member)
+        else:
+            variables["variables"]["declarations"].append(member)
+    _write(pack / "groups.yaml", groups)
     _write(pack / "variables.yaml", variables)
     effects_payload: dict[str, Any] = {"version": "1.0", "traits": {}, "effect_definitions": effects}
     if effects:
@@ -141,7 +149,7 @@ def _world_snapshot(env, world: int, obs: torch.Tensor, rewards: torch.Tensor) -
             (
                 item.item_type,
                 tuple(item.position),
-                item.instance_id in state.held,
+                env.item_manager.collections.contains(world, "bag", item, owner=None),
                 item.duration_remaining,
                 item.vfs_index - world * env.items_per_world,
             )
@@ -409,20 +417,20 @@ def test_a_variable_named_velocity_x_is_never_written_by_the_engine(tmp_path: Pa
 
 def _items_pack(tmp_path: Path) -> Path:
     """items_smoke plus edits that expose a cross-world leak: item-scoped `drain` (bare bar write) and
-    `drop_coin` (spawn at self) effects, apple on_use spawning a coin, short-lived coins
+    `drop_coin` (spawn at self) effects, apple use spawning a coin, short-lived coins
     on a short random respawn period, so world 0's actions change its own random draws."""
     pack = tmp_path / "items"
     shutil.copytree(ITEMS_SMOKE, pack, ignore=shutil.ignore_patterns(".compiled"))
     effects = _yaml(pack / "effects.yaml")
     effects["effects"]["effect_definitions"] += [
         _effect("drain", "item", [{"modify": "energy", "value": "energy - 0.2"}], duration=3),
-        _effect("drop_coin", "item", [], on_spawn=[{"spawn_item": "coin", "position": "self", "quantity": 1}], duration=1),
+        _effect("drop_coin", "item", [], on_spawn=[{"spawn_item": "coin", "position": "self", "quantity": 1, "do": []}], duration=1),
     ]
     effects["effects"]["max_active_effects"]["item"] = 4
     _write(pack / "effects.yaml", effects)
     items = _yaml(pack / "items.yaml")
     types = {t["id"]: t for t in items["items"]["item_types"]}
-    types["apple"]["interactions"]["on_use"].append({"spawn_item": "coin", "position": "self", "quantity": 1})
+    types["apple"]["programs"]["use"].append({"spawn_item": "coin", "position": "self", "quantity": 1, "do": []})
     types["coin"]["duration"] = 8
     _write(pack / "items.yaml", items)
     appearance = _yaml(pack / "levels" / ITEMS_LEVEL / "items.yaml")
@@ -509,7 +517,9 @@ def test_spawn_at_self_from_a_carried_item_is_at_its_holder(items_universe) -> N
     walk_to_positions(env, step, targets)
     get, wait = _action(env, "GET"), _action(env, "WAIT")
     step(torch.tensor([wait, get, wait]))
-    assert apple.instance_id in manager.worlds[1].held
+    assert manager.collections.contains(1, "bag", apple, owner=None)
+    assert manager.spatial_origin(apple) == 1
+    assert not manager.is_placed(apple)
     ground = tuple(apple.position)
     holder_at = ((ground[0] + 2) % 5, (ground[1] + 2) % 5)
     targets[1] = torch.tensor(holder_at)
@@ -607,11 +617,13 @@ def test_the_item_arena_is_guarded_like_every_other_tensor(items_universe) -> No
 def test_each_worlds_item_stream_is_its_own() -> None:
     """Extra random placements in world 0 never move world 1's (the cross-world RNG leak)."""
     from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
-    from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsCatalogConfig
+    from townlet.config.items_config import ItemAppearanceRuleConfig
     from townlet.substrate.grid2d import Grid2DSubstrate
 
-    catalog = ItemsCatalogConfig.model_validate(yaml_document(ITEMS_SMOKE / "items.yaml")["items"])
-    rule = ItemAppearanceRuleConfig(item_type="apple", spawn_count=3, placement={"mode": "random"}, schedule=None)
+    catalog = smoke_item_catalog()
+    rule = ItemAppearanceRuleConfig(
+        item_type="apple", spawn_count=3, placement={"mode": "random"}, max_total=None, when=None, schedule=None
+    )
     substrate = Grid2DSubstrate(
         width=8,
         height=8,

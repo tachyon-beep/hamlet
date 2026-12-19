@@ -23,6 +23,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode, walk_to_positions
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.environment.vectorized_env import VectorizedHamletEnv
@@ -58,7 +59,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
         "scope": scope,
         "type": type,
         "lifetime": lifetime,
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -71,8 +72,8 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
 
 def _rule(variable_id: str, expression: str, *, composition: str = "additive_delta", **fields: Any) -> dict[str, Any]:
     write = {"variable_id": variable_id, "expression": expression, "composition": composition, "condition": None}
-    write.update({"clamp": fields.pop("clamp", None), "effect": None})
-    rule = {"id": "r", "phase": fields.pop("phase", "after_effects"), "condition": fields.pop("condition", None)}
+    write.update({"clamp": fields.pop("clamp", None), "phase": None, "priority": None, "telemetry_label": None})
+    rule = {"id": "r", "priority": None, "phase": fields.pop("phase", "after_effects"), "condition": fields.pop("condition", None)}
     assert not fields, fields
     rule["writes"] = [write]
     return rule
@@ -103,9 +104,7 @@ def _pack(
     pack = tmp_path / name
     shutil.copytree(base, pack, ignore=shutil.ignore_patterns(".compiled"))
     if declarations:
-        variables = _yaml(pack / "variables.yaml")
-        variables["variables"]["declarations"] += declarations
-        _dump(pack / "variables.yaml", variables)
+        append_members(pack, declarations)
     if rules is not None:
         _append_rules(pack, _LEVEL_OF[base], rules)
     if writes is not None:
@@ -222,22 +221,23 @@ def test_a_variable_rule_at_clamp_and_validate_updates_the_same_tick(tmp_path: P
 
 
 def _item_decl(var_id: str, type: str, initial_value: Any) -> dict[str, Any]:
-    return _decl(var_id, scope="item", type=type, profile="food", initial_value=initial_value)
+    return _decl(var_id, scope="item", type=type, item_profile="apple", initial_value=initial_value)
 
 
 def _items_pack(tmp_path: Path, on_use: list[dict[str, Any]]) -> Path:
     pack = tmp_path / "items"
     shutil.copytree(ITEMS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"] += [
-        _item_decl("flag", "bool", False),
-        _item_decl("owner", "agent_ref", None),
-        _decl("nullref", type="agent_ref"),
-    ]
-    _dump(pack / "variables.yaml", variables)
+    append_members(
+        pack,
+        [
+            _item_decl("flag", "bool", False),
+            _item_decl("owner", "agent_ref", None),
+            _decl("nullref", type="agent_ref"),
+        ],
+    )
     items = _yaml(pack / "items.yaml")
     apple = next(item for item in items["items"]["item_types"] if item["id"] == "apple")
-    apple["interactions"]["on_use"] = on_use
+    apple["programs"]["use"] = on_use
     _dump(pack / "items.yaml", items)
     return pack
 
@@ -259,7 +259,7 @@ def _pick_up_and_use_apple(universe: CompiledUniverse, uses: int) -> list[float]
         actions = torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long)
         actions[0] = env.action_ids[use]
         step(actions)
-        flags.append(env.vfs_registry.read_item("food", "flag", apple.vfs_index, reader="engine"))
+        flags.append(env.vfs_registry.read_item("apple", "flag", apple.vfs_index, reader="engine"))
     return flags
 
 
@@ -358,7 +358,7 @@ def test_a_persistent_item_ref_refuses_at_its_declaration_line(tmp_path: Path) -
     refusal = _refusal(pack, WITNESS_LEVEL)
     (issue,) = refusal.issues
     assert "item_ref with lifetime persistent" in issue.message and "lifetime: episode" in issue.message
-    assert issue.location == f"{pack / 'variables.yaml'}:{_line_of(pack / 'variables.yaml', 'id: held')}"
+    assert issue.location == f"{pack / 'groups.yaml'}:{_line_of(pack / 'groups.yaml', 'id: held')}"
 
 
 def test_a_persistent_agent_ref_compiles_and_survives_reset(tmp_path: Path) -> None:

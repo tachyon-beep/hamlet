@@ -1,0 +1,33 @@
+experiment:
+  version: "1.0"
+  experiment_name: lunchbox
+  metadata: {name: Lunchbox, description: Eat a single serving for three ticks of extra energy.}
+
+stratum:
+  substrate:
+    type: grid
+    grid: {topology: square, distance_metric: manhattan, diagonals: false}
+  temporal_support: disabled
+affordances: {version: "1.0", traits: {}, affordances: []}
+
+variables:
+  version: "1.0"
+  traits: {}
+  declarations: []
+
+actions:
+  version: "1.0"
+  labels: {preset: gaming}
+  custom_actions:
+  - {name: WAIT, description: Let one tick pass, when: "true", source_affordance: null, commands: [], writes: []}
+
+drive:
+  extrinsic:
+  - {id: replenished, kind: step, when: "true", value: "energy"}
+  shaping: []
+measures:
+  final_energy:
+    source: {variable: energy, stat: final}
+    aggregate: {over: worlds, by: mean}
+    better: higher
+    empty: null

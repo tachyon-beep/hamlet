@@ -344,9 +344,16 @@ effect_definitions:
         ({"if": "energy < 0.5", "then": []}, r"if command requires \['else'\]"),
         ({"switch": "energy", "cases": [{"when": "0.0", "do": []}]}, r"switch command requires \['default'\]"),
         ({"sample": "uniform", "store_in": "energy"}, r"sample command requires \['params'\]"),
-        ({"spawn_item": "potion", "position": "self"}, r"spawn_item command requires \['quantity'\]"),
-        ({"spawn_item": "potion", "position": "self", "quantity": 0}, "greater than or equal to 1"),
-        ({"spawn_item": "potion", "position": "self", "quantity": 1, "initial_state": {}}, "Extra inputs are not permitted"),
+        ({"spawn_item": "potion", "position": "self", "do": []}, r"spawn_item command requires \['quantity'\]"),
+        ({"spawn_item": "potion", "position": "self", "quantity": 1}, r"spawn_item command requires \['do'\]"),
+        ({"spawn_item": "potion", "position": "self", "quantity": 0, "do": []}, "greater than or equal to 1"),
+        ({"spawn_item": "potion", "position": "self", "quantity": 1, "do": {}}, "list"),
+        ({"attach": "item"}, r"attach command requires \['to'\]"),
+        ({"attach": "self", "to": "target"}, "Input should be 'item'"),
+        ({"attach": "item", "to": "missing"}, "self|target"),
+        ({"remove_item": "self"}, "Input should be 'item'"),
+        ({"remove_item": "item", "quantity": 1}, "does not take"),
+        ({"spawn_item": "potion", "position": "self", "quantity": 1, "do": [], "initial_state": {}}, "Extra inputs are not permitted"),
         # `radius` went with `nearby_agents` (S1: no other agent shares a world).
         ({"for_each": "all_agents", "radius": 2.0, "do": []}, "Extra inputs are not permitted"),
         ({"modify": "energy", "value": None}, r"fields \['value'\] must not be null"),
@@ -359,9 +366,10 @@ def test_command_config_refuses_incomplete_or_mixed_kinds(payload: dict, match: 
 
 def test_command_config_accepts_complete_all_agents_and_spawn_item() -> None:
     every = CommandConfig.model_validate({"for_each": "all_agents", "do": []})
-    spawn = CommandConfig.model_validate({"spawn_item": "potion", "position": "self", "quantity": 2})
+    spawn = CommandConfig.model_validate({"spawn_item": "potion", "position": "self", "quantity": 2, "do": []})
     assert every.for_each == "all_agents"
     assert spawn.quantity == 2
+    assert spawn.do == []
 
 
 @pytest.mark.parametrize("missing", ["version", "traits", "effect_definitions"])
@@ -380,7 +388,10 @@ def test_effects_config_top_level_fields_are_required(missing: str) -> None:
         {"if": "x > 0", "then": [{"modify": "x", "value": "0.0"}], "else": []},
         {"delay": "1", "do": [{"modify": "x", "value": "0.0"}]},
         {"for_each": "all_agents", "do": [{"modify": "x", "value": "0.0"}]},
-        {"spawn_item": "potion", "position": "random", "quantity": 2},
+        {"spawn_item": "potion", "position": "random", "quantity": 2, "do": []},
+        {"spawn_item": "potion", "position": "target", "quantity": 2, "do": [{"attach": "item", "to": "self"}]},
+        {"attach": "item", "to": "target"},
+        {"remove_item": "item"},
     ],
 )
 def test_command_config_dump_is_the_authored_command(payload: dict) -> None:

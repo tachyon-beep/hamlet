@@ -9,18 +9,20 @@ from typing import TYPE_CHECKING
 from pyparsing import ParseBaseException
 
 from townlet.config.actions_config import CustomActionConfig
-from townlet.config.affordances_v2_config import AffordanceParamConfig
+from townlet.config.affordances_config import AffordanceParamConfig
 from townlet.config.effects_config import CommandConfig, EffectsConfig, EffectScope
 from townlet.config.items_config import ItemsCatalogConfig
 from townlet.config.variables_config import VariableDeclaration
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.compiler import CommandCompileError, CommandCompiler
-from townlet.effects.programs import CompiledAffordance, CompiledItemType, ItemCatalogProgram, LevelInteractions
+from townlet.effects.programs import CompiledAffordance, CompiledItemType, CompiledObjectAction, ItemCatalogProgram, LevelInteractions
 from townlet.effects.schema import CommandNode
 from townlet.effects.sites import CommandSite
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.source_map import SourceMap, locate
+from townlet.universe.stages import CompilationStage
+from townlet.vfs.collections import CollectionSpec
 from townlet.vfs.namespace import (
     AFFORDANCE_PIPELINE,
     INTERACTION_PIPELINE,
@@ -54,7 +56,6 @@ class EffectCompileError(Exception):
 
 
 EFFECT_HOOKS = ("on_spawn", "on_tick", "on_despawn", "on_interrupt")
-ITEM_HOOKS = ("on_pickup", "on_use", "on_drop")
 
 
 def effect_key(position: int, hook: str) -> str:
@@ -66,7 +67,7 @@ def affordance_key(level: str, position: int, hook: str) -> str:
 
 
 def item_key(position: int, field: str) -> str:
-    return f"items:item_types[{position}].interactions.{field}"
+    return f"items:item_types[{position}].programs.{field}"
 
 
 def custom_action_key(name: str) -> str:
@@ -88,6 +89,7 @@ class EffectsCompiler:
         self,
         *,
         variables: Iterable[VariableDef | VariableDeclaration],
+        collections: tuple[CollectionSpec, ...],
         compiled_vfs_profiles: CompiledVFSProfiles | None,
         expressions: Mapping[str, ExpressionSource],
         time_enabled: bool,
@@ -97,7 +99,9 @@ class EffectsCompiler:
         if compiled_vfs_profiles is not None and compiled_vfs_profiles.item_profiles is not None:
             item_profiles = compiled_vfs_profiles.item_profiles
         return CommandSymbols(
-            namespace=Namespace.of_registry(variables, item_profiles=item_profiles),
+            namespace=Namespace.of_registry(variables, item_profiles=item_profiles).with_collections(
+                collections=collections, item_groups=tuple(item_profiles)
+            ),
             expressions=expressions,
             time_enabled=time_enabled,
         )
@@ -139,6 +143,13 @@ class EffectsCompiler:
             compiler = CommandCompiler.for_effect_scope(
                 symbols.namespace, scope=EffectScope(effect.scope), time_enabled=symbols.time_enabled, expressions=symbols.expressions
             ).using_checked(checked)
+            duration_program = None
+            if isinstance(effect.duration, str):
+                origin = effect_key(position, "duration")
+                try:
+                    duration_program = compiler.compile_duration(effect.duration, origin, effect.id)
+                except (TypeCheckError, ValueError) as exc:
+                    raise EffectCompileError(effect.id, origin, f"Effect {effect.id!r} duration: {exc}") from exc
             programs: dict[str, list[CommandNode]] = {}
             for hook in EFFECT_HOOKS:
                 lowered: list[CommandNode] = []
@@ -158,6 +169,7 @@ class EffectsCompiler:
                     lowered.append(program)
             effects[effect.id] = replace(
                 effect,
+                duration_program=duration_program,
                 on_spawn=programs["on_spawn"],
                 on_tick=programs["on_tick"],
                 on_despawn=programs["on_despawn"],
@@ -208,7 +220,7 @@ class EffectsCompiler:
                     )
                 )
         if issues:
-            raise CompilationError("Interaction pipelines", issues)
+            raise CompilationError(CompilationStage.LEVELS.label, issues)
 
         def affordance_hook(position: int, hook: str) -> list[CommandNode]:
             key = affordance_key(level_name, position, hook)
@@ -227,29 +239,28 @@ class EffectsCompiler:
             item_programs.append(
                 CompiledItemType(
                     id=item.id,
-                    vfs_profile=item.vfs_profile,
+                    item_profile=item.item_profile,
+                    capacity=item.capacity,
                     duration=item.duration,
                     cooldown=item.cooldown,
                     name=item.name,
                     icon=item.icon,
-                    tags=tuple(item.tags),
-                    exclusive=item.exclusive,
-                    compiled_on_pickup=programs[item_key(position, "on_pickup")],
-                    compiled_on_use=programs[item_key(position, "on_use")],
-                    compiled_on_drop=programs[item_key(position, "on_drop")],
-                    compiled_local_commands={
-                        verb.name: programs[item_key(position, f"local_commands[{index}].effects")]
-                        for index, verb in enumerate(item.interactions.local_commands)
-                    },
-                    compiled_inventory_commands={
-                        verb.name: programs[item_key(position, f"inventory_commands[{index}].effects")]
-                        for index, verb in enumerate(item.interactions.inventory_commands)
-                    },
+                    programs={name: programs[item_key(position, name)] for name in item.programs},
                 )
             )
-        item_catalog = (
-            None if items is None else ItemCatalogProgram(tuple(item_programs), items.max_items_in_world, items.max_items_per_agent)
-        )
+        item_catalog = None
+        if items is not None:
+            item_catalog = ItemCatalogProgram(
+                item_types=tuple(item_programs),
+                max_items_in_world=items.max_items_in_world,
+                arena_capacity=items.arena_capacity,
+                collections=items.collections,
+                projection=items.projection,
+                actions=tuple(
+                    CompiledObjectAction(action.name, action.source, checked[f"items:actions[{index}].where"], action.run)
+                    for index, action in enumerate(items.actions)
+                ),
+            )
         custom_action_programs = {action.name: programs[custom_action_key(action.name)] for action in custom_actions}
         return LevelInteractions(affordance_programs, item_catalog, custom_action_programs)
 
@@ -301,26 +312,15 @@ def interaction_pipelines(
             )
     if items is not None:
         for position, item in enumerate(items.item_types):
-            context = INTERACTION_PIPELINE.with_item(ItemBinding.of_profile(item.vfs_profile))
-            for stage in ITEM_HOOKS:
+            context = INTERACTION_PIPELINE.with_item(ItemBinding.of_profile(item.item_profile))
+            for name, program in item.programs.items():
                 pipelines.append(
                     InteractionPipeline(
-                        label=f"items:{item.id}:{stage}",
-                        location=item_key(position, stage),
+                        label=f"items:{item.id}:{name}",
+                        location=item_key(position, name),
                         context=context,
-                        commands=[CommandConfig.model_validate(command) for command in getattr(item.interactions, stage)],
+                        commands=list(program),
                         site=CommandSite.ITEM,
                     )
                 )
-            for stage in ("local_commands", "inventory_commands"):
-                for verb_position, verb in enumerate(getattr(item.interactions, stage)):
-                    pipelines.append(
-                        InteractionPipeline(
-                            label=f"items:{item.id}:{stage}:{verb.name}",
-                            location=item_key(position, f"{stage}[{verb_position}].effects"),
-                            context=context,
-                            commands=[CommandConfig.model_validate(command) for command in verb.effects],
-                            site=CommandSite.ITEM,
-                        )
-                    )
     return pipelines

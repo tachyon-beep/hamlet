@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 import torch
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig
+from townlet.config.affordances_config import AffordanceParamConfig
 from townlet.effects.executor import CommandExecutor, ExecutionContext
 from townlet.effects.programs import CompiledAffordance
 from townlet.environment.null_managers import NullItemManager
@@ -66,7 +66,7 @@ class AffordanceEngine:
         Initialize AffordanceEngine.
 
         Args:
-            affordance_config: Tuple of affordances from compiled universe (v2.1 runtime form)
+            affordance_config: Tuple of affordances from compiled universe
             num_agents: Number of agents in parallel
             device: torch.device for GPU/CPU
             vfs_registry: The registry: the engine reads and writes meters (the agent state,

@@ -1,6 +1,6 @@
 """Refusals and identity that moved home with the deletion of the ``bac_options`` layer.
 
-Curiosity scope, provider parameters and annealing live in ``drive.intrinsic``; replay is a
+Curiosity scope, provider parameters and annealing live in ``learner.intrinsic``; replay is a
 tagged union under ``learner.replay``; evaluation and the token encoder are declared.
 Each case asserts the baseline is accepted first, so a refusal cannot pass for the wrong reason.
 
@@ -20,12 +20,11 @@ import yaml
 from pydantic import ValidationError
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from tests.test_townlet._fixtures.declaration_docs import evaluation_dto, learner_dto, run_dto, yaml_document
-from tests.test_townlet.helpers.config_builder import terminal_pay_terms
+from tests.test_townlet._fixtures.declaration_docs import evaluation_dto, learner_dto, run_dto
 from townlet.config.brain_config import BrainConfig
-from townlet.config.drive_config import INTRINSIC_CONFIG_ADAPTER, DriveConfig
 from townlet.config.evaluation_config import EvaluationConfig
 from townlet.config.exploration_policy import resolve_exploration_policy
+from townlet.config.intrinsic_config import INTRINSIC_CONFIG_ADAPTER
 from townlet.config.learner_config import LearnerConfig
 from townlet.curriculum.static import StaticCurriculum
 
@@ -40,12 +39,8 @@ def _intrinsic(strategy: str, **fields) -> dict:
     return declare_intrinsic(strategy, scope="per_world", **fields).model_dump()
 
 
-def _drive(intrinsic: dict) -> dict:
-    return {
-        "extrinsic": [{"id": "alive", "kind": "step", "when": "true", "value": "1.0 * energy"}, *terminal_pay_terms(LEVEL)],
-        "intrinsic": intrinsic,
-        "shaping": [],
-    }
+def _learner(intrinsic: dict) -> dict:
+    return {**learner_dto(LEVEL).model_dump(), "intrinsic": intrinsic}
 
 
 def _training(**exploration) -> dict:
@@ -65,19 +60,19 @@ def _training(**exploration) -> dict:
         ("adaptive_rnd", "rnd_config", "learning_rate"),
         ("adaptive_rnd", "adaptive_config", "decay_rate"),
         ("adaptive_rnd", "adaptive_config", "min_weight"),
-        ("adaptive_rnd", "adaptive_config", "min_survival_fraction"),
+        ("adaptive_rnd", "adaptive_config", "target"),
         ("icm", "icm_config", "learning_rate"),
         ("icm", "icm_config", "inverse_weight"),
         ("icm", "icm_config", "forward_weight"),
         ("count_based", "count_config", "quantization_width"),
     ],
 )
-def test_drive_refuses_non_finite_provider_parameter(strategy, block, field, value):
-    document = _drive(_intrinsic(strategy))
-    DriveConfig.model_validate(document)
+def test_learner_refuses_non_finite_provider_parameter(strategy, block, field, value):
+    document = _learner(_intrinsic(strategy))
+    LearnerConfig.model_validate(document)
     document["intrinsic"][block][field] = value
     with pytest.raises(ValidationError, match=rf"{block}\.{field}\n\s+Input should be a finite number"):
-        DriveConfig.model_validate(document)
+        LearnerConfig.model_validate(document)
 
 
 # --- 2. unknown key inside the selected provider block ----------------------------------------
@@ -93,12 +88,12 @@ def test_drive_refuses_non_finite_provider_parameter(strategy, block, field, val
         ("count_based", "count_config"),
     ],
 )
-def test_drive_refuses_unknown_key_in_selected_provider_block(strategy, block):
-    document = _drive(_intrinsic(strategy))
-    DriveConfig.model_validate(document)
+def test_learner_refuses_unknown_key_in_selected_provider_block(strategy, block):
+    document = _learner(_intrinsic(strategy))
+    LearnerConfig.model_validate(document)
     document["intrinsic"][block]["max_pending_rows"] = 32
     with pytest.raises(ValidationError, match=rf"{block}\.max_pending_rows\n\s+Extra inputs are not permitted"):
-        DriveConfig.model_validate(document)
+        LearnerConfig.model_validate(document)
 
 
 # --- 3. intrinsic DTO -------------------------------------------------------------------------
@@ -145,14 +140,13 @@ def test_curiosity_variant_refuses_extra_top_level_field(strategy, extra):
 BASE_EPSILON = {"start": 0.9, "end": 0.05, "decay": 0.99}
 
 
-def _policy(intrinsic: dict, training: dict, *, time_limit: int | None = None):
+def _policy(intrinsic: dict, training: dict, *, measure: str = "episode_length", better: str = "higher"):
     return resolve_exploration_policy(
         INTRINSIC_CONFIG_ADAPTER.validate_python(intrinsic),
         behaviour=LearnerConfig.model_validate(training).behaviour,
         worlds=run_dto(LEVEL).identity.worlds,
-        max_episode_length=(
-            yaml_document(LEVEL / "curriculum.yaml")["curriculum"]["episode"]["time_limit"] if time_limit is None else time_limit
-        ),
+        progress_measure=measure,
+        progress_better=better,
     )
 
 
@@ -171,13 +165,13 @@ def test_epsilon_schedule_moves_identity(strategy, field, value):
     [("initial_weight", 0.7), ("base_weight", 0.2), ("weight", "where(energy >= 0.2, 1.0, 0.0)")],
 )
 @pytest.mark.parametrize("strategy", CURIOSITY)
-def test_drive_weights_and_modifiers_move_identity(strategy, field, value):
+def test_intrinsic_weights_and_modifiers_move_identity(strategy, field, value):
     training = _training(**BASE_EPSILON)
     intrinsic = _intrinsic(strategy)
     changed = {**deepcopy(intrinsic), field: value}
     before, after = _policy(intrinsic, training), _policy(changed, training)
-    assert after.to_dict()["authored_parameters"]["drive_intrinsic"][field] == value
-    assert before.to_dict()["authored_parameters"]["drive_intrinsic"][field] != value
+    assert after.to_dict()["authored_parameters"]["learner_intrinsic"][field] == value
+    assert before.to_dict()["authored_parameters"]["learner_intrinsic"][field] != value
     assert after.policy_identity != before.policy_identity
 
 
@@ -185,18 +179,19 @@ def test_drive_weights_and_modifiers_move_identity(strategy, field, value):
     "strategy,moves",
     [("adaptive_rnd", True), ("rnd", False), ("icm", False), ("count_based", False), ("none", False)],
 )
-def test_episode_horizon_moves_identity_only_for_adaptive_annealing(strategy, moves):
+def test_progress_measure_moves_identity_only_for_adaptive_annealing(strategy, moves):
     intrinsic = _intrinsic(strategy)
     learner = _training(**BASE_EPSILON)
-    before = _policy(intrinsic, learner, time_limit=500)
-    after = _policy(intrinsic, learner, time_limit=1000)
-    assert (before.max_episode_length, after.max_episode_length) == (500, 1000)
-    assert (after.policy_identity != before.policy_identity) is moves
+    before = _policy(intrinsic, learner)
+    renamed = _policy(intrinsic, learner, measure="goals")
+    reversed_direction = _policy(intrinsic, learner, better="lower")
+    assert (renamed.policy_identity != before.policy_identity) is moves
+    assert (reversed_direction.policy_identity != before.policy_identity) is moves
 
 
 def test_zero_initial_weight_adaptive_rnd_is_not_none():
     training = _training(**BASE_EPSILON)
-    silent = _policy(_intrinsic("adaptive_rnd", initial_weight=0.0), training)
+    silent = _policy(_intrinsic("adaptive_rnd", initial_weight=0.0, min_weight=0.0), training)
     none = _policy(_intrinsic("none"), training)
     assert silent.initial_intrinsic_weight == none.initial_intrinsic_weight == 0.0
     assert silent.policy_identity != none.policy_identity

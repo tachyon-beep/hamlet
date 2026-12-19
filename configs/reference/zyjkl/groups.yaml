@@ -1,0 +1,21 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+    - name: agent
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        - id: zyjkl
+          type: scalar
+          lifetime: episode
+          expression: null
+          initial_value: 0.0
+          bounds: [0.0, 10.0]
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          exposed_to: [agent]
+          semantic_type: custom
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 10.0}

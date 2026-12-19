@@ -9,7 +9,7 @@ import torch
 import torch.nn.functional as functional
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from tests.test_townlet._fixtures.declaration_docs import learner_dto, yaml_document
+from tests.test_townlet._fixtures.declaration_docs import learner_dto
 from townlet.config.exploration_policy import IntrinsicTransitionContext, resolve_exploration_policy
 from townlet.exploration.icm import ICM_STATE_SCHEMA
 
@@ -40,7 +40,8 @@ def _policy(parameters, service_mode, overflow_policy):
         drive,
         behaviour=learner_dto(level).behaviour,
         worlds=max(1, parameters["max_pending_transitions"] // 2),
-        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+        progress_measure="episode_length",
+        progress_better="higher",
     )
 
 

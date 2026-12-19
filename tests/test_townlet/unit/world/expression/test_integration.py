@@ -10,6 +10,7 @@ from tests.test_townlet.helpers.expression import expression_context
 from townlet.world.expression import ExpressionParser
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
+from townlet.world.expression.parser import BracketIndexError
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 
 
@@ -143,9 +144,19 @@ def test_pipeline_with_logical_not():
 
 
 def test_pipeline_with_index_access():
-    """Test pipeline with array indexing (skipped - Phase 4)."""
-    # Index access type checking not implemented in Phase 1
-    pytest.skip("Index access type checking deferred to Phase 4")
+    """A dynamic integer selects an element inside each world, including values above float precision."""
+    parser = ExpressionParser()
+    with pytest.raises(BracketIndexError, match="gather"):
+        parser.parse("cells[cursor]")
+
+    ast = parser.parse("gather(cells, cursor)")
+    schema = {"cells": "vecNi", "cursor": "int"}
+    assert TypeChecker(schema=schema).check(ast) == "int"
+    values = {"cells": torch.tensor([[3, 2**53 + 1], [7, 11]]), "cursor": torch.tensor([1, 0])}
+    context = expression_context(Frame(2, ()), bars={}, vfs=values, temporal={}, schema=schema)
+    result = Evaluator(context.frame, context).settled(ast)
+    assert result.dtype == torch.int64
+    assert result.tolist() == [2**53 + 1, 7]
 
 
 def test_pipeline_multiple_expressions():

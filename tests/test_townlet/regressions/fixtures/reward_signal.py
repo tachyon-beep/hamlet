@@ -4,23 +4,24 @@ from pathlib import Path
 
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
+
 
 def author_test_extrinsic(pack: Path, reward: float) -> list[dict[str, object]]:
     """A constant step term, with large witnesses fed through VFS."""
     if abs(reward) <= 2**24:
         return [{"id": "alive", "kind": "step", "when": "true", "value": repr(float(reward))}]
     variable = "learner_reward_signal"
-    path = pack / "variables.yaml"
+    path = pack / "groups.yaml"
     document = yaml.safe_load(path.read_text())
-    document["variables"]["declarations"].append(
+    agent_members(document).append(
         {
             "id": variable,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
-            "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "exposed_to": [],
             "bounds": None,
             "initial_value": reward,

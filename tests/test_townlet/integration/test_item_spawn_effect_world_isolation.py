@@ -46,7 +46,7 @@ def universe(tmp_path_factory):
     items = pack / "items.yaml"
     payload = yaml.safe_load(items.read_text())
     apple = next(item for item in payload["items"]["item_types"] if item["id"] == "apple")
-    apple["interactions"]["on_use"].append({"spawn_effect": "food_poisoning", "target": "target", "intensity": 1.0})
+    apple["programs"]["use"].append({"spawn_effect": "food_poisoning", "target": "target", "intensity": 1.0})
     items.write_text(yaml.safe_dump(payload, sort_keys=False))
     return UniverseCompiler().compile(pack, use_cache=False)
 

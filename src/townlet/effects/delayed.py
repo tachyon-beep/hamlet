@@ -11,6 +11,7 @@ only at a completed episode boundary, so pending work never crosses one.
 
 from __future__ import annotations
 
+from collections import deque
 from typing import TYPE_CHECKING, Any, cast
 
 import torch
@@ -92,10 +93,7 @@ class DelayedCommands:
         from townlet.effects.context import ExecutionContext
         from townlet.effects.manager import NullItemManager
 
-        queue = list(scheduled_items)
-        while queue:
-            item = queue.pop(0)
-
+        def bind(item: ScheduledItem) -> ExecutionContext:
             overrides = dict(item.context_overrides)
             self_index = overrides.pop("self_index", None)
             target_index = overrides.pop("target_index", None)
@@ -120,7 +118,7 @@ class DelayedCommands:
                 self_index = int(cast(int, item.entity_id))
                 self_is_item = True
 
-            ctx = ExecutionContext(
+            return ExecutionContext(
                 vfs_registry=vfs_registry,
                 self_index=self_index,
                 target_index=target_index,
@@ -128,6 +126,7 @@ class DelayedCommands:
                 write_mask=write_mask,
                 self_is_item=self_is_item,
                 target_is_item=target_is_item,
+                enclosing_item_row=overrides.pop("enclosing_item_row", None),
                 effect_manager=effect_manager,
                 streams=self.streams,
                 item_manager=item_manager or NullItemManager(),
@@ -140,5 +139,21 @@ class DelayedCommands:
                 affordance_row=affordance_row,
             )
 
-            self.command_executor.execute_commands(item.commands, ctx)
-            queue.extend(self.scheduler.drain_due())
+        # Capture all item identities before any job in this batch frees a row.
+        # The scheduler can cancel pending jobs, but this batch has already drained.
+        queue = deque((item, bind(item)) for item in scheduled_items)
+        while queue:
+            item, ctx = queue.popleft()
+            # The pending scheduler no longer owns this batch. A previous
+            # job can still replace a sibling's effect before its turn.
+            if not ctx.row_is_live(item.world):
+                continue
+            if item.effect_instance is not None:
+                assert effect_manager is not None and ctx.effect is not None
+                if not effect_manager.is_active(ctx.effect, index=None):
+                    continue
+            # A previous job can remove the owner of a delay that addressed
+            # a different, still-live item inside a collection loop.
+            if ctx.self_item_is_live():
+                self.command_executor.execute_commands(item.commands, ctx)
+            queue.extend((extra, bind(extra)) for extra in self.scheduler.drain_due())

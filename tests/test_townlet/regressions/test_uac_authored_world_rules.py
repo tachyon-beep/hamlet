@@ -13,6 +13,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import set_meter_tick_rates, terminal_pay_terms
+from tests.test_townlet.helpers.group_declarations import group
 from tests.test_townlet.helpers.manual_episode import (
     start_manual_episode,
     start_vector_action_episode,
@@ -58,11 +59,18 @@ def action_pair(env, actor: str, control: str) -> torch.Tensor:
 def test_dropping_an_item_executes_its_hook_once_in_the_owning_world(pack: Path, cached: bool) -> None:
     with edit(pack / "items.yaml") as catalog:
         apple = next(item for item in catalog["items"]["item_types"] if item["id"] == "apple")
-        apple["interactions"]["on_pickup"] = [{"modify": "money", "value": "money + 2.0"}]
-        apple["interactions"]["on_drop"] = [{"modify": "money", "value": "money + 3.0"}]
+        apple["programs"]["take"] += [{"modify": "money", "value": "money + 2.0"}]
+        apple["programs"]["release"] += [{"modify": "money", "value": "money + 3.0"}]
     with edit(pack / "levels" / LEVEL / "items.yaml") as appearance:
         appearance["items_appearance"]["items"] = [
-            {"item_type": "apple", "spawn_count": 1, "placement": {"mode": "fixed", "fixed_positions": [[1, 1]]}, "schedule": None}
+            {
+                "item_type": "apple",
+                "spawn_count": 1,
+                "placement": {"mode": "fixed", "fixed_positions": [[1, 1]]},
+                "max_total": None,
+                "when": None,
+                "schedule": None,
+            }
         ]
 
     env, step = episode(pack, cached=cached)
@@ -72,10 +80,10 @@ def test_dropping_an_item_executes_its_hook_once_in_the_owning_world(pack: Path,
     money = env.vfs_registry.agent_state_columns["money"]
     before = env.vfs_registry.agent_state()[:, money].clone()
     step(action_pair(env, "GET", "WAIT"))
-    assert env.item_inventory.get_item(0, 0) == apple.instance_id
+    assert env.item_manager.collections.get(0, "bag", 0, owner=None) is apple
     assert (env.vfs_registry.agent_state()[:, money] - before).tolist() == [2.0, 0.0]
     step(action_pair(env, "DROP_SLOT_0", "WAIT"))
-    assert env.item_inventory.get_item(0, 0) is None
+    assert env.item_manager.collections.get(0, "bag", 0, owner=None) is None
     assert apple in env.item_manager.items_at(0, targets[0])
     step(action_pair(env, "WAIT", "WAIT"))
     assert (env.vfs_registry.agent_state()[:, money] - before).tolist() == [5.0, 0.0]
@@ -154,10 +162,10 @@ def test_completion_bonus_is_paid_on_the_completed_step_only(pack: Path, peer_ac
 @pytest.mark.parametrize("reverse_order", [False, True])
 def test_reported_interaction_accounts_for_the_money_received(pack: Path, second_cell: list[int], reverse_order: bool) -> None:
     payouts = {"energy_station": 2.0, "second_station": 4.0}
-    with edit(pack / "environment.yaml") as doc:
-        doc["environment"]["affordances"].append({"name": "second_station"})
-    with edit(pack / "levels" / LEVEL / "curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_affordances"] = list(payouts)
+    with edit(pack / "groups.yaml") as doc:
+        doc["groups"]["groups"].append(group("second_station", "affordance", []))
+    with edit(pack / "levels" / LEVEL / "level.yaml") as doc:
+        doc["level"]["enabled_affordances"] = list(payouts)
     with edit(pack / "levels" / LEVEL / "arena.yaml") as doc:
         doc["arena"]["placement"]["affordances"]["second_station"] = {"type": "fixed", "at": second_cell}
     with edit(pack / "levels" / LEVEL / "affordances.yaml") as doc:
@@ -190,6 +198,8 @@ def test_item_appears_when_its_first_time_window_opens(pack: Path, opens: int) -
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "fixed", "fixed_positions": [[1, 1]]},
+                "max_total": None,
+                "when": None,
                 "schedule": {"type": "time_window", "start_tick": opens, "end_tick": 4},
             }
         ]
@@ -210,6 +220,8 @@ def test_deferred_window_preserves_each_rules_initial_count(pack: Path) -> None:
                 "item_type": item_type,
                 "spawn_count": len(cells),
                 "placement": {"mode": "fixed", "fixed_positions": cells},
+                "max_total": None,
+                "when": None,
                 "schedule": {"type": "time_window", "start_tick": opens, "end_tick": opens},
             }
             for item_type, opens, cells in [("apple", 1, [[0, 0], [0, 1]]), ("medkit", 2, [[1, 1]])]
@@ -223,6 +235,10 @@ def test_deferred_window_preserves_each_rules_initial_count(pack: Path) -> None:
 
 @pytest.mark.parametrize("initial_requests", [1, 2])
 def test_refused_initial_spawn_leaves_budget_for_a_later_apple(pack: Path, initial_requests: int) -> None:
+    with edit(pack / "groups.yaml") as doc:
+        for row in doc["groups"]["groups"]:
+            if row["kind"] == "item":
+                row["capacity"] = 4
     with edit(pack / "items.yaml") as catalog:
         catalog["items"]["max_items_in_world"] = 1
         apple = next(item for item in catalog["items"]["item_types"] if item["id"] == "apple")
@@ -234,6 +250,7 @@ def test_refused_initial_spawn_leaves_budget_for_a_later_apple(pack: Path, initi
                 "spawn_count": initial_requests,
                 "max_total": 2,
                 "placement": {"mode": "fixed", "fixed_positions": [[1, 1], [1, 2]]},
+                "when": None,
                 "schedule": {"type": "periodic", "period": 1},
             }
         ]
@@ -330,17 +347,28 @@ def test_compiled_scripted_normal_and_poisson_rules_spawn_in_every_world(pack: P
     script = [{"tick": 0, "position": [1, 1]}, {"tick": 5, "position": [1, 3]}, {"tick": 10, "position": [3, 1]}]
     with edit(pack / "levels" / LEVEL / "items.yaml") as doc:
         doc["items_appearance"]["items"] = [
-            {"item_type": "apple", "spawn_count": 0, "placement": {"mode": "scripted", "script": script}, "schedule": None},
+            {
+                "item_type": "apple",
+                "spawn_count": 0,
+                "placement": {"mode": "scripted", "script": script},
+                "max_total": None,
+                "when": None,
+                "schedule": None,
+            },
             {
                 "item_type": "medkit",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
                 "schedule": {"type": "normal", "mean": 5.0, "std_dev": 1.0},
             },
             {
                 "item_type": "coin",
                 "spawn_count": 1,
                 "placement": {"mode": "grid", "grid_spacing": 2},
+                "max_total": None,
+                "when": None,
                 "schedule": {"type": "poisson", "rate": 2.0},
             },
         ]

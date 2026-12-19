@@ -5,21 +5,22 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_townlet.helpers.group_declarations import agent_members, group, object_catalog, simple_behavior
 from townlet.config.effects_config import EffectsConfig
-from townlet.config.variables_config import VariablesConfig
+from townlet.config.groups_config import GroupsConfig
+from townlet.config.items_config import AuthoredItemsConfig
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 
 
 def _raw():
-    raw = RawConfigsV21.from_experiment_dir(Path("configs/simple"))
+    raw = ParsedPack.from_experiment_dir(Path("configs/simple"))
     declarations = [
         dict(
             id="secret",
-            scope="agent",
             type="scalar",
             lifetime="episode",
-            semantic_type="custom",
+            expression=None,
             bounds=None,
             initial_value=3.0,
             exposed_to=[],
@@ -27,13 +28,22 @@ def _raw():
             writable_by=[],
         )
     ]
-    return replace(
-        raw,
-        family_values={
-            **raw.family_values,
-            "variables": VariablesConfig(version="1.0", traits={}, item_profiles=[], declarations=declarations),
-        },
-    )
+    groups = raw.groups.model_dump(exclude_unset=True)
+    agent_members({"groups": groups})[:] = declarations
+    return replace(raw, family_values={**raw.family_values, "groups": GroupsConfig.model_validate(groups)})
+
+
+def _with_item(raw: ParsedPack, name: str, *, writable: bool, modify: bool = False) -> ParsedPack:
+    groups = raw.groups.model_dump(exclude_unset=True)
+    secret = raw.groups.agent.variables[0].model_dump(exclude_unset=True)
+    secret["writable_by"] = ["engine"] if writable else []
+    groups["groups"].append(group(name, "item", [secret], capacity=2))
+    agent_members({"groups": groups}).append({"id": "tools", "type": "collection", "capacity": 1, "holds": [name]})
+    behavior = simple_behavior(name)
+    if modify:
+        behavior["programs"]["use"] = [{"modify": "item.secret", "value": "3"}]
+    items = AuthoredItemsConfig.model_validate(object_catalog([behavior], ground=2, arena=2, projection=None))
+    return replace(raw, family_values={**raw.family_values, "groups": GroupsConfig.model_validate(groups), "items": items})
 
 
 @pytest.mark.parametrize(
@@ -78,7 +88,7 @@ def test_expression_output_requires_engine_writer():
     from townlet.universe.validation.static_access import validate_static_write_targets
 
     raw = _raw()
-    raw.variables.declarations[0].expression = "tick"
+    raw.groups.agent.variables[0].expression = "tick"
     with pytest.raises(CompilationError, match="secret.*engine write"):
         validate_static_write_targets(raw, raw.source_map, {})
 
@@ -110,6 +120,7 @@ def test_conditional_action_and_social_writes_are_checked():
             "rules": [
                 {
                     "id": "bad",
+                    "priority": None,
                     "phase": "after_effects",
                     "condition": "false",
                     "writes": [
@@ -119,7 +130,9 @@ def test_conditional_action_and_social_writes_are_checked():
                             "composition": "overwrite",
                             "condition": None,
                             "clamp": None,
-                            "effect": None,
+                            "phase": None,
+                            "priority": None,
+                            "telemetry_label": None,
                         }
                     ],
                 },
@@ -133,7 +146,6 @@ def test_conditional_action_and_social_writes_are_checked():
 
 def test_affordance_and_qualified_item_hook_write_targets_refuse():
     from townlet.config.effects_config import CommandConfig
-    from townlet.config.items_config import ItemsCatalogConfig
     from townlet.universe.validation.static_access import validate_static_write_targets
 
     raw = _raw()
@@ -144,27 +156,9 @@ def test_affordance_and_qualified_item_hook_write_targets_refuse():
     with pytest.raises(CompilationError, match="secret.*engine write"):
         validate_static_write_targets(raw, raw.source_map, {})
     level.affordances.affordances[0].interactions["on_start"] = []
-    raw.variables.item_profiles.append("locked")
-    item_variable = raw.variables.declarations[0].model_copy(update={"scope": "item", "profile": "locked"})
-    raw.variables.declarations.append(item_variable)
-    items = ItemsCatalogConfig(
-        version="1.0",
-        max_items_per_agent=1,
-        max_items_in_world=2,
-        item_types=[
-            dict(
-                id="locked_item",
-                name="Locked",
-                icon="x",
-                tags=["locked"],
-                exclusive=True,
-                vfs_profile="locked",
-                interactions={"on_use": [{"modify": "item.secret", "value": "3"}]},
-            )
-        ],
-    )
+    raw = _with_item(raw, "locked", writable=False, modify=True)
     with pytest.raises(CompilationError, match="locked:secret.*engine write"):
-        validate_static_write_targets(replace(raw, family_values={**raw.family_values, "items": items}), raw.source_map, {})
+        validate_static_write_targets(raw, raw.source_map, {})
 
 
 def test_compiler_hook_refuses_known_action_with_source_origin(tmp_path):
@@ -176,21 +170,20 @@ def test_compiler_hook_refuses_known_action_with_source_origin(tmp_path):
 
     pack = tmp_path / "pack"
     shutil.copytree("configs/simple", pack)
-    payload = yaml.safe_load((pack / "variables.yaml").read_text())
+    payload = yaml.safe_load((pack / "groups.yaml").read_text())
     variable = dict(
         id="locked_state",
-        scope="agent",
         lifetime="episode",
         type="scalar",
-        semantic_type="custom",
+        expression=None,
         bounds=None,
         initial_value=0.0,
         readable_by=["engine"],
         writable_by=[],
         exposed_to=[],
     )
-    payload["variables"]["declarations"].append(variable)
-    (pack / "variables.yaml").write_text(yaml.safe_dump(payload))
+    agent_members(payload).append(variable)
+    (pack / "groups.yaml").write_text(yaml.safe_dump(payload))
     actions = yaml.safe_load((pack / "actions.yaml").read_text())
     actions["actions"]["custom_actions"][0]["writes"] = [
         dict(
@@ -221,7 +214,15 @@ def test_unsupported_authored_initial_state_refuses_at_typed_boundary():
     assert command_error.value.errors()[0]["type"] == "extra_forbidden"
     with pytest.raises(ValidationError, match="initial_state") as appearance_error:
         ItemAppearanceRuleConfig.model_validate(
-            {"item_type": "item", "spawn_count": 1, "placement": {"mode": "random"}, "schedule": None, "initial_state": {"secret": 3.0}}
+            {
+                "item_type": "item",
+                "spawn_count": 1,
+                "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
+                "schedule": None,
+                "initial_state": {"secret": 3.0},
+            }
         )
     assert appearance_error.value.errors()[0]["type"] == "extra_forbidden"
 
@@ -230,10 +231,10 @@ def test_unsupported_authored_initial_state_refuses_at_typed_boundary():
     "effect_scope,collection,path,denied",
     [
         # A bare name is the registry variable wherever it is written; `item.<x>` in an
-        # inventory loop names a dynamically selected item, authorized at runtime.
-        ("agent", "inventory_items", "secret", True),
+        # collection loop names a dynamically selected item, authorized at runtime.
+        ("agent", "tools", "secret", True),
         ("item", "all_agents", "secret", True),
-        ("agent", "inventory_items", "item.secret", False),
+        ("agent", "tools", "item.secret", False),
     ],
 )
 def test_for_each_preserves_self_and_retargets_target_namespace(effect_scope, collection, path, denied):
@@ -241,10 +242,7 @@ def test_for_each_preserves_self_and_retargets_target_namespace(effect_scope, co
 
     raw = _raw()
     # Same name is read-only in ordinary state and writable in an item profile.
-    raw.variables.item_profiles.append("inventory")
-    raw.variables.declarations.append(
-        raw.variables.declarations[0].model_copy(update={"scope": "item", "profile": "inventory", "writable_by": ["engine"]})
-    )
+    raw = _with_item(raw, "inventory", writable=True)
     effects = EffectsConfig(
         version="1.0",
         traits={},

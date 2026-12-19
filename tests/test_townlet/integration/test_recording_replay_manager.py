@@ -642,7 +642,18 @@ def _index_raw_recording(db, directory: Path, payload: dict) -> Path:
     return path
 
 
-@pytest.mark.parametrize("reason", ["authored_terminal", "cap", "budget", "shutdown", "checkpoint"])
+def test_recording_refuses_retired_checkpoint_ending(tmp_path: Path) -> None:
+    from townlet.demo.database import DemoDatabase
+
+    with DemoDatabase(tmp_path / "demo.db") as db:
+        payload = make_test_recording_payload(episode_id=7, completion_reason="budget")
+        payload["metadata"]["completion_reason"] = "checkpoint"
+        with pytest.raises(ValueError, match="recording completion reason"):
+            _index_raw_recording(db, tmp_path, payload)
+        assert db.get_scoped_recording(run_id="replay-test", episode_id=7, lane=0) is None
+
+
+@pytest.mark.parametrize("reason", ["authored_terminal", "cap", "budget", "shutdown"])
 def test_current_recording_preserves_components_completion_and_selected_prefix(tmp_path: Path, reason: str) -> None:
     from townlet.demo.database import DemoDatabase
     from townlet.recording.replay import ReplayManager

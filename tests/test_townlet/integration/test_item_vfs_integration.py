@@ -6,7 +6,6 @@ import torch
 
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.dto.token_spec import item_capacity
 
 
 def test_item_vfs_profile_driven_end_to_end():
@@ -22,20 +21,20 @@ def test_item_vfs_profile_driven_end_to_end():
     assert compiled.compiled_vfs_profiles.item_profiles is not None, "Item profiles not compiled"
     assert len(compiled.compiled_vfs_profiles.item_profiles) > 0, "No item profiles found"
 
-    # Verify: Expected profiles present (food, medical, currency)
-    assert "food" in compiled.compiled_vfs_profiles.item_profiles, "food profile missing"
-    assert "medical" in compiled.compiled_vfs_profiles.item_profiles, "medical profile missing"
-    assert "currency" in compiled.compiled_vfs_profiles.item_profiles, "currency profile missing"
+    # Verify: Expected profiles present (apple, medkit, coin)
+    assert "apple" in compiled.compiled_vfs_profiles.item_profiles, "apple profile missing"
+    assert "medkit" in compiled.compiled_vfs_profiles.item_profiles, "medkit profile missing"
+    assert "coin" in compiled.compiled_vfs_profiles.item_profiles, "coin profile missing"
 
     # Verify: Profiles have correct structure
-    food_profile = compiled.compiled_vfs_profiles.item_profiles["food"]
-    assert [variable.name for variable in food_profile.variables] == ["freshness", "condition"]
+    apple_profile = compiled.compiled_vfs_profiles.item_profiles["apple"]
+    assert [variable.name for variable in apple_profile.variables] == ["freshness", "condition"]
 
-    medical_profile = compiled.compiled_vfs_profiles.item_profiles["medical"]
-    assert [variable.name for variable in medical_profile.variables] == ["durability", "condition"]
+    medkit_profile = compiled.compiled_vfs_profiles.item_profiles["medkit"]
+    assert [variable.name for variable in medkit_profile.variables] == ["durability", "condition"]
 
-    currency_profile = compiled.compiled_vfs_profiles.item_profiles["currency"]
-    assert [variable.name for variable in currency_profile.variables] == ["condition"]
+    coin_profile = compiled.compiled_vfs_profiles.item_profiles["coin"]
+    assert [variable.name for variable in coin_profile.variables] == ["condition"]
 
     # Create environment
     env = create_world_environment(compiled, level="L0_smoke", worlds=tuple(f"item-world-{i}" for i in range(4)), device="cpu")
@@ -45,28 +44,26 @@ def test_item_vfs_profile_driven_end_to_end():
     assert env.vfs_registry.item_profile_map is not None, "Item profile map not created"
 
     # Verify: Profile map contains expected profiles
-    assert "food" in env.vfs_registry.item_profile_map, "food profile not in profile map"
-    assert "medical" in env.vfs_registry.item_profile_map, "medical profile not in profile map"
-    assert "currency" in env.vfs_registry.item_profile_map, "currency profile not in profile map"
+    assert "apple" in env.vfs_registry.item_profile_map, "apple profile not in profile map"
+    assert "medkit" in env.vfs_registry.item_profile_map, "medkit profile not in profile map"
+    assert "coin" in env.vfs_registry.item_profile_map, "coin profile not in profile map"
 
     # Verify: Profile map contains correct variable indices
-    food_map = env.vfs_registry.item_profile_map["food"]
-    assert "freshness" in food_map, "freshness variable not in food profile map"
-    assert food_map["freshness"] == 0, f"Expected freshness at index 0, got {food_map['freshness']}"
+    apple_map = env.vfs_registry.item_profile_map["apple"]
+    assert "freshness" in apple_map, "freshness variable not in apple profile map"
+    assert apple_map["freshness"] == 0, f"Expected freshness at index 0, got {apple_map['freshness']}"
 
-    medical_map = env.vfs_registry.item_profile_map["medical"]
-    assert "durability" in medical_map, "durability variable not in medical profile map"
-    assert medical_map["durability"] == 0, f"Expected durability at index 0, got {medical_map['durability']}"
+    medkit_map = env.vfs_registry.item_profile_map["medkit"]
+    assert "durability" in medkit_map, "durability variable not in medkit profile map"
+    assert medkit_map["durability"] == 0, f"Expected durability at index 0, got {medkit_map['durability']}"
 
     # Verify: Item VFS storage holds one item arena per world (world slots plus per-agent
     # carried slots, the same per-world capacity the token spec allocates; items are per
-    # world, S1); max_vars_across_profiles = 1 (food and medical both have 1 var)
+    # world, S1); max_vars_across_profiles = 2 (apple and medkit both have condition)
     catalog = env.universe.items_catalog
-    expected_slots = item_capacity(
-        max_items_in_world=catalog.max_items_in_world,
-        max_items_per_agent=catalog.max_items_per_agent,
-        declared_agents_per_world=None,
-    )
+    # One agent per world: the ground cap plus one bag.
+    expected_slots = catalog.arena_capacity
+    assert env.universe.group_table(env.level_name).rows("item") == expected_slots
     assert env.items_per_world == expected_slots == env.token_spec.get_type("item").capacity
     assert (
         env.vfs_registry.item_vfs.shape[0] == env.num_agents * expected_slots
@@ -77,14 +74,14 @@ def test_item_vfs_profile_driven_end_to_end():
     # Exercise: Spawn item and observe VFS
     start_manual_episode(env)
 
-    # Spawn apple (food profile with freshness=100.0)
+    # Spawn apple (apple profile with freshness=100.0)
     apple = env.item_manager.spawn_item(0, "apple", position=(2, 2), current_tick=0)
     assert apple is not None, "Failed to spawn apple"
-    assert apple.vfs_profile == "food", f"Expected food profile, got {apple.vfs_profile}"
+    assert apple.item_profile == "apple", f"Expected apple profile, got {apple.item_profile}"
 
     # Verify: Item VFS state initialized with default values
     apple_vfs_index = apple.vfs_index
-    freshness_idx = env.vfs_registry.item_profile_map["food"]["freshness"]
+    freshness_idx = env.vfs_registry.item_profile_map["apple"]["freshness"]
     freshness_value = env.vfs_registry.item_vfs[apple_vfs_index, freshness_idx].item()
     assert freshness_value == 100.0, f"Expected freshness=100.0, got {freshness_value}"
 
@@ -114,7 +111,7 @@ def test_item_spawn_with_initial_state():
 
     # Verify: VFS state reflects initial_state
     apple_vfs_index = apple.vfs_index
-    freshness_idx = env.vfs_registry.item_profile_map["food"]["freshness"]
+    freshness_idx = env.vfs_registry.item_profile_map["apple"]["freshness"]
     freshness_value = env.vfs_registry.item_vfs[apple_vfs_index, freshness_idx].item()
     assert freshness_value == custom_freshness, f"Expected freshness={custom_freshness}, got {freshness_value}"
 
@@ -130,7 +127,7 @@ def test_item_spawn_with_initial_state():
 
     # Verify: VFS state reflects initial_state
     medkit_vfs_index = medkit.vfs_index
-    durability_idx = env.vfs_registry.item_profile_map["medical"]["durability"]
+    durability_idx = env.vfs_registry.item_profile_map["medkit"]["durability"]
     durability_value = env.vfs_registry.item_vfs[medkit_vfs_index, durability_idx].item()
     assert durability_value == custom_durability, f"Expected durability={custom_durability}, got {durability_value}"
 
@@ -159,7 +156,7 @@ def test_item_vfs_in_observations():
     obs = step(torch.tensor([get_action.id])).observations
 
     # Verify: Agent now has apple in inventory
-    assert env.item_inventory.count_items(0) == 1, "Apple not in inventory"
+    assert env.item_manager.collections.count(0, "bag", None, owner=None) == 1, "Apple not in inventory"
 
     # Verify: Observation dimensions remain constant
     # (item VFS dimensions are pre-allocated, just masked when empty)
@@ -175,8 +172,8 @@ def test_item_profile_switch_updates_vfs_layout():
     """Switching item profile should update VFS storage layout.
 
     Tests profile-based VFS allocation:
-    - Spawn item with profile A (food: 1 var)
-    - Despawn and spawn different item type with profile B (medical: 1 var)
+    - Spawn item with profile A (apple: freshness and condition)
+    - Despawn and spawn different item type with profile B (medkit: durability and condition)
     - Verify storage uses profile B layout
     """
     # Setup: Config with multiple item profiles
@@ -189,16 +186,16 @@ def test_item_profile_switch_updates_vfs_layout():
 
     start_manual_episode(env)
 
-    # Exercise: Spawn apple (food profile)
+    # Exercise: Spawn apple (apple profile)
     apple = env.item_manager.spawn_item(0, "apple", position=(2, 2), current_tick=0)
     assert apple is not None, "Failed to spawn apple"
-    assert apple.vfs_profile == "food", f"Expected food profile, got {apple.vfs_profile}"
+    assert apple.item_profile == "apple", f"Expected apple profile, got {apple.item_profile}"
 
-    # Verify: Apple VFS storage uses food profile map
+    # Verify: Apple VFS storage uses apple profile map
     apple_vfs_index = apple.vfs_index
-    food_profile_map = env.vfs_registry.item_profile_map["food"]
-    assert "freshness" in food_profile_map, "freshness variable not in food profile map"
-    freshness_idx = food_profile_map["freshness"]
+    apple_profile_map = env.vfs_registry.item_profile_map["apple"]
+    assert "freshness" in apple_profile_map, "freshness variable not in apple profile map"
+    freshness_idx = apple_profile_map["freshness"]
     freshness_value = env.vfs_registry.item_vfs[apple_vfs_index, freshness_idx].item()
     assert freshness_value == 100.0, f"Expected freshness=100.0, got {freshness_value}"
 
@@ -207,16 +204,16 @@ def test_item_profile_switch_updates_vfs_layout():
     env.item_manager.despawn_item(apple.instance_id, current_tick=current_tick)
     assert apple.instance_id not in env.item_manager.worlds[0].active, "Apple should be despawned"
 
-    # Exercise: Spawn medkit (medical profile) - reuses the same VFS slot
+    # Exercise: Spawn medkit (medkit profile) - reuses the same VFS slot
     medkit = env.item_manager.spawn_item(0, "medkit", position=(3, 3), current_tick=0)
     assert medkit is not None, "Failed to spawn medkit"
-    assert medkit.vfs_profile == "medical", f"Expected medical profile, got {medkit.vfs_profile}"
+    assert medkit.item_profile == "medkit", f"Expected medkit profile, got {medkit.item_profile}"
 
-    # Verify: Medkit VFS storage uses medical profile map
+    # Verify: Medkit VFS storage uses medkit profile map
     medkit_vfs_index = medkit.vfs_index
-    medical_profile_map = env.vfs_registry.item_profile_map["medical"]
-    assert "durability" in medical_profile_map, "durability variable not in medical profile map"
-    durability_idx = medical_profile_map["durability"]
+    medkit_profile_map = env.vfs_registry.item_profile_map["medkit"]
+    assert "durability" in medkit_profile_map, "durability variable not in medkit profile map"
+    durability_idx = medkit_profile_map["durability"]
     durability_value = env.vfs_registry.item_vfs[medkit_vfs_index, durability_idx].item()
     assert durability_value == 100.0, f"Expected durability=100.0, got {durability_value}"
 

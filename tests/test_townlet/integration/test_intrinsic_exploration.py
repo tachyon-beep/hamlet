@@ -3,9 +3,8 @@
 import torch
 import yaml
 
-from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet._fixtures.curiosity import adaptive_provider, declare_intrinsic
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule, copy_authored_config
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPolicy
 
 
@@ -14,17 +13,14 @@ def make_intrinsic_parent(tmp_path, *, weight, horizon, feature_dim, predictor_b
     training_path = config / "levels/L0_test/learner.yaml"
     data = yaml.safe_load(training_path.read_text())
     learner = data["learner"]
-    drive_path = training_path.with_name("drive.yaml")
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"] = declare_intrinsic(
+    learner["intrinsic"] = declare_intrinsic(
         strategy,
         scope="shared",
         initial_weight=weight,
         feature_dim=feature_dim,
         predictor_batch_size=predictor_batch,
-        survival_window=50,
+        measure_window=50,
     ).model_dump()
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     learner["behaviour"]["start"] = epsilon_start
     learner["replay"].update(batch_size=predictor_batch, min_size=predictor_batch)
     training_path.write_text(yaml.safe_dump(data, sort_keys=False))
@@ -90,7 +86,7 @@ class TestAdaptiveAnnealing:
         """Verify intrinsic weight decreases when agent performs consistently well.
 
         This test validates the critical contract:
-        - Weight should decrease when variance < threshold AND survival > 50
+        - Weight should decrease when variance < threshold AND mean episode length > 80
         - Weight should use exponential decay (weight *= decay_rate)
         - Weight should respect minimum floor
 
@@ -98,7 +94,7 @@ class TestAdaptiveAnnealing:
         """
 
         # Create adaptive intrinsic exploration with fast annealing for testing
-        exploration = AdaptiveIntrinsicExploration(
+        exploration = adaptive_provider(
             cardinality=1,
             obs_dim=8,
             rng=None,
@@ -107,8 +103,8 @@ class TestAdaptiveAnnealing:
             initial_intrinsic_weight=1.0,
             min_intrinsic_weight=0.1,
             variance_threshold=100.0,
-            survival_window=20,  # Small window for fast testing
-            max_episode_length=200,  # Set so that 40% = 80 (matches test survival times)
+            measure_window=20,  # Small window for fast testing
+            target=80.0,
             decay_rate=0.9,
             device=cpu_device,
         )
@@ -148,7 +144,7 @@ class TestAdaptiveAnnealing:
         """
 
         # Create exploration
-        exploration = AdaptiveIntrinsicExploration(
+        exploration = adaptive_provider(
             cardinality=1,
             obs_dim=8,
             rng=None,
@@ -156,8 +152,8 @@ class TestAdaptiveAnnealing:
             embed_dim=64,
             initial_intrinsic_weight=1.0,
             variance_threshold=100.0,
-            survival_window=20,
-            max_episode_length=200,  # Set so that 40% = 80 (matches test survival times)
+            measure_window=20,
+            target=80.0,
             decay_rate=0.9,
             device=cpu_device,
         )
@@ -191,7 +187,7 @@ class TestAdaptiveAnnealing:
         """
 
         # Create exploration with strict variance threshold
-        exploration = AdaptiveIntrinsicExploration(
+        exploration = adaptive_provider(
             cardinality=1,
             obs_dim=8,
             rng=None,
@@ -199,8 +195,8 @@ class TestAdaptiveAnnealing:
             embed_dim=64,
             initial_intrinsic_weight=1.0,
             variance_threshold=50.0,  # Lower threshold for stricter test
-            survival_window=20,
-            max_episode_length=200,  # Set so that 40% = 80 (matches test survival times)
+            measure_window=20,
+            target=80.0,
             decay_rate=0.9,
             device=cpu_device,
         )

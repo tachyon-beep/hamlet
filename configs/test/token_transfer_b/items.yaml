@@ -1,14 +1,43 @@
 items:
   version: '1.0'
+  arena_capacity: 2
+  projection: bag
+  actions:
+  - name: GET
+    description: null
+    source:
+      type: ground
+      at: here
+    where: count(bag) < capacity(bag) and not contains(bag, item)
+    run: take
+  - name: USE_SLOT_0
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 0
+    where: 'true'
+    run: use
+  - name: DROP_SLOT_0
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 0
+    where: 'true'
+    run: release
   item_types:
   - id: pebble
     name: Pebble
     icon: P
-    tags: [pebble]
-    exclusive: true
-    vfs_profile: default_item
     duration: null
     cooldown: null
-    interactions: {on_pickup: [], on_use: [], on_drop: []}
-  max_items_per_agent: 1
+    programs:
+      take:
+        - {insert: item, into: bag, slot: null}
+        - {attach: item, to: target}
+      use: []
+      release:
+        - {discard: item, from: bag}
+        - {place: item, position: target}
   max_items_in_world: 1

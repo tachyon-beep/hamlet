@@ -18,8 +18,9 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
-from townlet.config.curriculum_config import EnabledActionsConfig
+from tests.test_townlet.helpers.group_declarations import agent_members
 from townlet.config.effects_config import CommandConfig
+from townlet.config.level_config import EnabledActionsConfig
 from townlet.effects.parser import CommandParser
 from townlet.universe.compiled import CompiledUniverse, compiled_level_fields, compiled_universe_fields
 from townlet.universe.compiler import UniverseCompiler
@@ -55,15 +56,13 @@ def _located_line(pack: Path, refusal: CompilationError, code: str) -> str:
 
 
 def _add_variable(pack: Path, expression: str, **extra: Any) -> None:
-    path = pack / "variables.yaml"
+    path = pack / "groups.yaml"
     payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"].append(
+    agent_members(payload).append(
         {
             "id": "probe",
-            "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -83,9 +82,9 @@ def _edit(path: Path, old: str, new: str) -> None:
 
 
 def _undeploy(pack: Path, level: str, affordance: str) -> None:
-    path = pack / "levels" / level / "curriculum.yaml"
+    path = pack / "levels" / level / "level.yaml"
     doc = yaml.safe_load(path.read_text())
-    doc["curriculum"]["enabled_affordances"].remove(affordance)
+    doc["level"]["enabled_affordances"].remove(affordance)
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
     arena_path = path.with_name("arena.yaml")
     arena = yaml.safe_load(arena_path.read_text())
@@ -174,6 +173,7 @@ def _action_write_site(pack: Path) -> tuple[Path, str]:
 def _transition_rule_site(pack: Path) -> tuple[Path, str]:
     rule = {
         "id": "probe_rule",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -183,7 +183,9 @@ def _transition_rule_site(pack: Path) -> tuple[Path, str]:
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

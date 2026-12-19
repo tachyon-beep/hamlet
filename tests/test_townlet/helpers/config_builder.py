@@ -11,11 +11,12 @@ import yaml
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path, level_document_path
 from tests.test_townlet.unit.config.fixtures import CONFIGS_DIR
 
-# Experiment/root-level files for the v2.1 test pack skeleton.
+# Experiment/root-level files for the test pack skeleton.
 TOP_LEVEL_FILES = [
     "experiment.yaml",
+    "evaluation.yaml",
     "stratum.yaml",
-    "environment.yaml",
+    "groups.yaml",
     "actions.yaml",
     "brain.yaml",
     "effects.yaml",
@@ -23,21 +24,22 @@ TOP_LEVEL_FILES = [
     "items.yaml",
 ]
 
-# Level-local files (curriculum-level configs).
+# Level-local files.
 LEVEL_FILES = [
     "arena.yaml",
     "affordances.yaml",
-    "curriculum.yaml",
+    "level.yaml",
     "drive.yaml",
     "learner.yaml",
+    "measures.yaml",
     "run.yaml",
     "evaluation.yaml",
     "rules.yaml",
     "terminals.yaml",
 ]
-LEVEL_CONTROL_FAMILIES = ("learner", "run", "evaluation", "curriculum")
+LEVEL_CONTROL_FAMILIES = ("learner", "run", "evaluation", "level")
 
-# Source skeletons: v2.1 test experiment + level template.
+# Source skeletons: test experiment + level template.
 EXPERIMENT_SRC = CONFIGS_DIR / "test" / "model_config"
 LEVEL_TEMPLATE_SRC = CONFIGS_DIR / "test" / "model_config" / "levels" / "L0_test"
 
@@ -66,10 +68,10 @@ def _copy_level_support_files(level_dir: Path) -> None:
             raise FileNotFoundError(f"Required level file '{filename}' missing in {LEVEL_TEMPLATE_SRC}")
         shutil.copy(src, level_dir / filename)
     # Built packs run the curiosity scope every shipped level declares; the skeleton level declares `shared`.
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["scope"] = TEMPLATE_CURIOSITY_SCOPE
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path = level_dir / "learner.yaml"
+    learner = yaml.safe_load(learner_path.read_text())
+    learner["learner"]["intrinsic"]["scope"] = TEMPLATE_CURIOSITY_SCOPE
+    learner_path.write_text(yaml.safe_dump(learner, sort_keys=False))
 
 
 def read_level_documents(level_dir: Path) -> dict:
@@ -134,13 +136,13 @@ def mutate_stratum_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> No
         yaml.safe_dump(data, handle, sort_keys=False)
 
 
-def mutate_curriculum_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> None:
-    """Load the test level's curriculum.yaml, apply mutator, and write back."""
+def mutate_level_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> None:
+    """Load the test level's level.yaml, apply mutator, and write back."""
     level_dir = _get_level_dir(config_dir)
-    curriculum_yaml = level_dir / "curriculum.yaml"
-    data = yaml.safe_load(curriculum_yaml.read_text())
+    level_yaml = level_dir / "level.yaml"
+    data = yaml.safe_load(level_yaml.read_text())
     mutator(data)
-    with open(curriculum_yaml, "w") as handle:
+    with open(level_yaml, "w") as handle:
         yaml.safe_dump(data, handle, sort_keys=False)
 
 
@@ -179,13 +181,13 @@ def use_fixed_survival_arena(level_dir: Path) -> None:
     mutate_arena_yaml(level_dir, set_fixed)
 
 
-def mutate_drive_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> None:
-    """Load the test level's drive.yaml, apply mutator, and write back."""
+def mutate_learner_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> None:
+    """Load the test level's learner.yaml, apply mutator, and write back."""
     level_dir = _get_level_dir(config_dir)
-    drive_yaml = level_dir / "drive.yaml"
-    data = yaml.safe_load(drive_yaml.read_text())
+    learner_yaml = level_dir / "learner.yaml"
+    data = yaml.safe_load(learner_yaml.read_text())
     mutator(data)
-    with open(drive_yaml, "w") as handle:
+    with open(learner_yaml, "w") as handle:
         yaml.safe_dump(data, handle, sort_keys=False)
 
 
@@ -212,7 +214,7 @@ def mutate_affordances_yaml(
 
     `level_name` selects the level in a multi-level pack; it defaults to the
     test level, matching the other mutators. Note that the affordance
-    *vocabulary* is cross-validated against environment.yaml — the compiler
+    *vocabulary* is cross-validated against groups.yaml — the compiler
     rejects an added or renamed affordance with AFFORDANCE_VOCAB_MISMATCH — so
     a mutator may change an affordance's parameters but must not change the set
     of names.
@@ -276,8 +278,8 @@ def _set_meter_tick_writes(level_dir: Path, meter: str, writes: list[dict] | Non
             del rules[index]
     else:
         for write in writes:
-            write.update(condition=None, clamp=None, effect=None)
-        rule = {"id": f"tick_{meter}", "phase": "tick", "condition": None, "writes": writes}
+            write.update(condition=None, clamp=None, phase=None, priority=None, telemetry_label=None)
+        rule = {"id": f"tick_{meter}", "priority": None, "phase": "tick", "condition": None, "writes": writes}
         if index is None:
             rules.append(rule)
         else:
@@ -328,13 +330,13 @@ def set_meter_action_costs(level_dir: Path, meter: str, *, move: float, interact
     for position, (rule_id, amount) in enumerate((("move_cost", move), ("interact_cost", interact))):
         index = next((i for i, rule in enumerate(rules) if rule["id"] == rule_id), None)
         if index is None:
-            rule = {"id": rule_id, "phase": "after_movement", "condition": ACTION_COST_RULES[rule_id], "writes": []}
+            rule = {"id": rule_id, "priority": None, "phase": "after_movement", "condition": ACTION_COST_RULES[rule_id], "writes": []}
             rules.insert(min(position, len(rules)), rule)
             index = rules.index(rule)
         writes = [write for write in rules[index]["writes"] if write["variable_id"] != meter]
         if amount:
             write = {"variable_id": meter, "expression": f"({-amount!r})", "composition": "additive_delta"}
-            write.update(condition=None, clamp=None, effect=None)
+            write.update(condition=None, clamp=None, phase=None, priority=None, telemetry_label=None)
             writes.append(write)
         if writes:
             rules[index]["writes"] = writes
@@ -381,8 +383,14 @@ def cascade_rule(source: str, target: str, *, threshold: float, strength: float,
     """The ``after_tick`` rule that drains ``target`` by up to ``strength`` while ``source`` is below
     ``threshold``, in proportion to the shortfall, held to ``target``'s ``bounds``."""
     write = {"variable_id": target, "expression": f"{-strength!r} * (({threshold!r} - {source}) / {threshold!r})"}
-    write.update(composition="additive_delta", condition=None, clamp=list(bounds), effect=None)
-    return {"id": f"cascade_{source}_to_{target}", "phase": "after_tick", "condition": f"{source} < {threshold!r}", "writes": [write]}
+    write.update(composition="additive_delta", condition=None, clamp=list(bounds), phase=None, priority=None, telemetry_label=None)
+    return {
+        "id": f"cascade_{source}_to_{target}",
+        "priority": None,
+        "phase": "after_tick",
+        "condition": f"{source} < {threshold!r}",
+        "writes": [write],
+    }
 
 
 def drop_lethal_terminals(level_dir: Path) -> None:

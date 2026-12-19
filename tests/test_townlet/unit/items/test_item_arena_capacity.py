@@ -1,11 +1,4 @@
-"""One rule for item capacity.
-
-The item arena is `max_items_in_world + max_items_per_agent × agents_per_world`. Either capacity
-alone may be 0: a world with items on the ground and no inventory is a legitimate designer shape
-and must compile and spawn. Item types declared into an empty arena are refused at parse with a
-message that says exactly that; nothing is silently discarded. An `items` declaration with no
-item types and no arena declares no items and lowers to no catalog.
-"""
+"""Ground spawn limits, live arena capacity and collection membership are independent."""
 
 from __future__ import annotations
 
@@ -17,6 +10,8 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from tests.test_townlet.helpers.group_declarations import agent_members
+from tests.test_townlet.helpers.item_catalog import smoke_item_catalog
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.config.items_config import ItemsCatalogConfig
 from townlet.universe.compiler import UniverseCompiler
@@ -27,27 +22,36 @@ ITEMS_SMOKE = Path("configs/test/items_smoke")
 LEVEL = "L0_smoke"
 
 
-def _items_smoke_with(tmp_path: Path, **capacities: int) -> Path:
+def _without_bag(tmp_path: Path, *, ground_capacity: int) -> Path:
     pack = tmp_path / "items_smoke"
     shutil.copytree(ITEMS_SMOKE, pack, ignore=shutil.ignore_patterns(".compiled"))
     items_path = pack / "items.yaml"
-    text = items_path.read_text()
-    for key, value in capacities.items():
-        needle = f"{key}: {'3' if key == 'max_items_per_agent' else '10'}"
-        assert needle in text, needle
-        text = text.replace(needle, f"{key}: {value}", 1)
-    items_path.write_text(text)
+    items = yaml.safe_load(items_path.read_text())
+    items["items"].update(max_items_in_world=ground_capacity, arena_capacity=ground_capacity, projection=None, actions=[])
+    for item in items["items"]["item_types"]:
+        del item["programs"]["take"], item["programs"]["release"]
+    items_path.write_text(yaml.safe_dump(items, sort_keys=False))
+    groups_path = pack / "groups.yaml"
+    groups = yaml.safe_load(groups_path.read_text())
+    members = agent_members(groups)
+    members.remove(next(member for member in members if member["id"] == "bag"))
+    for group in groups["groups"]["groups"]:
+        if group["kind"] == "item":
+            group["capacity"] = max(1, ground_capacity)
+    groups_path.write_text(yaml.safe_dump(groups, sort_keys=False))
     return pack
 
 
 def test_items_on_the_ground_with_no_inventory_compile_and_spawn(tmp_path: Path) -> None:
-    """Ground items with no inventory: `max_items_per_agent: 0`, `max_items_in_world: 10`."""
-    pack = _items_smoke_with(tmp_path, max_items_per_agent=0)
+    """Inventory is absent when the agent has no bag."""
+    pack = _without_bag(tmp_path, ground_capacity=10)
 
     compiled = UniverseCompiler().compile(pack, use_cache=False)
 
     assert compiled.items_catalog is not None
-    assert compiled.items_catalog.max_items_per_agent == 0
+    assert compiled.items_catalog.projection is None
+    assert compiled.items_catalog.arena_capacity == 10
+    assert compiled.items_catalog.collections == ()
     assert compiled.items_hash is not None
     assert compiled.get_level(LEVEL).items_appearance is not None
 
@@ -55,38 +59,49 @@ def test_items_on_the_ground_with_no_inventory_compile_and_spawn(tmp_path: Path)
     assert env.item_manager is not None
     assert Counter(item.item_type for item in env.item_manager.worlds[0].active.values()) == Counter({"apple": 3, "medkit": 1})
 
-    # No inventory means no pickup, use or drop actions; the catalog itself is intact.
+    # A program without an action stays dormant.
     action_names = {action.name for action in compiled.get_level(LEVEL).runtime_action_space.actions}
     assert "GET" not in action_names
     assert not {name for name in action_names if name.startswith(("USE_SLOT_", "DROP_SLOT_"))}
 
 
 def test_item_types_declared_into_an_empty_arena_refuse_at_parse(tmp_path: Path) -> None:
-    pack = _items_smoke_with(tmp_path, max_items_per_agent=0, max_items_in_world=0)
+    pack = _without_bag(tmp_path, ground_capacity=0)
 
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(pack, use_cache=False)
 
-    assert len(caught.value.issues) == 1, str(caught.value)
-    issue = caught.value.issues[0]
-    assert issue.code == ErrorCode.LOAD_ERROR
-    assert issue.location == f"{pack / 'items.yaml'}:1"
-    assert "max_items_in_world + max_items_per_agent × agents_per_world is 0" in issue.message
-    assert "no item arena" in issue.message
+    issues = caught.value.issues
+    assert len(issues) == 2, str(caught.value)
+    groups = pack / "groups.yaml"
+    lines = [line.strip() for line in groups.read_text().splitlines()]
+    capacity_line = lines.index("capacity: 1", lines.index("- name: apple")) + 1
+    catalog = pack / "items.yaml"
+    arena_line = [line.strip() for line in catalog.read_text().splitlines()].index("arena_capacity: 0") + 1
+    assert {issue.location for issue in issues} == {f"{groups}:{capacity_line}", f"{catalog}:{arena_line}"}
+    for issue in issues:
+        assert issue.code == ErrorCode.LOAD_ERROR
+        assert "above the pooled arena size 0" in issue.message
+        assert "items.arena_capacity" in issue.message
 
 
 def test_catalog_dto_states_the_arena_rule() -> None:
-    base = {"version": "1.0", "item_types": [], "max_items_per_agent": 0, "max_items_in_world": 0}
-    item = yaml.safe_load((ITEMS_SMOKE / "items.yaml").read_text())["items"]["item_types"][0]
+    base = {
+        "version": "1.0",
+        "item_types": [],
+        "collections": (),
+        "projection": None,
+        "actions": [],
+        "arena_capacity": 0,
+        "max_items_in_world": 0,
+    }
+    item = smoke_item_catalog().item_types[0].model_copy(update={"capacity": 1, "programs": {}})
 
-    # Either capacity alone may be 0.
-    assert ItemsCatalogConfig.model_validate({**base, "item_types": [item], "max_items_in_world": 1}).max_items_per_agent == 0
-    assert ItemsCatalogConfig.model_validate({**base, "item_types": [item], "max_items_per_agent": 1}).max_items_in_world == 0
-    # An empty catalog with no arena is a valid DTO; the compiler lowers it to no catalog.
-    assert ItemsCatalogConfig.model_validate(base).item_types == []
-
-    with pytest.raises(ValidationError, match="no item arena"):
-        ItemsCatalogConfig.model_validate({**base, "item_types": [item]})
+    assert not ItemsCatalogConfig.model_validate(base).has_arena
+    detached = ItemsCatalogConfig.model_validate({**base, "item_types": [item], "arena_capacity": 1})
+    assert detached.has_arena and detached.max_items_in_world == 0
+    with pytest.raises(ValidationError, match="max_items_in_world exceeds arena_capacity"):
+        ItemsCatalogConfig.model_validate({**base, "max_items_in_world": 1})
 
 
 def test_empty_catalog_with_no_arena_lowers_to_no_catalog(test_config_pack_path: Path) -> None:

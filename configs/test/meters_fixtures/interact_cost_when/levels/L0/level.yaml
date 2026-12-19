@@ -1,0 +1,10 @@
+level:
+  progress_measure: null
+  active_vision: global
+  vision_range: null
+  active_temporal: false
+  day_length: null
+  episode: {time_limit: 80}
+  enabled_affordances: [MINE, INVEST, NAP]
+  enabled_actions:
+    custom: [WAIT, BUY]

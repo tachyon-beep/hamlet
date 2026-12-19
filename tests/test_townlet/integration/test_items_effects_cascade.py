@@ -18,7 +18,7 @@ def universe(tmp_path_factory):
     items = pack / "items.yaml"
     data = yaml.safe_load(items.read_text())
     apple = next(item for item in data["items"]["item_types"] if item["id"] == "apple")
-    apple["interactions"]["on_pickup"] = [{"spawn_effect": "pickup_fatigue", "target": "self", "intensity": 1.0}]
+    apple["programs"]["take"] += [{"spawn_effect": "pickup_fatigue", "target": "self", "intensity": 1.0}]
     items.write_text(yaml.safe_dump(data))
 
     effects = pack / "effects.yaml"
@@ -56,7 +56,7 @@ def _pickup(universe):
 
 def test_item_pickup_spawns_effect(universe):
     env, _, apple, _ = _pickup(universe)
-    assert apple.instance_id in env.item_manager.worlds[0].held
+    assert not env.item_manager.is_placed(apple) and env.item_manager.collections.contains(0, "bag", apple, owner=None)
     assert [effect.effect_id for effect in env.effect_manager.effects_in_world(0)] == ["pickup_fatigue"]
     assert not env.effect_manager.effects_in_world(1)
 
@@ -72,7 +72,7 @@ def test_effect_modifies_bars_triggers_cascade(universe):
 
 def test_full_chain_item_to_cascade(universe):
     env, step, apple, _ = _pickup(universe)
-    assert apple.instance_id in env.item_manager.worlds[0].held
+    assert not env.item_manager.is_placed(apple) and env.item_manager.collections.contains(0, "bag", apple, owner=None)
     health_idx = env.vfs_registry.agent_state_columns["health"]
     step(torch.full((2,), env.action_ids["WAIT"]))
     before = env.vfs_registry.agent_state()[:, health_idx].clone()

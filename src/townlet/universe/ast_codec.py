@@ -21,11 +21,12 @@ from townlet.world.expression.ast_nodes import (
     PathAccess,
     UnaryOp,
     Variable,
+    WindowBound,
 )
 from townlet.world.expression.checked import Expr, Origin
 
 # A closed set of node types. The positional fields are part of the artifact schema.
-_NODES = {node.__name__: node for node in (BinaryOp, Constant, FunctionCall, IfThenElse, PathAccess, UnaryOp, Variable)}
+_NODES = {node.__name__: node for node in (BinaryOp, Constant, FunctionCall, IfThenElse, PathAccess, UnaryOp, Variable, WindowBound)}
 
 
 def _encode_value(value: Any) -> Any:
@@ -71,6 +72,23 @@ def _decode_ast(payload: Any) -> ASTNode:
     return node
 
 
+def _encode_item_binding(binding: ItemBinding | None) -> list[list[str] | None] | None:
+    if binding is None:
+        return None
+    return [None if binding.profiles is None else sorted(binding.profiles)]
+
+
+def _decode_item_binding(payload: Any) -> ItemBinding | None:
+    if payload is None:
+        return None
+    (profiles,) = _record(payload, 1, "item binding")
+    if profiles is None:
+        return ItemBinding(None)
+    if not isinstance(profiles, list) or not all(isinstance(name, str) for name in profiles) or profiles != sorted(set(profiles)):
+        raise ValueError("Invalid item binding profiles")
+    return ItemBinding(frozenset(profiles))
+
+
 def encode_expr(expr: Expr, *, root: Path | None) -> list[Any]:
     """Persist the proof and its context alongside the unmodified expression tree.
 
@@ -99,12 +117,13 @@ def encode_expr(expr: Expr, *, root: Path | None) -> list[Any]:
         [
             context.label,
             sorted(scope.value for scope in context.variable_scopes),
-            None if context.item is None else [None if context.item.profiles is None else sorted(context.item.profiles)],
+            _encode_item_binding(context.item),
             dict(context.engine),
             dict(context.locals),
             sorted(context.carries),
             context.draw_rows,
             context.affordance_row,
+            _encode_item_binding(context.self_item),
         ],
         [origin, expr.origin.line, expr.origin.column, expr.origin.pointer],
     ]
@@ -135,12 +154,9 @@ def decode_expr(payload: Any, *, root: Path | None, field_name: str) -> Expr:
 
 def _decode_expr(payload: Any, root: Path | None) -> Expr:
     ast, kind, rows, reads, context, origin = _record(payload, 6, "checked expression")
-    label, scopes, item, engine, locals_, carries, draw_rows, affordance_row = _record(context, 8, "read context")
+    label, scopes, item, engine, locals_, carries, draw_rows, affordance_row, self_item = _record(context, 9, "read context")
     path, line, column, pointer = _record(origin, 4, "origin")
     origin_path = _stored_origin(path)
-    item_profiles = None
-    if item is not None:
-        (item_profiles,) = _record(item, 1, "item binding")
     return Expr(
         ast=_decode_ast(ast),
         type=kind,
@@ -152,7 +168,8 @@ def _decode_expr(payload: Any, root: Path | None) -> Expr:
         context=ReadContext(
             label=label,
             variable_scopes=frozenset(VariableScope(scope) for scope in scopes),
-            item=None if item is None else ItemBinding(None if item_profiles is None else frozenset(item_profiles)),
+            item=_decode_item_binding(item),
+            self_item=_decode_item_binding(self_item),
             engine=engine,
             locals=locals_,
             carries=frozenset(carries),
@@ -188,6 +205,7 @@ _COMMAND_OPERANDS = (
     "sample_store_path",
     "condition_expr",
     "collection",
+    "slot",
     "collection_expr",
     "switch_expr",
     "delay_ticks_expr",

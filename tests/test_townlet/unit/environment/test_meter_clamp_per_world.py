@@ -37,9 +37,9 @@ def _world1_energy_after(universe, world0_action: str) -> tuple[float, torch.Ten
     energy = env.vfs_registry.agent_state_columns["energy"]
     execute = env._action_executor.move
 
-    def after_unclamped_item_write(actions):
+    def after_unclamped_item_write(actions, selections):
         env.vfs_registry.agent_state()[1, energy] = 1.2
-        return execute(actions)
+        return execute(actions, selections)
 
     if world0_action == "move":
         action = next(a.id for a in env.action_space.actions if a.type == "movement" and env.get_action_masks()[0, a.id])

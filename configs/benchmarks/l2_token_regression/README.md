@@ -8,6 +8,10 @@ also installs `learner_templates/token_recurrent.yaml`, because a recurrent brai
 sequential replay and the pack's learner is flat. The harness refuses a recurrent cell that has
 no learner template; it never falls back to the flat learner. It synthesizes nothing.
 
+Schema 5 makes the item join explicit. All four templates use `item_join: coordinates`
+to retain the original coordinate binding. This edit changes the template digests.
+Use a fresh run root when switching schema versions.
+
 ## Template changes that break comparison
 
 For a given cell, results from before one of these changes are not comparable with results

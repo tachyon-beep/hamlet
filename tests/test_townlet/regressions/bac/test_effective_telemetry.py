@@ -12,7 +12,6 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from tensorboard.util.tensor_util import make_ndarray
 
 from tests.test_townlet.helpers.config_builder import use_fixed_survival_arena
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.effective_telemetry import EFFECTIVE_TELEMETRY_SCHEMA_VERSION, HPARAMS_SCHEMA_VERSION
 from townlet.demo.runner import DemoRunner
 from townlet.training.checkpoint_utils import attach_universe_metadata
@@ -28,12 +27,12 @@ def test_effective_hparams(tmp_path, monkeypatch, avoid_affordances):
     pack = tmp_path / "pack"
     shutil.copytree(repository / "configs/test/bac_remediation/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
     level_dir = pack / "levels" / LEVEL
-    curriculum_path = level_dir / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["episode"]["time_limit"] = 1
+    level_path = level_dir / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["episode"]["time_limit"] = 1
     if not avoid_affordances:
         use_fixed_survival_arena(level_dir)
-    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     learner_path = level_dir / "learner.yaml"
     learner = yaml.safe_load(learner_path.read_text())
     learner["learner"]["optimizer"]["learning_rate"] = 0.0007
@@ -44,18 +43,16 @@ def test_effective_hparams(tmp_path, monkeypatch, avoid_affordances):
     run = yaml.safe_load(run_path.read_text())
     run["run"]["envelope"]["checkpoint_interval"] = 2
     run_path.write_text(yaml.safe_dump(run, sort_keys=False))
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["initial_weight"] = 0.375
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 8
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
-    roster = WorldRosterDeclaration(tuple(f"world-{lane}" for lane in range(8)))
+    learner_path = level_dir / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"]["initial_weight"] = 0.375
+    learner_doc["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 8
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     db_path = tmp_path / "demo.db"
     with DemoRunner(
         config_dir=pack,
         db_path=db_path,
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=roster,
         max_episodes=2,
         level_name=LEVEL,
     ) as runner:
@@ -91,7 +88,9 @@ def test_effective_hparams(tmp_path, monkeypatch, avoid_affordances):
         attach_universe_metadata(stamp, runner.compiled, runner.level_name)
         assert stamp["experiment_hash"] == runner.compiled.experiment_hash
         for hparams_record, _ in selected:
-            assert hparams_record["schema_version"] == HPARAMS_SCHEMA_VERSION == 5  # wire version pinned literally
+            assert hparams_record["schema_version"] == HPARAMS_SCHEMA_VERSION
+            assert hparams_record["level_hash"] == level.level_hash
+            assert "curriculum_hash" not in hparams_record
             assert (hparams_record["network_encoder"], hparams_record["network_memory"], hparams_record["network_head"]) == (
                 "flat_mlp",
                 "none",
@@ -118,11 +117,14 @@ def test_effective_hparams(tmp_path, monkeypatch, avoid_affordances):
     with closing(sqlite3.connect(db_path)) as db:
         telemetry = json.loads(db.execute("SELECT value FROM system_state WHERE key='effective_telemetry'").fetchone()[0])
         assert telemetry["schema_version"] == EFFECTIVE_TELEMETRY_SCHEMA_VERSION
+        assert telemetry["hparams"]["schema_version"] == HPARAMS_SCHEMA_VERSION
+        assert telemetry["hparams"]["level_hash"] == level.level_hash
+        assert "curriculum_hash" not in telemetry["hparams"]
         assert telemetry["settings"] == {
-            "level": LEVEL,
+            "level_name": LEVEL,
             "brain": level.brain.model_dump(mode="json"),
             "learner": level.learner.model_dump(mode="json"),
-            "curriculum": level.curriculum.curriculum.model_dump(mode="json"),
+            "level": level.settings.model_dump(mode="json"),
             "arena": level.arena.arena.model_dump(mode="json"),
             "run": level.run.model_dump(mode="json"),
             "drive": level.drive.model_dump(mode="json"),

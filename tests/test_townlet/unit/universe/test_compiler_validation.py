@@ -16,7 +16,7 @@ from townlet.universe.errors import CompilationError
 def _copy_experiment(tmp_path: Path) -> Path:
     source = Path("configs/test/model_config")
     dest = tmp_path / source.name
-    shutil.copytree(source, dest)
+    shutil.copytree(source, dest, ignore=shutil.ignore_patterns(".compiled"))
     return dest
 
 
@@ -43,14 +43,14 @@ def test_compile_rejects_file_path(tmp_path: Path) -> None:
 
 def test_compile_rejects_invalid_yaml_in_level_file(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
-    curriculum_path = config_dir / "levels" / "L0_test" / "curriculum.yaml"
-    curriculum_path.write_text("invalid: [yaml: syntax")
+    level_path = config_dir / "levels" / "L0_test" / "level.yaml"
+    level_path.write_text("invalid: [yaml: syntax")
 
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(config_dir, use_cache=False)
 
     issue = next(issue for issue in caught.value.issues if issue.code == ErrorCode.YAML_SYNTAX_ERROR)
-    assert issue.location == f"{curriculum_path}:1"
+    assert issue.location == f"{level_path}:1"
 
 
 def test_compile_rejects_grid_capacity_exceeded(tmp_path: Path) -> None:
@@ -67,16 +67,16 @@ def test_compile_rejects_grid_capacity_exceeded(tmp_path: Path) -> None:
 
 def test_compile_rejects_unknown_enabled_affordance(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
-    training_path = config_dir / "levels" / "L0_test" / "curriculum.yaml"
+    training_path = config_dir / "levels" / "L0_test" / "level.yaml"
     training = _load_yaml(training_path)
-    training["curriculum"]["enabled_affordances"].append("BOGUS_JOB")
+    training["level"]["enabled_affordances"].append("BOGUS_JOB")
     _write_yaml(training_path, training)
 
-    with pytest.raises((CompilationError, ValueError), match=r"Invalid curriculum\.enabled_affordances"):
+    with pytest.raises((CompilationError, ValueError), match=r"Invalid level\.enabled_affordances"):
         UniverseCompiler().compile(config_dir, use_cache=False)
 
 
-def test_compile_accepts_valid_v21_config_pack(tmp_path: Path) -> None:
+def test_compile_accepts_valid_config_pack(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
 
     compiled = UniverseCompiler().compile(config_dir, use_cache=False)

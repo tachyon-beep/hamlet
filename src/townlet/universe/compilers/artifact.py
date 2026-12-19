@@ -15,9 +15,15 @@ from townlet.universe.ast_codec import decode_expr, encode_commands, encode_expr
 from townlet.universe.compilers.expressions import CheckedExpressions, resolve_expressions
 from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
-from townlet.universe.raw_configs_v21 import RawConfigsV21
-from townlet.universe.validation.limits import validate_v21_limits
-from townlet.universe.validation.semantics import validate_arena_placement, validate_arena_reachability, validate_item_placements
+from townlet.universe.parsed_pack import ParsedPack
+from townlet.universe.validation.limits import validate_pack_limits
+from townlet.universe.validation.references import validate_item_profiles, validate_measure_sources
+from townlet.universe.validation.semantics import (
+    validate_arena_placement,
+    validate_evaluation_inputs,
+    validate_item_placements,
+    validate_level_actions,
+)
 from townlet.vfs.profiles import CircularDependencyError
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.checked import Expr
@@ -27,16 +33,16 @@ if TYPE_CHECKING:
     from townlet.universe.compiled import CompiledVFSProfiles
 
 
-def recheck_declarations(raw: RawConfigsV21, substrates: Mapping[str, SpatialSubstrate]) -> CheckedExpressions:
+def recheck_declarations(raw: ParsedPack, substrates: Mapping[str, SpatialSubstrate]) -> CheckedExpressions:
     arena_errors = CompilationErrorCollector(stage="Compiled universe arena placement")
     try:
-        validate_v21_limits(raw, raw.experiment_dir, None)
+        validate_pack_limits(raw, raw.experiment_dir, None)
     except CompilationError as exc:
         raise ValueError(str(exc)) from exc
     # Item cells are checked against the stored arena too, so a stored item never lands on a wall.
     validate_item_placements(raw, raw.experiment_dir, None, arena_errors)
     for name, level in raw.levels.items():
-        validate_arena_placement(level, f"all_levels.{name}.arena", arena_errors)
+        validate_arena_placement(level, f"all_levels.{name}.arena", arena_errors, source_map=None)
         appearance = level.items_appearance
         if appearance is None:
             continue
@@ -46,13 +52,17 @@ def recheck_declarations(raw: RawConfigsV21, substrates: Mapping[str, SpatialSub
                 raise ValueError(f"Compiled universe cache field '{field_name}' cannot carry a predicate AST inside the declaration")
     try:
         arena_errors.check_and_raise()
-        custom_names = {custom.name for custom in raw.actions.actions.custom_actions}
         for name, level in raw.levels.items():
             location = f"all_levels.{name}.arena"
             if level.arena is not None and isinstance(arena := level.arena.arena, GridArena) and arena != arena.lower_zones():
                 raise ValueError(f"Compiled universe cache field '{location}' must carry canonical free-cell zones")
-            validate_arena_reachability(level, substrates[name], custom_names, location, arena_errors)
+            validate_level_actions(level, substrates[name], raw, location, arena_errors)
         arena_errors.check_and_raise()
+        reference_errors = CompilationErrorCollector(stage="Compiled universe references")
+        validate_evaluation_inputs(raw, None, reference_errors)
+        validate_measure_sources(raw, None, reference_errors)
+        validate_item_profiles(raw, None, reference_errors)
+        reference_errors.check_and_raise()
         checked = resolve_expressions(raw, None)
     except CompilationError as exc:
         raise ValueError(str(exc)) from exc
@@ -110,14 +120,14 @@ def validate_stored_commands(
             raise ValueError(f"Compiled universe cache command tree '{field_name}.{key}' disagrees with its declaration")
 
 
-def rebuild_profiles(raw: RawConfigsV21, sites: Mapping[str, Expr]) -> CompiledVFSProfiles:
+def rebuild_profiles(raw: ParsedPack, sites: Mapping[str, Expr]) -> CompiledVFSProfiles:
     try:
         return VFSCompiler().compile_profiles(raw.variables, sites)
     except (CircularDependencyError, TypeCheckError) as exc:
         raise ValueError(f"Compiled universe cache field 'compiled_vfs_profiles': {exc}") from exc
 
 
-def pack_registry_variables(raw: RawConfigsV21) -> tuple[VariableDeclaration, ...]:
+def pack_registry_variables(raw: ParsedPack) -> tuple[VariableDeclaration, ...]:
     """The registry roster pack-scope commands resolve against: every non-item declaration.
 
     A level's runtime roster differs from it only in per-level initial values, which a
@@ -127,7 +137,16 @@ def pack_registry_variables(raw: RawConfigsV21) -> tuple[VariableDeclaration, ..
 
 
 def require_product(stored: Any, expected: Any, *, field_name: str) -> None:
-    """Compare a wire product with fresh lowering, locating the first difference."""
+    """Compare a wire product with fresh lowering. Product maps serve as lookup tables."""
+    _compare(stored, expected, field_name=field_name, ordered_maps=False)
+
+
+def require_declaration(stored: Any, expected: Any, *, field_name: str) -> None:
+    """Compare authored mappings, including semantic iteration order such as presentation.meters."""
+    _compare(stored, expected, field_name=field_name, ordered_maps=True)
+
+
+def _compare(stored: Any, expected: Any, *, field_name: str, ordered_maps: bool) -> None:
     if type(stored) is type(expected):
         if isinstance(expected, dict):
             for key in expected:
@@ -136,12 +155,16 @@ def require_product(stored: Any, expected: Any, *, field_name: str) -> None:
             for key in stored:
                 if key not in expected:
                     raise ValueError(f"Compiled universe cache field '{field_name}.{key}' has no declared site")
+            # Pydantic preserves the order of authored maps such as presentation.meters.
+            # A product map may instead be a lookup table with no ordering contract.
+            if ordered_maps and not _same_value(tuple(stored), tuple(expected)):
+                raise ValueError(f"Compiled universe cache field '{field_name}' has different keys or key order")
             for key, value in expected.items():
-                require_product(stored[key], value, field_name=f"{field_name}.{key}")
+                _compare(stored[key], value, field_name=f"{field_name}.{key}", ordered_maps=ordered_maps)
             return
         if isinstance(expected, list) and len(stored) == len(expected):
             for index, (actual, want) in enumerate(zip(stored, expected, strict=True)):
-                require_product(actual, want, field_name=f"{field_name}[{index}]")
+                _compare(actual, want, field_name=f"{field_name}[{index}]", ordered_maps=ordered_maps)
             return
     if not _same_value(stored, expected):
         raise ValueError(f"Compiled universe cache field '{field_name}' disagrees with its declaration (rebuilt product)")

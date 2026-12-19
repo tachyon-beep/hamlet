@@ -22,6 +22,8 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
                 encoded = encode_expr(expr, root=raw.experiment_dir)
                 decoded = decode_expr(encoded, root=raw.experiment_dir, field_name=key)
                 assert decoded == expr
+                if key.startswith("items:actions[") and key.endswith(".where"):
+                    assert expr.type == "bool" and expr.rows in {"agent", "scalar"}, f"{raw.experiment_dir.name}:{key}"
                 # Legality predicates are new operands, outside the pinned row corpus.
                 if (key.startswith("actions:") and key.endswith(":when")) or key.endswith((".available_when", ".requires")):
                     assert expr.type == "bool"
@@ -38,6 +40,9 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     for pack in [*iter_config_dirs(CONFIGS_ROOT), CONFIGS_ROOT / "aspatial_test"]:
         if pack.name not in EXPECTED_FAIL_DIRS:
             UniverseCompiler().compile(pack, use_cache=False)
+    # The new reference examples exercise the same codec above and postdate the row digest.
+    for name in ("dispatch_a", "dispatch_b", "lunchbox", "orbital_foundry", "workshop", "zyjkl"):
+        del table[f"reference/{name}"]
     # The checker fixture still exercises the codec above, outside the pinned corpus.
     del table["test/check_wait"]
     del table["test/legality_trade"]
@@ -68,7 +73,13 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     # default_curriculum's hand-written rules give health's recovery its own rule, which renumbers
     # the rules after it in L0_5 to L3 (each site keeps its row), and the shared mood_factor
     # variable adds one agent-row declaration site before day_phase; no existing site's row moved.
+    # Schema 5 moves agent definitions into their groups and numbers the world roster
+    # separately. Nineteen expression paths move. Resolving each by owner and id leaves
+    # all 2,529 entries with the same row proofs.
+    # Named item programs move seven of these entries to take, use and release.
+    # Each retains its command and row. Eighteen item action predicates join
+    # the pinned corpus, four agent-row membership tests and fourteen scalar literals.
     assert (
         hashlib.sha256(json.dumps(table, sort_keys=True).encode()).hexdigest()
-        == "31d003984d0e7539e974824dd4df2aa0ec887d3ae734694d369ba658b40a66ab"
+        == "002bd3c84e37c3494743342e01183ecbf61074eda5e2745e5bb0ff8d647c7797"
     )

@@ -9,7 +9,6 @@ from unittest.mock import Mock
 
 import pytest
 import torch
-import yaml
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.checkpoint_publication import copy_episode_publication, episode_publication
@@ -18,7 +17,6 @@ from tests.test_townlet.regressions.bac.test_intrinsic_composition import compil
 from tests.test_townlet.regressions.bac.test_intrinsic_composition import equal, make_parent
 from tests.test_townlet.regressions.bac.test_intrinsic_composition import temporal_compiled as temporal_compiled
 from townlet.config.exploration_policy import ExplorationRuntime, resolve_exploration_policy
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.training import checkpoint_utils
 
@@ -51,22 +49,17 @@ def test_staged_consumer_preserves_current_shared_native_roundtrip(tmp_path: Pat
     document["run"]["identity"]["worlds"] = 2
     document["learner"]["replay"].update(capacity=64, batch_size=5, min_size=5)
     document["run"]["identity"]["episodes"] = 3
-    document["curriculum"]["episode"]["time_limit"] = 3
+    document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1
+    document["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
     write_level_documents(level_dir, document)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
-    roster = WorldRosterDeclaration(("staged-consumer-a", "staged-consumer-b"))
 
     def run(directory: Path) -> None:
         with DemoRunner(
             config_dir=pack,
             db_path=directory / "run.db",
             checkpoint_dir=directory / "checkpoints",
-            world_roster=roster,
             level_name="L0_0_minimal",
             max_episodes=3,
         ) as runner:
@@ -140,7 +133,8 @@ def test_staged_consumer_refuses_malformed_last_world_atomically(compiled: Any, 
         drive,
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
     rig = make_parent(temporal_compiled, "icm", "per_world", selected_policy=paced, level_name="L0_demo")
     rig.enter()

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -24,7 +25,7 @@ SITES = {
     "effect": "effects.yaml",
     "affordance": f"levels/{LEVEL}/affordances.yaml",
     "item": "items.yaml",
-    "variable": "variables.yaml",
+    "variable": "groups.yaml",
     "action": "actions.yaml",
     # The level declares its own rules (its meters' tick rules), which replace the pack's whole.
     "rule": f"levels/{LEVEL}/rules.yaml",
@@ -45,7 +46,7 @@ def _with_expression(pack, site, expression):
     elif site == "affordance":
         document["affordances"]["affordances"][0]["interactions"]["on_start"].append(command)
     elif site == "item":
-        document["items"]["item_types"][0]["interactions"]["on_use"].append(command)
+        document["items"]["item_types"][0]["programs"]["use"].append(command)
     elif site == "action":
         document["actions"]["custom_actions"][0]["writes"] = [
             {**write, "condition": expression, "phase": "after_interactions", "priority": 0, "telemetry_label": "witness"}
@@ -54,19 +55,26 @@ def _with_expression(pack, site, expression):
         document["rules"]["rules"].append(
             {
                 "id": "witness",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": expression if site == "rule" else None,
-                "writes": [{**write, "effect": None, "condition": expression if site == "rule_write" else None}],
+                "writes": [
+                    {
+                        **write,
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": None,
+                        "condition": expression if site == "rule_write" else None,
+                    }
+                ],
             }
         )
     else:
-        document["variables"]["declarations"].append(
+        agent_members(document).append(
             dict(
                 id="expression_witness",
-                scope="agent",
                 type="bool",
                 lifetime="episode",
-                semantic_type="custom",
                 readable_by=["engine"],
                 writable_by=["engine"],
                 exposed_to=[],
@@ -80,14 +88,21 @@ def _with_expression(pack, site, expression):
 
 
 @pytest.mark.parametrize("site", SITES)
-@pytest.mark.parametrize("expression", ["1 +", INVALID_LITERAL])
-def test_expression_refusal_is_located(tmp_path, site, expression):
+@pytest.mark.parametrize(
+    ("expression", "diagnostic"),
+    [
+        ("1 +", "does not parse"),
+        (INVALID_LITERAL, "classes must be an integer literal >= 2"),
+        ("gather(one_hot(0, 3), 3) > 0.0", "index 3 into width 3"),
+        ("is_null(-1)", "requires a reference"),
+    ],
+)
+def test_expression_refusal_is_located(tmp_path, site, expression, diagnostic):
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     path = _with_expression(pack, site, expression)
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(pack, use_cache=False)
-    diagnostic = "does not parse" if expression == "1 +" else "classes must be an integer literal >= 2"
     witness = next(
         (
             issue
@@ -129,7 +144,7 @@ def test_compiler_and_artifact_load_parse_only_through_check_expr(tmp_path, monk
     effects_path = pack / "effects.yaml"
     effects = yaml.safe_load(effects_path.read_text())
     effects["effects"]["effect_definitions"][0]["on_spawn"].append(
-        {"for_each": "inventory_items", "do": [{"modify": "energy", "value": "energy + item.freshness"}]}
+        {"for_each": "bag", "do": [{"modify": "energy", "value": "energy + item.freshness"}]}
     )
     effects_path.write_text(yaml.safe_dump(effects, sort_keys=False))
     path = pack / SITES["affordance"]
@@ -187,7 +202,8 @@ def test_runtime_does_not_import_command_frontend():
     assert files and not offenders, offenders
 
 
-def test_typed_delay_uses_the_inlined_result(tmp_path):
+@pytest.mark.parametrize("formula", ["2", "2.0"])
+def test_typed_delay_preserves_scalar_storage_when_inlining(tmp_path, formula):
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     variables = pack / "variables.yaml"
@@ -195,22 +211,27 @@ def test_typed_delay_uses_the_inlined_result(tmp_path):
     payload["variables"]["declarations"].append(
         dict(
             id="delay_count",
-            scope="global",
             type="scalar",
             lifetime="episode",
-            semantic_type="custom",
             readable_by=["engine"],
             writable_by=["engine"],
             exposed_to=[],
             bounds=None,
             initial_value=2.0,
-            expression="2",
+            expression=formula,
         )
     )
     variables.write_text(yaml.safe_dump(payload, sort_keys=False))
     effects = pack / "effects.yaml"
     payload = yaml.safe_load(effects.read_text())["effects"]
     payload["effect_definitions"][0]["on_spawn"].append({"delay": "delay_count", "do": [{"modify": "energy", "value": "0.0"}]})
+    effects.write_text(yaml.safe_dump({"effects": payload}, sort_keys=False))
+    # A scalar has float32 storage even when its formula consists of integer literals.
+    with pytest.raises(CompilationError, match="delay ticks expression must be int"):
+        UniverseCompiler().compile(pack, use_cache=False)
+
+    # Substitution inside an expression with an integer result still works.
+    payload["effect_definitions"][0]["on_spawn"][-1]["delay"] = "where(delay_count > 0.0, 2, 0)"
     effects.write_text(yaml.safe_dump({"effects": payload}, sort_keys=False))
     UniverseCompiler().compile(pack, use_cache=False)
 
@@ -237,7 +258,9 @@ def test_artifact_keeps_transition_rule_grouping_and_draw_sites(tmp_path):
     write = {
         "variable_id": "inventory_weight",
         "expression": "uniform(0.0, 1.0)",
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
         "clamp": None,
         "composition": "overwrite",
     }

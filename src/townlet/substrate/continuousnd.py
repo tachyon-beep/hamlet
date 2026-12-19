@@ -34,8 +34,8 @@ class ContinuousNDSubstrate(SpatialSubstrate):
 
     Movement:
     - Discrete actions move agent by fixed movement_delta
-    - MOVE_D0_NEGATIVE = delta = (-movement_delta, 0, 0, ...)
-    - MOVE_D0_POSITIVE = delta = (+movement_delta, 0, 0, ...)
+    - DIM0_NEG = delta = (-movement_delta, 0, 0, ...)
+    - DIM0_POS = delta = (+movement_delta, 0, 0, ...)
 
     Interaction:
     - Agent must be within interaction_radius of affordance
@@ -88,7 +88,7 @@ class ContinuousNDSubstrate(SpatialSubstrate):
         # Warn at N≥10 (action space grows large)
         if num_dims >= 10:
             warnings.warn(
-                f"ContinuousND with {num_dims} dimensions has {2 * num_dims + 2} actions. "
+                f"ContinuousND with {num_dims} dimensions has {2 * num_dims + 1} substrate actions. "
                 f"Large action spaces may be challenging to train. "
                 f"Verify this is intentional for your research.",
                 UserWarning,

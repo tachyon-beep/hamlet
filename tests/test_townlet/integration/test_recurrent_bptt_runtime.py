@@ -14,7 +14,6 @@ import yaml
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack
 from townlet.agent.networks import QNetwork
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.dqn_learner import DQNLearner
@@ -29,9 +28,10 @@ RECURRENT_SLOTS = {
         "token_embed_dim": 32,
         "aggregator": {"type": "mean"},
         "slot_identity": "learned",
+        "item_join": "coordinates",
     },
     "memory": {"type": "lstm", "hidden_size": 64, "num_layers": 1, "dropout": 0.0},
-    "head": {"type": "q", "hidden": [64]},
+    "head": {"type": "q", "hidden": [64], "activation": "relu", "layer_norm": True, "dropout": 0.0},
 }
 
 
@@ -53,7 +53,7 @@ def _make_pack(tmp_path: Path, name: str, *, sequence_length: int) -> Path:
     training["learner"]["replay"]["batch_size"] = 12
     training["learner"]["replay"]["min_size"] = 16
     training["run"]["identity"]["episodes"] = MAX_EPISODES
-    training["curriculum"]["episode"]["time_limit"] = 40
+    training["level"]["episode"]["time_limit"] = 40
     training["learner"]["update"].update(train_frequency=4, sequence_length=sequence_length)
     write_level_documents(level_dir, training)
     return target
@@ -73,7 +73,6 @@ def _run(pack: Path, output: Path) -> VectorizedPopulation:
         stack.enter_context(patch.object(VectorizedPopulation, "_initialize", new=initialize))
         runner = stack.enter_context(
             DemoRunner(
-                world_roster=WorldRosterDeclaration(tuple(f"recurrent-{i}" for i in range(8))),
                 config_dir=pack,
                 db_path=output.with_suffix(".sqlite"),
                 checkpoint_dir=output,
@@ -130,7 +129,7 @@ def test_training_keeps_the_configured_sequence_graph_connected(
     full_horizon_rows = []
     original_predictions = DQNLearner._recurrent_predictions
 
-    def predictions(self, batch):
+    def predictions(self, batch, rewards):
         assert batch.observations.shape[1] <= sequence_length
         assert bool((batch.lengths <= sequence_length).all())
         sampled_lengths.append(batch.lengths.detach().clone())
@@ -153,10 +152,11 @@ def test_training_keeps_the_configured_sequence_graph_connected(
         hook = self.online.register_forward_hook(forward_hook)
         try:
             with patch.object(self.online, "initial_hidden", new=initial_hidden):
-                result = original_predictions(self, batch)
+                result = original_predictions(self, batch, rewards)
         finally:
             hook.remove()
-        values, _, _ = result
+        values, targets = result
+        assert values.requires_grad and not targets.requires_grad
         full_rows = torch.nonzero(batch.lengths == sequence_length, as_tuple=False).flatten()
         if len(full_rows):
             first_observations = batch.observations[full_rows, :1]

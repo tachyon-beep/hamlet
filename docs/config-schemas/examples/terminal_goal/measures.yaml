@@ -1,0 +1,11 @@
+measures:
+  goal_rate:
+    source: {terminal: goal, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    empty: null
+    better: higher
+  fuel_left:
+    source: {variable: fuel, stat: final}
+    aggregate: {over: worlds, by: mean}
+    empty: null
+    better: higher

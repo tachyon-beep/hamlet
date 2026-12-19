@@ -10,7 +10,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import drop_lethal_terminals, read_level_documents, write_level_documents
-from townlet.config.world_roster import WorldRosterDeclaration
+from tests.test_townlet.helpers.group_declarations import add_item
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
@@ -31,11 +31,13 @@ def _pack(tmp_path, family, mode, items):
         brain_data["encoder"]["dropout"] = 0.6
     if brain_data["memory"]["type"] == "lstm":
         brain_data["memory"].update(num_layers=2, dropout=0.6)
+    if family == "token_set":
+        brain_data["head"]["dropout"] = 0.6
     brain.write_text(yaml.safe_dump({"brain": brain_data}))
     level_dir = pack / "levels" / LEVEL
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 2
-    config["curriculum"]["episode"]["time_limit"] = 2
+    config["level"]["episode"]["time_limit"] = 2
     config["evaluation"].update(seed=137, epsilon=0.0, reward_metric="intrinsic", policy_mode=mode)
     write_level_documents(level_dir, config)
     drop_lethal_terminals(pack / "levels" / LEVEL)
@@ -43,7 +45,7 @@ def _pack(tmp_path, family, mode, items):
         item_source = PACKS.parent / "items_smoke"
         item_config = yaml.safe_load((item_source / "items.yaml").read_text())
         apple = item_config["items"]["item_types"][0]
-        apple["vfs_profile"] = "default_item"
+        add_item(pack, apple["id"], ground=item_config["items"]["max_items_in_world"], bag=3)
         item_config["items"]["item_types"] = [apple]
         (pack / "items.yaml").write_text(yaml.safe_dump(item_config))
         appearance = yaml.safe_load((item_source / "levels/L0_smoke/items.yaml").read_text())["items_appearance"]
@@ -54,17 +56,16 @@ def _pack(tmp_path, family, mode, items):
 
 def _training(tmp_path, family, mode, *, items=False, initial=False):
     pack = _pack(tmp_path, family, mode, items)
-    roster = WorldRosterDeclaration.from_dict({"schema": "world-roster-v1", "world_ids": ["world-a", "world-b"]})
     directory = tmp_path / "models"
     if initial:
-        with DemoRunner(pack, tmp_path / "trainer.db", directory, max_episodes=0, level_name=LEVEL, world_roster=roster) as bootstrap:
+        with DemoRunner(pack, tmp_path / "trainer.db", directory, max_episodes=0, level_name=LEVEL) as bootstrap:
             bootstrap.run()
-    with DemoRunner(pack, tmp_path / "trainer.db", directory, max_episodes=1, level_name=LEVEL, world_roster=roster) as runner:
+    with DemoRunner(pack, tmp_path / "trainer.db", directory, max_episodes=1, level_name=LEVEL) as runner:
         runner.run()
         run_id = read_training_run(tmp_path / "trainer.db").run_id
     latest = select_latest_checkpoint(directory, run_id=run_id)
     assert latest.next_episode == 1
-    return pack, roster, directory, run_id, latest.path
+    return pack, runner.world_roster, directory, run_id, latest.path
 
 
 def _server(training, **kwargs):
@@ -162,10 +163,9 @@ def test_greedy_dropout_is_deterministic(tmp_path, monkeypatch, family):
         updates = [call.args[0] for call in server._broadcast_to_clients.await_args_list if call.args[0]["type"] == "state_update"]
         assert len(forwards) == len(updates) == server.current_step
         assert selected == [message["q_values"] for message in updates]
-    if family != "token_set":
-        network.train()
-        varied, _ = _draws(server, 8)
-        assert any(not torch.equal(varied[0][0], q) for q, _ in varied[1:])
+    network.train()
+    varied, _ = _draws(server, 8)
+    assert any(not torch.equal(varied[0][0], q) for q, _ in varied[1:])
 
 
 @pytest.mark.parametrize("family", FAMILIES)
@@ -181,8 +181,7 @@ def test_mc_dropout_is_explicit(tmp_path, monkeypatch, family):
         assert not network.training, "MC dropout must keep ordinary modules in eval"
         dropouts = [module for module in network.modules() if isinstance(module, torch.nn.Dropout)]
         # Every dropout, the recurrent family's inter-layer LSTM dropout included, is an nn.Dropout.
-        assert all(module.training for module in dropouts)
-        assert dropouts or family == "token_set"
+        assert dropouts and all(module.training for module in dropouts)
         torch.rand(31 + 7 * i)
         sequence, reference = _draws(session, 8, reference)
         sequences.append(sequence)
@@ -190,8 +189,7 @@ def test_mc_dropout_is_explicit(tmp_path, monkeypatch, family):
         assert session.evaluation_view.seed == 137
     for (qa, aa), (qb, ab) in zip(*sequences, strict=True):
         assert torch.equal(qa, qb) and torch.equal(aa, ab)
-    if family != "token_set":
-        assert any(not torch.equal(sequences[0][0][0], q) for q, _ in sequences[0][1:])
+    assert any(not torch.equal(sequences[0][0][0], q) for q, _ in sequences[0][1:])
 
 
 def _publish(directory, capture, sequence):
@@ -202,7 +200,7 @@ def _publish(directory, capture, sequence):
         checkpoint_sequence=sequence,
         save_reason="manual",
     )
-    path = checkpoint_path(directory, run_id=run_id, sequence=sequence)
+    path = checkpoint_path(directory, run_id=run_id, sequence=sequence, next_episode=capture["episode"])
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(capture, path)
     persist_checkpoint_digest(path)
@@ -216,7 +214,7 @@ def test_live_numeric_latest_and_single_reset(tmp_path, monkeypatch, overrides):
     _, _, directory, run_id, original = training
     capture = load_checkpoint_for_mode(original, source_run_id=run_id, requested_mode="inference")
     initial = load_checkpoint_for_mode(
-        checkpoint_path(directory, run_id=run_id, sequence=1), source_run_id=run_id, requested_mode="inference"
+        checkpoint_path(directory, run_id=run_id, sequence=1, next_episode=0), source_run_id=run_id, requested_mode="inference"
     )
     server = _server(training, viewer_overrides=overrides)
     _refresh(server)
@@ -255,9 +253,7 @@ def test_live_numeric_latest_and_single_reset(tmp_path, monkeypatch, overrides):
     weights.add_(0.125)
     latest = _publish(directory, capture, 100000)
     other_directory = tmp_path / "unrelated"
-    with DemoRunner(
-        training[0], tmp_path / "other.db", other_directory, max_episodes=1, level_name=LEVEL, world_roster=training[1]
-    ) as runner:
+    with DemoRunner(training[0], tmp_path / "other.db", other_directory, max_episodes=1, level_name=LEVEL) as runner:
         runner.run()
     other_id = read_training_run(tmp_path / "other.db").run_id
     other_ref = select_latest_checkpoint(other_directory, run_id=other_id)
@@ -314,7 +310,7 @@ def test_live_numeric_latest_and_single_reset(tmp_path, monkeypatch, overrides):
     assert sum(component_sum) != pytest.approx(sum(total))
     assert [m["q_values"] for m in messages if m["type"] == "state_update"] == selected
     assert start["evaluation_view"]["world_identity"] == server.env.semantic_execution_identity
-    assert start["world_ids"] == ["world-a", "world-b"]
+    assert start["world_ids"] == ["w0", "w1"]
     stages = [lane["stage"] for lane in actual["lanes"]]
     assert stages == [0, 0]
     assert start["curriculum_stage"] == end["curriculum_stage"] == stages[0]

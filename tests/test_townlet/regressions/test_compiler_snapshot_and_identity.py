@@ -9,6 +9,7 @@ from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
+from townlet.universe.families import HashContext, artifact_hash_fields
 from townlet.universe.stages import CompilationStage
 
 LEVEL = "L0_test"
@@ -17,16 +18,16 @@ LEVEL = "L0_test"
 def test_author_save_after_parse_cannot_publish_a_falsely_fresh_artifact(tmp_path, monkeypatch):
     pack = tmp_path / "pack"
     shutil.copytree("configs/test/episode_lanes", pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "levels" / LEVEL / "curriculum.yaml"
+    path = pack / "levels" / LEVEL / "level.yaml"
     data = yaml.safe_load(path.read_text())
-    before = data["curriculum"]["episode"]["time_limit"]
+    before = data["level"]["episode"]["time_limit"]
     compiler = UniverseCompiler()
     original = compiler._log_stage
 
     def save_after_parse(stage):
         original(stage)
         if stage == CompilationStage.LIMITS:
-            data["curriculum"]["episode"]["time_limit"] = before + 1
+            data["level"]["episode"]["time_limit"] = before + 1
             path.write_text(yaml.safe_dump(data, sort_keys=False))
 
     monkeypatch.setattr(compiler, "_log_stage", save_after_parse)
@@ -36,7 +37,7 @@ def test_author_save_after_parse_cannot_publish_a_falsely_fresh_artifact(tmp_pat
     compiler = UniverseCompiler()
     for _ in range(2):
         current = compiler.compile(pack, use_cache=True)
-        assert current.get_level(LEVEL).curriculum.curriculum.episode.time_limit == before + 1
+        assert current.get_level(LEVEL).settings.episode.time_limit == before + 1
         assert compiler.cache_staleness(current, pack) == []
 
 
@@ -47,9 +48,9 @@ def test_world_identity_uses_the_requested_levels_training_and_brain(tmp_path):
     second = "L1_long"
     third = "L2_brain"
     shutil.copytree(levels / LEVEL, levels / second)
-    training_path = levels / second / "curriculum.yaml"
+    training_path = levels / second / "level.yaml"
     data = yaml.safe_load(training_path.read_text())
-    data["curriculum"]["episode"]["time_limit"] += 1
+    data["level"]["episode"]["time_limit"] += 1
     training_path.write_text(yaml.safe_dump(data))
     shutil.copytree(levels / LEVEL, levels / third)
     brain = yaml.safe_load((pack / "brain.yaml").read_text())["brain"]
@@ -71,3 +72,11 @@ def test_world_identity_uses_the_requested_levels_training_and_brain(tmp_path):
     warm = compiler.compile(pack, use_cache=True)
     for artifact in (cold, warm, warm.clone()):
         assert {level: identity(artifact, level) for level in names} == expected
+
+
+def test_affordance_hash_matches_existing_checkpoints() -> None:
+    # The same declaration must retain its checkpoint stamp across a Python class rename.
+    family = dict(artifact_hash_fields(level=True))["affordances_hash"]
+    declaration = family.schema.model_validate({"version": "1.0", "traits": {}, "affordances": []})
+    stamp = family.hash(declaration, HashContext({}, {}, LEVEL, None), level=True)
+    assert stamp == "09c999a81d686b9b503c3bef522259e914716c8a8e84684f61fc3a59efb5c66f"

@@ -15,7 +15,9 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
-from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.group_declarations import agent_members
+from tests.test_townlet.helpers.item_episode import place_agents_at_origin, place_start_item_at_origin
+from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode, start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
@@ -92,24 +94,30 @@ def _located_line(pack: Path, error: CompilationError, code: ErrorCode) -> str:
 
 def _agent_variable(identifier: str, kind: str, initial: object, expression: str | None = None) -> str:
     text = (
-        f"  - id: {identifier}\n    scope: agent\n    type: {kind}\n    lifetime: episode\n    semantic_type: custom\n"
+        f"  - id: {identifier}\n    scope: agent\n    type: {kind}\n    lifetime: episode\n"
         f"    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: {initial}\n    bounds: null\n"
     )
     if expression is not None:
         text += f"    expression: {expression}\n"
+    else:
+        text += "    expression: null\n"
     return text
 
 
-def _append_declaration(pack: Path, declaration: str) -> None:
-    """Append one declaration (YAML list-item text) after the pack's meters."""
-    path = pack / "variables.yaml"
-    payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"] += yaml.safe_load(declaration)
-    path.write_text(yaml.safe_dump(payload, sort_keys=False))
-
-
 def _declare(pack: Path, *declarations: str) -> None:
-    _edit(pack, "variables.yaml", "  - id: hidden_score", "".join(declarations) + "  - id: hidden_score")
+    """Use the scope in each fixture to place variables with their storage owner."""
+    groups = yaml.safe_load((pack / "groups.yaml").read_text())
+    world = yaml.safe_load((pack / "variables.yaml").read_text())
+    for declaration in declarations:
+        for row in yaml.safe_load(declaration):
+            scope = row.pop("scope")
+            if scope == "agent":
+                agent_members(groups).append(row)
+            else:
+                assert scope == "global"
+                world["variables"]["declarations"].append(row)
+    (pack / "groups.yaml").write_text(yaml.safe_dump(groups, sort_keys=False))
+    (pack / "variables.yaml").write_text(yaml.safe_dump(world, sort_keys=False))
 
 
 # --- D1: keyword prefixes are identifiers, never a keyword plus a remainder ------------
@@ -233,7 +241,9 @@ def _write(variable_id: str, expression: str, composition: str = "additive_delta
         "composition": composition,
         "condition": None,
         "clamp": clamp,
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
     }
 
 
@@ -264,9 +274,9 @@ def test_d3_meter_rule_overshoot_does_not_drive_the_cascades(tmp_path: Path, pha
     clamp of its own (refused at compile): there the reference is a drain of -1.0, which the
     commit also holds at 0.0.
     """
-    unclamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [_write("satiation", "-5.0")]}]
+    unclamped = [{"id": "drain", "priority": None, "phase": phase, "condition": None, "writes": [_write("satiation", "-5.0")]}]
     reference = _write("satiation", "-1.0") if phase == "tick" else _write("satiation", "-5.0", clamp=[0.0, 1.0])
-    clamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [reference]}]
+    clamped = [{"id": "drain", "priority": None, "phase": phase, "condition": None, "writes": [reference]}]
     delta_unclamped = _meters_after_one_wait(_rules_pack(tmp_path, unclamped, "unclamped"))
     delta_clamped = _meters_after_one_wait(_rules_pack(tmp_path, clamped, "clamped"))
     assert delta_unclamped == pytest.approx(delta_clamped, abs=1e-7)
@@ -280,12 +290,14 @@ def test_d3_a_later_rule_reads_the_clamped_meter(tmp_path: Path) -> None:
         return [
             {
                 "id": "drain",
+                "priority": None,
                 "phase": "after_tick",
                 "condition": None,
                 "writes": [_write("satiation", "-5.0", clamp=clamp)],
             },
             {
                 "id": "mood_from_satiation",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": None,
                 "writes": [_write("mood", "satiation * 0.01")],
@@ -303,20 +315,20 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
     rules = [
         {
             "id": "observe",
+            "priority": None,
             "phase": "after_interactions",
             "condition": None,
             "writes": [_write("seen_satiation", "satiation", composition="overwrite")],
         }
     ]
     pack = _rules_pack(tmp_path, rules, "action_write")
-    variables = yaml.safe_load((pack / "variables.yaml").read_text())
-    variables["variables"]["declarations"].append(
+    variables = yaml.safe_load((pack / "groups.yaml").read_text())
+    agent_members(variables).append(
         {
             "id": "seen_satiation",
-            "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -324,7 +336,7 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
             "initial_value": 9.0,
         }
     )
-    (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
+    (pack / "groups.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
     actions = yaml.safe_load((pack / "actions.yaml").read_text())
     actions["actions"]["custom_actions"].append(
         {
@@ -343,14 +355,15 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
                     "telemetry_label": "drain",
                 }
             ],
+            "source_affordance": None,
             "commands": [],
         }
     )
     (pack / "actions.yaml").write_text(yaml.safe_dump(actions, sort_keys=False))
-    curriculum_path = pack / "levels" / L1 / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["enabled_actions"]["custom"].append("DRAIN")
-    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_path = pack / "levels" / L1 / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["enabled_actions"]["custom"].append("DRAIN")
+    level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     universe = _compile(pack)
     env, step = _env(universe, L1, num_agents=2)
     drain = next(index for index, action in enumerate(env.action_space.actions) if action.name == "DRAIN")
@@ -374,12 +387,12 @@ def test_d3_writes_in_one_phase_compose_before_the_meter_is_clamped(tmp_path: Pa
     """
     baseline_pack = _rules_pack(tmp_path, [], "baseline")
     cancelling = [
-        {"id": "up", "phase": "after_effects", "condition": None, "writes": [_write("satiation", "0.8")]},
-        {"id": "down", "phase": "after_effects", "condition": None, "writes": [_write("satiation", "-0.8")]},
+        {"id": "up", "priority": None, "phase": "after_effects", "condition": None, "writes": [_write("satiation", "0.8")]},
+        {"id": "down", "priority": None, "phase": "after_effects", "condition": None, "writes": [_write("satiation", "-0.8")]},
     ]
     pack = _rules_pack(tmp_path, cancelling, "cancelling")
-    variables = yaml.safe_load((pack / "variables.yaml").read_text())
-    (satiation,) = [variable for variable in variables["variables"]["declarations"] if variable["id"] == "satiation"]
+    variables = yaml.safe_load((pack / "groups.yaml").read_text())
+    (satiation,) = [variable for variable in agent_members(variables) if variable["id"] == "satiation"]
     assert satiation["initial_value"] == satiation["bounds"][1] == 1.0  # at the upper bound, or the test is vacuous
     baseline = _meters_after_one_wait(baseline_pack)
     cancelled = _meters_after_one_wait(pack)
@@ -455,7 +468,7 @@ def test_p3a_gridnd_at_max_position_rank_compiles(tmp_path: Path) -> None:
 
 ASPATIAL = ("test/action_space/aspatial", "L0")
 _ASPATIAL_VARIABLE = (
-    "  - id: near_bed\n    scope: agent\n    type: {kind}\n    lifetime: episode\n    semantic_type: custom\n"
+    "  - id: near_bed\n    scope: agent\n    type: {kind}\n    lifetime: episode\n"
     "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: {initial}\n    bounds: null\n"
     "    expression: '{expression}'\n"
 )
@@ -474,8 +487,8 @@ def test_aspatial_position_function_in_a_variable_refuses_at_its_expression(
 ) -> None:
     pack = _pack(tmp_path, ASPATIAL[0])
     declaration = _ASPATIAL_VARIABLE.format(kind=kind, initial=initial, expression=expression.replace("'", "''"))
-    _append_declaration(pack, declaration)
-    error = _refused(pack, ASPATIAL[1], ErrorCode.EXPRESSION_POSITION_ASPATIAL, "variables.yaml")
+    _declare(pack, declaration)
+    error = _refused(pack, ASPATIAL[1], ErrorCode.EXPRESSION_POSITION_ASPATIAL, "groups.yaml")
     assert "the substrate is aspatial" in str(error)
     assert _located_line(pack, error, ErrorCode.EXPRESSION_POSITION_ASPATIAL).startswith("expression:")
 
@@ -491,7 +504,7 @@ def test_aspatial_position_function_in_an_interaction_refuses_at_its_command(tmp
 def test_aspatial_positive_control_non_positional_expressions_compile_and_step(tmp_path: Path) -> None:
     pack = _pack(tmp_path, ASPATIAL[0])
     declaration = _ASPATIAL_VARIABLE.format(kind="scalar", initial=0.0, expression="energy * 2.0")
-    _append_declaration(pack, declaration)
+    _declare(pack, declaration)
     _step(*_env(_compile(pack), ASPATIAL[1]))
 
 
@@ -506,11 +519,11 @@ def test_spatial_substrate_still_admits_position_functions(tmp_path: Path) -> No
 # --- P3(b): reference refusals locate the exact child key, not the parent mapping -------
 
 
-def test_p3b_drive_weight_refusal_points_at_the_weight_line(tmp_path: Path) -> None:
+def test_p3b_learner_weight_refusal_points_at_the_weight_line(tmp_path: Path) -> None:
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, "drive.yaml", "weight: 'where(energy >= 0.2", "weight: 'where(nosuch >= 0.2")
-    error = _refused(pack, L1, ErrorCode.DRIVE_TERM, "drive.yaml")
-    assert _located_line(pack, error, ErrorCode.DRIVE_TERM) == "weight: 'where(nosuch >= 0.2, 1.0, 0.0)'"
+    _edit(pack, "learner.yaml", "weight: where(energy >= 0.2", "weight: where(nosuch >= 0.2")
+    error = _refused(pack, L1, ErrorCode.DRIVE_TERM, "learner.yaml")
+    assert _located_line(pack, error, ErrorCode.DRIVE_TERM) == "weight: where(nosuch >= 0.2, 1.0, 0.0)"
 
 
 def test_p3b_drive_term_refusal_is_exact_when_the_field_is_not_the_first_child(tmp_path: Path) -> None:
@@ -526,8 +539,8 @@ def test_p3b_drive_term_refusal_is_exact_when_the_field_is_not_the_first_child(t
 def test_p3b_clock_reference_refusal_points_at_the_period_of_line(tmp_path: Path) -> None:
     level = "L3_temporal_mechanics"
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, f"levels/{level}/curriculum.yaml", "period_of: day_phase", "period_of: nosuch")
-    error = _refused(pack, level, ErrorCode.CLOCK_REFERENCE, "curriculum.yaml")
+    _edit(pack, f"levels/{level}/level.yaml", "period_of: day_phase", "period_of: nosuch")
+    error = _refused(pack, level, ErrorCode.CLOCK_REFERENCE, "level.yaml")
     assert _located_line(pack, error, ErrorCode.CLOCK_REFERENCE).startswith("period_of: nosuch")
 
 
@@ -590,8 +603,9 @@ def test_p3c_int_and_float_literals_hash_as_every_sibling_canonical_ast_hash_doe
 
 def _ref_variable(identifier: str, kind: str, scope: str, lifetime: str) -> str:
     return (
-        f"  - id: {identifier}\n    scope: {scope}\n    type: {kind}\n    lifetime: {lifetime}\n    semantic_type: custom\n"
-        "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: null\n    bounds: null\n"
+        f"  - id: {identifier}\n    scope: {scope}\n    type: {kind}\n    lifetime: {lifetime}\n"
+        "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n"
+        "    initial_value: null\n    expression: null\n    bounds: null\n"
     )
 
 
@@ -600,7 +614,7 @@ def _ref_variable(identifier: str, kind: str, scope: str, lifetime: str) -> str:
 def test_p3g_persistent_episode_row_reference_refuses_at_the_declaration_line(tmp_path: Path, kind: str, scope: str) -> None:
     pack = _pack(tmp_path, SEA[0])
     _declare(pack, _ref_variable("held", kind, scope, "persistent"))
-    error = _refused(pack, SEA[1], ErrorCode.LOAD_ERROR, "variables.yaml")
+    error = _refused(pack, SEA[1], ErrorCode.LOAD_ERROR, "groups.yaml" if scope == "agent" else "variables.yaml")
     assert f"is an {kind} with lifetime persistent" in str(error) and "lifetime: episode" in str(error)
     assert _located_line(pack, error, ErrorCode.LOAD_ERROR) == "- id: held"
 
@@ -636,14 +650,28 @@ def test_p3f_every_yaml_block_in_the_schema_docs_parses(doc: str) -> None:
             pytest.fail(f"{doc}:{line} is not valid YAML: {exc}")
 
 
-def test_p3f_variables_md_time_since_declaration_is_complete(tmp_path: Path) -> None:
-    import yaml
-
-    from townlet.config.variables_config import VariableDeclaration
-
+def test_p3f_variables_md_time_since_declaration_is_complete(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (body,) = [body for _, body in _yaml_blocks(DOCS / "config-schemas/variables.md") if "id: time_since_last_sleep" in body]
     (declaration,) = yaml.safe_load(body)
-    VariableDeclaration.model_validate(declaration)
+    pack = _pack(tmp_path, "test/items_smoke")
+    groups = pack / "groups.yaml"
+    document = yaml.safe_load(groups.read_text())
+    agent_members(document).append(declaration)
+    groups.write_text(yaml.safe_dump(document, sort_keys=False))
+    place_start_item_at_origin(pack, "L0_smoke", "apple")
+    env = create_world_environment(_compile(pack), level="L0_smoke", worlds=("restless", "restored"), device="cpu")
+    place_agents_at_origin(env, monkeypatch)
+    _, step = start_manual_episode(env)
+
+    def counter() -> list[float]:
+        return env.vfs_registry.get("time_since_last_sleep", reader="engine").tolist()
+
+    # The declared -1 seed produces zero at reset. An energy gain resets
+    # the counter even when the gain comes from eating an apple.
+    assert counter() == [0.0, 0.0]
+    for action, expected in (("GET", [1.0, 1.0]), ("WAIT", [2.0, 2.0]), ("USE_SLOT_0", [3.0, 0.0])):
+        step(torch.tensor([env.action_ids["WAIT"], env.action_ids[action]]))
+        assert counter() == expected
 
 
 def test_p3f_expressions_md_names_only_the_real_effect_locals() -> None:

@@ -5,14 +5,15 @@ import copy
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.curiosity import rnd_provider
 from tests.test_townlet.helpers.checkpoint_publication import copy_episode_publication, episode_publication
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
-from townlet.exploration.rnd import RND_SERVICE_VERSION, RND_STATE_SCHEMA, RNDExploration
+from townlet.exploration.rnd import RND_SERVICE_VERSION, RND_STATE_SCHEMA
 
 
 def provider(batch, capacity):
     cardinality = max(1, capacity // 2)
-    return RNDExploration(
+    return rnd_provider(
         rng=None,
         service_clock_unit="vector_tick",
         obs_dim=2,
@@ -155,7 +156,7 @@ def test_buffer_admission_validates_every_row():
 
 
 def test_direct_minibatch_and_current_native_state_refuse_diagnostic_import():
-    rnd = RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+    rnd = rnd_provider(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     rnd.update({"observations": rows(7)})
     assert len(rnd.obs_buffer) == 4  # Preserve current one-minibatch direct update API.
     assert rnd.update_predictor() > 0
@@ -163,7 +164,7 @@ def test_direct_minibatch_and_current_native_state_refuse_diagnostic_import():
     assert hasattr(rnd, "available_state"), "explicit available-state export missing"
     diagnostic = rnd.available_state()
     assert "predictor_service" not in diagnostic
-    restored = RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+    restored = rnd_provider(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     assert not hasattr(restored, "load_available_state")
     for current in (rnd, restored):
         before = current.checkpoint_state()
@@ -190,7 +191,7 @@ def test_direct_minibatch_and_current_native_state_refuse_diagnostic_import():
 def test_invalid_minibatch_refuses_before_allocation():
     for batch in (0, -1, True, 1.5):
         with pytest.raises(ValueError):
-            RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=batch)
+            rnd_provider(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=batch)
 
 
 @pytest.mark.parametrize("damage", ["negative_moment", "orphan_moment", "fractional_batch", "false_clock_count"])
@@ -263,7 +264,6 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
     import yaml
 
     from tests.test_townlet.regressions.bac.test_pw_local_service import _equal
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
     from townlet.training.checkpoint_utils import persist_checkpoint_digest, safe_torch_load
 
@@ -276,15 +276,14 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
     doc["run"]["identity"]["worlds"] = 2
     doc["learner"]["replay"].update(capacity=64, batch_size=5, min_size=5)
     doc["run"]["identity"]["episodes"] = 3
-    doc["curriculum"]["episode"]["time_limit"] = 3
+    doc["level"]["episode"]["time_limit"] = 3
     doc["learner"]["update"]["train_frequency"] = 1
     doc["run"]["envelope"]["checkpoint_interval"] = 1
     write_level_documents(level_dir, doc)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
-    world_roster = WorldRosterDeclaration(("native-world-A", "native-world-B"))
+    learner_path = level_dir / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
 
     def runner_kwargs(directory, episodes):
         return dict(
@@ -292,7 +291,6 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
             db_path=directory / "run.db",
             checkpoint_dir=directory / "checkpoints",
             max_episodes=episodes,
-            world_roster=world_roster,
             level_name="L0_0_minimal",
         )
 
@@ -557,7 +555,7 @@ def service_counter_values(snapshot):
 
 
 def test_public_predictor_counters_follow_genuine_legacy_optimizer_work():
-    rnd = RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+    rnd = rnd_provider(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     before = copy.deepcopy(rnd.predictor_network.state_dict())
     steps = []
     handle = rnd.optimizer.register_step_post_hook(lambda *_: steps.append(1))
@@ -574,7 +572,7 @@ def test_public_predictor_counters_follow_genuine_legacy_optimizer_work():
 
 
 def test_public_predictor_counters_bracket_legacy_partial_and_full_direct_updates():
-    rnd = RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+    rnd = rnd_provider(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     rnd.obs_buffer.extend(rows(2).unbind())
     assert rnd.update_predictor() == 0.0
     assert rnd.optimizer.state == {}
@@ -604,7 +602,7 @@ def test_public_predictor_counters_count_real_zero_loss_steps(configured):
     rnd = (
         provider(3, 9)
         if configured
-        else RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+        else rnd_provider(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     )
     rnd.predictor_network.load_state_dict(rnd.fixed_network.state_dict())
     steps = []
@@ -666,7 +664,7 @@ def test_public_predictor_counters_are_frozen_owned_primitives_and_observational
     rnd = (
         provider(3, 9)
         if configured
-        else RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+        else rnd_provider(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     )
     rnd.update({"observations": rows(5)})
     before = rnd.checkpoint_state()  # One test oracle, never the per-step accounting path.

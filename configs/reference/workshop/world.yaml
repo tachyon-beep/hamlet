@@ -1,0 +1,28 @@
+experiment:
+  version: "1.0"
+  experiment_name: workshop
+  metadata: {name: Workshop, description: Buy a blank and carve a key to open the door.}
+
+stratum:
+  substrate: {type: aspatial, aspatial: {}}
+  temporal_support: disabled
+affordances: {version: "1.0", traits: {}, affordances: []}
+
+variables:
+  version: "1.0"
+  traits: {}
+  declarations: []
+
+terminals:
+  conditions:
+  - {id: through_door, when: "door_open >= 1.0", outcome: success}
+drive:
+  extrinsic:
+  - {id: unlocked, kind: terminal, terminal: through_door, when: "true", value: "1.0"}
+  shaping: []
+measures:
+  unlocked:
+    source: {terminal: through_door, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    better: higher
+    empty: null

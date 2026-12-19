@@ -25,7 +25,6 @@ def train(pack, root, db, *, episodes):
         db_path=db,
         max_episodes=episodes,
         level_name="L0_0_minimal",
-        world_roster=WorldRosterDeclaration(IDS),
     ) as runner:
         capture = runner._capture_native_boundary
 
@@ -111,7 +110,7 @@ def test_selected_run_training_restart_publication_and_viewer(tmp_path, monkeypa
     monkeypatch.setattr(uvicorn.Server, "serve", serve_without_socket)
     selected_bytes = run_identity_path(selected_db).read_bytes()
     ready = []
-    serve_live_viewer(root, pack, "L0_0_minimal", 2, 8766, selected_db, "127.0.0.1", (), on_ready=ready.append)
+    serve_live_viewer(root, pack, "L0_0_minimal", 2, 8766, selected_db, "127.0.0.1", (), None, on_ready=ready.append)
     assert ready == [8766]
     assert selected_paths == [resumed_ref.path]
     assert run_identity_path(selected_db).read_bytes() == selected_bytes
@@ -132,7 +131,6 @@ def test_selected_run_training_restart_publication_and_viewer(tmp_path, monkeypa
         db_path=selected_db,
         max_episodes=2,
         level_name="L0_0_minimal",
-        world_roster=selected_run.world_roster,
     ) as receiver:
         with pytest.raises(ValueError, match="native world execution identity"):
             receiver.run()

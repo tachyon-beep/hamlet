@@ -11,6 +11,7 @@ from townlet.universe.compiled import CompiledVFSProfiles
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.source_map import SourceMap, locate
+from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import ExpressionSource, SpellingError, inline_expression_reads
 from townlet.vfs.profiles import VFSProfileCompiler
 from townlet.vfs.schema import VariableDef, VariableScope
@@ -98,9 +99,7 @@ class VFSCompiler:
         """Lower one canonical roster into internal expression and item products."""
         compiler = VFSProfileCompiler()
         bound = {
-            var.id: checked[f"variables:declarations[{index}].expression"]
-            for index, var in enumerate(config.declarations)
-            if var.expression is not None
+            var.id: checked[config.expression_site(index)] for index, var in enumerate(config.declarations) if var.expression is not None
         }
         globals_ = config.for_scope(VariableScope.GLOBAL)
         agents = config.for_scope(VariableScope.AGENT)
@@ -207,5 +206,5 @@ def compile_item_spawn_conditions(
                 )
             )
     if issues:
-        raise CompilationError("Item spawn conditions", issues)
+        raise CompilationError(CompilationStage.LEVELS.label, issues)
     return appearance.model_copy(update={"items": compiled_rules})

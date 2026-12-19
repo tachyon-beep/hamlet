@@ -9,8 +9,9 @@ import msgpack  # type: ignore[import-untyped]
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
-from townlet.config.curriculum_config import AuthoredCurriculumConfig
+from townlet.config.level_config import AuthoredLevelConfig
 from townlet.identity import identity
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -195,11 +196,11 @@ def test_artifact_rejects_clock_period_overwrite_with_matching_hash() -> None:
     original = UniverseCompiler().compile(Path("configs/default_curriculum"), use_cache=False)
     payload = original.to_dict()
     stored_level = payload["all_levels"][level]
-    curriculum = original.get_level(level).curriculum.curriculum
-    assert curriculum.day_length == original.level_summary(level).ticks_per_day == 24
+    settings = original.get_level(level).settings
+    assert settings.day_length == original.level_summary(level).ticks_per_day == 24
 
-    stored_level["curriculum"]["curriculum"]["day_length"] = 25
-    stored_level["curriculum_hash"] = identity(AuthoredCurriculumConfig.model_validate(stored_level["curriculum"]).curriculum)
+    stored_level["level"]["day_length"] = 25
+    stored_level["level_hash"] = identity(AuthoredLevelConfig.model_validate(stored_level["level"]))
 
     with pytest.raises(ValueError, match=r"day_length.*period_of"):
         CompiledUniverse.from_dict(payload)
@@ -276,10 +277,10 @@ def test_cache_served_compile_preserves_spawn_predicates(tmp_path: Path, monkeyp
     pack = tmp_path / "items_smoke"
     shutil.copytree(ITEMS_SMOKE, pack, ignore=shutil.ignore_patterns(".compiled"))
     appearance_path = pack / "levels" / ITEMS_SMOKE_LEVEL / "items.yaml"
-    text = appearance_path.read_text()
-    gated = text.replace("    - item_type: apple\n", '    - item_type: apple\n      when: "1.0 < 0.0"\n', 1)
-    assert gated != text
-    appearance_path.write_text(gated)
+    appearance = yaml.safe_load(appearance_path.read_text())
+    apple = next(rule for rule in appearance["items_appearance"]["items"] if rule["item_type"] == "apple")
+    apple["when"] = "1.0 < 0.0"
+    appearance_path.write_text(yaml.safe_dump(appearance, sort_keys=False))
 
     fresh, cached = _compile_fresh_and_cache_served(pack, monkeypatch)
 
@@ -332,15 +333,13 @@ def test_compiled_universe_deserializes_vfs_evaluation_marks(tmp_path, scope):
     """A standalone artifact derives and validates evaluation marks for both scopes."""
     pack = tmp_path / "pack"
     shutil.copytree(Path("configs/default_curriculum"), pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "variables.yaml"
+    path = pack / "groups.yaml"
     variables = yaml.safe_load(path.read_text())
-    variables["variables"]["declarations"].append(
+    agent_members(variables).append(
         {
             "id": "local_phase",
-            "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],

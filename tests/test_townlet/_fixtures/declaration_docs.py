@@ -31,8 +31,9 @@ def editable_level_document_path(level: Path, filename: str) -> Path:
 
 def geometry_only_arena(**geometry) -> ArenaConfig:
     """An empty arena for tests of substrate geometry in isolation."""
-    if "axes" in geometry and "blocked" not in geometry:
-        geometry["blocked"] = []
+    if "axes" in geometry:
+        geometry.setdefault("blocked", [])
+        geometry.setdefault("max_structure_regions", len(geometry["blocked"]))
     return ArenaConfig.model_validate(
         {
             "arena": {

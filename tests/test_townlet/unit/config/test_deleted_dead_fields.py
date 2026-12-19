@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 
 SOURCE_PACK = Path("configs/test/model_config_4meter")
 LEVEL = "L0_4meter"
@@ -45,15 +45,13 @@ DEAD_FIELDS = {
     "experiment.curriculum_levels": DeadField(
         "experiment.yaml", "experiment:", ("  curriculum_levels:", "    - BOGUS_LEVEL"), "curriculum_levels"
     ),
-    "environment.affordances.category": DeadField(
-        "environment.yaml", "    - name: EAT", ("      category: NOT_A_CATEGORY",), "affordances[0].category"
+    "groups.affordances.category": DeadField("groups.yaml", "    - name: EAT", ("      category: NOT_A_CATEGORY",), "groups[1].category"),
+    "groups.affordances.description": DeadField(
+        "groups.yaml", "    - name: EAT", ('      description: "Eat food"',), "groups[1].description"
     ),
-    "environment.affordances.description": DeadField(
-        "environment.yaml", "    - name: EAT", ('      description: "Eat food"',), "affordances[0].description"
-    ),
-    "environment.cues": DeadField(
-        "environment.yaml",
-        "environment:",
+    "groups.cues": DeadField(
+        "groups.yaml",
+        "groups:",
         ("  cues:", "    - name: x", "      trigger: {bar: NO_SUCH_METER, threshold: 0.1, direction: below}"),
         "cues",
     ),
@@ -68,7 +66,13 @@ DEAD_FIELDS = {
 def _inject(pack: Path, dead: DeadField) -> range:
     """Insert the dead field; return the 1-based lines the inserted text occupies."""
     path = pack / dead.file
-    lines = path.read_text().split("\n")
+    content = path.read_text()
+    if dead.file == "groups.yaml":
+        content = content.replace(
+            "    - {name: EAT, kind: affordance, capacity: 1, identity: observed, members: []}",
+            "    - name: EAT\n      kind: affordance\n      capacity: 1\n      identity: observed\n      members: []",
+        )
+    lines = content.split("\n")
     anchor_index = lines.index(dead.anchor)
     lines[anchor_index + 1 : anchor_index + 1] = list(dead.lines)
     path.write_text("\n".join(lines))
@@ -81,11 +85,10 @@ def _append_recording_typo(pack: Path) -> range:
     anchor = lines.index("    recording: null")
     patch = [
         "    recording:",
-        "      enabled: false",
         "      output_dir: recordings",
         "      max_queue_size: 1000",
         "      compression: lz4",
-        "      criteria: null",
+        "      criteria: {periodic: {interval: 1}}",
         "      lane: 0",
         "      typo_key_that_should_refuse: 1",
     ]
@@ -102,7 +105,7 @@ def pack(tmp_path: Path) -> Path:
 
 
 def test_unmodified_source_pack_parses(pack: Path) -> None:
-    raw = RawConfigsV21.from_experiment_dir(pack)
+    raw = ParsedPack.from_experiment_dir(pack)
     assert list(raw.levels) == [LEVEL]
 
 
@@ -112,7 +115,7 @@ def test_deleted_field_refuses_at_parse_with_file_and_line(pack: Path, name: str
     inserted = _append_recording_typo(pack) if name == "recording.typo_key" else _inject(pack, dead)
 
     with pytest.raises(CompilationError) as raised:
-        RawConfigsV21.from_experiment_dir(pack)
+        ParsedPack.from_experiment_dir(pack)
 
     matching = [issue for issue in raised.value.issues if f"({dead.field_path})" in issue.message]
     assert matching, [issue.message for issue in raised.value.issues]

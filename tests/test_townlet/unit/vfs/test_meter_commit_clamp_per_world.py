@@ -27,6 +27,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from townlet.determinism import seed_all
 from townlet.universe.compiled import CompiledUniverse
@@ -72,6 +73,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
             "when": "true",
             "description": "Rewrite its own energy unchanged",
             "writes": [_action_write("energy", "energy", "after_interactions")],
+            "source_affordance": None,
             "commands": [],
         },
         {
@@ -79,18 +81,18 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
             "when": "true",
             "description": "Arm the energy rule in its own world",
             "writes": [_action_write("flag", "1.0", "after_movement")],
+            "source_affordance": None,
             "commands": [],
         },
     ]
     _dump(pack / "actions.yaml", actions)
-    variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"].append(
+    variables = _yaml(pack / "groups.yaml")
+    agent_members(variables).append(
         {
             "id": "flag",
-            "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
+            "expression": None,
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -98,16 +100,16 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
             "initial_value": 0.0,
         }
     )
-    _dump(pack / "variables.yaml", variables)
+    _dump(pack / "groups.yaml", variables)
     rule_write = {"variable_id": "energy", "expression": "energy", "composition": "overwrite", "condition": None}
-    rule_write.update({"clamp": None, "effect": None})
+    rule_write.update({"clamp": None, "phase": None, "priority": None, "telemetry_label": None})
     # PING's write and this rule both store energy in after_interactions: each authors a
     # priority, or the pair refuses as order-dependent.
     rule = {"id": "flagged_energy", "phase": "after_interactions", "condition": "flag > 0.5", "priority": 0, "writes": [rule_write]}
     append_rules(pack, [rule])
-    curriculum = _yaml(pack / "levels" / LEVEL / "curriculum.yaml")
-    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "PING", "FLAG"]}
-    _dump(pack / "levels" / LEVEL / "curriculum.yaml", curriculum)
+    level_doc = _yaml(pack / "levels" / LEVEL / "level.yaml")
+    level_doc["level"]["enabled_actions"] = {"custom": ["WAIT", "PING", "FLAG"]}
+    _dump(pack / "levels" / LEVEL / "level.yaml", level_doc)
     return UniverseCompiler().compile(pack, use_cache=False)
 
 
@@ -124,7 +126,7 @@ def _snapshot(env, world: int, obs: torch.Tensor, rewards: torch.Tensor) -> dict
             if env.vfs_registry.get(name, reader="engine").dim() > 0
         },
         "items": sorted((item.item_type, tuple(item.position)) for item in env.item_manager.items_in_world(world)),
-        "held": sorted(env.item_manager.worlds[world].held),
+        "held": env.item_manager.collections.slots("bag", owner_group=None)[world],
     }
 
 
@@ -146,8 +148,8 @@ def _run(universe: CompiledUniverse, world0_action: str) -> tuple[list[list[dict
     execute = env._action_executor.move
     injecting = [False]
 
-    def move_then_overshoot(actions: torch.Tensor) -> None:
-        execute(actions)
+    def move_then_overshoot(actions: torch.Tensor, selections: tuple) -> None:
+        execute(actions, selections)
         if injecting[0]:
             env.vfs_registry.agent_state()[USER, energy] = 1.3
 
@@ -158,7 +160,7 @@ def _run(universe: CompiledUniverse, world0_action: str) -> tuple[list[list[dict
         assert bool(env.get_action_masks()[torch.arange(N), actions].all()), (tick, actions)
         injecting[0] = user_action == "USE_SLOT_0"
         if injecting[0]:
-            assert apple.instance_id in env.item_manager.worlds[USER].held
+            assert env.item_manager.collections.contains(USER, "bag", apple, owner=None)
         with patch.object(env._action_executor, "move", move_then_overshoot):
             result = step(actions)
         if injecting[0]:

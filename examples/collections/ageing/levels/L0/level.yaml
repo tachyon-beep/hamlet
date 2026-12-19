@@ -1,0 +1,20 @@
+run:
+  identity: {seed: 42, worlds: 1, episodes: 2}
+  envelope: {checkpoint_interval: 2, recording: null, output_subdir: L0}
+
+arena:
+  axes: [{size: 2, boundary: clamp}, {size: 1, boundary: clamp}]
+  blocked: []
+  max_structure_regions: 0
+  zones: {}
+  placement: {resample: never, affordances: {}}
+  spawn: {type: fixed, at: [0, 0]}
+items_appearance:
+  version: "1.0"
+  items:
+  - item_type: lunchbox
+    spawn_count: 3
+    placement: {mode: fixed, fixed_positions: [[0, 0], [0, 0], [0, 0]]}
+    max_total: 3
+    when: null
+    schedule: null

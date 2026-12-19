@@ -466,6 +466,19 @@ def test_finite_arithmetic_is_unmarked() -> None:
 INT64_MAX, INT64_MIN = 2**63 - 1, -(2**63)
 
 
+@pytest.mark.parametrize("literal", [INT64_MAX + 1, INT64_MIN - 1])
+def test_integer_literals_outside_int64_refuse_even_in_an_empty_fallback(literal: int) -> None:
+    with pytest.raises(TypeCheckError, match="outside the int64 range"):
+        _type(f"sum_over(i, where: true, empty: {literal})")
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_minimum_int64_literal_can_be_used_or_skipped_in_a_reduction(device: torch.device) -> None:
+    text = f"sum_over(i, where: i > 0, empty: {INT64_MIN})"
+    assert _type(text) == "int"
+    assert evaluate_rows(text, {"i": torch.tensor([2, -1])}, device=device).tolist() == [2, INT64_MIN]
+
+
 def test_integer_arithmetic_beyond_int64_marks_its_row_instead_of_wrapping() -> None:
     """Integers are exact in int64; a result past it is outside the domain, never wrapped."""
     value, marked = evaluate_marked_rows("i * 4", {"i": torch.tensor([2**62, 1])}, device=CPU)

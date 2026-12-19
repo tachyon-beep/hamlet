@@ -17,6 +17,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
 from townlet.universe.compiler import UniverseCompiler
@@ -43,7 +44,7 @@ def _declaration(var_id: str, *, scope: str = "global", exposed: bool = False, *
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": ["agent"] if exposed else [],
@@ -51,6 +52,7 @@ def _declaration(var_id: str, *, scope: str = "global", exposed: bool = False, *
         "initial_value": 0.0,
     }
     if exposed:
+        declaration["semantic_type"] = "custom"
         declaration["normalization"] = MINMAX
     declaration.update(extra)
     return declaration
@@ -61,9 +63,7 @@ def _pack(tmp_path: Path, *, declarations: list[dict] = (), rules: list[dict] | 
     pack = tmp_path / "pack"
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
 
-    variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"] += [_declaration("visits", exposed=True), *declarations]
-    _write(pack / "variables.yaml", variables)
+    append_members(pack, [_declaration("visits", exposed=True), *declarations])
 
     affordances_path = pack / "levels" / LEVEL / "affordances.yaml"
     affordances = _yaml(affordances_path)
@@ -166,12 +166,15 @@ def test_the_engine_tick_is_the_same_instant_in_every_world(tmp_path: Path) -> N
 def test_a_global_rule_advances_each_world_independently(tmp_path: Path) -> None:
     rule = {
         "id": "afterglow",
+        "priority": None,
         "phase": "after_effects",
         "condition": "visits > 0.0",
         "writes": [
             {
                 "variable_id": "afterglow",
-                "effect": "advance",
+                "phase": None,
+                "priority": None,
+                "telemetry_label": "advance",
                 "expression": "1.0",
                 "composition": "additive_delta",
                 "condition": None,

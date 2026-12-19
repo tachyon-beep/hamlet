@@ -16,7 +16,6 @@ import pytest
 
 from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME
 from tests.test_townlet.utils.demo_db import closed_family_paths, recording_index_path, scoped_recording_by_index
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import RECORDING_BINDING_KEY, DemoDatabase
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
@@ -27,10 +26,9 @@ from townlet.training.load_modes import select_latest_checkpoint
 
 def _configure_recording(data):
     data["run"]["identity"]["worlds"] = 1
-    data["curriculum"]["episode"]["time_limit"] = 3
+    data["level"]["episode"]["time_limit"] = 3
     data["run"]["envelope"]["checkpoint_interval"] = 100
     data["run"]["envelope"]["recording"] = {
-        "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
         "lane": 0,
@@ -45,7 +43,6 @@ def test_real_sqlite_close_owns_training_status(case, tmp_path, config_pack_fact
         config_dir=config_pack_factory(modifier=_configure_recording),
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(("authored-world",)),
         max_episodes=1,
         level_name=TEST_LEVEL_NAME,
     )
@@ -382,7 +379,6 @@ def _exercise_cleanup(case, tmp_path, config_dir, monkeypatch):
         config_dir=config_dir,
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(("authored-world",)),
         max_episodes=episodes,
         level_name=TEST_LEVEL_NAME,
     )

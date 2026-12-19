@@ -5,6 +5,8 @@ items_appearance:
 
   items:
     - item_type: apple
+      max_total: null
+      when: null
       spawn_count: 3       # Spawn 3 apples at level start
       placement:
         mode: random
@@ -13,6 +15,8 @@ items_appearance:
         period: 100  # Respawn every 100 ticks
 
     - item_type: medkit
+      max_total: null
+      when: null
       spawn_count: 1
       placement:
         mode: random
@@ -21,6 +25,8 @@ items_appearance:
         period: 200
 
     - item_type: coin
+      max_total: null
+      when: null
       spawn_count: 0
       placement:
         mode: random

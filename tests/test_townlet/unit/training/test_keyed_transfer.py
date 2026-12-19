@@ -1,13 +1,14 @@
 """Learned slot-table rows carry by identity key, trait vectors by name.
 
 A slot table row stands for a declaration (a variable, an affordance, an effect catalog entry, a
-blocked cell), not for a slot index: transfer copies each target key's row from the source row of
+blocked region), not for a slot index: transfer copies each target key's row from the source row of
 the same key, whatever either side's slot order or capacity. A trait vector carries by its name.
 """
 
 from __future__ import annotations
 
 import inspect
+import json
 import re
 import shutil
 from functools import cache
@@ -17,14 +18,19 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.transfer_identities import transfer_identities
+from tests.test_townlet.unit.environment.test_group_selectors import LEVEL as ITEMS_LEVEL
+from tests.test_townlet.unit.environment.test_group_selectors import selector_pack
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.networks import QNetwork
+from townlet.demo.policy_transfer import _ReportEncoder
 from townlet.training.checkpoint_utils import (
     TokenRosterReport,
     load_token_network_state_by_type,
     load_token_network_state_by_type_with_policy,
 )
+from townlet.training.transfer import TransferIdentity, TransferProvenance, TransferReport
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import TokenSpec, identity_table_keys
 
@@ -86,20 +92,51 @@ def _copy(tmp_path: Path, pack: Path, name: str) -> Path:
     return copy
 
 
-def _edit_variables(pack: Path, edit) -> None:
-    path = pack / "variables.yaml"
+def _edit_groups(pack: Path, edit) -> None:
+    path = pack / "groups.yaml"
     payload = yaml.safe_load(path.read_text())
-    edit(payload["variables"])
+    edit(payload)
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
 
 
 # --------------------------------------------------------------------------- slot tables by key
 
 
+@pytest.mark.parametrize(
+    "device",
+    ["cpu", pytest.param("cuda", marks=[pytest.mark.gpu, pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")])],
+)
+def test_equal_shaped_walls_transfer_only_where_all_cells_match(tmp_path: Path, device: str) -> None:
+    def level(name, cells, seed):
+        pack = _copy(tmp_path, TRANSFER_A, name)
+        path = pack / "levels" / LEVEL / "arena.yaml"
+        doc = yaml.safe_load(path.read_text())
+        doc["arena"].update(blocked=cells, max_structure_regions=2)
+        path.write_text(yaml.safe_dump(doc))
+        spec, net = _net(pack, LEVEL, seed=seed, random_identities=True)
+        return spec, net.to(device)
+
+    # The region at (4,0) moves from the second slot to the first.
+    source = level("before", [[0, 0], [0, 1], [4, 0], [4, 1]], 1)
+    target = level("after", [[4, 4], [4, 3], [4, 1], [4, 0]], 2)
+    dropped, common = identity_table_keys(source[0])["structure"]
+    moved, new = identity_table_keys(target[0])["structure"]
+    assert moved == common and len({dropped, common, new}) == 3
+    kept = _row(*target, "structure", new.label).clone()
+    with pytest.raises(ValueError, match="different `structure` identities"):
+        _load(source, target, "strict_complete")
+    report = _load(source, target, "partial")
+    assert report.carried_keys["structure"] == (common.label,)
+    assert report.cold_keys["structure"] == (new.label,)
+    assert report.dropped_keys["structure"] == (dropped.label,)
+    assert torch.equal(_row(*target, "structure", new.label), kept)
+    assert torch.equal(_row(*target, "structure", common.label), _row(*source, "structure", common.label))
+
+
 def test_rows_carry_by_key_across_a_reordered_declaration(tmp_path: Path) -> None:
     """The same declarations in another order: strict accepts, and every row lands on its key."""
     reordered = _copy(tmp_path, TRANSFER_C, "reordered")
-    _edit_variables(reordered, lambda variables: variables["declarations"].reverse())
+    _edit_groups(reordered, lambda document: agent_members(document).reverse())
     source = _net(TRANSFER_C, LEVEL, seed=1, random_identities=True)
     target = _net(reordered, LEVEL, seed=2, random_identities=False)
     source_labels = [key.label for key in identity_table_keys(source[0])["variable_element"]]
@@ -137,7 +174,7 @@ def test_a_key_the_source_lacks_is_cold_in_a_table_written_whole() -> None:
     assert "encoder.slot_embeddings.variable_element" in report.keyed_parameters
     assert "encoder.slot_embeddings.variable_element" not in report.loaded_parameters
     # c has no structure table: a's is a cold-started parameter, its own values kept.
-    assert report.cold_keys["structure"] == ("cell 0,4",)
+    assert report.cold_keys["structure"] == ("region 0,4 [3aa8e5fe469e]",)
     assert "encoder.slot_embeddings.structure" in report.cold_started_parameters
     assert "variable_element" in report.partial_types and not report.is_clean
 
@@ -151,7 +188,7 @@ def test_a_key_the_target_lacks_is_dropped() -> None:
     assert report.carried_keys["variable_element"] == ("energy", "health")
     assert report.cold_keys["variable_element"] == ()
     assert report.dropped_keys["variable_element"] == ("threat_level",)
-    assert report.dropped_keys["structure"] == ("cell 0,4",)
+    assert report.dropped_keys["structure"] == ("region 0,4 [3aa8e5fe469e]",)
     assert "encoder.slot_embeddings.structure" in report.dropped_parameters
     for label in ("energy", "health"):
         assert torch.equal(_row(*target, "variable_element", label), _row(*source, "variable_element", label))
@@ -204,13 +241,16 @@ def test_strict_refuses_unequal_key_sets_and_writes_nothing(direction: str) -> N
     assert all(torch.equal(value, before[name]) for name, value in target[1].state_dict().items())
 
 
-def test_item_profile_rows_carry_across_item_capacity(tmp_path: Path) -> None:
-    """Every owner slot of one profile's variable reads one row, so a capacity-4 target carries
+def test_item_member_rows_carry_across_item_capacity(tmp_path: Path) -> None:
+    """Every owner slot of one group's variable reads one row, so a capacity-4 target carries
     the capacity-2 source's row whole."""
     pack = Path("configs/test/item_profile_rows")
     wider = _copy(tmp_path, pack, "wider")
     items = wider / "items.yaml"
-    items.write_text(items.read_text().replace("max_items_in_world: 2", "max_items_in_world: 4"))
+    items.write_text(
+        items.read_text().replace("max_items_in_world: 2", "max_items_in_world: 4").replace("arena_capacity: 2", "arena_capacity: 4")
+    )
+    _edit_groups(wider, lambda doc: next(g for g in doc["groups"]["groups"] if g["kind"] == "item").update(capacity=4))
     source = _net(pack, "L0_items", seed=1, random_identities=True)
     target = _net(wider, "L0_items", seed=2, random_identities=False)
     assert target[0].get_type("variable_element").capacity > source[0].get_type("variable_element").capacity
@@ -218,8 +258,8 @@ def test_item_profile_rows_carry_across_item_capacity(tmp_path: Path) -> None:
     report = _load(source, target, "strict_complete")
 
     assert report.is_clean
-    assert report.carried_keys["variable_element"] == ("cell:charge", "energy")
-    assert torch.equal(_row(*target, "variable_element", "cell:charge"), _row(*source, "variable_element", "cell:charge"))
+    assert report.carried_keys["variable_element"] == ("battery:charge", "energy")
+    assert torch.equal(_row(*target, "variable_element", "battery:charge"), _row(*source, "variable_element", "battery:charge"))
 
 
 # --------------------------------------------------------------------------- traits by name
@@ -229,11 +269,11 @@ def _renamed_trait_pack(tmp_path: Path) -> Path:
     """trait_roles_b with lost_to_hazards renamed: the second trait's position is unchanged."""
     pack = _copy(tmp_path, ROLES_B, "renamed")
 
-    def rename(variables):
-        traits = variables["traits"]
+    def rename(document):
+        traits = document["groups"]["member_traits"]
         traits["worn_by_hazards"] = traits.pop("lost_to_hazards")
 
-    _edit_variables(pack, rename)
+    _edit_groups(pack, rename)
     return pack
 
 
@@ -347,3 +387,83 @@ def test_compiled_traits_must_match_the_trait_vectors() -> None:
     identities["source_traits"] = {}
     with pytest.raises(ValueError, match=r"source trait vectors .* disagree with its compiled traits"):
         load_token_network_state_by_type_with_policy(target[1], source[1].state_dict(), parameter_policy="partial", **identities)
+
+
+def _published_report(donor: Path, receiver: Path, level: str, policy: str) -> dict:
+    def identity(pack):
+        return TransferIdentity.from_universe(UniverseCompiler().compile(pack, use_cache=False, write_cache=False), level)
+
+    params = _load(_net(donor, level, seed=1, random_identities=True), _net(receiver, level, seed=2, random_identities=False), policy)
+    provenance = TransferProvenance(donor, "donor", 1, 1, "execution", "parameters", donor / "metrics.db", "digest")
+    report = TransferReport(provenance, identity(donor), identity(receiver), (), params, policy, "fresh_target", ())
+    return json.loads(json.dumps(report, cls=_ReportEncoder))
+
+
+def test_item_selectors_carry_by_key_on_reorder_and_resize(tmp_path: Path) -> None:
+    donor = selector_pack(tmp_path / "before")
+    receiver = selector_pack(tmp_path / "after")
+
+    def reorder(doc):
+        groups = doc["groups"]["groups"]
+        next(group for group in groups if group["name"] == "battery")["capacity"] = 4
+        groups.reverse()
+
+    _edit_groups(receiver, reorder)
+    source = _net(donor, ITEMS_LEVEL, seed=1, random_identities=True)
+    target = _net(receiver, ITEMS_LEVEL, seed=2, random_identities=False)
+    assert identity_table_keys(source[0])["item"] != identity_table_keys(target[0])["item"]
+    report = _load(source, target, "strict_complete")
+    assert report.is_clean
+    assert report.carried_keys["item"] == ("*", "battery", "pearl")
+    for label in report.carried_keys["item"]:
+        assert torch.equal(_row(*target, "item", label), _row(*source, "item", label))
+    published = _published_report(donor, receiver, ITEMS_LEVEL, "strict_complete")
+    assert published["group_changes"] == published["trait_changes"] == []
+
+
+@pytest.mark.parametrize("rename", [True, False])
+def test_item_rename_or_identity_change_is_explicit_and_strict_refuses(tmp_path: Path, rename: bool) -> None:
+    donor = selector_pack(tmp_path / "before")
+    receiver = selector_pack(tmp_path / "after", observed=("battery", "pearl") if rename else ("battery",))
+    if rename:
+        for path in receiver.rglob("*.yaml"):
+            path.write_text(re.sub(r"\bpearl\b", "shell", path.read_text()))
+    source = _net(donor, ITEMS_LEVEL, seed=1, random_identities=True)
+    target = _net(receiver, ITEMS_LEVEL, seed=2, random_identities=False)
+    with pytest.raises(ValueError, match="different `item` identities"):
+        _load(source, target, "strict_complete")
+    report = _published_report(donor, receiver, ITEMS_LEVEL, "partial")
+    assert report["parameters"]["dropped_keys"]["item"] == ["pearl"]
+    assert report["parameters"]["cold_keys"]["item"] == (["shell"] if rename else [])
+    assert report["group_changes"] == [
+        {"kind": "item", "name": "pearl", "before": "observed", "after": None if rename else "interchangeable"},
+        *([{"kind": "item", "name": "shell", "before": None, "after": "observed"}] if rename else []),
+    ]
+
+
+def test_item_membership_and_shared_entry_changes_survive_strict_transfer(tmp_path: Path) -> None:
+    donor = selector_pack(tmp_path / "before", traits={"shiny": ["pearl"]})
+    receiver = selector_pack(tmp_path / "after", traits={"shiny": ["battery"]})
+    for path in receiver.rglob("*.yaml"):
+        path.write_text(re.sub(r"\btwig\b", "stick", path.read_text()))
+    report = _published_report(donor, receiver, ITEMS_LEVEL, "strict_complete")
+    assert report["parameters"]["carried_traits"]["item"] == ["shiny"]
+    assert report["trait_changes"] == [{"token_type": "item", "name": "shiny", "added": ["battery"], "removed": ["pearl"]}]
+    assert report["group_changes"] == [
+        {"kind": "item", "name": "stick", "before": None, "after": "interchangeable"},
+        {"kind": "item", "name": "twig", "before": "interchangeable", "after": None},
+    ]
+    source = _net(donor, ITEMS_LEVEL, seed=1, random_identities=True)
+    target = _net(receiver, ITEMS_LEVEL, seed=2, random_identities=False)
+    raw = load_token_network_state_by_type(target[1], source[1].state_dict())
+    assert "encoder.slot_embeddings.item" in raw.dropped_parameters
+    assert torch.count_nonzero(_row(*target, "item", "pearl")) == 0
+    assert torch.equal(_trait(target[1], "item", "shiny"), _trait(source[1], "item", "shiny"))
+
+
+def test_effect_membership_changes_are_reported_even_with_no_parameter_change(tmp_path: Path) -> None:
+    receiver = _copy(tmp_path, ROLES_A, "receiver")
+    path = receiver / "effects.yaml"
+    path.write_text(path.read_text().replace("protective: [shielded]", "protective: [fatigued]"))
+    report = _published_report(ROLES_A, receiver, ROLES_LEVEL, "strict_complete")
+    assert report["trait_changes"] == [{"token_type": "effect", "name": "protective", "added": ["fatigued"], "removed": ["shielded"]}]

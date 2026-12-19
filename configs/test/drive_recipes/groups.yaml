@@ -1,0 +1,104 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+    - name: agent
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        # vfs_variable recipes read a declared variable by name.
+        - id: energy
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 0.8
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Energy, bounded to [0, 1]
+        - id: health
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 0.6
+          bounds: [0.0, 1.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+          description: Health, bounded to [0, 1]
+        - id: money
+          expression: null
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          semantic_type: custom
+          exposed_to: [agent]
+          initial_value: 10.0
+          bounds: [0.0, 100.0]
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 100.0}
+          description: "Money, bounded to [0, 100]: recipes read it through fraction()"
+        - id: stash
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          exposed_to: []
+          expression: 0.5 * fraction(money)
+          initial_value: 0.0
+          bounds: null
+        - id: rested
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: bool
+          lifetime: episode
+          exposed_to: []
+          expression: energy >= 0.5
+          initial_value: false
+          bounds: null
+        - id: sleep_streak
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          exposed_to: []
+          expression: where(interacted("SLEEP"), lag(sleep_streak, 1) + 1, 0)
+          initial_value: 0.0
+          bounds: null
+        - id: used_eat
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          exposed_to: []
+          expression: max(lag(used_eat, 1), where(interacted("EAT"), 1.0, 0.0))
+          initial_value: 0.0
+          bounds: null
+        - id: used_sleep
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          exposed_to: []
+          expression: max(lag(used_sleep, 1), where(interacted("SLEEP"), 1.0, 0.0))
+          initial_value: 0.0
+          bounds: null
+        - id: used_work
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          type: scalar
+          lifetime: episode
+          exposed_to: []
+          expression: max(lag(used_work, 1), where(interacted("WORK"), 1.0, 0.0))
+          initial_value: 0.0
+          bounds: null
+    - {name: EAT, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: SLEEP, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: WORK, kind: affordance, capacity: 1, identity: observed, members: []}

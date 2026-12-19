@@ -16,7 +16,7 @@ def _schema(scope: VariableScope | None, ref: str = "food.energy"):
         "variable_element",
         (SlotBinding(slot_index=0, filler_kind="static", filler_ref=ref, scope=scope),),
         slot_context_payloads=((0.0,) * len(PAYLOAD_SCHEMAS["variable_element"]),),
-        effect_catalog_contexts=(),
+        catalog_contexts=(),
     )
 
 
@@ -61,7 +61,7 @@ def test_non_variable_binding_requires_null_scope():
             "self",
             (SlotBinding(slot_index=0, filler_kind="static", filler_ref="self", scope=VariableScope.AGENT),),
             slot_context_payloads=((0.0,) * len(PAYLOAD_SCHEMAS["self"]),),
-            effect_catalog_contexts=(),
+            catalog_contexts=(),
         )
 
 

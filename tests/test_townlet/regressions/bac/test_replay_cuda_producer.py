@@ -24,6 +24,7 @@ import pytest
 import torch
 
 from townlet.exploration.rng_custody import LocalCUDAGate, process_rng_domain
+from townlet.training import per_sampling
 from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
 from townlet.training.replay_buffer import ReplayBuffer
 from townlet.training.replay_contract import FlatReplayRequest, PreparedReplay, PrioritizedReplayPolicy, UniformReplayPolicy
@@ -55,7 +56,15 @@ def _owner(family: str, device: torch.device) -> ReplayBuffer | PrioritizedRepla
     if family == "flat":
         return ReplayBuffer(capacity=4, device=device)
     assert family == "per"
-    return PrioritizedReplayBuffer(capacity=4, alpha=1.0, beta=0.0, beta_annealing=False, device=device)
+    return PrioritizedReplayBuffer(
+        capacity=4,
+        alpha=1.0,
+        beta=0.0,
+        beta_annealing=False,
+        device=device,
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
+    )
 
 
 def _rows() -> dict[str, torch.Tensor]:
@@ -237,51 +246,9 @@ def test_flat_sampling_preserves_selected_cpu_torch_stream(adapter: str, monkeyp
         _assert_numpy_state(np.random.get_state(), numpy_before)
 
 
-def test_per_direct_retains_vectorized_global_law_with_owned_sampler(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Configuring owned sampling must not reroute the public direct adapter."""
-    rows = _rows()
-    np.random.seed(113)
-    oracle = np.random.RandomState()
-    oracle.set_state(np.random.get_state())
-    expected_indices = oracle.choice(4, 2, p=np.array([0.25, 0.25, 0.25, 0.25]), replace=False)
-    torch_before = torch.get_rng_state().clone()
-    with monkeypatch.context() as scoped:
-        scoped.setattr(torch, "cuda", _NoCUDA())
-        owner = PrioritizedReplayBuffer(capacity=4, alpha=1.0, beta=0.0, beta_annealing=False, device=torch.device("cpu"))
-        _push(owner, rows, recorded=True)
-        owner.configure_sampling(sampling_mode="successive_without_replacement", rng=np.random.default_rng(81), origin="authored")
-        sampler_before = owner.serialize()["sampling_rng"]
-        result = owner.sample(2, lineage=None)
-        assert np.array_equal(result["indices"], expected_indices)
-        assert torch.equal(result["weights"], torch.ones(2, dtype=torch.float32))
-        _assert_selected_rows(result, rows, torch.from_numpy(expected_indices))
-        _assert_tree_equal(owner.serialize()["sampling_rng"], sampler_before)
-        _assert_numpy_state(np.random.get_state(), oracle.get_state())
-        assert torch.equal(torch.get_rng_state(), torch_before)
-
-
-def test_per_batch_external_sampler_retains_vectorized_global_law(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The qualified external sampler keeps the actual vectorized NumPy law."""
-    rows = _rows()
-    np.random.seed(307)
-    oracle = np.random.RandomState()
-    oracle.set_state(np.random.get_state())
-    expected_indices = oracle.choice(4, 2, p=np.array([0.25, 0.25, 0.25, 0.25]), replace=False)
-    torch_before = torch.get_rng_state().clone()
-    with monkeypatch.context() as scoped:
-        scoped.setattr(torch, "cuda", _NoCUDA())
-        owner = _owner("per", torch.device("cpu"))
-        _push(owner, rows, recorded=True)
-        batch = owner.sample_batch(_request("per"), lineage=None)
-        assert np.array_equal(batch.sampling.indices, expected_indices)
-        assert torch.equal(batch.observations, rows["observations"][torch.from_numpy(expected_indices)])
-        assert torch.equal(batch.weights, torch.ones(2, dtype=torch.float64))
-        _assert_numpy_state(np.random.get_state(), oracle.get_state())
-        assert torch.equal(torch.get_rng_state(), torch_before)
-
-
-def test_per_batch_owned_sampler_retains_residual_draw_law(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Qualified owned successive sampling draws once per residual support."""
+@pytest.mark.parametrize("adapter", ["sample", "sample_batch", "reconfigured"])
+def test_per_owned_sampler_retains_residual_draw_law(adapter: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both public routes draw once per residual support without touching global streams."""
     rows = _rows()
     configured = np.random.default_rng(919)
     configured_before = copy.deepcopy(configured.bit_generator.state)
@@ -294,15 +261,30 @@ def test_per_batch_owned_sampler_retains_residual_draw_law(monkeypatch: pytest.M
     torch_before = torch.get_rng_state().clone()
     with monkeypatch.context() as scoped:
         scoped.setattr(torch, "cuda", _NoCUDA())
-        owner = PrioritizedReplayBuffer(capacity=4, alpha=1.0, beta=0.0, beta_annealing=False, device=torch.device("cpu"))
+        owner = PrioritizedReplayBuffer(
+            capacity=4,
+            alpha=1.0,
+            beta=0.0,
+            beta_annealing=False,
+            device=torch.device("cpu"),
+            sampling_mode=per_sampling.SUCCESSIVE,
+            rng=configured if adapter != "reconfigured" else np.random.default_rng(10),
+        )
         _push(owner, rows, recorded=True)
-        owner.configure_sampling(sampling_mode="successive_without_replacement", rng=configured, origin="authored")
-        batch = owner.sample_batch(_request("per"), lineage=None)
-        assert np.array_equal(batch.sampling.indices, expected_indices)
-        assert np.array_equal(batch.sampling.conditional_draw_probabilities, np.array([0.25, 1.0 / 3.0]))
-        assert torch.equal(batch.unit_ids, torch.from_numpy(expected_indices))
-        assert torch.equal(batch.observations, rows["observations"][torch.from_numpy(expected_indices)])
-        assert torch.equal(batch.weights, torch.ones(2, dtype=torch.float64))
+        if adapter == "reconfigured":
+            owner.configure_sampling(sampling_mode=per_sampling.SUCCESSIVE, rng=configured, origin="authored")
+        if adapter == "sample":
+            result = owner.sample(2, lineage=None)
+            assert np.array_equal(result["indices"], expected_indices)
+            assert torch.equal(result["weights"], torch.ones(2, dtype=torch.float32))
+            _assert_selected_rows(result, rows, torch.from_numpy(expected_indices))
+        else:
+            batch = owner.sample_batch(_request("per"), lineage=None)
+            assert np.array_equal(batch.sampling.indices, expected_indices)
+            assert np.array_equal(batch.sampling.conditional_draw_probabilities, np.array([0.25, 1.0 / 3.0]))
+            assert torch.equal(batch.unit_ids, torch.from_numpy(expected_indices))
+            assert torch.equal(batch.observations, rows["observations"][torch.from_numpy(expected_indices)])
+            assert torch.equal(batch.weights, torch.ones(2, dtype=torch.float64))
         _assert_tree_equal(owner.serialize()["sampling_rng"]["state"], oracle.bit_generator.state)
         _assert_tree_equal(configured.bit_generator.state, configured_before)
         _assert_numpy_state(np.random.get_state(), numpy_before)
@@ -775,7 +757,7 @@ def test_clean_body_error_keeps_identity_and_owner_health(
         elif family == "flat":
             scoped.setattr(torch, "randperm", fail)
         else:
-            scoped.setattr(np.random, "choice", fail)
+            scoped.setattr(per_sampling, "sample_float32_units", fail)
         simulated_cuda.events.clear()
         with pytest.raises(ValueError) as caught:
             if local:
@@ -1389,7 +1371,15 @@ def test_early_cpu_refusal_does_not_plan_unused_cuda_target(
             if family == "flat":
                 owner = ReplayBuffer(capacity=5, device=torch.device("cpu"))
             else:
-                owner = PrioritizedReplayBuffer(capacity=5, alpha=1.0, beta=0.0, beta_annealing=False, device=torch.device("cpu"))
+                owner = PrioritizedReplayBuffer(
+                    capacity=5,
+                    alpha=1.0,
+                    beta=0.0,
+                    beta_annealing=False,
+                    device=torch.device("cpu"),
+                    sampling_mode="successive_without_replacement",
+                    rng=np.random.default_rng(10),
+                )
             owner.device = torch.device("cuda:3")
             with pytest.raises(ValueError, match="capacity"):
                 owner.validate_serialized(incoming, expected_obs_dim=2)
@@ -1473,7 +1463,15 @@ def _capacity_refusal_fixture(family: str) -> tuple:
     if family == "flat":
         target = ReplayBuffer(capacity=5, device=torch.device("cpu"))
     else:
-        target = PrioritizedReplayBuffer(capacity=5, alpha=1.0, beta=0.0, beta_annealing=False, device=torch.device("cpu"))
+        target = PrioritizedReplayBuffer(
+            capacity=5,
+            alpha=1.0,
+            beta=0.0,
+            beta_annealing=False,
+            device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
+        )
     target.device = torch.device("cuda:3")
     return target, incoming
 

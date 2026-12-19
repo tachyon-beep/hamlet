@@ -17,7 +17,6 @@ from tests.test_townlet.regressions.bac import test_population_restore as native
 from tests.test_townlet.regressions.bac.test_population_restore import assert_equal, runner
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority
 from townlet.config.exploration_policy import ExplorationRuntime
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.checkpoint_utils import load_checkpoint_for_mode, persist_checkpoint_digest, stamp_checkpoint_boundary
@@ -38,25 +37,25 @@ def configure(pack, *, interval=1, steps=5, private=False):
     learner = yaml.safe_load(path.read_text())
     learner["learner"]["behaviour"].update(start=0.8, decay=0.5)
     path.write_text(yaml.safe_dump(learner, sort_keys=False))
-    path = level / "curriculum.yaml"
-    curriculum = yaml.safe_load(path.read_text())
-    curriculum["curriculum"]["episode"]["time_limit"] = steps
-    path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    path = level / "level.yaml"
+    level_doc = yaml.safe_load(path.read_text())
+    level_doc["level"]["episode"]["time_limit"] = steps
+    path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     path = level / "run.yaml"
     run = yaml.safe_load(path.read_text())
     run["run"]["envelope"]["checkpoint_interval"] = interval
     path.write_text(yaml.safe_dump(run, sort_keys=False))
     if private:
-        drive_path = level / "drive.yaml"
-        drive = yaml.safe_load(drive_path.read_text())
-        drive["drive"]["intrinsic"]["scope"] = "per_world"
-        drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+        learner_path = level / "learner.yaml"
+        learner_doc = yaml.safe_load(learner_path.read_text())
+        learner_doc["learner"]["intrinsic"]["scope"] = "per_world"
+        learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
 
 
 def published(target):
     run_id = target.training_run.run_id
     result = []
-    for path in sorted(run_directory(target.checkpoint_dir, run_id).glob("checkpoint_ep*.pt")):
+    for path in sorted(run_directory(target.checkpoint_dir, run_id).glob("checkpoint_save*.pt")):
         assert path.with_suffix(".pt.sha256").read_text().strip() == hashlib.sha256(path.read_bytes()).hexdigest()
         payload = load_checkpoint_for_mode(path, source_run_id=run_id, requested_mode="learned_fresh_episode")
         result.append((CheckpointBoundary.validate(payload), path, payload))
@@ -409,7 +408,7 @@ def test_numeric_selected_run_load_and_failed_publication_retry(pack, tmp_path, 
                 checkpoint_sequence=99999,
                 save_reason="final",
             )
-            path = checkpoint_path(published_root, run_id=run_id, sequence=99999)
+            path = checkpoint_path(published_root, run_id=run_id, sequence=99999, next_episode=0)
             torch.save(payload, path)
             persist_checkpoint_digest(path)
         elif save_reason == "periodic":
@@ -421,7 +420,7 @@ def test_numeric_selected_run_load_and_failed_publication_retry(pack, tmp_path, 
             before = target.population.capture_native_checkpoint_data(mode="completed_boundary")
             with pytest.raises(ValueError, match="digest|integrity|SHA256"):
                 target.save_checkpoint()
-            assert not checkpoint_path(published_root, run_id=run_id, sequence=100001).exists()
+            assert not checkpoint_path(published_root, run_id=run_id, sequence=100001, next_episode=1).exists()
             assert_equal(target.population.capture_native_checkpoint_data(mode="completed_boundary"), before)
             sidecar.write_bytes(original)
             assert target.save_checkpoint() is None
@@ -438,7 +437,9 @@ def test_numeric_selected_run_load_and_failed_publication_retry(pack, tmp_path, 
             ref = select_latest_checkpoint(published_root, run_id=run_id)
             assert ref.sequence == 100002 and ref.next_episode == 1
             before = load_checkpoint_for_mode(
-                checkpoint_path(published_root, run_id=run_id, sequence=99999), source_run_id=run_id, requested_mode="learned_fresh_episode"
+                checkpoint_path(published_root, run_id=run_id, sequence=99999, next_episode=0),
+                source_run_id=run_id,
+                requested_mode="learned_fresh_episode",
             )
             learned = load_checkpoint_for_mode(ref.path, source_run_id=run_id, requested_mode="learned_fresh_episode")
             assert any(
@@ -507,7 +508,6 @@ def test_budget_below_first_step_keeps_genuine_initial_donor(pack, tmp_path):
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=1,
         max_environment_steps=1,
-        world_roster=WorldRosterDeclaration(("left", "right")),
         level_name="L0_0_minimal",
     ) as target:
         target.run()

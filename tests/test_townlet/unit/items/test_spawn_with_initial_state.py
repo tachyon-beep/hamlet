@@ -5,7 +5,6 @@ import torch
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
-    ItemInteractionsConfig,
     ItemsCatalogConfig,
     ItemTypeConfig,
 )
@@ -15,9 +14,12 @@ from townlet.vfs.registry import VariableRegistry
 
 def _catalog(item_types):
     return ItemsCatalogConfig(
+        collections=(),
+        projection=None,
+        actions=[],
         version="1.0",
         item_types=item_types,
-        max_items_per_agent=3,
+        arena_capacity=10,
         max_items_in_world=10,
     )
 
@@ -72,19 +74,14 @@ def test_spawn_item_with_initial_state():
     catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 id="sword",
                 name="Sword",
                 icon="🗡️",
-                tags=["weapon"],
-                vfs_profile="weapon",
+                item_profile="weapon",
                 duration=None,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                programs={},
             )
         ]
     )
@@ -109,7 +106,7 @@ def test_spawn_item_with_initial_state():
     )
 
     assert item is not None
-    assert item.vfs_profile == "weapon"  # Profile assigned from config
+    assert item.item_profile == "weapon"  # Profile assigned from config
     assert item.vfs_index == 0  # First VFS slot allocated
 
     # Verify profile mapping was created during initialization
@@ -155,19 +152,14 @@ def test_spawn_item_without_initial_state_uses_defaults():
     catalog = _catalog(
         [
             ItemTypeConfig(
-                exclusive=True,
+                capacity=10,
                 id="sword",
                 name="Sword",
                 icon="🗡️",
-                tags=["weapon"],
-                vfs_profile="weapon",
+                item_profile="weapon",
                 duration=None,
                 cooldown=None,
-                interactions=ItemInteractionsConfig(
-                    on_pickup=[],
-                    on_use=[],
-                    on_drop=[],
-                ),
+                programs={},
             )
         ]
     )
@@ -191,7 +183,7 @@ def test_spawn_item_without_initial_state_uses_defaults():
     )
 
     assert item is not None
-    assert item.vfs_profile == "weapon"  # Profile assigned
+    assert item.item_profile == "weapon"  # Profile assigned
     assert item.vfs_index == 0  # First VFS slot
 
     # Verify profile mapping exists

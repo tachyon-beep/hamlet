@@ -39,9 +39,10 @@ RECURRENT_SLOTS = {
         "token_embed_dim": 32,
         "aggregator": {"type": "mean"},
         "slot_identity": "learned",
+        "item_join": "coordinates",
     },
     "memory": {"type": "lstm", "hidden_size": 64, "num_layers": 1, "dropout": 0.0},
-    "head": {"type": "q", "hidden": [64]},
+    "head": {"type": "q", "hidden": [64], "activation": "relu", "layer_norm": True, "dropout": 0.0},
 }
 
 
@@ -60,7 +61,7 @@ def _author(tmp_path: Path, *, recurrent: bool) -> tuple[Path, str]:
     documents = read_level_documents(level_dir)
     documents["run"]["identity"]["worlds"] = 8
     documents["run"]["identity"]["episodes"] = EPISODES
-    documents["curriculum"]["episode"]["time_limit"] = 40
+    documents["level"]["episode"]["time_limit"] = 40
     documents["learner"]["replay"]["batch_size"] = 12
     documents["learner"]["replay"]["min_size"] = 16
     documents["learner"]["update"]["train_frequency"] = 4
@@ -74,7 +75,6 @@ def _train(pack: str, level: str, output: str, recurrent: bool) -> None:
     """Runs in the child process: a short real training run on CUDA."""
     from unittest.mock import patch
 
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
     from townlet.population.vectorized import VectorizedPopulation
 
@@ -87,7 +87,6 @@ def _train(pack: str, level: str, output: str, recurrent: bool) -> None:
 
     with patch.object(VectorizedPopulation, "_initialize", new=initialize):
         with DemoRunner(
-            world_roster=WorldRosterDeclaration(tuple(f"gpu-{i}" for i in range(8))),
             config_dir=Path(pack),
             db_path=Path(output).with_suffix(".sqlite"),
             checkpoint_dir=Path(output),

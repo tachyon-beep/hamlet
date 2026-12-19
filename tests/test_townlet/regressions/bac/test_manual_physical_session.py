@@ -416,13 +416,13 @@ def test_reentrant_callback_cannot_enter_another_manual_vector(compiled, monkeyp
     original = rig.env._action_executor.move
     attempted = []
 
-    def observe(actual_actions):
+    def observe(actual_actions, selections):
         with pytest.raises(ValueError):
             session.step(accepted=rig.accepted, actions=actual_actions)
         with pytest.raises(ValueError):
             rig.env.get_action_masks()
         attempted.append(True)
-        return original(actual_actions)
+        return original(actual_actions, selections)
 
     monkeypatch.setattr(rig.env._action_executor, "move", observe)
     assert advance(rig, session).physical_tick == 1
@@ -455,7 +455,7 @@ def test_wrong_thread_session_refuses_before_waiting_while_ordinary_env_reader_w
         finally:
             reader_finished.set()
 
-    def observe(actual_actions):
+    def observe(actual_actions, selections):
         misuse = threading.Thread(target=wrong_thread, daemon=True)
         misuse.start()
         assert refused.wait(2), "wrong-thread session use must refuse before ENV lock work"
@@ -465,7 +465,7 @@ def test_wrong_thread_session_refuses_before_waiting_while_ordinary_env_reader_w
         reader.start()
         assert reader_started.wait(2)
         assert not reader_finished.wait(0.05), "ordinary reader must wait for the physical vector"
-        return original(actual_actions)
+        return original(actual_actions, selections)
 
     monkeypatch.setattr(rig.env._action_executor, "move", observe)
     assert advance(rig, session).physical_tick == 1
@@ -599,7 +599,14 @@ def test_retirement_cancels_real_pending_b_work_once_and_preserves_a_work(compil
     assert scheduler is not None
     assert not scheduler.pending
     scheduler.schedule(
-        commands=(), delay_ticks=100, scope="agent", entity_id=0, context_overrides={}, base_tick=rig.env.global_tick, effect_instance=None
+        commands=(),
+        delay_ticks=100,
+        scope="agent",
+        entity_id=0,
+        context_overrides={},
+        base_tick=rig.env.global_tick,
+        effect_instance=None,
+        world=0,
     )
     a_pending = pending_items(scheduler)
     assert len(a_pending) == 1
@@ -607,7 +614,14 @@ def test_retirement_cancels_real_pending_b_work_once_and_preserves_a_work(compil
     assert (a_item.scope, a_item.entity_id) == ("agent", 0)
     assert not a_item.commands
     scheduler.schedule(
-        commands=(), delay_ticks=100, scope="agent", entity_id=1, context_overrides={}, base_tick=rig.env.global_tick, effect_instance=None
+        commands=(),
+        delay_ticks=100,
+        scope="agent",
+        entity_id=1,
+        context_overrides={},
+        base_tick=rig.env.global_tick,
+        effect_instance=None,
+        world=1,
     )
     assert [(item.scope, item.entity_id) for item in pending_items(scheduler)] == [("agent", 0), ("agent", 1)]
     original = scheduler.cancel
@@ -644,7 +658,8 @@ class LocalTemporalController:
             drive,
             behaviour=level.learner.behaviour,
             worlds=level.run.identity.worlds,
-            max_episode_length=level.curriculum.curriculum.episode.time_limit,
+            progress_measure="episode_length",
+            progress_better="higher",
         )
         ids, seed = ("A", "B"), 701
         self.env = VectorizedHamletEnv(
@@ -743,6 +758,7 @@ def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(mon
             context_overrides={},
             effect_instance=None,
             base_tick=scheduler.current_tick,
+            world=lane,
         )
     assert set(scheduler.pending) == {4}
     a_item, b_item = pending_items(scheduler)

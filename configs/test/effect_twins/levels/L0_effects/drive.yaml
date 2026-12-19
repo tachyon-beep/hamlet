@@ -14,5 +14,3 @@ drive:
     kind: step
     when: 'true'
     value: 'clamp(0.01 * (1.0 - distance_to_affordance("BED") / 5.0), 0.0, 0.01)'
-  intrinsic:
-    strategy: none

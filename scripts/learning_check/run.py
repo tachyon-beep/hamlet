@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""Train agents, evaluate them against baselines, and compare the two Delirium drives.
+r"""Compare trained checkpoints with declared baselines and measure the Delirium contrast.
 
     OMP_NUM_THREADS=1 python scripts/learning_check/run.py --repo . --out path/to/results \
         --gpus "" --jobs 12
@@ -7,19 +7,20 @@ r"""Train agents, evaluate them against baselines, and compare the two Delirium 
 Each (arm, seed) pipeline trains, then evaluates all three policies. Up to ``--jobs`` pipelines
 run at once, each using the least-loaded GPU in ``--gpus``. Pass an empty GPU list for CPU runs.
 
-The orchestrator uses the standard library. Workers use the same Python interpreter by default
-and set PYTHONPATH to <repo>/src. Each pipeline uses a copy of the default curriculum under
-<out>/<arm>/seed<N>/pack with its own run seed. The treatment arm uses L0_5's drive in L0_0.
+Workers use the same Python interpreter by default and set PYTHONPATH to <repo>/src.
+Each pipeline uses a copy of the default curriculum under <out>/<arm>/seed<N>/pack
+with its own run seed. The treatment swaps L0_5's drive and curiosity into L0_0.
 Re-running the same experiment with the same --out skips finished steps. See PROTOCOL.md for the details.
 """
 
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
+import math
 import os
-import re
 import shutil
 import statistics
 import subprocess
@@ -28,20 +29,38 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory, mkdtemp
+
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.learning_check import evidence
 
 HERE = Path(__file__).resolve().parent
+LEARNING_CHECK_SCHEMA = "learning-check-v3"
 
-# arm name -> (level, drive source level or None). AB_TREATMENT is L0_0's world with L0_5's drive.
+# Arm name -> (physical level, optional source of the three Delirium reward settings).
 ARMS = {
     "L0_0_minimal": ("L0_0_minimal", None),
     "L0_5_dual_resource": ("L0_5_dual_resource", None),
     "L1_full_observability": ("L1_full_observability", None),
-    "L0_0_drive_L0_5": ("L0_0_minimal", "L0_5_dual_resource"),
+    "L0_0_delirium_L0_5": ("L0_0_minimal", "L0_5_dual_resource"),
 }
 Q1_ARMS = ("L0_0_minimal", "L0_5_dual_resource", "L1_full_observability")
-AB = ("L0_0_minimal", "L0_0_drive_L0_5")  # (control: own drive, treatment: L0_5's drive)
+AB = ("L0_0_minimal", "L0_0_delirium_L0_5")
 POLICIES = ("trained", "random", "wait")
+BASELINES = {
+    "trained": None,
+    "random": {"name": "random", "kind": "uniform_legal"},
+    "wait": {"name": "wait", "kind": "constant", "action": "WAIT"},
+}
+MEASURE = "episode_length"
+DECLARATION = {
+    "source": {"episode": "live_transitions", "stat": "final"},
+    "aggregate": {"over": "worlds", "by": "mean"},
+    "better": "higher",
+    "empty": None,
+}
 
 
 def log(msg: str) -> None:
@@ -105,25 +124,55 @@ def check_experiment(out: Path, fingerprint: dict) -> None:
         raise SystemExit(f"Experiment differs from {path} (old -> new):\n" + "\n".join(differences) + f"\n{guidance}")
 
 
-def prepare_pack(repo: Path, dest: Path, level: str, seed: int, drive_from: str | None) -> int:
-    """Copy the pack (no compile cache), set the level's run seed, optionally swap the drive. Returns world count."""
-    if not dest.exists():
-        tmp = dest.with_name(dest.name + ".tmp")
-        shutil.rmtree(tmp, ignore_errors=True)
+def swap_delirium(pack: Path, level: str, source: str) -> None:
+    """The donor inherits its learner from the pack. Verify the three differences before copying."""
+    control = pack / "levels" / level
+    donor = pack / "levels" / source
+    for family in ("drive", "learner"):
+        target = control / f"{family}.yaml"
+        origin = donor / target.name
+        if not origin.exists():
+            origin = pack / target.name
+        before = yaml.safe_load(target.read_text())[family]
+        after = yaml.safe_load(origin.read_text())[family]
+        if family == "drive":
+            old = next(term for term in before["extrinsic"] if term["id"] == "alive")
+            new = next(term for term in after["extrinsic"] if term["id"] == "alive")
+            changes = [(old, new, "value")]
+        else:
+            changes = [(before["intrinsic"], after["intrinsic"], field) for field in ("weight", "base_weight")]
+        for old, new, key in changes:
+            if old.pop(key) == new.pop(key):
+                raise ValueError(f"Missing Delirium difference in {family}.{key}")
+        if before != after:
+            raise ValueError(f"Unexpected Delirium differences in {family}")
+        shutil.copyfile(origin, target)
+
+
+def pack_digest(pack: Path) -> str:
+    files = {
+        str(path.relative_to(pack)): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in pack.rglob("*")
+        if path.is_file() and ".compiled" not in path.parts
+    }
+    return hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+
+
+def prepare_pack(repo: Path, dest: Path, level: str, seed: int, source: str | None) -> None:
+    """Prepare a fresh snapshot and refuse a stale or edited snapshot on resume."""
+    with TemporaryDirectory(dir=dest.parent) as staging:
+        tmp = Path(staging) / "pack"
         shutil.copytree(repo / "configs/default_curriculum", tmp, ignore=shutil.ignore_patterns(".compiled"))
         run_yaml = tmp / "levels" / level / "run.yaml"
-        text = run_yaml.read_text()
-        new, n = re.subn(r"(\n\s+seed:\s*)\d+", rf"\g<1>{seed}", text, count=1)
-        if n != 1:
-            raise SystemExit(f"could not set run.identity.seed in {run_yaml}")
-        run_yaml.write_text(new)
-        if drive_from is not None:
-            shutil.copyfile(tmp / "levels" / drive_from / "drive.yaml", tmp / "levels" / level / "drive.yaml")
-        tmp.rename(dest)
-    m = re.search(r"\n\s+worlds:\s*(\d+)", (dest / "levels" / level / "run.yaml").read_text())
-    if not m:
-        raise SystemExit(f"no run.identity.worlds in {dest}")
-    return int(m.group(1))
+        document = yaml.safe_load(run_yaml.read_text())
+        document["run"]["identity"]["seed"] = seed
+        run_yaml.write_text(yaml.safe_dump(document, sort_keys=False))
+        if source is not None:
+            swap_delirium(tmp, level, source)
+        if not dest.exists():
+            tmp.rename(dest)
+        elif pack_digest(dest) != pack_digest(tmp):
+            raise SystemExit(f"Prepared pack differs from the requested experiment: {dest}")
 
 
 _GPU_LOCK = threading.Lock()
@@ -163,11 +212,18 @@ def worker(args: argparse.Namespace, script: str, argv: list[str], logfile: Path
         CUDA_DEVICE_ORDER="PCI_BUS_ID",
         CUDA_VISIBLE_DEVICES=gpu,
         PYTHONUNBUFFERED="1",
+        HAMLET_STUDY_JOBS=str(args.jobs),
     )
     t0 = time.monotonic()
     with logfile.open("w") as fh:
         proc = subprocess.run(
-            [str(args.python), str(HERE / script), *argv], stdout=fh, stderr=subprocess.STDOUT, env=env, timeout=timeout, cwd=logfile.parent
+            [str(args.python), str(HERE / script), *argv],
+            stdout=fh,
+            stderr=subprocess.STDOUT,
+            env=env,
+            timeout=timeout,
+            cwd=logfile.parent,
+            pass_fds=(args.study_lock_fd,),
         )
     wall = time.monotonic() - t0
     if proc.returncode != 0:
@@ -185,12 +241,41 @@ def mean_sd(xs: list[float | None]) -> dict:
 
 
 def seed_metrics(report: dict) -> dict:
-    b = report["behaviour"]
+    """Use the declared episode aggregates, keeping their paired world samples auditable."""
+    if report.get("measure_declarations", {}).get(MEASURE) != DECLARATION:
+        raise ValueError(f"Missing or changed {MEASURE} declaration")
     worlds = report["worlds"]
+    ids = report["run"]["world_ids"]
+    expected = [(ep, world, ep) for ep in range(1, report["episodes"] + 1) for world in ids]
+    if [(w["episode"], w["world_id"], w["world_episode_seq"]) for w in worlds] != expected:
+        raise ValueError("Evaluation did not cover the ordered held-out worlds and episodes")
+    readings = []
+    for ep, record in enumerate(report["episode_measures"], 1):
+        batch = worlds[(ep - 1) * len(ids) : ep * len(ids)]
+        samples = [row["measures"][MEASURE] for row in batch]
+        reading = record["measures"][MEASURE]
+        if (
+            record["episode"] != ep
+            or reading["samples"] != len(ids)
+            or samples != [row["survival_steps"] for row in batch]
+            or reading["value"] != statistics.fmean(samples)
+        ):
+            raise ValueError(f"Inconsistent {MEASURE} samples in evaluation episode {ep}")
+        readings.append(reading["value"])
+    if len(readings) != report["episodes"]:
+        raise ValueError(f"Incomplete {MEASURE} episode aggregates")
+    b = report["behaviour"]
+    steps = b["totals"]["steps"]
+    if (b["meter"], b["affordance"], b["low_threshold"]) != ("energy", "SLEEP", 0.2):
+        raise ValueError("Unexpected Delirium diagnostic settings")
+    evidence.check_worlds(report)
     return {
         "return": report["summary"]["mean_metric_reward"],
-        "survival": report["summary"]["mean_survival_steps"],
-        "died_fraction": sum(w["end_reason"] == "done" for w in worlds) / len(worlds),
+        MEASURE: statistics.fmean(readings),
+        "success_rate": report["summary"]["success_rate"],
+        "failure_rate": report["summary"]["failure_rate"],
+        "cap_rate": sum(w["end_reason"] == "max_steps" for w in worlds) / len(worlds),
+        "wait_rate": sum(w["action_counts"].get("WAIT", 0) for w in worlds) / steps,
         "low_exposure": b["low_exposure"],
         "low_use_rate": b["low_use_rate"],
         "low_steps": b["totals"]["low_steps"],
@@ -202,21 +287,31 @@ def seed_metrics(report: dict) -> dict:
     }
 
 
+def paired_interval(diffs: list[float]) -> list[float] | None:
+    """Descriptive paired t interval for the three prespecified seed pairs only (df=2)."""
+    if len(diffs) != 3:
+        return None
+    center = statistics.fmean(diffs)
+    half = 4.302652729749464 * statistics.stdev(diffs) / math.sqrt(3)
+    return [center - half, center + half]
+
+
 def q1_verdict(arm: dict, metric: str) -> dict:
     trained = arm["trained"][metric]["per_seed"]
     baselines = {p: arm[p][metric]["mean"] for p in ("random", "wait")}
     best = max(baselines, key=lambda p: baselines[p])
     base = arm[best][metric]["per_seed"]
-    diffs = [t - b for t, b in zip(trained, base)]
+    diffs = [t - b for t, b in zip(trained, base, strict=True)]
     margin = statistics.fmean(diffs)
     noise = statistics.stdev(diffs) if len(diffs) > 1 else None
     every_seed = min(trained) > max(base)
-    passed = noise is not None and every_seed and margin > 2 * noise
+    passed = None if noise is None else every_seed and margin > 2 * noise
     return {
         "metric": metric,
         "best_baseline": best,
         "paired_diffs": diffs,
         "margin": margin,
+        "paired_interval_95": paired_interval(diffs),
         "noise_sd_of_paired_diffs": noise,
         "every_seed_beats_best_baseline_range": every_seed,
         "pass": passed,
@@ -224,20 +319,30 @@ def q1_verdict(arm: dict, metric: str) -> dict:
 
 
 def ab_contrast(control: dict, treatment: dict, metric: str) -> dict:
-    a = [x for x in control["trained"][metric]["per_seed"] if x is not None]
-    b = [x for x in treatment["trained"][metric]["per_seed"] if x is not None]
-    if len(a) < 2 or len(b) < 2:
-        return {"metric": metric, "defined": False, "reason": "fewer than two seeds with a defined value per arm"}
-    diff = statistics.fmean(a) - statistics.fmean(b)
+    paired = zip(control["trained"][metric]["per_seed"], treatment["trained"][metric]["per_seed"], strict=True)
+    pairs = [(x, y) for x, y in paired if x is not None and y is not None]
+    result = {"metric": metric, "pairs": len(pairs)}
+    if len(pairs) < 2:
+        return {**result, "defined": False, "reason": "fewer than two matched seeds with both values"}
+    a, b = zip(*pairs, strict=True)
+    diffs = [x - y for x, y in pairs]
+    diff = statistics.fmean(diffs)
     pooled = ((statistics.stdev(a) ** 2 + statistics.stdev(b) ** 2) / 2) ** 0.5
     separated = min(a) > max(b) or min(b) > max(a)
+    contrast = separated and abs(diff) > 2 * pooled
+    interpretation = "present" if contrast else "not detected"
+    if metric == "low_exposure" and max(a + b) == 0:
+        interpretation = "untested"
     return {
-        "metric": metric,
+        **result,
         "defined": True,
         "control_minus_treatment": diff,
+        "paired_diffs": diffs,
+        "paired_interval_95": paired_interval(diffs),
         "pooled_seed_sd": pooled,
         "ranges_separate": separated,
-        "contrast": separated and abs(diff) > 2 * pooled,
+        "contrast": contrast,
+        "interpretation": interpretation,
     }
 
 
@@ -246,6 +351,112 @@ def fmt(stat: dict | None, digits: int = 1) -> str:
         return "n/a"
     sd = "" if stat["sd"] is None else f" ± {stat['sd']:.{digits}f}"
     return f"{stat['mean']:.{digits}f}{sd}"
+
+
+def verify_training(summary: dict, level: str, seed: int, episodes: int, budget: int | None, full: bool) -> None:
+    if (
+        summary["status"] != "completed"
+        or summary["level"] != level
+        or summary["seed"] != seed
+        or summary["episodes_requested"] != episodes
+        or summary["max_world_steps"] != budget
+        or not 0 < summary["episodes_done"] <= episodes
+        or (budget is not None and summary["world_steps"] > budget)
+        or (
+            summary["episodes_done"] < episodes
+            and (budget is None or budget - summary["world_steps"] >= len(summary["training_world_ids"]))
+        )
+        or (full and summary["optimizer_updates"] <= 0)
+    ):
+        raise ValueError(f"Incomplete or different training run for {level} seed {seed}")
+    train = Path(summary["pack"]).parent / "train"
+    view = evidence.training_view(train / "metrics.db", len(summary["training_world_ids"]))
+    if (
+        view != summary["training_view"]
+        or view["status"] != "completed"
+        or view["rows"] != summary["episodes_done"]
+        or view["world_steps"] != summary["world_steps"]
+        or view["optimizer_updates"] != summary["optimizer_updates"]
+        or view["checkpoint_frontier"] != {"sequence": summary["checkpoint_sequence"], "next_episode": summary["episodes_done"]}
+    ):
+        raise ValueError(f"Committed training database disagrees with the receipt for {level} seed {seed}")
+    path = Path(summary["final_checkpoint"])
+    if not path.resolve().is_relative_to((train / "checkpoints").resolve()):
+        raise ValueError(f"Final checkpoint is outside the requested training run for {level} seed {seed}")
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if digest != summary["checkpoint_sha256"] or digest != path.with_suffix(".pt.sha256").read_text().strip():
+        raise ValueError(f"Final checkpoint digest differs from the training receipt for {level} seed {seed}")
+
+
+def check_report(results: dict, arm: str, policy: str, summary: dict, report: dict) -> dict:
+    """Compare a policy only on the intended checkpoint, cohort and declared protocol."""
+    run = report["run"]
+    seed = summary["seed"]
+    level = summary["level"]
+    checkpoint = report["policy"]["checkpoint"]
+    baseline = BASELINES[policy]
+    if (
+        checkpoint["sha256"] != summary["checkpoint_sha256"]
+        or checkpoint["path"] != summary["final_checkpoint"]
+        or checkpoint["training_epsilon"] != summary["training_epsilon"]
+        or checkpoint["sequence"] != summary["checkpoint_sequence"]
+        or checkpoint["next_episode"] != summary["episodes_done"]
+        or run["source_run_id"] != summary["source_run_id"]
+    ):
+        raise ValueError(f"Wrong source checkpoint for {arm} seed {seed} {policy}")
+    if (
+        report["schema"] != "policy-evaluation-v9"
+        or run["level"] != level
+        or report["episodes"] != results["eval_episodes"]
+        or report["seeds"] != {"training": seed, "evaluation": 1042}
+        or report["overrides"]
+        or report["policy"]["baseline"] != baseline
+        or report["policy"]["mode"] != ("greedy_eval" if baseline is None else baseline["kind"])
+        or report["epsilon"] != (0.01 if baseline is None else None)
+        or run["training_world_ids"] != summary["training_world_ids"]
+        or report["reward_metric"] != "extrinsic"
+        or report["episode_cap"] != 1000
+        or run["world_ids"] != ["eval0", "eval1"]
+        or set(run["world_ids"]).intersection(run["training_world_ids"])
+    ):
+        raise ValueError(f"Unexpected held-out evaluation for {arm} seed {seed} {policy}")
+    if report["behaviour"]["execution"]["versions"] != summary["execution"]["versions"]:
+        raise ValueError("Evaluation software versions differ from the training worker")
+    metrics = seed_metrics(report)
+    if baseline is not None:
+        # Physical inputs and legal-policy draws do not depend on the training
+        # seed or reward treatment. Compare actions and durations, never payouts.
+        trajectory = [(w["episode"], w["world_id"], w["survival_steps"], w["action_counts"]) for w in report["worlds"]]
+        digest = hashlib.sha256(json.dumps(trajectory, sort_keys=True).encode()).hexdigest()
+        if results.setdefault("baseline_hashes", {}).setdefault(f"{level}/{policy}", digest) != digest:
+            raise ValueError(f"Fixed baseline actions or lengths changed for {level} {policy}")
+    cohort = {
+        "world_ids": run["world_ids"],
+        "training_world_ids": run["training_world_ids"],
+        "seed": report["seeds"]["evaluation"],
+        "episode_cap": report["episode_cap"],
+        "measure": MEASURE,
+        "measure_declarations": report["measure_declarations"],
+        **{key: report[key] for key in ("evaluation_hash", "evaluation_worlds_hash", "measures_hash")},
+    }
+    if results.setdefault("held_out", cohort) != cohort:
+        raise ValueError("Held-out worlds, measures or evaluation declarations differ across policies")
+    if results["world_identity"].setdefault(level, run["world_identity"]) != run["world_identity"]:
+        raise ValueError(f"Physical worlds differ across evaluations of {level}")
+    if results["reward_identity"].setdefault(arm, report["reward_identity"]) != report["reward_identity"]:
+        raise ValueError(f"Reward settings differ within {arm}")
+    return metrics
+
+
+def preserve_incomplete(base: Path) -> None:
+    """Retain interrupted evidence, and never attach its reports to a new checkpoint."""
+    leftovers = [base / "train", base / "train.log", *base.glob("eval_*")]
+    if any(path.exists() for path in leftovers):
+        saved = Path(mkdtemp(prefix="incomplete-", dir=base))
+        for path in leftovers:
+            if path.exists():
+                path.rename(saved / path.name)
 
 
 def main() -> int:
@@ -266,7 +477,7 @@ def main() -> int:
     p.add_argument("--seeds", default="42,43,44")
     p.add_argument("--eval-episodes", type=int, default=10)
     p.add_argument("--arms", default=",".join(ARMS))
-    p.add_argument("--gpus", default="0", help="comma-separated GPUs (PCI bus order); each pipeline is pinned to the least-loaded one")
+    p.add_argument("--gpus", default="", help="comma-separated GPUs (PCI bus order); each pipeline is pinned to the least-loaded one")
     p.add_argument("--jobs", type=int, default=1, help="(arm, seed) pipelines run concurrently; 1 = the original one-at-a-time order")
     p.add_argument("--min-avail-gib", type=float, default=0.0, help="start gate: a worker waits until MemAvailable >= this")
     p.add_argument("--train-timeout-hours", type=float, default=8.0)
@@ -275,17 +486,49 @@ def main() -> int:
     args.repo = args.repo.resolve()
     args.out = args.out.resolve()
     args.python = Path(os.path.abspath(args.python))  # Keep the virtual environment symlink.
+    args.out.mkdir(parents=True, exist_ok=True)
+    with (args.out / ".study.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise SystemExit(f"Another learning check is active in {args.out}") from error
+        # Share this open file description with every live worker. Closing the
+        # last descriptor releases the flock even if the orchestrator dies first.
+        args.study_lock_fd = lock.fileno()
+        return execute(args)
+
+
+def execute(args: argparse.Namespace) -> int:
     budgets = {k: int(v) for k, v in (item.split("=") for item in args.episodes.split(","))}
     step_budgets = {k: int(v) for k, v in (item.split("=") for item in args.max_world_steps.split(",") if item)}
     seeds = [int(s) for s in args.seeds.split(",")]
     arms = args.arms.split(",")
     gpus = args.gpus.split(",")
 
+    if len(set(seeds)) != len(seeds) or len(set(arms)) != len(arms):
+        raise SystemExit("Each arm and each training seed must be distinct")
+    if set(arms) - ARMS.keys() or any(ARMS[arm][0] not in budgets for arm in arms):
+        raise SystemExit("Unknown arm or missing training episode budget")
+    if min(args.eval_episodes, args.jobs, *budgets.values(), *step_budgets.values()) < 1:
+        raise SystemExit("Episode counts, job count and step budgets must be positive")
+    if 1042 in seeds:
+        raise SystemExit("Training seeds must be distinct from evaluation seed 1042")
+
+    full = (
+        arms == list(ARMS)
+        and seeds == [42, 43, 44]
+        and args.eval_episodes == 10
+        and budgets == dict.fromkeys(Q1_ARMS, 1000)
+        and step_budgets == dict.fromkeys(Q1_ARMS, 500000)
+    )
     head, dirty, changes = repository_state(args.repo)
+    threads = {key: os.environ.get(key) for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")}
     check_experiment(
         args.out,
         {
             "repo_head": head,
+            "gpus": gpus,
+            "threads": threads,
             "repo_src_or_configs_dirty": dirty,
             "repo_src_or_configs_changes_sha256": changes,
             "episodes": budgets,
@@ -294,11 +537,14 @@ def main() -> int:
             "seeds": seeds,
             "arms": arms,
             "protocol_sha256": hashlib.sha256((HERE / "PROTOCOL.md").read_bytes()).hexdigest(),
+            "harness_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in HERE.glob("*.py")},
         },
     )
     results: dict = {
-        "schema": "learning-check-v1",
-        "repo": str(args.repo),
+        "schema": LEARNING_CHECK_SCHEMA,
+        "full_budget": full,
+        "world_identity": {},
+        "reward_identity": {},
         "repo_head": head,
         "repo_src_or_configs_dirty": dirty,
         "seeds": seeds,
@@ -306,12 +552,8 @@ def main() -> int:
         "max_world_steps": step_budgets,
         "eval_episodes": args.eval_episodes,
         "gpus": gpus,
-        "jobs": args.jobs,
-        "omp_num_threads": os.environ.get("OMP_NUM_THREADS"),
-        "concurrency_note": (
-            "(arm, seed) pipelines ran concurrently (--jobs) across --gpus; the protocol's one-process-at-a-time "
-            "was a scheduling choice. Concurrency changes only timings, which are reported, never gated."
-        ),
+        "invocation_jobs": args.jobs,
+        "threads": threads,
         "timings": [],
         "training_epsilon": {},
         "arms": {},
@@ -321,18 +563,16 @@ def main() -> int:
         """Train (if not finished) then evaluate every policy (if not finished) for one (arm, seed), on one GPU."""
         level, _ = ARMS[arm]
         base = args.out / arm / f"seed{seed}"
-        roster = base / "world-roster.json"
         train_dir = base / "train"
         summary_file = train_dir / "train_summary.json"
         if summary_file.exists() and all((base / f"eval_{pol}.json").exists() for pol in POLICIES):
             return
         gpu = acquire_gpu(gpus)
+        device = f"GPU {gpu}" if gpu else "CPU"
         try:
-            (base / "gpu").write_text(f"{gpu}\n")
             if not summary_file.exists():
-                if train_dir.exists():
-                    shutil.rmtree(train_dir)  # a killed run is restarted, never trusted
-                log(f"train {arm} seed {seed} on GPU {gpu}: {budgets[level]} episodes, world-step budget {step_budgets.get(level)}")
+                preserve_incomplete(base)
+                log(f"train {arm} seed {seed} on {device}: {budgets[level]} episodes, world-step budget {step_budgets.get(level)}")
                 extra = ["--max-world-steps", str(step_budgets[level])] if level in step_budgets else []
                 worker(
                     args,
@@ -344,8 +584,6 @@ def main() -> int:
                         level,
                         "--episodes",
                         str(budgets[level]),
-                        "--roster",
-                        str(roster),
                         "--out",
                         str(train_dir),
                         *extra,
@@ -356,10 +594,13 @@ def main() -> int:
                 )
                 log(f"trained {arm} seed {seed}")
             summary = json.loads(summary_file.read_text())
+            if Path(summary["pack"]) != base / "pack":
+                raise ValueError(f"Wrong pack in {summary_file}")
+            verify_training(summary, level, seed, budgets[level], step_budgets.get(level), full)
             for pol in POLICIES:
                 out = base / f"eval_{pol}.json"
                 if not out.exists():
-                    log(f"eval {arm} seed {seed} on GPU {gpu}: {pol}")
+                    log(f"eval {arm} seed {seed} on {device}: {pol}")
                     wall = worker(
                         args,
                         "eval_worker.py",
@@ -385,16 +626,13 @@ def main() -> int:
         finally:
             release_gpu(gpu)
 
-    # Packs and rosters are prepared serially; the pipelines then run concurrently.
+    # Packs are prepared serially; the pipelines then run concurrently.
     for arm in arms:
-        level, drive_from = ARMS[arm]
+        level, source = ARMS[arm]
         for seed in seeds:
             base = args.out / arm / f"seed{seed}"
             base.mkdir(parents=True, exist_ok=True)
-            worlds = prepare_pack(args.repo, base / "pack", level, seed, drive_from)
-            (base / "world-roster.json").write_text(
-                json.dumps({"schema": "world-roster-v1", "world_ids": [f"w{i}" for i in range(worlds)]}) + "\n"
-            )
+            prepare_pack(args.repo, base / "pack", level, seed, source)
     failures: list[str] = []
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
         futures = {pool.submit(pipeline, arm, seed): (arm, seed) for arm in arms for seed in seeds}
@@ -408,12 +646,18 @@ def main() -> int:
         raise SystemExit("pipelines failed; no results written:\n" + "\n".join(failures))
 
     for arm in arms:
-        level, drive_from = ARMS[arm]
+        level, _ = ARMS[arm]
         per_seed: dict[str, list[dict]] = {pol: [] for pol in POLICIES}
         for seed in seeds:
             base = args.out / arm / f"seed{seed}"
             summary_file = base / "train" / "train_summary.json"
             summary = json.loads(summary_file.read_text())
+            if Path(summary["pack"]) != base / "pack":
+                raise ValueError(f"Wrong pack in {summary_file}")
+            verify_training(summary, level, seed, budgets[level], step_budgets.get(level), full)
+            versions = summary["execution"]["versions"]
+            if results.setdefault("versions", versions) != versions:
+                raise ValueError("Training software versions differ across seeds")
             results["timings"].append(
                 {
                     "arm": arm,
@@ -421,119 +665,158 @@ def main() -> int:
                     "step": "train",
                     "wall_seconds": summary["wall_seconds"],
                     "episodes": summary["episodes_done"],
-                    "world_steps": summary.get("world_steps"),
+                    "world_steps": summary["world_steps"],
+                    "optimizer_updates": summary["optimizer_updates"],
+                    "checkpoint_sha256": summary["checkpoint_sha256"],
+                    "checkpoint_sequence": summary["checkpoint_sequence"],
                     "world_steps_per_second": summary.get("world_steps_per_second"),
                     "training_view": summary.get("training_view"),
-                    "gpu": (base / "gpu").read_text().strip() if (base / "gpu").exists() else None,
+                    "execution": summary["execution"],
                 }
             )
             for pol in POLICIES:
                 out = base / f"eval_{pol}.json"
                 report = json.loads(out.read_text())
-                if report["seeds"]["training"] != seed:
-                    raise SystemExit(f"{out}: evaluated level's training seed {report['seeds']['training']} != {seed}")
-                if report["policy"]["checkpoint"]["next_episode"] != summary["episodes_done"]:
-                    raise SystemExit(f"{out}: checkpoint next_episode != training episodes_done {summary['episodes_done']}")
+                per_seed[pol].append(check_report(results, arm, pol, summary, report))
                 wall_file = base / f"eval_{pol}.wall"
                 results["timings"].append(
                     {
                         "arm": arm,
                         "seed": seed,
                         "step": f"eval_{pol}",
+                        "execution": report["behaviour"]["execution"],
                         "wall_seconds": float(wall_file.read_text()) if wall_file.exists() else None,
                         "world_steps": report["behaviour"]["totals"]["steps"],
                     }
                 )
-                per_seed[pol].append(seed_metrics(report))
                 results["training_epsilon"][f"{arm}/{seed}"] = report["policy"]["checkpoint"]["training_epsilon"]
         results["arms"][arm] = {pol: {k: mean_sd([row[k] for row in rows]) for k in rows[0]} for pol, rows in per_seed.items()}
 
     results["q1"] = {
-        arm: {m: q1_verdict(results["arms"][arm], m) for m in ("return", "survival")} for arm in Q1_ARMS if arm in results["arms"]
+        arm: {m: q1_verdict(results["arms"][arm], m) for m in (MEASURE, "return")} for arm in Q1_ARMS if arm in results["arms"]
     }
     if all(arm in results["arms"] for arm in AB):
+        if results["reward_identity"][AB[0]] == results["reward_identity"][AB[1]]:
+            raise ValueError("Delirium treatment has the same reward identity as the control")
         control, treatment = (results["arms"][arm] for arm in AB)
         results["ab"] = {
             m: ab_contrast(control, treatment, m)
-            for m in ("low_exposure", "low_use_rate", "meter_at_use_mean", "survival", "died_fraction")
+            for m in ("low_exposure", "low_use_rate", "meter_at_use_mean", MEASURE, "success_rate", "failure_rate", "cap_rate")
         }
-    (args.out / "results.json").write_text(json.dumps(results, indent=2) + "\n")
-    (args.out / "results.md").write_text(render(results))
+    for name, contents in (("results.json", json.dumps(results, indent=2, allow_nan=False) + "\n"), ("results.md", render(results))):
+        staged = args.out / (name + ".tmp")
+        staged.write_text(contents)
+        staged.replace(args.out / name)
     log(f"wrote {args.out / 'results.json'} and results.md")
     return 0
 
 
+def interval_text(bounds: list[float] | None) -> str:
+    return "n/a" if bounds is None else f"[{bounds[0]:.3f}, {bounds[1]:.3f}]"
+
+
 def render(r: dict) -> str:
-    gpus = r.get("gpus")
-    devices = f"CPU (CUDA_VISIBLE_DEVICES empty; OMP_NUM_THREADS={r.get('omp_num_threads')})" if gpus == [""] else f"GPUs {gpus}"
+    devices = ", ".join(sorted({t["execution"]["device"] for t in r["timings"]}))
+    jobs = sorted({t["execution"]["jobs"] for t in r["timings"]})
+    episodes = "episode" if r["eval_episodes"] == 1 else "episodes"
+    cohort = r["held_out"]
     lines = [
-        f"# Learning check: {r['repo_head'][:12]}",
+        f"# Learning check at `{r['repo_head'][:12]}`",
         "",
-        f"Seeds {r['seeds']}; training episodes {r['episodes']}; world-step budgets {r.get('max_world_steps') or 'none'}; "
-        f"{r['eval_episodes']} evaluation episodes x worlds per seed. "
-        "Values are mean ± SD across seeds of per-seed means.",
+        "Full study budget." if r["full_budget"] else "**Diagnostic run with a modified budget or sample.**",
         "",
-        f"Concurrency: {r.get('jobs', 1)} pipelines at once on {devices}. {r.get('concurrency_note', '')}",
+        f"Training seeds {r['seeds']} used {len(cohort['training_world_ids'])} training worlds. "
+        f"Each policy ran {r['eval_episodes']} {episodes} on each of {', '.join(cohort['world_ids'])} "
+        f"with evaluation seed {cohort['seed']} and a {cohort['episode_cap']}-step cap.",
+        f"The recorded workers used {devices} with job limits {jobs}. The current invocation requested {r['invocation_jobs']} jobs.",
         "",
-        "| arm | policy | return (declared metric) | survival steps | died | low-energy exposure | SLEEP rate when low | energy at SLEEP |",
+        "The primary score is the declared mean episode length in live transitions. "
+        "Extrinsic return is a separate historical comparison. Each cell shows mean ± sample SD across training seeds.",
+        "",
+        "| Arm | Policy | Episode length | Extrinsic return | Success | Failure | Cap | WAIT share |",
         "|---|---|---|---|---|---|---|---|",
     ]
     for arm, pols in r["arms"].items():
         for pol, m in pols.items():
             lines.append(
-                f"| {arm} | {pol} | {fmt(m['return'])} | {fmt(m['survival'])} | {fmt(m['died_fraction'], 2)} | "
-                f"{fmt(m['low_exposure'], 3)} | {fmt(m['low_use_rate'], 3)} | {fmt(m['meter_at_use_mean'], 2)} |"
+                f"| {arm} | {pol} | {fmt(m[MEASURE], 2)} | {fmt(m['return'], 2)} | "
+                f"{fmt(m['success_rate'], 2)} | {fmt(m['failure_rate'], 2)} | "
+                f"{fmt(m['cap_rate'], 2)} | {fmt(m['wait_rate'], 3)} |"
             )
     lines += [
         "",
-        "## Q1: does it learn? Per-level verdicts (pass = every seed beats the best baseline's range and mean paired margin > 2 SD)",
+        "## Trained policies against the stronger declared baseline",
         "",
-        "| level | metric | best baseline | margin | 2 SD | pass |",
-        "|---|---|---|---|---|---|",
+        "A pass requires every trained seed to exceed the entire baseline range and the mean paired margin "
+        "to exceed twice the sample SD of the differences. The 95% paired t intervals are descriptive. "
+        "The small training sample and fixed evaluation worlds limit generalization.",
+        "",
+        "| Level | Metric | Baseline | Margin | 95% interval | 2 SD | Result |",
+        "|---|---|---|---|---|---|---|",
     ]
-    for arm, ms in r.get("q1", {}).items():
+    for arm, ms in r["q1"].items():
         for m, v in ms.items():
-            noise = "n/a" if v["noise_sd_of_paired_diffs"] is None else f"{2 * v['noise_sd_of_paired_diffs']:.1f}"
-            lines.append(f"| {arm} | {m} | {v['best_baseline']} | {v['margin']:.1f} | {noise} | {'PASS' if v['pass'] else 'fail'} |")
+            noise = "n/a" if v["noise_sd_of_paired_diffs"] is None else f"{2 * v['noise_sd_of_paired_diffs']:.3f}"
+            verdict = "n/a" if v["pass"] is None else "pass" if v["pass"] else "fail"
+            lines.append(
+                f"| {arm} | {m} | {v['best_baseline']} | {v['margin']:.3f} | {interval_text(v['paired_interval_95'])} | "
+                f"{noise} | {verdict} |"
+            )
     if "ab" in r:
         lines += [
             "",
-            "## Q2: Delirium A/B, trained policy (control L0_0 own drive minus treatment L0_5 drive)",
+            "## Delirium in the L0_0 world",
             "",
-            "| metric | control − treatment | pooled seed SD | ranges separate | contrast |",
+            "The treatment uses the L0_5 extrinsic reward, curiosity weight expression and base weight. "
+            "Low exposure counts the fraction of live decisions with pre-action energy below 0.2. "
+            "Zero exposure leaves low-energy decisions untested. Energy after an action and during training can still fall below 0.2.",
+            "",
+            "| Arm | Low steps by seed | Low exposure | SLEEP rate when low | Energy at SLEEP |",
             "|---|---|---|---|---|",
         ]
-        for m, v in r["ab"].items():
-            if not v["defined"]:
-                lines.append(f"| {m} | n/a | n/a | n/a | undefined ({v['reason']}) |")
+        for arm in AB:
+            m = r["arms"][arm]["trained"]
+            lines.append(
+                f"| {arm} | {m['low_steps']['per_seed']} | {fmt(m['low_exposure'], 4)} | "
+                f"{fmt(m['low_use_rate'], 4)} | {fmt(m['meter_at_use_mean'], 3)} |"
+            )
+        lines += [
+            "",
+            "| Metric | Pairs | Control − treatment | 95% interval | Pooled SD | Separate ranges | Contrast |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for name, contrast in r["ab"].items():
+            if not contrast["defined"]:
+                lines.append(f"| {name} | {contrast['pairs']} | n/a | n/a | n/a | n/a | {contrast['reason']} |")
             else:
                 lines.append(
-                    f"| {m} | {v['control_minus_treatment']:.3f} | {v['pooled_seed_sd']:.3f} | {v['ranges_separate']} | "
-                    f"{'yes' if v['contrast'] else 'no'} |"
+                    f"| {name} | {contrast['pairs']} | {contrast['control_minus_treatment']:.4f} | "
+                    f"{interval_text(contrast['paired_interval_95'])} | {contrast['pooled_seed_sd']:.4f} | "
+                    f"{contrast['ranges_separate']} | {contrast['interpretation']} |"
                 )
     lines += [
         "",
-        "## Training runs (either cap may bind)",
+        "## Committed training runs",
         "",
-        "| arm | seed | episodes done | world steps | final training ε | training survival, first 10% → last 10% |",
-        "|---|---|---|---|---|---|",
+        "| Arm | Seed | Episodes | Live steps | Optimizer updates | Final ε | Steps per world, first 10% → last 10% |",
+        "|---|---|---|---|---|---|---|",
     ]
     for t in r["timings"]:
         if t["step"] != "train":
             continue
-        tv = t.get("training_view") or {}
-        eps = r["training_epsilon"].get(f"{t['arm']}/{t['seed']}")
-        first, last = tv.get("mean_world_survival_first_10pct"), tv.get("mean_world_survival_last_10pct")
-        curve = "n/a" if first is None else f"{first:.0f} → {last:.0f}"
+        tv = t["training_view"]
+        eps = r["training_epsilon"][f"{t['arm']}/{t['seed']}"]
+        first, last = tv["mean_world_survival_first_10pct"], tv["mean_world_survival_last_10pct"]
         lines.append(
-            f"| {t['arm']} | {t['seed']} | {t['episodes']} | {t['world_steps']} | " f"{'n/a' if eps is None else f'{eps:.3f}'} | {curve} |"
+            f"| {t['arm']} | {t['seed']} | {t['episodes']} | {t['world_steps']} | "
+            f"{t['optimizer_updates']} | {eps:.3f} | {first:.0f} → {last:.0f} |"
         )
     lines += [
         "",
-        "## Timings (concurrent runs: per-run walls include contention)",
+        "## Timings including contention from concurrent runs",
         "",
-        "| arm | seed | step | wall s | world steps | world steps/s |",
-        "|---|---|---|---|---|---|",
+        "| Arm | Seed | Step | Device | Job limit | Wall s | Live steps | Steps/s |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for t in r["timings"]:
         rate = t.get("world_steps_per_second")
@@ -541,7 +824,8 @@ def render(r: dict) -> str:
             rate = t["world_steps"] / t["wall_seconds"]
         wall = "n/a" if t["wall_seconds"] is None else f"{t['wall_seconds']:.0f}"
         lines.append(
-            f"| {t['arm']} | {t['seed']} | {t['step']} | {wall} | {t.get('world_steps')} | " f"{'n/a' if rate is None else f'{rate:.1f}'} |"
+            f"| {t['arm']} | {t['seed']} | {t['step']} | {t['execution']['device']} | {t['execution']['jobs']} | "
+            f"{wall} | {t.get('world_steps')} | {'n/a' if rate is None else f'{rate:.1f}'} |"
         )
     return "\n".join(lines) + "\n"
 

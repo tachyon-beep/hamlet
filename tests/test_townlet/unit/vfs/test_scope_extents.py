@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import create_world_environment
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -28,7 +29,7 @@ AFFORDANCE_VARIABLE = {
     "scope": "affordance",
     "type": "agent_ref",
     "lifetime": "tick",
-    "semantic_type": "custom",
+    "expression": None,
     "bounds": None,
     "initial_value": None,
     "exposed_to": [],
@@ -75,7 +76,7 @@ def test_extents_block_refuses_at_parse_with_its_location(temp_config_pack: Path
 def test_affordance_scope_rows_come_from_the_level(temp_config_pack: Path) -> None:
     """An affordance-scope variable needs no authored extent; its
     registry rows are the level's affordance count, the one authority, in every world (S1)."""
-    _add_variable(temp_config_pack, AFFORDANCE_VARIABLE)
+    append_members(temp_config_pack, [AFFORDANCE_VARIABLE])
 
     universe = UniverseCompiler().compile(temp_config_pack, use_cache=False)
     env = create_world_environment(universe, level=LEVEL_NAME, worlds=("east", "west"), device="cpu")

@@ -8,6 +8,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.curiosity import adaptive_provider
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
 from townlet.curriculum.static import StaticCurriculum
@@ -54,7 +55,7 @@ def adaptive_intrinsic_exploration(basic_env: VectorizedHamletEnv, device: torch
     """Adaptive intrinsic exploration strategy with RND."""
 
     obs_dim = basic_env.observation_dim
-    return AdaptiveIntrinsicExploration(
+    return adaptive_provider(
         cardinality=1,
         rng=None,
         service_clock_unit="vector_tick",
@@ -62,7 +63,7 @@ def adaptive_intrinsic_exploration(basic_env: VectorizedHamletEnv, device: torch
         embed_dim=128,
         initial_intrinsic_weight=1.0,
         variance_threshold=100.0,
-        survival_window=50,
+        measure_window=50,
         device=device,
     )
 
@@ -75,13 +76,13 @@ def rnd_training_parent(tmp_path, test_config_pack_path):
         pack = tmp_path / "rnd-pack"
         shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
         level = pack / "levels/L0_test"
-        drive_path = level / "drive.yaml"
-        drive = yaml.safe_load(drive_path.read_text())
-        intrinsic = drive["drive"]["intrinsic"]
+        learner_path = level / "learner.yaml"
+        learner_doc = yaml.safe_load(learner_path.read_text())
+        intrinsic = learner_doc["learner"]["intrinsic"]
         intrinsic["strategy"] = "rnd"
         del intrinsic["adaptive_config"]
         intrinsic["rnd_config"].update(feature_dim=feature_dim, learning_rate=1e-4, predictor_batch_size=batch_size)
-        drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+        learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
         documents = read_level_documents(level)
         documents["run"]["identity"]["worlds"] = num_agents
         documents["learner"]["replay"]["batch_size"] = batch_size

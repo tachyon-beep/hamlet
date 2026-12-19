@@ -1,55 +1,112 @@
 items:
   version: '1.0'
+  arena_capacity: 13
+  projection: bag
+  actions:
+  - name: GET
+    description: null
+    source:
+      type: ground
+      at: here
+    where: count(bag) < capacity(bag) and not contains(bag, item)
+    run: take
+  - name: USE_SLOT_0
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 0
+    where: 'true'
+    run: use
+  - name: DROP_SLOT_0
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 0
+    where: 'true'
+    run: release
+  - name: USE_SLOT_1
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 1
+    where: 'true'
+    run: use
+  - name: DROP_SLOT_1
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 1
+    where: 'true'
+    run: release
+  - name: USE_SLOT_2
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 2
+    where: 'true'
+    run: use
+  - name: DROP_SLOT_2
+    description: null
+    source:
+      type: collection
+      path: bag
+      slot: 2
+    where: 'true'
+    run: release
   item_types:
   - id: apple
-    exclusive: true
-    vfs_profile: food
     description: Restores energy when used
     duration: null
     cooldown: null
-    interactions:
-      on_pickup: []
-      on_use:
-      - modify: energy
-        value: energy + 0.3
-      on_drop: []
+    programs:
+      take:
+        - {insert: item, into: bag, slot: null}
+        - {attach: item, to: target}
+      use:
+        - modify: energy
+          value: energy + 0.3
+      release:
+        - {discard: item, from: bag}
+        - {place: item, position: target}
     name: Apple
     icon: "\U0001F34E"
-    tags:
-    - apple
   - id: medkit
-    exclusive: true
-    vfs_profile: medical
     description: Restores health when used
     duration: 100
     cooldown: 50
-    interactions:
-      on_pickup: []
-      on_use:
-      - modify: health
-        value: health + 0.5
-      - modify: item.durability
-        value: item.durability - 10
-      on_drop: []
+    programs:
+      take:
+        - {insert: item, into: bag, slot: null}
+        - {attach: item, to: target}
+      use:
+        - modify: health
+          value: health + 0.5
+        - modify: item.durability
+          value: item.durability - 10
+      release:
+        - {discard: item, from: bag}
+        - {place: item, position: target}
     name: Medkit
     icon: "\U0001F48A"
-    tags:
-    - medkit
   - id: coin
-    exclusive: true
-    vfs_profile: currency
     description: Adds money when picked up
     duration: null
     cooldown: null
-    interactions:
-      on_pickup:
-      - modify: money
-        value: money + 0.1
-      on_use: []
-      on_drop: []
+    programs:
+      take:
+        - {insert: item, into: bag, slot: null}
+        - {attach: item, to: target}
+        - modify: money
+          value: money + 0.1
+      use: []
+      release:
+        - {discard: item, from: bag}
+        - {place: item, position: target}
     name: Coin
     icon: "\U0001FA99"
-    tags:
-    - coin
-  max_items_per_agent: 3
   max_items_in_world: 10

@@ -21,6 +21,8 @@ from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
     FUNCTION_SPECS,
+    REQUIRES_COLLECTIONS,
+    REQUIRES_DAY_LENGTH,
     REQUIRES_HISTORY,
     REQUIRES_POSITIONS,
     REQUIRES_RANDOM,
@@ -33,7 +35,7 @@ from townlet.world.expression.parser import ExpressionParser
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 
 CPU = torch.device("cpu")
-KINDS = ("int", "float", "bool", "str", "vec2f", "vecNf", "vecNi", "tensor1d", "tensor2d")
+KINDS = ("int", "float", "bool", "str", "vec2f", "vecNf", "vecNi", "tensor1d", "tensor2d", "effect_ref")
 SCHEMA = {f"{prefix}_{kind}": kind for kind in KINDS if kind != "str" for prefix in ("live", "fixed")}
 WORLD_PAYLOADS = {f"world_{kind}": kind for kind in KINDS if kind in VectorTypes | {"tensor1d"}}
 SCHEMA.update(WORLD_PAYLOADS)
@@ -50,6 +52,7 @@ def evaluators(n, rows, width):
         "int": lanes.remainder(2),
         "float": torch.where(lanes % 3 == 0, -0.0, lanes.float() / 7 - 0.5),
         "bool": lanes % 2 == 0,
+        "effect_ref": lanes.remainder(3) - 1,
         "vec2f": lanes[..., None].float() / 8 - torch.arange(2),
         "vecNf": lanes[..., None].float() / 8 - torch.arange(width),
         "vecNi": (lanes[..., None] + torch.arange(width)).remainder(width),
@@ -101,8 +104,10 @@ def evaluators(n, rows, width):
             None,
             DrawInstant(world_keys, CPU).stream("parity", frame.shape),
             substrate=None if rows else SUBSTRATE,
+            day_length=7,
             variable_bounds=None,
             interactions=None,
+            collection_read=None,
         )
         return Evaluator(frame, context)
 
@@ -113,18 +118,14 @@ BOUNDS = {"live_float": (-4.0, 4.0), "fixed_float": (-4.0, 4.0), "positive_float
 """The float reads that declare bounds, so ``fraction`` has generated cases where a context serves them."""
 
 
-def function_facts(width):
+def function_facts():
     facts = FunctionFacts(
-        False,
+        SUBSTRATE.position_dim,
         frozenset({"probe"}),
         {"parity": frozenset({"probe"})},
-        {
-            f"{prefix}_{kind}": 2 if kind == "vec2f" else width
-            for prefix in ("live", "fixed")
-            for kind in (*VectorTypes, "tensor1d", "tensor2d")
-        },
         BOUNDS,
         {},
+        {"parity": 7},
     )
     symbols = {name: Symbol(SymbolKind.VARIABLE, name, kind, VariableScope.GLOBAL, True, 0, False) for name, kind in SCHEMA.items()}
     return facts, symbols
@@ -136,9 +137,22 @@ POSITIVE_FIRST_ARGUMENT = frozenset({"log", "sqrt"})
 
 
 def cases(checker, carries, width):
-    facts, symbols = function_facts(width)
+    facts, symbols = function_facts()
     for spec in FUNCTION_SPECS.values():
         if not set(spec.requires) <= carries:
+            continue
+        if REQUIRES_COLLECTIONS in spec.requires:
+            # Collection and group operands are identifiers in the grammar.
+            example = {
+                "count": "count(probe, box)",
+                "capacity": "capacity(probe)",
+                "contains": "contains(probe, item)",
+                "occupied": "occupied(probe, 1)",
+                "located": "located(item)",
+                "placed": "placed(item)",
+            }[spec.name]
+            node = PARSER.parse(example)
+            yield spec.name, node, checker.check(node)
             continue
         produced = 0
         sizes = (2, 8, 40) if spec.max_args is None else range(spec.min_args, spec.max_args + 1)
@@ -150,6 +164,9 @@ def cases(checker, carries, width):
                 except ValueError:
                     continue
                 vectors = [2 if kind == "vec2f" else width for kind in arg_types if kind in VectorTypes | {"tensor2d"}]
+                if REQUIRES_POSITIONS in spec.requires:
+                    # A position function's vector argument shares the substrate's axes.
+                    vectors.append(facts.position_rank)
                 if len(set(vectors)) > 1:
                     continue
                 # Toggle one argument in either direction. This also covers a dynamic
@@ -232,8 +249,11 @@ def singleton_reference(node, context):
         return singleton_reference(branch, context)
     elif isinstance(node, UnaryOp):
         value = singleton_reference(node.operand, context).value
-        method = {"add": "pos", "sub": "neg", "not": "invert"}
-        value = getattr(operator, method.get(node.op.name.lower(), node.op.name.lower()))(value)
+        if node.op is OperatorType.STORAGE_FLOAT32:
+            value = value.to(dtype=torch.float32)
+        else:
+            method = {"add": "pos", "sub": "neg", "not": "invert"}
+            value = getattr(operator, method.get(node.op.name.lower(), node.op.name.lower()))(value)
     else:
         assert isinstance(node, BinaryOp)
         left, right = (singleton_reference(arg, context).value for arg in (node.left, node.right))
@@ -269,7 +289,9 @@ def assert_parity(n, rows, width, node, trailing):
 @pytest.mark.parametrize(("n", "rows"), [(1, ()), (2, ()), (3, ()), (2, (2,)), (2, (3,)), (3, (2,)), (3, (3,))])
 @pytest.mark.parametrize("width", [2, 3])
 def test_generated_in_domain_parity(n, rows, width):
-    carries = {REQUIRES_RANDOM} if rows else {REQUIRES_RANDOM, REQUIRES_POSITIONS, REQUIRES_HISTORY}
+    carries = (
+        {REQUIRES_RANDOM, REQUIRES_DAY_LENGTH} if rows else {REQUIRES_RANDOM, REQUIRES_POSITIONS, REQUIRES_HISTORY, REQUIRES_DAY_LENGTH}
+    )
     seen = set()
     for name, node, kind in cases(TypeChecker(SCHEMA), carries, width):
         if kind == "tensor2d":
@@ -374,7 +396,7 @@ INT_OVERFLOW_EDGES = {OperatorType.ADD: 2**63 - 1, OperatorType.SUB: -(2**63), O
 
 def domain_probes():
     checker = TypeChecker(SCHEMA)
-    facts, symbols = function_facts(3)
+    facts, symbols = function_facts()
     carries = {REQUIRES_RANDOM, REQUIRES_POSITIONS, REQUIRES_HISTORY}
     seen = set()
     for name, safe, kind in cases(checker, carries, 3):
@@ -452,7 +474,19 @@ def test_a_context_without_the_affordance_layout_raises_naming_the_function(sour
     """No infinity, false or zero vector stands in for a layout the site did not serve."""
     frame = Frame(3, ())
     context = ExecutionContext(
-        frame, {}, CPU, torch.zeros((1, 2)), None, None, None, None, substrate=SUBSTRATE, variable_bounds=None, interactions=None
+        frame,
+        {},
+        CPU,
+        torch.zeros((1, 2)),
+        None,
+        None,
+        None,
+        None,
+        substrate=SUBSTRATE,
+        day_length=None,
+        variable_bounds=None,
+        interactions=None,
+        collection_read=None,
     )
     with pytest.raises(RuntimeError, match=rf"'{source.split('(')[0]}' was evaluated without the affordance layout"):
         Evaluator(frame, context).evaluate(PARSER.parse(source))
@@ -473,21 +507,6 @@ def test_only_literal_helpers_convert_tensors_to_python_scalars():
             ), fn.name
 
 
-def pipeline_inputs(node):
-    # VFS has no integer scalar storage; serve these generated reads via int vectors.
-    if isinstance(node, Variable) and SCHEMA[node.name] == "int":
-        return FunctionCall("gather", (Variable(node.name), Constant(0)))
-    if isinstance(node, FunctionCall):
-        return replace(node, arguments=tuple(pipeline_inputs(arg) for arg in node.arguments))
-    if isinstance(node, BinaryOp):
-        return replace(node, left=pipeline_inputs(node.left), right=pipeline_inputs(node.right))
-    if isinstance(node, UnaryOp):
-        return replace(node, operand=pipeline_inputs(node.operand))
-    if isinstance(node, IfThenElse):
-        return IfThenElse(*(pipeline_inputs(arg) for arg in (node.condition, node.true_branch, node.false_branch)))
-    return node
-
-
 class PipelineDraws:
     """Batch the same per-world generator streams that the pipeline serves separately."""
 
@@ -504,10 +523,14 @@ class PipelineDraws:
 def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     from types import SimpleNamespace
 
+    from tests.test_townlet.helpers.item_catalog import collection_manager
     from townlet.effects.context import ExecutionContext as PipelineContext
     from townlet.effects.executor import CommandExecutor
     from townlet.effects.schema import CommandNode, CommandType
+    from townlet.vfs.collection_reads import batch_collection_read
+    from townlet.vfs.collections import CollectionSpec
     from townlet.vfs.namespace import INTERACTION_PIPELINE, Namespace, bind_reads
+    from townlet.vfs.profiles import CompiledItemProfile
     from townlet.vfs.schema import VariableDef
 
     n = width = 2
@@ -517,10 +540,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     inputs = {}
     for name, (symbol, value) in source.context.reads.items():
         value = value.expand(n, *value.shape[1:]).clone()
-        if symbol.type == "int":
-            inputs[name] = "vecNi", value.unsqueeze(-1)
-        else:
-            inputs[name] = symbol.type, value
+        inputs[name] = symbol.type, value
 
     def declaration(name, kind, value):
         shape = list(value.shape[1:])
@@ -542,7 +562,30 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     schema = [declaration(name, kind, value) for name, (kind, value) in inputs.items()]
     schema.extend(declaration(f"result_{kind}", kind, value) for kind, value in outputs.items())
     # The branch meter is registry state beside the inputs; `bars` holds its live view.
-    registry, bars = meter_registry({"branch": torch.full((n,), -1.0)}, variables=schema)
+    items = collection_manager(specs=(CollectionSpec("agent", "agent", "probe", 2, ("box",)),), projection=None)
+    registry, bars = meter_registry(
+        {"branch": torch.full((n,), -1.0)},
+        variables=schema,
+        day_length=7,
+        items_per_world=items.items_per_world,
+        item_profiles={"box": CompiledItemProfile(profile_name="box", variables=[])},
+    )
+    items.vfs_registry = registry
+    candidates = [items.spawn_item(world, "box", (0, 0), current_tick=0) for world in range(n)]
+    assert all(candidates)
+    assert items.collections.add(1, "probe", candidates[1], slot=1, owner=None)
+    assert items.unplace(candidates[1].instance_id) is candidates[1]
+    batch = batch_collection_read(items)
+
+    def collection_read(operation, path, argument):
+        if operation in {"located", "placed"}:
+            return torch.tensor([True, False])
+        if operation == "contains":
+            # A batched reference has one candidate per world. Agent expressions
+            # without a bound candidate cannot serve this operand.
+            return torch.tensor([items.collections.contains(i, path, item, owner=None) for i, item in enumerate(candidates)])
+        return batch(operation, path, argument)
+
     for name, (_, value) in inputs.items():
         registry.set(name, value, writer="engine")
     namespace = Namespace.of_registry(registry.variables.values(), item_profiles={})
@@ -561,6 +604,9 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
             command,
             PipelineContext(
                 vfs_registry=registry,
+                item_manager=items,
+                self_index=candidates[world].vfs_index,
+                self_is_item=True,
                 target_index=world,
                 agent_positions=positions,
                 affordance_layout=layout,
@@ -575,12 +621,11 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
 
     yes, no = (modify("branch", Constant(v)) for v in (1.0, 0.0))
     seen = set()
-    for name, expr, kind in cases(TypeChecker(SCHEMA), INTERACTION_PIPELINE.carries, width):
-        key = (name, type(expr), kind)
+    for name, node, kind in cases(TypeChecker(SCHEMA), INTERACTION_PIPELINE.carries, width):
+        key = (name, type(node), kind)
         if key in seen:
             continue
         seen.add(key)
-        node = pipeline_inputs(expr)
         context = ExecutionContext(
             frame,
             bound,
@@ -592,18 +637,21 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
             PipelineDraws(seeds),
             substrate=SUBSTRATE,
             variable_bounds=registry.variable_bounds,
+            day_length=registry.day_length,
             interactions=None,
+            collection_read=collection_read,
         )
         expected = Evaluator(frame, context).settled(node)
         # The runtime receives lowered programs. Exercise each command whose operand
         # type admits this result, not only float writes on the happy path.
-        output = f"result_{'float' if kind == 'int' else kind}"
-        write = modify(output, BinaryOp(node, OperatorType.ADD, Constant(0.0)) if kind == "int" else node)
+        output = f"result_{kind}"
+        write = modify(output, node)
         for world in range(n):
             before = registry.get(output, reader="engine").clone()
             run(write, world)
             actual = registry.get(output, reader="engine")
-            assert_bits(actual[world].reshape(-1), expected[world].to(actual.dtype).reshape(-1))
+            assert actual.dtype == expected.dtype
+            assert_bits(actual[world].reshape(-1), expected[world].reshape(-1))
             other = 1 - world
             assert_bits(actual[other].reshape(-1), before[other].reshape(-1))
         if kind == "bool":
@@ -617,12 +665,12 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
             for world in range(n):
                 run(command, world)
             assert_bits(bars["branch"], (expected == match).float())
-        if kind == "int" and read_paths(expr):
+        if kind == "int" and read_paths(node):
             calls.clear()
             command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="probe", target_ast=node, intensity=1.0)
             for world in range(n):
                 run(command, world)
-            assert calls == list(enumerate(expected.tolist())), expr
+            assert calls == list(enumerate(expected.tolist())), node
     admitted = {spec.name for spec in FUNCTION_SPECS.values() if set(spec.requires) <= INTERACTION_PIPELINE.carries}
     assert admitted | set(OperatorType.__members__) | {"if"} == {name for name, _, _ in seen}
 

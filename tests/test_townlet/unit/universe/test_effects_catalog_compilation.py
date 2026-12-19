@@ -19,7 +19,6 @@ def test_compiler_compiles_effects_catalog_per_level(tmp_path: Path):
         "variables": {
             "version": "1.0",
             "traits": {},
-            "item_profiles": [],
             "declarations": [
                 {
                     "readable_by": ["engine", "agent"],
@@ -28,7 +27,7 @@ def test_compiler_compiles_effects_catalog_per_level(tmp_path: Path):
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "persistent",
-                    "semantic_type": "custom",
+                    "expression": None,
                     "exposed_to": [],
                     "bounds": None,
                     "initial_value": 0,
@@ -79,7 +78,6 @@ def test_compiler_allows_missing_effects_yaml(tmp_path: Path):
         "variables": {
             "version": "1.0",
             "traits": {},
-            "item_profiles": [],
             "declarations": [
                 {
                     "readable_by": ["engine", "agent"],
@@ -88,7 +86,7 @@ def test_compiler_allows_missing_effects_yaml(tmp_path: Path):
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "persistent",
-                    "semantic_type": "custom",
+                    "expression": None,
                     "exposed_to": [],
                     "bounds": None,
                     "initial_value": 0,

@@ -5,7 +5,7 @@ for agent positioning and navigation. This is an OPTIONAL component - aspatial
 universes (pure resource management) are perfectly valid.
 
 Note: SubstrateConfig now lives in townlet.config.stratum_config as substrate
-config is nested inside stratum.yaml in v2.1.
+config is nested inside stratum.yaml.
 """
 
 from townlet.substrate.aspatial import AspatialSubstrate

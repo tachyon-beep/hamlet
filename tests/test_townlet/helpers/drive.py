@@ -9,25 +9,19 @@ program its reads, for tests that exercise the program without a pack.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import torch
 
-from townlet.config.drive_config import (
-    INTRINSIC_CONFIG_ADAPTER,
-    DriveConfig,
-    IntrinsicStrategyConfig,
-    PotentialTerm,
-    StepTerm,
-    TerminalTerm,
-)
+from townlet.config.drive_config import DriveConfig, PotentialTerm, StepTerm, TerminalTerm
+from townlet.config.intrinsic_config import INTRINSIC_CONFIG_ADAPTER, IntrinsicStrategyConfig
 from townlet.substrate.base import SpatialSubstrate
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.rewards import CompiledRewards, lower_drive, lower_rewards
 from townlet.universe.compilers.terminals import AuthoredTerminal, CompiledTerminals
 from townlet.universe.declarations import DeclarationStore
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.vfs.namespace import Namespace
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ExecutionContext, InteractionSlots
@@ -53,12 +47,19 @@ def lethal_terminal(meter: str, low: float = 0.0) -> AuthoredTerminal:
     return AuthoredTerminal(f"{meter}_lethal_min", "failure", ExpressionParser().parse(f"{meter} <= {low!r}"))
 
 
-def pay_every_terminal(drive: DriveConfig, terminals: CompiledTerminals, value: str = "0.0") -> DriveConfig:
+@dataclass(frozen=True)
+class RewardInputs:
+    drive: DriveConfig
+    intrinsic: IntrinsicStrategyConfig
+
+
+def pay_every_terminal(inputs: RewardInputs, terminals: CompiledTerminals, value: str = "0.0") -> RewardInputs:
     """``drive`` with a ``value`` terminal term for each terminal it does not already pay, after its
     own extrinsic terms: every authored terminal needs one, and a pack pays a lethal bound ``0.0``."""
+    drive = inputs.drive
     paid = {term.terminal for term in [*drive.extrinsic, *drive.shaping] if isinstance(term, TerminalTerm)}
     extra = [terminal_term(f"{entry.id}_pay", entry.id, value) for entry in terminals.entries if entry.id not in paid]
-    return drive.model_copy(update={"extrinsic": [*drive.extrinsic, *extra]}) if extra else drive
+    return replace(inputs, drive=drive.model_copy(update={"extrinsic": [*drive.extrinsic, *extra]}))
 
 
 def authored_drive(
@@ -66,25 +67,25 @@ def authored_drive(
     extrinsic: Sequence[StepTerm | TerminalTerm] = (),
     shaping: Sequence[StepTerm | TerminalTerm | PotentialTerm] = (),
     intrinsic: IntrinsicStrategyConfig | None = None,
-) -> DriveConfig:
+) -> RewardInputs:
     """A drive of the given terms; no curiosity unless ``intrinsic`` says otherwise."""
-    return DriveConfig(
-        extrinsic=list(extrinsic),
-        shaping=list(shaping),
+    return RewardInputs(
+        drive=DriveConfig(extrinsic=list(extrinsic), shaping=list(shaping)),
         intrinsic=INTRINSIC_CONFIG_ADAPTER.validate_python({"strategy": "none"}) if intrinsic is None else intrinsic,
     )
 
 
-def lower_level_drive(universe: CompiledUniverse, level: str, drive: DriveConfig) -> CompiledRewards:
+def lower_level_drive(universe: CompiledUniverse, level: str, drive: RewardInputs) -> CompiledRewards:
     """``drive`` lowered as if ``level`` of the universe's pack declared it."""
     assert universe.experiment_dir is not None
-    raw = RawConfigsV21.from_declarations(DeclarationStore.discover(Path(universe.experiment_dir)))
+    raw = ParsedPack.from_declarations(DeclarationStore.discover(Path(universe.experiment_dir)))
     declared = raw.levels[level]
-    raw.levels[level] = replace(declared, family_values={**declared.family_values, "drive": drive})
+    learner = declared.learner.model_copy(update={"intrinsic": drive.intrinsic})
+    raw.levels[level] = replace(declared, family_values={**declared.family_values, "drive": drive.drive, "learner": learner})
     return lower_rewards(raw, level, universe.get_level(level).terminal_program, source_map=None)
 
 
-def install_drive(env, drive: DriveConfig) -> CompiledRewards:
+def install_drive(env, drive: RewardInputs) -> CompiledRewards:
     """Serve ``drive`` at ``env``'s reward point in place of the level's compiled program."""
     program = lower_level_drive(env.universe, env.level_name, drive)
     env._reward_calculator.install(program)
@@ -92,7 +93,7 @@ def install_drive(env, drive: DriveConfig) -> CompiledRewards:
 
 
 def synthetic_program(
-    drive: DriveConfig,
+    drive: RewardInputs,
     *,
     meters: Sequence[str],
     affordances: Sequence[str] = (),
@@ -106,10 +107,10 @@ def synthetic_program(
     variables, under a learner discounting by ``gamma``."""
     facts = FunctionFacts(
         item_bounds={},
-        aspatial=False,
+        position_rank=2,
         affordances=frozenset(affordances),
         deployed={level: frozenset(affordances)},
-        widths={},
+        day_lengths={level: None},
         bounds=dict(bounds or {}),
     )
     declared_variables = [(name, scope, declared, ()) for name, scope, declared in variables]
@@ -117,7 +118,8 @@ def synthetic_program(
     declared_variables = [(name, "agent", "scalar", ()) for name in meters] + declared_variables
     namespace = Namespace(variables=declared_variables, item_profiles={}).with_function_facts(facts)
     return lower_drive(
-        drive,
+        drive.drive,
+        curiosity=drive.intrinsic,
         level=level,
         namespace=namespace,
         terminals=terminals,
@@ -163,6 +165,8 @@ def synthetic_context(
         None,
         None,
         substrate=substrate,
+        day_length=None,
         variable_bounds=bounds,
-        interactions=InteractionSlots(hits, hits.clone(), slots, None),
+        interactions=InteractionSlots(hits, hits.clone(), slots, None, ticks=torch.zeros_like(hits), durations={}),
+        collection_read=None,
     )

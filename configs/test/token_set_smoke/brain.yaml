@@ -2,6 +2,7 @@
 brain:
   description: token-set smoke pack — the live token_set exerciser over the compiled TokenSpec (token-obs unit 3, hamlet-fa6bb6da4a)
   encoder:
+    item_join: coordinates
     type: token_set
     slot_identity: learned
     row_encoder:
@@ -13,6 +14,9 @@ brain:
   memory:
     type: none
   head:
+    activation: relu
+    layer_norm: true
+    dropout: 0.0
     type: q
     hidden:
     - 64

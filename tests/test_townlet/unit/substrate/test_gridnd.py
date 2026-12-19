@@ -46,7 +46,7 @@ def test_gridnd_asymmetric_dimensions():
 
 def test_gridnd_warns_at_10_dimensions():
     """GridND should emit warning at N≥10."""
-    with pytest.warns(UserWarning, match="10 dimensions"):
+    with pytest.warns(UserWarning, match="10 dimensions has 21 substrate actions"):
         substrate = GridNDSubstrate(
             dimension_sizes=[3] * 10,
             boundaries=("clamp",) * len([3] * 10),

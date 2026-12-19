@@ -3,7 +3,7 @@
 This file tests the core affordance engine API and mechanics that operate
 independently of the environment.
 
-Coverage focus (post-v2.1 refactor):
+Coverage focus:
 - Edge cases (affordance not found, invalid inputs)
 - Duration queries (get_duration_ticks)
 - Multi-tick vs instant interaction semantics
@@ -18,7 +18,7 @@ import torch
 from tests.test_townlet._fixtures.command_namespace import command_symbols
 from tests.test_townlet._fixtures.lifecycle_programs import make_affordance_engine
 from tests.test_townlet.helpers.meter_registry import meter_registry
-from townlet.config.affordances_v2_config import AffordanceParamConfig
+from townlet.config.affordances_config import AffordanceParamConfig
 from townlet.effects.executor import CommandExecutor
 
 
@@ -202,7 +202,7 @@ def test_affordance_engine_executes_effects_commands():
 
     from unittest.mock import Mock
 
-    from townlet.config.affordances_v2_config import AffordanceParamConfig
+    from townlet.config.affordances_config import AffordanceParamConfig
 
     # Create affordance with interactions (Effects commands)
     affordance = AffordanceParamConfig(
@@ -254,7 +254,7 @@ def test_affordance_engine_executes_effects_commands():
 
 def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_mask():
     """VTC completion masks should be the only trigger for on_completion commands."""
-    from townlet.config.affordances_v2_config import AffordanceParamConfig
+    from townlet.config.affordances_config import AffordanceParamConfig
 
     affordance = AffordanceParamConfig(
         name="REST",

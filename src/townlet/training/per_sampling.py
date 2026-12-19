@@ -1,15 +1,12 @@
 """Finite PER estimators matched to their actual ordered sampling laws.
 
 Receipts address positions in the supplied population. Storage owns stable
-transition handles separately. The legacy adapter deliberately consumes the
-external global NumPy stream; the qualified API requires an explicit Generator.
+transition handles separately. All draws require an explicit NumPy Generator.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
-from typing import Any
 
 import numpy as np
 
@@ -123,13 +120,14 @@ def _sample(
     beta: float,
     batch_size: int,
     mode: str,
-    choice: Callable[..., Any],
-    global_legacy: bool,
+    rng: np.random.Generator,
     weight_dtype: np.dtype,
 ) -> ModeSamplingReceipt:
+    if not isinstance(rng, np.random.Generator):
+        raise ValueError("PER rng must be an explicit numpy.random.Generator")
     scores, probabilities, beta_value = _prepare(priorities, alpha, beta, batch_size, mode, weight_dtype)
-    if mode == INDEPENDENT or global_legacy:
-        indices = np.asarray(choice(len(scores), batch_size, p=probabilities, replace=mode == INDEPENDENT), dtype=np.int64)
+    if mode == INDEPENDENT:
+        indices = np.asarray(rng.choice(len(scores), batch_size, p=probabilities, replace=True), dtype=np.int64)
     else:
         # Re-normalize the remaining support rather than subtracting previously
         # selected mass from a total that may round away the residual population.
@@ -138,7 +136,7 @@ def _sample(
         for position in range(batch_size):
             support = np.flatnonzero(remaining)
             conditional = _probabilities(scores[support], support)
-            index = int(choice(support, p=conditional, replace=False))
+            index = int(rng.choice(support, p=conditional, replace=False))
             indices[position] = index
             remaining[index] = False
     return _receipt(scores, indices, beta_value, mode)
@@ -148,16 +146,11 @@ def sample_units(
     priorities: np.ndarray, *, alpha: float, beta: float, batch_size: int, mode: str, rng: np.random.Generator
 ) -> ModeSamplingReceipt:
     """Sample with an explicit caller-owned Generator and owned float64 receipt."""
-    if not isinstance(rng, np.random.Generator):
-        raise ValueError("PER rng must be an explicit numpy.random.Generator")
-    return _sample(priorities, alpha, beta, batch_size, mode, rng.choice, False, np.dtype(np.float64))
+    return _sample(priorities, alpha, beta, batch_size, mode, rng, np.dtype(np.float64))
 
 
-def sample_legacy_units(priorities: np.ndarray, *, alpha: float, beta: float, batch_size: int) -> ModeSamplingReceipt:
-    """Preserve global NumPy successive selection, with the corrected estimator."""
-    return _sample(priorities, alpha, beta, batch_size, SUCCESSIVE, np.random.choice, True, np.dtype(np.float64))
-
-
-def sample_legacy_float32_units(priorities: np.ndarray, *, alpha: float, beta: float, batch_size: int) -> ModeSamplingReceipt:
-    """Preflight legacy dictionary transport before drawing; keep the receipt64."""
-    return _sample(priorities, alpha, beta, batch_size, SUCCESSIVE, np.random.choice, True, np.dtype(np.float32))
+def sample_float32_units(
+    priorities: np.ndarray, *, alpha: float, beta: float, batch_size: int, mode: str, rng: np.random.Generator
+) -> ModeSamplingReceipt:
+    """Check float32 dictionary weights before consuming the generator."""
+    return _sample(priorities, alpha, beta, batch_size, mode, rng, np.dtype(np.float32))

@@ -10,7 +10,7 @@ import pytest
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.metadata import MetadataCompiler
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def relocated_pack(tmp_path: Path) -> Path:
     shutil.copytree(Path("configs/test/model_config"), pack)
     for original, relocated in (
         ("experiment.yaml", "definitions/project.yml"),
-        ("levels/L0_test/curriculum.yaml", "levels/L0_test/scene/timing.yml"),
+        ("levels/L0_test/level.yaml", "levels/L0_test/scene/timing.yml"),
         ("levels/L0_test/rules.yaml", "levels/L0_test/mechanics/resources.yml"),
         ("levels/L0_test/affordances.yaml", "levels/L0_test/mechanics/opportunities.yml"),
     ):
@@ -39,7 +39,7 @@ def _metadata_compiler() -> MetadataCompiler:
 
 @pytest.mark.parametrize("failure", ["version", "day_length"])
 def test_metadata_refusals_name_relocated_declaration(relocated_pack: Path, failure: str) -> None:
-    raw = RawConfigsV21.from_experiment_dir(relocated_pack)
+    raw = ParsedPack.from_experiment_dir(relocated_pack)
     compiled = UniverseCompiler().compile(relocated_pack, use_cache=False)
     level = compiled.get_level("L0_test")
     assert raw.source_map is not None
@@ -48,9 +48,9 @@ def test_metadata_refusals_name_relocated_declaration(relocated_pack: Path, fail
         key = "experiment:version"
         expected_code = "UAC-META-VERSION"
     else:
-        level.curriculum.curriculum.active_temporal = True
-        level.curriculum.curriculum.day_length = None
-        key = "levels/L0_test/curriculum:day_length"
+        level.settings.active_temporal = True
+        level.settings.day_length = None
+        key = "levels/L0_test/level:day_length"
         expected_code = "UAC-META-DAY-LENGTH"
 
     with pytest.raises(CompilationError) as raised:

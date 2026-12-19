@@ -13,7 +13,9 @@ from pathlib import Path
 
 import pytest
 import torch
+import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import reset_manual_episode, start_vector_action_episode
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
@@ -80,11 +82,12 @@ def test_n1a_empty_custom_action_name_refuses_at_parse(tmp_path: Path) -> None:
     assert "custom_actions[" in str(error)
 
 
-def test_n1b_item_arena_without_item_profile_refuses_at_the_arena_size(tmp_path: Path) -> None:
+def test_n1b_item_arena_without_item_group_refuses_at_the_arena_size(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
-    _edit(pack, "items.yaml", "max_items_in_world: 0", "max_items_in_world: 1")
+    _edit(pack, "items.yaml", "arena_capacity: 0", "arena_capacity: 1")
     error = _refused(pack, SEA[1], ErrorCode.ITEM_ARENA_PROFILE_MISSING, "items.yaml")
-    assert "item_profiles is empty" in str(error)
+    assert "no item group" in str(error)
+    assert "max_items_per_agent" not in str(error) and "both arena sizes" not in str(error)
 
 
 def test_n1_positive_control_fixed_positions_inside_the_grid_compile_and_step(tmp_path: Path) -> None:
@@ -139,7 +142,7 @@ def test_n2_stage_seven_wraps_a_bare_value_error_with_the_level_location(tmp_pat
 def test_n3_custom_action_named_after_a_substrate_action_refuses_at_its_line(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
     _edit(pack, "actions.yaml", "  - name: ADVANCE", "  - name: UP")
-    _edit(pack, f"levels/{SEA[1]}/curriculum.yaml", "[WAIT, ADVANCE]", "[WAIT]")
+    _edit(pack, f"levels/{SEA[1]}/level.yaml", "[WAIT, ADVANCE]", "[WAIT]")
     error = _refused(pack, SEA[1], ErrorCode.ACTION_NAME_RESERVED, "actions.yaml")
     assert "Custom action 'UP'" in str(error) and "substrate" in str(error)
     line = int(next(issue.location for issue in error.issues if issue.code == ErrorCode.ACTION_NAME_RESERVED).rpartition(":")[2])
@@ -153,7 +156,8 @@ def test_n3_engine_action_names_refuse_with_a_code_and_a_location(tmp_path: Path
         pack,
         "actions.yaml",
         "  custom_actions:\n",
-        f'  custom_actions:\n    - name: {name}\n      when: "true"\n      description: shadow\n      commands: []\n',
+        f'  custom_actions:\n    - name: {name}\n      when: "true"\n'
+        "      description: shadow\n      source_affordance: null\n      writes: []\n      commands: []\n",
     )
     error = _refused(pack, ITEMS_SMOKE[1], ErrorCode.ACTION_NAME_RESERVED, "actions.yaml")
     assert f"Custom action '{name}'" in str(error)
@@ -227,7 +231,7 @@ def test_green_call_custom_action_type_comes_from_its_declaration_not_its_name(t
     pack = _pack(tmp_path, SEA[0])
     _edit(pack, "actions.yaml", "  - name: WAIT", "  - name: IDLE")
     _edit(pack, "actions.yaml", "  - name: ADVANCE", "  - name: WAIT")
-    _edit(pack, f"levels/{SEA[1]}/curriculum.yaml", "[WAIT, ADVANCE]", "[IDLE, WAIT]")
+    _edit(pack, f"levels/{SEA[1]}/level.yaml", "[WAIT, ADVANCE]", "[IDLE, WAIT]")
     types = {action.name: action.type for action in _compile(pack).get_level(SEA[1]).action_metadata.actions}
     assert types["IDLE"] == "passive"  # writes nothing, binds no affordance
     assert types["WAIT"] == "interaction"  # the name WAIT, but it declares writes
@@ -239,13 +243,12 @@ def test_green_call_custom_action_type_comes_from_its_declaration_not_its_name(t
 @pytest.mark.parametrize("identifier", ["true", "false", "and", "if", "a b", "1x", "x-y", "énergie", "bar.energy", "x[0]"])
 def test_n6_unreferenceable_variable_ids_refuse_at_the_declaration_line(tmp_path: Path, identifier: str) -> None:
     pack = _pack(tmp_path, SEA[0])
-    declaration = (
-        f"  - id: '{identifier}'\n    scope: agent\n    type: scalar\n    lifetime: episode\n    semantic_type: custom\n"
-        "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: 0.0\n    bounds: null\n"
-        "  - id: hidden_score"
-    )
-    _edit(pack, "variables.yaml", "  - id: hidden_score", declaration)
-    error = _refused(pack, SEA[1], ErrorCode.LOAD_ERROR, "variables.yaml")
+    path = pack / "groups.yaml"
+    doc = yaml.safe_load(path.read_text())
+    row = next(entry for entry in agent_members(doc) if entry["id"] == "hidden_score")
+    row["id"] = identifier
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    error = _refused(pack, SEA[1], ErrorCode.LOAD_ERROR, "groups.yaml")
     assert "is not an expression identifier" in str(error)
     assert "[A-Za-z_][A-Za-z0-9_]*" in str(error)
 
@@ -266,16 +269,19 @@ def test_n6_the_grammar_is_the_parsers_own() -> None:
 
 
 def test_n6_shipped_packs_declare_only_identifiers() -> None:
-    import yaml
 
     from townlet.world.expression.references import is_identifier
 
     offenders = []
-    for path in sorted(CONFIGS.rglob("variables.yaml")):
+    for path in sorted([*CONFIGS.rglob("variables.yaml"), *CONFIGS.rglob("groups.yaml")]):
         if ".compiled" in path.parts:
             continue
         document = yaml.safe_load(path.read_text())
-        for declaration in document["variables"]["declarations"]:
+        if path.name == "groups.yaml":
+            declarations = [m for group in document["groups"]["groups"] for m in group["members"]]
+        else:
+            declarations = document["variables"]["declarations"]
+        for declaration in declarations:
             if not is_identifier(str(declaration["id"])):
                 offenders.append(f"{path}:{declaration['id']}")
     assert not offenders
@@ -286,14 +292,14 @@ def test_n6_shipped_packs_declare_only_identifiers() -> None:
 
 @pytest.mark.parametrize("day_length", [24, 48])
 def test_opening_hours_on_the_clocks_period_compile_and_step(tmp_path: Path, day_length: int) -> None:
-    """Hours read `time_in_window` with the period written out, so any day length compiles."""
+    """Hours read the level clock, so the same expression compiles on both days."""
     pack = _pack(tmp_path, ACTION_MASKING[0])
-    _edit(pack, "levels/L0_masking/curriculum.yaml", "day_length: 24", f"day_length: {day_length}")
+    _edit(pack, "levels/L0_masking/level.yaml", "day_length: 24", f"day_length: {day_length}")
     _edit(
         pack,
         "levels/L0_masking/affordances.yaml",
         '  - name: Bed\n    interaction_type: instant\n    available_when: "true"',
-        f'  - name: Bed\n    interaction_type: instant\n    available_when: "time_in_window(tick, 6, 20, {day_length})"',
+        '  - name: Bed\n    interaction_type: instant\n    available_when: "time_in_window(tick, 6, 20)"',
     )
     universe = _compile(pack)
     shipped = _compile(CONFIGS / ACTION_MASKING[0]).get_level(ACTION_MASKING[1])
@@ -301,23 +307,27 @@ def test_opening_hours_on_the_clocks_period_compile_and_step(tmp_path: Path, day
     _step(universe, ACTION_MASKING[1])
 
 
-@pytest.mark.parametrize("capacity", ["max_items_in_world", "max_items_per_agent"])
-def test_empty_item_catalog_refuses_at_nonzero_capacity(tmp_path: Path, capacity: str) -> None:
+def test_empty_item_catalog_refuses_at_nonzero_ground_capacity(tmp_path: Path) -> None:
     pack = _pack(tmp_path, "test/terminal_goal")
-    items = pack / "items.yaml"
-    items.write_text(
-        "items:\n  version: '1.0'\n  item_types: []\n  max_items_in_world: 0\n  max_items_per_agent: 0\n".replace(
-            f"{capacity}: 0", f"{capacity}: 1"
-        )
+    (pack / "items.yaml").write_text(
+        "items:\n  version: '1.0'\n  arena_capacity: 1\n  projection: null\n  actions: []\n  item_types: []\n  max_items_in_world: 1\n"
     )
-
     error = _refused(pack, "L0_goal", ErrorCode.ITEM_ARENA_CATALOG_EMPTY, "items.yaml")
     issue = next(issue for issue in error.issues if issue.code == ErrorCode.ITEM_ARENA_CATALOG_EMPTY)
     path, _, line = issue.location.rpartition(":")
-    assert Path(path).read_text().splitlines()[int(line) - 1].strip() == f"{capacity}: 1"
+    assert Path(path).read_text().splitlines()[int(line) - 1].strip() == "arena_capacity: 1"
 
 
-# --- N8: artifact bytes do not follow PYTHONHASHSEED -----------------------------------
+def test_bag_without_item_groups_refuses_at_the_held_group(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, "test/terminal_goal")
+    path = pack / "groups.yaml"
+    doc = yaml.safe_load(path.read_text())
+    agent_members(doc).append({"id": "bag", "type": "collection", "capacity": 1, "holds": ["missing"]})
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    error = _refused(pack, "L0_goal", ErrorCode.LOAD_ERROR, "groups.yaml")
+    (issue,) = error.issues
+    assert "bag.holds" in issue.message
+    assert path.read_text().splitlines()[int(issue.location.rpartition(":")[2]) - 1].strip() == "- missing"
 
 
 def test_n8_evaluation_marks_serialize_sorted(tmp_path: Path) -> None:
@@ -338,7 +348,7 @@ def test_n10_duplicate_symbol_refusals_carry_a_code() -> None:
     from townlet.universe.symbol_table import UniverseSymbolTable
 
     table = UniverseSymbolTable()
-    action = CustomActionConfig(name="REST", description="rest", when="true", commands=[])
+    action = CustomActionConfig(name="REST", description="rest", when="true", source_affordance=None, writes=[], commands=[])
     table.register_action(action)
     with pytest.raises(CompilationError) as caught:
         table.register_action(action)
@@ -349,7 +359,8 @@ def test_n10_duplicate_custom_action_names_both_origins_at_discovery(tmp_path: P
     pack = _pack(tmp_path, SEA[0])
     (pack / "more_actions.yaml").write_text(
         "actions:\n  version: '1.0'\n  custom_actions:\n"
-        '  - name: ADVANCE\n    description: again\n    when: "true"\n    commands: []\n  labels:\n    preset: gaming\n'
+        '  - name: ADVANCE\n    description: again\n    when: "true"\n'
+        "    source_affordance: null\n    writes: []\n    commands: []\n  labels:\n    preset: gaming\n"
     )
     error = _refused(pack, SEA[1], ErrorCode.DECLARATION_COLLISION, "more_actions.yaml")
     assert f"{pack / 'actions.yaml'}:" in str(error)

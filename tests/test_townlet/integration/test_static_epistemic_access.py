@@ -7,6 +7,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent, step_named_actions
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -78,9 +79,9 @@ def test_witness_public_observation_hidden_named_reward_and_immutable_state(tmp_
 def test_exposure_contradiction_refuses_at_declared_source(tmp_path):
     pack = tmp_path / "invalid"
     shutil.copytree(PACK, pack)
-    path = pack / "variables.yaml"
+    path = pack / "groups.yaml"
     payload = yaml.safe_load(path.read_text())
-    next(d for d in payload["variables"]["declarations"] if d["id"] == "public_state")["readable_by"] = ["engine"]
+    next(d for d in agent_members(payload) if d["id"] == "public_state")["readable_by"] = ["engine"]
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(pack, use_cache=False)

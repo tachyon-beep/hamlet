@@ -18,8 +18,17 @@ are pairwise indistinguishable wherever they were legal together. An indistingui
 makes the command exit 1. Actions not seen legal and declared terminals not seen firing
 are reported as “not observed” for that sample and do not affect the exit code.
 
+Two actions can leave the same live effects but trigger different [effect spawn refusals](effects.md).
+`check` compares each step's refusals when grouping actions and verifying the seeded replay.
+It discards those records after verification so later steps only compare new refusals.
+
+For [declared measures](measures.md), `check` validates each source against the level.
+It reports the last completed episode on the seeded path. A short sample with no complete
+episode reports validation only. Branches taken to compare actions never add samples.
+
 The other reports are advisory too. From every sampled step, branches included, `check` reports:
 
+- a scalar near a [terminal threshold susceptible to float32 rounding](terminals.md#reads-and-timing),
 - a rule whose condition never held (rules without a condition are not listed);
 - a stored variable whose value never changed, and a bounded variable that sat on one bound
   throughout (the comparison is by value: a write of the same value is not a change);
@@ -35,7 +44,15 @@ From the compiled level it reports:
 - on a `token_set` brain, what it cannot bind: a linear row encoder under `mean` reads sums only;
   under `slot_identity: none`, declarations closer than 0.5 in every lane of their token (or
   three or more that differ in one lane only) are near-twins a binding brain may not learn to
-  tell apart, and randomly placed affordances with equal declared lanes are anonymous.
+  tell apart, and randomly placed affordances with equal declared lanes are anonymous;
+- on any brain, pairs of item types whose programs, `duration` or `cooldown` differ
+  while their observations look the same to the level's brain.
+  The check compares [group selectors](groups.md#choose-what-the-brain-can-distinguish)
+  and exposed member rows for every catalogued pair, including types absent from this level.
+  A flat brain or a learned slot embedding can distinguish different catalog entries.
+  With `slot_identity: none` the check compares published signatures, including traits.
+  Action predicates, program availability or spawn order can still reveal a difference. See
+  [what the brain sees of an item type](items.md#what-the-brain-sees-of-an-item-type).
 
 See the [compiler CLI](../architecture/COMPILER.md#10-usage).
 
@@ -76,28 +93,29 @@ declarations, not required filenames.
 | --- | --- | --- | --- | --- |
 | `experiment` | Pack | Yes | Singleton | Resume |
 | `stratum` | Pack | Yes | Singleton | Resume |
-| `environment` | Pack | Yes | Singleton | Resume |
+| [`groups`](groups.md) | Pack | Yes | Catalog | Resume |
 | `actions` | Pack | Yes | Singleton | Resume |
 | `brain` | Level or pack | Yes | Singleton | Resume, with pack baseline recorded if declared |
-| `variables` | Pack | Yes | Catalog | Resume |
+| [`variables`](variables.md) | Pack | Yes | Catalog | Resume |
 | `items` | Pack | No | Catalog | Resume |
 | `effects` | Pack | No | Catalog | Resume |
 | `action_labels` | Pack | No | Singleton | None |
 | `presentation` | Pack | No | Singleton | None |
 | `arena` | Level or pack | Spatial levels only (refused on aspatial) | Singleton | Resume |
-| `curriculum` | Level or pack | Yes | Singleton | Resume |
+| [`level`](#level-settings) | Level | Yes | Singleton | Resume |
 | `affordances` | Level or pack | Yes | Catalog at level, singleton at pack | Resume |
 | [`rules`](rules.md) | Level or pack | No | Catalog at level, singleton at pack | Resume |
 | `drive` | Level or pack | Yes | Singleton | Resume |
 | [`terminals`](terminals.md) | Level or pack | No | Singleton | Resume |
-| `learner` | Level or pack | Yes | Singleton | Resume |
+| [`learner`](learner.md) | Level or pack | Yes | Singleton | Resume |
 | `run` | Level | Yes | Singleton | Resume (identity only) |
-| `evaluation` | Level or pack | Yes | Singleton | Recorded for evaluation, not resume |
+| [`measures`](measures.md) | Level or pack | No | Singleton | Recorded in training and evaluation. The selected progress measure gates resume. |
+| [`evaluation_worlds`](evaluation.md) | Pack | Yes | Singleton | Ordered held-out IDs recorded for evaluation |
+| [`evaluation`](evaluation.md) | Level or pack | Yes | Singleton | Evaluation protocol and named baselines |
 | `items_appearance` | Level or pack | No | Singleton | Resume |
 
-`run` is level-only because it declares a level's training launch identity and output
-destination. Arena geometry, placement and spawn rules can be shared, as can curriculum
-settings such as enabled actions, vision and timing. Use `items:` at pack scope for the item
+Each level supplies its own `level` settings and `run` identity and output destination.
+Levels can share an arena, including its geometry, placement and spawn rules. Use `items:` at pack scope for the item
 catalog and `items_appearance:` for spawn rules, with its `items` list inside that mapping.
 Recording and output naming live in `run.envelope`. Bare shapes and overloaded wrappers are refused.
 
@@ -122,8 +140,25 @@ The pack's `stratum` fixes the substrate family, rank, metric and movement. Each
 spatial level declares its geometry, affordance placement and spawn together.
 Aspatial levels do not declare an arena.
 
+The supported ranks are:
+
+| `substrate.type` | Rank | Field that carries the rank |
+| --- | --- | --- |
+| `aspatial` | 0 | None; rank is fixed at 0 and the `aspatial` block is an empty marker |
+| `grid` with `grid.topology: square` | 2 | `grid.topology` |
+| `grid` with `grid.topology: cubic` | 3 | `grid.topology` |
+| `gridnd` | 4 to 8 | `gridnd.rank` |
+| `continuous` | 1 to 3 | `continuous.dimensions` |
+| `continuousnd` | 4 to 8 | `continuous.dimensions` |
+
+For `grid`, the rank is derived from `topology` rather than stated as a number.
+For continuous space, both types use the `continuous` block and differ only in
+the range `continuous.dimensions` may take under that type; a rank outside the
+row's range is refused. No substrate may exceed rank 8.
+
 ```yaml
 arena:
+  max_structure_regions: 2
   axes: [{size: 5, boundary: clamp}, {size: 3, boundary: clamp}]
   blocked: [[2, 0], [2, 2]]
   zones:
@@ -157,6 +192,7 @@ from the example above.
 
 ```yaml
 arena:
+  max_structure_regions: 2
   boundary: [clamp, clamp]
   map:
     rows: ["aa#bb", "aa.bb", "aa#bb"]
@@ -165,20 +201,33 @@ arena:
 
 See the [runnable two-room pack](../../configs/test/two_rooms/levels/L1_two_rooms/arena.yaml).
 
+Both grid spellings require `max_structure_regions`, a nonnegative integer.
+Use `0` for an open grid. The compiler counts connected groups of blocked
+cells and refuses a count above the cap. Cells sharing a face belong to the
+same region, including across a `wrap` seam. Diagonal contact alone leaves
+two regions, even if diagonal moves are enabled. A solid rectangle counts as
+one region. The doorway in the example leaves two.
+
+Each region has one `structure` slot. A larger cap leaves the slot count
+unchanged. In partial vision a region is absent when all its cells are out
+of range. Otherwise the token reports a visible cell, its offset from the
+observer and the visible cells' extent and count. [Walls in the observation](../architecture/STRATA.md#74-walls-and-the-structure-token)
+defines those fields.
+
 The action mask excludes moves whose destination is blocked, and a move
 submitted anyway leaves the agent in place. Diagonals check only the
 destination, not either corner. A wrapped move checks the cell on the other
-side of the seam. Walls do not add tokens or change visibility: distance
-functions and vision range ignore them, so an affordance behind a wall is
-still visible and still near. Random item placement draws only unblocked
+side of the seam. Walls do not occlude other entities. Distance and vision
+range follow the substrate's metric, so an affordance behind a wall can
+still be visible and nearby. Random item placement draws only unblocked
 cells, and a `fixed` or `scripted` item cell on a wall refuses at compile.
 
 A continuous arena instead declares `bounds` (one `[low, high]` pair per
 axis) and one `boundary` mode. It requires `zones: {}` and refuses `blocked`,
-`map` and random spawn with `avoid_affordances: true`.
+`map`, `max_structure_regions` and random spawn with `avoid_affordances: true`.
 
 - The keys under `placement.affordances` must match the level's
-  `curriculum.enabled_affordances` exactly. Use `{}` when none are enabled.
+  `level.enabled_affordances` exactly. Use `{}` when none are enabled.
 - Fixed and random entries can be mixed. A fixed `at` must be a free grid cell or a
   coordinate within the continuous bounds. Fixed entries may share a position.
   The first entry in affordance declaration order whose `available_when` and `requires`
@@ -208,7 +257,7 @@ that passes has room at every step for any ranking. Fixed and non-avoiding
 spawns require no reserved cell, but random spawn always needs an unblocked candidate.
 
 Reachability is checked over the level's enabled moves, which a
-`curriculum.enabled_actions` complete set can make one-way. Every possible
+`level.enabled_actions` complete set can make one-way. Every possible
 spawn cell, every fixed affordance cell and every free cell of a zone used for
 random placement must lie in the spawn's two-way component: reachable from
 spawn and able to return. So any world reaches every affordance from any spawn
@@ -237,17 +286,18 @@ changing the pack's `stratum_hash`.
 ## Identity, fragments and order
 
 Singleton identity is `(scope, family)`. Two singleton declarations collide even when their
-values are identical. Named catalog entries (affordances, item types, effect
-definitions, variables, item profiles and transition rules) use the existing
-identifier (`name`, `id` or profile name), qualified by family/profile. Duplicate entries fail with **both actual declaring `file:line`
-origins**. Different families and distinct
-profile namespaces retain their own identities; filename changes do not create new entities.
+values are identical. Catalogs identify entries by `name` or `id` within a family.
+Group names must be unique across all three kinds. Each group owns the ids of its
+members. For example, two item groups can both declare `durability`. Duplicate
+catalog entries fail with **both declaring `file:line` origins**. Renaming a file
+leaves those identities intact.
 
 Catalog fragments merge in sorted pack-relative path order, then document order within each
-file. Each authored array keeps its order. Repeated structural headers must agree; fragments are
-not last-writer-wins patches. The `traits` mapping of `variables`, `effects` and `affordances`
-is written by every fragment and merges by trait name; a trait in two fragments is refused with
-both locations (see [traits](variables.md#traits)). Item appearance is a singleton in either scope. Within it, each
+file. Each authored array keeps its order. Repeated structural headers must agree.
+Every fragment of `variables`, `effects`, `affordances` and `groups` supplies its `traits`
+mapping. Each `groups` fragment also supplies `member_traits`. Entries merge by trait
+name within each mapping. Repeating a trait in a second fragment reports both
+locations (see [traits](variables.md#traits)). Item appearance is a singleton in either scope. Within it, each
 rule is identified by its `item_type`: a second rule for one type is refused, naming both
 `file:line` origins.
 
@@ -258,29 +308,56 @@ profile and static-overlay shapes are refused. See [the variable reference](vari
 
 Array ordering is part of the existing semantics and ABI. Do not alphabetize entity arrays to
 make discovery appear deterministic. Moving fragments so their relative order changes can
-change semantics. Level family hashes use the selected declaration, so moving equivalent content
-to pack scope preserves those hashes. The transport `metadata.config_hash` includes document paths
+change semantics. For a family that allows a pack default, moving identical content to pack scope
+preserves the selected declaration hash. The transport `metadata.config_hash` includes document paths
 and can change when files are moved or consolidated. Source locations continue to identify the
 real document after relocation or combination.
 
-## Clock period reference
+## Level settings
 
-An active level can use a single authored clock period:
+Each level declares exactly one `level:` mapping. Shipped packs put it in
+`levels/<id>/level.yaml`. Discovery uses the wrapper and directory scope, so a renamed file or
+a document alongside other declarations works too. A pack-scope `level:` is refused.
+
+A complete level declaration can look like this.
 
 ```yaml
-curriculum:
-  version: "1.0"
+level:
+  progress_measure: null
+  episode: {time_limit: 1000}
+  enabled_affordances: [SLEEP]
+  enabled_actions: {custom: [WAIT]}
   active_vision: global
   vision_range: null
   active_temporal: true
-  day_length:
-    period_of: day_phase
+  day_length: {period_of: day_phase}
 ```
 
+All eight fields are required. Set `progress_measure` to the name of a
+[declared measure](measures.md#measure-progress) for the training clock, or to
+`null` to leave the clock inactive. Adaptive RND requires a name. `episode.time_limit` is a positive number of ticks.
+`enabled_affordances` lists deployed names and may be empty. See
+[enabled actions](enabled_actions.md) for how the action list filters the pack vocabulary.
+
+The four vision and clock fields are defines (q62). They describe the world the agent
+experiences. The compiler hashes the level and its selected progress declaration as `level_hash`, which gates resume.
+The compiled level exposes the resolved values as `level.settings`.
+
+The [0.2.1 migration tool](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
+applies the integration changes together on a copy of the pack.
+For a manual conversion, move each `curriculum:` mapping to `level:` in that level's
+`level.yaml`. Copy a pack default into each level that inherited it, keeping any complete local
+replacement. Remove the old declaration. Change `enabled_actions: null` to
+`enabled_actions: {custom: []}`. Neither the former wrapper nor the null spelling is accepted.
+
+## Clock period reference
+
 `day_phase` must identify a declared global temporal variable derived from ambient engine
-`tick`, with cyclical normalization. The curriculum family resolves its normalization `period` after every family has parsed. The period must be finite, positive and integral;
-missing, ambiguous or wrong-kind targets refuse. The resulting runtime `day_length` is the same
-integer value the DTO consumed before this front-end reference existed.
+`tick`, with cyclical normalization. After all families parse, the compiler resolves the
+normalization `period` into an integer `day_length`. Both literal and linked periods must be
+positive whole numbers no greater than 2⁶³ − 1, the largest signed tick. Missing and wrong-kind targets are refused. The artifact keeps the authored
+`period_of` link and resolves it again on load. Changing the period on the variable moves
+`variables_hash`, which also gates resume.
 
 If a pack declares the coupled ambient-tick clock, an active literal day length supplies a
 second authority for its period. Author the reference instead: equal or conflicting duplicated
@@ -293,7 +370,7 @@ because a pack-level clock variable exists.
 normalized radius in `[0, 1]`; a `global` level states `vision_range: null`, because global
 vision sees every entity and has no radius. The other combinations are refused at load, and
 omitting the key is refused. A global level therefore cannot carry an inert radius that would
-still move `curriculum_hash`.
+still move `level_hash`.
 
 The reference changes authoring authority only. It does not redesign time units, clock runtime,
 normalization, observation or reward semantics.

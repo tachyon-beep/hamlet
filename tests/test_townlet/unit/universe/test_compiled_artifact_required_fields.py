@@ -32,7 +32,7 @@ LEVEL_PRODUCT_FIELDS = (
     "affordance_metadata",
     "token_advisories",
     "drive_hash",
-    "curriculum_hash",
+    "level_hash",
     "affordances_hash",
     "learner_hash",
     "run_hash",
@@ -103,12 +103,12 @@ LEVEL_FIELDS = (
     "affordances",
     "drive",
     "drive_hash",
-    "curriculum_hash",
+    "level_hash",
     "affordances_hash",
     "learner_hash",
     "run_hash",
     "evaluation_hash",
-    "curriculum",
+    "level",
     "learner",
     "run",
     "evaluation",
@@ -257,16 +257,14 @@ def test_compiled_artifact_requires_every_item_profile_field(artifact_payload: d
     payload = artifact_payload.copy()
     payload["compiled_vfs_profiles"] = artifact_payload["compiled_vfs_profiles"].copy()
     payload["compiled_vfs_profiles"]["item_profiles"] = artifact_payload["compiled_vfs_profiles"]["item_profiles"].copy()
-    payload["compiled_vfs_profiles"]["item_profiles"]["default_item"] = artifact_payload["compiled_vfs_profiles"]["item_profiles"][
-        "default_item"
-    ].copy()
-    payload["compiled_vfs_profiles"]["item_profiles"]["default_item"].pop(field_name)
+    payload["compiled_vfs_profiles"]["item_profiles"]["apple"] = artifact_payload["compiled_vfs_profiles"]["item_profiles"]["apple"].copy()
+    payload["compiled_vfs_profiles"]["item_profiles"]["apple"].pop(field_name)
 
-    _assert_missing_field(payload, f"compiled_vfs_profiles.item_profiles.default_item.{field_name}")
+    _assert_missing_field(payload, f"compiled_vfs_profiles.item_profiles.apple.{field_name}")
 
 
 @pytest.mark.parametrize("field_name", COMPILED_VARIABLE_FIELDS)
-@pytest.mark.parametrize("profile_path", ("global_profile", "agent_profile", "item_profiles.default_item"))
+@pytest.mark.parametrize("profile_path", ("global_profile", "agent_profile", "item_profiles.apple"))
 def test_compiled_artifact_requires_every_serialized_vfs_variable_field(
     artifact_payload: dict[str, Any], field_name: str, profile_path: str
 ) -> None:
@@ -419,7 +417,7 @@ def test_artifact_refuses_vfs_profile_text_drift(compile_universe):
 def test_artifact_refuses_undeclared_command_record(artifact_payload):
     payload = deepcopy(artifact_payload)
     commands = payload["all_levels"]["L0_demo"]["level_commands"]
-    commands["items:item_types[1000].interactions.on_use"] = []
+    commands["items:item_types[1000].programs.use"] = []
     with pytest.raises(ValueError, match=r"level_commands.*item_types\[1000\].*no declared site"):
         CompiledUniverse.from_dict(payload)
 
@@ -515,7 +513,7 @@ def test_artifact_refuses_missing_evaluation_mark(compile_universe):
         ("semantic_type", "temporal"),
     ),
 )
-@pytest.mark.parametrize("scope", ("global_profile", "agent_profile", "item_profiles.default_item"))
+@pytest.mark.parametrize("scope", ("global_profile", "agent_profile", "item_profiles.apple"))
 def test_artifact_refuses_changed_profile_variable(artifact_payload, scope, field, value):
     payload = deepcopy(artifact_payload)
     profile = payload["compiled_vfs_profiles"]

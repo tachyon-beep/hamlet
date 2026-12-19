@@ -18,6 +18,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import (
     start_named_action_episode,
     start_vector_action_episode,
@@ -56,7 +57,7 @@ def _affordance(pack: Path, name: str, change: Callable[[dict[str, Any]], None],
 
 
 def _declare(pack: Path, *declarations: dict[str, Any]) -> None:
-    _edit(pack / "variables.yaml", lambda doc: doc["variables"]["declarations"].extend(declarations))
+    append_members(pack, declarations)
 
 
 def _variable(variable_id: str, scope: str, initial: Any = 0.0) -> dict[str, Any]:
@@ -65,7 +66,7 @@ def _variable(variable_id: str, scope: str, initial: Any = 0.0) -> dict[str, Any
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -77,6 +78,7 @@ def _variable(variable_id: str, scope: str, initial: Any = 0.0) -> dict[str, Any
 def _rule(rule_id: str, phase: str, variable_id: str, expression: str) -> dict[str, Any]:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": phase,
         "condition": None,
         "writes": [
@@ -86,7 +88,9 @@ def _rule(rule_id: str, phase: str, variable_id: str, expression: str) -> dict[s
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }
@@ -199,9 +203,16 @@ def test_a_requirement_reads_its_own_affordance_row(tmp_path: Path, threshold: f
 def _acted_pack(tmp_path: Path) -> Path:
     """WAIT always legal; PROBE legal only with money >= 1 (never, from 0.5); END_LANE ends."""
     pack = _copy(tmp_path, COLOCATED, "acted")
-    probe = {"name": "PROBE", "when": "money >= 1.0", "description": "Legal only when rich", "commands": []}
+    probe = {
+        "name": "PROBE",
+        "when": "money >= 1.0",
+        "description": "Legal only when rich",
+        "source_affordance": None,
+        "writes": [],
+        "commands": [],
+    }
     _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(probe))
-    _edit(pack / "levels" / LEVEL / "curriculum.yaml", lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("PROBE"))
+    _edit(pack / "levels" / LEVEL / "level.yaml", lambda doc: doc["level"]["enabled_actions"]["custom"].append("PROBE"))
     include_end_lane_action(pack, LEVEL)
     _declare(
         pack,
@@ -299,8 +310,8 @@ def test_world0s_action_leaves_every_other_world_bitwise_identical(acted_univers
 
 def test_acted_on_an_unknown_action_refuses_naming_the_actions(tmp_path: Path) -> None:
     pack = _copy(tmp_path, COLOCATED, "unknown_action")
-    _declare(pack, _variable("count", "agent"))
-    _rules(pack, _rule("count", "after_effects", "count", 'count + where(acted("SLEEP"), 1.0, 0.0)'))
+    _declare(pack, _variable("action_count", "agent"))
+    _rules(pack, _rule("action_count", "after_effects", "action_count", 'action_count + where(acted("SLEEP"), 1.0, 0.0)'))
     with pytest.raises(CompilationError) as caught:
         _compile(pack)
     message = str(caught.value)
@@ -310,7 +321,7 @@ def test_acted_on_an_unknown_action_refuses_naming_the_actions(tmp_path: Path) -
 def test_acted_on_a_declared_but_disabled_action_compiles_and_reads_false(tmp_path: Path) -> None:
     """The pack declares NAP but the level does not enable it, so no world can act with it there."""
     pack = _copy(tmp_path, COLOCATED, "disabled_action")
-    nap = {"name": "NAP", "when": "true", "description": "Declared, never enabled", "commands": []}
+    nap = {"name": "NAP", "when": "true", "description": "Declared, never enabled", "source_affordance": None, "writes": [], "commands": []}
     _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(nap))
     _declare(pack, _variable("napped", "agent"), _variable("waited", "agent"))
     _rules(
@@ -319,7 +330,7 @@ def test_acted_on_a_declared_but_disabled_action_compiles_and_reads_false(tmp_pa
         _rule("count_wait", "after_effects", "waited", 'waited + where(acted("WAIT"), 1.0, 0.0)'),
     )
     universe = _compile(pack)
-    assert "NAP" not in universe.get_level(LEVEL).curriculum.curriculum.enabled_actions.custom
+    assert "NAP" not in universe.get_level(LEVEL).settings.enabled_actions.custom
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("a", "b"))
     _step_named(env, step, ("WAIT", "WAIT"))
     assert env.vfs_registry.get("napped", reader="engine").tolist() == [0.0, 0.0]
@@ -341,7 +352,7 @@ def test_acted_is_false_for_an_interact_illegal_at_entry(tmp_path: Path) -> None
     for name in ("PREMIUM", "BASIC"):
         _affordance(pack, name, lambda a: a.update(available_when="money >= 1.0"))
     _declare(pack, _variable("interacts", "agent"))
-    _rules(pack, _rule("count", "after_effects", "interacts", 'interacts + where(acted("INTERACT"), 1.0, 0.0)'))
+    _rules(pack, _rule("action_count", "after_effects", "interacts", 'interacts + where(acted("INTERACT"), 1.0, 0.0)'))
     env, step = start_vector_action_episode(_compile(pack), level=LEVEL, worlds=("closed", "waits"))
     assert env.get_action_masks()[:, env.action_ids["INTERACT"]].tolist() == [False, False]
     _step_named(env, step, ("INTERACT", "WAIT"), unchecked=True)
@@ -445,13 +456,16 @@ def test_acted_choosing_the_acting_agent_or_null_into_a_reference_runs(tmp_path:
 
 @pytest.mark.parametrize("phase", ["before_movement", "after_movement"])
 @pytest.mark.parametrize("where", ["expression", "condition"])
-@pytest.mark.parametrize("function", ["interacted", "completed"])
+@pytest.mark.parametrize("function", ["interacted", "completed", "interaction_progress"])
 def test_an_interaction_read_before_interactions_resolve_refuses(tmp_path: Path, phase: str, where: str, function: str) -> None:
     pack = _copy(tmp_path, COLOCATED, "early")
-    _declare(pack, _variable("count", "agent"))
-    rule = _rule("early", phase, "count", f'count + where({function}("BASIC"), 1.0, 0.0)')
+    _declare(pack, _variable("action_count", "agent"))
+    predicate = f'{function}("BASIC")'
+    if function == "interaction_progress":
+        predicate += " > 0.0"
+    rule = _rule("early", phase, "action_count", f"action_count + where({predicate}, 1.0, 0.0)")
     if where == "condition":
-        rule = {**_rule("early", phase, "count", "count + 1.0"), "condition": f'{function}("BASIC")'}
+        rule = {**_rule("early", phase, "action_count", "action_count + 1.0"), "condition": predicate}
     _rules(pack, rule)
     message = _compile_refusal(pack)
     assert "rules.yaml:" in message
@@ -479,12 +493,19 @@ def test_acted_on_an_action_the_level_does_not_enable_compiles_and_reads_false(t
     """A pack rule serves every level; at a level that does not enable the action, acted() on it
     compiles and is false: the action is masked, never legal at entry, even when chosen."""
     pack = _copy(tmp_path, COLOCATED, "disabled")
-    probe = {"name": "PROBE", "when": "true", "description": "Declared, not enabled", "commands": []}
+    probe = {
+        "name": "PROBE",
+        "when": "true",
+        "description": "Declared, not enabled",
+        "source_affordance": None,
+        "writes": [],
+        "commands": [],
+    }
     _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(probe))
-    _declare(pack, _variable("count", "agent"))
-    _rules(pack, _rule("count", "after_effects", "count", 'count + where(acted("PROBE"), 1.0, 0.0)'))
+    _declare(pack, _variable("action_count", "agent"))
+    _rules(pack, _rule("action_count", "after_effects", "action_count", 'action_count + where(acted("PROBE"), 1.0, 0.0)'))
     env, step = start_vector_action_episode(_compile(pack), level=LEVEL, worlds=("chooses_probe", "waits"))
     assert not bool(env.get_action_masks()[0, env.action_ids["PROBE"]])
     _step_named(env, step, ("PROBE", "WAIT"), unchecked=True)
     assert env._action_executor.acted_action.tolist() == [-1, env.action_ids["WAIT"]]
-    assert env.vfs_registry.get("count", reader="engine").tolist() == [0.0, 0.0]
+    assert env.vfs_registry.get("action_count", reader="engine").tolist() == [0.0, 0.0]

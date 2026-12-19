@@ -23,10 +23,10 @@ from pathlib import Path
 
 import pytest
 import torch
+import yaml
 from tensorboard.backend.event_processing.event_file_loader import EventFileLoader
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.policy_evaluation import evaluate_policy
 from townlet.demo.run_identity import read_training_run, training_event_directory
 from townlet.demo.runner import DemoRunner
@@ -37,7 +37,6 @@ from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
 REPO = Path(__file__).resolve().parents[4]
-ROSTER = WorldRosterDeclaration(("world-a",))
 SUMS_ONLY_LINES = [
     "degraded: a linear row encoder under aggregator mean reads sums: it cannot tell which affordance token holds which value",
     "degraded: a linear row encoder under aggregator mean reads sums: it cannot tell which variable_element token holds which value",
@@ -58,13 +57,13 @@ def _pack(tmp_path: Path, source: str, level: str) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(REPO / source, pack, ignore=shutil.ignore_patterns(".compiled"))
     documents = read_level_documents(pack / "levels" / level)
-    documents["curriculum"]["episode"]["time_limit"] = 3
+    documents["level"]["episode"]["time_limit"] = 3
     write_level_documents(pack / "levels" / level, documents)
     return pack
 
 
 def _train(tmp_path: Path, pack: Path, level: str, *, episodes: int):
-    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=episodes, level_name=level, world_roster=ROSTER) as runner:
+    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=episodes, level_name=level) as runner:
         runner.run()
     run_id = read_training_run(tmp_path / "run.db").run_id
     ref = select_latest_checkpoint(tmp_path / "models", run_id=run_id)
@@ -168,13 +167,16 @@ def _without_food(pack: Path, level: str) -> None:
         if other.name != level:
             shutil.rmtree(other)
     level_dir = pack / "levels" / level
-    environment = pack / "environment.yaml"
-    environment.write_text(environment.read_text().replace("    - name: FOOD\n", ""))
+    groups = pack / "groups.yaml"
+    document = yaml.safe_load(groups.read_text())
+    rows = document["groups"]["groups"]
+    rows.remove(next(row for row in rows if row["kind"] == "affordance" and row["name"] == "FOOD"))
+    groups.write_text(yaml.safe_dump(document, sort_keys=False))
     affordances = level_dir / "affordances.yaml"
     text = affordances.read_text()
     affordances.write_text(text[: text.index("  - name: FOOD")])
     documents = read_level_documents(level_dir)
-    documents["curriculum"]["enabled_affordances"].remove("FOOD")
+    documents["level"]["enabled_affordances"].remove("FOOD")
     write_level_documents(level_dir, documents)
     arena = level_dir / "arena.yaml"
     arena.write_text("".join(line for line in arena.read_text().splitlines(keepends=True) if "FOOD:" not in line))
@@ -201,7 +203,7 @@ def test_a_transfer_made_checkpoint_carries_the_receiving_levels_lines(tmp_path,
         source_level=level,
     )
     pack = _pack(receiver_dir, source, level)
-    runner = DemoRunner(pack, receiver_dir / "run.db", receiver_dir / "models", max_episodes=1, level_name=level, world_roster=ROSTER)
+    runner = DemoRunner(pack, receiver_dir / "run.db", receiver_dir / "models", max_episodes=1, level_name=level)
     runner.run()
     runner._last_native_checkpoint = None
     transfer_artifact(runner.population, artifact, parameter_policy="strict_complete", state_policy="fresh_target")

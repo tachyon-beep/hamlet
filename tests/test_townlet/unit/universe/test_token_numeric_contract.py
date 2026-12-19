@@ -62,7 +62,7 @@ def test_slot_context_payloads_are_bounded_model_inputs() -> None:
             "affordance",
             (binding,),
             slot_context_payloads=(tuple(payload),),
-            effect_catalog_contexts=(),
+            catalog_contexts=(),
         )
 
 
@@ -76,7 +76,7 @@ def test_slot_context_payloads_are_canonical_float32_values() -> None:
         "affordance",
         (binding,),
         slot_context_payloads=(tuple(payload),),
-        effect_catalog_contexts=(),
+        catalog_contexts=(),
     )
 
     assert schema.slot_context_payloads[0][feature_index] == pytest.approx(0.1)
@@ -130,7 +130,7 @@ def _bounded_declaration(*, initial_value: float, bounds: tuple[float, float]) -
         "scope": "agent",
         "type": "scalar",
         "lifetime": "episode",
-        "semantic_type": "custom",
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],

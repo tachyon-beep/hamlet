@@ -310,7 +310,7 @@ class RNDNetwork(nn.Module):
     Architecture: [obs_dim → 256 → 128 → embed_dim]
     """
 
-    def __init__(self, obs_dim: int = 70, embed_dim: int = 128):
+    def __init__(self, obs_dim: int, embed_dim: int):
         super().__init__()
         self.net = nn.Sequential(
             nn.Linear(obs_dim, 256),
@@ -346,14 +346,14 @@ class RNDExploration(ExplorationStrategy):
 
     def __init__(
         self,
-        obs_dim: int = 70,
-        embed_dim: int = 128,
-        learning_rate: float = 1e-4,
-        training_batch_size: int = 128,
-        epsilon_start: float = 1.0,
-        epsilon_min: float = 0.01,
-        epsilon_decay: float = 0.995,
-        device: torch.device = torch.device("cpu"),
+        obs_dim: int,
+        embed_dim: int,
+        learning_rate: float,
+        training_batch_size: int,
+        epsilon_start: float,
+        epsilon_min: float,
+        epsilon_decay: float,
+        device: torch.device,
         *,
         rng: WorldRNGState | None,
         service_clock_unit: Literal["vector_tick", "world_eligible_admission"],

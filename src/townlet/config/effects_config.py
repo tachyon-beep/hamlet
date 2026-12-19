@@ -11,11 +11,13 @@ from pydantic import (
     Field,
     SerializationInfo,
     SerializerFunctionWrapHandler,
+    StrictInt,
     field_validator,
     model_serializer,
     model_validator,
 )
 
+from townlet.config.errors import DuplicateIdentifierError
 from townlet.config.trait_roles import TraitRoles
 from townlet.numeric import require_float32
 from townlet.world.expression.references import is_identifier
@@ -81,12 +83,18 @@ class EffectScope(enum.StrEnum):
 # first key names the kind; every key in `required` must be authored (no command field
 # has a behavioural default), and a key outside `required | optional` is refused, so a
 # node is one command kind and nothing else. `do` is one YAML
-# key shared by `for_each` and `delay`.
+# key shared by `for_each`, `spawn_item` and `delay`.
 _COMMAND_KINDS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "modify": (frozenset({"modify", "value"}), frozenset()),
     "let": (frozenset({"let", "value"}), frozenset()),
     "spawn_effect": (frozenset({"spawn_effect", "target", "intensity"}), frozenset()),
-    "spawn_item": (frozenset({"spawn_item", "position", "quantity"}), frozenset()),
+    "spawn_item": (frozenset({"spawn_item", "position", "quantity", "do"}), frozenset()),
+    "insert": (frozenset({"insert", "into", "slot"}), frozenset()),
+    "discard": (frozenset({"discard", "from"}), frozenset()),
+    "attach": (frozenset({"attach", "to"}), frozenset()),
+    "unplace": (frozenset({"unplace"}), frozenset()),
+    "place": (frozenset({"place", "position"}), frozenset()),
+    "remove_item": (frozenset({"remove_item"}), frozenset()),
     "if": (frozenset({"if", "then", "else"}), frozenset()),
     "for_each": (frozenset({"for_each", "do"}), frozenset()),
     "switch": (frozenset({"switch", "cases", "default"}), frozenset()),
@@ -104,7 +112,12 @@ class CommandConfig(BaseModel):
     - modify/value: Mutate VFS/bar variable
     - let/value: Bind a name to a value for the commands after it in the same list
     - spawn_effect/target/intensity: Trigger another effect
-    - spawn_item/position/quantity: Create items in the world
+    - spawn_item/position/quantity/do: Run a body for each successful creation
+    - insert/into/slot: Add the bound object to a member at a slot, or the first free slot for null
+    - discard/from: Remove a reference without changing the object
+    - unplace or place/position: Change spatial presence independently of references
+    - attach/to: Give a live object coordinates relative to an entity
+    - remove_item: Despawn the item bound by an item pipeline or collection loop
     - if/then/else: Conditional execution (per-agent mask)
     - for_each/do: Run the body once per collection element, bound to `target`
     - switch/cases/default: Multi-branch dispatch
@@ -132,6 +145,18 @@ class CommandConfig(BaseModel):
 
     # spawn_item command: Create items in the world
     spawn_item: str | None = None  # Item type ID
+    # Commands of every other kind predate removal. Only this opcode contributes
+    # the new field to identity, so unchanged commands retain their stamps.
+    remove_item: Annotated[Literal["item"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
+    insert: Annotated[Literal["item"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
+    into: Annotated[str | None, Field(min_length=1, json_schema_extra={"identity_if_present": True})] = None
+    slot: Annotated[StrictInt | None, Field(ge=0, json_schema_extra={"identity_if_present": True})] = None
+    discard: Annotated[Literal["item"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
+    from_: Annotated[str | None, Field(alias="from", min_length=1, json_schema_extra={"identity_if_present": True})] = None
+    attach: Annotated[Literal["item"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
+    to: Annotated[Literal["self", "target"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
+    unplace: Annotated[Literal["item"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
+    place: Annotated[Literal["item"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
     position: str | None = None  # "self", "target" or "random"
     quantity: int | None = Field(default=None, ge=1)  # Number of items placed by one execution
     # No authored `initial_state`: static write authorization cannot see an override map,
@@ -213,7 +238,7 @@ class CommandConfig(BaseModel):
         if foreign:
             raise ValueError(f"{kind} command does not take {foreign}; a command node is exactly one command kind")
         values = {name: getattr(self, name) for name in self.model_fields_set}
-        null = sorted(type(self).model_fields[name].alias or name for name, value in values.items() if value is None)
+        null = sorted(type(self).model_fields[name].alias or name for name, value in values.items() if value is None and name != "slot")
         if null:
             raise ValueError(f"{kind} command fields {null} must not be null")
 
@@ -278,7 +303,9 @@ class EffectDefinitionConfig(BaseModel):
     scope: EffectScope = Field(..., description="Where effect can attach")
 
     # Lifecycle parameters (REQUIRED - no defaults to prevent surprises)
-    duration: int = Field(..., description="Ticks until auto-despawn", gt=0)
+    duration: Annotated[int, Field(strict=True, gt=0, lt=1 << 63)] | str = Field(
+        description="Positive integer ticks or an expression evaluated at spawn and renewal"
+    )
 
     # Stacking policy (REQUIRED - must be explicit)
     reapply_policy: ReapplyPolicy = Field(..., description="Policy for multiple spawns")
@@ -341,7 +368,7 @@ class EffectsConfig(BaseModel):
 
         if duplicates:
             msg = f"Duplicate effect IDs: {duplicates}"
-            raise ValueError(msg)
+            raise DuplicateIdentifierError(msg)
 
         return definitions
 

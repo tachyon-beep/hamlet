@@ -10,7 +10,9 @@ from townlet.training.prioritized_replay_buffer import PRIORITIZED_REPLAY_BUFFER
 
 
 def buffer():
-    return PrioritizedReplayBuffer(3, 0.6, 0.4, True, torch.device("cpu"))
+    return PrioritizedReplayBuffer(
+        3, 0.6, 0.4, True, torch.device("cpu"), sampling_mode="successive_without_replacement", rng=np.random.default_rng(10)
+    )
 
 
 @pytest.mark.parametrize("version", [4, 5, 6, 8, True])

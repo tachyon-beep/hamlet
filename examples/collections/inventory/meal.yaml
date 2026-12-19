@@ -1,0 +1,60 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+  - name: agent
+    kind: agent
+    identity: observed
+    capacity: 1
+    members:
+    - id: energy
+      type: scalar
+      lifetime: episode
+      expression: null
+      initial_value: 0.0
+      bounds: [0.0, 3.0]
+      readable_by: [engine, agent]
+      writable_by: [engine]
+      exposed_to: [agent]
+      semantic_type: custom
+      normalization: {kind: minmax, clip: true, min: 0.0, max: 3.0}
+    - {id: satchel, type: collection, capacity: 1, holds: [lunchbox]}
+
+items:
+  version: "1.0"
+  arena_capacity: 1
+  max_items_in_world: 1
+  projection: satchel
+  actions:
+  - name: PACK
+    description: Carry this box
+    source: {type: ground, at: here}
+    where: 'count(satchel) < capacity(satchel) and not contains(satchel, item)'
+    run: pack
+  - name: EAT
+    description: Eat from the satchel
+    source: {type: collection, path: satchel, slot: null}
+    where: 'item.servings > 0.0'
+    run: eat
+  - name: DROP
+    description: Put the box here
+    source: {type: collection, path: satchel, slot: null}
+    where: 'true'
+    run: drop
+  item_types:
+  - id: lunchbox
+    name: Lunchbox
+    icon: L
+    duration: null
+    cooldown: null
+    programs:
+      eat:
+      - {modify: item.servings, value: 'item.servings - 1.0'}
+      - {spawn_effect: nourished, target: target, intensity: 1.0}
+      pack:
+      - {insert: item, into: satchel, slot: null}
+      - {attach: item, to: target}
+      drop:
+      - {discard: item, from: satchel}
+      - {place: item, position: target}

@@ -1,14 +1,18 @@
 """Unit tests for learning-check verdicts and experiment resume."""
 
+import fcntl
 import hashlib
 import importlib.util
 import json
+import sqlite3
 import sys
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+import yaml
 
 _SCRIPT = Path(__file__).parents[4] / "scripts" / "learning_check" / "run.py"
 
@@ -68,6 +72,111 @@ def test_q2_contrast(learning_check, control_seeds, treatment_seeds, delta, sd, 
     assert verdict["contrast"] is present
 
 
+def example_report(level, policy, checkpoint):
+    baselines = {
+        "trained": None,
+        "random": {"name": "random", "kind": "uniform_legal"},
+        "wait": {"name": "wait", "kind": "constant", "action": "WAIT"},
+    }
+    worlds = []
+    episodes = []
+    for episode in range(1, 11):
+        for world_id, outcome in (("eval0", "success"), ("eval1", "failure" if episode % 2 else None)):
+            length = 10 if outcome else 1000
+            worlds.append(
+                {
+                    "episode": episode,
+                    "world_episode_seq": episode,
+                    "world_id": world_id,
+                    "action_counts": {"WAIT": length},
+                    "metric_reward": 1.0,
+                    "reward_components": {"extrinsic": 1.0},
+                    "total_reward": 1.0,
+                    "survival_steps": length,
+                    "terminal_outcome": outcome,
+                    "terminal_id": "target" if outcome else None,
+                    "success": int(outcome == "success"),
+                    "end_reason": "done" if outcome else "max_steps",
+                    "measures": {"episode_length": length},
+                }
+            )
+        measure = {"samples": 2, "value": 10 if episode % 2 else 505}
+        episodes.append({"episode": episode, "measures": {"episode_length": measure}})
+    return {
+        "schema": "policy-evaluation-v9",
+        "evaluation_hash": "protocol",
+        "evaluation_worlds_hash": "worlds",
+        "evaluation_identity": policy,
+        "reward_identity": "reward",
+        "measures_hash": "scores",
+        "measure_declarations": {
+            "episode_length": {
+                "source": {"episode": "live_transitions", "stat": "final"},
+                "aggregate": {"over": "worlds", "by": "mean"},
+                "better": "higher",
+                "empty": None,
+            }
+        },
+        "episode_measures": episodes,
+        "episodes": 10,
+        "episode_cap": 1000,
+        "overrides": {},
+        "reward_metric": "extrinsic",
+        "epsilon": 0.01 if policy == "trained" else None,
+        "seeds": {"training": 42, "evaluation": 1042},
+        "run": {
+            "level": level,
+            "world_ids": ["eval0", "eval1"],
+            "training_world_ids": ["w0"],
+            "world_identity": "physical",
+            "source_run_id": "run",
+        },
+        "policy": {
+            "baseline": baselines[policy],
+            "mode": "greedy_eval" if policy == "trained" else baselines[policy]["kind"],
+            "checkpoint": {
+                "next_episode": 1,
+                "training_epsilon": 1.0,
+                "sequence": 1,
+                "path": str(checkpoint),
+                "sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
+            },
+        },
+        "summary": {
+            "samples": 20,
+            "mean_metric_reward": 1.0,
+            "mean_total_reward": 1.0,
+            "mean_survival_steps": 257.5,
+            "success_rate": 0.5,
+            "failure_rate": 0.25,
+        },
+        "worlds": worlds,
+        "behaviour": {
+            "meter": "energy",
+            "affordance": "SLEEP",
+            "low_threshold": 0.2,
+            "low_exposure": 0.0,
+            "low_use_rate": None,
+            "totals": {"steps": 5150, "low_steps": 0, "uses": 0, "low_uses": 0, "meter_at_use_sum": 0.0},
+            "rows": [
+                {
+                    "episode": w["episode"],
+                    "world_id": w["world_id"],
+                    "steps": w["survival_steps"],
+                    "low_steps": 0,
+                    "uses": 0,
+                    "low_uses": 0,
+                    "meter_at_use_sum": 0.0,
+                }
+                for w in worlds
+            ],
+            "use_rate": 0.0,
+            "meter_at_use_mean": None,
+            "illegal_actions": 0,
+        },
+    }
+
+
 @pytest.fixture
 def experiment(learning_check, tmp_path, monkeypatch):
     repo = tmp_path / "repo"
@@ -85,25 +194,67 @@ def experiment(learning_check, tmp_path, monkeypatch):
 
     def write_worker_output(args, script, argv, logfile, timeout, gpu):
         dest = Path(argv[argv.index("--out") + 1])
+        execution = {"device": "cpu", "gpu": gpu, "jobs": args.jobs, "versions": {"python": "test", "torch": "test"}}
         if script == "train_worker.py":
             dest.mkdir()
             dest = dest / "train_summary.json"
-            payload = {"episodes_done": 1, "wall_seconds": 0, "final_checkpoint": "checkpoint"}
-        else:
+            folder = dest.parent / "checkpoints" / ("run-" + hashlib.sha256(b"run").hexdigest())
+            folder.mkdir(parents=True)
+            checkpoint = folder / "checkpoint_save00001_next00001.pt"
+            frontier = {"sequence": 1, "next_episode": 1}
+            clocks = {"eligible_transitions": 8, "optimizer_updates": 0}
+            with closing(sqlite3.connect(dest.parent / "metrics.db")) as db:
+                db.executescript(
+                    "CREATE TABLE episodes (episode_id INTEGER, live_agent_transitions INTEGER);"
+                    "INSERT INTO episodes VALUES (0, 8);"
+                    "CREATE TABLE system_state (key TEXT, value TEXT);"
+                )
+                db.executemany(
+                    "INSERT INTO system_state VALUES (?, ?)",
+                    [
+                        ("checkpoint_frontier", json.dumps(frontier)),
+                        ("training_status", "completed"),
+                        ("townlet.owned-batch:0", json.dumps({"batch_episode": 0, "clocks": clocks})),
+                    ],
+                )
+                db.commit()
+            checkpoint.write_bytes(b"checkpoint")
+            digest = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+            checkpoint.with_suffix(".pt.sha256").write_text(digest)
             payload = {
-                "seeds": {"training": 42},
-                "policy": {"checkpoint": {"next_episode": 1, "training_epsilon": 1.0}},
-                "summary": {"mean_metric_reward": 1.0, "mean_survival_steps": 10},
-                "worlds": [{"end_reason": "done"}],
-                "behaviour": {
-                    "low_exposure": 0.0,
-                    "low_use_rate": None,
-                    "totals": {"steps": 10, "low_steps": 0},
-                    "use_rate": 0.0,
-                    "meter_at_use_mean": None,
-                    "illegal_actions": 0,
+                "level": level,
+                "pack": str(base / "pack"),
+                "seed": 42,
+                "training_world_ids": ["w0"],
+                "training_epsilon": 1.0,
+                "status": "completed",
+                "episodes_done": 1,
+                "episodes_requested": 1,
+                "world_steps": 8,
+                "world_steps_per_second": 8,
+                "max_world_steps": 500000,
+                "wall_seconds": 1,
+                "final_checkpoint": str(checkpoint),
+                "checkpoint_sha256": digest,
+                "checkpoint_sequence": 1,
+                "source_run_id": "run",
+                "optimizer_updates": 0,
+                "execution": execution,
+                "training_view": {
+                    "status": "completed",
+                    "rows": 1,
+                    "checkpoint_frontier": frontier,
+                    "world_steps": 8,
+                    "optimizer_updates": 0,
+                    "mean_world_survival_first_10pct": 8,
+                    "mean_world_survival_last_10pct": 8,
                 },
             }
+        else:
+            policy = argv[argv.index("--policy") + 1]
+            checkpoint = Path(argv[argv.index("--checkpoint") + 1])
+            payload = example_report(level, policy, checkpoint)
+            payload["behaviour"]["execution"] = execution
         dest.write_text(json.dumps(payload))
         return 0.0
 
@@ -130,11 +281,36 @@ def completed_experiment(experiment):
     return experiment
 
 
+def test_results_separate_success_and_failure_from_time_caps(learning_check, completed_experiment):
+    results = json.loads((completed_experiment.out / "results.json").read_text())
+    assert results["schema"] == learning_check.LEARNING_CHECK_SCHEMA
+    metrics = results["arms"]["L0_0_minimal"]["trained"]
+    assert metrics["success_rate"]["mean"] == 0.5
+    assert metrics["failure_rate"]["mean"] == 0.25
+    assert metrics["cap_rate"]["mean"] == 0.25
+    assert metrics["episode_length"]["mean"] == 257.5
+    assert metrics["wait_rate"]["mean"] == 1.0
+    assert set(results["q1"]["L0_0_minimal"]) == {"episode_length", "return"}
+    assert "eval0" in (completed_experiment.out / "results.md").read_text()
+
+
+def test_training_uses_only_the_prepared_pack_for_world_identities(experiment):
+    assert experiment.run() == 0
+    train = experiment.worker.call_args_list[0]
+    assert train.args[1] == "train_worker.py"
+    assert "--roster" not in train.args[2]
+    assert not (experiment.base / "world-roster.json").exists()
+
+
 def test_same_experiment_resumes(completed_experiment):
     experiment = completed_experiment
     path = experiment.out / "experiment.json"
     fingerprint = path.read_text()
-    assert json.loads(fingerprint) == {
+    identity = json.loads(fingerprint)
+    assert set(identity.pop("harness_sha256")) == {"run.py", "train_worker.py", "eval_worker.py", "evidence.py"}
+    assert set(identity.pop("threads")) == {"OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"}
+    assert identity == {
+        "gpus": [""],
         "repo_head": "a" * 40,
         "repo_src_or_configs_dirty": False,
         "repo_src_or_configs_changes_sha256": None,
@@ -207,3 +383,183 @@ def test_unfingerprinted_outputs_are_refused(experiment, artifact):
 
     experiment.worker.assert_not_called()
     assert not (experiment.out / "experiment.json").exists()
+
+
+def test_delirium_swaps_exactly_the_three_lesson_settings(learning_check, tmp_path):
+    repo = _SCRIPT.parents[2]
+    dest = tmp_path / "pack"
+    level = "L0_0_minimal"
+    learning_check.prepare_pack(repo, dest, level, 47, "L0_5_dual_resource")
+    source = repo / "configs/default_curriculum"
+    assert (dest / "levels" / level / "drive.yaml").read_bytes() == (source / "levels/L0_5_dual_resource/drive.yaml").read_bytes()
+    original = yaml.safe_load((source / "levels" / level / "learner.yaml").read_text())
+    original["learner"]["intrinsic"].update(weight="where(energy >= 0.2, 1.0, 0.0)", base_weight=0.1)
+    assert yaml.safe_load((dest / "levels" / level / "learner.yaml").read_text()) == original
+    assert yaml.safe_load((dest / "levels" / level / "run.yaml").read_text())["run"]["identity"]["seed"] == 47
+    assert (dest / "evaluation.yaml").read_bytes() == (source / "evaluation.yaml").read_bytes()
+
+
+def test_resume_refuses_a_changed_pack(completed_experiment):
+    path = completed_experiment.base / "pack/levels/L0_0_minimal/run.yaml"
+    path.write_text(path.read_text().replace("42", "99"))
+    with pytest.raises(SystemExit, match="pack"):
+        completed_experiment.run()
+
+
+@pytest.mark.parametrize(
+    ("section", "field", "value"),
+    [
+        ("run", "world_ids", ["w0", "eval1"]),
+        ("run", "world_identity", "other"),
+        ("policy", "baseline", None),
+        ("seeds", "evaluation", 1234),
+        ("behaviour", "illegal_actions", 1),
+        ("behaviour", "low_threshold", 0.3),
+        ("policy", "mode", "greedy_eval"),
+        ("summary", "failure_rate", 1),
+        ("summary", "success_rate", 1),
+        ("summary", "mean_metric_reward", 99),
+        ("summary", "samples", 10),
+        ("behaviour", "low_use_rate", 1),
+        ("worlds", 0, {"episode": 1, "world_episode_seq": 1, "world_id": "wrong"}),
+        ("measure_declarations", "episode_length", {}),
+        ("episode_measures", 0, {"episode": 1, "measures": {"episode_length": {"value": 11, "samples": 2}}}),
+    ],
+)
+def test_resume_refuses_unpaired_or_unmeasured_evidence(completed_experiment, section, field, value):
+    path = completed_experiment.base / "eval_wait.json"
+    report = json.loads(path.read_text())
+    report[section][field] = value
+    path.write_text(json.dumps(report))
+    with pytest.raises((ValueError, SystemExit)):
+        completed_experiment.run()
+
+
+def test_resume_refuses_different_checkpoint_at_same_episode(completed_experiment):
+    path = completed_experiment.base / "eval_random.json"
+    report = json.loads(path.read_text())
+    report["policy"]["checkpoint"]["sha256"] = "0" * 64
+    path.write_text(json.dumps(report))
+    with pytest.raises((ValueError, SystemExit), match="checkpoint"):
+        completed_experiment.run()
+
+
+def test_repeating_one_training_seed_does_not_create_an_independent_pair(experiment):
+    with pytest.raises(SystemExit, match="distinct"):
+        experiment.run("--seeds", "42,42")
+
+
+def test_undefined_sleep_diagnostics_do_not_drop_one_arm_only(learning_check):
+    a = {"trained": {"low_use_rate": {"per_seed": [None, 0.2, 0.8]}}}
+    b = {"trained": {"low_use_rate": {"per_seed": [0.1, 0.4, None]}}}
+    result = learning_check.ab_contrast(a, b, "low_use_rate")
+    assert not result["defined"]
+    assert result["pairs"] == 1
+
+
+def test_no_exposure_in_either_arm_leaves_delirium_untested(learning_check):
+    arm = {"trained": {"low_exposure": {"per_seed": [0.0, 0.0, 0.0]}}}
+    result = learning_check.ab_contrast(arm, arm, "low_exposure")
+    assert result["control_minus_treatment"] == 0
+    assert result["interpretation"] == "untested"
+
+
+def test_confidence_interval_uses_three_seed_differences(learning_check):
+    assert learning_check.paired_interval([2, 3, 4]) == pytest.approx([0.515862, 5.484138])
+    assert learning_check.paired_interval([1]) is None
+
+
+def test_another_invocation_cannot_move_a_live_training_directory(experiment):
+    experiment.out.mkdir()
+    with (experiment.out / ".study.lock").open("a") as holder:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        with pytest.raises(SystemExit, match="active"):
+            experiment.run()
+    assert not (experiment.out / "experiment.json").exists()
+
+
+def test_restart_archives_interrupted_evidence_and_reevaluates(completed_experiment):
+    experiment = completed_experiment
+    training = experiment.base / "train"
+    (training / "train_summary.json").rename(training / "interrupted.json")
+    (experiment.base / "eval_wait.json").write_text("stale")
+    assert experiment.run() == 0
+    (saved,) = experiment.base.glob("incomplete-*")
+    assert (saved / "train/interrupted.json").is_file()
+    assert (saved / "eval_wait.json").read_text() == "stale"
+    report = json.loads((experiment.base / "eval_wait.json").read_text())
+    assert report["policy"]["baseline"]["name"] == "wait"
+
+
+@pytest.mark.parametrize("corruption", ["receipt", "steps", "checkpoint", "updates", "status"])
+def test_partial_resume_rechecks_training_before_filling_a_missing_policy(completed_experiment, corruption):
+    x = completed_experiment
+    (x.base / "eval_wait.json").unlink()
+    training = x.base / "train"
+    path = training / "train_summary.json"
+    summary = json.loads(path.read_text())
+    if corruption == "receipt":
+        summary["training_view"].update(status="interrupted", rows=0)
+        path.write_text(json.dumps(summary))
+    elif corruption == "checkpoint":
+        Path(summary["final_checkpoint"]).write_bytes(b"other checkpoint")
+    elif corruption == "updates":
+        summary.update(optimizer_updates=7)
+        summary["training_view"]["optimizer_updates"] = 7
+        path.write_text(json.dumps(summary))
+    else:
+        with closing(sqlite3.connect(training / "metrics.db")) as db:
+            if corruption == "steps":
+                db.execute("UPDATE episodes SET live_agent_transitions=7")
+            else:
+                db.execute("UPDATE system_state SET value='interrupted' WHERE key='training_status'")
+            db.commit()
+    with pytest.raises((ValueError, SystemExit)):
+        x.run()
+    assert not (x.base / "eval_wait.json").exists()
+
+
+@pytest.mark.parametrize("field", ["low_exposure", "world_id", "cap", "success", "action_counts", "low_uses", "reward"])
+def test_metrics_reject_inconsistent_native_or_diagnostic_rows(learning_check, completed_experiment, field):
+    r = json.loads((completed_experiment.base / "eval_trained.json").read_text())
+    b = r["behaviour"]
+    if field == "low_exposure":
+        b["low_exposure"] = 2.0
+        b["totals"]["low_steps"] = 2 * b["totals"]["steps"]
+        for row in b["rows"]:
+            row["low_steps"] = 2 * row["steps"]
+    elif field == "world_id":
+        b["rows"][0]["world_id"] = "wrong"
+    elif field == "cap":
+        r["worlds"][3]["terminal_id"] = "invented"
+    elif field == "success":
+        r["worlds"][0]["success"] = 0.0
+    elif field == "action_counts":
+        r["worlds"][1]["action_counts"]["WAIT"] += 1
+    elif field == "reward":
+        r["worlds"][1]["metric_reward"] += 1.0
+    else:
+        b["rows"][0]["low_uses"] = 1
+    with pytest.raises(ValueError):
+        learning_check.seed_metrics(r)
+
+
+def test_partial_resume_keeps_the_worker_that_earned_each_timing(completed_experiment):
+    x = completed_experiment
+    (x.base / "eval_wait.json").unlink()
+    assert x.run("--jobs", "4") == 0
+    results = json.loads((x.out / "results.json").read_text())
+    assert results["invocation_jobs"] == 4
+    assert [row["execution"]["jobs"] for row in results["timings"]] == [1, 1, 1, 4]
+    assert all(row["execution"]["device"] == "cpu" and row["execution"]["versions"]["torch"] == "test" for row in results["timings"])
+
+
+def test_fixed_baseline_actions_must_repeat_across_matched_physical_worlds(learning_check, completed_experiment):
+    x = completed_experiment
+    r = json.loads((x.base / "eval_random.json").read_text())
+    summary = json.loads((x.base / "train/train_summary.json").read_text())
+    state = {"world_identity": {}, "reward_identity": {}, "eval_episodes": 10}
+    learning_check.check_report(state, "L0_0_minimal", "random", summary, r)
+    r["worlds"][0]["action_counts"] = {"INTERACT": 10}
+    with pytest.raises(ValueError, match="baseline"):
+        learning_check.check_report(state, "L0_0_minimal", "random", summary, r)

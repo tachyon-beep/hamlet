@@ -1,16 +1,34 @@
 # Affordances Configuration
 
-An affordance is a place an agent can INTERACT with. The DTO is `AffordanceParamConfig`
-(`src/townlet/config/affordances_v2_config.py`), and its complete field set is:
+An affordance is a place where the agent can use `INTERACT`. A schema 5
+pack declares the affordance's name and state in [groups](groups.md),
+its interaction in `affordances`, and its deployment in the level.
 
-`name` · `interaction_type` · `duration_ticks` · `available_when` · `requires` · `interactions`
+For a place called WORK, add this entry to `groups.groups`. Each affordance
+group has one instance and observed identity.
 
-The DTO forbids extra fields, so any other key refuses at parse time. Each level declares
-`affordances:` with `version: "1.0"`, `traits` and the `affordances` list; nothing else.
-`traits` maps a role name to the affordance names that play it, for example
-`traits: {repairs: [REPAIR]}`, and is `{}` when the pack names none. It follows the
-[variables traits rules](variables.md#traits); a level that replaces the pack's affordances
-replaces its traits with them.
+```yaml
+- name: WORK
+  kind: affordance
+  capacity: 1
+  identity: observed
+  members: []
+```
+
+Give all affordance groups the same variable names in the same order, with
+matching schemas. Each can also declare its own
+[collections](groups.md#declare-a-collection). Put each scalar's initial
+value on its own group. An interaction reads its own group's value by
+bare member id. See
+[per-affordance initial values](variables.md#per-affordance-initial-values)
+for an example with two groups.
+
+The following behaviour assumes the agent has `energy` and `money`
+members and the pack supplies a [world clock](variables.md). Each
+`affordances` declaration requires `version`, `traits` and `affordances`.
+Use `traits: {}` for no roles. A role such as `traits: {repairs: [REPAIR]}`
+belongs here when the declaration includes REPAIR. A level that replaces
+the pack's declaration supplies its own traits.
 
 ```yaml
 affordances:
@@ -19,7 +37,7 @@ affordances:
   affordances:
   - name: WORK
     interaction_type: instant
-    available_when: "time_in_window(day_phase, 9, 17, 24)"
+    available_when: "time_in_window(day_phase, 9, 17)"
     requires: "energy >= 0.3"
     interactions:
       on_start:
@@ -31,33 +49,63 @@ affordances:
       on_completion: []
 ```
 
-An affordance has no cost, scaling or schedule field. Each of these is written with the fields
-above (see [Recipes](#recipes)), so it reads like any other expression or command and shows up
-wherever expressions and commands are checked.
-
 ## Fields
 
-- **`name`**: the affordance's identity. It must be one of the names in the pack's
-  `environment` declaration, and every level declares the same set.
-- **`interaction_type`**: `instant` (resolves in one INTERACT) or `multi_tick` (accumulates
-  over `duration_ticks` INTERACTs).
-- **`duration_ticks`**: required for `multi_tick`, refused for `instant`.
-- **`available_when`**: a quoted boolean expression. Where it is false, INTERACT at this
-  affordance is masked. It is read in the pre-action state, against the same namespace as the
-  affordance's commands: agent and global variables (meters included, by bare id) and this
-  affordance's own affordance-scope variables, but not bound item state. Use `"true"` for always available.
-- **`requires`**: a quoted boolean expression, checked when the interaction resolves (see
-  [Interaction selection](#interaction-selection)). It never masks INTERACT. Use `"true"` for
-  no requirement.
-- **`interactions`**: a mapping from stage to command list. An `instant` affordance runs
-  `on_start`. A `multi_tick` affordance runs `per_tick` on each tick of progress and
-  `on_completion` when it completes. Unknown stage keys refuse, even with empty lists, and a
-  non-empty list for a stage the interaction type cannot reach refuses. The commands are the
-  [effects commands](effects.md), `let` included. A `delay` block runs at its due tick, or is
-  dropped if the episode ends or the agent dies first
-  ([delayed work](effects.md#delayed-work)).
+| Field | Contract |
+| --- | --- |
+| `name` | Match an affordance group exactly. Every level must cover the same set of names, including groups the level does not deploy. |
+| `interaction_type` | `instant` resolves in one `INTERACT`. `multi_tick` accumulates progress over multiple interactions. |
+| `duration_ticks` | Supply a positive integer for `multi_tick`. Omit it for `instant`. |
+| `available_when` | A boolean expression read before action selection. If false, this affordance cannot enable `INTERACT`. |
+| `requires` | A boolean expression read at interaction resolution. A false result lets the next co-located affordance try. It does not mask `INTERACT`. |
+| `interactions` | A mapping of stage names to [command lists](effects.md#command-pipeline-language). |
 
-Unknown names and non-boolean results refuse at compile time, at the line that wrote them.
+Use `"true"` for unconditional availability or eligibility. Both expressions
+can read agent and world variables, including meters, and the affordance's
+own row. Unknown names, nonboolean conditions and extra fields are refused.
+
+An instant interaction runs `on_start`. A multi-tick interaction runs
+`per_tick` on each tick of progress and `on_completion` when it completes.
+Omit unused stages or give them empty lists. An unknown stage or a nonempty
+list that the interaction can never run is an error.
+
+The interaction's `target` is the acting agent. It has no `self` or
+bound item on entry. Both predicates and the commands can read
+[named collections](expressions.md#named-collections) in this world.
+For example, `available_when: "count(bag, apple) > 0"` makes a place
+available when the agent's `bag` contains an apple.
+
+To keep a queue at WORK, add this member to the WORK group in a pack
+with an `apple` group and matching behaviour.
+
+```yaml
+- {id: inbox, type: collection, holds: [apple], capacity: 3}
+```
+
+In an apple program, `{insert: item, into: WORK.inbox, slot: null}`
+records the apple in the first free slot. Check for space and duplicate
+references in the action's `where` or an `if` before inserting. Membership
+alone leaves the apple where it was.
+
+For a WORK interaction that clears its queue, use these fields on the
+instant affordance.
+
+```yaml
+available_when: "count(WORK.inbox) > 0"
+requires: "true"
+interactions:
+  on_start:
+    - for_each: WORK.inbox
+      do:
+        - {discard: item, from: WORK.inbox}
+  per_tick: []
+  on_completion: []
+```
+
+The [loop](effects.md#for_each-command) binds `item` and `target` to each
+listed apple. The apples and their references in other collections
+survive. A [delay](effects.md#delayed-work) scheduled for an apple
+is cancelled if that apple despawns.
 
 ## Interaction selection
 
@@ -98,20 +146,23 @@ interact without paying in full, or be refused while it can pay. Declare the pri
 variable, and read it in both places:
 
 ```yaml
-# variables
+# In variables.declarations
 - id: eat_price
   readable_by: [engine, agent]
   writable_by: [engine]
-  scope: global
   type: scalar
   lifetime: episode
   semantic_type: custom
   exposed_to: [agent]
+  expression: null
   initial_value: 5.0
   bounds: [0.0, 100.0]
   normalization: {kind: minmax, clip: true, min: 0.0, max: 100.0}
+```
 
-# affordances
+Read the world variable in the affordance's gate and first command.
+
+```yaml
 requires: "energy >= 0.05 and money >= eat_price"
 interactions:
   on_start:
@@ -119,8 +170,9 @@ interactions:
     value: money - eat_price
 ```
 
-`exposed_to: [agent]` lets the agent see the price, and leaving it out keeps the price hidden. A
-rule or command that writes `eat_price` then changes the gate and the charge together.
+`exposed_to: [agent]` publishes the price. For a hidden price use
+`exposed_to: []` and omit `semantic_type` and `normalization`. A rule or
+command that writes `eat_price` changes the gate and charge together.
 
 ### Scaling by a meter (fatigue)
 
@@ -159,15 +211,23 @@ and bind each `let` from it. The survival worlds do this for `mood_factor`, whic
 SOCIALIZE read:
 
 ```yaml
-# variables.yaml
+# In the agent group's members
 - id: mood_factor
-  scope: agent
-  expression: where(mood < 0.4, 0.7 + 0.3 * (mood / 0.4), 1.0)
+  type: scalar
+  lifetime: episode
+  initial_value: 1.0
+  expression: "where(mood < 0.4, 0.7 + 0.3 * (mood / 0.4), 1.0)"
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
   exposed_to: []
-  # ...the other required fields
-# affordances.yaml, WORK
-  - let: eff
-    value: mood_factor
+```
+
+Replace the first command in WORK's `on_start` with the following entry.
+
+```yaml
+- let: eff
+  value: mood_factor
 ```
 
 A command pipeline evaluates the expression on the state at that moment, as if the formula
@@ -180,23 +240,23 @@ tick's `per_tick` commands have run.
 
 ### Opening hours
 
-Hours are an `available_when` conjunct over the clock the level declares:
+Use `time_in_window` in `available_when` to set opening hours. For a clock named
+`day_phase` with `level.day_length: {period_of: day_phase}`, the following condition
+opens the affordance at 9 and closes it at 17.
 
 ```yaml
-available_when: "time_in_window(day_phase, 9, 17, 24)"
+available_when: "time_in_window(day_phase, 9, 17)"
 ```
 
-`time_in_window(time, start, end, period)` is true where `time` modulo `period` lies in
-`[start, end)`, wrapping past the period's end (`22, 6` is open overnight). Write the period of
-the clock you read: for a level with `curriculum.day_length: {period_of: day_phase}`, the
-period `day_phase` declares. Several windows join with `or`.
+`time_in_window(time, start, end)` reads the active level's resolved `day_length`.
+It takes the time and both endpoints modulo that period. The start is inclusive and
+the end is exclusive. On a ten-tick day, `time_in_window(tick, 8, 2)` opens at ticks
+8, 9, 0 and 1 of each day. Equal endpoints modulo the day length cover the whole day.
+Join several windows with `or`. Every level using the condition needs an active clock.
 
-*Ruling q32 (12 Dec 2026), not built yet:* the period is to come from the level's `day_length`,
-not an argument; the explicit `period` argument landed against that ruling and is to be removed.
-
-The agent sees the hours only through what it observes. To give it an affordance's open state,
-declare an expression variable over the same condition, `exposed_to: [agent]`, and it reaches
-the observation as a `variable_element` token.
+To publish the open state, declare a world expression variable over the
+same condition with `exposed_to: [agent]`, a semantic type and normalization.
+For a scalar value use `where(time_in_window(day_phase, 9, 17), 1.0, 0.0)`.
 
 ### Costs of moving and of INTERACT
 
@@ -207,15 +267,17 @@ rules:
   version: "1.0"
   rules:
   - id: move_cost
+    priority: null
     phase: after_movement
     condition: "acted_movement()"
     writes:
-    - {variable_id: energy, expression: "-0.005", composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {variable_id: energy, expression: "-0.005", composition: additive_delta, condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
   - id: interact_cost
+    priority: null
     phase: after_movement
     condition: 'acted("INTERACT")'
     writes:
-    - {variable_id: energy, expression: "-0.001", composition: additive_delta, condition: null, clamp: null, effect: null}
+    - {variable_id: energy, expression: "-0.001", composition: additive_delta, condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
 ```
 
 `acted_movement()` is true where the world acted with any of the substrate's movement actions,
@@ -226,15 +288,20 @@ after the INTERACT cost.
 
 ## Declaration scope
 
-Each level requires an `affordances:` declaration, conventionally in
-`levels/<level>/affordances.yaml`; a pack-scope declaration serves every level that declares
-none. Filenames and additional subfolders are transport; fragments keep authored list order, and
-duplicate affordance names fail with both source locations. Spatial placement belongs to the
-level's [arena declaration](declarations.md#level-arenas). See
-[declaration discovery](declarations.md).
+Each level needs an effective `affordances` declaration. Supply it in the
+pack or in `levels/<level>/affordances.yaml`. Filenames are conventional.
+Fragments retain list order. Duplicate names fail with both source locations.
+Use `level.enabled_affordances` to choose which declared places to deploy.
+Their positions belong in the level's [arena](declarations.md#level-arenas).
+See [declaration discovery](declarations.md).
+
+To migrate a schema 4 pack, replace the old `environment` roster with one
+group per affordance. Move shared state into each group's `members`.
+Keep the existing behaviours and their interaction order.
 
 ## See Also
 
+- [Groups and capacities](groups.md)
 - [Effects commands](effects.md), including `let`
 - [Expressions](expressions.md), including `time_in_window` and `acted_movement`
 - [Variables](variables.md), for exposing derived state to the agent

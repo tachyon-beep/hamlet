@@ -35,6 +35,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import agent_members
 from townlet.agent.networks import TokenSetEncoder
 from townlet.config.brain_config import BrainConfig, TokenSetConfig
 from townlet.universe.__main__ import main
@@ -63,9 +64,15 @@ def _brain(encoder: str, memory: str, slot_identity: str) -> dict[str, Any]:
     return {
         "brain": {
             "description": "rule table row",
-            "encoder": {"type": "token_set", "token_embed_dim": 8, "slot_identity": slot_identity, **ENCODERS[encoder]},
+            "encoder": {
+                "type": "token_set",
+                "item_join": "coordinates",
+                "token_embed_dim": 8,
+                "slot_identity": slot_identity,
+                **ENCODERS[encoder],
+            },
             "memory": memory_block,
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     }
 
@@ -85,45 +92,48 @@ def _trait_twins(pack: Path) -> None:
     """Give energy a trait health lacks: the twins then differ only in their traits."""
 
     def variables(payload: dict[str, Any]) -> None:
-        payload["variables"]["traits"] = {"vital": ["energy"]}
+        payload["groups"]["member_traits"] = {"vital": ["agent:energy"]}
 
-    _edit(pack / "variables.yaml", variables)
+    _edit(pack / "groups.yaml", variables)
 
 
 def _row_twins(pack: Path) -> None:
     """Separate the shipped twins and add an affordance-scope variable whose two rows are twins, under partial vision."""
 
     def variables(payload: dict[str, Any]) -> None:
-        declarations = payload["variables"]["declarations"]
+        declarations = agent_members(payload)
         for declaration in declarations:
             if declaration["id"] == "health":
                 declaration["initial_value"] = 0.25
-        declarations.append(
-            {
-                "id": "stock",
-                "readable_by": ["engine", "agent"],
-                "writable_by": ["engine"],
-                "scope": "affordance",
-                "type": "scalar",
-                "lifetime": "episode",
-                "semantic_type": "custom",
-                "exposed_to": ["agent"],
-                "initial_value": {"BED": 0.5, "FOOD": 0.5},
-                "normalization": {"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True},
-                "bounds": None,
-            }
-        )
+        for group in payload["groups"]["groups"]:
+            if group["kind"] != "affordance":
+                continue
+            group["members"].append(
+                {
+                    "id": "stock",
+                    "readable_by": ["engine", "agent"],
+                    "writable_by": ["engine"],
+                    "type": "scalar",
+                    "lifetime": "episode",
+                    "expression": None,
+                    "semantic_type": "custom",
+                    "exposed_to": ["agent"],
+                    "initial_value": 0.5,
+                    "normalization": {"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True},
+                    "bounds": None,
+                }
+            )
 
-    _edit(pack / "variables.yaml", variables)
+    _edit(pack / "groups.yaml", variables)
     _partial_vision(pack)
 
 
 def _partial_vision(pack: Path) -> None:
-    def curriculum(payload: dict[str, Any]) -> None:
-        payload["curriculum"]["active_vision"] = "partial"
-        payload["curriculum"]["vision_range"] = 0.5
+    def settings(payload: dict[str, Any]) -> None:
+        payload["level"]["active_vision"] = "partial"
+        payload["level"]["vision_range"] = 0.5
 
-    _edit(_level_dir(pack) / "curriculum.yaml", curriculum)
+    _edit(_level_dir(pack) / "level.yaml", settings)
 
 
 FIXTURES = {
@@ -144,9 +154,11 @@ def _copy(tmp_path: Path, fixture: str, brain: dict[str, Any], *, memory: str) -
     (pack / "brain.yaml").write_text(yaml.safe_dump(brain, sort_keys=False))
     if memory == "lstm":
         learner = _level_dir(pack) / "learner.yaml"
-        shutil.copy(RECURRENT_LEARNER, learner)
+        recurrent = yaml.safe_load(RECURRENT_LEARNER.read_text())["learner"]
 
         def small_replay(payload: dict[str, Any]) -> None:
+            # Keep this level's curiosity policy when adopting sequential replay.
+            payload["learner"].update(replay=recurrent["replay"], update=recurrent["update"])
             payload["learner"]["replay"].update(capacity=1000, batch_size=8, min_size=16)
 
         _edit(learner, small_replay)
@@ -257,7 +269,7 @@ _IDS = [f"{encoder}-{memory}-{identity}-{fixture}" for encoder, memory, identity
 _PROBED = {
     "twins": (("energy", 0), ("health", 0)),
     "row_twins": (("stock@BED", 0), ("stock@FOOD", 0)),
-    "item_rows": (("cell:charge", 0), ("cell:charge", 1)),
+    "item_rows": (("battery:charge", 0), ("battery:charge", 1)),
     "trait_twins": (("energy", 0), ("health", 0)),
 }
 
@@ -270,7 +282,7 @@ def test_a_recurrent_flat_brain_compiles_twins_unchecked(tmp_path):
             "description": "flat recurrent",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "lstm", "hidden_size": 8, "num_layers": 1, "dropout": 0.0},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     }
     pack, level = _copy(tmp_path, "twins", flat, memory="lstm")
@@ -294,7 +306,7 @@ def _fixture_spec(fixture: str) -> TokenSpec:
             "description": "flat",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "none"},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     }
     pack, level = _copy(root, fixture, brain, memory="none")
@@ -355,7 +367,9 @@ def _pooled_moves(spec: TokenSpec, encoder: str, slot_identity: str, fixture: st
     layers = dict(ENCODERS[encoder])
     if layers["row_encoder"]["mode"] == "interaction_mlp":
         layers["row_encoder"] = {"mode": "interaction_mlp", "hidden_width": 64}
-    config = TokenSetConfig.model_validate({"type": "token_set", "token_embed_dim": 8, "slot_identity": slot_identity, **layers})
+    config = TokenSetConfig.model_validate(
+        {"type": "token_set", "item_join": "coordinates", "token_embed_dim": 8, "slot_identity": slot_identity, **layers}
+    )
     torch.manual_seed(seed)
     network = TokenSetEncoder(spec, config).double()
     with torch.no_grad():
@@ -469,7 +483,7 @@ def test_a_feedforward_binding_brain_refuses_twins_naming_both_and_the_way_out(t
         "to make them differ; that changes your world. A `flat_mlp` encoder "
         "reads slots by position and compiles this pack unchanged."
     )
-    assert f"(Variable 'energy' is declared at {pack / 'variables.yaml'}:" in message.message
+    assert f"(Variable 'energy' is declared at {pack / 'groups.yaml'}:" in message.message
 
 
 def test_presence_varying_twins_on_a_linear_mean_brain_name_both_ways_out(tmp_path):

@@ -16,6 +16,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -43,22 +44,22 @@ def _affordances(pack: Path, edit: Any) -> None:
 def _pack(tmp_path: Path, yields: dict[str, float] = YIELDS, name: str = "pack") -> Path:
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    _edit(
-        pack / "variables.yaml",
-        lambda v: v["variables"]["declarations"].append(
+    append_members(
+        pack,
+        [
             {
                 "id": "yield_amount",
                 "scope": "affordance",
                 "type": "scalar",
                 "lifetime": "episode",
-                "semantic_type": "custom",
+                "expression": None,
                 "readable_by": ["engine", "agent"],
                 "writable_by": ["engine"],
                 "exposed_to": [],
                 "bounds": None,
                 "initial_value": dict(yields),
             }
-        ),
+        ],
     )
 
     def reads_own_row(affordances: dict[str, Any]) -> None:

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import torch
 
 if TYPE_CHECKING:
+    from townlet.config.arena_config import GridRegion
     from townlet.environment.action_config import ActionConfig
     from townlet.substrate.description import SubstrateDescription
 
@@ -199,9 +200,8 @@ class SpatialSubstrate(ABC):
         low, high = proposed.new_tensor(self.wall_bounds).unbind(dim=1)
         return torch.where((proposed < low) | (proposed > high), positions, proposed).to(self.position_dtype)
 
-    def blocked_cells(self) -> tuple[tuple[int, ...], ...]:
-        """The arena's blocked cells, sorted. Only a discrete grid declares cells, so every other
-        substrate blocks none; each blocked cell publishes one ``structure`` token."""
+    def blocked_regions(self) -> tuple[GridRegion, ...]:
+        """Each blocked region publishes one structure token. Only grids have walls."""
         return ()
 
     def mask_blocked_moves(self, masks: torch.Tensor, positions: torch.Tensor, movement_deltas: torch.Tensor) -> None:
@@ -256,7 +256,7 @@ class SpatialSubstrate(ABC):
         Every substrate emits its movement actions first, then INTERACT last. The
         composed action space (`universe/compilers/actions.py`) is then: substrate actions
         in this order, custom actions from the pack's `actions` declaration in authored
-        order, then the item actions (GET, USE_SLOT_n, DROP_SLOT_n, item verbs). INTERACT
+        order, then the declared object actions in the catalog's order. INTERACT
         is therefore the last *substrate* action, not `actions[-2]` of the composed space,
         and WAIT exists only when declared as a custom action. Read action IDs
         from the compiled artifact's action metadata.

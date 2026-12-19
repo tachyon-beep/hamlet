@@ -17,6 +17,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -32,7 +33,7 @@ OCCUPIED_BY_VARIABLE = {
     "bounds": None,
     "initial_value": -1.0,
     "lifetime": "episode",
-    "semantic_type": "custom",
+    "expression": None,
     "exposed_to": [],
     "description": "Agent id currently claiming this affordance, -1 when free",
 }
@@ -40,10 +41,7 @@ OCCUPIED_BY_VARIABLE = {
 
 def _declare_claim_action(pack: Path, *, source_affordance: str | None = "SLEEP", variable_id: str = "occupied_by") -> None:
     """Declare the occupancy variable and a CLAIM_BED custom action in the pack."""
-    ref_path = pack / "variables.yaml"
-    ref = yaml.safe_load(ref_path.read_text())
-    ref["variables"]["declarations"].append(OCCUPIED_BY_VARIABLE)
-    ref_path.write_text(yaml.safe_dump(ref))
+    append_members(pack, [OCCUPIED_BY_VARIABLE])
 
     actions_path = pack / "actions.yaml"
     actions = yaml.safe_load(actions_path.read_text())
@@ -68,10 +66,10 @@ def _declare_claim_action(pack: Path, *, source_affordance: str | None = "SLEEP"
     }
     actions["actions"]["custom_actions"].append(action)
     actions_path.write_text(yaml.safe_dump(actions))
-    curriculum_path = pack / "levels" / LEVEL_NAME / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["enabled_actions"]["custom"].append("CLAIM_BED")
-    curriculum_path.write_text(yaml.safe_dump(curriculum))
+    level_path = pack / "levels" / LEVEL_NAME / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["enabled_actions"]["custom"].append("CLAIM_BED")
+    level_path.write_text(yaml.safe_dump(level_doc))
 
 
 def test_claim_action_compiles_into_schedule_with_affordance_row(temp_config_pack: Path) -> None:
