@@ -6,15 +6,19 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
 from types import MappingProxyType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import torch
 
+from townlet.agent.networks import PolicyDropout, QNetwork
 from townlet.config.evaluation_config import EvaluationConfig
 from townlet.config.exploration_policy import IntrinsicTransitionContext, ResolvedExplorationPolicy
+from townlet.config.run_config import MAX_RUN_COUNT
 from townlet.config.world_roster import canonical_hash
+from townlet.effects.streams import COMMAND_DRAW_DOMAIN
 from townlet.exploration import curiosity_checkpoint as codec
+from townlet.exploration.action_selection import SELECTION_DRAW_DOMAIN
 from townlet.exploration.provider_factory import make_backend
 from townlet.exploration.world_curiosity_state import (
     OwnedWorldBackend,
@@ -25,9 +29,44 @@ from townlet.exploration.world_curiosity_state import (
     WorldRNGState,
     derive_world_seed,
 )
+from townlet.vfs.random_draws import CounterSites, VFSWorldContext
+from townlet.vfs.schema_hashes import EXPRESSION_SEMANTICS_VERSION
+
+if TYPE_CHECKING:
+    from townlet.universe.compiled import CompiledUniverse
 
 # Each viewer session selects its curiosity sources from the recorded training worlds.
 SOURCE_WORLD_IDS = "curiosity_source_world_ids"
+DROPOUT_DOMAIN = "townlet.evaluation.policy-dropout.v1"
+
+
+def policy_randomness(mode: str, *, simulation_seed: int, policy_seed: int) -> dict[str, str | int | None]:
+    """Record the draw schemes and effective seeds for a served or evaluated policy."""
+    return {
+        "simulation_seed": simulation_seed,
+        "command_domain": COMMAND_DRAW_DOMAIN,
+        "selection_domain": None if mode == "constant" else SELECTION_DRAW_DOMAIN,
+        "dropout_domain": DROPOUT_DOMAIN if mode == "mc_dropout" else None,
+        "dropout_seed": policy_seed if mode == "mc_dropout" else None,
+    }
+
+
+def held_out_world_identity(compiled: CompiledUniverse, level_name: str, seed: int) -> str:
+    """Pair the physical experiment independently of training, the policy, reward and evaluation cap."""
+    families = compiled.resume_family_hashes_for_level(level_name)
+    settings = compiled.get_level(level_name).settings
+    families["level_hash"] = canonical_hash(settings.model_dump(mode="json", exclude={"episode", "progress_measure"}))
+    return canonical_hash(
+        {
+            "schema": "held-out-worlds-v2",
+            "command_domain": COMMAND_DRAW_DOMAIN,
+            "expression_semantics": EXPRESSION_SEMANTICS_VERSION,
+            "level": level_name,
+            "families": {k: v for k, v in families.items() if k not in {"run_hash", "brain_hash", "learner_hash", "drive_hash"}},
+            "seed": seed,
+            "evaluation_worlds_hash": compiled.evaluation_worlds_hash,
+        }
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,8 +124,8 @@ def resolve_evaluation_view(
     fields.update({name: value for name, value in overrides.items() if name in fields})
     resolved = EvaluationConfig.model_validate(fields)
     episode_cap = overrides.get("episode_cap", time_limit)
-    if type(episode_cap) is not int or episode_cap < 1:
-        raise ValueError("Viewer episode_cap must be a positive integer")
+    if type(episode_cap) is not int or not 0 < episode_cap <= MAX_RUN_COUNT:
+        raise ValueError(f"Viewer episode_cap must be a positive integer at most {MAX_RUN_COUNT}")
     sources: tuple[str, ...] | None = None
     selected = overrides.get(SOURCE_WORLD_IDS)
     if resolved.curiosity_initialization == "source_snapshot" and exploration_policy.curiosity_scope == "per_world":
@@ -100,7 +139,9 @@ def resolve_evaluation_view(
         raise ValueError("curiosity_source_world_ids selects per_world source_snapshot state only")
     identity = canonical_hash(
         {
-            "schema": "evaluation-view-v1",
+            "schema": "evaluation-view-v2",
+            "selection_domain": SELECTION_DRAW_DOMAIN,
+            "dropout_domain": DROPOUT_DOMAIN if resolved.policy_mode == "mc_dropout" else None,
             "evaluation": resolved.model_dump(mode="json"),
             "episode_cap": episode_cap,
             SOURCE_WORLD_IDS: sources,
@@ -133,27 +174,53 @@ def configure_policy(network: torch.nn.Module, mode: str) -> None:
 
 
 class DecisionStream:
-    """Own CPU and selected-device draws used by the synchronous selector."""
+    """Session policy draws. The aggregate decision count is telemetry only."""
 
-    def __init__(self, device: torch.device, seed: int):
-        self.cpu = torch.Generator(device="cpu").manual_seed(seed)
-        self.cuda: torch.Generator | None = None
-        if device.type == "cuda":
-            self.cuda = torch.Generator(device=device).manual_seed(seed)
-        self.device = device
+    def __init__(self, network: torch.nn.Module, seed: int, world_ids: tuple[str, ...], device: torch.device):
+        if not isinstance(network, QNetwork):
+            raise TypeError("Policy selection requires a QNetwork")
+        self._world_ids = world_ids
+        self._rows = network.bind_serving_rows(world_ids, device)
+        self._seed = seed
+        self._layers = tuple(layer for layer in network.modules() if isinstance(layer, PolicyDropout) and layer.p > 0)
+        self._sites = {f"{layer.site}/{call}": layer.width for layer in self._layers for call in range(layer.calls)}
+        self._sizes = tuple(layer.width * layer.calls for layer in self._layers)
+        self._episode: VFSWorldContext | None = None
+        self._draws: CounterSites | None = None
         self.decisions = 0
 
     @contextmanager
-    def activate(self) -> Iterator[None]:
-        with torch.random.fork_rng(devices=[] if self.cuda is None else [self.device]):
-            torch.set_rng_state(self.cpu.get_state())
-            if self.cuda is not None:
-                torch.cuda.set_rng_state(self.cuda.get_state(), self.device)
+    def activate(self, context: VFSWorldContext, eligible: torch.Tensor) -> Iterator[None]:
+        """Sample all eligible rows at their own ordinals and commit on success."""
+        if context.world_ids != self._world_ids:
+            raise ValueError("Evaluation world IDs disagree with the policy's row binding")
+        if not self._layers or not self._layers[0].training:
             yield
-            self.cpu.set_state(torch.get_rng_state())
-            if self.cuda is not None:
-                self.cuda.set_state(torch.cuda.get_rng_state(self.device))
             self.decisions += 1
+            return
+        if self._episode is not context:
+            # Live projections keep their training seed for physics and epsilon,
+            # but the policy always uses the resolved viewer/evaluation seed.
+            self._draws = CounterSites(
+                domain=DROPOUT_DOMAIN, context=replace(context, training_seed=self._seed), sites=self._sites, device=eligible.device
+            )
+            self._episode = context
+        assert self._draws is not None
+        if self._layers[0].selection_masks is not None:
+            raise RuntimeError("Reentrant policy dropout selection")
+        draws = self._draws.uniforms()
+        if self._rows is not None:
+            draws = draws.index_select(0, self._rows)
+        blocks = draws.split(self._sizes, dim=1)
+        try:
+            for layer, uniforms in zip(self._layers, blocks, strict=True):
+                layer.selection_masks = (uniforms >= layer.p).reshape(len(context.world_ids), layer.calls, layer.width)
+            yield
+            self._draws.advance(eligible)
+            self.decisions += 1
+        finally:
+            for layer in self._layers:
+                layer.selection_masks = None
 
 
 def _private(operation: Callable[[Any], Any], backend: Any, _sources: WorldRandomSources) -> Any:

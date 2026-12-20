@@ -47,7 +47,8 @@ def evaluation_identity(report: dict) -> str:
 
     return canonical_hash(
         {
-            "schema": "held-out-evaluation-v1",
+            "schema": "held-out-evaluation-v2",
+            "randomness": report["randomness"],
             "world_identity": report["run"]["world_identity"],
             "reward_identity": report["reward_identity"],
             "episode_cap": report["episode_cap"],

@@ -168,10 +168,17 @@ def test_only_new_or_renewed_timers_draw_once_on_their_own_stream(tmp_path: Path
     left = streams.world_rng(0, torch.device("cpu"))
     right = streams.world_rng(1, torch.device("cpu"))
     untouched = left.get_state()
-    control = torch.Generator().set_state(right.get_state())
+    control = torch.Generator()
+    seen = set()
 
     def draw() -> int:
-        return 4 if torch.rand(1, generator=control).item() < 0.5 else 6
+        # Each duration gets a distinct event, with exactly one uniform draw.
+        assert right.initial_seed() not in seen
+        seen.add(right.initial_seed())
+        control.manual_seed(right.initial_seed())
+        duration = 4 if torch.rand(1, generator=control).item() < 0.5 else 6
+        assert torch.equal(right.get_state(), control.get_state())
+        return duration
 
     original = _spawn(env, 1, 1.0)
     assert original.duration_total == draw()
@@ -191,6 +198,7 @@ def test_only_new_or_renewed_timers_draw_once_on_their_own_stream(tmp_path: Path
             assert _spawn(env, 1, 1.0) is None
     assert torch.equal(right.get_state(), control.get_state())
     assert torch.equal(left.get_state(), untouched)
+    assert len(seen) == {"merge": 1, "renew": 2, "replace": 2, "stack": 4}[policy]
 
 
 @pytest.mark.parametrize("scope", ["global", "affordance"])

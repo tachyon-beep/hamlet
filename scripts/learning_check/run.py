@@ -406,7 +406,7 @@ def check_report(results: dict, arm: str, policy: str, summary: dict, report: di
     ):
         raise ValueError(f"Wrong source checkpoint for {arm} seed {seed} {policy}")
     if (
-        report["schema"] != "policy-evaluation-v9"
+        report["schema"] != "policy-evaluation-v10"
         or run["level"] != level
         or report["episodes"] != results["eval_episodes"]
         or report["seeds"] != {"training": seed, "evaluation": 1042}

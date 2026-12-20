@@ -20,7 +20,7 @@ import torch
 
 from townlet.config.exploration_policy import ExplorationRuntime, ResolvedExplorationPolicy, build_exploration
 from townlet.config.resolved_launch import resolve_launch
-from townlet.config.run_config import RecordingConfig
+from townlet.config.run_config import MAX_RUN_COUNT, RecordingConfig
 from townlet.config.world_roster import WorldRecord, WorldRosterDeclaration
 from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.completion import CompletionCurriculum
@@ -104,8 +104,11 @@ from townlet.training.load_modes import (
 from townlet.training.native_rng import NativeRNGState
 from townlet.training.telemetry import DriveTelemetry, EpisodeScalars, EpisodeTelemetry, episode_scalars
 from townlet.training.tensorboard_logger import OwnedEpisodeDisplay, TensorBoardLogger
+from townlet.universe.advisories import level_advisories
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.dto.token_spec import degraded_lines
+from townlet.universe.error_codes import DiagnosticSeverity
+from townlet.universe.inspection import execution_lines, execution_summary
 
 logger = logging.getLogger(__name__)
 
@@ -307,15 +310,15 @@ class DemoRunner:
                 A vector step is taken only when every currently live lane fits.
         """
         # Resolve and validate before allocating runtime files/logger resources.
-        if max_episodes is not None and (type(max_episodes) is not int or max_episodes < 0):
-            raise ValueError("max_episodes must be a non-negative integer or None")
+        if max_episodes is not None and (type(max_episodes) is not int or not 0 <= max_episodes <= MAX_RUN_COUNT):
+            raise ValueError(f"max_episodes must be a non-negative integer or None (at most {MAX_RUN_COUNT})")
         self.resolved_launch = resolve_launch(Path(config_dir), level_name=level_name)
         self.config_dir = self.resolved_launch.root
         self.level_name = self.resolved_launch.level_name
         self.compiled: CompiledUniverse = self.resolved_launch.compiled
-        self.level = self.compiled.get_level(self.level_name)
+        self._level = self.compiled.get_level(self.level_name)
         # What the level declares. `select_run_seed` replaces `compiled` and `level` with the launch view.
-        self.declared_run = self.level.run.identity
+        self.declared_run = self._level.run.identity
         self.run_config_origin = self.resolved_launch.declaration_origins[f"levels/{self.level_name}/run"]
         overrides = {}
         if max_episodes is not None:
@@ -330,10 +333,8 @@ class DemoRunner:
         self.rewind_to_sequence = rewind_to_sequence
         self.transfer = transfer
         self._require_fresh_transfer_run()
-        if max_environment_steps is not None and (
-            not isinstance(max_environment_steps, int) or isinstance(max_environment_steps, bool) or max_environment_steps <= 0
-        ):
-            raise ValueError("max_environment_steps must be a positive integer or None")
+        if max_environment_steps is not None and (type(max_environment_steps) is not int or not 0 < max_environment_steps <= MAX_RUN_COUNT):
+            raise ValueError(f"max_environment_steps must be a positive integer or None (at most {MAX_RUN_COUNT})")
         self.max_environment_steps = max_environment_steps
         self.completed_live_agent_steps = 0
         self.environment_step_budget_shortfall = 0
@@ -358,7 +359,7 @@ class DemoRunner:
         self.on_outputs_preflight: Callable[[], None] | None = None
         self.on_outputs_admitted: Callable[[], None] | None = None
 
-        self.max_episodes = self.level.run.identity.episodes if max_episodes is None else max_episodes
+        self.max_episodes = self._level.run.identity.episodes if max_episodes is None else max_episodes
 
         self.current_episode = 0
 
@@ -380,6 +381,11 @@ class DemoRunner:
         self.should_shutdown = False
         self._previous_signal_handlers: dict[int, Any] = {}
 
+    @property
+    def level(self) -> CompiledUniverse.LevelMetadata:
+        """Inspect the selected launch without handing out the training loop's bound level."""
+        return self.compiled.get_level(self.level_name)
+
     def select_run_seed(self, seed: int) -> None:
         """Train this launch on an explicit seed in place of the level's declared one.
 
@@ -392,7 +398,7 @@ class DemoRunner:
             if "seed" in self.launch_overrides or self._run_lock_held or self.env is not None or self._closed:
                 raise RuntimeError("A run seed is selected once, before the run starts")
             self.compiled = self.compiled.with_run_seed(self.level_name, seed)
-            self.level = self.compiled.get_level(self.level_name)
+            self._level = self.compiled.get_level(self.level_name)
             self.launch_overrides = MappingProxyType({**self.launch_overrides, "seed": seed})
 
     def _launch_overrides_record(self) -> str:
@@ -402,7 +408,7 @@ class DemoRunner:
             declared=self.declared_run,
             seed_override=overrides["seed"],
             episodes_override=overrides["max_episodes"],
-            seed=self.level.run.identity.seed,
+            seed=self._level.run.identity.seed,
             episodes=self.max_episodes,
         )
 
@@ -410,7 +416,7 @@ class DemoRunner:
         """A run keeps the seed it started on: refuse a launch that selects another."""
         refusal = recorded_seed_refusal(
             checkpoint,
-            selected=self.level.run.identity.seed,
+            selected=self._level.run.identity.seed,
             declared=self.declared_run.seed,
             overridden="seed" in self.launch_overrides,
         )
@@ -423,7 +429,7 @@ class DemoRunner:
     @property
     def world_roster(self) -> WorldRosterDeclaration:
         """Use the selected level's training identities for every output and restore."""
-        return self.level.run.identity.world_roster
+        return self._level.run.identity.world_roster
 
     @property
     def _checkpoint_namespace(self) -> Path:
@@ -479,7 +485,7 @@ class DemoRunner:
 
     def _sink_envelope(self) -> dict[str, Any]:
         """Stamp which sink settings the admitted launch used."""
-        envelope = self.level.run.envelope
+        envelope = self._level.run.envelope
         recording = envelope.recording
         return {
             "recording": None if recording is None else recording.model_dump(),
@@ -808,8 +814,8 @@ class DemoRunner:
                 )
                 for event in events
             )
-            measurements = measure_episode(self.level, env, endings)
-            validate_progress(self.level, measurements, events)
+            measurements = measure_episode(self._level, env, endings)
+            validate_progress(self._level, measurements, events)
             curriculum_prepared = curriculum.prepare_episode_outcomes(events)
             with env.episode_close_preflight(), runtime.completion_preflight():
                 bank_prepared = runtime.prepare_completion(
@@ -826,7 +832,7 @@ class DemoRunner:
                     participated_world_ids=participants,
                     dispositions=bank_prepared.prepared_receipt,
                 )
-                behaviour = self.level.learner.behaviour
+                behaviour = self._level.learner.behaviour
                 work = {
                     "batch_episode": batch,
                     "completion_content": content,
@@ -928,7 +934,7 @@ class DemoRunner:
             work["stage"] = "judge_declared_horizon"
         if work["stage"] == "judge_declared_horizon":
             # Judge this boundary once, before capturing it, even if the launch requests more episodes.
-            declared = self.level.run.identity.episodes
+            declared = self._level.run.identity.episodes
             ledger = population.clock_ledger
             if ledger.completed_batch_episodes == declared:
                 if any(event.outcome.reason == "budget" for event in events):
@@ -1032,7 +1038,7 @@ class DemoRunner:
             **components,
             "vfs_random_state": copy.deepcopy(world["vfs_random_context"]),
             "native_boundary": {"kind": kind, "world_state": world, "rng_state": self.native_rng.capture()},
-            "run_identity": self.level.run.identity.model_dump(),
+            "run_identity": self._level.run.identity.model_dump(),
             "sink_envelope": {
                 **self._sink_envelope(),
                 "recording_root": None if self._recording_locator is None else self._recording_locator.as_posix(),
@@ -1042,7 +1048,7 @@ class DemoRunner:
         # Unconditional. The old `if universe is not None:` skip meant a
         # checkpoint could be written with ZERO provenance keys, making every guard vacuous.
         attach_universe_metadata(checkpoint, self.compiled, self.level_name)
-        attach_binding_degradations(checkpoint, self.level)
+        attach_binding_degradations(checkpoint, self._level)
         self._stamp_capture(checkpoint)
         validate_demo_checkpoint_payload(checkpoint)
         validate_demo_checkpoint_runtime_fields(
@@ -1092,7 +1098,7 @@ class DemoRunner:
         return published
 
     def _curiosity_descriptor(self, policy: ResolvedExplorationPolicy) -> WorldCuriosityDescriptor:
-        level = self.level
+        level = self._level
         return WorldCuriosityDescriptor.from_policy(
             policy,
             world_ids=self.world_roster.world_ids,
@@ -1180,6 +1186,32 @@ class DemoRunner:
         logger.info(f"Resumed from episode {self.current_episode}")
         return self.current_episode
 
+    def _report_preflight(self) -> None:
+        """Explain the selected launch before opening any writable run resource."""
+        declared = execution_summary(self.resolved_launch.compiled, self.level_name)
+        logger.info("Training preflight for %s\n%s", self.level_name, "\n".join(execution_lines(declared)))
+        run = self._level.run.identity
+        upper = self.max_episodes * run.worlds * self._level.settings.episode.time_limit
+        if self.max_environment_steps is not None:
+            upper = min(upper, self.max_environment_steps)
+            logger.info("Live transition budget %d", self.max_environment_steps)
+        logger.info(
+            "Effective seed %d (%s, declared %d), stop after %d %s (%s, declared %d). "
+            "At most %d live transitions from the start of the run. Run %s, resume %s.",
+            run.seed,
+            "seed override" if "seed" in self.launch_overrides else "declaration",
+            self.declared_run.seed,
+            self.max_episodes,
+            "episode" if self.max_episodes == 1 else "episodes",
+            "episode override" if "max_episodes" in self.launch_overrides else "declaration",
+            self.declared_run.episodes,
+            upper,
+            self._level.run_hash,
+            self.compiled.resume_hash_for_level(self.level_name)[:16],
+        )
+        for issue in level_advisories(self.compiled, self._level, self.compiled.source_map):
+            logger.log(logging.WARNING if issue.severity is DiagnosticSeverity.WARNING else logging.INFO, "%s", issue.format())
+
     def run(self):
         """Own the training outputs until the run has a durable termination outcome."""
         with self._lifecycle_lock:
@@ -1187,6 +1219,7 @@ class DemoRunner:
                 raise RuntimeError("Cannot restart training while episode completion is pending")
             if self._closed:
                 raise RuntimeError("Cannot start a closed demo runner")
+            self._report_preflight()
             self._install_signal_handlers()
             try:
                 with run_writer_lock(self.db_path, checkpoint_namespace=self._stage_checkpoint_namespace):
@@ -1445,7 +1478,7 @@ class DemoRunner:
                         intrinsic_weight=float(prefix.intrinsic_scales[lane].item()),
                         timestamp=timestamp,
                         affordance_layout=affordance_layout,
-                        substrate=self.level.substrate.describe(),
+                        substrate=self._level.substrate.describe(),
                         state_names=self.env.vfs_registry.agent_state_names,
                         state_bounds=tuple(
                             self.env.vfs_registry.variables[name].bounds for name in self.env.vfs_registry.agent_state_names
@@ -1589,7 +1622,7 @@ class DemoRunner:
 
     def _run_training(self):
         # Seed only the admitted writer and before constructing runtime objects.
-        level = self.level
+        level = self._level
         run = level.run
         seed_all(run.identity.seed)
         launch_overrides = self._launch_overrides_record()

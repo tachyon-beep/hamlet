@@ -1,4 +1,5 @@
 groups:
+  fragment_order: {groups: 20}
   version: "1.0"
   traits: {}
   member_traits: {}

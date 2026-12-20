@@ -19,6 +19,7 @@ from tests.test_townlet.helpers.meter_variables import meter_columns, tick_drain
 from tests.test_townlet.unit.population.test_vectorized_population import _make_authored_population
 from townlet.agent.networks import TokenSetEncoder
 from townlet.demo.presentation import build_bar_roster
+from townlet.identity import identity
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.token_hashes import compute_token_layout_hash
@@ -146,8 +147,9 @@ def test_selected_sibling_level_carries_its_own_meter_runtime_declarations(
     assert sibling.token_spec.total_dims == selected.token_spec.total_dims
     assert tick_drain(sibling, "energy") == 0.01
     assert tick_drain(selected, "energy") == 0.0125
-    assert sibling.transition_schedule != selected.transition_schedule
-    assert env.level.transition_schedule is selected.transition_schedule
+    assert identity(sibling.transition_schedule) != identity(selected.transition_schedule)
+    assert env.level.transition_schedule is not selected.transition_schedule
+    assert identity(env.level.transition_schedule) == selected.transition_graph_hash
     assert tick_drain(env.level, "energy") == 0.0125
 
 
@@ -164,7 +166,8 @@ def test_reward_program_and_bar_indices_come_from_selected_sibling_level(
     expected = {row["name"]: row["index"] for row in build_bar_roster(compiled, "L1_alt")}
     assert expected
     assert meter_columns(env) == expected
-    assert env._reward_calculator._runtime.program is selected.reward_program
+    assert env._reward_calculator._runtime.program is env.level.reward_program
+    assert env.level.reward_program == selected.reward_program
     assert selected.reward_program.level == "L1_alt"
 
 

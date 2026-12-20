@@ -63,7 +63,7 @@ def recheck_declarations(raw: ParsedPack, substrates: Mapping[str, SpatialSubstr
         validate_measure_sources(raw, None, reference_errors)
         validate_item_profiles(raw, None, reference_errors)
         reference_errors.check_and_raise()
-        checked = resolve_expressions(raw, None)
+        checked = resolve_expressions(raw, raw.source_map)
     except CompilationError as exc:
         raise ValueError(str(exc)) from exc
     return checked
@@ -99,15 +99,14 @@ def bind_stored_expressions(
     for key, wire in stored.items():
         field = f"{field_name}.{key}"
         expr = decode_expr(wire, root=root, field_name=field)
-        # Source marks are provenance, not part of the proof. Decode validates their
-        # transport, but the declaration supplies no marks to compare them with.
-        proof = encode_expr(expected[key], root=root)[:5]
-        for component, actual, want in zip(("AST", "type", "rows", "reads", "context"), wire[:5], proof, strict=True):
+        proof = encode_expr(expected[key], root=root)
+        for component, actual, want in zip(("AST", "type", "rows", "reads", "context", "origin"), wire, proof, strict=True):
             if not _same_value(actual, want):
                 raise ValueError(
                     f"Compiled universe cache field '{field}' at {expr.origin.location}: {component} disagrees with its checked declaration"
                 )
-        bound[key] = expr
+        # Keep the checked tree, including diagnostics reconstructed from the source map.
+        bound[key] = expected[key]
     return bound
 
 

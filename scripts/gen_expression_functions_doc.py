@@ -66,7 +66,8 @@ FAMILY_NOTES: dict[str, str] = {
         "Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. "
         "`gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie "
         "between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because "
-        "the last index is 2. Use [`type: int`](variables.md#integer-indices) for a changing index. "
+        "the last index is 2. See [constant indices and guards](#world-axis) for computed indices. "
+        "Use [`type: int`](variables.md#integer-indices) for a changing index. "
         "The evaluator checks dynamic indices in the rows that use their results."
     ),
     "Sampling": (

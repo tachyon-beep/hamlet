@@ -41,7 +41,8 @@ def test_items_smoke_pack_compiles_required_declarations():
     observation = env._get_observations()
     assert torch.isfinite(observation).all()
     assert env.item_manager is not None
-    assert env.item_manager.catalog is universe.get_level("L0_smoke").interactions.items
+    assert env.item_manager.catalog is env.level.interactions.items
+    assert env.level.interactions.items == universe.get_level("L0_smoke").interactions.items
     assert {item.item_type for item in env.item_manager.items_in_world(0)} == {"apple", "medkit"}
 
 

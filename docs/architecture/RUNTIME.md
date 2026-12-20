@@ -46,7 +46,7 @@ name `00f971ec`.
 | Identity-keyed randomness (world draws, selection draws, effect and item streams) | Built | `vfs/random_draws.py:1-13`; `exploration/action_selection.py:17-24`; `effects/manager.py:333-344`; `items/manager.py:201-211` |
 | Exact resume from batch-episode checkpoints; checkpoint as authority; rewind | Built | `demo/runner.py:400-535,1009-1081`; README "Checkpoints and exact resume: Shipped" |
 | RNG custody, including the #120 restore-token fix | Built, and stays (q34 revised 13 Dec, §8.6) | `exploration/rng_custody.py:369-375,1216-1231`; at 00f971ec the checkpoint captures live Python, Torch and CUDA state (`training/native_rng.py:158-168`, `demo/runner.py:943`) |
-| Command streams (effects, actions, affordances) re-derived at each episode boundary | Built | 00f971ec: `effects/streams.py:28-56` (seeded from run seed, world ID and episode sequence; `reset` clears every stream) |
+| Command draws for actions, items, affordances and effects | Built | [Command streams](../../src/townlet/effects/streams.py) bind each episode and count invocations by site and subject within a tick |
 | Per-batch-episode training telemetry (#120) | Built | `training/telemetry.py:1-12`; `population/vectorized.py:783-871` |
 | Evaluator, live viewer, recording and replay | Partly built | `demo/policy_evaluation.py:1-17`; `demo/inference_worker.py:1-8`; recording criterion `periodic` only (`config/run_config.py:29`); viewer and video 2-D only (README) |
 | Held-out evaluation worlds (q56) | Built in 0.2.1 for checkpoints and named baselines | [Evaluation declarations](../config-schemas/evaluation.md), §10 |
@@ -142,17 +142,16 @@ integration tests check world isolation for items and effects, for example
 | Epsilon | one global value | `config/exploration_policy.py:799-800` |
 | Curiosity predictor | one shared, or one per world (`intrinsic.scope`) | `config/exploration_policy.py:100-109` |
 
-**Identity, not position, keys randomness.** Each world has a string ID from the roster and an
-episode sequence number. Every random stream is a pure function of (training seed, world ID,
-episode sequence, site): VFS draws and spawn placement (`vfs/random_draws.py:1-13`,
-`environment/vectorized_env.py:1908-1932`), action-selection noise
-(`exploration/action_selection.py:17-24`), and the effect and item generators
-(`effects/manager.py:333-344`, `items/manager.py:201-211`). So no world's draws depend on lane
-order, batch size or another world's liveness, which is what the world-0 differential needs.
-(STATUS §7.4 said the effect and item generators and spawn positions draw from the global
-stream; on 07b865072 they were already identity-keyed. STATUS.md was deleted in #125. At 00f971ec
-the command streams live in `effects/streams.py:28-56`, keyed by run seed, episode sequence and
-world ID, and the item streams in `items/manager.py:206-214`.)
+**Each world owns its simulation draws.** The simulation seed, roster ID
+and accepted episode sequence bind the world independently of its row.
+[VFS draws](../config-schemas/variables.md#random-draws) also use the tick,
+site and element. [Commands](../config-schemas/effects.md#command-draws)
+use `townlet.simulator.command-draw.v2` and a separate invocation count per
+operand and bound subject within that tick. One scratch generator per drawing
+world serves the ordered calls in each operand. It is reseeded at the next
+operand. The item manager retains its own stream for placement and appearance.
+Exploration draws use the decision tick. Shared learning can still change
+the policy or a shared curiosity bonus between decisions.
 
 The code names S1 at about 70 places (`grep -rn S1 src/townlet`; 77 lines at 00f971ec), mostly in
 `effects/` and the rules and variable configs. Section 13 lists what has to change to lift it.
@@ -399,6 +398,15 @@ clock ledger, curiosity bank, curriculum state, `persistent`-lifetime variables
 (`config/variables_config.py:34`, `vfs/registry.py:795`), the world boundary (each world's next
 episode sequence) and the process RNG state (`training/native_rng.py`).
 
+Format 38 records `command_draw_domain`. The resume gate binds the command
+and VFS expression semantics. Preserve format 37 saves with the version
+that created them. Both resume and transfer require a supported checkpoint
+format. The loader verifies the episode binding and
+native generator state before installation. Command invocation counts and
+pending work end with the episode. The next accepted sequence starts them
+afresh. A clean shutdown discards the open episode, so continuation repeats
+that episode from the last accepted boundary.
+
 The filename in 0.2.1 encodes both the publication sequence and the
 next batch episode. Save 1 after 14 completed episodes is
 `checkpoint_save00001_next00014.pt`. The matching digest appends `.sha256`.
@@ -553,6 +561,13 @@ history leaves these inputs intact. For a per-world curiosity snapshot the calle
 one training source per held-out ID. Each evaluation world receives its own copy. The
 live viewer still projects the checkpoint's actual training worlds.
 
+For [Monte Carlo dropout](../config-schemas/evaluation.md#pairing-and-isolation),
+both modes key each layer, call boundary and feature to the evaluation seed,
+world ID, episode sequence and that world's eligible selection count. The
+viewer or evaluator computes the masks on device and selects the batch in a
+stable world order. A second request on the same tick gets a new mask. A
+diagnostic read leaves the count unchanged. Training retains native dropout.
+
 > **John's ruling (11 Dec 2026):** both evaluator fixes land before step B (AGENTS.md §5).
 
 > **John's ruling (12 Dec 2026, accepting the proposal of 11 Dec):** evaluation uses a **held-out world set declared
@@ -588,9 +603,9 @@ UAC.md covers how effects and items are declared. At runtime:
   after the `tick` and `after_tick` phases and before `after_effects` (section 5, step 8).
   The live mask prevents writes in worlds already done on entry. A spawn over the declared per-scope cap is refused and reported in the step's info
   (`vectorized_env.py:1593-1597`). An admission cascade that is denied rolls back registry storage,
-  scheduling, items and RNG (`effects/admission.py:1-14`). Each world has its own effect generator,
-  keyed by seed, world and episode (`effects/manager.py:333-344`; at 00f971ec the per-world command
-  streams in `effects/streams.py:28-56`). *Landed since (#125, 00f971ec):* the declared cap,
+  scheduling, items and RNG (`effects/admission.py`). Rollback restores the
+  command generator and invocation counts, including whether the world had
+  allocated either before the attempt. *Landed since (#125, 00f971ec):* the declared cap,
   `max_active_effects`, is itself capped at 64 per scope at compile (`CONFIG_LIMIT_EXCEEDED`,
   `universe/validation/limits.py:27,74-79`), and `for_each: active_effects` is refused at compile (`effects/collections.py:31-34`).
 - **Effect writes and bounds.** STATUS §7.4 records that effect writes to meters were not clamped

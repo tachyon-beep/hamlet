@@ -1,0 +1,72 @@
+experiment:
+  version: "1.0"
+  experiment_name: schoolyard
+  metadata: {name: Schoolyard, description: "Can one worker save 100 before collapsing?"}
+
+stratum:
+  substrate:
+    type: grid
+    grid: {topology: square, distance_metric: manhattan, diagonals: false}
+  temporal_support: disabled
+
+variables: {version: "1.0", traits: {}, declarations: []}
+actions: {version: "1.0", custom_actions: [], labels: {preset: gaming}}
+
+affordances:
+  version: "1.0"
+  traits: {}
+  affordances:
+    - name: Job
+      interaction_type: instant
+      available_when: "true"
+      requires: "true"
+      interactions:
+        on_start:
+          - {modify: money, value: "money + 10.0"}
+          - {modify: tiredness, value: "tiredness + 0.2"}
+        per_tick: []
+        on_completion: []
+    - name: Bed
+      interaction_type: instant
+      available_when: "true"
+      requires: "true"
+      interactions:
+        on_start:
+          - {modify: tiredness, value: "tiredness - 0.5"}
+        per_tick: []
+        on_completion: []
+
+rules:
+  version: "1.0"
+  rules:
+    - id: fatigue
+      priority: null
+      phase: tick
+      condition: null
+      writes:
+        - {variable_id: tiredness, expression: "0.01", composition: additive_delta,
+           condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
+    - id: exhaustion
+      priority: null
+      phase: after_effects
+      condition: "tiredness > 0.8"
+      writes:
+        - {variable_id: health, expression: "-0.02", composition: additive_delta,
+           condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
+
+terminals:
+  conditions:
+    - {id: saved_up, when: "money >= 100.0", outcome: success}
+    - {id: collapsed, when: "health <= 0.0", outcome: failure}
+
+measures:
+  saved:
+    source: {terminal: saved_up, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    better: higher
+    empty: null
+  ticks:
+    source: {episode: live_transitions, stat: final}
+    aggregate: {over: worlds, by: mean}
+    better: lower
+    empty: null

@@ -19,7 +19,7 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.group_declarations import append_members
-from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
+from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode, walk_to_affordances
 from townlet.determinism import seed_all
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -281,24 +281,22 @@ def test_a_rule_reads_a_position_expression_variable_by_its_stored_value(tmp_pat
     assert torch.equal(_reg(env, "seen"), shown)
 
 
-def test_a_rule_reads_interaction_and_fraction_variables_by_their_stored_values(tmp_path: Path) -> None:
-    """`interacted` and `fraction` need context only the profile evaluator serves, so a rule reads their stored value."""
+def test_a_named_interaction_retains_the_previous_reading_while_a_direct_call_sees_this_turn(tmp_path: Path) -> None:
     universe = _compile(
         _pack(
             tmp_path,
             [
                 _decl("cooking", type_="bool", expression='interacted("COOK")'),
-                _decl("wealth", expression="fraction(money)"),
                 _decl("saw_cooking", type_="bool"),
-                _decl("saw_wealth"),
+                _decl("cooking_now", type_="bool"),
             ],
-            rules=[_rule("copy_cooking", "saw_cooking", "cooking"), _rule("copy_wealth", "saw_wealth", "wealth")],
+            rules=[_rule("copy_cooking", "saw_cooking", "cooking"), _rule("current", "cooking_now", 'interacted("COOK")')],
         )
     )
     seed_all(3)
-    env, observation, advance = _episode(universe)
-    shown = _reg(env, "cooking").clone(), _reg(env, "wealth").clone()
+    env, _, advance = _episode(universe)
+    walk_to_affordances(env, advance, ("COOK",) * N)
+    advance(torch.full((N,), _action(env, "INTERACT"), dtype=torch.long))
+    assert _reg(env, "cooking_now").all() and not _reg(env, "saw_cooking").any()
     advance(torch.full((N,), _action(env, "WAIT"), dtype=torch.long))
-    assert torch.equal(_reg(env, "saw_cooking"), shown[0])
-    assert torch.equal(_reg(env, "saw_wealth"), shown[1])
-    assert not bool(shown[1].eq(0).all()), "the stored fraction should be a real reading"
+    assert _reg(env, "saw_cooking").all() and not _reg(env, "cooking_now").any()

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import torch
 
+from townlet.config.effects_config import EffectScope
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.storage_dtype import storage_dtype, to_storage_dtype
 from townlet.world.affordance_layout import AffordanceLayout
@@ -67,6 +68,8 @@ class ExecutionContext:
     rng: torch.Generator | None = None
     # The environment's per-world command streams: the bound world's is the pipeline's stream.
     streams: CommandStreams | None = None
+    # A nested delay retains the instants at which each enclosing block was scheduled.
+    scheduled_at: tuple[int, ...] = ()
     # The enclosing tick's liveness mask. Every write checks its bound world's row.
     write_mask: torch.Tensor | None = None
     # The slot of the affordance whose own pipeline this is (None outside one): an
@@ -212,6 +215,28 @@ class ExecutionContext:
     def live_worlds(self) -> list[int]:
         world = self.world_row()
         return [world] if self.row_is_live(world) else []
+
+    def draw_subject(self) -> tuple[object, ...]:
+        """Identify captured items by world-local birth, even if a slot has been reused."""
+
+        def item_id(instance: ItemInstance | None, row: int | None) -> tuple[str, int] | None:
+            if instance is not None:
+                assert self.item_manager is not None
+                # ItemManager interleaves the local sequence with its world row.
+                return ("instance", instance.instance_id // self.item_manager.num_worlds)
+            if row is not None:
+                # Engine-created registry-only contexts have no item allocator.
+                return ("slot", row if self.vfs_registry is None else row % self.vfs_registry.items_per_world)
+            return None
+
+        return (
+            item_id(self._self_instance, self.self_index if self.self_is_item else None),
+            item_id(self._target_instance, self.target_index if self.target_is_item else None),
+            item_id(self._enclosing_instance, self.enclosing_item_row),
+            self.scheduled_at,
+            None if self.effect is None else self.effect.draw_instance,
+            self.effect.target_entity_id if self.effect is not None and self.effect.scope == EffectScope.AFFORDANCE else None,
+        )
 
     def require_same_world(self, what: str, entity_world: int) -> None:
         world = self.world_row()

@@ -1,0 +1,232 @@
+"""Explain the effective choices in a compiled level without reading a live pack."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Any
+
+from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.source_map import SourceMap
+
+
+def _origin(sources: SourceMap, key: str) -> dict[str, Any]:
+    """Map an effective member to its original file, list index and ordering evidence."""
+    origin = sources.lookup_origin(key)
+    if origin is None:
+        raise ValueError(f"Missing declaration origin for {key}")
+    result: dict[str, Any] = {"location": origin.location, "column": origin.column, "pointer": origin.pointer}
+    if position := sources.fragment_order.get(key):
+        result.update(fragment_order=position[0], order_location=position[1].location)
+    return result
+
+
+def _actions(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> list[dict[str, Any]]:
+    custom = {action.name: (i, action) for i, action in enumerate(compiled.actions.actions.custom_actions)}
+    items = compiled.items_catalog
+    item_actions = {}
+    if items is not None:
+        item_actions = {action.name: (i, action) for i, action in enumerate(items.actions)}
+    metadata = level.action_metadata
+    rows = []
+    for action in metadata.actions:
+        key = "stratum:substrate"
+        row: dict[str, Any] = {
+            "id": action.id,
+            "name": action.name,
+            "label": metadata.labels[action.id],
+            "type": action.type,
+            "source": action.source,
+            "enabled": action.enabled,
+            "delta": action.movement_delta,
+            "description": action.description,
+        }
+        if action.source == "custom":
+            index, declared = custom[action.name]
+            key = f"actions:custom_actions[{index}]"
+            row["declaration"] = declared.model_dump(mode="json")
+        elif action.source == "item":
+            index, selector = item_actions[action.name]
+            key = f"items:actions[{index}]"
+            row["declaration"] = selector.model_dump(mode="json")
+        row["origin"] = _origin(sources, key)
+        rows.append(row)
+    return rows
+
+
+def _sampled_variables(compiled: CompiledUniverse) -> Iterator[dict[str, str]]:
+    profiles = compiled.compiled_vfs_profiles
+    if profiles is None:
+        return
+    for scope, profile in (("global", profiles.global_profile), ("agent", profiles.agent_profile)):
+        if profile is None:
+            continue
+        for var in profile.variables:
+            if (site := var.sample_site) is not None:
+                yield {"name": var.name, "scope": scope, "site": site}
+
+
+def _rule_writes(level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> Iterator[dict[str, Any]]:
+    declared = level.rules
+    if declared is None:
+        return
+    # A pack default keeps its original positions even when inherited by several levels.
+    family = f"levels/{level.level_name}/rules"
+    if sources.exact(family) == sources.exact("rules"):
+        family = "rules"
+    for rule in level.transition_schedule.transition_rule_program.rules:
+        i, j = rule.source_index
+        parent = declared.rules[i]
+        write = parent.writes[j]
+        key = f"{family}:rules[{i}]"
+        if write.priority is not None:
+            priority_from = "write"
+        elif parent.priority is not None:
+            priority_from = "rule priority + write index"
+        else:
+            priority_from = "rule index + write index"
+        yield {
+            "rule": rule.rule_id,
+            "target": rule.variable_id,
+            "phase": rule.phase,
+            "phase_from": "rule" if write.phase is None else "write",
+            "priority": rule.priority,
+            "priority_from": priority_from,
+            "composition": rule.composition,
+            "condition": rule.condition,
+            "rule_condition_draws": (
+                {"site": rule.rule_condition_site, "calls": rule.rule_condition_draws, "scope": rule.target_scope.value}
+                if rule.rule_condition_draws
+                else None
+            ),
+            "expression": rule.expression,
+            "label": rule.telemetry_label,
+            "rule_origin": _origin(sources, key),
+            "origin": _origin(sources, f"{key}.writes[{j}]"),
+        }
+
+
+def execution_summary(compiled: CompiledUniverse, name: str) -> dict[str, Any]:
+    """Use the same resolved bindings for artifact inspection and trainer preflight."""
+    level = compiled.get_level(name)
+    sources = compiled.source_map
+    prefix = f"levels/{name}/"
+    selection = "inherited"
+    pack = compiled.pack_brain
+    if pack is None:
+        selection = "level"
+    elif level.brain_replaced:
+        selection = "replacement"
+    brain = level.brain
+    settings = level.settings
+    run = level.run.identity
+    origins = {key: _origin(sources, f"{prefix}run:identity.{key}") for key in ("seed", "worlds", "episodes")}
+    origins["time_limit"] = _origin(sources, f"{prefix}level:episode.time_limit")
+    deployed = set(settings.enabled_affordances)
+    return {
+        "brain": {
+            "selection": selection,
+            "pack": (
+                None
+                if pack is None
+                else {"hash": compiled.pack_brain_hash, "declaration": pack.model_dump(mode="json"), "origin": _origin(sources, "brain")}
+            ),
+            "selected": {
+                "hash": level.brain_hash,
+                "declaration": brain.model_dump(mode="json"),
+                "origin": _origin(sources, f"{prefix}brain"),
+            },
+            "identity_only": (
+                ["head.activation", "head.layer_norm", "head.dropout"] if brain.head.type == "q" and not brain.head.hidden else []
+            ),
+        },
+        "run": {
+            "seed": run.seed,
+            "worlds": run.worlds,
+            "episodes": run.episodes,
+            "time_limit": settings.episode.time_limit,
+            "hash": level.run_hash,
+            "resume_hash": compiled.resume_hash_for_level(name),
+            "origins": origins,
+        },
+        "actions": _actions(compiled, level, sources),
+        "enabled_actions_origin": _origin(sources, f"{prefix}level:enabled_actions.custom"),
+        "phase_order": list(level.transition_schedule.phase_graph.ordered_phases),
+        "sampled_variables": list(_sampled_variables(compiled)),
+        "rule_writes": list(_rule_writes(level, sources)),
+        "affordance_order": [
+            {"name": entry.name, "deployed": entry.name in deployed, "origin": _origin(sources, f"{prefix}affordances:affordances[{i}]")}
+            for i, entry in enumerate(level.affordances.affordances)
+        ],
+    }
+
+
+def _location(origin: dict[str, Any]) -> str:
+    where = origin["location"]
+    if origin["column"] is not None:
+        where += f":{origin['column']}"
+    if "fragment_order" in origin:
+        where += f" (order {origin['fragment_order']} from {origin['order_location']})"
+    return str(where)
+
+
+def _count(value: int, unit: str) -> str:
+    return f"{value} {unit}{'' if value == 1 else 's'}"
+
+
+def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
+    """Render the choices in execution order. JSON retains the full declarations."""
+    brain = summary["brain"]
+    for label, config in (("Pack brain", brain["pack"]), (f"Selected brain ({brain['selection']})", brain["selected"])):
+        if config is not None:
+            data = config["declaration"]
+            encoder = data["encoder"]
+            model = encoder["type"]
+            if "hidden" in encoder:
+                model += f" {encoder['hidden']}"
+            slots = f"{model}, {data['memory']['type']}, {data['head']['type']}"
+            yield f"{label} {config['hash'][:16]} ({slots}) at {_location(config['origin'])}"
+    if brain["identity_only"]:
+        yield f"No hidden Q layers. Identity only: {', '.join(brain['identity_only'])}."
+    run = summary["run"]
+    yield (
+        f"Declared seed {run['seed']}, {_count(run['worlds'], 'world')}, {_count(run['episodes'], 'episode')}, "
+        f"{_count(run['time_limit'], 'tick')} per episode"
+    )
+    yield f"  Run {run['hash'][:16]}, resume {run['resume_hash'][:16]}"
+    yield "  " + ", ".join(f"{name} at {_location(origin)}" for name, origin in run["origins"].items())
+    yield f"Action slots (selection at {_location(summary['enabled_actions_origin'])})"
+    for action in summary["actions"]:
+        name = action["name"]
+        if action["delta"] is not None:
+            name += f" {action['delta']}"
+        meaning = ""
+        if action["source"] == "custom":
+            declared = action["declaration"]
+            commands = _count(len(declared["commands"]), "command")
+            writes = _count(len(declared["writes"]), "write")
+            meaning = f" when {declared['when']} ({commands}, {writes})"
+        elif action["source"] == "item":
+            selector = action["declaration"]
+            meaning = f" run {selector['run']} where {selector['where']}"
+        slot = f"{action['id']} {name} ({'enabled' if action['enabled'] else 'disabled'}, {action['source']}, {action['type']})"
+        yield f"  {slot}{meaning} at {_location(action['origin'])}"
+    if summary["affordance_order"]:
+        yield "Interaction order"
+        for entry in summary["affordance_order"]:
+            yield f"  {entry['name']}{'' if entry['deployed'] else ' (undeployed)'} at {_location(entry['origin'])}"
+    if summary["sampled_variables"]:
+        yield "Named samples reused by readers"
+        for sample in summary["sampled_variables"]:
+            yield f"  {sample['site']} ({sample['scope']})"
+    yield "Phases in order: " + " → ".join(summary["phase_order"])
+    for write in summary["rule_writes"]:
+        condition = ""
+        if write["condition"] is not None:
+            condition = f" when {write['condition']}"
+        if draws := write["rule_condition_draws"]:
+            condition += f" sharing {draws['site']} ({_count(draws['calls'], 'draw')} per {draws['scope']} row)"
+        yield (
+            f"  {write['phase']} priority {write['priority']} ({write['priority_from']}) "
+            f"{write['rule']} → {write['target']} ({write['composition']} {write['expression']}){condition} "
+            f"at {_location(write['origin'])} from {_location(write['rule_origin'])}"
+        )

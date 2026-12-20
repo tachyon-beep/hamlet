@@ -1,10 +1,17 @@
 # Declaration discovery and authoring transport
 
 `townlet.universe.families.FAMILIES` owns the closed vocabulary. Every declaration uses
-one explicit wrapper key. The contents under that key must satisfy the registered Pydantic
-schema, which rejects unknown fields. The path locates the declaration but never identifies it.
+one explicit wrapper key. Declaration contract 5.1.0 checks
+[fragment order](#identity-fragments-and-order) before validating each combined declaration
+against its registered schema. Unknown fields fail validation. The path locates a declaration
+and its scope. A filename carries no behavioural priority.
 
 ## Checking pack behavior
+
+First run `python -m townlet.universe validate <pack>`. Compilation already
+reports predictable clipping, item ambiguity, token warnings and
+[estimated resource costs](../compiler-diagnostics.md#resource-estimates).
+These findings require no sampled play. They also appear at trainer preflight.
 
 After a pack compiles, sample one world with random legal actions to check its authored behavior.
 All three options are required.
@@ -17,6 +24,8 @@ python -m townlet.universe check configs/default_curriculum --level L1_full_obse
 are pairwise indistinguishable wherever they were legal together. An indistinguishable group
 makes the command exit 1. Actions not seen legal and declared terminals not seen firing
 are reported as “not observed” for that sample and do not affect the exit code.
+The heading identifies the level, seed and sampled tick count. A sample
+finding alone never makes the pack invalid.
 
 Two actions can leave the same live effects but trigger different [effect spawn refusals](effects.md).
 `check` compares each step's refusals when grouping actions and verifying the seeded replay.
@@ -91,7 +100,7 @@ declarations, not required filenames.
 
 | Wrapper | Scope | Required | Merge | Identity |
 | --- | --- | --- | --- | --- |
-| `experiment` | Pack | Yes | Singleton | Resume |
+| `experiment` | Pack | Yes | Singleton | Recorded experiment metadata |
 | `stratum` | Pack | Yes | Singleton | Resume |
 | [`groups`](groups.md) | Pack | Yes | Catalog | Resume |
 | `actions` | Pack | Yes | Singleton | Resume |
@@ -292,8 +301,59 @@ members. For example, two item groups can both declare `durability`. Duplicate
 catalog entries fail with **both declaring `file:line` origins**. Renaming a file
 leaves those identities intact.
 
-Catalog fragments merge in sorted pack-relative path order, then document order within each
-file. Each authored array keeps its order. Repeated structural headers must agree.
+The compiler discovers files in sorted path order and documents in source order.
+Each authored list keeps its order. **When two or more fragments contribute to
+one ordered list in the same scope, supply `fragment_order` in each contributor.**
+Map the list name to a distinct YAML integer. Lower positions come first. Gaps
+are fine. Use a separate position for each split list. Omit the entry for an
+empty list or a list with only one contributor.
+
+| Where to split | Ordered lists |
+| --- | --- |
+| Pack `variables` | `declarations` |
+| Pack `groups` | `groups` |
+| Pack `items` | `item_types`, `actions` |
+| Level `affordances` | `affordances` |
+| Level `rules` | `rules` |
+
+For example, these two level documents replace one list containing Job
+followed by Bed. Both offers are available. In an aspatial level, the first
+interaction pays 10 even if the Bed file is discovered first. Change Job’s
+position to 30 and the same interaction rests instead. The pack must declare
+both groups, the `money` and `energy` members and both enabled affordances.
+
+```yaml
+affordances:
+  version: "1.0"
+  traits: {}
+  fragment_order: {affordances: 10}
+  affordances:
+    - name: Job
+      interaction_type: instant
+      available_when: "true"
+      requires: "true"
+      interactions:
+        on_start: [{modify: money, value: "money + 10.0"}]
+        per_tick: []
+        on_completion: []
+---
+affordances:
+  version: "1.0"
+  traits: {}
+  fragment_order: {affordances: 20}
+  affordances:
+    - name: Bed
+      interaction_type: instant
+      available_when: "true"
+      requires: "true"
+      interactions:
+        on_start: [{modify: energy, value: "energy + 0.5"}]
+        per_tick: []
+        on_completion: []
+```
+
+The top-level `actions` family stays a singleton. Effect definitions bind
+by ID and need no position. Repeated structural headers must agree.
 Every fragment of `variables`, `effects`, `affordances` and `groups` supplies its `traits`
 mapping. Each `groups` fragment also supplies `member_traits`. Entries merge by trait
 name within each mapping. Repeating a trait in a second fragment reports both
@@ -306,12 +366,18 @@ that would resolve to the same numeric identifier collide before any coercion ca
 The variable catalog has one explicit initialization, lifetime and exposure contract. Historical
 profile and static-overlay shapes are refused. See [the variable reference](variables.md).
 
-Array ordering is part of the existing semantics and ABI. Do not alphabetize entity arrays to
-make discovery appear deterministic. Moving fragments so their relative order changes can
-change semantics. For a family that allows a pack default, moving identical content to pack scope
-preserves the selected declaration hash. The transport `metadata.config_hash` includes document paths
-and can change when files are moved or consolidated. Source locations continue to identify the
-real document after relocation or combination.
+**Upgrading a split pack from 0.2.1.** Check the original behaviour, including
+any split output from the schema 4 to 5 converter. To retain it, assign positions
+in the previous pack-relative path and document order. Check the resolved order
+and recompile. Missing, tied, noninteger and irrelevant positions fail validation.
+So do Boolean seeds, world counts, episode counts and time limits.
+
+Rearranging files within a scope or renumbering positions without changing
+relative order preserves the effective order and its identities. Rule phases and
+priorities still apply. For a family that allows a pack default, moving identical
+content to pack scope preserves the selected declaration hash. The transport
+`metadata.config_hash` includes document paths and text. Source locations
+identify the real document after relocation or combination.
 
 ## Level settings
 
@@ -335,7 +401,7 @@ level:
 
 All eight fields are required. Set `progress_measure` to the name of a
 [declared measure](measures.md#measure-progress) for the training clock, or to
-`null` to leave the clock inactive. Adaptive RND requires a name. `episode.time_limit` is a positive number of ticks.
+`null` to leave the clock inactive. Adaptive RND requires a name. `episode.time_limit` requires a positive YAML integer in ticks.
 `enabled_affordances` lists deployed names and may be empty. See
 [enabled actions](enabled_actions.md) for how the action list filters the pack vocabulary.
 

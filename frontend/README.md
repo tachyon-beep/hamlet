@@ -56,8 +56,11 @@ uv run python -m townlet.demo.live_inference \
     --config configs/default_curriculum --level L0_0_minimal
 ```
 
-`--port` defaults to 8766. `--step-delay` (seconds between steps, default 0.2) and `--episodes`
-are optional.
+`--port` defaults to 8766. `--step-delay` sets seconds between steps and defaults
+to 0.2. The **Training checkpoint** bar shows completed episodes at that save
+against the recorded launch limit. A full bar says nothing about how well the
+agent plays. On a standalone viewer, `--episodes` sets the scale for display.
+See [launch overrides](../docs/config-schemas/run.md#launch-overrides).
 
 **Replaying recorded episodes.** The **Recordings** panel lists the served run's recorded episodes
 (lane, episode, steps, reward), loads one, plays, pauses, steps or restarts it, and **Exit replay**

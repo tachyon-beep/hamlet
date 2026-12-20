@@ -883,6 +883,7 @@ def test_spawned_viewer_listens_on_the_host_it_is_given(monkeypatch, tmp_path: P
     assert parameters["inference_extra_origins"].default == ()
     server = UnifiedServer.__new__(UnifiedServer)
     server.checkpoint_dir, server.config_dir, server.metrics_db = tmp_path, tmp_path, tmp_path / "run.db"
+    server._snapshot_dir = None
     server.level_name, server.total_episodes, server.inference_port = "L0", 1, 0
     server.inference_host, server.inference_extra_origins, server.run_seed = "127.0.0.1", (), None
     server._start_inference()

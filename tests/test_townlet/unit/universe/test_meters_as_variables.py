@@ -690,13 +690,15 @@ def test_fraction_reads_in_an_action_legality_predicate(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(("initial", "apples"), [(1.0, 3), (0.25, 0)])
-def test_fraction_reads_in_an_item_spawn_predicate(tmp_path: Path, initial: float, apples: int) -> None:
+@pytest.mark.parametrize("fraction", ["fraction(energy)", "charge"])
+def test_fraction_reads_in_an_item_spawn_predicate(tmp_path: Path, initial: float, apples: int, fraction: str) -> None:
     pack = _copy(tmp_path, ITEMS)
     _edit_variable(pack, "energy", initial_value=initial)
+    _add_variables(pack, _decl("charge", lifetime="tick", expression="fraction(energy)"))
     path = pack / "levels" / ITEMS_LEVEL / "items.yaml"
     appearance = _yaml(path)
     (apple,) = [rule for rule in appearance["items_appearance"]["items"] if rule["item_type"] == "apple"]
-    apple["when"] = "fraction(energy) > 0.5"
+    apple["when"] = f"{fraction} > 0.5"
     _dump(path, appearance)
     env, _ = start_vector_action_episode(_compile(pack), level=ITEMS_LEVEL, worlds=("a",))
     assert env.item_manager is not None
@@ -922,6 +924,24 @@ def test_a_bounded_item_variable_clamps_and_reads_through_fraction_in_an_item_ef
     assert conditions == [90.0, 100.0]
     # The effect read the medkit before wearing it: (100 - 90) / (110 - 90).
     assert env.vfs_registry.get("worn", reader="engine").tolist() == [0.5, 0.0]
+
+
+def test_same_effect_reads_the_bounds_of_each_bound_item(tmp_path: Path) -> None:
+    pack = _item_pack(tmp_path, ("apple", "medkit", "coin"))
+    groups = _yaml(pack / "groups.yaml")
+    apple = next(group for group in groups["groups"]["groups"] if group["name"] == "apple")
+    condition = next(row for row in apple["members"] if row["id"] == "condition")
+    condition["bounds"] = [0.0, 100.0]
+    _dump(pack / "groups.yaml", groups)
+    env, step = start_vector_action_episode(_compile(pack), level=ITEMS_LEVEL, worlds=("a", "b"))
+    for world, kind in enumerate(("medkit", "apple")):
+        item = next(item for item in env.item_manager.worlds[world].active.values() if item.item_type == kind)
+        env.effect_manager.spawn_effect(
+            "wear_and_tear", item.vfs_index, 1.0, env.global_tick, vfs_registry=env.vfs_registry, item_manager=env.item_manager
+        )
+    step(torch.full((2,), env.action_ids["WAIT"], dtype=torch.long, device=env.device))
+    # Both start at 100. The shared expression scales by [90, 110] and [0, 100] respectively.
+    assert env.vfs_registry.get("worn", reader="engine").tolist() == [0.5, 1.0]
 
 
 def test_the_item_clamp_gathers_rows_once_per_row_map_change(tmp_path: Path) -> None:

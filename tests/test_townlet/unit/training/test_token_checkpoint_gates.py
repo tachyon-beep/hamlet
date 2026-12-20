@@ -171,13 +171,14 @@ class TestAttachStampsTokenHashes:
 
 class TestCompactReplayArtifactCut:
     def test_previous_version_names_incompatible_state_and_recovery(self) -> None:
-        with pytest.raises(ValueError, match=r"level_hash.*Q head.*token.*Please retrain from scratch"):
+        with pytest.raises(ValueError, match=r"command draws.*VFS expressions.*Please retrain from scratch"):
             validate_demo_checkpoint_payload({"version": CHECKPOINT_FORMAT_VERSION - 1, "population_state": object()})
 
     def test_current_boundary_checkpoint_format(self) -> None:
         assert {
             "run_id",
             "run_identity",
+            "command_draw_domain",
             "sink_envelope",
             "checkpoint_boundary",
             "load_guarantees",

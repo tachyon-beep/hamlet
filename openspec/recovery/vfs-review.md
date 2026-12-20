@@ -1,0 +1,294 @@
+# Variable and Feature System recovery review
+
+**20 December 2026** · [Capability map](capability-map.md#world)
+· [Audience matrix](vfs-audience-matrix.md) · [0.2.1 findings](vfs-gap-analysis.md)
+
+**Can a worker know that a shift is available without knowing how many remain?**
+Start with one worker, one job and one experiment. Change the number of shifts.
+Then change only what the worker sees. Finally change which reading a rule uses
+when a shift is taken. These edits test three different promises about state.
+
+The [Variable & Feature System](../../docs/architecture/VFS.md) gives an author
+a way to declare facts, compute other facts from them, change them and control
+who can use the results. The author supplies the meaning of a shift. The same
+operations should describe fuel in a fleet or an example’s weight in a lesson.
+
+| Try it in Schoolyard | What the change tests | Map |
+| --- | --- | --- |
+| [Give the job a counter](#a-job-with-three-shifts) | 1 · State and lifetime, 2 · derived values, 3 · phase order | WO2–3, EX1–2 |
+| [Change the report](#what-the-worker-can-know) | 4 · Access, 5 · masking, 6 · valid results, 7 · cues and messages | AG3, AU4, AU6, OB1–2 |
+| [Move a worn tool](#the-tool-changes-hands) | 8 · Identity, 9 · collections, 10 · filtered questions | AG4–5, WO6 |
+| [Add a second worker](#east-and-west) | 11 · Contention, 12 · relationships | AG1–3, AG5 |
+| [Repeat and vary the lesson](#yesterday-and-the-next-draw) | 13 · History, 14 · random draws, 15 · work per step | EX3, TR1, AU7 |
+| [Follow a participant’s result](#one-event-with-several-readers) | Apply 4, 10–12 and 14–15 to one event with several readers | EX1–2, AG5, OB3 |
+| [Change what the lesson tests](#what-did-the-worker-learn) | 16 · Generalisation, 17 · paired comparisons | OB4–5, TR2–4 |
+
+Numbers index this walkthrough and its matrix. The map IDs remain the
+requirements. The [owner rulings](../../docs/architecture/OPEN_QUESTIONS.md)
+and [standing guidance](design-review.md#standing-guidance-for-new-capabilities)
+settle most of the design. Recommendations below identify the review’s
+judgement. Examples are uncalibrated and confer no delivery date.
+
+## A job with three shifts
+
+**1 · Give every fact an owner and a lifetime.** The target has three shifts.
+The worker has tiredness. The clock belongs to the world. An attempt lasts a
+turn, stock can reset with the episode and an author might keep a worker’s reputation
+across episodes. Resume must restore what the author chose to keep. A second
+independent world gets its own values and random draws.
+
+The old survival kit combined storage, depletion, costs and consequences.
+Under q12, q24, q26 and q28, an author can expose a bounded value, hide it,
+charge a cost against it, or let a separate rule end the episode. An engine
+write needs permission too. A raw threshold of 2 and a fraction of 0.2 coincide
+on a 0–10 scale. Change the maximum to 20 to see which the author meant.
+
+**2 · Name a calculation without changing its meaning.** Give the job a
+capacity of ten. A restock changes stock from two to eight. A later rule
+checks whether at least half the shifts are available. With bounds 0–10,
+`stock / 10.0` and `fraction(stock)` should both yield 0.8. Giving the
+second formula a name currently [changes the answer](vfs-gap-analysis.md#which-stock-did-the-rule-read).
+
+**What should the compiler substitute?** In the
+[bank example](examples/transaction-alerts/README.md#use-one-condition-for-stopping-and-reward)
+`ready` means `turns >= 500.0 and fatigue <= 0.0`. The author defines this
+[compound primitive](design-review.md#reuse-a-named-predicate-or-save-its-answer)
+once. The compiler can bind names and types and resolve fixed inputs.
+The threshold is fixed. The Boolean result depends on the live count and
+fatigue. A named definition is immutable even when its answer changes.
+
+The author can deliberately copy that answer into a variable. The copy
+keeps the value from the chosen phase until a write or reset. On the
+[500th turn](uac-gap-analysis.md#the-rule-and-its-saved-answer) it matters
+whether the copy and increment share a phase. Changing the sampling
+point changes the question. Merely naming a pure calculation should
+preserve the answer.
+
+**3 · Make the instant of the read apparent.** For ordinary action writes
+and rules, use the [phase entry snapshot](GAP_ANALYSIS.md#who-gets-the-last-unit)
+as the working interpretation of the conflicting texts. Simultaneous
+readers see two. A later phase sees eight. In the
+[current commit step](../../src/townlet/vfs/vtc.py#L272-L315), purely additive
+changes are summed in ascending value order per cell. Other admitted mixes
+use priority, writer and index. Apply the variable bounds to the combined result. Explicitly sequential commands
+can see earlier commands’ effects.
+
+**How to preserve the distinction.** An author who wants yesterday’s stock or the last
+published sample should reference that reading deliberately. A need for
+bounds metadata alone gives no reason to change the instant of a read.
+For a formula combining current stock with a sampled rate, show when each
+input was sampled. Preserve the sample when calculating against new stock.
+Never take another draw merely to expand a formula. For example, name
+the draw `rate` and let a rule read `stock * rate`. A rule that instead
+reads a stored expression containing the draw can reuse an earlier
+sample of the **whole product**, including the old stock. Inspect
+[which values are stored](vfs-gap-analysis.md#yesterday-and-the-next-draw)
+before treating these expressions as interchangeable.
+
+## What the worker can know
+
+**4 · Follow a fact to each reader.** A rule can use the true stock to
+decide whether work succeeds. The author can publish a separate availability
+flag. Test each route independently.
+
+| Reader | Question to ask |
+| --- | --- |
+| Engine rule | May the rule read the source and write this target? |
+| Worker | May it read the named value? Does the observation actually contain it? Is the entity visible? |
+| Acting component | Which authorised inputs arrive, in what form and at what time? Could a belief, prior memory or legal action reveal more? |
+| Trainer | Which extra inputs are declared for training only? Can the deployed brain still act without them? |
+| Viewer | Which state can a person inspect alongside the worker’s actual view? |
+
+Q8, q29, q39 and q64–66 keep exposure per experiment and access relative
+to the observing instance. Changing the controlling brain grants no new
+observation rights. A critic can have declared training privileges. A mask
+on new input leaves [prior memory](bac-review.md#what-happens-to-information-already-remembered)
+alone unless the author changes it too.
+
+**5 · Keep the original report.** In [Schoolyard fog](schoolyard.md#one-signal-in-place-of-three),
+codes 2, 5 and 8 all become 9. Zero still means closed. An absent report differs
+from a report of zero. The author can retain the timestamp, hide just that
+field or withhold the report. The same membership test could select types
+of cargo or outcomes that earn extra teaching weight.
+
+**6 · Check the receiving end.** If a worker accepts only 0, 2, 5 and 8,
+the replacement 9 is a defect. Check all reachable cases the compiler can
+establish. A live mismatch halts with the stack, origin, receiving declaration,
+world, turn and relevant values. A declared display scale can merge values.
+It cannot certify that a code belongs to a vocabulary.
+
+**7 · Separate evidence from communication.** A tired worker might visibly
+slow down without choosing to tell anyone. Another worker could infer fatigue
+from that cue, receive an addressed report later or see neither. A spectator
+can have a warning in all three cases. The archived cue designs describe a
+useful experiment. Ordinary conditions, permitted projections and visibility
+should express the cue. [Addressed signals](bac-review.md#when-a-signal-arrives)
+also need a sender, eligible recipients, delivery timing and handling of
+absence. A message slot alone answers none of those questions.
+
+A [camera attached to a worker](visualisation-review.md#give-an-agent-eyes)
+can publish structured readings or images. Use [the two-target check](visualisation-gap-analysis.md#turn-in-place)
+to find the limits of composing this efficiently from named spatial expressions.
+
+## The tool changes hands
+
+**8 · Follow one instance.** Two tools look alike. One has 20% life left,
+the other 90%. Exchange their wear, then exchange their holders. Check the
+tool each action selects, the wear attached to that instance and what the
+policy can distinguish. An author may deliberately conceal the difference.
+Inspect the [item identity rulings](../../docs/architecture/OPEN_QUESTIONS.md#item-identity)
+before inferring what a network can recover from a row number.
+
+**9 · Give the author control of ownership.** Put one tool in a bag and on a
+repair list. Removing it from the list need not destroy it. Destroy the tool
+and both live memberships must clear. Reuse its storage for a new tool and
+check that the old lists stay empty. A reference to a storage row and a
+promise to follow a particular live object have different lifetimes.
+
+An exclusive bag, a shared depot and a list of repair jobs are authored
+uses of the same pieces. The pack defines permission, carrying limits,
+stacking and transfer consequences. A [library](design-review.md#inventory-from-vfs-primitives)
+may supply those rules. The author can change them without Python.
+[Explicit opt-in](design-review.md#advanced-primitives-and-explicit-enablement)
+applies inside a library too. Show the missing primitive, which definition
+needs it and how to enable it.
+
+**10 · Ask a question before changing anything.** Can the worker pick up a
+tool? Sum the mass of carried items matching a predicate, add the candidate
+once and compare with a declared limit. Define what an empty set returns.
+Check a second use by averaging the health of living workers. Keep the
+observer’s permitted subset distinct from an engine calculation and from
+a measure over completed episodes. A loop that updates a running total must
+also keep it correct on every transfer, expiry and change of mass.
+
+## East and West
+
+**11 · Resolve one request once.** [Add a second worker by configuration](README.md#first-milestone-after-recovery).
+Both workers can use the same job. Scarcity requires another authored rule.
+For [one last shift](schoolyard.md#two-requests-for-one-unit), identify the
+requests for this target this turn, apply the declared seeded tie-break
+once and let stock, wages and tiredness read that result. An author can
+charge for trying as well as reward success. A previous holder can lose a
+new request. Keep attempts, outcomes and lasting ownership distinguishable.
+
+**12 · Let a relationship have state.** East can owe West two units while
+West owes East zero. A recorded zero and no relationship can mean different
+things. Transfer control of East to another brain. A debt attached to the
+worker stays with East. A prediction about a controller needs that
+controller’s identity. Restrict who can read each relationship.
+
+[The old pair store](vfs-gap-analysis.md#what-survived-only-in-older-code)
+handled sparse directed values. The [new proposal](../../docs/architecture/VFS.md#93-relations-between-instances)
+uses bounded records with two typed references. Test both debt and a route
+between depots before choosing a representation. Two links among a thousand
+endpoints should be cheap to store **and query**. Materialising every possible
+pair on every turn defeats the point.
+
+## Yesterday and the next draw
+
+**13 · Keep histories separate.** Stock one turn ago, the worker’s remembered
+estimate and a replayed training example can all disagree. Declare the source,
+initial reading, update point and reset boundary for each. Let a rule compare
+today’s stock with yesterday’s while a brain starts with no memory. Advancing
+one world must leave the other world’s history untouched. A rule reading
+a [stored lag](vfs-gap-analysis.md#yesterday-and-the-next-draw) can be looking
+one sample further back than the last observation.
+
+**14 · Give random choices an identity.** A constant weight and
+[a seeded draw each turn](schoolyard.md#a-random-weight-each-turn) are both
+VFS definitions. Name one draw to reuse it twice. Two independent draws
+can differ. Replaying the same inputs, resuming, moving a world to another
+batch slot or adding an unrelated draw must preserve the relevant result.
+An explicitly ordered sequence has different dependencies. Show authors
+which operations share one. Keep a saved lesson’s inputs distinct from
+current learner state when re-evaluating its weight.
+
+**15 · Make reuse efficient.** Eight successive doublings give 256 from 1.
+An author who names each intermediate value has already described eight
+additions. The [measured expansion](vfs-gap-analysis.md#what-one-rule-costs)
+shows why a short definition can still make every turn expensive.
+Plan shared calculations once for the same snapshot, permissions, active
+rows and draw identity. Show the cost of histories, publication and storage
+before launch. Preserve [explicit budgets and technical limits](design-review.md#when-a-valid-experiment-is-expensive).
+
+## One event with several readers
+
+Start with the [bank agent](uac-examples.md#one-bank-agent-without-a-map).
+State and reward suffice. The world needs no concept of a winner. The
+operator can choose to end the episode when `ready` becomes true, pay
+a bonus for that event, or keep going and use `rising_edge(ready)` to
+pay only on a transition to readiness. These choices reuse the same
+definition. In a continuing world the author can use the same event
+to [advance a scheduled change to reward](execution-review.md#a-reward-change-without-an-episode-ending).
+Counting each ready turn and counting only the start of each spell
+can produce different schedules. The operator can also create a
+[spectator leaderboard](uac-examples.md#schoolyard-with-two-workers)
+from VFS criteria without giving a player access to it.
+
+Now add an [authored result](uac-review.md#2-name-the-ending-and-let-the-author-judge-it).
+Blue loses to Red on a board with 500
+players. One controller advised Blue and another took over before the loss.
+The board continues.
+
+- Record which contest, participant and turn the result concerns. Preserve
+  the causal participants and the control history needed to attribute it
+  later. The model that advised both sides is an ambiguous subject.
+- Ask whether everyone who started the round is still alive and mobile.
+  Choose the cohort **before** testing the condition. Filtering out those
+  who left can erase a loss. A person can inspect that result without
+  ranking it, rewarding it or disclosing it to a policy.
+- Let each brain’s reward function use the realised contributions, including
+  novelty. Apply an authored transform to the combined amount once. A
+  subsequent learner adjustment changes only the training target.
+
+A result for two participants need not visit all 250,000 ordered pairs.
+The same principle applies to one job commitment or the target of one
+effect. [Follow the references and costs](vfs-gap-analysis.md#one-event-with-several-readers)
+before proposing any new primitive.
+
+## What did the worker learn?
+
+**16 · Change labels and relationships separately.** The historical design
+asked whether a learner could recognise structure in unfamiliar tasks.
+Keep the following experiments distinct.
+
+| Change | Hold fixed | What success could tell us |
+| --- | --- | --- |
+| Activate another need in a declared pool | Capacity, allowed operations and observation contract | The policy copes with another active instance. |
+| Replace familiar names with unseen names | Causal rules, values, ordering and relevant observable traits | The result survives relabelling. Check whether names ever reached the learner. |
+| Reserve an unseen combination of familiar relationships for evaluation | Available operations and the declared split | The learner can handle that combination. This requires a separate test. |
+
+Q6 fixes capacity at compile time. Activation inside that capacity survives
+the withdrawal of open-ended schema mutation. Check positions, embeddings
+and action order for accidental clues. Changing a name in YAML while leaving
+every learner input identical tests the compiler more directly than the
+learner. A studio taking a brain into a game needs the same meanings, units,
+timing and missing-value conventions to continue training there. The studio
+owns the adapter.
+
+**17 · Compare different information.** Give one worker exact stock and
+another only the fact that work is available. Running them together lets
+them change each other’s opportunities. Masking a component inside a fixed
+experiment changes one consumer. Changing publication for the entire
+experiment creates a separate pack under q29.
+
+**John’s decision, 20 December 2026 · OB5.** Allow a **labelled information
+comparison** across the two experiments. Both packs can calculate exact
+stock and availability. Change only which fact reaches the worker. Record
+the publication difference and both experiment identities. Check each
+checkpoint against its own experiment.
+
+| Verify before pairing | Example that breaks this comparison |
+| --- | --- |
+| Physical rules and vision match | One job restocks sooner or one worker sees farther. |
+| Ordered held-out worlds, episodes and external draws match | A new draw shifts the next external event in one run. |
+| Evaluation protocol and selected measure match | One side gets longer to find work or scores a different outcome. |
+| The declared information difference is isolated | One pack also changes a cost or who can write stock. |
+
+The workers can take different actions and produce different outcomes.
+If Hamlet cannot establish the conditions above, report separate scores.
+The [bank comparison](vfs-gap-analysis.md#same-transactions-two-different-reports)
+changes publication from the exact amount to a single threshold flag.
+Those inputs can have exactly the same width and different meanings.
+A pair of checkpoints alone says little about variation across training
+seeds. See the [current comparison boundary](vfs-gap-analysis.md#can-these-results-be-paired).

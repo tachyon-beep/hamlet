@@ -21,9 +21,15 @@ def test_env_uses_compiled_effect_catalog():
     # Exercise: Create environment
     env = create_world_environment(compiled, level="L0_effects", worlds=("north", "south", "east", "west"), device="cpu")
 
-    # Verify: Environment uses compiled catalog (not rebuilt from YAML)
+    # Each environment owns its bound catalog, including nested command lists.
     assert env.effect_manager is not None
-    assert env.effect_manager.catalog is compiled.compiled_effect_catalog
+    other = create_world_environment(compiled, level="L0_effects", worlds=("south",), device="cpu")
+    owned = env.effect_manager.catalog
+    independent = other.effect_manager.catalog
+    assert owned is not independent and owned == independent == compiled.compiled_effect_catalog
+    owned.effects["energy_regen"].on_tick.clear()
+    assert independent.effects["energy_regen"].on_tick
+    assert independent == compiled.compiled_effect_catalog
 
 
 def test_missing_optional_catalog_runs_without_effect_manager(config_pack_factory):

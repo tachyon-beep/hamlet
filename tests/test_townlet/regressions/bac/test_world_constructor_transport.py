@@ -72,7 +72,10 @@ def test_real_entry_point_transports_explicit_world_identity(compiled, roster, r
     assert env.device == torch.device("cpu")
     assert env.num_agents == len(AUTHORED_IDS)
     assert env.universe is compiled
-    assert env.level is compiled.get_level("L0_test")
+    selected = compiled.get_level("L0_test")
+    assert env.level is not selected
+    assert env.level.family_hashes == selected.family_hashes
+    assert env.level.settings == selected.settings
     assert env.level_name == "L0_test"
     assert env.semantic_execution_identity == canonical_hash(
         {"resume": compiled.resume_hash_for_level("L0_test"), "membership": roster.semantic_identity, "seed": SEED}

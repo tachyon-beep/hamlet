@@ -76,6 +76,7 @@ class TypeChecker(ASTVisitor):
         self.schema = schema
         self._inferred: dict[int, str | None] = {}
         self._widths: dict[int, int | None] = {}
+        self.index_widths: dict[int, int | None] = {}
         self._read_widths: Mapping[str, int] = {}
         self._facts: FunctionFacts | None = None
 
@@ -148,6 +149,7 @@ class TypeChecker(ASTVisitor):
             return result
 
         self._inferred = inferred
+        self.index_widths.clear()
         self._read_widths = read_widths
         self._facts = facts
         try:
@@ -291,6 +293,10 @@ class TypeChecker(ASTVisitor):
         elif spec.width_rule is not None:
             widths = [self._width(arg) for arg in node.arguments]
             self._widths[id(node)] = spec.width_rule(func, node.arguments, widths, self._facts)
+            if func in {"gather", "scatter"}:
+                self.index_widths[id(node)] = widths[0]
+            elif func == "one_hot":
+                self.index_widths[id(node)] = self._widths[id(node)]
         return result
 
     def visit_if_then_else(self, node: IfThenElse) -> str:

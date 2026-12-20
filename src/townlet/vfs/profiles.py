@@ -14,6 +14,7 @@ from townlet.vfs.namespace import Namespace, profile_read_context, reduction_sug
 from townlet.vfs.schema import NormalizationSpec, VariableScope
 from townlet.world.expression import ASTNode
 from townlet.world.expression.checked import Expr, Origin, check_expr
+from townlet.world.expression.functions import EVERY_REQUIREMENT, REQUIRES_RANDOM, unserved_requirement
 from townlet.world.expression.type_checker import TypeCheckError
 
 __all__ = [
@@ -24,6 +25,9 @@ __all__ = [
     "CompiledItemProfile",
     "VariableExpressionError",
 ]
+
+
+_SERVED_WITHOUT_STREAMS = EVERY_REQUIREMENT - {REQUIRES_RANDOM}
 
 
 @dataclass
@@ -52,6 +56,13 @@ class CompiledVariable:
     # The declared inclusive (low, high) bounds of a numeric scalar, or None: the engine
     # clamps a bounded variable to them and ``fraction()`` scales by them.
     bounds: tuple[float, float] | None = field(kw_only=True)
+
+    @property
+    def sample_site(self) -> str | None:
+        """The variable's own draw site. Reading another variable's saved result adds no site."""
+        if self.ast is None or unserved_requirement(self.ast, _SERVED_WITHOUT_STREAMS) is None:
+            return None
+        return f"var:{self.name}"
 
     def __post_init__(self) -> None:
         validate_static_access(self.name, self.readable_by, self.writable_by, self.exposed_to)

@@ -63,9 +63,9 @@ from townlet.universe.dto.token_spec import encode_effect_duration
 from townlet.vfs.collection_reads import batch_collection_read
 from townlet.vfs.evaluator import VFSEvaluator
 from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace
-from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant, VFSRandomness, VFSWorldContext
 from townlet.vfs.registry import VariableRegistry
+from townlet.vfs.schema import VariableScope
 from townlet.vfs.transition_graph import INTERACTION_PHASE, MOVEMENT_PHASE
 from townlet.vfs.transition_schedule import VTCTransitionContext, VTCTransitionRunner, VTCTransitionState
 from townlet.vfs.vtc import VTCActionWriteProgram, VTCInteractionProgressProgram
@@ -501,6 +501,9 @@ class VectorizedHamletEnv:
         # Note: Minimal configs without affordances have None catalog (expected behavior)
         # If affordances exist but catalog missing, compilation would have failed
 
+        self.vfs_registry.program_literals.bind_programs(level.legality_program, level.interactions, effect_catalog)
+        if level.spawn_program is not None:
+            self.vfs_registry.program_literals.bind_programs(*(rule.when_ast for rule in level.spawn_program.items))
         self.command_executor = CommandExecutor()
         # Every command pipeline draws from its world's stream, whether or not the pack declares effects.
         self.command_streams = CommandStreams(world_ids=self.world_ids, training_seed=self._world_seed)
@@ -883,9 +886,11 @@ class VectorizedHamletEnv:
         # The declared per-world arena sizes item tokens and state rows. Collection
         # membership never allocates an arena row. Row = world * capacity + slot.
         self.items_per_world = universe.group_table(self.level_name).rows("item")
+        # Bind once. A fresh artifact lookup would detach another copy per tick.
+        self.vfs_profiles = universe.compiled_vfs_profiles
         item_profiles = None
-        if universe.compiled_vfs_profiles is not None:
-            item_profiles = universe.compiled_vfs_profiles.item_profiles
+        if self.vfs_profiles is not None:
+            item_profiles = self.vfs_profiles.item_profiles
 
         self.vfs_registry = VariableRegistry(
             variables=self.vfs_variables,
@@ -904,9 +909,17 @@ class VectorizedHamletEnv:
         self.vfs_randomness = VFSRandomness(context=self._current_vfs_context())
         self.vfs_registry.draw_initial_values(self.vfs_randomness.instant(tick=0, device=self.device))
         self.vfs_evaluator: VFSEvaluator | None = None
-        if universe.compiled_vfs_profiles is not None:
+        if self.vfs_profiles is not None:
             self.vfs_evaluator = VFSEvaluator(history_spec=universe.vfs_history_spec)
             self.vfs_evaluation_marks = universe.vfs_evaluation_marks
+            for scope, profile, context in (
+                ("global", self.vfs_profiles.global_profile, GLOBAL_EXPRESSION),
+                ("agent", self.vfs_profiles.agent_profile, AGENT_EXPRESSION),
+            ):
+                if profile is not None and self.vfs_evaluation_marks and scope in self.vfs_evaluation_marks:
+                    self.vfs_evaluator.bind_profile(
+                        profile, self.vfs_evaluation_marks[scope], self.device, self._profile_namespace, context
+                    )
         else:
             self.vfs_evaluation_marks = None
 
@@ -918,7 +931,6 @@ class VectorizedHamletEnv:
         are allocated (the action handler captures the meter index map) and
         after the effect manager + command executor exist.
         """
-        universe = self.universe
         self.item_manager: ItemManager | None = None
         self.item_handler: ItemActionHandler | None = None
 
@@ -926,7 +938,7 @@ class VectorizedHamletEnv:
         if item_program is None or not (item_program.item_types or self.items_per_world):
             return
 
-        if universe.compiled_vfs_profiles is None or not universe.compiled_vfs_profiles.item_profiles:
+        if self.vfs_profiles is None or not self.vfs_profiles.item_profiles:
             raise ValueError(
                 "items_catalog provided but compiled_vfs_profiles.item_profiles is missing. "
                 "For each item type, declare a group with kind: item and the same name as the item id. "
@@ -1653,7 +1665,7 @@ class VectorizedHamletEnv:
     def _evaluate_vfs_profiles(self) -> None:
         """Evaluate global then agent profile expressions and commit them to the registry."""
         self._participation_ingress()
-        if self.vfs_evaluator is not None and self.universe.compiled_vfs_profiles is not None:
+        if self.vfs_evaluator is not None and self.vfs_profiles is not None:
             # Get current VFS state from registry (meters included: they are registry state)
             # HIGH-02: Use proper VFS API instead of direct _storage access
             current_vfs_state = self._current_vfs_state()
@@ -1668,7 +1680,7 @@ class VectorizedHamletEnv:
             live = ~self.dones
 
             # Evaluate global profile
-            global_profile = self.universe.compiled_vfs_profiles.global_profile
+            global_profile = self.vfs_profiles.global_profile
             if global_profile is not None:
                 marks = self.vfs_evaluation_marks.get("global", set()) if self.vfs_evaluation_marks else set()
 
@@ -1691,7 +1703,7 @@ class VectorizedHamletEnv:
                     live=live,
                 )
 
-                self._write_back_profile_expressions("Global-profile", "global_profile", global_profile, updated_vfs)
+                self._write_back_profile_expressions(VariableScope.GLOBAL, frame, updated_vfs)
                 # Agent expressions may read globals: re-snapshot so they see this tick's
                 # global expression values, not the pre-write-back snapshot.
                 current_vfs_state = self._current_vfs_state()
@@ -1703,7 +1715,7 @@ class VectorizedHamletEnv:
             # dependency-chased initial, as for globals), but
             # expressions here already produce [num_agents]-shaped tensors from
             # agent-scope reads, so write-back is checked against that exact shape.
-            agent_profile = self.universe.compiled_vfs_profiles.agent_profile
+            agent_profile = self.vfs_profiles.agent_profile
             if agent_profile is not None:
                 agent_marks = self.vfs_evaluation_marks.get("agent", set()) if self.vfs_evaluation_marks else set()
                 updated_agent_vfs = self.vfs_evaluator.evaluate_global_profile(
@@ -1724,7 +1736,7 @@ class VectorizedHamletEnv:
                     interactions=self._step_interactions(include_actions=False),
                     live=live,
                 )
-                self._write_back_profile_expressions("Agent-profile", "agent_profile", agent_profile, updated_agent_vfs)
+                self._write_back_profile_expressions(VariableScope.AGENT, frame, updated_agent_vfs)
 
             # A world whose agent is done is frozen: its history does not advance.
             self.vfs_evaluator.commit_instant(self._current_vfs_state(), live=live)
@@ -1855,39 +1867,28 @@ class VectorizedHamletEnv:
 
     def _write_back_profile_expressions(
         self,
-        profile_label: str,
-        write_source: str,
-        profile: CompiledGlobalProfile,
+        scope: VariableScope,
+        frame: Frame,
         updated_vfs: dict[str, torch.Tensor],
     ) -> None:
-        """Commit profile expression outputs to the registry — the static-merge/refusal
-        block, hoisted out of step()'s `compiled_vfs_profiles is not None` gate
-        (comment-242 item 2) so the global and agent branches share one implementation.
+        """Commit only the current scope's computed variables.
 
-        The evaluator chases in-profile dependencies of marked variables, so
-        `updated_vfs` can contain a STATIC dependency, reported at its current runtime
-        value (evaluator.py's add_with_deps; statics also enter vars_to_eval via
-        history_spec). Statics are storage, not evaluation output: write back only
-        expression variables, or a dependency chase silently clobbers an engine-written
-        static every step. An unknown variable id is a refusal;
-        agent-profile expressions must land [num_agents]-shaped.
-
-        A global expression evaluates per world: one that reads a global or `tick`
-        yields one value per world; one that reads only literals is world-invariant and
-        can settle its singleton world axis to every world's row.
+        The evaluator can return static dependencies alongside expression results.
+        The registry already holds their compiled storage roles. Looking up each
+        result avoids scanning the entire profile and protects engine-written state.
         """
         self._participation_ingress()
-        expression_var_names = {var.name for var in profile.variables if var.ast is not None}
+        definitions = self.vfs_registry.variables
         for var_name, value in updated_vfs.items():
-            if var_name not in expression_var_names:
-                continue  # static: storage, never written back
-            if var_name not in self.vfs_registry.variables:
+            if var_name not in definitions:
                 raise KeyError(
-                    f"{profile_label} VFS write-back produced unknown variable id '{var_name}'.\n"
-                    f"  Write source: {write_source} expression evaluation "
+                    f"{scope.value.capitalize()}-profile VFS write-back produced unknown variable id '{var_name}'.\n"
+                    f"  Write source: {scope.value}_profile expression evaluation "
                     "(vfs_evaluator.evaluate_global_profile)."
                 )
-            frame = Frame(self.num_agents, ())
+            definition = definitions[var_name]
+            if definition.scope != scope or not definition.computed:
+                continue
             self.vfs_registry.set_engine_value(var_name, frame.settle(value, 0).clone())
 
     def _current_vfs_state(self) -> dict[str, torch.Tensor]:

@@ -3,11 +3,6 @@
 Start with the root [README](../README.md) for what Townlet is and how to run it. This page
 says where everything else is and how far to rely on it.
 
-> **Source code is the authority.** Townlet is mid-rewrite and some documents describe designs
-> that are only partly built. When a document and `src/townlet/` disagree, the code is right, and
-> where a document disagrees with the root README, the README is right. Several reference pages
-> open with a dated banner listing what is known to be out of date; read it before the body.
->
 > The documents in [architecture/](architecture/) are the decided design: John's rulings of
 > 11-13 Dec 2026, recorded by number in [OPEN_QUESTIONS](architecture/OPEN_QUESTIONS.md) with the
 > decisions log in [CHANGES](architecture/CHANGES.md). The code is being brought into line with

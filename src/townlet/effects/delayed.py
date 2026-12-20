@@ -135,6 +135,7 @@ class DelayedCommands:
                 affordance_layout=affordance_layout,
                 substrate=substrate,
                 current_tick=self.scheduler.current_tick,
+                scheduled_at=overrides.pop("scheduled_at", ()),
                 scheduler=self.scheduler,
                 affordance_row=affordance_row,
             )

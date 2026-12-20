@@ -1,18 +1,81 @@
 """Lane-local expression domain violations and eager-selection semantics."""
 
+from __future__ import annotations
+
 from collections.abc import Iterable
 from typing import NamedTuple
 
 import torch
 
+from townlet.world.expression.ast_nodes import FunctionCall
+
 
 class ExpressionDomainError(ValueError):
     """A run-time domain violation in a site's live worlds."""
 
-    def __init__(self, site: str, worlds: tuple[int, ...]) -> None:
+    def __init__(self, site: str, worlds: tuple[int, ...], *details: str) -> None:
         self.site = site
         self.worlds = worlds
-        super().__init__(f"Expression at {site} is outside its domain in worlds {worlds}")
+        self.details = details
+        super().__init__("\n".join((f"Expression at {site} is outside its domain in worlds {worlds}", *details)))
+
+
+type IndexedRead = tuple[torch.Tensor, int, torch.Tensor | None]
+
+
+class IndexTrace(NamedTuple):
+    """An indexed operation or its use. Keep existing masks, never sample or synchronise to explain a successful read."""
+
+    operation: str | FunctionCall
+    children: tuple[IndexTrace, ...]
+    mask: torch.Tensor | None = None
+    selected: bool = True
+    indexed_read: IndexedRead | None = None
+
+
+def index_details(trace: IndexTrace | None, *, site: str, row: tuple[int, ...], shape: tuple[int, ...], world: int) -> tuple[str, ...]:
+    """Trace selected uses in one failed row. A candidate row or command may be remapped to its owning world."""
+    if trace is None:
+        return ()
+    lane = f"world {world}"
+    if len(row) > 1:
+        lane += f" row {row[1:]}"
+    details: list[str] = []
+    visited: set[int] = set()
+    pending = [(trace, site)]
+    while pending:
+        current, parent = pending.pop()
+        if id(current) in visited:
+            continue
+        visited.add(id(current))
+        if current.mask is not None and bool(current.mask.expand(shape)[row]) != current.selected:
+            continue
+        operation = current.operation
+        label = operation
+        if isinstance(operation, FunctionCall):
+            label = operation.function_name
+        stack = f"{parent} -> {label}"
+        pending.extend((child, stack) for child in reversed(current.children))
+        if current.indexed_read is None:
+            continue
+        indices, width, index_poison = current.indexed_read
+        # A failed operand can supply a clamped placeholder. Keep tracing its
+        # cause, but only report indices the author actually computed.
+        if index_poison is not None and bool(index_poison.expand(shape)[row]):
+            continue
+        index = int(indices.expand(shape)[row])
+        if 0 <= index < width:
+            continue
+        assert isinstance(operation, FunctionCall)
+        location = ""
+        if operation.origin is not None:
+            origin = operation.origin
+            location = f" at {origin.location}"
+            if origin.column is not None:
+                location += f":{origin.column}"
+            location += f" ({origin.pointer})"
+        details.append(f"{lane} index {index} into width {width}{location}. Expression stack {stack}")
+    return tuple(details)
 
 
 class Typed(NamedTuple):
@@ -20,6 +83,7 @@ class Typed(NamedTuple):
     kind: str
     rank: int
     poison: torch.Tensor | None
+    trace: IndexTrace | None = None
 
 
 class KernelResult(NamedTuple):
@@ -27,6 +91,23 @@ class KernelResult(NamedTuple):
 
     value: torch.Tensor
     poison: torch.Tensor | None
+    traces: tuple[IndexTrace, ...] = ()
+    indexed_read: IndexedRead | None = None
+
+
+def operand_traces(operands: Iterable[Typed]) -> tuple[IndexTrace, ...]:
+    return tuple(arg.trace for arg in operands if arg.trace is not None)
+
+
+def selected_traces(condition: Typed, yes: Typed, no: Typed | None) -> tuple[IndexTrace, ...]:
+    """Describe the same choice as select_poison without reading a device value on the host."""
+    traces = operand_traces((condition,))
+    assert isinstance(condition.value, torch.Tensor)
+    if yes.trace is not None:
+        traces += (IndexTrace("then", (yes.trace,), condition.value),)
+    if no is not None and no.trace is not None:
+        traces += (IndexTrace("else", (no.trace,), condition.value, False),)
+    return traces
 
 
 def union_poison(masks: Iterable[torch.Tensor | None]) -> torch.Tensor | None:

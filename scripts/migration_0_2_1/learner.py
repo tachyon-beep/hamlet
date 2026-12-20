@@ -60,7 +60,9 @@ def _policy(drive: _Block, level: _Block) -> dict[str, Any]:
             if "target" in adaptive or "measure_window" in adaptive:
                 raise ValueError("mixed adaptive settings")
             fraction = adaptive.pop("min_survival_fraction")
-            horizon = EpisodeConfig.model_validate(level.data["episode"]).time_limit
+            # This explicit 0.2.1 conversion must measure the original horizon,
+            # including quoted integers accepted by that release. Leave its YAML intact.
+            horizon = EpisodeConfig.model_validate(level.data["episode"], strict=False).time_limit
             if type(fraction) not in (int, float) or not 0 < fraction < 1:
                 raise ValueError("invalid fraction")
             adaptive["target"] = int(fraction * horizon)

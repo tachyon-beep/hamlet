@@ -65,6 +65,34 @@ describe('replay screen state', () => {
     expect(replaying.store.replay).toMatchObject({ episodeId: 9, currentStep: 1, totalSteps: 3 })
   })
 
+  it('keeps live playback and checkpoint progress when an episode reports its random streams', () => {
+    const { store, socket } = connected()
+    const version = { schema_version: '4.1.0' }
+    socket.receive({
+      ...version, type: 'model_loaded', model: 'checkpoint-7', episode: 7, total_episodes: 50, epsilon: 0.1,
+    })
+    socket.receive({
+      ...version, type: 'episode_start', episode: 3, checkpoint_episode: 7, total_episodes: 50,
+      policy_mode: 'mc_dropout', epsilon: 0, decision_stream: { seed: 137, decisions: 0 },
+      randomness: {
+        simulation_seed: 42, dropout_seed: 137,
+        command_domain: 'townlet.simulator.command-draw.v2',
+        selection_domain: 'townlet.learner.action-selection.world-draw.v1',
+        dropout_domain: 'townlet.evaluation.policy-dropout.v1',
+      },
+    })
+    socket.receive({
+      ...version, type: 'state_update', step: 1, cumulative_reward: 4, step_reward: 4,
+      q_values: [2, 7], grid: null, affordances: [], agent_meters: {},
+    })
+    expect(socket.sent).toEqual([{ command: 'play' }])
+    expect(store.viewerProgress).toEqual({ kind: 'checkpoint', current: 7, total: 50 })
+    expect(store.currentEpisode).toBe(3)
+    expect(store.currentStep).toBe(1)
+    expect(store.qValues).toEqual([2, 7])
+    expect(store.trainingMetrics.epsilon).toBe(0)
+  })
+
   it('lists recordings, loads the selected run, lane and episode, steps, plays, finishes and leaves', () => {
     const { store, socket } = connected()
     socket.sent = []
@@ -122,7 +150,9 @@ describe('replay screen state', () => {
     try {
       const progress = () => app.get('.learning-section')
       const percent = () => progress().get('.bar-fill').element.style.width
-      expect(progress().text()).toContain('TRAINING')
+      expect(progress().text()).toContain('TRAINING CHECKPOINT')
+      expect(progress().text()).toContain('60 / 100 episodes')
+      expect(progress().text()).not.toContain('Converged')
       expect(percent()).toBe('60%')
       expect(app.get('.checkpoint-ref').text()).toContain('60')
 
@@ -144,10 +174,16 @@ describe('replay screen state', () => {
 
       socket.receive({ type: 'mode_changed', mode: 'inference', checkpoint_episode: 80 })
       await nextTick()
-      expect(progress().text()).toContain('TRAINING')
+      expect(progress().text()).toContain('80 / 100 episodes')
       expect(percent()).toBe('80%')
       expect(app.get('.checkpoint-ref').text()).toContain('80')
       expect(app.find('[data-replay-progress]').exists()).toBe(false)
+
+      socket.receive({ type: 'model_loaded', episode: 100, total_episodes: 100 })
+      await nextTick()
+      expect(percent()).toBe('100%')
+      expect(progress().text()).toContain('100 / 100 episodes')
+      expect(progress().text()).not.toContain('Converged')
     } finally {
       app.unmount()
     }

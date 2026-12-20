@@ -1,5 +1,6 @@
 # Shared by all three variants. meal.yaml supplies the agent and the object's programs.
 groups:
+  fragment_order: {groups: 10}
   version: "1.0"
   traits: {}
   member_traits: {}

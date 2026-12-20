@@ -23,6 +23,8 @@ from townlet.vfs.collections import CollectionSpec
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.vfs.registry import VariableRegistry
 from townlet.world.expression import ExpressionParser
+from townlet.world.expression.functions import REQUIRES_RANDOM
+from townlet.world.expression.proofs import calls_requiring
 
 
 def _setup(policy: str, *, items_per_world: int = 2) -> tuple[EffectManager, VariableRegistry, dict[str, torch.Tensor]]:
@@ -197,11 +199,13 @@ def _engine_spawn(effect_id: str, target_expr: str) -> CommandNode:
     An authored constant target is refused at compile (S1: a row is one world's entity), so
     the node is built with its target AST directly, as an engine caller would.
     """
+    ast = ExpressionParser().parse(target_expr)
     return CommandNode(
         type=CommandType.SPAWN_EFFECT,
         effect_id=effect_id,
         target_expr=target_expr,
-        target_ast=ExpressionParser().parse(target_expr),
+        target_ast=ast,
+        draw_sites={"target": f"engine:{effect_id}:target"} if calls_requiring(ast, REQUIRES_RANDOM) else {},
         intensity=1.0,
     )
 
@@ -452,9 +456,86 @@ def test_successful_cascade_uses_prior_writes_and_samples_target_once() -> None:
     # The target is sampled once, from the effect's world stream (S1), not the global one.
     assert torch.equal(torch.get_rng_state(), global_rng)
     world = manager.get_all_active_effects()[0].world
-    reference = CommandStreams(world_ids=("first", "second"), training_seed=16).world_rng(world, torch.device("cpu"))
+    reference = torch.Generator().manual_seed(manager.streams.world_rngs[world].initial_seed())
     torch.rand((), generator=reference)
     assert torch.equal(manager.streams.world_rngs[world].get_state(), reference.get_state())
+
+
+@pytest.mark.parametrize("warm", [False, True])
+@pytest.mark.parametrize("nested", [False, True])
+def test_refusal_preserves_draw_membership_and_next_sample(warm, nested):
+    def attempt(reject):
+        manager, registry, bars = _setup("stack")
+        _add_child(manager)
+        executor = CommandExecutor()
+        streams = manager.streams
+        context = ExecutionContext(self_index=0, vfs_registry=registry, streams=streams, effect_manager=manager, current_tick=3)
+        sample = _write("energy", "uniform()")
+        if warm:
+            executor.execute(sample, context)
+        before = {row: rng.get_state() for row, rng in streams.world_rngs.items()}
+        positions = deepcopy(streams.cursors)
+        target = _child_spawn("where(uniform() > -1.0, 1, 0)")
+        manager.catalog.effects["charging"].on_spawn = [sample, target]
+
+        def run():
+            if nested:
+                manager.spawn_effect("charging", 0, 1.0, 3, vfs_registry=registry)
+            else:
+                executor.execute(target, context)
+
+        if reject:
+            with pytest.raises(PermissionError, match="sealed"):
+                run()
+            assert streams.world_rngs.keys() == before.keys()
+            for row, saved in before.items():
+                assert torch.equal(streams.world_rngs[row].get_state(), saved)
+            assert streams.cursors == positions
+        manager.catalog.effects["child"].on_spawn = [sample]
+        run()
+        return bars["energy"].clone(), streams.world_rngs[0].get_state(), streams.cursors
+
+    expected, state, cursors = attempt(False)
+    retried, retry_state, retry_cursors = attempt(True)
+    assert torch.equal(expected, retried) and torch.equal(state, retry_state)
+    assert cursors == retry_cursors
+
+
+def test_draws_follow_bound_item_instances_through_reordering_and_reuse():
+    def play(first):
+        manager, items, registry = _with_items()
+        executor = CommandExecutor()
+        command = _write("energy", "uniform()")
+
+        def draw(item):
+            context = ExecutionContext(
+                self_index=0,
+                target_is_item=True,
+                target_index=item.vfs_index,
+                vfs_registry=registry,
+                streams=manager.streams,
+                current_tick=3,
+                item_manager=items,
+            )
+            executor.execute(command, context)
+            return registry.get("energy", reader="engine")[0].item()
+
+        a, b = items.live_items[0], items.live_items[2]
+        if first:
+            peer = draw(b)
+        once, twice = draw(a), draw(a)
+        if not first:
+            peer = draw(b)
+        items.despawn_item(a.instance_id, 3)
+        replacement = items.spawn_item(0, "writable", (0, 0), current_tick=3)
+        assert replacement is not None and replacement.vfs_index == a.vfs_index
+        current = draw(replacement)
+        assert len(manager.streams.cursors[0].counts) == 3
+        return once, twice, peer, current
+
+    draws = play(True)
+    assert len(set(draws)) == 4
+    assert draws == play(False)
 
 
 @pytest.mark.parametrize("entry", ["context", "environment"])

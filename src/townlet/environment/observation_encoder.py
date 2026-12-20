@@ -84,8 +84,8 @@ def build_token_observation_encoder(env: VectorizedHamletEnv) -> TokenObservatio
         # them: an item-arena slot's filler_ref is `<profile>.<variable>[<owner_slot>]`
         # where `<profile>` names a compiled item profile
         # (token_spec.py::_variable_element_artifacts). Slots split by compiled scope.
-        if env.universe.compiled_vfs_profiles is not None:
-            item_profiles = env.universe.compiled_vfs_profiles.item_profiles
+        if env.vfs_profiles is not None:
+            item_profiles = env.vfs_profiles.item_profiles
         else:
             item_profiles = None
         registry_slots, affordance_slots, item_declarations = _split_variable_element_slots(element_type, item_profiles)

@@ -22,8 +22,8 @@ from townlet.vfs.schema import VariableScope, variable_element_shape
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import Constant, FunctionCall
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
-from townlet.world.expression.domain import ExpressionDomainError
-from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.domain import ExpressionDomainError, index_details
+from townlet.world.expression.evaluator import FoldedEvaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
     FUNCTION_SPECS,
@@ -246,7 +246,7 @@ class ItemActionHandler:
         for group in batched(candidates, min(_CANDIDATE_BATCH_SIZE, plan.limit)):
             context = self._candidate_context(plan, group, reads)
             frame = context.frame
-            result = Evaluator(frame, context).evaluate(action.where.ast)
+            result = FoldedEvaluator(frame, context, self.vfs_registry.program_literals).evaluate(action.where.ast)
             assert isinstance(result.value, torch.Tensor)
             allowed = frame.settle(result.value, 0).tolist()
             invalid = None
@@ -257,7 +257,9 @@ class ItemActionHandler:
                     continue
                 if invalid is not None and invalid[index]:
                     # Deliver at the original (world, action) in request order.
-                    selected[world] = ExpressionDomainError(f"items action {action.name!r} where", (world,))
+                    site = f"items action {action.name!r} where"
+                    details = index_details(result.trace, site=site, row=(index,), shape=frame.shape, world=world)
+                    selected[world] = ExpressionDomainError(site, (world,), *details)
                 elif allowed[index]:
                     selected[world] = item
         return selected

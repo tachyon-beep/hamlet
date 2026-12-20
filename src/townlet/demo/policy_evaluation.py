@@ -33,7 +33,7 @@ from townlet.config.evaluation_config import Baseline
 from townlet.config.resolved_launch import resolve_launch
 from townlet.config.terminals_config import TerminalOutcome
 from townlet.config.world_roster import canonical_hash
-from townlet.demo.evaluation_view import preserve_evaluation_rng
+from townlet.demo.evaluation_view import policy_randomness, preserve_evaluation_rng
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.determinism import seed_all
 from townlet.environment.reward_ledger import accumulate, derive_composition
@@ -45,8 +45,8 @@ from townlet.training.episode import completion_success
 from townlet.training.reward_identity import learner_reward_parameters
 from townlet.universe.dto.token_spec import degraded_lines
 
-# v9 records held-out policy selection and declared measures for each world and completed episode.
-EVALUATION_SCHEMA = "policy-evaluation-v9"
+# v10 identifies command, exploration and policy draws and their effective seeds.
+EVALUATION_SCHEMA = "policy-evaluation-v10"
 QUALIFICATION = "Held-out measurement of one policy under one declared view. Learning quality requires comparison."
 
 
@@ -252,9 +252,11 @@ def evaluate_policy(
     # Pair the physical worlds independently of the learner. Curiosity and the
     # potential discount can change delivered rewards on the very same trajectory.
     reward_identity = canonical_hash({"drive": selected.drive_hash, "learner": learner_reward_parameters(compiled, launch.level_name)})
+    randomness = policy_randomness(mode, simulation_seed=view.seed, policy_seed=view.seed)
     evaluation_identity = canonical_hash(
         {
-            "schema": "held-out-evaluation-v1",
+            "schema": "held-out-evaluation-v2",
+            "randomness": randomness,
             "world_identity": view.world_identity,
             "reward_identity": reward_identity,
             "episode_cap": view.episode_cap,
@@ -267,6 +269,7 @@ def evaluate_policy(
     )
     report: dict[str, Any] = {
         "schema": EVALUATION_SCHEMA,
+        "randomness": randomness,
         "qualification": QUALIFICATION,
         "evaluation_hash": view.evaluation_hash,
         "evaluation_identity": evaluation_identity,

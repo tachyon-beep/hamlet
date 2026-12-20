@@ -15,6 +15,10 @@ if TYPE_CHECKING:
     from townlet.vfs.profiles import CompiledGlobalProfile, CompiledItemProfile
     from townlet.world.expression.checked import Expr
 
+# The same formula and profile have different meanings when a named read
+# switches from the last published value to its consumer's snapshot.
+EXPRESSION_SEMANTICS_VERSION = "consumer-snapshot-v1"
+
 
 def compute_variable_schema_hash(variables: Iterable[VariableDef], item_profiles: Mapping[str, CompiledItemProfile]) -> str:
     """Bind the registry and qualified item state in separate namespaces."""
@@ -34,7 +38,7 @@ def compute_expression_schema_hash(
     def unordered(profile: CompiledGlobalProfile | None) -> CompiledGlobalProfile | None:
         return None if profile is None else replace(profile, variables=sorted(profile.variables, key=lambda var: var.name))
 
-    return identity((unordered(global_profile), unordered(agent_profile)))
+    return identity((EXPRESSION_SEMANTICS_VERSION, unordered(global_profile), unordered(agent_profile)))
 
 
 def compute_action_schema_hash(actions: Iterable[RuntimeAction], checked: Mapping[str, Expr]) -> str:

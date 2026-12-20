@@ -26,7 +26,7 @@ from tempfile import TemporaryDirectory
 from types import MappingProxyType
 
 from townlet.config.resolved_launch import ResolvedLaunch, resolve_launch
-from townlet.config.run_config import RunConfig
+from townlet.config.run_config import MAX_RUN_COUNT, RunConfig
 
 # Import DemoRunner at module level to avoid atexit threading issues on Python 3.13 and later
 # (importing TensorBoard/TensorFlow in background threads triggers atexit registration errors)
@@ -36,9 +36,6 @@ from townlet.demo.run_identity import read_training_run, training_event_director
 from townlet.demo.runner import DemoRunner
 from townlet.demo.viewer_access import LOOPBACK_HOST
 from townlet.universe.declarations import DeclarationStore, config_documents
-from townlet.universe.error_codes import ErrorCode
-from townlet.universe.errors import CompilationError, CompilationMessage
-from townlet.universe.stages import CompilationStage
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +53,7 @@ class UnifiedServer:
 
     def __init__(
         self,
-        config_dir: str,
+        config_dir: str | ResolvedLaunch,
         total_episodes: int | None,
         checkpoint_dir: str | None = None,
         inference_port: int = 8766,
@@ -72,7 +69,7 @@ class UnifiedServer:
         Initialize unified server.
 
         Args:
-            config_dir: Authored experiment root or direct levels/<name> directory.
+            config_dir: Authored experiment root, direct levels/<name> directory or the CLI selection.
             total_episodes: Explicit episode bound for this launch; None stops at the level's
                 declared ``run.identity.episodes``.
             checkpoint_dir: Directory for checkpoints (auto-generated if None)
@@ -82,34 +79,17 @@ class UnifiedServer:
             inference_host: Interface the viewer listens on; loopback unless explicitly widened.
             inference_extra_origins: Browser origins the viewer's CORS allows besides the frontend dev server's.
         """
-        entry = Path(config_dir).resolve()
-        if entry.parent.name == "levels":
-            if level_name != entry.name:
-                raise CompilationError(
-                    CompilationStage.PREFLIGHT.label,
-                    [
-                        CompilationMessage(
-                            code=ErrorCode.DECLARATION_SCOPE,
-                            message=f"Direct-level input selects '{entry.name}', conflicting with explicit level '{level_name}'.",
-                            location=f"{entry}:1",
-                        )
-                    ],
-                )
-            self.config_dir = entry.parent.parent
-            self.level_name = entry.name
+        if isinstance(config_dir, ResolvedLaunch):
+            resolved = config_dir
+            if resolved.level_name != level_name:
+                raise ValueError(f"Launch selects {resolved.level_name!r}, conflicting with explicit level {level_name!r}")
         else:
-            self.config_dir = entry
-            self.level_name = level_name
-        self._install_resolved_launch(resolve_launch(entry, level_name=level_name))
-        if total_episodes is not None and (type(total_episodes) is not int or total_episodes < 0):
-            raise ValueError("total_episodes must be a non-negative integer or None")
-        # The explicit request as given: None means the launch overrides nothing.
+            resolved = resolve_launch(Path(config_dir), level_name=level_name)
+        if total_episodes is not None and (type(total_episodes) is not int or not 0 <= total_episodes <= MAX_RUN_COUNT):
+            raise ValueError(f"total_episodes must be a non-negative integer or None (at most {MAX_RUN_COUNT})")
         self.launch_request = MappingProxyType({"total_episodes": total_episodes})
-        # The bound this launch stops at; the viewer's progress gauge reads it.
-        self.total_episodes = self._load_run_config().identity.episodes
-        if total_episodes is not None:
-            self.total_episodes = total_episodes
         self.run_seed: int | None = None
+        self._install_resolved_launch(resolved)
         self.checkpoint_dir = Path(checkpoint_dir) if checkpoint_dir else None
         self.metrics_db = metrics_db
         self.rewind_to_sequence = rewind_to_sequence
@@ -144,6 +124,13 @@ class UnifiedServer:
         source_path, separator, source_line = origin.rpartition(":")
         if not separator or not source_line.isdecimal() or int(source_line) < 1 or not Path(source_path).is_absolute():
             raise ValueError("Resolved run origin must contain an absolute declaration path and authored line")
+        if self.run_seed is not None:
+            resolved.compiled.with_run_seed(resolved.level_name, self.run_seed)
+        requested = self.launch_request["total_episodes"]
+        if requested is None:
+            self.total_episodes = resolved.compiled.get_level(resolved.level_name).run.identity.episodes
+        else:
+            self.total_episodes = requested
         self.config_dir = resolved.root
         self.level_name = resolved.level_name
         self.run_config_path = Path(source_path)
@@ -196,7 +183,10 @@ class UnifiedServer:
         It starts training and inference (the frontend is started by hand), then blocks
         until a shutdown signal is received.
         """
-        self._install_resolved_launch(resolve_launch(self.config_dir, level_name=self.level_name))
+        admitted = resolve_launch(self.config_dir, level_name=self.level_name)
+        if admitted.compiled.metadata.config_hash != self.resolved_launch.compiled.metadata.config_hash:
+            logger.warning("Pack changed before startup. Rechecking the selected level and applying overrides to the new declarations.")
+        self._install_resolved_launch(admitted)
         logger.info("Starting unified server components...")
 
         try:
@@ -446,7 +436,8 @@ class UnifiedServer:
             raise RuntimeError("Inference requires an admitted checkpoint directory and metrics run")
         session = InferenceSession(
             self.checkpoint_dir,
-            self.config_dir,
+            # Training publishes a verified snapshot. A standalone viewer selects a pack directly.
+            self._snapshot_dir if self._snapshot_dir is not None else self.config_dir,
             self.level_name,
             self.total_episodes,
             self.inference_port,

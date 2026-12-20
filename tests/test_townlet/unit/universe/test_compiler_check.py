@@ -22,6 +22,8 @@ def _check(pack: Path, level: str, ticks: int, seed: int) -> int:
 def test_check_finds_duplicate_wait_and_unreachable_terminal(capsys):
     assert _check(FIXTURE, "L0_check", 12, 7) == 1
     out = capsys.readouterr().out
+    assert "Sampled level L0_check in 12 ticks from seed 7" in out
+    assert "apply only to this sample" in out
     assert "Indistinguishable actions: WAIT, PAUSE in 12 ticks from seed 7" in out
     assert "Terminal never fired: impossible (not observed in 12 ticks from seed 7)" in out
 
@@ -110,6 +112,16 @@ def test_bitwise_comparison_distinguishes_signed_zero_in_strided_tensor():
     negative_zero = torch.tensor([[1.0, -0.0]])[:, 1]
     assert torch.equal(positive_zero, negative_zero)
     assert _bitwise(positive_zero) != _bitwise(negative_zero)
+
+
+@pytest.mark.parametrize("flag, value", [("--seed", str(2**64)), ("--ticks", str(2**63))])
+def test_check_rejects_unrepresentable_arguments_before_sampling(flag, value, capsys, monkeypatch):
+    def refuse_sampling(*args, **kwargs):
+        pytest.fail("invalid sampling arguments reached the engine")
+
+    monkeypatch.setattr("townlet.universe.behavior_check.check", refuse_sampling)
+    assert main(["check", str(FIXTURE), "--level", "L0_check", "--ticks", "1", "--seed", "7", flag, value]) == 1
+    assert "[CLI_CHECK_ARGUMENT]" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("missing", ["--level", "--ticks", "--seed"])
@@ -274,7 +286,7 @@ def test_check_reports_nothing_for_a_flat_brain(capsys):
     assert "Near-twins" not in out
 
 
-def test_token_census_advisory_appears_only_in_check(tmp_path, capsys, caplog):
+def test_static_token_census_is_also_visible_before_sampling(tmp_path, capsys, caplog):
     pack = tmp_path / "large_census"
     shutil.copytree("configs/test/item_profile_rows", pack, ignore=shutil.ignore_patterns(".compiled"))
     items_path = pack / "items.yaml"
@@ -284,9 +296,9 @@ def test_token_census_advisory_appears_only_in_check(tmp_path, capsys, caplog):
 
     assert main(["compile", str(pack)]) == 0
     compiled = capsys.readouterr()
-    assert "Token census advisory" not in compiled.out + compiled.err + caplog.text
+    assert compiled.out.count("Token census advisory") == 1
     assert main(["inspect", str(pack), "--level", "L0_items"]) == 0
-    assert "ADVISORY" not in capsys.readouterr().out
+    assert capsys.readouterr().out.count("Token census advisory") == 1
     assert _check(pack, "L0_items", 1, 7) == 0
     checked = capsys.readouterr()
     assert checked.out.count("Token census advisory") == 1

@@ -514,7 +514,7 @@ def test_39_pack_r_round_trips_and_a_stale_artifact_is_refused(tmp_path: Path, u
     restored = CompiledUniverse.load_from_cache(path)
     assert universe.vfs_history_spec, "pack R reads lag(energy, 1)"
     for field in dataclasses.fields(CompiledUniverse):
-        if field.name != "all_levels":
+        if field.name != "_all_levels":
             assert getattr(restored, field.name) == getattr(universe, field.name), field.name
     for level_name, level in universe.all_levels.items():
         again = restored.all_levels[level_name]

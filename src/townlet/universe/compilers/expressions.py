@@ -42,6 +42,8 @@ from townlet.vfs.namespace import (
 from townlet.vfs.schema import VariableScope, variable_element_shape
 from townlet.world.expression.checked import Expr, ExpressionCheckError, Origin, check_expr, stale_reduction_reads
 from townlet.world.expression.functions import REQUIRES_RANDOM, FunctionFacts
+from townlet.world.expression.proofs import ConstantIndices
+from townlet.world.expression.types import IndexRangeError
 
 
 @dataclass(frozen=True)
@@ -149,6 +151,7 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
     pack_namespace = _namespace(raw, facts)
     sites: dict[str, Expr] = {}
     levels: dict[str, Mapping[str, Expr]] = {}
+    conditional: set[str] = set()
 
     def bind(
         into: dict[str, Expr],
@@ -234,14 +237,21 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
             if key.endswith(".target"):
                 code = ErrorCode.EFFECT_SPAWN_TARGET
             refused = bind(into, text, key, binding, namespace, code, None, owner)
+            for guard in checker.guards:
+                if guard is None:
+                    conditional.add(key)
+                    break
+                condition = into.get(guard[0])
+                if condition is None or condition.type != "bool" or indices.value(condition.ast) != guard[1]:
+                    conditional.add(key)
+                    break
             return (into[key].type if key in into else None), refused
 
         def refuse(key: str, message: str) -> None:
             errors.add(f"{owner}: {message}", code=ErrorCode.EFFECT_COMPILE, location=locate(key))
 
-        CommandListChecker(namespace, check=check, refuse=refuse, locate=locate, site=site).check_list(
-            command_trees[prefix], prefix, context
-        )
+        checker = CommandListChecker(namespace, check=check, refuse=refuse, locate=locate, site=site)
+        checker.check_list(command_trees[prefix], prefix, context)
 
     for index, v in enumerate(roster):
         if v.expression is not None:
@@ -256,6 +266,20 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
                 None,
                 f"Variable {v.id!r}",
             )
+
+    indices = ConstantIndices(
+        {
+            v.id: (v.type, expr.ast)
+            for index, v in enumerate(roster)
+            if v.scope == VariableScope.GLOBAL
+            and v.type in {"int", "bool"}
+            and (expr := sites.get(raw.variables.expression_site(index))) is not None
+            and expr.type == v.type
+        }
+    )
+
+    def unconditional(gate: Expr | None) -> bool:
+        return gate is None or indices.value(gate.ast) == 1
 
     if raw.effects is not None:
         for index, effect in enumerate(raw.effects.effect_definitions):
@@ -328,11 +352,18 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
                             if site in checked:
                                 errors.add(f"Duplicate action expression site {site!r}", code=ErrorCode.VTC_WRITE_TYPE, location=key)
                             checked[site] = checked.pop(key)
+                if write.condition is not None:
+                    gate = checked.get(f"actions:{action.name}:writes[{write_index}].condition")
+                    if gate is None or not indices.value(gate.ast):
+                        conditional.add(f"actions:{action.name}:writes[{write_index}].expression")
         for index, rule in enumerate(effective_rule_sources(level.rules)):
             key = f"levels/{name}/rules:rules[{index}]"
             condition = rule.condition
             if condition is not None:
                 bind(checked, condition, f"{key}.condition", TRANSITION_RULE, level_ns, ErrorCode.VTC_WRITE_TYPE, "bool", None)
+            rule_gate = checked.get(f"{key}.condition")
+            rule_always = unconditional(rule_gate)
+            requires_rule_gate = False
             for write_index, rule_write in enumerate(rule.writes):
                 for field, text in (("expression", rule_write.expression), ("condition", rule_write.condition)):
                     if text is not None:
@@ -346,6 +377,18 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
                             "bool" if field == "condition" else None,
                             f"Transition rule {rule.id!r}",
                         )
+                # Rule and write conditions form one logical AND. Either
+                # side can discard a failure in the other for this write.
+                target = f"{key}.writes[{write_index}]"
+                write_gate = checked.get(f"{target}.condition")
+                write_always = unconditional(write_gate)
+                requires_rule_gate |= write_always
+                if not rule_always:
+                    conditional.add(f"{target}.condition")
+                if not rule_always or not write_always:
+                    conditional.add(f"{target}.expression")
+            if not requires_rule_gate:
+                conditional.add(f"{key}.condition")
         conditions: Sequence[TerminalConfig] = ()
         if level.terminals is not None:
             conditions = level.terminals.terminals.conditions
@@ -388,6 +431,17 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
                 ns = level_ns.with_function_facts(facts)
             pipeline(checked, interaction.commands, interaction.location, interaction.label, interaction.context, ns, interaction.site)
         levels[name] = MappingProxyType(checked)
+
+    # All profile definitions are now known, regardless of file order. Only
+    # reject a computed bad index when its use is unconditional.
+    for table in (sites, *levels.values()):
+        for key, expr in table.items():
+            if key in conditional:
+                continue
+            try:
+                indices.check(expr.ast)
+            except IndexRangeError as exc:
+                errors.add(f"{expr.origin.pointer}: {exc}", code=ErrorCode.EXPRESSION_INDEX_RANGE, location=expr.origin.location)
 
     pack_operands = _pack_operands(levels)
     errors.check_and_raise()

@@ -1,0 +1,1062 @@
+# Can authors build the experiment they want?
+
+**Design review · 20 December 2026** · [Map](capability-map.md) · [Schoolyard](schoolyard.md)
+
+John's direction is to let people build experiments **entirely from generic
+primitives, without writing code**. This applies equally to a beginner, a studio
+and the person writing a library. Hamlet supplies general operations. The author
+supplies the scenario. The same rule applies to the learner and the viewer.
+
+**Assume authors need configurability.** John confirmed this as a general
+VFS principle on 20 December. When a rule can vary, first look for a way
+to express that variation with generic VFS primitives. Keep alternatives
+composable in the same world. If the existing rules let authors choose
+either behaviour, document the example under the decision it illustrates.
+Reserve owner questions for conflicting meanings, choices that would
+exclude an intended experiment or unexpectedly high costs. Distinguish
+an illustrative setting from a default built into Hamlet.
+
+## Standing guidance for new capabilities
+
+**John’s direction, 20 December.** Carry these choices into each review
+without asking for fresh approval for each feature.
+
+- Use [VFS definitions](#prefer-vfs-for-definitions) and the same rules
+  for [reproducible draws](#determinism-within-a-seed) across subsystems.
+- Let compatible authored and learned components work together. Hold a
+  trained model fixed while varying one rule. Check meaning, shape,
+  units, timing, permissions and how the recipient recognises absence.
+- Allow [full, partial and conditional masking](#masking-values-with-ordinary-vfs-expressions)
+  and transformations wherever VFS defines a value. Apply the same
+  [validity checks](#a-valid-result-or-a-clear-failure) to every result.
+- Check [explicit opt-ins](#advanced-primitives-and-explicit-enablement)
+  after expanding libraries. Hamlet’s own starters follow the same rule.
+  Report each missing primitive, why it is needed and how to enable it.
+- [Warn as early as the facts allow](#warnings-before-a-run). Show
+  known consequences during compilation and relevant warnings in
+  the trainer before starting or resuming a run.
+- [Warn about expense](#when-a-valid-experiment-is-expensive) throughout
+  Hamlet. Reserve hard limits for technical constraints and explicit
+  resource budgets. Investigate avoidable work as a possible
+  [primitive gap](#when-a-primitive-is-missing).
+
+## Prefer VFS for definitions
+
+**John’s design principle, 20 December.** Across Hamlet, start with the
+[Variable & Feature System](../../docs/architecture/VFS.md#7-expressions)
+when an author defines a value, condition or transformation. That gives
+authors the same arithmetic, conditions, bounds and more advanced
+transformations wherever the necessary inputs are available. Each
+subsystem can reuse those operations without inventing its own formulas.
+
+For example, an author could use `clamp(2.0 * x - 1.0, 0.0, 1.0)` to
+scale the upper half of a range from zero to one. In a world rule, `x`
+could be a worker’s tiredness. In a learner, it could be progress through
+a lesson. The same transform works in both places. Each supplies its own
+declared inputs, determines when they are available and checks the result
+it needs. Access to the transform gives a worker no access to learner data.
+
+For [objective weights](bac-review.md#calculating-teaching-weights-with-vfs)
+the choice is settled. Every weight is a VFS function, including a constant
+float. Elsewhere, if VFS cannot express a definition faithfully and
+efficiently, identify [the missing operation](#when-a-primitive-is-missing)
+before adding a special rule to one subsystem.
+
+### Reuse a named predicate or save its answer
+
+**John’s VFS direction · 20 December · AU2, WO2–3, EX1–2.** Authors
+can name a composition and use it like any other building block
+where its inputs are available. John calls this a **compound primitive**.
+Its meaning comes entirely from general VFS operations. Authors can
+reuse it in a larger expression, share it through an ordinary library
+or refer to it directly from a rule, reward and stopping condition.
+
+| What the author defines | What stays fixed | What can change |
+| --- | --- | --- |
+| A constant such as a 500-turn threshold | The value | The operator can edit the definition for another experiment. |
+| A named predicate such as `ready` | The expression `turns >= 500.0 and fatigue <= 0.0` | Its answer follows the state visible at the evaluation point. An action cannot assign a new answer to the predicate. |
+| A Boolean such as `saved_ready` | The declared type, lifetime and write permissions | An authorised rule can store the answer every turn, only at a checkpoint in play or on another declared condition. The value holds until a write or reset. |
+
+An author can use both forms together. Define the rule once, then
+sample it when needed. In the [bank comparison](uac-gap-analysis.md#the-rule-and-its-saved-answer),
+two reads on the same turn saw different answers because they occurred
+on opposite sides of a state change. Show authors when each read occurs.
+
+The compiler can share work for equivalent reads of the same state.
+Preserve scope, access, phase, history and the identity of seeded draws.
+A reusable name alone should never force a second draw, a new persistent
+value or disclosure of a hidden input to a policy. In 0.2.1, naming
+a pure [fraction of stock](vfs-gap-analysis.md#which-stock-did-the-rule-read)
+actually reversed a decision. Eight named doublings produced [255
+additions](vfs-gap-analysis.md#what-one-rule-costs) in one rule. Check
+both correctness and cost when resolving a compound primitive.
+
+## Masking values with ordinary VFS expressions
+
+**John’s design principle, 20 December.** Wherever an author can define
+a value with VFS, they can also hide detail or change how that value is
+presented. The same operations apply to a signal, an observation, a
+belief, a world rule or a learning weight. Each expression can use the
+inputs permitted in its context.
+
+**List membership and conditional replacement** are useful together.
+If a value belongs to an author’s list and a condition holds, return X.
+Otherwise return the original value, or another result the author chose.
+The author can also suppress an entire input or selected parts of it.
+
+For a small, fixed list of codes, the [expression reference](../../docs/config-schemas/expressions.md#logic-and-masks)
+describes the operations in this example.
+
+```text
+if obscured and any(code == 2, code == 5, code == 8) then 9 else code
+```
+
+| Where the author uses it | What the list selects | What the result means |
+| --- | --- | --- |
+| [Schoolyard](schoolyard.md#one-signal-in-place-of-three) | Reports of one, two or three shifts | In fog, show only that work is available. |
+| Inventory | Item types that a worker cannot distinguish in poor light | Show one generic appearance and preserve the actual item. |
+| Training | A group of outcomes the author wants to emphasise early | Give each the same teaching weight during the first lesson. |
+
+**Review the general operation.** An author should be able to edit one
+list and reuse the membership test. A chain of comparisons illustrates
+the meaning for three codes. The [type reference](../../docs/config-schemas/expressions.md#type-system-reference)
+mentions limited list support and [future extensions](../../docs/config-schemas/expressions.md#future-extensions)
+include array types. Leave the exact list syntax and implementation
+assessment open beyond the [two tested compositions](vfs-gap-analysis.md#can-the-worker-see-a-coarser-report).
+Can the compiler prepare a lookup for a constant list
+once? Check whether a longer list forces authors to repeat comparisons
+or makes every actor scan the list every tick. Apply the [primitive
+test](#when-a-primitive-is-missing) to the general operation.
+
+## A valid result or a clear failure
+
+**John’s rule, 20 December.** Every VFS definition must produce a valid
+result wherever it is used. Check the receiving declaration’s type,
+shape, bounds, allowed values and whether absence is permitted. This
+applies to ordinary values, replacements and the representation of a
+withheld input. A mask gives no permission to send an invalid value.
+
+**Catch mistakes before launch wherever possible.** Check each possible
+output against its destination. Use declared bounds, known lists and
+conditions to reject a reachable mismatch even if the starting state
+does not exercise that branch. Point to the expression, the offending
+case and the receiving declaration. In [Schoolyard](schoolyard.md#one-signal-in-place-of-three),
+the compiler can check every value in a fixed list and both fog settings.
+The author can see the failure without waiting for the first foggy turn.
+
+**If a mismatch occurs at runtime, halt the run with a stack trace.**
+Keep a runtime check wherever compilation cannot establish validity.
+Report what was expected, what was produced, the expression and its
+inputs, the recipient and the relevant state at the point of failure.
+An author must be able to trace the error back through a template to
+the declaration they can edit. Never silently coerce an invalid result,
+substitute a fallback or continue with the next tick.
+
+An author can deliberately use a VFS transformation to produce a valid
+result. If that transformation itself fails, the same rule applies.
+See also the [invalid default action](bac-review.md#an-author-specified-default-action).
+
+## Determinism within a seed
+
+**John’s design principle, 20 December.** VFS is deterministic throughout
+Hamlet, including when a definition asks for randomness. Repeat the same
+calculation with the same seed, inputs, history and event identity under
+the same execution conditions and the result must agree exactly.
+
+The [documented VFS draw](../../docs/config-schemas/variables.md#random-draws)
+depends on the run seed, world, episode, tick, element and draw site.
+The draw site identifies the declaration and the particular call in it.
+Two calls in one turn can produce different values. To use the same draw
+twice, name the result once and reference it in both places.
+
+In [Schoolyard](schoolyard.md#a-random-weight-each-turn), turn 15 keeps
+its draw across inspection and resume. Moving a world to a different
+batch position, reordering independent declarations or adding an unrelated
+draw must leave it unchanged. A later turn has its own draw. Restore the
+state needed to continue at a supported checkpoint, including the live
+random streams covered by [revised q34](../../docs/architecture/OPEN_QUESTIONS.md)
+(208–210).
+
+An author can also use [current learner state](bac-review.md#weighting-an-example-when-it-is-reused).
+If that state changes, a deterministic function can yield a different
+weight for the same saved example. Its inputs have changed.
+
+## Advanced primitives and explicit enablement
+
+**John’s decision 15a, 20 December 2026 · AU1–5.** The experiment
+author must explicitly enable each primitive that requires opt-in.
+A library can declare that it needs an opt-in primitive. Selecting that
+library cannot enable the primitive. Apply this rule to Hamlet’s own
+starters and standard library, community and studio libraries, pack-local
+templates and direct use across all subsystems.
+
+An **Advanced** label helps authors find specialised features and carries
+no restriction on its own. Keep advanced primitives discoverable and
+show them in experiments that use them. [Settings tiers](../../docs/architecture/EXPERIMENTS.md#5-settings-tiers-and-no-hidden-defaults)
+still identify where each field belongs. [Cost warnings](#when-a-valid-experiment-is-expensive)
+remain a separate concern.
+
+[Conditional freezing](bac-review.md#does-zero-teaching-weight-pause-the-optimiser)
+requires explicit opt-in. Enabling it makes the primitive available.
+The VFS condition on each component determines when it freezes.
+[East and West](schoolyard.md#mixing-a-lesson-down-to-zero-and-freezing-a-component)
+play in the same experiment with only East’s world model frozen.
+
+[Training through a live teaching weight](bac-review.md#can-a-lesson-train-the-model-that-sets-its-weight)
+requires a separate opt-in. Reading a live value in an ordinary VFS
+weight remains available without it. Identify the objective, the live
+value and the component that could learn to change that value. A saved
+score supplies evidence but has no training path to its original producer.
+
+[Sending a training signal to another brain](bac-review.md#can-a-students-loss-train-a-separate-teacher)
+also requires explicit permission for each direction and each connection.
+When a weight uses a teacher’s live score, show both permissions. The
+author needs to see which student objective can change which component
+of the teacher. The teacher’s learner retains control of its updates.
+
+### What the compiler must tell the author
+
+Expand nested templates and compare the primitives actually used with
+the experiment’s explicit declarations. If any required opt-in is missing,
+stop compilation and report **all missing primitives together**. For each,
+show the author three things.
+
+1. **Which primitive** needs enabling. Give the exact name used in the
+   declaration. Group repeated uses under that name.
+2. **Why it is needed.** Describe what the rule does in this experiment.
+   Trace each use from the author’s declaration through any versioned
+   libraries to the rule that requires it. Include the source locations.
+3. **How to enable it.** Identify the experiment file and field to edit.
+   Show the precise change, preserving any primitives already enabled.
+
+Leave the explanation and expansion available for inspection. Never
+enable a primitive automatically or silently drop a rule. Recheck the
+effective requirements when a library changes, even on a cached build.
+Resolve this during compilation so it adds no work to simulation ticks.
+
+### Example compiler message
+
+Here a [Schoolyard starter](schoolyard.md#mixing-a-lesson-down-to-zero-and-freezing-a-component)
+introduces a conditional freeze through a second library. The names,
+locations and declaration syntax illustrate the required diagnostic.
+
+> **Compilation stopped. Enable `freeze_component` to use this starter.**
+>
+> Your lesson freezes the world model for the entire update when any
+> example used a forecast. Other examples in that update cannot train it,
+> even with positive teaching weights.
+>
+> `experiment.yaml:8` selects Hamlet’s `std/starter/practice@1`, which
+> uses `std/training/pause@2`. Its rule in `pause.yaml:12` requires
+> `freeze_component`.
+>
+> In `experiment.yaml`, add `freeze_component` to `enabled_primitives`.
+> Keep any existing entries. If this is the first, add this line and
+> compile again.
+>
+> `enabled_primitives: [freeze_component]`
+
+If the starter also uses the [confidence lesson](schoolyard.md#learning-to-change-a-confidence-score),
+include both missing opt-ins in the same report. For example, the
+additional diagnostic could read as follows.
+
+> **West’s lesson also requires `train_through_weight`.**
+>
+> The rule in `std/training/confidence@1` at `lesson.yaml:6` lets West
+> reduce the penalty by lowering its confidence. The forecast can remain
+> just as inaccurate. The same starter at `experiment.yaml:8` selected
+> this rule.
+>
+> To use both rules, include both entries in `experiment.yaml`.
+>
+> `enabled_primitives: [freeze_component, train_through_weight]`
+
+If [a separate teacher supplies West’s confidence score](schoolyard.md#only-west-can-train-the-teacher),
+explain the additional connection in the same report. For illustration,
+a starter could require this declaration.
+
+> **West’s forecast loss can train the teacher.**
+>
+> The lesson at `lesson.yaml:6` uses the teacher’s live confidence.
+> To let West’s errors change that score, enable `cross_brain_training`
+> in `experiment.yaml` and list the connection under `training_connections`.
+>
+> `- {from: west.forecast_loss, to: teacher.confidence}`
+>
+> This connection gives East no training access to the teacher.
+
+The example assumes the starter explicitly requests that connection.
+A student can use a teacher’s score for ordinary mixing without one.
+
+## When a primitive is missing
+
+The [earlier q10 test](../../docs/architecture/PRIMITIVES.md#2-what-a-primitive-is)
+asks whether a composition can preserve the intended meaning. **John extended
+that test on 20 December.** If authors cannot build what they need efficiently,
+investigate a primitive gap even when a workaround gives the right answer.
+Fill a gap with the **smallest reusable block of capability**. It must work
+across settings. An optional library can save authoring effort but cannot
+excuse inefficiency underneath.
+
+**Optimise for runtime over compilation.** Spend more once when compiling the
+experiment if that reduces repeated work during simulation or training. Ask
+what the author has to repeat, what the compiler can settle once and what
+each world, actor, tick or learning update must still pay for. Include memory
+traffic and stored experience. A short configuration can be expensive to run.
+
+1. **Make the change by hand on paper.** Can one general rule cover any
+   eligible instance? What grows when a collection or population doubles?
+2. **Inspect the implied work.** A compiler can resolve stable references,
+   prepare indexed access and plan shared calculations. It cannot precompute
+   which objects will be present or who wins a future contest.
+3. **Locate the constraint.** If the language already preserves the necessary
+   information, an inefficient execution plan may be fixable in the compiler.
+   If the representation forces repeated work, examine the primitive or
+   interface now. A correct result alone cannot close the question.
+4. **Try the smallest change in another setting.** Could the same operation
+   move an object between collections and a request between queues? Leave
+   wages, carrying limits and service policies up to the author.
+
+Keep the evidence proportional. A count of unavoidable operations or rows can
+expose a design choice. Measure a representative case later if the choice
+depends on actual throughput. No numerical performance budget has been agreed.
+
+## Inventory from VFS primitives
+
+The [object and object-array rulings](../../docs/architecture/PRIMITIVES.md#3-a-candidate-catalogue-of-primitives)
+and [UAC inventory decision](../../docs/architecture/UAC.md#64-inventory-as-an-authored-program)
+put inventory design in the author's hands. Under q11 a bounded collection
+starts as a member of a group. Here is one possible inventory.
+
+| Author's rule | General operation to look for |
+| --- | --- |
+| Carry the blue tool, which already has some wear. | Select an instance by reference. Retain its state independently of its holder, type, position in a collection and what an observer sees. |
+| Carry at most three things. | Count present entries, then test the proposed addition against a limit. The storage bound and this particular rule have separate meanings. |
+| Change to a weight limit. | Sum the selected members' weights, using zero for an empty collection. Test the new weight against a declared value. Leave movement and wear alone. |
+| Hand the tool to someone else. | Select a source, member and destination. Check eligibility. On success change membership consistently. A failed exchange leaves the tool where it was. |
+| Drop, recover and use the same tool. | Remove and insert the chosen reference. Update that instance's wear. Distinguish moving it from destroying it. |
+
+Try these rules directly, through a user library and through a library supplied
+by Hamlet. All three must be possible with the same VFS primitives. The author
+can replace a library with its expansion and edit any rule. Stacking, splitting,
+ownership conventions and use commands add no special behaviour to the engine.
+
+**Open question.** Can an author change membership consistently across the
+affected collections without specifying every pair of positions? Check what
+happens if two actors request the same object. Follow the winning reference
+through each dependent write. The [Schoolyard example](schoolyard.md#two-requests-for-one-unit)
+isolates the selection problem without using an inventory.
+
+## What the runtime would pay
+
+These are consequences of *design choices* and illustrative calculations.
+They are neither measurements nor findings about the release.
+
+| Vary one thing | What the design implies | What to examine before committing to it |
+| --- | --- | --- |
+| Grow two collections from 4 to 16 slots each. | Enumerating all possible source and destination pairs grows from 16 to 256 cases. A move between two known positions still identifies just two entries. | Can a general operation address the selected member directly? A short template that generates every case may still leave a large action set or scan. |
+| Give each of 64 slots a use and a drop action. | With [one score per action](../../docs/architecture/BAC.md#22-brain-slots), the brain needs 128 additional outputs even with an empty collection. A mask does not shrink the head. | Can the author express a joint choice of operation and target efficiently? Preserve legality, exploration and decision timing. Splitting one decision over two ticks changes the problem. |
+| Expose state for more object types. | In [A44 §2.7, example X](../../docs/design/a44-groups-and-capacity.md#27-four-designs-for-the-core-mechanism), 22 pooled slots × 6 groups × 1 exposed member reserve 132 member rows. At most 22 can be present. | Check whether the representation must reserve every group’s fields at every slot. Distinguish fixed layout, replay storage and processing of absent rows. |
+| Check the same collection limit in many choices. | Repeating one full count for every slot can turn a linear scan into quadratic work. The predicate itself need not require that. | The compiler could plan one count per owner and unchanged snapshot. Reuse after a change, across owners or across worlds would be wrong. |
+
+In example X, 132 counts only the member rows. The design's **176 total** also
+includes 22 object and 22 effect rows. Dense processing and storage can multiply
+that cost across observations, replay samples and training updates. A fixed
+logical layout alone does not require every backend to process every absent
+row. Preserve the [18 December pooling ruling](../../docs/architecture/OPEN_QUESTIONS.md#a44-groups-and-capacity)
+while investigating which costs are necessary. A different encoding would need
+to preserve the association between each object and its values, visibility,
+learned input meanings and the external handoff.
+
+## Warnings before a run
+
+**John’s [decision 12k](bac-review.md#when-should-the-author-see-a-warning),
+20 December.** Tell authors what they are about to do while they can
+still change it. Name the affected level, agent or component, identify
+the setting, explain the consequence and point to the choice they can
+edit. Use concrete values as soon as they are known.
+
+| When | What to show | Example |
+| --- | --- | --- |
+| Compiler | Warnings supported by the declarations and compiled plan. Preserve them when reusing a cached artifact. | One component uses recorded memory while another reconstructs it. Identify both and the requested history. |
+| Trainer pre-run | Applicable compiler warnings for the selected level plus new facts from the actual launch, model, checkpoint, overrides and available resources. Show them before training or changing saved results. | [Copy C](schoolyard.md#replaying-a-decision-after-the-brain-has-changed) combines a memory from version 7 with a reconstruction using version 12. |
+| Trainer before resume or rewind | Recheck the selected save and the effective settings. Describe any results the operation will discard before it happens. | A [rewind](../../docs/manual/UNIFIED_SERVER_USAGE.md) to save 3 would discard later checkpoints, metrics and recordings. |
+
+Keep warnings visible to the person launching a previously compiled
+experiment. Combine repeated notices about the same setting at that
+stage. A warning leaves a valid choice available and does not demand
+confirmation. Keep [errors](#a-valid-result-or-a-clear-failure) distinct.
+A required recording that cannot be read or a memory that fails the
+receiving component’s contract blocks the operation.
+
+This updates [q25](../../docs/architecture/COMPILER.md#6-diagnostics)
+on **where** advisories appear. Compilation still accepts or refuses.
+Keep [`check`](../../docs/architecture/COMPILER.md#7-check-versus-compile)
+for diagnostics and observations from sampled play. An author should
+see a known consequence even if they never run that command.
+
+## When a valid experiment is expensive
+
+**John’s [decision 12g](bac-review.md#should-cost-alone-limit-an-experiment),
+20 December.** Expense alone warrants a warning throughout Hamlet.
+This covers all five design subsystems, execution, training and
+visualisation. [Show what generates the work](#warnings-before-a-run)
+at compilation when known and in the trainer before launch. An author
+who has the resources can run the experiment as declared.
+
+| Declaration | Work to show the author | What a shortcut would change |
+| --- | --- | --- |
+| [Replay earlier observations](schoolyard.md#teaching-the-first-move-of-a-new-episode) for 32 examples | With one independent pass per example, 50 earlier steps each means 1,600 context steps per update. At 500 each it is 16,000. | Taking only the last 50 drops the only sighting of the bed. |
+| [Declare a grid with ten dimensions](architecture-review.md#movement-commands-and-the-eight-axis-limit) | Two directions per axis give 20 movement commands. With one score per command, a batch of 32 decisions produces 640 movement scores. | Dropping a pair of commands removes travel along an axis. |
+
+The movement count excludes interaction, item and custom actions.
+The [100D example](#spatial-dimensions-without-a-fixed-ceiling) scales
+the same calculation. These counts describe work. Elapsed time also
+depends on the execution plan and hardware.
+
+- **Valid but costly.** Report the settings that drive the work and
+  the effect of an edit. Distinguish a known count from an upper bound.
+  For variable history, use the declared horizon, retention and batch
+  settings. Show actual lengths during training. Reuse repeated work
+  only if the inputs, model state and learning rules allow it.
+- **Impossible as declared.** Reject a known incompatibility before
+  launch. A learner requiring 500 prior steps cannot obtain them from a
+  sole source that keeps only 50. Name the source and both sizes.
+- **Explicit resource budget.** If an operator sets a hard limit, refuse
+  a launch that must exceed it. If exhaustion can only be detected
+  during execution, stop and report the limit and the state. Never
+  shorten a lesson or remove commands to fit.
+
+Review any fixed limit against the constraint it protects. A global
+ceiling on history length can exclude a small batch that fits and admit
+a much larger batch of shorter histories. A cost estimate alone cannot
+establish that execution is impossible. Keep the rules for invalid
+[values and transformations](#a-valid-result-or-a-clear-failure) intact.
+
+## Spatial dimensions without a fixed ceiling
+
+**John’s [decision 12h](bac-review.md#how-many-dimensions-can-a-world-have),
+20 December.** The author declares a finite number of axes for a grid
+or a continuous world. Hamlet must support 100D and higher when resources
+allow. Keep each world’s layout explicit at compile time. The number of
+axes in another experiment should have no effect on this one.
+
+| Dimensions | Movement commands with two directions per axis | Movement scores for 32 decisions, one score per command |
+| --- | --- | --- |
+| 8 | 16 | 512 |
+| 10 | 20 | 640 |
+| 100 | 200 | 6,400 |
+| 101 | 202 | 6,464 |
+
+The [historical and current compiler comparison](GAP_ANALYSIS.md#changing-the-size-of-the-world)
+distinguishes a working move on axis 100 from a runnable experiment.
+
+**Try a sparse 100D grid.** Give each axis two positions. Put a worker
+at the origin and a bed one step away along the last axis. Use fixed
+placement, no walls, no wrap and no rule that requires a value per cell.
+There are `2^100` possible cells. A point needs 100 coordinates. Look for
+any operation that forces the author or the engine to list every cell
+just to place two objects, measure distance or make that move.
+
+- **Strata and VFS.** The bed and worker differ only on axis 100.
+  With full visibility the distance is one grid step. The direction
+  has 99 zeroes followed by a positive component. Only the positive
+  move on that axis reaches the bed in one step. Repeat with a
+  continuous displacement on the last axis and check the declared
+  interaction radius.
+- **Observation and action.** Check the last coordinate in the
+  observation, legality, selected move, replay and viewer. A viewer
+  can show selected axes while identifying the slice and letting the
+  author inspect the remaining coordinates. A temporary view must
+  leave the underlying state intact.
+- **Transfer.** Derive shapes and action meanings from the compiled
+  declarations. Preserve [feature reuse across ranks](architecture-review.md#movement-commands-and-the-eight-axis-limit)
+  for compatible token types. A complete policy or a game plugin also
+  needs compatible inputs and actions. Never silently drop axes or
+  reinterpret an action index.
+- **Cost.** Repeat with 101 axes to catch a replacement ceiling at 100.
+  Recheck a small world for unnecessary padding. Distinguish the 200
+  commands in the 100D grid from the subset legal at a particular cell.
+
+## Five design subsystems
+
+The [architecture documents](../../docs/architecture/HLD.md#2-the-five-pillars-and-the-kit-around-them)
+mix decisions, proposals and dated accounts of code. These reviews use them
+as untested alpha designs. A subsystem can support an operation without having
+to know why a particular experiment wants it.
+
+### VFS · Variable & Feature System
+
+The [VFS walkthrough](vfs-review.md) follows a job’s stock, a report,
+a tool and a debt. The [audience matrix](vfs-audience-matrix.md) assesses
+each choice. John approved [paired comparisons across publication changes](vfs-review.md#what-did-the-worker-learn)
+on 20 December, subject to matching physical and evaluation conditions.
+
+Relate [typed state](../../docs/architecture/VFS.md#3-variables), references,
+presence, [permissions](../../docs/architecture/VFS.md#4-access-control-and-exposure),
+filtered reductions and [phased writes](../../docs/architecture/VFS.md#63-write-semantics).
+A total can answer “how much?” without answering “which request succeeded?”.
+A claim on one bound interaction target leaves open how that result can be
+used elsewhere. Look for a result that several consequences can read once
+resolved, without rerunning arbitration. Check the same operation in a
+mapless experiment. Keep world-local state separate from cross-world reports.
+
+### UAC · Universe as Code
+
+[UAC defines the rules](uac-review.md) that make a move legal, cause a
+capture or settle a contest for particular players. A result can belong
+to one player while hundreds keep playing. Record the participants,
+timing and consequences independently of brain assignments. An author
+can measure [whether everyone can move](uac-review.md#a-question-with-no-preferred-answer)
+without declaring a preferred answer or ending the world.
+
+A complex world may have no meaningful winner. Each agent has VFS
+state and each brain can receive a VFS-defined reward. An operator can
+add a [leaderboard](uac-examples.md#schoolyard-with-two-workers) with
+VFS criteria. [What stops and when](uac-review.md#3-define-stopping-conditions-through-vfs)
+is a separate experiment definition. Compare an authored count with a
+condition that first becomes true after the requested count. Keep
+information about rank private from policies unless explicitly exposed.
+
+A bounded value plus change rules can describe fatigue or heat (q12). A
+passive target, [action and conditions](../../docs/architecture/UAC.md#44-actions-and-legality)
+can describe a bed or cooling pad (q13). Distinguish permission to attempt,
+requirements at resolution and the consequences of completion. For a task
+lasting several ticks, q13 identifies general support for progress and
+interruption, including refunds. Authors set the amounts and conditions.
+The [working refund](uac-gap-analysis.md#an-interrupted-shift) still needs
+a calendar for a job defined entirely by elapsed ticks. For [timed effects](../../docs/architecture/UAC.md#5-effects),
+trace first application, overlap and expiry before deciding which operations
+must be primitive.
+
+### Strata · Space and time
+
+The [Strata review](strata-review.md) covers worlds without space,
+discrete and continuous spaces from one dimension up, and extended
+[network space](strata-review.md#which-places-connect). Selectable
+moves and direct continuous control are core. A [VFS movement profile](strata-review.md#how-hard-to-push)
+can turn the worker’s requested duration and intensity into a burst.
+Rules can respond to crossings. Brains choose on declared ticks.
+
+A [dispatcher can be explicitly aspatial](strata-review.md#who-is-in-the-yard)
+in a spatial world. Diagnose an omitted location when there is no
+such declaration. Access and targeting still need their own rules.
+
+Both GridND and ContinuousND have [no fixed upper limit on axes](#spatial-dimensions-without-a-fixed-ceiling)
+in the recovered design. The [paired movements](../../docs/architecture/STRATA.md#5-topology-boundaries-distance)
+add two commands per axis. Count them separately from the number
+of possible positions.
+
+Separate [movement and blocking](../../docs/architecture/STRATA.md#10-several-agents-per-world-on-one-stratum-target-not-built),
+visibility and access to a resource. The stratum owns position and movement
+(q31). Groups specify blocking participation and spawn rules (q33). A wall
+can prevent travel without necessarily hiding a target. A recurring window
+uses the level's period (q32).
+
+Scale an empty town from 5 × 5 to 50 × 50 with the same entities and global
+vision. Travel takes longer. The [coordinate representation](../../docs/architecture/STRATA.md#71-canonical-bounded-position-encoding)
+can keep its width. Finding two known entities need not scan 2,500 cells per
+actor per tick. Similar normalised offsets can still represent very different
+travel times. [Both initial observations matched exactly](strata-gap-analysis.md#four-steps-or-49)
+when I placed Job and Bed at the far ends of the two axes. Try the same exchange
+[without space](../../docs/architecture/STRATA.md#4-the-0-d-stratum-aspatial-is-a-first-class-case).
+
+### BAC · Brain as Code
+
+[BAC owns reward functions](bac-review.md#reward-functions-belong-to-brains)
+expressed through VFS. Include the operation that produces the delivered
+total. Warn if it compromises the guarantee of potential shaping.
+A learner can separately transform a training target. A match result,
+a reward and a measure of teaching quality can all disagree.
+
+The [BAC history](bac-review.md) records which parts of a brain can change
+while the trained model stays the same. The [architecture review](architecture-review.md)
+tracks conflicting readings across the other subsystems.
+
+**[Belief estimation](bac-review.md#what-does-the-worker-believe-is-happening-now)**
+uses permitted evidence to estimate the present. In
+[the nine-worker comparison](schoolyard.md#nine-workers-estimating-the-present-and-planning-ahead),
+six workers estimate current state and six use foresight. Four use both.
+Can the compiler prepare each combination without retraining the saved
+brain or inventing an estimate for a worker that disabled it? An absent
+belief, a belief that the job is closed and a low-confidence estimate
+are different. Resolve the permitted inputs once. When several candidate
+futures start from the same current estimate, can they reuse that estimate
+without changing the worker’s memory or sharing it with a rival?
+
+**[Remembered evidence](bac-review.md#what-happens-to-information-already-remembered)**
+can change independently of the next observation. In the
+[three-worker example](schoolyard.md#what-the-workers-remember-after-the-fog),
+one worker changes only the symbol in a saved report. Can the compiler
+identify the affected fields and prepare the transformation once? What
+would force the runtime to reread an entire history for every worker?
+A named value and its timestamp suffice for this particular example.
+
+**[Memory across episodes](bac-review.md#can-learned-memory-survive-an-episode-reset)**
+has a declared owner. In the [two-rival match](schoolyard.md#two-rivals-return-for-another-episode),
+both copies can use the same fixed weights. They need separate recurrent
+state. At reset, one copy keeps its state while the other starts empty.
+For a fixed-size recurrent model, saving that state takes space per
+continuing copy even when weights are shared. It need not grow with
+the number of episodes. [Decision 12f](bac-review.md#can-an-earlier-episode-supply-learning-context)
+lets each learner choose how much earlier history it uses independently.
+See [the work per update](#when-a-valid-experiment-is-expensive).
+
+**[Memory on reassignment](bac-review.md#who-keeps-a-memory-when-two-brains-swap-workers)**
+is a separate choice for each memory that survives an episode.
+Resolve each owner from the recorded pairing before and after a change.
+In [Schoolyard](schoolyard.md#two-brains-swap-workers), East keeps the
+bed location, West receives the signal through brain copy B and both
+lose the old timestamp. Can a batch update all three without giving
+another worker a view of the unmasked record, even temporarily?
+Warn about permitted transfers. Refuse incompatible or forbidden ones.
+
+**[Backpropagation through time](bac-review.md#can-todays-lesson-train-how-yesterdays-memory-was-formed)**
+can cover a different span for each trainable component. In the
+[four-copy lesson](schoolyard.md#teaching-a-worker-what-to-remember),
+copies C and D read all 500 steps but give opposite components the
+longer span. Can the compiler reuse a calculation without also changing
+which earlier steps receive a training signal? Check the permitted
+paths through shared parameters. Report the extra storage or work
+needed to reconstruct intermediate values. A cost warning must never
+shorten the requested span.
+
+**[Foresight](bac-review.md#configurable-foresight)** gives the author
+control over depth and candidate count. With four candidate sequences of
+six steps, a simple forecast that predicts one step at a time could evaluate
+24 steps per decision. Four choices at every branch would produce 4,096
+six-step paths. Those are different requests. Look for a way to compile the
+bounds once, batch the requested work and skip planning at decision time
+for actors with foresight off. Actual runtime depends on the prediction method.
+
+A [learned or authored world model](bac-review.md#learned-and-authored-world-models)
+can supply predictions for the same trained decision model. Keep forecasts
+separate from live state. Check that a rule written to predict one object's
+change does not force a copy of every world for every possible action.
+
+[Decision 11](bac-review.md#learning-from-imagined-experience) also lets a
+world model supply training examples. In the [nine-worker match](schoolyard.md#nine-workers-using-world-models-for-training-and-play),
+six workers use imagined experience and six use foresight. Four use both.
+Can the compiler plan the two uses independently? A worker with foresight
+off can still need predictions during a learning update. Check whether
+learners can reuse a forecast when the model version, permitted inputs,
+history and candidate actions agree. Preserve [draw identity](#determinism-within-a-seed)
+for any stochastic prediction. Never let imagined actions change live
+state, rewards or random draws.
+
+When [confidence affects training and play](schoolyard.md#four-ways-to-use-confidence),
+keep each estimate attached to the sequence that produced it. The learner
+might use a saved forecast while the actor consults a different model.
+Can the compiler reuse an estimate for the same forecast without running
+the predictor again? If only the learner needs confidence, avoid making
+the acting brain compute it. Inspecting an estimate gives other agents
+no new information.
+
+[Decision 10a](bac-review.md#teaching-one-part-of-a-brain) lets an author
+train one component of a saved brain. In the [three-worker match](schoolyard.md#one-trained-brain-three-workers),
+both copies start from the same save. Which parameters can each lesson
+update without changing a frozen component? Resolve that question at
+compile time. Can the copies share read-only weights while keeping updates,
+learner state and each worker’s memories independent? A frozen component
+can still supply inputs that a trainable component needs.
+
+In the [five-worker match](schoolyard.md#five-brains-competing-for-one-shift),
+C combines A’s world model and B’s decision model. D starts as a copy of
+C and trains both together. Check compatibility and record the sources
+when assembling C. Can the runtime reuse unchanged weights across A, B
+and C while D learns independently? Each worker still needs predictions
+from its own observations. Sharing weights alone cannot justify reusing
+another worker’s forecast.
+
+[Decision 13](bac-review.md#what-can-a-new-learner-inherit-when-the-reward-changes)
+distinguishes a compatible policy transfer from initialising a new brain.
+For the [deliberately weak player](schoolyard.md#training-a-deliberately-weak-player),
+check the parameter structure, action meanings and changed reward before
+training. These checks concern the saved brain and its destination.
+Keep them out of the per-tick decision. Report how the player behaved
+alongside its reward so the author can judge whether it fit the role.
+
+In the [four-worker comparison](schoolyard.md#four-brains-one-trained-model),
+suppose each worker sees all three rivals. A and C each predict three
+actions. B and C each infer three goals. That gives six forecasts of each
+kind. It need not require twelve separate model calls. Can the compiler
+plan the enabled outputs once, batch compatible work and avoid forecasting
+for D? Keep each observer’s history and permissions intact. A larger world
+with limited visibility should prompt a check for needless work on pairs
+that cannot see each other.
+
+With [nine workers](schoolyard.md#nine-brains-one-trained-model) and
+everyone visible, six brains predict actions for eight rivals each and six
+infer goals for eight rivals each. That gives 48 forecasts of each kind,
+half learned and half authored. The same decision model can serve all nine.
+Check whether the compiler can group compatible work without repeating
+the whole decision process for each rival. These counts describe outputs.
+They set no target for the number of model calls.
+
+In the [four-worker signalling example](schoolyard.md#four-brains-sending-and-interpreting-signals),
+four workers each send one symbol to one neighbour. That makes four
+deliveries. Sending to every other worker would make twelve. Can the
+compiler prepare the four declared links once and avoid visiting every
+possible pair each tick? Keep the cost of delivering a symbol separate
+from the cost of deciding what it means.
+
+In the [eight-worker trial](schoolyard.md#eight-brains-choosing-whom-to-tell),
+each worker can choose between two permitted contacts. That gives sixteen
+eligible sender and recipient pairs and eight deliveries. Can the compiler
+prepare the fixed contact lists once and leave each brain free to choose
+at runtime? Check that two senders choosing the same recipient can both
+reach it without one report silently overwriting the other.
+
+The [sixteen-worker trial](schoolyard.md#sixteen-brains-one-last-shift)
+tests **which actions can occur together**. Sending and requesting work
+are each legal for P1 and P2. The pair is legal only for P2. Checking
+each choice in isolation misses that constraint. Keep the trained model’s
+inputs and action meanings compatible across both variants. Check the
+choices actually taken and how they are recorded for learning.
+
+Can the compiler plan the allowed combinations once without making the
+model score every combination of ordinary action, recipient and symbol?
+Try the same idea with a robot that can move and grip together while two
+tools need the same hand. The example tests general action composition.
+It leaves the representation open.
+
+A [non-ML policy](bac-review.md#a-non-ml-policy-is-a-complete-brain) can
+run as a complete brain. Can the same declaration control a worker, teach
+a learner and then face it in a shared world? Compile its rules once.
+The author should have no need to copy them into a second teaching format
+or run an unused neural network on each decision.
+
+For [two students of the same policy](bac-review.md#one-teacher-two-learning-objectives),
+check the cost of using the same examples twice. Can the compiler identify
+the observations, actions and outcomes each learner needs, so one teacher
+run can serve both? If they use the same records, can each learner sample
+them independently without copying the entire history or changing the other
+learner’s priorities? The three competitors still need independent decisions.
+
+[Choose sources per learner](bac-review.md#who-learns-from-whom-during-play).
+If A learns from the teacher and B while B learns only from itself, can the
+compiler plan those selections once? Look for unnecessary copies of every
+participant’s history to every learner. Preserve the source of each example,
+including when several learners use it and when a learner changes sources.
+
+[Decision 12m](bac-review.md#who-teaches-the-student-after-a-swap)
+allows a source to name an agent, a brain copy or their exact pairing.
+In the [three-student comparison](schoolyard.md#three-students-follow-different-teachers-in-one-world),
+one East/B decision can teach all three students. After the swap, one
+East/C decision and one West/B decision each match a different student.
+Neither matches the third. Can the compiler prepare the selection rules
+once and use the recorded bindings as they change? Preserve the original
+pairing when decisions enter replay. A temporary lack of new examples
+should be visible to the author. The trainer cannot choose a substitute.
+
+For [replay during the swap](bac-review.md#can-a-student-replay-an-earlier-lesson-during-the-swap),
+separate the recorded pairing from any VFS condition on the current
+pairing. Check whether changing a binding forces a scan of every saved
+example. If the only changing fact is who controls East, the trainer
+can check that fact once per reassignment before sampling.
+
+When [two objectives use one example](bac-review.md#combining-objectives-for-one-student),
+look for work they can share. If both need the same inputs and model output,
+can a single evaluation serve both? Preserve any separate computations the
+objectives require. Changing the relative weights leaves the world’s reward
+rules intact. A student’s loss can train its teacher only through an
+[explicitly authorised connection](bac-review.md#can-a-students-loss-train-a-separate-teacher).
+
+[Each objective can have a different weight for each component](bac-review.md#which-objectives-can-change-each-component).
+In [Schoolyard](schoolyard.md#a-weight-that-changes-during-a-lesson), imitation
+can fade for the world model and stay constant for the decision model.
+A single weight for imitation across the whole brain cannot express this.
+Check for shared parameters that make the requested separation impossible.
+
+[Conditional freezing](bac-review.md#does-zero-teaching-weight-pause-the-optimiser)
+protects a component across every training path. A compiler can omit
+updates for a component frozen throughout a run. It must preserve any
+forecasts other components use. Zero teaching weights alone do not justify
+skipping an optimiser step. Record triggers for replay when later lessons
+need them. If the condition is
+“consulted the forecast”, reusing a cached forecast must count the same
+as computing it again. An unselected branch must leave the trigger alone.
+
+Apply [the same definition rule](#prefer-vfs-for-definitions) to every
+objective weight. Can the compiler resolve inputs and types once, fold
+constant floats and share a progress calculation across many weights?
+For [individual examples](schoolyard.md#practising-a-mistake-until-it-gets-easier),
+the learner can reuse recorded values. A weight that depends on current
+prediction error needs a fresh value when the model changes. Can it use
+the forecast already computed for the lesson?
+
+In the [confidence comparison](schoolyard.md#learning-to-change-a-confidence-score),
+both copies start with the same numerical loss. The compiler must preserve
+the distinct training paths even if both computations can share work.
+Check for a supported derivative on the requested path. If a path is
+impossible, identify the blocking operation before training. A valid
+derivative can still be zero on an individual example.
+
+In the [two-student lesson](schoolyard.md#only-west-can-train-the-teacher),
+the compiler can resolve the permitted connections once. Sharing the
+teacher’s calculation must preserve West’s training path and exclude
+East’s. Check the extra cost of keeping that calculation available until
+West’s signal reaches the teacher’s learner.
+
+**What did the lesson change?** To measure improvement, compare West’s
+forecast errors on the same held-out examples before and after practice.
+That change can inform a later lesson. It cannot by itself establish
+which part of the teacher’s behaviour caused the improvement.
+
+**Engineering note.** Differentiating a later result through West’s
+optimiser step would trace how changing the lesson could change what
+West learned. This can require retaining or recomputing intermediate
+training state. Decision 17 covers the live calculation in the current
+lesson. The earlier BAC designs reviewed here do not establish a recovery
+requirement for differentiation through optimiser steps.
+
+In [the random weight experiment](schoolyard.md#a-random-weight-each-turn),
+`uniform(0.0, 1.0)` has constant arguments but a fresh draw each turn.
+The compiler can resolve the [draw site](#determinism-within-a-seed) once.
+A training draw must leave the world’s random streams and the opponent’s
+selection draws untouched.
+
+Keep training inputs within the learner’s declared permissions
+([q64](../../docs/architecture/VFS.md), 1208). A measure computed across
+worlds must stay outside each worker’s observations and rewards.
+
+[Decision 7c](bac-review.md#learning-from-a-corrected-choice) gives one
+teacher decision two possible imitation targets. Can the learner reuse
+one evaluation of the student when both targets use the same inputs and
+outputs? Check that two targets do not force the runtime to copy the
+whole transition. A missing proposal must remain distinguishable
+from a proposal that matched the final action. Show which contributions
+were present and their effective weights. The precise treatment of
+missing targets in a batch remains a design question.
+
+[Decision 6](bac-review.md#choosing-a-goal-and-acting-on-it) separates
+selecting a goal from choosing actions to pursue it. In an example with
+one goal selection and six actions, check that the brain can retain the
+goal without running the selector six times or recording six selections
+for training. Keep completion checks as frequent as the author declares.
+A separate cooperating brain must still wait a tick to read a new goal,
+even if both brains share trained weights or run in the same batch.
+
+[Decision 14](bac-review.md#can-a-learned-arbiter-see-the-current-proposals)
+allows a learned arbiter to choose among this tick’s proposals. In the
+[two-copy match](schoolyard.md#two-copies-of-one-trained-arbiter), compile
+each copy’s permitted inputs once. East’s selection must wait for its
+rivals’ proposals. West can choose a proposer in parallel with its rivals
+when all inputs are already available. Both still need the selected
+proposal before acting. Avoid a second world observation. Check whether
+batching the two copies together makes unrelated decisions wait.
+
+Under the [decision pipeline](../../docs/architecture/BAC.md#3-target-the-brain-pipeline-target-not-built),
+the policy sees permitted observations and acts within world legality.
+A filter that suppresses work but permits rest must be able to distinguish
+those choices. Privileged training data cannot supply a hidden cue.
+
+[Decision 7](bac-review.md#when-a-rule-insists-on-a-forbidden-choice)
+puts exceptions in the author’s VFS condition. In [Schoolyard](schoolyard.md#an-exception-to-a-veto),
+compare the same two vetoes with a forced proposal and with exploration.
+Can both selection paths use the same remaining choices without rerunning
+the rules on each attempted draw? Retrying until a choice passes can loop
+forever when every action is vetoed. [What the learner can imitate](bac-review.md#learning-from-a-corrected-choice)
+after an intervention is a separate question. Q44 concerns competing brains.
+
+[Decision 7a](bac-review.md#when-no-choice-survives) requires the trainer
+to diagnose a missing choice when an agent must act. Prepare the links
+from compiled conditions to their declarations once. On failure, show
+[the actual state and competing rules](schoolyard.md#when-the-worker-cannot-choose)
+before they change. Check whether the trainer can explain the conflict
+without rebuilding every actor’s full history on every tick. Keep
+diagnostic information separate from the observations a brain may use.
+
+[Decision 7b](bac-review.md#an-author-specified-default-action) gives the
+author one instruction, “do this”. Bind the optional default to the
+compiled action once. Reuse the legality and veto results for the
+decision when that default is needed. Keep the source of the choice
+visible so a default cannot be mistaken for a learned strategy.
+
+A shared policy can serve two workers with separate observations, memory and
+experience. [Evolution](../../docs/architecture/BAC.md#45-evolution-belongs-in-the-box)
+also deserves the primitive test. A no-code requirement alone cannot establish
+that a whole selection strategy must be built in. Separate fitness, selection,
+retention and variation. Identify what general operations must efficiently
+access learned parameters.
+
+### What the student can observe
+
+[Decision 12a](bac-review.md#which-evidence-reaches-each-part-of-the-brain)
+lets each component take a different view of permitted inputs.
+Use [ordinary VFS masking](#masking-values-with-ordinary-vfs-expressions)
+to hide, select or transform them. Keep the original available to other
+authorised consumers. A signal’s sender, recipient and delivery time can
+stay fixed while the recipient’s components see different detail.
+Check whether the compiler can prepare compatible views of a single
+trained brain without copying the full observation per component.
+
+[Two students](schoolyard.md#two-students-with-different-observations)
+can learn from the same teacher even when their inputs differ.
+[Q29](../../docs/architecture/VFS.md) (403) sets exposure for the
+experiment. [Q64–65](../../docs/architecture/VFS.md) (1208–1214) keep
+access specific to the variable and observer and reserve declared
+privileged reads for training. Declare both workers’ views in one
+experiment. Keep the [level interface](../../docs/architecture/BAC.md#42-what-a-brain-declaration-must-carry-to-support-binding)
+(413–415) compatible with the brains bound to it.
+
+For A, use the demonstrator’s tiredness when training and A’s own
+tiredness during play. For B, use the same constant input in both.
+Keep the teacher’s choice on the training side. [Derived values and
+rewards](../../docs/architecture/VFS.md) (321–324) can reveal hidden
+information. Also check whether a changing list of legal actions,
+a state-dependent filter or an incoming signal reveals the answer.
+In this comparison, hold the legal choices fixed and omit those cues.
+
+Can the compiler plan the distinct inputs once and avoid constructing
+a full observation for B just to discard it? Even if B’s trained scores
+can be reused, its action selection, legal choices and random draws
+still belong to B. The [viewer](capability-map.md#observation-and-comparison)
+should distinguish what changed in the world from what reached each
+student.
+
+### What a brain reports
+
+[Decision 9](bac-review.md#what-a-decision-trace-can-show) gives the
+author a way to inspect a brain’s own account. Use the same decision
+identity for the [report and trace](schoolyard.md#why-did-the-worker-wait).
+Can a viewer follow the selected worker live and see the same report
+in a recording of that decision? A recording may omit a field. A brain
+may also have supplied no reason. Distinguish those cases from a
+reported reason that contradicts the facts.
+
+In the symbol example, the author can supply labels once. Can the
+runtime record a compact value only when needed and let the viewer
+resolve its label? Keep the reporting path separate from the actions
+available in the world. A worker keeps its action when a spectator
+views its report. Access for rivals still depends on the experiment’s
+declared observations and signals.
+
+### Delivery time and capacity
+
+In the [48-worker experiment](schoolyard.md#48-brains-one-world), recipient
+selection, sending and interpretation can each be authored or learned.
+Add two action rules and three delivery rules. Can an author declare
+the varying parts once and inspect the 2 × 2 × 2 × 2 × 3 combinations
+before running them? Requiring 48 copies of the full brain declaration
+would merit a review of the authoring primitives.
+
+For a concrete capacity check, use one recipient per send and at most one
+send per worker per tick. On the example grid without wrapping or obstacles,
+the longest orthogonal distance is 14 steps. The example delays are bounded
+by 1, 2 and 15 ticks respectively. With 16 senders in each group, at most
+16 × (1 + 2 + 15) = 288 deliveries can be in transit just after arrivals
+are removed and new sends are admitted. Delivered history, per-worker
+memory and model execution have separate costs. These numbers are specific
+to the example.
+
+Check whether compatible decisions can share model weights while preserving
+each worker’s information and history. Plan fixed work at compile time.
+If the hardware cannot accommodate the declared experiment, make the
+constraint visible. Dropping participants, shortening delays or moving
+workers to isolated worlds would change the experiment.
+
+### Compiler
+
+The [Compiler review](compiler-review.md) follows an experiment from the
+author’s files to a [standalone compiled experiment](compiler-review.md#what-the-recipient-gets).
+A recipient with a compatible installation can inspect the expanded
+declarations, choose a level and run it without the original pack.
+A [published original stays fixed](compiler-review.md#what-a-fork-changes).
+Remix it in an identifiable fork. Compare [the release paths](compiler-gap-analysis.md#running-without-the-original-pack)
+and [what this costs each audience](compiler-audience-matrix.md).
+
+[Templates](../../docs/architecture/PRIMITIVES.md#4-templates-target-not-built)
+are optional content. Resolve explicit versions, nested dependencies and
+overrides. Show the expansion. Trace errors to both the use and the definition.
+Equivalent expansions should have the same world meaning while retaining
+their own sources. [Cache identity](../../docs/architecture/COMPILER.md#9-identity-and-hashes)
+serves a different purpose. Under [q35](compiler-review.md#what-can-be-reused),
+a compatible build can reuse work when unchanged inputs move to another
+directory. Keep local source locations accurate. A cache hit alone
+cannot establish that a saved learner can resume.
+
+Use compilation to resolve stable references, check types and phase order,
+and plan repeated work. A missing required clock can be diagnosed before
+execution. Reject a default action that does not exist, pointing to the
+author’s declaration. For an action that exists but can become unavailable,
+the trainer must report the state if the default fails when needed.
+An event unseen in a short sample warrants a different
+[diagnostic](../../docs/architecture/COMPILER.md#7-check-versus-compile).
+The compiler must have no special path for a particular library or scenario.
+
+## Curriculum and the three layers
+
+This review uses John's five design subsystems. [Curriculum as Code](../../docs/architecture/CAC.md#1-why-a-subsystem)
+also has an earlier ruling (q45) calling it a sixth pillar. Keep its own
+compilation step and record. The grouping here leaves that decision intact.
+
+### Manual curricula
+
+[Decision 10](bac-review.md#reusing-demonstrations-from-an-earlier-run)
+lets an author select lessons for individual learners. In [Schoolyard](schoolyard.md#a-manual-curriculum),
+the teacher can be absent while a new student learns from earlier play.
+The author can reuse a lesson without changing the job, the workers or
+the rewards.
+
+| Author’s choice | Design consequence |
+| --- | --- |
+| Choose saved examples and order them before launch | Record the source and the planned order. Hand-picking the material does not make the run hand-steered. |
+| Plan a change of lesson before launch | BAC defines the learner, inputs and objective. Curriculum as Code governs stage changes within the compiled limits and preserves the brain interface (q45, q47–48, q51). |
+| Intervene during training | [Q49](../../docs/architecture/CAC.md#7-changing-a-run-by-hand) records the manual stage and marks the run as hand-steered. Record which lesson changed for which learner and when. |
+
+[Compiler decision 2](compiler-review.md#a-new-lesson-during-training)
+allows a new recording through a teaching input declared in advance.
+Check compatibility and permissions before admitting it. Save the
+exact selection, order and timing for resume. A new objective or
+input format outside the compiled plan needs compilation.
+
+A lesson can use selected decisions without losing the earlier observations
+a recurrent student needs for [context](bac-review.md#which-experience-trained-the-decision--br1-br2-ob2).
+Check compatibility before training. Could multiple students reference
+the same saved examples while using different targets, instead of copying
+a complete run for each learner? Keep the original examples identifiable
+when an author revises a lesson.
+
+### Scheduling and comparison
+
+The [execution and training review](execution-review.md) separates
+[continuing worlds](execution-review.md#learn-without-resetting-the-world),
+saves after complete ticks, [recorded world inputs](execution-review.md#give-the-world-a-recording)
+and recorded lessons. A [trial plan](execution-review.md#run-a-set-of-trials)
+can vary training seeds and incentives. [Validation](execution-review.md#choose-which-save-to-test)
+can select a checkpoint without using the final comparison worlds.
+See [the findings](execution-gap-analysis.md) and [three audiences](execution-audience-matrix.md).
+
+For [decision 3d](bac-review.md#changing-the-balance-during-training),
+check how a VFS weight function uses progress within a stage and how
+the curriculum changes stage when a measure crosses a threshold. A control
+can use a count of successful claims in Schoolyard or deliveries in
+Dispatch. The author supplies the measure. Can the compiler resolve the
+affected learner, source, objectives and components once? Record which
+stage applied and which values the weight functions returned.
+
+When a stage changes the reward for work itself, [the same two recorded
+moves](GAP_ANALYSIS.md#when-the-reward-changes-during-a-run) can be worth
+different amounts in replay. Preserve the separate reward terms required
+by q55 as well as the weights on the learner's objectives. In a continuing
+world the author can [advance that change on ticks or VFS events](execution-review.md#a-reward-change-without-an-episode-ending).
+Counting completed shifts lets two workers reach different incentives in
+the same number of turns.
+
+| Layer | Follow a change from one worker to two |
+| --- | --- |
+| Design | Declare the group and its binding. A separate experiment can change its population. For a change during training, compile every declared stage within the allowed bounds and preserve the brain interface (q47–48, q51). |
+| Execution and training | Apply the chosen roster and record any stage transition. Keep each world isolated. Attribute each attempt, outcome, reward and learning update. A policy that received no updates needs a different diagnosis from one that learned an unexpected strategy. |
+| Visualisation | [Inspect one turn](visualisation-review.md#follow-one-choice) from the spectator’s view and each worker’s permitted inputs. Preserve the legal choices at entry and the target and result of each action. |
+
+**Two further boundaries matter.** [Exposure](../../docs/architecture/VFS.md#44-exposure-by-level-target-not-built)
+is per experiment (q29). When comparing two versions that reveal different
+information, identify what changed and how the [physical comparison](../../docs/architecture/EXPERIMENTS.md#4-comparing-experiments)
+can hold the problem fixed. For a [studio handoff](../../docs/architecture/EXPORT.md#scope),
+preserve observations, units, actions, filtering, timing and the choice
+of which memories survive an episode reset.
+For a [camera observation](visualisation-review.md#give-an-agent-eyes),
+include the sensor’s pose, timing, projection and preprocessing.
+The developer owns the plugin and must be able to keep training the brain.
+Exact restoration of the original training history remains a separate question.

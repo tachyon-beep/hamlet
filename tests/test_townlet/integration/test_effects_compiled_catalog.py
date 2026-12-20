@@ -1,9 +1,11 @@
 """Integration tests for compiled effect catalog usage."""
 
 from pathlib import Path
+from shutil import copytree, ignore_patterns
 
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.compilers.effects import EffectsCompiler
 
 
 def test_effects_use_compiled_catalog_end_to_end():
@@ -22,31 +24,31 @@ def test_effects_use_compiled_catalog_end_to_end():
     env, step = start_named_action_episode(compiled, level="L0_effects", worlds=tuple(f"catalog-{i}" for i in range(4)))
 
     # Verify: Effect manager uses compiled catalog
-    assert env.effect_manager.catalog is compiled.compiled_effect_catalog
+    bound = env.effect_manager.catalog
+    assert bound == compiled.compiled_effect_catalog
 
     # Reset and step
     obs = step("WAIT").observations
     assert obs.shape == (4, env.observation_dim)
-
-    # Verify: Effects can be triggered (functional smoke test)
-    # (If affordances exist, effects should be executable)
+    assert env.effect_manager.catalog is bound
 
 
-def test_no_runtime_yaml_loading():
-    """Verify no runtime YAML loading for effects."""
-    # Setup: Compile config
-    config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "effects_smoke"
+def test_no_runtime_yaml_loading(tmp_path, monkeypatch):
+    """The bound effect programs work after the entire source pack moves."""
+    config_dir = copytree("configs/test/effects_smoke", tmp_path / "pack", ignore=ignore_patterns(".compiled"))
+    compiled = UniverseCompiler().compile(config_dir, use_cache=False)
+    config_dir.rename(tmp_path / "moved")
 
-    compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, use_cache=False)
+    def unexpected_rebuild(*args, **kwargs):
+        raise AssertionError("Binding or stepping recompiled an effect program")
 
-    # Create environment
+    monkeypatch.setattr(EffectsCompiler, "lower_catalog", unexpected_rebuild)
     env, step = start_named_action_episode(compiled, level="L0_effects", worlds=tuple(f"catalog-{i}" for i in range(4)))
-
-    # Verify: No effects.yaml read at runtime
-    # (If YAML was loaded, catalog would be different object)
-    assert env.effect_manager.catalog is compiled.compiled_effect_catalog
-    # Object identity check ensures no rebuild
+    catalog = env.effect_manager.catalog
+    assert catalog == compiled.compiled_effect_catalog
+    for _ in range(3):
+        step("WAIT")
+        assert env.effect_manager.catalog is catalog
 
 
 def test_effects_can_reference_item_vfs():
@@ -83,7 +85,7 @@ def test_effects_can_reference_item_vfs():
     env, step = start_named_action_episode(compiled, level="L0_smoke", worlds=tuple(f"catalog-{i}" for i in range(4)))
 
     # Verify: Effect manager uses compiled catalog with item effects
-    assert env.effect_manager.catalog is compiled.compiled_effect_catalog
+    assert env.effect_manager.catalog == compiled.compiled_effect_catalog
 
     # Smoke test: Reset environment (should not crash with item VFS effects)
     assert env._get_observations().shape == (4, env.observation_dim)
@@ -121,7 +123,7 @@ def test_effects_cascade_with_item_vfs():
     env, step = start_named_action_episode(compiled, level="L0_smoke", worlds=tuple(f"catalog-{i}" for i in range(4)))
 
     # Verify: Environment supports item VFS effects
-    assert env.effect_manager.catalog is compiled.compiled_effect_catalog
+    assert env.effect_manager.catalog == compiled.compiled_effect_catalog
 
     # Smoke test: Step environment (cascading effects should not crash)
     obs = step("WAIT").observations

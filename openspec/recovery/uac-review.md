@@ -1,0 +1,277 @@
+# Universe as Code recovery review
+
+**20 December 2026** · [Capability map](capability-map.md#world) · [Audience matrix](uac-audience-matrix.md)
+· [What runs in 0.2.1](uac-gap-analysis.md)
+
+**Can an experiment run without anyone winning?** Yes. An agent can
+have VFS state and a BAC reward calculated from that state through VFS.
+A complex world can have consequences nobody knows how to reduce to a
+win or loss. Neither the world nor the agent needs a verdict field.
+
+Start with [two people using Hamlet](uac-examples.md). One player adds
+five burger stores and watches two workers. An ML practitioner prototypes
+a bank widget with one agent, no map and no declared goal. The author
+can change the question, reward or stopping rule independently.
+
+Imagine training a deliberately weak chess opponent for a children's game.
+The child delivers checkmate. That event can settle the match, earn the
+model a reward under its teaching policy and count as a loss in the match
+record. A second measure can say whether the opponent met the designer's
+teaching goal. A loss alone proves little about that goal.
+
+| Question | Who defines it? | What the experiment can change independently |
+| --- | --- | --- |
+| What happened to whom? | Universe as Code (UAC) | The participants, legal moves, state changes and any named events under the rules |
+| What should stop now? | The experiment author | A VFS condition and the scope of the stop, independently of reward and ranking |
+| What did each brain value? | [Brain as Code (BAC)](bac-review.md#reward-functions-belong-to-brains) | A reward function expressed through VFS for each brain, including any shared terms |
+| What do I want to know? | Authored [measures](../../docs/architecture/EXPERIMENTS.md#3-measures) | The perspective, eligible population and reading, with a scoring rule only when judging results |
+| How does the learner update? | BAC and the trainer | Optimisation, learning objectives, their weights and the transformation of the training target |
+
+VFS supplies the common language for definitions. Strata supplies space,
+movement and clocks. The compiler checks the declarations together.
+A viewer must be able to trace a result without leaking spectator
+information to a worker.
+
+## Decisions from the walkthrough
+
+### 1. Define reward in BAC with VFS
+
+**John's decision · EX2, BR2, EX5, OB2, TR2–4.** The author can define
+the final reward the brain receives. Warn when a transformation loses
+the usual benefit of potential shaping, which can otherwise help learning
+without changing which policy is optimal.
+
+The historical name **Drive as Code** came from an early experiment in
+expressing reward through VFS primitives. That approach became common
+across Hamlet. The [December UAC document](../../docs/architecture/UAC.md#48-drive-dac-is-a-uac-surface)
+still puts reward inside world rules. In the recovered design the brain
+owns its reward function. The [runnable example](examples/schoolyard/learning.yaml)
+uses the `drive` declaration accepted by 0.2.1. Grouping declarations in
+one file cannot confer per-brain control on that release.
+
+**Try the same work shift three ways.** A shift adds 10 to the worker's
+money in every experiment. For this illustration, the brain gets 2 for
+work and 1 for novelty. Use a one-step learning target with no future term.
+
+| Configuration | Delivered reward, replay and report | Reward used in the training target |
+| --- | ---: | ---: |
+| Add both contributions | 3 | 3 |
+| Limit the delivered sum to 2 through VFS | 2 | 2 |
+| Deliver the sum and limit only the learner's target to 2 | 3 | 2 |
+
+Limiting the work term alone to 2 still gives 3 after novelty. The
+[historical comparison](uac-gap-analysis.md#what-was-removed-from-reward)
+explains why a replacement must have access to the combined value.
+Record the inputs, calculation and delivered result separately from
+the training transformation. Show the warning at compilation when
+possible and during trainer pre-run when the relevant settings are known.
+
+**Carry forward the existing choices.** Q3 and q40 allow individual and
+team credit. Q4 gives each trainable brain its discount. Q59 keeps
+curiosity with the learner. Q16 and q55 govern which terms are fixed
+and how a curriculum may change weights. Moving reward to BAC changes
+who owns the definition. It leaves those controls and the
+[replay requirement](GAP_ANALYSIS.md#when-the-reward-changes-during-a-run) intact.
+
+### 2. Name the ending and let the author judge it
+
+**John's decision · EX1, OB3, EX4, OB5.** Where the rules define a
+named ending, UAC records what happened and whom it concerns. No
+universal win, loss or compulsory participant score follows. Authors
+can use VFS to judge success for each perspective, ask a question
+without preferring either answer or omit scoring entirely.
+
+**Whose result is it?** Consider 500 players on one board. The rules
+say that Blue has been eliminated by Red. This settles Blue’s standing
+in that contest. Whether Red has won, Blue leaves play or the board
+resets depends on further authored rules. There may still be 499 players
+contending. The world has no single win or loss to distribute.
+
+The distinction matters even with two players. Chess rules can establish
+that Blue lost by checkmate. That result belongs to Blue, even if two
+brains advised Blue, control changed hands halfway through or Red used
+another copy of the same model. The author can ask which controller
+contributed to the loss. That requires the control history and a credit
+rule. Counting the model itself as both winner and loser loses the
+distinction.
+
+| Hold the play fixed | What can change? |
+| --- | --- |
+| Blue lost to Red under the rules. | A different BAC reward can encourage Blue to offer a child chances to win. The recorded loss stands. |
+| Blue received a positive reward. | A teacher can still judge the match too easy. A reward of either sign tells us only what that reward function paid. |
+| The world continues after Blue leaves. | One measure can count everyone who entered. Another can describe those still present. Preserve the population and time for each. |
+
+**What if there is no result to record?** Keep the state and its
+consequences. When another rule needs a fact, make it available through
+VFS. When only a spectator needs it, a reading can suffice. For example,
+an [optional leaderboard](uac-examples.md#schoolyard-with-two-workers)
+can rank the same workers in opposite orders under two operator-defined
+VFS expressions. Changing that display alone must preserve the decisions,
+world state and rewards. No custom Python or privileged scoring library
+is involved.
+
+**What follows for endings**
+
+- **Record the event.** Record which conditions held, when they held and
+  which event the declared resolution selected. Preserve the distinction
+  between an agent leaving, an episode ending and a run being interrupted.
+- **Assign credit.** Each brain can value that result differently. A
+  deliberately poor opponent can be the intended product. An unexpected
+  strategy calls for investigation only when there is evidence of a defect
+  or the author wants to change the objective.
+- **Measure it.** Keep the child's result, the opponent's result and a
+  teaching measure separate. The author decides whether a draw counts,
+  earns partial credit or falls outside a particular comparison. Record
+  the denominator and the handling of an empty selection.
+- **Handle a time limit.** A declared draw at the end of a round is a
+  real ending. A training cutoff can leave the simulated situation
+  unresolved. Treating one as the other changes what the learner can
+  infer about the next state.
+
+### A question with no preferred answer
+
+“Are all agents alive and mobile?” can be a live reading with no
+reward, ranking or termination attached. Let the author select the
+population, time and predicates. For example, count everyone who started
+this round. Filtering first to those still alive would hide a death.
+If members can leave, retain enough history to answer the question.
+Report an empty population according to the declared rule.
+
+- **Alive** might mean positive health, continued membership or another
+  authored condition. A world need not have health at all.
+- **Mobile** could mean able to change position now. A worker who stood
+  still by choice could still move. On a wrapped line a [legal full lap](strata-gap-analysis.md#passing-the-job)
+  consumed health and left the worker at the same coordinate.
+- **Immobile in an aspatial experiment** can mean that nobody has a
+  spatial move. The worker can still take a job. If the author means
+  unable to act, check the available actions separately. A [dispatcher](strata-review.md#who-is-in-the-yard)
+  can also be explicitly aspatial while workers move. No invented
+  positions, failed episodes or implicit survival scores follow.
+
+A measure can describe that state. A consumer that ranks runs or advances
+a curriculum needs an explicit criterion. A trainer can report how much
+reward a brain received. Calling the amount good or bad requires a
+comparison the author chose. See [what the compiler and viewer currently
+assume](uac-gap-analysis.md#can-i-just-observe-the-world).
+
+The example in [Schoolyard](schoolyard.md#one-worker-then-two) uses
+`saved_up` and `collapsed`. An author studying exhaustion might count
+collapses without changing the endings or pay. In the [release comparison](uac-gap-analysis.md#can-i-just-observe-the-world),
+I went further and reversed the reward for collapse. The evaluator
+reported 100% failure with either reward.
+
+### 3. Define stopping conditions through VFS
+
+**John's direction · EX1, EX2, AG1, EX3.** The experiment author can say
+“500 turns” or use a dynamic VFS predicate. The world supplies the facts
+needed to evaluate that rule. Success, loss, leader position and reward
+carry no automatic instruction to set `done`.
+
+**Define a condition once and choose what uses it.** Because BAC reward
+functions use VFS, the operator can deliberately tie a payment to the
+same condition that ends an episode. In this example both read the
+same committed value. Authors can also [save an earlier answer](design-review.md#reuse-a-named-predicate-or-save-its-answer)
+for use later in the turn. Preserve a shared draw when the predicate
+depends on a seeded value.
+A different brain can ignore it. The [bank example](examples/transaction-alerts/README.md#use-one-condition-for-stopping-and-reward)
+shows three choices. Pay when an ending is selected, while a condition
+holds, or each time it becomes true. These can give different rewards.
+
+**Separate the trigger from the scope.** A worker reaching 100 could
+update a display, finish that worker's participation or end the episode.
+The author can choose any of those consequences independently. Keep
+[per-instance departure](../../docs/architecture/AGENTS.md#L315-L322)
+distinct from stopping a world or a training run.
+
+**A permission can differ from a trigger.** “Stop when the queue empties”
+can fire every time it empties. “When asked to stop, finish the queue”
+also needs a pending request. Both are ordinary predicates. The
+[examples](uac-examples.md#what-makes-an-experiment-stop) illustrate how
+to count turns, handle a sampling cutoff and preserve the reason for
+stopping. The [bank trial](uac-gap-analysis.md#who-decides-when-to-stop)
+reached 500 or 503 turns depending on the predicate.
+
+## Working through the original design
+
+### Start with one worker
+
+[UAC's authoring test](../../docs/architecture/UAC.md#2-the-authoring-test-uac-must-pass)
+asks for one worker, three bounded values, a job and a bed. Start with the
+[editable pack](examples/schoolyard/) and change one number. The author
+should be able to see the consequences without writing a learner from scratch.
+The first [two-worker milestone](README.md#first-milestone-after-recovery)
+adds a participant to the same world.
+
+Q17 requires both a named versioned starter expanded visibly by the
+compiler and a way to write its full files for editing. Q10, q14 and
+q60–61 preserve composition from ordinary primitives. A starter can
+supply the learner and evaluation settings. The author can inspect and
+replace them. No starter or library can enable an advanced operation on
+the author's behalf.
+
+### Follow one action through the world
+
+An open job can accept applications that a worker cannot afford.
+A worker can choose to avoid a legal job. A paid shift can still be
+interrupted. Preserve the facts needed to distinguish these events.
+
+| Point in the decision | What the author needs to control |
+| --- | --- |
+| Offer | Which targets are available and what each actor can see |
+| Choose | Which eligible target the actor means, even when several occupy one place or there is no map |
+| Resolve | What still qualifies, what the actor attempted and which request succeeded |
+| Continue | Whether commitment persists, what each elapsed tick costs and what can interrupt progress |
+| Settle | When to pay, release a reservation or refund a deposit exactly once |
+
+Q13 treats a named interaction such as a bed as a composition of a
+passive group, available actions and conditions. The reusable need is
+tracking a commitment across ticks. [The interrupted shift](uac-gap-analysis.md#an-interrupted-shift)
+shows that a deposit and refund can already be authored. The recipe
+also works for a machine reserving an input while processing a batch.
+
+**Keep time and choice distinct.** A three-tick task can exist in a
+world with no day or night. Charging once at the start, continuing while
+the actor stays in place and requiring a fresh choice each tick are
+different experiments. An older name, `dual`, cannot tell us which an
+author intended. Requiring a second decision merely to select a target
+can change a game when the window closes on the next tick.
+
+### Follow an object past its owner
+
+A transferable tool can belong to one list, appear on a second list
+and be physically attached to a worker. Removing one reference must
+not silently select the fate of the others. A study of scarcity could
+leave a tool in place and let two workers independently remember it.
+A study of possession could move the same tool into an exclusive bag.
+The author supplies the policy.
+
+Ask what happens when a container expires. Does the author want its
+contents released, retained elsewhere or destroyed? A second reference
+can keep an item accessible. A surviving object without any remaining
+path to it can still consume capacity. Check each outcome independently.
+[Collection and placement evidence](uac-gap-analysis.md#creating-and-carrying-objects)
+also tests whether a printer can create a ticket for an inbox when
+there is no space on the floor.
+
+### Follow a temporary effect
+
+Start two identical tools and put a visible effect on only one. Swap
+the target without moving either tool. If the author discloses that
+relationship, can a worker identify which tool will wear out first?
+If the author hides it, can a spectator still explain the difference?
+
+Check initial application, reapplication, scheduled work, interruption
+and expiry separately. The author may want to charge for attempting
+an effect or only for a successful application. When a declared budget
+is full, the outcome of that attempt matters. A timer alone cannot
+say which application succeeded or who received it.
+
+## What belongs in the recovery decision
+
+The [first comparison](uac-gap-analysis.md) identifies working slices,
+losses and unverified cases. The decisions above establish target
+behaviour. They do not assign every missing feature to recovery.
+Keep the independent-world fix. Preserve one-worker authoring and
+check each historical loss against a working alternative before retiring
+its old spelling. The earlier [architecture review](architecture-review.md)
+remains a record of the documents at the original review commit.

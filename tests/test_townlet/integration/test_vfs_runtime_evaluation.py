@@ -47,23 +47,20 @@ def test_mark_and_sweep_evaluates_unexposed_authored_expressions(tmp_path):
     compiler = UniverseCompiler()
     compiled = compiler.compile(config_dir, use_cache=False)
 
-    # Track which variables are evaluated
+    # Bind once before observing a tick so the reset cannot satisfy the assertion.
+    env, step = start_vector_action_episode(compiled, level="L0_effects", worlds=("a", "b", "c", "d"))
+    assert env.vfs_profiles == compiled.compiled_vfs_profiles
     evaluated_vars = []
     original_evaluate = VFSEvaluator.evaluate_global_profile
 
     def track_evaluation(self, profile, vfs_state, marks=None, device=None, **kwargs):
         """Track which variables are evaluated."""
         result = original_evaluate(self, profile, vfs_state, marks, device, **kwargs)
-        if profile is compiled.compiled_vfs_profiles.global_profile:
+        if profile is env.vfs_profiles.global_profile:
             evaluated_vars.extend(result.keys())
         return result
 
     with patch.object(VFSEvaluator, "evaluate_global_profile", track_evaluation):
-        # Create environment
-        env, step = start_vector_action_episode(compiled, level="L0_effects", worlds=("a", "b", "c", "d"))
-
-        # Exercise: Step environment
-        evaluated_vars.clear()  # Clear any evaluation from reset
         step(torch.full((4,), env.action_ids["WAIT"]))
 
     assert compiled.vfs_evaluation_marks is not None

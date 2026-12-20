@@ -246,9 +246,11 @@ def test_v3_moving_or_reordering_declarations_rerolls_nothing(tmp_path: Path) ->
     members.insert(0, a_two)
     agent = next(row for row in data["groups"]["groups"] if row["kind"] == "agent")
     data["groups"]["groups"].remove(agent)
+    data["groups"]["fragment_order"] = {"groups": 20}
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     (moved_pack / "aaa").mkdir()
     early = {"groups": {"version": "1.0", "traits": {}, "member_traits": {}, "groups": [agent]}}
+    early["groups"]["fragment_order"] = {"groups": 10}
     (moved_pack / "aaa" / "early.yaml").write_text(yaml.safe_dump(early, sort_keys=False))
     assert _same(base, _trajectory(_compile(moved_pack), V3_VARS, num_agents=3, steps=6))
 

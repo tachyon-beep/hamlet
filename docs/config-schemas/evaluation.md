@@ -82,6 +82,20 @@ and episode history. Match world ID and episode sequence across policies with
 the same evaluation seed, physical declarations and episode cap. A live viewer
 continues to project the checkpoint's actual training worlds.
 
+With `mc_dropout`, each successful request for a decision in a live world
+gets a fresh sample, even on the same observation and tick. Masks depend on
+the evaluation seed, world ID, episode sequence, that world's selection
+count and the layer, recurrent boundary and feature. Paused or completed
+worlds, rejected selections and inspection consume no samples. Greedy
+evaluation disables dropout. Training updates retain their own random state.
+
+Exploration still draws once per decision tick. Both exploration and
+simulation use the evaluation seed for held-out episodes and the checkpoint's
+training seed for live projection. Changing the viewer's seed can therefore
+change dropout without changing the projected worlds. The network processes
+rows in a stable world order and returns them in the declared order. Compare
+exact values on the same device and execution setup.
+
 Curiosity starts `fresh` or from a `source_snapshot`. A snapshot requires the
 training device.
 A shared snapshot copies the shared provider. For a per-world snapshot pass
@@ -97,6 +111,13 @@ and the `curiosity_source_world_ids` override. Run concurrent training and
 evaluation in separate processes.
 
 ## Report identity
+
+The report and the viewer's `episode_start` message record `randomness`.
+`simulation_seed` covers world commands and exploration. `dropout_seed`
+identifies the policy seed for Monte Carlo dropout. `command_domain`,
+`selection_domain` and `dropout_domain` identify the sampling schemes.
+Constant actions have no selection domain. Policies without Monte Carlo
+dropout have no dropout domain or seed. Those fields are null.
 
 `evaluation_worlds_hash` identifies the ordered experiment roster.
 `evaluation_hash` identifies the authored protocol. Editing these declarations
@@ -124,7 +145,7 @@ live decisions, including the final transition.
 
 ## Episode results
 
-In `policy-evaluation-v9`, each entry in `worlds` covers one episode for one
+In `policy-evaluation-v10`, each entry in `worlds` covers one episode for one
 world. `survival_steps` counts the steps it took, including the final step.
 The first terminal to win in that world determines its result, even if other
 worlds keep running or the terminal fires on the last permitted step.

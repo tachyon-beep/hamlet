@@ -42,6 +42,15 @@ class MetadataCompiler:
         """Affordance metadata derived from per-level affordances.yaml."""
         return AffordanceMetadata(affordances=tuple(AffordanceInfo(id=aff.name, name=aff.name) for aff in affordances.affordances))
 
+    def provenance_versions(self) -> dict[str, str]:
+        """The version fields recorded both on the artifact and in its cache fingerprint."""
+        return {
+            "compiler_version": self._compiler_version,
+            "python_version": sys.version.split()[0],
+            "torch_version": torch.__version__,
+            "pydantic_version": pydantic.__version__,
+        }
+
     def build_universe_metadata(
         self,
         raw: ParsedPack,
@@ -53,18 +62,16 @@ class MetadataCompiler:
         provenance_id: str,
     ) -> UniverseMetadata:
         """Construct the pack-scope UniverseMetadata summary."""
+        summary = self.derive_universe_summary(raw, all_levels, experiment_dir=experiment_dir)
+        summary.update(self.provenance_versions())
         return UniverseMetadata(
-            **self.derive_universe_summary(raw, all_levels, experiment_dir=experiment_dir),
+            **summary,
             schema_version=self._schema_version,
-            compiler_version=self._compiler_version,
             compiled_at=datetime.now(UTC).isoformat(),
             config_hash=config_hash,
             config_mtime=config_mtime,
             provenance_id=provenance_id,
             compiler_git_sha=self._get_git_sha(),
-            python_version=sys.version.split()[0],
-            torch_version=torch.__version__,
-            pydantic_version=pydantic.__version__,
         )
 
     @staticmethod

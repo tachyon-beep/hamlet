@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from townlet.effects.context import ExecutionContext
     from townlet.effects.manager import ActiveEffect, EffectManager
     from townlet.effects.scheduler import ScheduledItem, Scheduler
+    from townlet.effects.streams import CommandCursors
     from townlet.items.instance import ItemInstance, SpatialParent
     from townlet.items.manager import ItemManager, WorldItemState
     from townlet.vfs.collections import CollectionSnapshot
@@ -43,9 +44,12 @@ def permission_denial_rng(context: ExecutionContext) -> Iterator[None]:
     stream = context.rng
     streams = context.streams
     world = None
+    cursor = None
     if stream is None and streams is not None:
         world = context.world_row()
         stream = streams.world_rngs.get(world)
+        if world in streams.cursors:
+            cursor = streams.cursors[world].copy()
     before = None
     if stream is not None:
         before = stream.get_state()
@@ -61,6 +65,11 @@ def permission_denial_rng(context: ExecutionContext) -> Iterator[None]:
             stream.set_state(before)
         elif streams is not None and world is not None:
             streams.world_rngs.pop(world, None)
+        if streams is not None and world is not None:
+            if cursor is None:
+                streams.cursors.pop(world, None)
+            else:
+                streams.cursors[world] = cursor
         torch.set_rng_state(cpu_rng)
         if cuda_rng is not None:
             torch.cuda.set_rng_state_all(cuda_rng)
@@ -266,6 +275,7 @@ class EffectAdmissionSnapshot:
     cuda_rng: list[torch.Tensor] | None
     world_rngs: dict[int, torch.Generator]
     world_rng_entries: dict[int, tuple[torch.Generator, torch.Tensor]]
+    command_cursors: dict[int, CommandCursors]
 
     @classmethod
     def capture(
@@ -295,6 +305,7 @@ class EffectAdmissionSnapshot:
             cuda_rng=torch.cuda.get_rng_state_all() if torch.cuda.is_initialized() else None,
             world_rngs=manager.streams.world_rngs,
             world_rng_entries={world: (generator, generator.get_state()) for world, generator in manager.streams.world_rngs.items()},
+            command_cursors={world: cursor.copy() for world, cursor in manager.streams.cursors.items()},
         )
 
     def restore(self) -> None:
@@ -326,6 +337,8 @@ class EffectAdmissionSnapshot:
         if self.cuda_rng is not None:
             torch.cuda.set_rng_state_all(self.cuda_rng)
         self.manager.streams.world_rngs = self.world_rngs
+        self.manager.streams.cursors.clear()
+        self.manager.streams.cursors.update(self.command_cursors)
         self.world_rngs.clear()
         for world, (generator, state) in self.world_rng_entries.items():
             generator.set_state(state)

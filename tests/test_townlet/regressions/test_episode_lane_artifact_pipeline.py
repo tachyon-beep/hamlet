@@ -394,13 +394,25 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "field", ("completed_live_agent_steps", "vfs_random_state", "completed_boundary_key", "manifest_digest", "world_episode_seqs")
+    "field",
+    (
+        "completed_live_agent_steps",
+        "vfs_random_state",
+        "completed_boundary_key",
+        "manifest_digest",
+        "world_episode_seqs",
+        "command_draw_domain",
+        "missing_domain",
+        "missing_rng",
+        "version",
+    ),
 )
 async def test_observer_refuses_contradictory_completed_checkpoint_before_publication(persisted_run, tmp_path, monkeypatch, field):
     runner = persisted_run.runner
     publication = select_latest_checkpoint(runner.checkpoint_dir, run_id=runner.training_run.run_id)
     assert publication is not None and publication.next_episode == 2
     source = publication.path
+    accepted = source.read_bytes()
     # Re-saved on the training device: only the named field may contradict the source.
     payload = torch.load(source, weights_only=False)
     assert payload["native_boundary"]["kind"] == "COMPLETED"
@@ -417,6 +429,18 @@ async def test_observer_refuses_contradictory_completed_checkpoint_before_public
     elif field == "manifest_digest":
         payload["native_boundary"]["world_state"][field] = "0" * 64
         expected = "world snapshot declaration"
+    elif field == "command_draw_domain":
+        payload[field] = "world-cursor"
+        expected = "command_draw_domain"
+    elif field == "missing_domain":
+        del payload["command_draw_domain"]
+        expected = "command_draw_domain"
+    elif field == "missing_rng":
+        del payload["native_boundary"]["rng_state"]
+        expected = "rng_state"
+    elif field == "version":
+        payload[field] -= 1
+        expected = "Unsupported checkpoint version"
     else:
         payload["population_state"]["vector_step_progress"]["accepted_identity"][field][0] += 1
         expected = "disagree with the last closed world episode"
@@ -446,6 +470,7 @@ async def test_observer_refuses_contradictory_completed_checkpoint_before_public
         with pytest.raises(ValueError, match=expected):
             await server._check_and_load_checkpoint()
         assert server.current_checkpoint_path is None
+        assert source.read_bytes() == accepted
         assert server.env.vfs_random_state() == vfs
         assert random.getstate() == python_rng and torch.equal(torch.get_rng_state(), torch_rng)
         for key, tensor in server.population.q_network.state_dict().items():

@@ -315,8 +315,8 @@ Determines where the effect can attach and what context is available to commands
 
 Everything an effect does lands in its own world only: globals and agent variables, meters
 included (bare `X`; an agent variable's write is its world's agent's row), `for_each: all_agents` (its world's agents —
-under S1 the one agent), `spawn_item` (into its world) and sampling (`sample`, `uniform()`, `normal_dist()`, which draw from the
-world's own random stream, seeded from the run seed, world and episode). A global- or
+under S1 the one agent), `spawn_item` (into its world) and [sampling](#command-draws).
+A global- or
 affordance-scoped effect reads and writes its world's agent by the same bare spellings an
 agent-scoped effect uses (S1: a world has one agent). When a world's agent is done, that world's effects write
 nothing (the env ticks effects under the live mask, as VTC rules are masked), so a persistent
@@ -762,6 +762,65 @@ Effects execute commands at lifecycle stages (on_spawn, on_tick, on_despawn, on_
 | `parallel` | Run branches with disjoint writes. |
 | `delay` | Schedule a command list for a later point in the same episode. |
 | `sample` | Draw from a distribution and store the result. |
+
+### Command draws
+
+Use `sample` to store a result or `let` to bind one result for the rest
+of the command list. These two writes receive the same value.
+
+```yaml
+- let: roll
+  value: "uniform()"
+- modify: first
+  value: "roll"
+- modify: second
+  value: "roll"
+```
+
+Writing `uniform()` separately in each command gives two independent draws.
+Calls inside **one operand** share an ordered sequence. Each parameter of
+`sample` has its own sequence, separate from the distribution draw.
+The probabilities of a categorical sample use their declared positions.
+
+For example, run `ROLL` then `BED` in one world and `BED` twice in another.
+Append this spare command to `ROLL`, where `scratch` is an unused writable
+float. At the same seed and with the same actions, the original roll and
+every bed draw in both worlds stay identical.
+
+```yaml
+- sample: uniform
+  params: {min: 0.0, max: 1.0}
+  store_in: scratch
+```
+
+The compiler identifies an action, affordance, item program or effect by
+name and hook. Within that pipeline it distinguishes the route through
+nested commands and the operand being evaluated. Moving a file leaves these
+identities intact.
+
+Repeated sites on one route are numbered in authored order within their
+own group.
+
+- Two `sample` commands using the same distribution and `store_in` target
+  on that route are successive occurrences, even with different parameters.
+  Editing `min` can change the resulting value while preserving the random
+  numbers used for `max` and for the distribution itself. An intervening
+  sample to another target has its own count.
+- Two identical `if` conditions on that route are successive occurrences,
+  even when their bodies write different variables. Adding a command to a
+  body leaves the guard's draw alone. Nesting the same guard under another
+  branch gives it a separate count.
+
+Inserting an earlier occurrence in the same group shifts the later ones.
+Use distinct named results when each draw needs a stable identity of its own.
+
+Execution uses the simulation seed, world ID, accepted episode sequence,
+tick, site, bound subject and invocation count at that site and subject.
+A new occupant of the same item slot is a different subject. Effect hooks
+distinguish instances. A delay evaluates its tick count when scheduled.
+The block keeps its scheduling history and draws at execution time.
+An effect duration draws on creation or renewal. Merging preserves the timer.
+An admission rolled back after a denied write also restores its draws.
 
 ### `modify` Command
 

@@ -74,6 +74,8 @@ class ActiveEffect:
     spawn_step: int  # When it was created
     observable: bool  # Whether the effect is exposed in observations
     effect_index: int = -1  # Stable integer ID for observation encoding
+    # Independent of the global allocation order of other effect types in this world.
+    draw_instance: tuple[int, int] | None = None
 
     def __post_init__(self) -> None:
         self.intensity = require_float32(self.intensity, field=f"active effect {self.effect_id!r} intensity")
@@ -118,6 +120,7 @@ class _SpawnTarget:
     target_entity_id: int
     world: int
     intensity: float
+    draw_instance: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -472,6 +475,16 @@ class EffectManager:
         # Interrupt hooks can themselves spawn effects. Allocate the final ID only
         # after they execute, preserving the successful path's allocation order.
         active.instance_id = (self.world_ids[world], self.next_instance_ids[world])
+        subject: tuple[int, ...]
+        if scope == EffectScope.ITEM:
+            # Engine-owned items can be addressed directly within an explicit
+            # world. The VFS instead interleaves worlds in one flat item arena.
+            subject = (target_entity_id if vfs_registry is None else target_entity_id % vfs_registry.items_per_world,)
+        elif scope == EffectScope.AFFORDANCE:
+            subject = (target_entity_id,)
+        else:
+            subject = ()
+        active.draw_instance = (current_step, self.streams.next_ordinal(world, current_step, f"effect:{effect_id}", subject))
         self.next_instance_ids[world] += 1
         self._add_to_scope(active)
         if spawn_context is not None and effect_def.on_spawn and self.command_executor is not None:

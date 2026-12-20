@@ -12,6 +12,7 @@ import pytest
 import yaml
 
 import townlet.universe.compiler as compiler_module
+from townlet.config.resolved_launch import resolve_launch
 from townlet.demo.presentation import build_bar_roster
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -62,10 +63,11 @@ def test_typed_family_views_survive_pack_defaults_replacements_and_cache(tmp_pat
 
 def test_typed_family_access_rejects_an_unrelated_declaration(tmp_path: Path) -> None:
     compiled = UniverseCompiler().compile(_copy_experiment(tmp_path), use_cache=False)
-    compiled.family_values["variables"] = compiled.actions
+    # Inject an internal fault. Edits to a public family view are isolated.
+    compiled._family_values["variables"] = compiled.actions
     with pytest.raises(ValueError, match="variables.*VariablesConfig"):
         _ = compiled.declared_variables
-    compiled.family_values["effects"] = compiled.actions
+    compiled._family_values["effects"] = compiled.actions
     with pytest.raises(ValueError, match="effects.*EffectsConfig"):
         _ = compiled.declared_effects
 
@@ -316,6 +318,62 @@ def test_cache_rejects_a_float_line_number_equal_to_the_authored_integer(tmp_pat
     assert served.origin.location == original.get_level("L0_test").level_expressions[site].origin.location
 
 
+def test_cache_relocates_non_expression_source_marks_after_edit(tmp_path: Path) -> None:
+    pack = _copy_experiment(tmp_path)
+    compiler = UniverseCompiler()
+    initial = compiler.compile(pack)
+    key = "levels/L0_test/run:identity.seed"
+    path = initial.source_map.origins[key].path
+    path.write_text("# Revised seed guidance\n" + path.read_text())
+    current = compiler.compile(pack, use_cache=False)
+    payload = initial.to_dict()
+    payload["metadata"] = current.to_dict()["metadata"]
+    artifact = compiler.cache_artifact_path(pack, current.metadata.provenance_id)
+    artifact.write_bytes(msgpack.packb(payload, use_bin_type=True))
+    assert compiler.cache_staleness(CompiledUniverse.load_from_cache(artifact), pack)
+    assert current.source_map.origins[key] != initial.source_map.origins[key]
+    for restored in (compiler.compile(pack), CompiledUniverse.load_from_cache(artifact)):
+        assert restored.source_map.origins[key] == current.source_map.origins[key]
+        assert compiler.cache_staleness(restored, pack) == []
+
+
+def test_malformed_cache_timestamp_cannot_prevent_recompile(tmp_path: Path) -> None:
+    pack = _copy_experiment(tmp_path)
+    compiler = UniverseCompiler()
+    fresh = compiler.compile(pack)
+    path = compiler.cache_artifact_path(pack, fresh.metadata.provenance_id)
+    payload = fresh.to_dict()
+    payload["metadata"]["config_mtime"] = "yesterday"
+    path.write_bytes(msgpack.packb(payload, use_bin_type=True))
+    rebuilt = compiler.compile(pack)
+    assert rebuilt.metadata.config_mtime == fresh.metadata.config_mtime
+    assert compiler.cache_staleness(CompiledUniverse.load_from_cache(path), pack) == []
+
+
+@pytest.mark.parametrize("field", ["compiler_version", "python_version", "torch_version", "pydantic_version"])
+def test_cache_rebuilds_when_a_recorded_version_contradicts_the_current_provenance(tmp_path: Path, field: str) -> None:
+    pack = _copy_experiment(tmp_path)
+    compiler = UniverseCompiler()
+    fresh = compiler.compile(pack)
+    artifact = compiler.cache_artifact_path(pack, fresh.metadata.provenance_id)
+    payload = fresh.to_dict()
+    payload["metadata"][field] = "obsolete"
+    artifact.write_bytes(msgpack.packb(payload, use_bin_type=True))
+    stored = CompiledUniverse.load_from_cache(artifact)
+    assert any(field in reason for reason in compiler.cache_staleness(stored, pack))
+    for restored in (compiler.compile(pack), CompiledUniverse.load_from_cache(artifact)):
+        assert getattr(restored.metadata, field) == getattr(fresh.metadata, field)
+        assert compiler.cache_staleness(restored, pack) == []
+
+
+def test_cache_freshness_ignores_a_commit_that_left_the_sources_unchanged(tmp_path: Path) -> None:
+    pack = _copy_experiment(tmp_path)
+    compiler = UniverseCompiler()
+    payload = compiler.compile(pack).to_dict()
+    payload["metadata"]["compiler_git_sha"] = "f" * 40
+    assert compiler.cache_staleness(CompiledUniverse.from_dict(payload), pack) == []
+
+
 def test_config_hash_includes_relative_yaml_paths(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
     original_hash = DeclarationStore.discover(config_dir).config_hash()
@@ -404,6 +462,42 @@ def test_cache_write_refuses_source_changed_after_discovery(tmp_path: Path, monk
     assert not list((config_dir / ".compiled").glob("*.msgpack"))
 
 
+@pytest.mark.parametrize("cached", [False, True])
+def test_launch_never_pairs_old_origins_with_new_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cached: bool) -> None:
+    pack = _copy_experiment(tmp_path)
+    reference = UniverseCompiler().compile(pack, use_cache=cached)
+    level = "L0_test"
+    key = f"levels/{level}/run"
+    old = (pack / key).with_suffix(".yaml")
+    moved = old.with_name("relocated.yml")
+    discover = DeclarationStore.discover
+
+    def edit_after_selection(cls, root):
+        snapshot = discover(root)
+        if not moved.exists():
+            source = yaml.safe_load(old.read_text())
+            source["run"]["identity"]["seed"] = 41
+            old.rename(moved)
+            moved.write_text("# changed during launch\n" + yaml.safe_dump(source, sort_keys=False))
+        return snapshot
+
+    monkeypatch.setattr(DeclarationStore, "discover", classmethod(edit_after_selection))
+    try:
+        launch = resolve_launch(pack, level_name=None)
+    except CompilationError as exc:
+        assert [issue.code for issue in exc.issues] == [ErrorCode.CONFIG_CHANGED]
+    else:
+        assert launch.declaration_origins[key] == launch.compiled.source_map.lookup(key) == f"{old}:1"
+        assert launch.compiled.resume_hash_for_level(level) == reference.resume_hash_for_level(level)
+        assert launch.compiled.get_level(level).run.identity.seed == reference.get_level(level).run.identity.seed
+    assert moved.exists()
+    updated = resolve_launch(pack, level_name=None)
+    assert updated.declaration_origins[key] == updated.compiled.source_map.lookup(key) == f"{moved}:2"
+    assert updated.compiled.get_level(level).run.identity.seed == 41
+    assert updated.compiled.resume_hash_for_level(level) != reference.resume_hash_for_level(level)
+    assert len(list((pack / ".compiled").glob("*.msgpack"))) == int(cached)
+
+
 @pytest.mark.parametrize("dependency", ["sys", "torch", "pydantic", "pydantic_core", "yaml", "msgpack", "numpy", "pyparsing"])
 def test_dependency_upgrade_invalidates_warm_cache_without_changing_pack_identity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dependency: str
@@ -473,6 +567,7 @@ def test_compile_recovers_from_corrupted_cache(tmp_path: Path, monkeypatch: pyte
         "compiled_vfs_profiles",
         "compiled_effect_catalog",
         "vfs_evaluation_marks",
+        "source_map",
         "all_levels",
     ],
 )

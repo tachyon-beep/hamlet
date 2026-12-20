@@ -718,7 +718,9 @@ def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(mon
     assert (env.global_tick, env.time_of_day) == (0, 0)
     manager = env.effect_manager
     assert manager is not None and manager.command_executor is not None
-    assert manager.catalog is universe.compiled_effect_catalog
+    catalog = manager.catalog
+    other = universe.compiled_effect_catalog
+    assert catalog == other and catalog is not other
     scheduler = manager.scheduler
     assert scheduler is not None and scheduler.time_enabled
     runtime = env._reward_calculator._runtime
@@ -744,6 +746,7 @@ def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(mon
     for tick in range(1, 5):
         assert rig.wait().physical_tick == tick
     assert (env.global_tick, env.time_of_day, scheduler.current_tick) == (4, 4, 3)
+    assert manager.catalog is catalog
     assert env.step_counts.tolist() == [4, 4]
     assert env.vfs_registry.get("is_digesting", reader="engine").tolist() == [False, False]
     assert not pending_items(scheduler)

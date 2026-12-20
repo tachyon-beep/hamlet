@@ -38,7 +38,7 @@ from townlet.vfs.namespace import SPAWN_PREDICATE, Namespace, bind_reads
 from townlet.vfs.registry import item_row_world
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
-from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.evaluator import FoldedEvaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.references import ENTITY_NAMES
 
@@ -706,7 +706,8 @@ class ItemManager:
 
         frame = Frame(self.num_worlds, ())
         context = SpawnPredicateReads.context(frame=frame, registry=self.vfs_registry, device=self.device)
-        values = Evaluator(frame, context).settled_live(rule.when_ast, site=f"spawn predicate for {rule.item_type}", live=live)
+        evaluator = FoldedEvaluator(frame, context, self.vfs_registry.program_literals)
+        values = evaluator.settled_live(rule.when_ast, site=f"spawn predicate for {rule.item_type}", live=live)
         if tuple(values.shape) != (self.num_worlds,):
             raise RuntimeError(
                 f"Spawn predicate {rule.when!r} for {rule.item_type!r} produced shape {tuple(values.shape)}; "

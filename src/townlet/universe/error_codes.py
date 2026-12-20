@@ -133,12 +133,21 @@ class ErrorCode(StrEnum):
     COMPILER_WARNING = "COMPILER_WARNING"
     TOKEN_CENSUS = "TOKEN_CENSUS"
     TOKEN_BINDING_DEGRADED = "TOKEN_BINDING_DEGRADED"
+    OBSERVATION_CLIPPED = "OBSERVATION_CLIPPED"
+    ITEM_TYPES_ALIASED = "ITEM_TYPES_ALIASED"
+    RESOURCE_ESTIMATE = "RESOURCE_ESTIMATE"
 
     @property
     def severity(self) -> DiagnosticSeverity:
-        if self in {self.DECLARATION_UNRESOLVED, self.AFFORDANCE_HINT, self.COMPILER_HINT}:
+        if self in {self.DECLARATION_UNRESOLVED, self.AFFORDANCE_HINT, self.COMPILER_HINT, self.RESOURCE_ESTIMATE}:
             return DiagnosticSeverity.HINT
-        if self in {self.TOKEN_CENSUS, self.TOKEN_BINDING_DEGRADED, self.COMPILER_WARNING}:
+        if self in {
+            self.TOKEN_CENSUS,
+            self.TOKEN_BINDING_DEGRADED,
+            self.COMPILER_WARNING,
+            self.OBSERVATION_CLIPPED,
+            self.ITEM_TYPES_ALIASED,
+        }:
             return DiagnosticSeverity.WARNING
         return DiagnosticSeverity.ERROR
 
@@ -164,4 +173,7 @@ _HELP = {
     ErrorCode.AFFORDANCE_HINT: "affordances",
     ErrorCode.TOKEN_CENSUS: "token-encoding",
     ErrorCode.TOKEN_BINDING_DEGRADED: "token-encoding",
+    ErrorCode.OBSERVATION_CLIPPED: "observation-clipping",
+    ErrorCode.ITEM_TYPES_ALIASED: "items",
+    ErrorCode.RESOURCE_ESTIMATE: "resource-estimates",
 }

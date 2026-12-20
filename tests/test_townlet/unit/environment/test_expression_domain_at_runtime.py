@@ -147,6 +147,21 @@ def test_a_done_worlds_marked_agent_expression_does_not_stop_the_batch(tmp_path:
         assert math.isfinite(live_value) and live_value < 0.0  # energy falls in the live world
 
 
+def test_a_finished_worlds_invalid_index_does_not_stop_another_world(tmp_path: Path) -> None:
+    pack = _pack(
+        tmp_path,
+        {**_variable("cells", "agent"), "type": "vec2i", "initial_value": [4, 5]},
+        {**_variable("cursor", "agent"), "type": "int", "initial_value": 2},
+        _variable("chosen", "agent", expression="if tick == 0 or delta(energy) != 0.0 then 1 else gather(cells, cursor)"),
+    )
+    include_end_lane_action(pack, LEVEL)
+    env, step = _start(pack, ("ends", "lives"))
+    _end_world_0(env, step)
+    result = step(torch.full((2,), env.action_ids["WAIT"]))
+    assert result.dones.tolist() == [True, False]
+    assert _values(env, "chosen") == [1.0, 1.0]
+
+
 def test_a_done_worlds_marked_global_expression_does_not_stop_the_batch(tmp_path: Path) -> None:
     """A global is per world (S1). A rule counts each live world's steps; a done world's count
     freezes, so `1.0 / delta(steps_taken)` divides by zero only there."""

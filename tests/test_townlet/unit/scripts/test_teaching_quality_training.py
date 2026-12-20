@@ -11,6 +11,7 @@ import pytest
 
 from scripts.learning_check import run as study
 from scripts.teaching_quality_213 import train_eval, train_experiment, train_report, training_behaviour
+from townlet.demo.evaluation_view import policy_randomness
 
 
 @pytest.fixture
@@ -143,6 +144,7 @@ def complete_long_report(monkeypatch):
         data = {
             "run": {"source_run_id": "run42", "world_ids": ["eval0", "eval1"], "world_identity": "worlds"},
             "seeds": {"training": 42, "evaluation": 1042},
+            "randomness": policy_randomness("greedy_eval", simulation_seed=1042, policy_seed=1042),
             "reward_metric": "extrinsic",
             "episode_cap": 1000,
             "reward_identity": "rewards",

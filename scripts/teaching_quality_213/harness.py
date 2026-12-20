@@ -21,7 +21,7 @@ from typing import Any, Protocol
 import torch
 
 from townlet.config.resolved_launch import resolve_launch
-from townlet.config.world_roster import canonical_hash
+from townlet.demo.evaluation_view import held_out_world_identity
 from townlet.determinism import seed_all
 from townlet.environment.viewer_world import ViewerWorld
 from townlet.exploration.action_selection import epsilon_greedy_action_selection_eligible, world_selection_draws
@@ -106,18 +106,7 @@ def build_world(level_name: str, cohort: str) -> World:
     if cohort == "heldout":
         roster = compiled.evaluation_worlds.world_roster
         seed = level.evaluation.seed
-        # The same identity the evaluator records for its held-out worlds.
-        families = compiled.resume_family_hashes_for_level(level_name)
-        families["level_hash"] = canonical_hash(level.settings.model_dump(mode="json", exclude={"episode", "progress_measure"}))
-        world_identity = canonical_hash(
-            {
-                "schema": "held-out-worlds-v1",
-                "level": level_name,
-                "families": {k: v for k, v in families.items() if k not in {"run_hash", "brain_hash", "learner_hash", "drive_hash"}},
-                "seed": seed,
-                "evaluation_worlds_hash": compiled.evaluation_worlds_hash,
-            }
-        )
+        world_identity = held_out_world_identity(compiled, level_name, seed)
     elif cohort == "dev":
         roster = level.run.identity.world_roster
         seed = level.run.identity.seed

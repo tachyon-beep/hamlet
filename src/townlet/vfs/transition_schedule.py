@@ -100,7 +100,8 @@ class VTCTransitionRunner:
             low_t = torch.tensor(low, dtype=torch.float32, device=self.device)
             high_t = torch.tensor(high, dtype=torch.float32, device=self.device)
             self._bound_tensors[name] = (low_t, high_t, (low_t._version, high_t._version))
-        self._literals = schedule.transition_rule_program.bind_literals(self.device)
+        self._action_literals = schedule.action_write_program.bind_literals(self.device)
+        self._rule_literals = schedule.transition_rule_program.bind_literals(self.device)
         # A diagnostic seam (`check`): called with every write of a phase before it commits.
         # It observes; it never changes a write, and the step runs the same without it.
         self.write_observer: Callable[[PhaseWrite], None] | None = None
@@ -150,6 +151,7 @@ class VTCTransitionRunner:
                 draws=context.draws,
                 variable_bounds=context.variable_bounds,
                 day_length=context.day_length,
+                literals=self._action_literals,
             )
             writes.extend(action_writes)
             attempted.update(action_targets)
@@ -163,7 +165,7 @@ class VTCTransitionRunner:
             interactions=context.interactions,
             variable_bounds=context.variable_bounds,
             day_length=context.day_length,
-            literals=self._literals,
+            literals=self._rule_literals,
         )
         writes.extend(rule_writes)
         attempted.update(rule_targets)

@@ -12,14 +12,19 @@ run:
     recording: null
 ```
 
-`seed` is nonnegative. `episodes` is positive. Write `worlds` as a positive YAML
-integer. Booleans, quoted counts and floating-point numbers are refused. The declared
+Write `seed` as a YAML integer from 0 through 18446744073709551615 (2⁶⁴ − 1).
+`episodes`, `worlds` and `level.episode.time_limit` require positive YAML integers
+that fit the signed 64-bit counters used in training and storage (at most 2⁶³ − 1).
+The same upper bound applies to `--episodes`, which also accepts zero.
+Booleans, quoted numbers and floating-point numbers are refused. The declared
 episode horizon controls PER beta annealing and the end-of-horizon learner
 verdict. An explicit `--episodes` changes the launch stop bound only.
 A launch can also select another seed. See [launch overrides](#launch-overrides).
 
-The compiler expands each level's `run.identity.worlds` into an ordered training
-roster. The example above has eight lanes, `w0` through `w7`. Lane 10 in a
+The compiler derives an ordered training roster from `run.identity.worlds`.
+Validation checks membership without allocating a list of every lane. Training
+and detailed inspection expand the list when needed.
+The example above has eight lanes, `w0` through `w7`. Lane 10 in a
 larger batch is `w10`. Per-world random streams use these IDs. The count is
 the only roster input.
 
@@ -33,9 +38,25 @@ uv run python -m townlet.universe inspect configs/default_curriculum --level L1_
 The table shows **World Roster** for each level. Above 16 worlds it shows
 the range and count. Select a level to see every ID. With `--format json`, IDs
 are in `world_roster.world_ids` for the selected level or
-`levels.<level>.world_roster.world_ids` for the whole pack. Training records
+`levels.<level>.world_roster.world_ids` for the whole pack. For a large
+batch, use the summary table first. Level detail and JSON require space
+for every world ID even if you never start training. Training records
 the same ordered roster in `<metrics-db>.run.json` and in the native checkpoint
 world state. Resume checks the saved roster against the compiled run.
+
+## Training preflight
+
+Read the selected level's preflight in the trainer console before training opens
+the run outputs. It lists the declared seed and horizon, their source files,
+the effective seed and stop bound after overrides, run and resume identities,
+and the maximum live transitions from the start. The bound is the episode stop
+multiplied by worlds and ticks per episode, limited by any live transition budget.
+Early endings can reduce the actual work.
+
+Check which brain was selected, including any level replacement, and review
+the action, interaction and rule order. The trainer repeats that level's
+[static warnings and resource estimates](../compiler-diagnostics.md#inspect-a-successful-compilation).
+They are available even on a cache hit or when the selected episode stop is zero.
 
 ## Launch overrides
 
@@ -47,17 +68,34 @@ shorter bound needs no pack copy. Neither edits the pack or its compiled artifac
 | `--run-seed S` | `run.identity.seed` | The run. Resume must select the same seed. |
 | `--episodes N` | the launch stop bound | One launch. Each resume states its own. |
 
+At startup the server checks the pack again and applies the requested overrides
+to those declarations. The trainer saves a verified copy in the run directory.
+The viewer it launches reads that copy, so editing the pack during training
+cannot change what the viewer runs.
+
+A standalone viewer uses `--episodes` to set the progress scale. If you omit
+it, the viewer reads the recorded episode bound at startup and reports an
+error if that record is corrupt. When no training launch exists, the viewer
+uses the level's declared horizon. The independent `--viewer-episode-cap`
+limits the length of one game in ticks.
+
 ```bash
 uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
     --run-seed 7 --episodes 200 --inference-port 8766
 ```
 
-`--run-seed S` trains the level as if its `run.yaml` declared `S`. Every seeded
-stream, the level's `run_hash`, the world execution identity and each
-checkpoint's `run_identity.seed` take `S`. The run is bit-identical to the run
-of a pack copy that declares `S`. The pack's `config_hash`, every other hash and
-`config_snapshot/` keep the declared pack. `S` must be a nonnegative integer
-other than the level's `evaluation.seed`.
+`--run-seed S` sets the training seed for that launch. `S` must fit the same
+unsigned 64-bit range as the authored seed and differ from the level’s
+`evaluation.seed`. If the pack declares 42, `--run-seed 41` gives the same
+training streams, `run_hash`, world execution identity and resume identity
+as editing `run.identity.seed` to 41. Each checkpoint records 41.
+The override preserves the pack’s `config_hash` and `config_snapshot/`.
+A later launch without the flag selects 42 and cannot resume the seed-41 run.
+
+Renaming the file within its level changes the source fingerprint and keeps
+the same run and resume identities. Editing visibility can keep `run_hash`
+while changing `level_hash` and preventing resume. See the
+[compiler’s identity examples](../architecture/COMPILER.md#9-identity-and-hashes).
 
 `--episodes N` stops the launch after `N` completed batch episodes. The
 declared horizon stays `run.identity.episodes`: it still sets PER beta annealing
@@ -105,18 +143,20 @@ viewers build their worlds before they read a checkpoint. A wrong or missing
 the flag to pass.
 
 A tool that already holds a checkpoint follows the checkpoint's recorded seed.
-Evaluation and policy transfer read the pack's level on the checkpoint's
-`run_identity.seed`. They take no seed flag and need no pack copy. When that
-seed differs from the pack's declared seed, the tool says so once, on stderr:
+Evaluation and policy transfer use the checkpoint's `run_identity.seed`
+to select the original run. Neither needs `--run-seed` or a separate copy
+of the pack. When that seed differs from the pack's declared seed, the
+tool reports the difference on stderr.
 
 ```text
 Run seed 7, from the checkpoint; the pack declares 42. Level 'L0_0_minimal' is read on the checkpoint's seed.
 ```
 
-The evaluation report's `seeds.training` and its `run_hash` carry the
-checkpoint's seed. The report format is unchanged, and a run on the declared
-seed gives the same report as before. `evaluate_policy.py --seed` is still the
-evaluation seed.
+The [evaluation report](evaluation.md#report-identity) records the training
+seed in `seeds.training` and includes it in `run_hash`. Use
+`evaluate_policy.py --seed` to choose the evaluation seed. In
+`policy-evaluation-v10`, `randomness` records which seed each simulation
+and dropout stream used.
 
 Evaluation and transfer therefore no longer compare a checkpoint with the
 pack's declared seed. That is sound because a launch with `--run-seed S` and a
@@ -159,6 +199,16 @@ The loader checks both numbers against the saved state. If a save stops
 after writing the digest, resume removes that incomplete save before
 reusing its number. A direct retry must use the same episode boundary
 while the digest remains.
+
+Checkpoint format 38 saves at the initial boundary or after a completed
+batch episode. It preserves the live Python, Torch CPU and participating CUDA
+generator states alongside learner and replay state. On resume, each world
+starts the next episode from its recorded seed, ID and accepted sequence.
+The loader checks `command_draw_domain` and `vfs_random_state` against that
+binding before installing the save. Invocation counts and delayed commands
+are local to the episode. A clean shutdown during an episode discards that
+open episode. Resume replays it from the accepted boundary. Use the matching
+software version to inspect earlier saves.
 
 Every envelope must declare `recording`. Use `recording: null` to turn
 recording off. A recording block turns it on and requires a selection rule.

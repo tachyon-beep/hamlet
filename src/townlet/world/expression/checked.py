@@ -18,6 +18,7 @@ from townlet.world.expression.ast_nodes import (
     UnaryOp,
     Variable,
     read_paths,
+    rewrite,
 )
 from townlet.world.expression.functions import (
     FUNCTION_SPECS,
@@ -403,4 +404,12 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
     except TypeCheckError as exc:
         raise ExpressionCheckError(origin, text, [(None, f"has no provable shape: {exc}")], refused=frozenset()) from exc
     context = _proof_context(context, uses_collections=uses_collections)
+
+    def locate(node: ASTNode) -> ASTNode:
+        if isinstance(node, FunctionCall):
+            return rewrite(node, locate, origin=origin, index_width=checker.index_widths.get(id(node)))
+        return rewrite(node, locate)
+
+    if calls:
+        ast = locate(ast)
     return Expr(ast, result, rows, frozenset(symbols[path] for path in paths), context, origin)

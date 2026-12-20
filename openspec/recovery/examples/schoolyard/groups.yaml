@@ -1,0 +1,45 @@
+groups:
+  version: "1.0"
+  traits: {}
+  member_traits: {}
+  groups:
+    - name: agent
+      kind: agent
+      capacity: 1
+      identity: observed
+      members:
+        - id: health
+          type: scalar
+          lifetime: episode
+          expression: null
+          initial_value: 1.0
+          bounds: [0.0, 1.0]
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          exposed_to: [agent]
+          semantic_type: custom
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+        - id: money
+          type: scalar
+          lifetime: episode
+          expression: null
+          initial_value: 0.0
+          bounds: [0.0, 100.0]
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          exposed_to: [agent]
+          semantic_type: custom
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 100.0}
+        - id: tiredness
+          type: scalar
+          lifetime: episode
+          expression: null
+          initial_value: 0.0
+          bounds: [0.0, 1.0]
+          readable_by: [engine, agent]
+          writable_by: [engine]
+          exposed_to: [agent]
+          semantic_type: custom
+          normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    - {name: Job, kind: affordance, capacity: 1, identity: observed, members: []}
+    - {name: Bed, kind: affordance, capacity: 1, identity: observed, members: []}

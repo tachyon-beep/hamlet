@@ -22,17 +22,28 @@ cannot be inlined is refused, because tick state is reset before any consumer ru
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from copy import copy
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import Any, Protocol
+from typing import Protocol
 
 import torch
 
 from townlet.vfs.collections import CollectionSpec
 from townlet.vfs.schema import VariableScope, VariableShape, variable_element_shape
-from townlet.world.expression.ast_nodes import ASTNode, OperatorType, PathAccess, UnaryOp, Variable, read_paths
+from townlet.world.expression.ast_nodes import (
+    ASTNode,
+    OperatorType,
+    PathAccess,
+    UnaryOp,
+    Variable,
+    children,
+    read_paths,
+    rewrite,
+    walk_nodes,
+)
 from townlet.world.expression.checked import MAX_EXPRESSION_DEPTH
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
@@ -822,9 +833,9 @@ def expression_sources(profiles: Sequence[_CompiledProfile | None]) -> dict[str,
         for variable in profile.variables:
             if variable.ast is None:
                 continue
-            # Every consumer runs on the same level clock as the profile. A window
-            # can therefore expand at the read site like any other pure expression.
-            context_call = unserved_requirement(variable.ast, frozenset({REQUIRES_DAY_LENGTH}))
+            # Bounds and day length are level metadata. Every consumer has them,
+            # so a fraction or window can read the consumer's current state.
+            context_call = unserved_requirement(variable.ast, _LEVEL_REQUIREMENTS)
             expansion = None
             if context_call is None:
                 try:
@@ -850,15 +861,6 @@ def _expand_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, encl
             raise ExpansionDepthError()
         deepest = max(deepest, depth)
 
-    def substitute(value: Any, depth: int) -> Any:
-        if isinstance(value, ASTNode):
-            return visit(value, depth)
-        if isinstance(value, list | tuple):
-            items = [substitute(item, depth) for item in value]
-            if any(old is not new for old, new in zip(value, items, strict=True)):
-                return tuple(items) if isinstance(value, tuple) else items
-        return value
-
     def visit(node: ASTNode, depth: int) -> ASTNode:
         account(depth)
         source = None
@@ -872,19 +874,39 @@ def _expand_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, encl
                 raise ExpansionDepthError()
             account(depth - 1 + expansion.depth)
             return expansion.ast
-        changes = {}
-        for ast_field in fields(node):
-            value = getattr(node, ast_field.name)
-            updated = substitute(value, depth + 1)
-            if updated is not value:
-                changes[ast_field.name] = updated
-        return replace(node, **changes) if changes else node
+        return rewrite(node, lambda operand: visit(operand, depth + 1))
 
     result = visit(ast, 1)
     return _Expansion(result, deepest)
 
 
-def inline_expression_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, consumer: str, enclosing_depth: int) -> ASTNode:
+def bind_expression_reuse(root: ASTNode, sources: Mapping[str, ExpressionSource]) -> ASTNode:
+    """Count edges to pure substituted roots, not paths through a repeated parent.
+
+    Object identity distinguishes occurrences of the same definition from unrelated
+    calls with equal syntax. A parent reused twice evaluates its own operands only once.
+    """
+    incoming = Counter(id(child) for node in walk_nodes((root,)) for child in children(node))
+    if not any(count > 1 for count in incoming.values()):
+        return root
+    shared = {
+        id(source.expansion.ast) for source in sources.values() if source.expansion is not None and incoming[id(source.expansion.ast)] > 1
+    }
+    bound: dict[int, ASTNode] = {}
+
+    def visit(node: ASTNode) -> ASTNode:
+        key = id(node)
+        if key not in bound:
+            if key in shared:
+                bound[key] = rewrite(node, visit, reuse_count=incoming[key] - 1)
+            else:
+                bound[key] = rewrite(node, visit)
+        return bound[key]
+
+    return visit(root)
+
+
+def substitute_expression_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, consumer: str, enclosing_depth: int) -> ASTNode:
     """``ast`` with every inlinable expression variable it reads substituted by its function.
 
     Raises ``SpellingError`` when ``ast`` reads (directly or through an inlined
@@ -902,3 +924,9 @@ def inline_expression_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource
             f"runs, so it would only ever see its declared literal. Declare '{path}' with lifetime episode."
         )
     return substituted
+
+
+def inline_expression_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, consumer: str, enclosing_depth: int) -> ASTNode:
+    """Substitute and bind a complete consumer. Combine separately checked operands before binding."""
+    substituted = substitute_expression_reads(ast, sources, consumer=consumer, enclosing_depth=enclosing_depth)
+    return bind_expression_reuse(substituted, sources) if substituted is not ast else ast

@@ -31,14 +31,23 @@ import math
 import operator
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from dataclasses import fields as dataclass_fields
 from functools import reduce
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import torch
 
-from townlet.world.expression.ast_nodes import ASTNode, Constant, OperatorType, PathAccess, UnaryOp, Variable, WindowBound
-from townlet.world.expression.domain import KernelResult, Typed, select_poison, union_poison
+from townlet.world.expression.ast_nodes import (
+    ASTNode,
+    Constant,
+    FunctionCall,
+    OperatorType,
+    PathAccess,
+    UnaryOp,
+    Variable,
+    WindowBound,
+    walk_nodes,
+)
+from townlet.world.expression.domain import KernelResult, Typed, operand_traces, select_poison, selected_traces, union_poison
 from townlet.world.expression.references import COLLECTION_OPERANDS, REFERENCE_TYPES
 from townlet.world.expression.types import IndexRangeError, Numeric, branch_type, common_width, static_vector_width
 
@@ -218,7 +227,7 @@ def _one_hot_classes(
     return []
 
 
-def _check_index(name: str, node: ASTNode, width: int | None) -> None:
+def check_index(name: str, node: ASTNode, width: int | None) -> None:
     index = number_literal(node)
     if width is not None and type(index) is int and not 0 <= index < width:
         raise IndexRangeError(f"Function '{name}' uses index {index} into width {width}. An index is 0 to {width - 1}.")
@@ -226,12 +235,12 @@ def _check_index(name: str, node: ASTNode, width: int | None) -> None:
 
 def _one_hot_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> int | None:
     width = _class_count(args[1])
-    _check_index(name, args[0], width)
+    check_index(name, args[0], width)
     return width
 
 
 def _scatter_width(name: str, args: tuple[ASTNode, ...], widths: list[int | None], facts: FunctionFacts | None) -> int | None:
-    _check_index(name, args[1], widths[0])
+    check_index(name, args[1], widths[0])
     return widths[0]
 
 
@@ -746,7 +755,7 @@ def _missing_position(function: str, operands: list[Typed]) -> KernelResult:
     """Deployment is level-wide. Only an undeployed target selects the already evaluated fallback."""
     if len(operands) == 2:
         fallback = operands[1]
-        return KernelResult(cast(torch.Tensor, fallback.value).to(dtype=torch.float32), fallback.poison)
+        return KernelResult(cast(torch.Tensor, fallback.value).to(dtype=torch.float32), fallback.poison, operand_traces((fallback,)))
     raise RuntimeError(
         f"Engine defect: '{function}' names affordance '{operands[0].value}', which is not in the level's affordance layout "
         "(the compiler refuses this read without a fallback)"
@@ -1172,6 +1181,7 @@ def _select(condition: Typed, if_true: Typed, if_false: Typed) -> KernelResult:
     return KernelResult(
         torch.where(mask, cast(torch.Tensor, if_true.value), cast(torch.Tensor, if_false.value)),
         select_poison(condition, if_true.poison, if_false.poison),
+        selected_traces(condition, if_true, if_false),
     )
 
 
@@ -1180,12 +1190,13 @@ def _eval_masked_add(operands: list[Typed], context: ExecutionContext, arg_nodes
     value, delta, mask = _promote_pair(args[0], args[1]) + (args[2],)
     selected = _broadcast_bool_mask(mask, operands[0].rank)
     poison = union_poison((operands[0].poison, select_poison(operands[2], operands[1].poison, None)))
+    traces = operand_traces(operands[:1]) + selected_traces(operands[2], operands[1], None)
     if value.is_floating_point():
-        return KernelResult(torch.where(selected, value + delta, value), poison)
+        return KernelResult(torch.where(selected, value + delta, value), poison, traces)
     # An int sum that leaves the int range marks its row only where the mask selects it.
     added, invalid = checked_int_arithmetic(OperatorType.ADD, value, delta)
     overflow = _element_rows(invalid & selected, operands[0].rank)
-    return KernelResult(torch.where(selected, added, value), union_poison((poison, overflow)))
+    return KernelResult(torch.where(selected, added, value), union_poison((poison, overflow)), traces)
 
 
 def _eval_masked_set(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
@@ -1194,11 +1205,12 @@ def _eval_masked_set(operands: list[Typed], context: ExecutionContext, arg_nodes
     return KernelResult(
         torch.where(_broadcast_bool_mask(mask, operands[0].rank), replacement, value),
         select_poison(operands[2], operands[1].poison, operands[0].poison),
+        selected_traces(operands[2], operands[1], operands[0]),
     )
 
 
 def _domain(value: torch.Tensor, operands: list[Typed], invalid: torch.Tensor) -> KernelResult:
-    return KernelResult(value, union_poison((union_poison(arg.poison for arg in operands), invalid)))
+    return KernelResult(value, union_poison((union_poison(arg.poison for arg in operands), invalid)), operand_traces(operands))
 
 
 def _element_broadcast(values: torch.Tensor, indices: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
@@ -1218,7 +1230,8 @@ def _element_broadcast(values: torch.Tensor, indices: torch.Tensor) -> tuple[tor
 def _eval_gather(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     args: list[Any] = [operand.value for operand in operands]
     values, indices, invalid = _element_broadcast(cast(torch.Tensor, args[0]), cast(torch.Tensor, args[1]))
-    return _domain(torch.gather(values, -1, indices.unsqueeze(-1)).squeeze(-1), operands, invalid)
+    gathered = torch.gather(values, -1, indices.unsqueeze(-1)).squeeze(-1)
+    return _domain(gathered, operands, invalid)._replace(indexed_read=(args[1], values.shape[-1], operands[1].poison))
 
 
 def _eval_scatter(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
@@ -1228,7 +1241,8 @@ def _eval_scatter(operands: list[Typed], context: ExecutionContext, arg_nodes: t
     leading = torch.broadcast_shapes(base.shape[:-1], cast(torch.Tensor, args[1]).shape, update.shape)
     values, indices, invalid = _element_broadcast(base.expand(*leading, base.shape[-1]), cast(torch.Tensor, args[1]))
     mask = torch.nn.functional.one_hot(indices, num_classes=int(values.shape[-1])).bool()
-    return _domain(torch.where(mask, update.expand(leading).unsqueeze(-1), values), operands, invalid)
+    updated = torch.where(mask, update.expand(leading).unsqueeze(-1), values)
+    return _domain(updated, operands, invalid)._replace(indexed_read=(args[1], values.shape[-1], operands[1].poison))
 
 
 def _eval_one_hot(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
@@ -1239,7 +1253,8 @@ def _eval_one_hot(operands: list[Typed], context: ExecutionContext, arg_nodes: t
         raise ValueError("Function 'one_hot' requires at least 2 classes")
     invalid = (indices < 0) | (indices >= classes)
     safe = indices.to(dtype=torch.long).clamp(0, classes - 1)
-    return _domain(torch.nn.functional.one_hot(safe, num_classes=classes).to(torch.float32), operands, invalid)
+    encoded = torch.nn.functional.one_hot(safe, num_classes=classes).to(torch.float32)
+    return _domain(encoded, operands, invalid)._replace(indexed_read=(indices, classes, operands[0].poison))
 
 
 def _eval_normalize(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1584,12 +1599,9 @@ def _per_world_free_argument(
 ) -> list[tuple[str | None, str]]:
     """Refuse a draw or ``agent_id`` anywhere in a reduction's argument. Each is one value per world
     that coincides with one per agent while a world has one agent, and would diverge when it has more."""
-    from townlet.world.expression.ast_nodes import FunctionCall
     from townlet.world.expression.references import ENGINE_AGENT_ID
 
-    pending: list[Any] = list(args)
-    while pending:
-        node = pending.pop()
+    for node in walk_nodes(args):
         if isinstance(node, FunctionCall):
             spec = FUNCTION_SPECS.get(node.function_name)
             if spec is not None and spec.shape == SHAPE_DRAW:
@@ -1610,10 +1622,6 @@ def _per_world_free_argument(
                     "has several agents.",
                 )
             ]
-        if isinstance(node, ASTNode):
-            pending.extend(getattr(node, ast_field.name) for ast_field in dataclass_fields(node))
-        elif isinstance(node, list | tuple):
-            pending.extend(node)
     return []
 
 
@@ -1630,7 +1638,7 @@ def _eval_over(operands: list[Typed], context: ExecutionContext, arg_nodes: tupl
 def _eval_mean_over(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     """A mean always returns float32, whichever branch the filter selects."""
     selected = _eval_over(operands, context, arg_nodes)
-    return KernelResult(selected.value.to(dtype=torch.float32), selected.poison)
+    return KernelResult(selected.value.to(dtype=torch.float32), selected.poison, selected.traces)
 
 
 # --- Registry -----------------------------------------------------------------------------
@@ -2275,7 +2283,7 @@ _register(
         ),
         eval_fn=_eval_gather,
         literal_rules=(),
-        width_rule=lambda name, args, widths, facts: _check_index(name, args[1], widths[0]),
+        width_rule=lambda name, args, widths, facts: check_index(name, args[1], widths[0]),
     )
 )
 _register(
@@ -2952,28 +2960,10 @@ def unserved_requirement(node: ASTNode, carried: frozenset[str]) -> str | None:
     rule carries a random stream; an effect or interaction pipeline carries positions and
     a random stream; a spawn predicate carries none (``townlet.vfs.namespace``).
     """
-    from dataclasses import fields
-
-    from townlet.world.expression.ast_nodes import ASTNode as _ASTNode
-    from townlet.world.expression.ast_nodes import FunctionCall
-
-    found: list[str] = []
-
-    def visit(value: Any) -> None:
-        if found:
-            return
+    for value in walk_nodes((node,)):
         if isinstance(value, FunctionCall):
             spec = FUNCTION_SPECS.get(value.function_name)
             missing = [requirement for requirement in (spec.requires if spec is not None else ()) if requirement not in carried]
             if missing:
-                found.append(f"'{value.function_name}', which needs {' and '.join(missing)}")
-                return
-        if isinstance(value, _ASTNode):
-            for ast_field in fields(value):
-                visit(getattr(value, ast_field.name))
-        elif isinstance(value, list | tuple):
-            for item in value:
-                visit(item)
-
-    visit(node)
-    return found[0] if found else None
+                return f"'{value.function_name}', which needs {' and '.join(missing)}"
+    return None

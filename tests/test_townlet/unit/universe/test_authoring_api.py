@@ -8,13 +8,133 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.group_declarations import agent_members
-from townlet.universe.authoring import expression_symbols, family_schema
+from tests.test_townlet.helpers.offer_pack import OFFER_LEVEL, offer_pack
+from townlet.universe.authoring import compile_result, expression_symbols, family_schema
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 from townlet.universe.families import FAMILIES
 
 ITEMS = Path("configs/test/items_smoke")
 LEVEL = "L0_smoke"
+
+
+@pytest.mark.parametrize("invalid", [True, False, 1.0, "1"])
+def test_run_and_episode_integers_refuse_implicit_conversion(tmp_path, invalid):
+    pack = Path(shutil.copytree(ITEMS, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled")))
+    level = pack / "levels" / LEVEL
+    fields = {
+        "run": ("identity", ("seed", "worlds", "episodes")),
+        "level": ("episode", ("time_limit",)),
+    }
+    expected = set()
+    for family, (group, names) in fields.items():
+        path = level / f"{family}.yaml"
+        data = yaml.safe_load(path.read_text())
+        schema = family_schema(family)["payload"]
+        ref = schema["properties"][group]["$ref"].split("/")[-1]
+        for name in names:
+            assert schema["$defs"][ref]["properties"][name]["type"] == "integer"
+            expected.add(f"levels/{LEVEL}/{family}:{group}.{name}")
+            data[family][group][name] = invalid
+        path.write_text(yaml.safe_dump(data))
+    result = compile_result(pack, cache="off")
+    assert result.universe is None
+    assert len(result.diagnostics) == len(expected)
+    assert {issue.field_path for issue in result.diagnostics} == expected
+    assert all("integer" in issue.message and issue.location for issue in result.diagnostics)
+
+
+def test_run_counts_must_fit_the_training_and_persistence_counters(tmp_path, monkeypatch):
+    def refuse_expansion(count):
+        pytest.fail(f"Expanded a roster of {count} worlds before rejecting the invalid counts")
+
+    monkeypatch.setattr("townlet.config.run_config._training_roster", refuse_expansion)
+    pack = shutil.copytree(ITEMS, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    paths = ("run:identity.worlds", "run:identity.episodes", "level:episode.time_limit")
+    for declaration in paths:
+        family, nested = declaration.split(":")
+        group, field = nested.split(".")
+        path = pack / "levels" / LEVEL / f"{family}.yaml"
+        data = yaml.safe_load(path.read_text())
+        data[family][group][field] = 2**63
+        path.write_text(yaml.safe_dump(data))
+    result = compile_result(pack, cache="off")
+    assert result.universe is None
+    assert {issue.field_path for issue in result.diagnostics if issue.location} == {f"levels/{LEVEL}/{path}" for path in paths}
+
+
+def test_same_line_errors_keep_distinct_source_columns_and_field_paths(tmp_path):
+    pack = Path(shutil.copytree(ITEMS, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled")))
+    path = pack / "levels" / LEVEL / "run.yaml"
+    line = "  identity: {seed: -1, worlds: -1, episodes: 10}"
+    path.write_text("run:\n" + line + "\n  envelope:" + path.read_text().split("  envelope:")[1])
+    result = compile_result(pack, cache="off")
+    assert result.universe is None
+    assert {(d.field_path, d.location, d.column) for d in result.diagnostics} == {
+        (f"levels/{LEVEL}/run:identity.{key}", f"{path}:2", line.index(key) + 1) for key in ("seed", "worlds")
+    }
+    assert all("greater" in d.message for d in result.diagnostics)
+
+
+def test_run_seed_boundary_is_the_same_in_source_and_launch(tmp_path):
+    pack = Path(shutil.copytree(ITEMS, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled")))
+    path = pack / "levels" / LEVEL / "run.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["run"]["identity"].update(seed=0, worlds=1, episodes=1)
+    path.write_text(yaml.safe_dump(data))
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
+    assert compiled.get_level(LEVEL).run.identity.seed == 0
+    assert compiled.with_run_seed(LEVEL, 2**64 - 1).get_level(LEVEL).run.identity.seed == 2**64 - 1
+    for seed in (False, True, -1, 2**64):
+        with pytest.raises(ValueError, match="seed"):
+            compiled.with_run_seed(LEVEL, seed)
+    data["run"]["identity"]["seed"] = 2**64
+    path.write_text(yaml.safe_dump(data))
+    refused = compile_result(pack, cache="off")
+    assert refused.universe is None
+    assert refused.diagnostics[0].field_path == f"levels/{LEVEL}/run:identity.seed"
+
+
+def test_inert_commands_point_to_each_unreachable_stage_in_the_authored_fragment(tmp_path):
+    pack = offer_pack(tmp_path, spatial=False)
+    target = pack / "levels" / OFFER_LEVEL / "affordances.yaml"
+    catalog = yaml.safe_load(target.read_text())["affordances"]
+    first, second = catalog["affordances"]
+    for stage in ("on_completion", "per_tick"):
+        second["interactions"][stage] = [{"modify": "money", "value": "10.0"}]
+    broken = target.with_name("other.yaml")
+    for index, (file, entry) in enumerate(((target, first), (broken, second))):
+        fragment = {**catalog, "affordances": [entry], "fragment_order": {"affordances": index}}
+        file.write_text(yaml.safe_dump({"affordances": fragment}, sort_keys=False))
+    result = compile_result(pack, cache="off")
+    assert result.universe is None
+    assert {d.field_path for d in result.diagnostics} == {
+        f"levels/{OFFER_LEVEL}/affordances:affordances[0].interactions.{stage}" for stage in ("per_tick", "on_completion")
+    }
+    for issue in result.diagnostics:
+        line = next(i for i, text in enumerate(broken.read_text().splitlines(), 1) if text.strip() == issue.field_path.split(".")[-1] + ":")
+        assert issue.location == f"{broken}:{line}" and "on_start" in issue.message
+
+
+def test_a_later_action_is_valid_and_its_description_is_metadata(tmp_path):
+    from townlet.universe.behavior_check import check
+
+    pack = Path(shutil.copytree("configs/test/check_wait", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled")))
+    file = pack / "actions.yaml"
+    data = yaml.safe_load(file.read_text())
+    later = data["actions"]["custom_actions"][1]
+    later["when"] = "tick >= 3.0"
+    file.write_text(yaml.safe_dump(data))
+    compiled = compile_result(pack, cache="off").universe
+    assert compiled is not None
+    assert "PAUSE" in check(compiled, level_name="L0_check", ticks=1, seed=7).never_legal
+    assert "PAUSE" not in check(compiled, level_name="L0_check", ticks=5, seed=7).never_legal
+    later["description"] = "Available after three ticks"
+    file.write_text(yaml.safe_dump(data))
+    edited = compile_result(pack, cache="off").universe
+    assert edited.metadata.config_hash != compiled.metadata.config_hash
+    assert edited.resume_hash_for_level("L0_check") == compiled.resume_hash_for_level("L0_check")
+    assert edited.actions.actions.custom_actions[1].description == later["description"]
 
 
 def test_family_schemas_follow_the_registry_and_keep_references_local():

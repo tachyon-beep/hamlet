@@ -9,9 +9,11 @@ from townlet.universe.ast_codec import decode_commands, encode_commands
 from townlet.universe.compilers.artifact import validate_stored_commands
 
 
-def test_command_transport_includes_every_field_except_the_rebuilt_expression_trees():
-    (wire,) = encode_commands([CommandNode(type=CommandType.IF)])
-    assert set(wire) == {field.name for field in fields(CommandNode) if not field.name.endswith(("_ast", "_asts"))}
+def test_command_transport_excludes_only_rebuilt_expression_trees_and_draw_addresses():
+    (wire,) = encode_commands([CommandNode(type=CommandType.IF, draw_sites={"condition": "derived"})])
+    assert set(wire) == {f.name for f in fields(CommandNode) if not f.name.endswith(("_ast", "_asts")) and f.name != "draw_sites"}
+    with pytest.raises(ValueError, match="draw_sites"):
+        decode_commands([{**wire, "draw_sites": {"condition": "untrusted"}}], field_name="actions")
 
 
 @pytest.mark.parametrize("slot", [None, 0, 1])

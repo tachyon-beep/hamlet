@@ -29,6 +29,20 @@ def test_reward_metric_vocabulary_is_the_delivered_ledger_without_its_rounding_r
         EvaluationConfig.model_validate({**DECLARED, "reward_metric": "composition"})
 
 
+@pytest.mark.parametrize("cap", [True, 1.0, 0, 2**63])
+def test_viewer_horizon_must_fit_the_step_counter(cap):
+    with pytest.raises(ValueError, match="episode_cap"):
+        resolve_evaluation_view(
+            EvaluationConfig.model_validate(DECLARED),
+            evaluation_hash="e",
+            policy_identity="p",
+            exploration_policy=None,  # type: ignore[arg-type]  # refused before the policy is read
+            time_limit=10,
+            overrides={"episode_cap": cap},
+            world_identity="w",
+        )
+
+
 def test_reward_metric_override_cannot_select_composition() -> None:
     with pytest.raises(ValidationError, match="reward_metric"):
         resolve_evaluation_view(

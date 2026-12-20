@@ -155,8 +155,13 @@ The frame on screen is the replay's current step. `step` advances one frame and 
 
 ### State Updates
 
-Protocol 2.0.0 uses the same grid payload in live and replay `state_update`
-messages. The `substrate` description is also sent on live `connected` and
+Protocol 4.1.0 uses the same grid payload in live and replay `state_update`
+messages. Read `schema_version` from a frame or a live `episode_start`.
+The initial `connected` message has no version field. Live `episode_start`
+also reports the simulated worlds, their episode sequences and the
+[seeds used for simulation and policy draws](../config-schemas/evaluation.md#pairing-and-isolation).
+
+The `substrate` description is also sent on live `connected` and
 `episode_start` messages. It declares `kind` and `rank` plus the geometry
 and its rules. Grids carry `sizes`, `boundaries`, `distance_metric`,
 `topology`, `diagonals`, and `blocked`. Continuous substrates carry
@@ -180,7 +185,7 @@ toward an unknown episode cap are `null`. Replay adds `replay_metadata`.
 {
   "type": "state_update",
   "mode": "replay",
-  "schema_version": "2.0.0",
+  "schema_version": "4.1.0",
   "episode_id": 100,
   "step": 25,
   "cumulative_reward": 25.0,

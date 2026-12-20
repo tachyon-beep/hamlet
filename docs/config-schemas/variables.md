@@ -554,17 +554,50 @@ write reads the target directly or through an inlined expression variable; two
 rule that reads its own target sees the entry value; and on `overwrite`/`priority_write` the
 later-priority write wins. To make one write see another, schedule it at a later phase.
 
-A write or transition rule can read a pure expression variable against the
-state visible to that write. The compiler substitutes the formula and its
-pure dependencies into the write's expression and condition. A write gated on `rich: money > 0.1` sees
-`rich` true on the tick an earlier phase raised `money`, whatever `rich`'s lifetime.
+A write, rule, command or spawn predicate reads a pure expression variable
+against the state visible at that point. This holds for both `episode` and
+`tick` lifetimes. The compiler resolves static information such as bounds
+and day length. The formula still reads changing state when used.
 
-History operators, collection reads, position functions, interaction reads and random draws
+For example, let `stock` start at 2 with bounds `[0, 10]`. Define
+`portion` as `fraction(stock)` and `enough` as `portion >= 0.5`.
+An `after_effects` rule that tests `enough` behaves exactly like one
+that tests `fraction(stock) >= 0.5` directly.
+
+| When another rule sets stock to 8 | Reading in the test | Does it fire? |
+| --- | ---: | --- |
+| Earlier in `after_interactions` | 0.8 | Yes |
+| In the same `after_effects` phase | 0.2 | No |
+| On the previous turn, with stock still at 8 | 0.8 | Yes |
+
+A command pipeline is sequential. Reading `portion` before and after
+setting stock to 8 gives 0.2 then 0.8. To keep an earlier answer,
+write `enough` to a Boolean state variable before changing the stock.
+That assignment keeps the answer until the variable changes or resets.
+
+Within one expression or combined guard, repeated reads of the same
+pure formula share its calculation. For example, `portion + portion`
+computes the fraction once for the current rows. A new write, command
+or item binding evaluates it again. Give a reusable calculation a name
+to share it. Two separate calls to `uniform` still make two draws,
+including a call in a discarded branch.
+
+Each use checks its own selected rows. Guarding one read of a quotient
+leaves any other read responsible for handling a zero divisor. The
+profile also evaluates its formula independently on live rows. Put
+the guard in the definition to protect every use.
+
+History operators, agent reductions, collection reads, position functions, interaction reads and random draws
 depend on the evaluation context. The compiler keeps these expressions in
 the profile. A write reads their stored result from the previous step or
 `reset()`. For example, a rule that reads the episode variable `sleep_progress`
 sees the last observation. Calling `interaction_progress("SLEEP")` directly
 in the rule reads the current step once interactions resolve.
+
+If `rate` is an episode variable defined as `uniform(0.0, 1.0)`, two
+readers of `portion * rate` use the current portion and the same saved
+rate. If the formula itself contains `portion * uniform(0.0, 1.0)`,
+the profile stores the whole product, including the portion at sampling time.
 
 A `tick`-lifetime expression of this kind has no stored value
 while the transition phases run, so a write or rule reading it refuses at compile
@@ -637,15 +670,27 @@ action's name and write index — plus the call's position among the owner's dra
 - world w's draws are the same whatever the batch size and whatever any other world does;
 - moving a declaration to another file, reordering declarations, or adding an unrelated
   random mechanic re-rolls nothing else (renaming the owner does re-roll its own draws);
-- a transition rule's own `condition` is one site for the whole rule, so all its writes
-  fire together; each write's own `condition` and `expression` are sites of that write;
-- the run seed is captured when the environment is built (`torch.initial_seed()`, which
-  `seed_all` sets), so another environment seeding the process later shifts nothing.
+- each write sees the same rule-level condition draws for the same tick,
+  world and element. Each write's own `condition` and `expression` have
+  independent sites and can give the writes different outcomes.
+- the environment binds its simulation seed when it starts. Training uses
+  the effective run seed and held-out evaluation uses its evaluation seed.
+  Seeding the process later leaves both unchanged.
 
-The draw state is that seed and the episode counter, and nothing else. Both travel in the
-checkpoint (`vfs_random_state`), so a resumed run draws exactly what the original run drew
-at the same episode and tick. These draws are separate from the effects engine's
-generators (an effect's `sample` never shifts an expression draw).
+Use `inspect --level` to see which values readers share. The JSON field
+`sampled_variables` names each sampling variable, its site and its scope.
+For instance, two references to `rate` read one result from `var:rate`.
+In `rule_writes`, `rule_condition_draws` identifies the common site, number
+of sampling calls and target scope. It is null when the rule condition
+draws nothing. A repeated expression in a write's own condition has its
+own draw even if the text matches the rule condition. Inspection consumes
+no draws.
+
+The checkpoint's `vfs_random_state` records the draw scheme, seed and ordered
+world IDs with their accepted episode sequences. These reconstruct each
+world's VFS draws on resume. [Command draws](effects.md#command-draws) have
+their own scheme and count repeat executions per site and subject within a
+tick. An effect's `sample` never shifts a VFS expression draw.
 
 A random expression variable is stored, never inlined into a write: a rule reading
 `coin: uniform(0.0, 1.0)` sees the draw the observation showed, and `lag(coin, 1)` reads

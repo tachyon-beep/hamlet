@@ -97,7 +97,7 @@ def test_check_refuses_corrupted_snapshot_before_applying_the_alternative(monkey
         behavior_check.check(universe, level_name="L0_check", ticks=6, seed=7)
 
 
-@pytest.mark.parametrize("field", ["revision", "reward_components", "terminals_fired", "effects"])
+@pytest.mark.parametrize("field", ["revision", "reward_components", "terminals_fired", "effects", "command_streams"])
 def test_independent_replay_detects_a_changed_selected_trajectory(tmp_path, monkeypatch, field):
     if field == "effects":
         universe = _refusal_universe(tmp_path)
@@ -122,6 +122,8 @@ def test_independent_replay_detects_a_changed_selected_trajectory(tmp_path, monk
             elif field == "effects":
                 refusals = world.effect_manager.spawn_refusals
                 refusals[-1] = replace(refusals[-1], effect_id="changed")
+            elif field == "command_streams":
+                world.command_streams.next_ordinal(0, world.global_tick, "unrecorded", ())
             else:
                 value = world._last_reward_components["intrinsic"]
                 assert value.item() == 0.0 and not torch.signbit(value).item()

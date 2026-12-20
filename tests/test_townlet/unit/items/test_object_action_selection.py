@@ -101,6 +101,23 @@ def test_skip_poison_after_a_match_and_in_inactive_worlds(object_env, catalog_da
         assert error.value.worlds == (1,)
 
 
+def test_bad_index_in_a_candidate_batch_reports_its_original_world_and_source(object_env, catalog_data):
+    get = next(a for a in catalog_data["actions"] if a["name"] == "GET")
+    get["where"] = "gather(one_hot(0, 2), count(bag) + 1) > 0.0"
+    env = object_env(catalog=catalog_data)
+    manager = env.item_manager
+    # The first two candidates inhabit world 0. The third row belongs to world 1.
+    assert manager.spawn_item(0, "apple", (0, 0), 0) is not None
+    (other,) = manager.items_in_world(1)
+    assert manager.collections.add(1, "bag", other, slot=0, owner=None)
+    with pytest.raises(ExpressionDomainError) as caught:
+        env._build_action_masks()
+    assert caught.value.worlds == (1,)
+    message = str(caught.value)
+    assert "world 1 index 2 into width 2" in message
+    assert "items.yaml:" in message and ".where" in message and "gather" in message
+
+
 def test_no_candidate_needs_no_predicate_evaluation(object_env, monkeypatch):
     env = object_env()
     sizes = _observe_batches(monkeypatch, env.item_handler.actions["GET"])

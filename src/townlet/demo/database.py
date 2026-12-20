@@ -707,6 +707,28 @@ def _live_reader(path: Path) -> Iterator[sqlite3.Connection]:
             raise ValueError("Live WAL family changed identity during observation")
 
 
+def read_system_state(metrics_path: Path, key: str) -> str | None:
+    """Read one recorded setting without opening a writer or recovering the source."""
+    path = metrics_path.absolute()
+    family = _regular_family(path)
+    if not family:
+        return None
+    if Path(str(path) + "-wal") in family:
+        reader = _live_reader(path)
+    else:
+        reader = _private_frontier_connection(path, family)
+    try:
+        with reader as connection:
+            if _demo_schema_is_empty(connection):
+                return None
+            row = connection.execute("SELECT value FROM system_state WHERE key=?", (key,)).fetchone()
+            if row is None:
+                return None
+            return str(row[0])
+    except sqlite3.DatabaseError as error:
+        raise ValueError(f"Cannot read {key} in {path}: {error}") from error
+
+
 def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None) -> list[dict[str, Any]]:
     """Read one admitted recording index without opening a writable sink.
 

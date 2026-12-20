@@ -17,6 +17,7 @@ from pydantic import (
 
 from townlet.config.errors import located_error
 from townlet.config.measures_config import Identifier
+from townlet.config.run_config import MAX_RUN_COUNT
 
 
 class EnabledActionsConfig(BaseModel):
@@ -56,7 +57,7 @@ class EnabledActionsConfig(BaseModel):
 class EpisodeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    time_limit: PositiveInt
+    time_limit: PositiveInt = Field(strict=True, le=MAX_RUN_COUNT)
 
 
 class ClockReference(BaseModel):

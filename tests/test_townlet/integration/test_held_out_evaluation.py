@@ -16,7 +16,7 @@ import yaml
 from scripts.evaluate_policy import _write_report
 from scripts.evaluate_policy import main as evaluate_main
 from tests.test_townlet.helpers.group_declarations import agent_members
-from townlet.demo.policy_evaluation import evaluate_policy
+from townlet.demo.policy_evaluation import EVALUATION_SCHEMA, evaluate_policy
 from townlet.demo.runner import DemoRunner
 from townlet.training.load_modes import select_latest_checkpoint
 
@@ -125,7 +125,9 @@ def test_reference_checkpoint_cli_baseline_produces_its_own_measures_and_action_
     go = json.loads(cli.stdout)
     stay = evaluate_policy(**run, overrides={}, baseline="wait")
     for report, action, ticks, score in [(go, "ADVANCE", 3, 1.0), (stay, "WAIT", 4, 0.0)]:
-        assert report["schema"] == "policy-evaluation-v9"
+        assert report["schema"] == EVALUATION_SCHEMA
+        assert report["randomness"]["selection_domain"] is None
+        assert report["randomness"]["dropout_domain"] is None
         assert report["policy"]["mode"] == "constant"
         assert report["policy"]["baseline"]["action"] == action
         assert report["policy"]["checkpoint"]["sha256"] == before

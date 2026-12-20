@@ -12,6 +12,7 @@ import torch
 from tests.test_townlet.helpers.meter_registry import env_field
 from townlet.config.world_roster import WorldAcceptedEpisode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
+from townlet.world.expression.ast_nodes import FunctionCall
 
 DRAW_SITE = "pw12.snapshot.diagnostic"
 PHYSICAL = (
@@ -96,7 +97,15 @@ def _freeze(value: Any) -> Any:
     if isinstance(value, (set, frozenset)):
         return frozenset(map(_freeze, value))
     if is_dataclass(value) and not isinstance(value, type):
-        return _freeze({field.name: getattr(value, field.name) for field in fields(value)})
+        # Delayed commands retain source paths for diagnostics. The cursor,
+        # expression and bound draw sites determine the world's future draws.
+        return _freeze(
+            {
+                field.name: getattr(value, field.name)
+                for field in fields(value)
+                if not (isinstance(value, FunctionCall) and field.name == "origin")
+            }
+        )
     raise ValueError(f"snapshot has no owned reading for {type(value).__module__}.{type(value).__qualname__}")
 
 
@@ -284,6 +293,7 @@ def _effects(env: VectorizedHamletEnv, row: int) -> dict[str, Any]:
         "scheduled": queue,
         "scheduler_status": "absent" if scheduler is None else "present",
         "rng": manager.streams.world_rngs.get(row),
+        "command_cursors": manager.streams.cursors.get(row),
         "rng_origin": {"run_seed": manager.streams.run_seed, "episode": manager.streams.episode_seqs[row]},
         "spawn_refusals": [entry for entry in manager.spawn_refusals if entry.world == row],
     }

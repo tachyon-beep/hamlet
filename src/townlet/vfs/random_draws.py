@@ -23,7 +23,7 @@ from typing import Any
 
 import torch
 
-__all__ = ["DrawInstant", "DrawStream", "VFSRandomness", "VFSWorldContext", "counter_uniforms", "reference_uniform"]
+__all__ = ["CounterSites", "DrawInstant", "DrawStream", "VFSRandomness", "VFSWorldContext", "counter_uniforms", "reference_uniform"]
 
 _DOMAIN = "townlet.simulator.vfs.world-draw.v1"
 _STATE_SCHEMA = "vfs-world-random-v1"
@@ -101,6 +101,49 @@ def _world_key(seed: int, world_id: str, sequence: int, *, domain: str) -> int:
     return int.from_bytes(hashlib.blake2b(encoded, digest_size=8).digest(), "little")
 
 
+def _counter_keys(domain: str, context: VFSWorldContext, device: torch.device) -> torch.Tensor:
+    if type(domain) is not str or not domain or domain == _DOMAIN:
+        raise ValueError("counter draws require the caller's own nonempty domain")
+    if not isinstance(context, VFSWorldContext):
+        raise ValueError("counter draws require an explicit world context")
+    return torch.tensor(
+        [
+            _signed(_world_key(context.training_seed, world_id, sequence, domain=domain))
+            for world_id, sequence in zip(context.world_ids, context.world_episode_seqs, strict=True)
+        ],
+        device=device,
+        dtype=torch.int64,
+    )
+
+
+def _counter_uniforms(keys: torch.Tensor, counters: torch.Tensor, element: torch.Tensor) -> torch.Tensor:
+    bits = _shr(_mix64_tensor(_mix64_tensor(keys ^ counters).unsqueeze(1) ^ element), 64 - _UNIFORM_BITS)
+    return bits.to(torch.float32) / float(1 << _UNIFORM_BITS)
+
+
+class CounterSites:
+    """Draw one batched block across named sites, retaining a private ordinal per world.
+
+    Bind once per episode. The coordinates depend on a site's name and the offset
+    within it, never on the order or widths of the other sites. Counters stay on
+    device and advance only when their owner accepts a row.
+    """
+
+    def __init__(self, *, domain: str, context: VFSWorldContext, sites: dict[str, int], device: torch.device) -> None:
+        self._keys = _counter_keys(domain, context, device)
+        self._counters = torch.zeros_like(self._keys)
+        offsets = [_signed(_label_hash(name)) ^ torch.arange(width, device=device, dtype=torch.int64) for name, width in sites.items()]
+        self._elements = _mix64_tensor(torch.cat(offsets))
+
+    def uniforms(self) -> torch.Tensor:
+        return _counter_uniforms(self._keys, self._counters, self._elements)
+
+    def advance(self, eligible: torch.Tensor) -> None:
+        if eligible.dtype != torch.bool or eligible.shape != self._keys.shape or eligible.device != self._keys.device:
+            raise ValueError("counter eligibility must be a bool per bound world on the draw device")
+        self._counters.add_(eligible)
+
+
 def counter_uniforms(*, domain: str, context: VFSWorldContext, counters: torch.Tensor, draws: int) -> torch.Tensor:
     """``[worlds, draws]`` float32 uniforms in ``[0, 1)`` for a non-VFS owner's own versioned domain.
 
@@ -108,26 +151,15 @@ def counter_uniforms(*, domain: str, context: VFSWorldContext, counters: torch.T
     sequence, counters[w])``: no generator, no cursor, and nothing read from any other
     lane. The owner picks a counter that advances with that world's own use of the draw.
     """
-    if type(domain) is not str or not domain or domain == _DOMAIN:
-        raise ValueError("counter draws require the caller's own nonempty domain")
-    if not isinstance(context, VFSWorldContext):
-        raise ValueError("counter draws require an explicit world context")
     if type(draws) is not int or draws <= 0:
         raise ValueError("counter draws require a positive draw count")
+    if not isinstance(context, VFSWorldContext):
+        raise ValueError("counter draws require an explicit world context")
     worlds = len(context.world_ids)
     if not isinstance(counters, torch.Tensor) or counters.dtype != torch.int64 or counters.shape != (worlds,) or bool((counters < 0).any()):
         raise ValueError("counter draws require one non-negative int64 counter per world")
-    keys = torch.tensor(
-        [
-            _signed(_world_key(context.training_seed, world_id, sequence, domain=domain))
-            for world_id, sequence in zip(context.world_ids, context.world_episode_seqs, strict=True)
-        ],
-        device=counters.device,
-        dtype=torch.int64,
-    )
-    element = torch.arange(draws, device=counters.device, dtype=torch.int64).unsqueeze(0)
-    bits = _shr(_mix64_tensor(_mix64_tensor(keys ^ counters).unsqueeze(1) ^ element), 64 - _UNIFORM_BITS)
-    return (bits.to(torch.float64) / float(1 << _UNIFORM_BITS)).to(torch.float32)
+    keys = _counter_keys(domain, context, counters.device)
+    return _counter_uniforms(keys, counters, torch.arange(draws, device=counters.device, dtype=torch.int64))
 
 
 def reference_uniform(

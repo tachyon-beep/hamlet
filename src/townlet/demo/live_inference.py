@@ -19,11 +19,21 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from townlet.config.evaluation_config import RewardMetric
 from townlet.config.exploration_policy import ExplorationRuntime, build_exploration
-from townlet.config.world_roster import WorldRosterDeclaration, canonical_hash, validate_world_snapshot
+from townlet.config.run_config import MAX_RUN_COUNT, MAX_RUN_SEED
+from townlet.config.world_roster import WorldRosterDeclaration, validate_world_snapshot
 from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.factory import build_curriculum
-from townlet.demo.database import read_recording_roots, read_scoped_recordings
-from townlet.demo.evaluation_view import DecisionStream, EvaluationRunView, ServingCuriosity, configure_policy, resolve_evaluation_view
+from townlet.demo.database import read_recording_roots, read_scoped_recordings, read_system_state
+from townlet.demo.effective_telemetry import LAUNCH_OVERRIDES_KEY, recorded_episode_limit
+from townlet.demo.evaluation_view import (
+    DecisionStream,
+    EvaluationRunView,
+    ServingCuriosity,
+    configure_policy,
+    held_out_world_identity,
+    policy_randomness,
+    resolve_evaluation_view,
+)
 from townlet.demo.presentation import build_bar_roster, presentation_payload
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.viewer_access import FRONTEND_DEV_ORIGINS, LOOPBACK_HOST, viewer_origins
@@ -53,7 +63,7 @@ logger = logging.getLogger(__name__)
 
 
 # Evaluation protocol identity is separate from checkpoint identity.
-LIVE_INFERENCE_SCHEMA_VERSION = "4.0.0"
+LIVE_INFERENCE_SCHEMA_VERSION = "4.1.0"
 _REWARD_CONTRIBUTORS = ("extrinsic", "intrinsic", "shaping")
 _REWARD_COMPONENTS = (*_REWARD_CONTRIBUTORS, "composition")
 
@@ -178,7 +188,7 @@ class LiveInferenceServer:
         level_name: str | None = None,
         port: int = 8766,
         step_delay: float = 0.2,
-        total_episodes: int = 5000,  # Expected total episodes in training run
+        total_episodes: int | None = None,
         config_dir: Path | str | None = None,  # Config pack directory
         *,
         world_roster: WorldRosterDeclaration,
@@ -225,8 +235,9 @@ class LiveInferenceServer:
         self.level_name = level_name
         self.port = port
         self.step_delay = step_delay
+        if total_episodes is not None and (type(total_episodes) is not int or not 0 <= total_episodes <= MAX_RUN_COUNT):
+            raise ValueError(f"total_episodes must be a non-negative integer or None (at most {MAX_RUN_COUNT})")
         self.total_episodes = total_episodes
-        logger.info(f"LiveInferenceServer initialized with total_episodes={total_episodes}")
         if config_dir is None:
             raise ValueError("LiveInferenceServer requires config_dir to compile the universe.")
         self.config_dir = Path(config_dir)
@@ -359,14 +370,14 @@ class LiveInferenceServer:
         """
         if self.run_seed is not None or self.compiled_universe is not None:
             raise RuntimeError("A run seed is selected once, before the viewer starts")
-        if type(seed) is not int or seed < 0:
-            raise ValueError(f"A run seed must be a non-negative integer, got {seed!r}")
+        if type(seed) is not int or not 0 <= seed <= MAX_RUN_SEED:
+            raise ValueError(f"A run seed must be a non-negative integer at most {MAX_RUN_SEED}, got {seed!r}")
         self.run_seed = seed
 
     def _initialize_components(self):
         """Initialize environment and agent components."""
         logger.info("Compiling universe for live inference from %s", self.config_dir)
-        compiled = self.compiler.compile(self.config_dir)
+        compiled = self.compiler.compile(self.config_dir, write_cache=False)
         self.declared_run_seed = compiled.get_level(self.level_name).run.identity.seed
         if self.run_seed is not None:
             compiled = compiled.with_run_seed(self.level_name, self.run_seed)
@@ -378,6 +389,13 @@ class LiveInferenceServer:
         level_meta = compiled.get_level(self.level_name)
 
         run = level_meta.run
+        if self.total_episodes is None:
+            self.total_episodes = run.identity.episodes
+            if self.source_db_path is not None:
+                record = read_system_state(self.source_db_path, LAUNCH_OVERRIDES_KEY)
+                if record is not None:
+                    self.total_episodes = recorded_episode_limit(record, declared=run.identity)
+        logger.info("Expected total training episodes: %s", self.total_episodes)
         policy = self.compiled_universe.exploration_policy_for_level(self.level_name)
         num_agents = run.identity.worlds
         world_ids = self.world_roster.world_ids
@@ -459,7 +477,7 @@ class LiveInferenceServer:
             learner_config=level_meta.learner,
             run_config=run,
         )
-        self.decision_stream = DecisionStream(self.device, self.evaluation_view.seed)
+        self.decision_stream = DecisionStream(self.population.q_network, self.evaluation_view.seed, tuple(world_ids), self.device)
         configure_policy(self.population.q_network, self.evaluation_view.policy_mode)
         self.curriculum.initialize_population(num_agents)
 
@@ -523,22 +541,7 @@ class LiveInferenceServer:
             training_seed=view.seed,
             lane_world_ids=self.world_roster.world_ids,
         )
-        # A training execution hash includes the run seed, roster size and learner. A paired
-        # evaluation instead identifies the same physical declarations and experiment inputs.
-        families = compiled.resume_family_hashes_for_level(self.level_name)
-        # The protocol supplies the evaluation cap. The training clock's measure
-        # and the training time limit do not change held-out world draws.
-        settings = compiled.get_level(self.level_name).settings
-        families["level_hash"] = canonical_hash(settings.model_dump(mode="json", exclude={"episode", "progress_measure"}))
-        world_identity = canonical_hash(
-            {
-                "schema": "held-out-worlds-v1",
-                "level": self.level_name,
-                "families": {k: v for k, v in families.items() if k not in {"run_hash", "brain_hash", "learner_hash", "drive_hash"}},
-                "seed": view.seed,
-                "evaluation_worlds_hash": compiled.evaluation_worlds_hash,
-            }
-        )
+        world_identity = held_out_world_identity(compiled, self.level_name, view.seed)
         self.evaluation_view = replace(view, world_identity=world_identity)
         self._initialize_population()
 
@@ -859,8 +862,15 @@ class LiveInferenceServer:
             self.env.end_viewer_episode()
 
     def _select_viewer_actions(self, population: VectorizedPopulation, env: ViewerWorld) -> torch.Tensor:
-        with self.decision_stream.activate():
-            return population.select_epsilon_greedy_actions(env, self.evaluation_view.epsilon)
+        # The rollout replaces both tensors before checking action legality.
+        # Keep their previous references until the stream commits the choice.
+        hidden, scores = population.rollout_hidden, population.last_selected_q_values
+        try:
+            with self.decision_stream.activate(env.vfs_randomness.context, ~env.dones & ~population.episode_completed):
+                return population.select_epsilon_greedy_actions(env, self.evaluation_view.epsilon)
+        except BaseException:
+            population.rollout_hidden, population.last_selected_q_values = hidden, scores
+            raise
 
     def _begin_served_episode(self) -> dict[str, Any]:
         """Reset the viewer population once for a new episode and return its ``episode_start`` message."""
@@ -909,6 +919,9 @@ class LiveInferenceServer:
             **self._require_serving_curiosity().describe(),
             "world_episode_seqs": list(env.vfs_random_state()["world_episode_seqs"]),
             "decision_stream": {"seed": self.evaluation_view.seed, "decisions": self.decision_stream.decisions},
+            "randomness": policy_randomness(
+                policy_mode, simulation_seed=env.vfs_randomness.context.training_seed, policy_seed=self.evaluation_view.seed
+            ),
             "checkpoint_sequence": self.checkpoint_sequence,
             "checkpoint_epsilon": self.current_epsilon,
             "episode_cap": max_steps,
@@ -1435,7 +1448,7 @@ def run_server(
     checkpoint_dir: str = "checkpoints",
     port: int = 8766,
     step_delay: float = 0.2,
-    total_episodes: int = 5000,
+    total_episodes: int | None = None,
     config_dir: str | None = None,
     level_name: str | None = None,
     *,
@@ -1490,7 +1503,6 @@ def run_server(
     logger.info("Allowed origins: %s", ", ".join(server.allowed_origins))
     logger.info(f"Checkpoint directory: {checkpoint_dir}")
     logger.info(f"Step delay: {step_delay}s ({1 / step_delay:.1f} steps/sec)")
-    logger.info(f"Expected total training episodes: {total_episodes}")
     if config_dir:
         logger.info(f"Config directory: {config_dir}")
     logger.info(f"Connect Vue frontend to: ws://localhost:{port}/ws")
@@ -1528,7 +1540,9 @@ def main(argv: Sequence[str] | None) -> None:
         help=f"Add a browser origin to the CORS allow-list (repeatable). Always allowed: {', '.join(FRONTEND_DEV_ORIGINS)}.",
     )
     parser.add_argument("--step-delay", type=float, default=0.2)
-    parser.add_argument("--episodes", type=int, default=5000)
+    parser.add_argument(
+        "--episodes", type=int, help="Override the viewer's progress scale. By default it follows the recorded training launch."
+    )
     parser.add_argument("--viewer-episode-cap", type=int)
     parser.add_argument("--viewer-seed", type=int)
     parser.add_argument("--viewer-epsilon", type=float)
@@ -1540,8 +1554,10 @@ def main(argv: Sequence[str] | None) -> None:
         "--viewer-curiosity-source-world-ids", nargs="+", help="per_world source_snapshot: one source world ID per viewer world, in order"
     )
     args = parser.parse_args(argv)
-    if args.run_seed is not None and args.run_seed < 0:
-        parser.error("--run-seed must be non-negative")
+    if args.run_seed is not None and not 0 <= args.run_seed <= MAX_RUN_SEED:
+        parser.error(f"--run-seed must be non-negative and at most {MAX_RUN_SEED}")
+    if args.episodes is not None and not 0 <= args.episodes <= MAX_RUN_COUNT:
+        parser.error(f"--episodes must be non-negative and at most {MAX_RUN_COUNT}")
     overrides = {key.removeprefix("viewer_"): value for key, value in vars(args).items() if key.startswith("viewer_") and value is not None}
     run_server(
         args.checkpoint_dir,

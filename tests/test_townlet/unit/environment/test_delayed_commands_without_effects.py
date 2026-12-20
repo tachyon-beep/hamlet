@@ -20,6 +20,7 @@ import yaml
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
+from townlet.universe.behavior_check import check
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
@@ -108,6 +109,17 @@ def universe(pack: Path) -> CompiledUniverse:
     return UniverseCompiler().compile(pack, use_cache=False)
 
 
+def test_check_replays_pending_expressions_with_draw_sites(pack: Path, tmp_path: Path) -> None:
+    variant = shutil.copytree(pack, tmp_path / "delayed", ignore=shutil.ignore_patterns(".compiled"))
+    path = variant / "actions.yaml"
+    actions = _yaml(path)
+    later = next(action for action in actions["actions"]["custom_actions"] if action["name"] == "LATER")
+    later["commands"][0]["do"][-1]["value"] = "later + 1.0 + uniform()"
+    _dump(path, actions)
+    compiled = UniverseCompiler().compile(variant, write_cache=False)
+    assert check(compiled, level_name=LEVEL, ticks=2, seed=14).sampled_ticks == 2
+
+
 def _run(universe: CompiledUniverse, plan: list[tuple[str, ...]]) -> list[dict[str, torch.Tensor]]:
     """Step ``plan`` (one action per world per tick); the delayed variables and observations after every step."""
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=tuple(f"late-{i}" for i in range(len(plan[0]))))
@@ -137,6 +149,23 @@ def test_the_same_seed_runs_the_same_delayed_trace(universe: CompiledUniverse) -
     for tick, (a, b) in enumerate(zip(first, second, strict=True)):
         for key in a:
             assert torch.equal(a[key], b[key]), (tick, key)
+
+
+def test_unrelated_delayed_job_does_not_advance_the_retained_site(tmp_path, pack, universe):
+    edited = shutil.copytree(pack, tmp_path / "edited", ignore=shutil.ignore_patterns(".compiled"))
+    actions = _yaml(edited / "actions.yaml")
+    later = next(action for action in actions["actions"]["custom_actions"] if action["name"] == "LATER")
+    later["commands"].insert(0, {"delay": "2", "do": [{"let": "unused", "value": "uniform()"}]})
+    _dump(edited / "actions.yaml", actions)
+    candidate = UniverseCompiler().compile(edited, use_cache=False)
+    plan = [("LATER", "INTERACT"), ("LATER", "WAIT"), ("WAIT", "WAIT"), ("WAIT", "WAIT")]
+    reference = _run(universe, plan)
+    measured = _run(candidate, plan)
+    for tick, (initial, changed) in enumerate(zip(reference, measured, strict=True)):
+        for name in LATE:
+            assert torch.equal(initial[name], changed[name]), (tick, name)
+    assert measured[1]["later"][0].item() == 0 and measured[2]["later"][0].item() > 1
+    assert measured[2]["scratch"][0].item() != measured[3]["scratch"][0].item()
 
 
 def test_world0s_delays_leave_every_other_world_bitwise_equal(universe: CompiledUniverse) -> None:

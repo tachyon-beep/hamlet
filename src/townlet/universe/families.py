@@ -172,6 +172,8 @@ class MemberIdentity:
 class Catalog:
     """Declare how each list independently identifies and merges its members.
 
+    Lists keep authored order unless the schema explicitly treats their members
+    as unordered (for example, effects indexed by id).
     ``keyed`` names mappings that every fragment writes and that merge by key: a key in two
     fragments is refused, naming both."""
 
@@ -268,6 +270,18 @@ class Family[M: BaseModel]:
         if self.merge is not None:
             return self.merge.identity
         return self.aliases if self.aliases is not None else {}
+
+    @property
+    def ordered_lists(self) -> frozenset[str]:
+        """Array positions are part of identity unless the DTO explicitly says otherwise."""
+        if self.merge is None:
+            return frozenset()
+        ordered = set()
+        for field in self.merge.identity:
+            metadata = self.schema.model_fields[field].json_schema_extra
+            if not isinstance(metadata, dict) or metadata.get("identity_unordered") is not True:
+                ordered.add(field)
+        return frozenset(ordered)
 
 
 class CustomActionLabels(BaseModel):
@@ -803,12 +817,14 @@ def checkpoint_fields(level: bool) -> Iterable[CheckpointField]:
 
 
 def resume_gate_hash(stamped_hashes: Mapping[str, str | None]) -> str:
-    """Hash the same registered identities for a compiled level or its checkpoint."""
-    return identity(
-        {
-            field.key: stamped_hashes[field.key]
-            for scoped_to_level in (False, True)
-            for field in checkpoint_fields(scoped_to_level)
-            if field.role is Role.GATES_RESUME
-        }
-    )
+    """Bind both declared inputs and how a world evaluates and samples them."""
+    from townlet.effects import streams
+    from townlet.vfs import schema_hashes
+
+    declarations = {
+        field.key: stamped_hashes[field.key]
+        for scoped_to_level in (False, True)
+        for field in checkpoint_fields(scoped_to_level)
+        if field.role is Role.GATES_RESUME
+    }
+    return identity((schema_hashes.EXPRESSION_SEMANTICS_VERSION, streams.COMMAND_DRAW_DOMAIN, declarations))

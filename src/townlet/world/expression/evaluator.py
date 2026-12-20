@@ -1,9 +1,8 @@
 """Evaluate each expression node with explicit world axes and static element rank."""
 
 import operator
-from collections.abc import Iterable, Iterator
-from dataclasses import fields
-from typing import Any
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import fields, is_dataclass
 
 import torch
 
@@ -18,9 +17,21 @@ from townlet.world.expression.ast_nodes import (
     PathAccess,
     UnaryOp,
     Variable,
+    walk_nodes,
 )
 from townlet.world.expression.context import ExecutionContext
-from townlet.world.expression.domain import ExpressionDomainError, KernelResult, Typed, nonfinite_rows, select_poison, union_poison
+from townlet.world.expression.domain import (
+    ExpressionDomainError,
+    IndexTrace,
+    KernelResult,
+    Typed,
+    index_details,
+    nonfinite_rows,
+    operand_traces,
+    select_poison,
+    selected_traces,
+    union_poison,
+)
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
     FUNCTION_SPECS,
@@ -66,19 +77,6 @@ def _logical_poison(lhs: Typed, rhs: Typed, *, decided_by: bool) -> torch.Tensor
     return poison & ~(deciding[0] | deciding[1])
 
 
-def constants(ast: ASTNode) -> Iterator[Constant]:
-    """Every literal in ``ast``."""
-    pending: list[Any] = [ast]
-    while pending:
-        value = pending.pop()
-        if isinstance(value, Constant):
-            yield value
-        elif isinstance(value, ASTNode):
-            pending.extend(getattr(value, field.name) for field in fields(value))
-        elif isinstance(value, list | tuple):
-            pending.extend(value)
-
-
 def same_device(a: torch.device, b: torch.device) -> bool:
     """Whether two devices name one device (``cuda`` is ``cuda:0``)."""
     if a.type != b.type:
@@ -86,6 +84,22 @@ def same_device(a: torch.device, b: torch.device) -> bool:
     if a.type == "cuda":
         return (a.index if a.index is not None else 0) == (b.index if b.index is not None else 0)
     return True
+
+
+def _program_roots(program: object) -> Iterator[ASTNode]:
+    """Find expression roots in the nested records of a lowered program at launch."""
+    if isinstance(program, ASTNode):
+        # Leave the DAG to walk_nodes, including shared nodes across operands.
+        yield program
+    elif isinstance(program, Mapping):
+        for value in program.values():
+            yield from _program_roots(value)
+    elif isinstance(program, (tuple, list)):
+        for value in program:
+            yield from _program_roots(value)
+    elif is_dataclass(program) and not isinstance(program, type):
+        for field in fields(program):
+            yield from _program_roots(getattr(program, field.name))
 
 
 class BoundLiterals:
@@ -101,10 +115,15 @@ class BoundLiterals:
         self.device = torch.device(device)
         self.default_dtype = torch.get_default_dtype()
         self._bound: dict[int, tuple[Constant, torch.Tensor, int]] = {}
-        for ast in asts:
-            for node in constants(ast):
-                if isinstance(node.value, str) or id(node) in self._bound:
-                    continue
+        self._bind(asts)
+
+    def bind_programs(self, *programs: object) -> None:
+        """Prepare nested command and predicate operands once for this device."""
+        self._bind(_program_roots(programs))
+
+    def _bind(self, asts: Iterable[ASTNode]) -> None:
+        for node in walk_nodes(asts):
+            if isinstance(node, Constant) and not isinstance(node.value, str):
                 tensor = torch.tensor(node.value, device=self.device)
                 self._bound[id(node)] = (node, tensor, tensor._version)
 
@@ -136,13 +155,35 @@ class Evaluator(ASTVisitor):
             raise ValueError("Evaluator and execution context frames disagree")
         self.frame = frame
         self.context = context
+        self._shared: dict[int, tuple[int, Typed]] = {}
 
     def evaluate(self, node: ASTNode) -> Typed:
+        """Evaluate one consumer. Its caller can change the bindings before the next call."""
+        try:
+            return self._evaluate(node)
+        finally:
+            self._shared.clear()
+
+    def _evaluate(self, node: ASTNode) -> Typed:
+        if node.reuse_count:
+            key = id(node)
+            previous = self._shared.get(key)
+            if previous is not None:
+                remaining, cached = previous
+                if remaining == 1:
+                    del self._shared[key]
+                else:
+                    self._shared[key] = remaining - 1, cached
+                return cached
         result: Typed = node.accept(self)
         if isinstance(result.value, torch.Tensor):
             self.frame.validate(result.value, result.rank)
         if result.poison is not None:
             self.frame.validate(result.poison, 0)
+        if node.reuse_count:
+            # Reuse the entire typed batch. Each enclosing branch still selects
+            # its own invalid rows and the final consumer checks its own live mask.
+            self._shared[id(node)] = node.reuse_count, result
         return result
 
     def settled(self, node: ASTNode) -> torch.Tensor:
@@ -165,7 +206,12 @@ class Evaluator(ASTVisitor):
         # it happens, naming the live worlds it happened in, so the host must read the rows.
         bad = poison.reshape(self.frame.worlds, -1).any(dim=1).nonzero().flatten().tolist()
         if bad:
-            raise ExpressionDomainError(site, tuple(i + world_offset for i in bad))
+            details: list[str] = []
+            if result.trace is not None:
+                for row in poison.nonzero().tolist():
+                    world = row[0] + world_offset
+                    details.extend(index_details(result.trace, site=site, row=tuple(row), shape=self.frame.shape, world=world))
+            raise ExpressionDomainError(site, tuple(i + world_offset for i in bad), *details)
 
     def visit_constant(self, node: Constant) -> Typed:
         kind = type(node.value).__name__
@@ -188,7 +234,7 @@ class Evaluator(ASTVisitor):
         return self._read(".".join(node.segments))
 
     def visit_binary_op(self, node: BinaryOp) -> Typed:
-        lhs, rhs = self.evaluate(node.left), self.evaluate(node.right)
+        lhs, rhs = self._evaluate(node.left), self._evaluate(node.right)
         kind = binary_type(node.op, lhs.kind, rhs.kind)
         poison = union_poison((lhs.poison, rhs.poison))
         if isinstance(lhs.value, str) or isinstance(rhs.value, str):
@@ -220,24 +266,28 @@ class Evaluator(ASTVisitor):
                 # row, whichever side it is on: the result there is unmarked. Elsewhere either
                 # operand's mark propagates.
                 poison = _logical_poison(lhs, rhs, decided_by=node.op == OperatorType.OR)
-        return Typed(value, kind, 0, poison)
+        trace = None
+        if lhs.trace is not None or rhs.trace is not None:
+            # A deciding Boolean operand can remove the other operand's mark.
+            trace = IndexTrace(node.op.value, operand_traces((lhs, rhs)), poison)
+        return Typed(value, kind, 0, poison, trace)
 
     def visit_unary_op(self, node: UnaryOp) -> Typed:
-        operand = self.evaluate(node.operand)
+        operand = self._evaluate(node.operand)
         kind = unary_type(node.op, operand.kind)
         assert isinstance(operand.value, torch.Tensor)
         if node.op == OperatorType.STORAGE_FLOAT32:
-            return Typed(operand.value.to(dtype=torch.float32), kind, 0, operand.poison)
+            return Typed(operand.value.to(dtype=torch.float32), kind, 0, operand.poison, operand.trace)
         if node.op == OperatorType.NOT:
-            return Typed(~operand.value, kind, 0, operand.poison)
+            return Typed(~operand.value, kind, 0, operand.poison, operand.trace)
         if kind != "int":
-            return Typed(-operand.value, kind, 0, operand.poison)
+            return Typed(-operand.value, kind, 0, operand.poison, operand.trace)
         # Only int64's minimum has no negation in range: it marks its row.
         value, invalid = checked_int_negation(operand.value)
-        return Typed(value, kind, 0, union_poison((operand.poison, invalid)))
+        return Typed(value, kind, 0, union_poison((operand.poison, invalid)), operand.trace)
 
     def visit_function_call(self, node: FunctionCall) -> Typed:
-        operands = [self.evaluate(arg) for arg in node.arguments]
+        operands = [self._evaluate(arg) for arg in node.arguments]
         spec = FUNCTION_SPECS[node.function_name]
         kind = spec.return_type([arg.kind for arg in operands])
         if kind == "tensorNd":
@@ -248,18 +298,27 @@ class Evaluator(ASTVisitor):
         value = spec.eval_fn(operands, self.context, node.arguments)
         if isinstance(value, KernelResult):
             result, poison = value.value, value.poison
+            traces, index = value.traces, value.indexed_read
         else:
             result, poison = value, union_poison(arg.poison for arg in operands)
+            traces, index = operand_traces(operands), None
+        trace = None
+        if traces or index is not None:
+            trace = IndexTrace(node, traces, poison, indexed_read=index)
         # As for an operator: a function's float result that is not finite marks its row.
-        return Typed(result, kind, rank, union_poison((poison, nonfinite_rows(result, rank))))
+        return Typed(result, kind, rank, union_poison((poison, nonfinite_rows(result, rank))), trace)
 
     def visit_if_then_else(self, node: IfThenElse) -> Typed:
-        condition, yes, no = (self.evaluate(child) for child in (node.condition, node.true_branch, node.false_branch))
+        condition, yes, no = (self._evaluate(child) for child in (node.condition, node.true_branch, node.false_branch))
         kind = if_type(condition.kind, yes.kind, no.kind)
         rank = branch_rank([yes.rank, no.rank])
         assert isinstance(condition.value, torch.Tensor) and isinstance(yes.value, torch.Tensor) and isinstance(no.value, torch.Tensor)
         mask = condition.value.reshape(*condition.value.shape, *(1,) * rank)
-        return Typed(torch.where(mask, yes.value, no.value), kind, rank, select_poison(condition, yes.poison, no.poison))
+        traces = selected_traces(condition, yes, no)
+        trace = None
+        if traces:
+            trace = IndexTrace("if", traces)
+        return Typed(torch.where(mask, yes.value, no.value), kind, rank, select_poison(condition, yes.poison, no.poison), trace)
 
 
 class FoldedEvaluator(Evaluator):

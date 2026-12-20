@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Protocol, cast
 
@@ -23,10 +23,11 @@ from townlet.vfs.namespace import (
     ReadContext,
     SpellingError,
     Symbol,
+    bind_expression_reuse,
     bind_reads,
     expression_sources,
-    inline_expression_reads,
     reduction_suggestion,
+    substitute_expression_reads,
 )
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
@@ -41,7 +42,7 @@ from townlet.vfs.storage_dtype import (
 )
 from townlet.vfs.transition_graph import INTERACTION_PHASE, TransitionPhaseGraph
 from townlet.world.expression import ASTNode, FunctionCall, Variable, read_paths
-from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, UnaryOp
+from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, UnaryOp, walk_nodes
 from townlet.world.expression.checked import Expr, Origin, check_expr, reduction_calls
 from townlet.world.expression.context import ExecutionContext, InteractionSlots, VariableBounds
 from townlet.world.expression.domain import require_written_in_domain
@@ -221,6 +222,11 @@ class CompiledVTCTransitionRule:
     resolves through the one resolver
     (``townlet.vfs.namespace``) to its storage name. The ASTs are already identity, so
     this is not hashed."""
+
+    @property
+    def rule_condition_site(self) -> str:
+        """The common prefix of condition draws in every write of this rule."""
+        return f"rule:{self.rule_id}:condition"
 
 
 @dataclass(frozen=True)
@@ -479,21 +485,25 @@ def _inline_write_reads(
     inlined: list[ASTNode] = []
     for label, expr, text, enclosing_depth in checks:
         try:
-            inlined.append(inline_expression_reads(expr.ast, sources, consumer="a transition write", enclosing_depth=enclosing_depth))
+            inlined.append(substitute_expression_reads(expr.ast, sources, consumer="a transition write", enclosing_depth=enclosing_depth))
         except SpellingError as exc:
             kind = "type"
             if isinstance(exc, ExpansionDepthError):
                 kind = "depth"
             return VTCWriteRefusal(origin_key, kind, f"{prefix} {label} '{text}' {exc}", expr.origin)
-    match inlined:
-        case [value, rule, write]:
-            return value, BinaryOp(op=OperatorType.AND, left=rule, right=write)
-        case [value, condition]:
-            return value, condition
-        case [value]:
+    value = bind_expression_reuse(inlined[0], sources)
+    condition: ASTNode
+    match inlined[1:]:
+        case [rule, write]:
+            # Both conditions share a single evaluation, so bind them together.
+            condition = BinaryOp(op=OperatorType.AND, left=rule, right=write)
+        case [single]:
+            condition = single
+        case []:
             return value, None
         case _:
             raise AssertionError("A write has one value and at most two predicates")
+    return value, bind_expression_reuse(condition, sources)
 
 
 def _expression_sources_of(targets: Mapping[str, VTCWriteTarget]) -> dict[str, ExpressionSource]:
@@ -760,19 +770,11 @@ def acted_action_names(ast: ASTNode) -> tuple[str, ...]:
     """The action names ``ast`` passes to ``acted()``, in call order."""
     names: list[str] = []
 
-    def visit(value: Any) -> None:
+    for value in walk_nodes((ast,)):
         if isinstance(value, FunctionCall) and value.function_name == "acted":
             for arg in value.arguments:
                 if isinstance(arg, Constant) and isinstance(arg.value, str):
                     names.append(arg.value)
-        if isinstance(value, ASTNode):
-            for ast_field in fields(value):
-                visit(getattr(value, ast_field.name))
-        elif isinstance(value, list | tuple):
-            for item in value:
-                visit(item)
-
-    visit(ast)
     return tuple(names)
 
 
@@ -917,6 +919,13 @@ class VTCActionWriteProgram:
     writes: tuple[CompiledVTCActionWrite, ...]
     symbols: Mapping[str, Symbol] = field(metadata={"identity": False})
 
+    def bind_literals(self, device: torch.device) -> BoundLiterals:
+        """Bind each distinct numeric literal in the action values and guards on this device."""
+        return BoundLiterals(
+            (ast for write in self.writes for ast in (write.expression_ast, write.condition_ast) if ast is not None),
+            device=device,
+        )
+
     def apply(
         self,
         *,
@@ -950,6 +959,8 @@ class VTCActionWriteProgram:
 
         attempted_targets: set[str] = set()
         written_rows: dict[str, torch.Tensor] = {}
+        # Standalone application has no runner. Bind once for the whole phase sequence.
+        literals = self.bind_literals(device)
         for phase_writes in self._iter_phase_groups():
             phase_snapshot = dict(updated)
             writes, attempted, written = self.phase_writes(
@@ -961,6 +972,7 @@ class VTCActionWriteProgram:
                 draws=draws,
                 variable_bounds=variable_bounds,
                 day_length=day_length,
+                literals=literals,
             )
             attempted_targets.update(attempted)
             for name, cells in written.items():
@@ -980,6 +992,7 @@ class VTCActionWriteProgram:
         draws: DrawInstant | None,
         variable_bounds: VariableBounds,
         day_length: int | None,
+        literals: BoundLiterals,
     ) -> tuple[list[PhaseWrite], frozenset[str], dict[str, torch.Tensor]]:
         """``phase``'s writes computed from ``phase_snapshot``, uncommitted: the writes, the targets
         any of them fired on, and each target's fired cells in its own shape."""
@@ -995,6 +1008,7 @@ class VTCActionWriteProgram:
             draws=draws,
             variable_bounds=variable_bounds,
             day_length=day_length,
+            literals=literals,
         )
         attempted = frozenset(effect.write.variable_id for effect in effects if bool(effect.write_mask.any()))
         written: dict[str, torch.Tensor] = {}
@@ -1058,6 +1072,7 @@ class VTCActionWriteProgram:
         draws: DrawInstant | None,
         variable_bounds: VariableBounds,
         day_length: int | None,
+        literals: BoundLiterals,
     ) -> tuple[_VTCActionWriteEffect, ...]:
         phase_effects: list[_VTCActionWriteEffect] = []
         context_vfs = dict(phase_snapshot)
@@ -1078,7 +1093,7 @@ class VTCActionWriteProgram:
             interactions=None,
             collection_read=None,
         )
-        evaluator = Evaluator(frame, context)
+        evaluator = FoldedEvaluator(frame, context, literals)
 
         for write in phase_writes:
             if write.variable_id not in phase_snapshot:
@@ -1774,7 +1789,7 @@ class VTCTransitionRuleProgram:
                 rule_context.draws = draws.stream_with_shared_prefix(
                     f"{rule.draw_site}:condition",
                     row_shape,
-                    shared_site=f"rule:{rule.rule_id}:condition",
+                    shared_site=rule.rule_condition_site,
                     shared_draws=rule.rule_condition_draws,
                 )
             condition_mask = self._build_write_mask(rule, target_snapshot, active_mask, rule_evaluator)

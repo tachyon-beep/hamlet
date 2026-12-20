@@ -14,6 +14,8 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
+from townlet.demo.policy_evaluation import EVALUATION_SCHEMA
+
 _SCRIPT = Path(__file__).parents[4] / "scripts" / "learning_check" / "run.py"
 
 
@@ -103,7 +105,7 @@ def example_report(level, policy, checkpoint):
         measure = {"samples": 2, "value": 10 if episode % 2 else 505}
         episodes.append({"episode": episode, "measures": {"episode_length": measure}})
     return {
-        "schema": "policy-evaluation-v9",
+        "schema": EVALUATION_SCHEMA,
         "evaluation_hash": "protocol",
         "evaluation_worlds_hash": "worlds",
         "evaluation_identity": policy,

@@ -512,6 +512,34 @@ if is_night then 0.5 else 1.0                           # Time multiplier
 if a then (if b then 1.0 else 2.0) else 3.0                 # Nested conditionals
 ```
 
+### Show a coarser report
+
+Suppose `code` is a private integer from 0 to 9, and `obscured` is
+a private Boolean. Publish an agent-readable scalar `shown` with
+`minmax` normalisation from 0 to 9. Either formula below maps 2, 5
+and 8 to 9 in fog and leaves all inputs unchanged in clear weather.
+The original `code` stays private and unchanged in both cases.
+
+```text
+if obscured and any(code == 2, code == 5, code == 8) then 9 else code
+if obscured then gather(code_map, code) else code
+```
+
+For the second formula declare `code_map` as a read-only `vecNi` with
+`dims: 10` and `initial_value: [0, 1, 9, 3, 4, 9, 6, 7, 9, 9]`.
+The map needs one entry per possible input. For widely separated codes,
+compare the values directly or store just the selected IDs in a short
+vector. For example, with `ids` equal to `[2, 5, 1000003]`, a transaction
+alert can read the same three slots after an edit to the IDs.
+
+```text
+amount >= 100 and any(category == gather(ids, 0), category == gather(ids, 1), category == gather(ids, 2))
+```
+
+This costs three lookups and three comparisons per row. Adding a fourth
+category requires a fourth comparison. `contains` tests item membership
+in a collection. It cannot search an integer vector.
+
 ### World axis
 
 Each expression runs inside one world, or independently in a batch of worlds.
@@ -523,11 +551,27 @@ axis to its matching axis in the other branch. Selecting between two `tensor2d`
 values with shapes `[2, 1]` and `[2, 2]` gives shape `[2, 2]`. Vector choices
 and pairwise geometry require equal widths.
 
-The compiler checks literal indices in each authored expression. Reading a
-declared `int` as an index keeps the runtime range check, even when the compiler
-inlines a formula that currently produces a constant. A guard such as
-`where(cursor < 2, gather(pair, cursor), -1)` skips the out-of-range result
-when `cursor` is 2.
+The compiler checks literal indices in each authored expression. It also
+rejects a constant calculation that must select an invalid index. For
+example, `gather(cells, 4 + 5)` needs at least ten entries. The same check
+applies if a global `int` formula named `bad` computes 9 and a rule reads
+`gather(cells, bad)`. An initial value alone does not make a variable constant.
+A guard such as `where(cursor < 2, gather(pair, cursor), -1)` discards
+the out-of-range result when `cursor` is 2.
+
+Clipping a displayed scalar changes only the observation. If an integer
+`report` can be 9, scaling its display to the interval 0 through 8
+still passes 9 to `gather(cells, report)`. A vector with nine entries
+accepts indices 0 through 8. The literal `gather(cells, 9)` fails at
+compilation. A selected invalid read at runtime stops with the affected
+world, index, width, source field and expression stack. For nested reads
+such as `gather(cells, gather(source, cursor))`, an invalid `cursor` identifies
+the read of `source` that failed. If the experiment
+calls for an alternative value, declare it in the expression.
+
+```text
+if report >= 0 and report < 9 then gather(cells, report) else -1
+```
 
 Evaluation is eager. Both branches of `if` and `where` compute, but an invalid
 index, integer remainder by zero, an integer result beyond int64, an integer power with a
@@ -690,7 +734,7 @@ Use `placed(item)` to test for a free-standing item on the ground. `located(item
 
 ### Logic and masks
 
-Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. `gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because the last index is 2. Use [`type: int`](variables.md#integer-indices) for a changing index. The evaluator checks dynamic indices in the rows that use their results.
+Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. `gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because the last index is 2. See [constant indices and guards](#world-axis) for computed indices. Use [`type: int`](variables.md#integer-indices) for a changing index. The evaluator checks dynamic indices in the rows that use their results.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -1174,46 +1218,16 @@ schema = {
 
 ## Performance
 
-### Parsing Overhead
+The compiler checks expressions and binds references before execution.
+The runtime processes batches of worlds. Cost depends on the operations,
+batch size, element widths and device. Eager branches can both incur work.
 
-**Compilation phase** (once per config load):
-- Expression strings → AST via pyparsing (~100μs per expression)
-- Type checking via AST traversal (~50μs per expression)
-- AST cached in compiled UAC artifacts
-
-**Optimization**: Packrat parsing enabled for ~2x speedup on complex expressions.
-
-**Impact**: Negligible. Parsing happens once during config load, not per-step.
-
-### Evaluation Speed
-
-**Runtime execution** (per environment step):
-- AST traversal with GPU tensor operations
-- Vectorized across all agents (batch_size)
-- Dominated by tensor ops, not AST traversal
-
-**Benchmarks** (from `tests/test_townlet/performance/test_expression_benchmarks.py`):
-- Simple arithmetic (`energy + 0.05`): ~10μs per 1024-agent batch
-- Complex expression (`(a + b) * (c - d) / e`): ~25μs per 1024-agent batch
-- Conditional (`if x > 0 then y else z`): ~15μs per 1024-agent batch
-
-**Bottleneck**: Tensor operations (addition, comparison, where), not expression structure.
-
-**Scaling**: Linear with batch size, O(1) with expression complexity (GPU parallelism).
-
-### Caching
-
-**AST caching**:
-- Parsed ASTs stored in UAC compiled artifacts
-- No re-parsing during training
-- Loaded once at environment initialization
-
-**Execution context caching**:
-- ExecutionContext reused across steps
-- Tensors updated in-place (variables, temporal)
-- No garbage collection overhead
-
-**Impact**: Training performance unaffected by expression complexity. 10M steps with complex expressions has same performance as simple expressions.
+Name a repeated pure calculation to share its result within a single
+evaluation. For example, define `x1 = x0 + x0`, then `x2 = x1 + x1`
+and continue up to `x8`. One rule reading `x8` from a live input needs
+eight additions. A later command, another rule or a scheduled profile
+evaluation checks its own inputs and performs its own work. See
+[evaluation order](variables.md#transition-phases-and-evaluation-order).
 
 ## Best Practices
 

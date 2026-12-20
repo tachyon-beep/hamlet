@@ -268,4 +268,7 @@ both streams' hidden layers independently of the encoder.
 All eight encoder, memory and head combinations are supported. A level's
 `brain.yaml` replaces the entire pack brain. `brain_hash` tracks the selected
 declaration without its description, and `pack_brain_hash` retains the pack
-brain's identity.
+brain's identity. Use `inspect <pack> --level <level>` after compilation to see
+the two hashes, encoder widths and source files together. For a `q` head
+with `hidden: []`, inspection labels the three unused hidden-layer settings
+as identity only.

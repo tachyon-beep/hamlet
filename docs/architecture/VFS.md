@@ -9,6 +9,12 @@ notes mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text 
 the note is current. **A44 update, 19 December 2026.** Sections 3, 5 and 7–9 describe
 declaration schema 5. Historical source locations refer to the revisions named above.
 
+**Recovery update, 20 December 2026.** Named formulas now read the
+[consumer's snapshot](../config-schemas/variables.md#transition-phases-and-evaluation-order).
+The semantics change affects `vfs_hash` and resume identity. Use
+[compiled artifact 1.97](COMPILER.md#81-the-artifact) and
+[checkpoint 38](RUNTIME.md#8-custody-and-resume) for these changes.
+
 **Audience:** engineers working on the engine, the compiler or the brain; designers who want
 to know what a declared variable *is* once it is compiled.
 
@@ -273,9 +279,28 @@ A `global` or `agent` variable that carries an `expression` is derived: the comp
 and type-checks it, proves its row shape, orders the dependency graph (a cycle refuses unless a
 `lag` closes it) and the evaluator recomputes it once per instant by mark-and-sweep, after the
 transition phases and before terminals (`vfs/profiles.py`, `vfs/evaluator.py`). Writing to one
-is refused (`UAC-STATIC-WRITE`). A write or rule that reads one gets the expression inlined, so
-it sees the value on the state the write sees; history operators, position functions and draws
-are the exceptions and read the stored value.
+is refused (`UAC-STATIC-WRITE`).
+
+Writes, rules, command operands and item spawn predicates evaluate pure
+formulas on their own snapshot. Declared bounds and day length are
+available at every such read. For example, a guard using a named
+`fraction(stock)` sees a committed restock immediately. Simultaneous
+rules see the same entry stock. See the [phase example](../config-schemas/variables.md#transition-phases-and-evaluation-order).
+
+A profile formula that calls a history, position, interaction, collection,
+agent reduction or random function requires its own evaluation context.
+Consumers read its stored result. The compiler rejects reads when a
+`tick` reset would erase the sample before use. A pure formula can combine
+an earlier sample with fresh state while preserving the sample's identity.
+
+The compiler counts references to shared pure calculations within one
+consumer, including a rule and write condition evaluated together. It
+checks logical expansion depth before sharing nodes. At load it rebuilds
+the plan from checked declarations. Device binding visits each distinct
+literal once. The evaluator keeps the typed result and each row's
+invalidity until the last use, then releases both. A change of subject,
+snapshot or evaluation starts afresh. Each branch still selects its own
+invalid rows, and independent draws keep their order.
 
 This is what the old design called a `FeatureDef`: there is no separate feature declaration.
 "Distance to the nearest bed" is an agent expression variable,
@@ -949,7 +974,7 @@ different experimental object even with identical weights. VFS identity is hashe
 | Hash | Covers | Computed by |
 | --- | --- | --- |
 | `variable_schema_hash` | every registry variable's full declaration (type, scope, shape, lifetime, semantic type, initialiser, bounds, policy, normalisation) and every item-profile variable, in separate namespaces | `compute_variable_schema_hash` (`vfs/schema_hashes.py:19-24`) |
-| `expression_schema_hash` | the global and agent expression dependency graphs, independent of evaluation order | `compute_expression_schema_hash` (:27-37) |
+| `expression_schema_hash` | expression semantics version and the global and agent dependency graphs, independent of evaluation order | `compute_expression_schema_hash` |
 | `action_schema_hash` | action ids, enabled masks, checked writes and custom legality, in action-id order | `compute_action_schema_hash` (:40-55) |
 | `transition_graph_hash` | the whole lowered transition schedule, phase graph included | `identity(transition_schedule)` (`compiler.py:566`) |
 | `observation_schema_hash` | the TokenSpec | `universe/token_hashes.py:115` |

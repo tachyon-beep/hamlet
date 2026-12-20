@@ -17,6 +17,7 @@ class DurationProgram:
 
     ast: ASTNode
     site: str
+    draw_site: str | None
 
 
 @dataclass

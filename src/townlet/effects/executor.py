@@ -30,7 +30,7 @@ from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
 from townlet.world.expression.domain import ExpressionDomainError
-from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.evaluator import Evaluator, FoldedEvaluator
 from townlet.world.expression.frame import Frame
 
 # NOTE: No ExpressionParser import - ASTs are pre-compiled by CommandCompiler!
@@ -54,6 +54,13 @@ def _restrict(parent: torch.Tensor | None, condition: torch.Tensor) -> tuple[boo
     the degenerate per-agent mask that holds for everyone or for no one.
     """
     return bool(condition.item()), parent
+
+
+def _evaluator(context: ExecutionContext, row: ExprExecutionContext) -> Evaluator:
+    """A fresh evaluation for this command, sharing only device-bound constants."""
+    if context.vfs_registry is None:
+        return Evaluator(row.frame, row)
+    return FoldedEvaluator(row.frame, row, context.vfs_registry.program_literals)
 
 
 def _row_operand(evaluator: Evaluator, node: ASTNode, context: ExecutionContext, site: str) -> Any:
@@ -235,8 +242,8 @@ class CommandExecutor:
     def _execute_let(self, command: CommandNode, context: ExecutionContext) -> None:
         """Evaluate the value once, where the command stands, and bind it for the rest of the list."""
         assert command.path is not None and command.value_ast is not None
-        eval_ctx = self._make_eval_context(context, effect=context.effect)
-        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+        eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=command.draw_sites.get("value"))
+        evaluator = _evaluator(context, eval_ctx)
         result = evaluator.evaluate(command.value_ast)
         if result.poison is not None:
             world = context.world_row()
@@ -257,10 +264,10 @@ class CommandExecutor:
         assert command.path is not None, "MODIFY command must have path"
 
         # Create evaluation context from execution context
-        eval_ctx = self._make_eval_context(context, effect=context.effect)
+        eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=command.draw_sites.get("value"))
 
         # Create evaluator with context and evaluate pre-compiled expression
-        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+        evaluator = _evaluator(context, eval_ctx)
         assert value_ast is not None
         result = _row_operand(evaluator, value_ast, context, "modify")
 
@@ -293,8 +300,8 @@ class CommandExecutor:
         # Resolve target index (evaluate expression if needed)
         target_value: str | int | None = command.target
         if target_value is None and command.target_ast is not None:
-            eval_ctx = self._make_eval_context(context, effect=context.effect)
-            evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+            eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=command.draw_sites.get("target"))
+            evaluator = _evaluator(context, eval_ctx)
             evaluated = _row_operand(evaluator, command.target_ast, context, "spawn_effect target")
             if evaluated.numel() != 1:
                 raise ValueError("spawn_effect target expression must resolve to a scalar index")
@@ -490,13 +497,16 @@ class CommandExecutor:
         if not param_asts:
             raise ValueError("sample command requires compiled sample parameters")
 
-        eval_ctx = self._make_eval_context(context, effect=context.effect)
-        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+        eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=None)
+        evaluator = _evaluator(context, eval_ctx)
 
-        # A world's own stream (S1); a context bound to no world has nothing to sample from.
-        generator = self._random_stream(context, eval_ctx.device)
-        if generator is None:
-            raise RuntimeError("Engine defect: sample command executed in a context bound to no world stream")
+        def result_stream() -> torch.Generator:
+            # Each parameter can draw independently. Bind the distribution only after
+            # they finish, as all these operands reuse the world's scratch generator.
+            generator = self._random_stream(context, eval_ctx.device, command.draw_sites.get("result"))
+            if generator is None:
+                raise RuntimeError("Engine defect: sample command executed in a context bound to no world stream")
+            return generator
 
         def _eval_param(value: Any) -> torch.Tensor:
             if isinstance(value, torch.Tensor):
@@ -505,7 +515,8 @@ class CommandExecutor:
                 return torch.tensor(value, device=eval_ctx.device)
             raise ValueError(f"Unsupported param value type: {type(value).__name__}")
 
-        def _eval_ast(ast: Any) -> torch.Tensor:
+        def _eval_ast(name: str, ast: Any) -> torch.Tensor:
+            eval_ctx.rng = self._random_stream(context, eval_ctx.device, command.draw_sites.get(name))
             val = _row_operand(evaluator, ast, context, "sample parameter")
             return _eval_param(val)
 
@@ -513,42 +524,42 @@ class CommandExecutor:
         shape = tuple(target_tensor.shape)
 
         if dist == "uniform":
-            min_val = _eval_ast(param_asts["min"])
-            max_val = _eval_ast(param_asts["max"])
-            rand = torch.rand(shape or (), device=eval_ctx.device, generator=generator)
+            min_val = _eval_ast("min", param_asts["min"])
+            max_val = _eval_ast("max", param_asts["max"])
+            rand = torch.rand(shape or (), device=eval_ctx.device, generator=result_stream())
             result = min_val + rand * (max_val - min_val)
         elif dist == "normal":
-            mean = _eval_ast(param_asts["mean"])
-            std = _eval_ast(param_asts["std"])
-            noise = torch.randn(shape or (), device=eval_ctx.device, generator=generator)
+            mean = _eval_ast("mean", param_asts["mean"])
+            std = _eval_ast("std", param_asts["std"])
+            noise = torch.randn(shape or (), device=eval_ctx.device, generator=result_stream())
             result = mean + std * noise
         elif dist == "lognormal":
-            mean = _eval_ast(param_asts["mean"])
-            std = _eval_ast(param_asts["std"])
-            noise = torch.randn(shape or (), device=eval_ctx.device, generator=generator)
+            mean = _eval_ast("mean", param_asts["mean"])
+            std = _eval_ast("std", param_asts["std"])
+            noise = torch.randn(shape or (), device=eval_ctx.device, generator=result_stream())
             result = torch.exp(mean + std * noise)
         elif dist == "exponential":
-            rate = _eval_ast(param_asts["rate"])
+            rate = _eval_ast("rate", param_asts["rate"])
             # Clamp rate to avoid divide-by-zero
             rate = torch.clamp(rate, min=1e-8)
-            rand = torch.rand(shape or (), device=eval_ctx.device, generator=generator)
+            rand = torch.rand(shape or (), device=eval_ctx.device, generator=result_stream())
             result = -torch.log(torch.clamp(rand, min=1e-8)) / rate
         elif dist == "bernoulli":
-            p_val = _eval_ast(param_asts["p"])
-            rand = torch.rand(shape or (), device=eval_ctx.device, generator=generator)
+            p_val = _eval_ast("p", param_asts["p"])
+            rand = torch.rand(shape or (), device=eval_ctx.device, generator=result_stream())
             result = (rand < p_val).to(dtype=target_tensor.dtype if target_tensor.is_floating_point() else torch.bool)
         elif dist == "categorical":
             ast_list = param_asts.get("probs")
             if ast_list is None:
                 raise ValueError("categorical sample requires 'probs'")
-            prob_tensors = [_eval_ast(ast) for ast in ast_list]
+            prob_tensors = [_eval_ast(f"probs[{index}]", ast) for index, ast in enumerate(ast_list)]
             probs_tensor = torch.stack(prob_tensors).to(eval_ctx.device)
             probs_sum = probs_tensor.sum()
             if probs_sum <= 0:
                 raise ValueError("categorical probs must sum to > 0")
             probs_tensor = probs_tensor / probs_sum
             sample_count = int(torch.tensor(shape).prod().item()) if shape else 1
-            sampled = torch.multinomial(probs_tensor, num_samples=sample_count, replacement=True, generator=generator)
+            sampled = torch.multinomial(probs_tensor, num_samples=sample_count, replacement=True, generator=result_stream())
             result = sampled.reshape(shape) if shape else sampled[0]
             result = result.to(dtype=target_tensor.dtype, device=eval_ctx.device)
         else:
@@ -570,10 +581,10 @@ class CommandExecutor:
         """
         # ✅ PERF FIX: Use pre-compiled AST directly (NO parsing at runtime!)
         cond_ast = command.condition_ast
-        eval_ctx = self._make_eval_context(context, effect=context.effect)
+        eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=command.draw_sites.get("condition"))
 
         # Create evaluator with context and evaluate pre-compiled condition
-        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+        evaluator = _evaluator(context, eval_ctx)
         assert cond_ast is not None
         condition = _as_condition(_row_operand(evaluator, cond_ast, context, "if condition"), "if")
 
@@ -622,8 +633,8 @@ class CommandExecutor:
                 max_count=MAX_COLLECTION_SIZE,
             )
         elif command.collection_ast is not None:
-            eval_ctx = self._make_eval_context(context, effect=context.effect)
-            evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+            eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=command.draw_sites.get("collection"))
+            evaluator = _evaluator(context, eval_ctx)
             value = _row_operand(evaluator, command.collection_ast, context, "for_each collection")
             if isinstance(value, torch.Tensor):
                 flat = value.flatten()
@@ -657,8 +668,8 @@ class CommandExecutor:
         if command.switch_ast is None:
             raise ValueError("SWITCH command missing compiled switch_ast")
 
-        eval_ctx = self._make_eval_context(context, effect=context.effect)
-        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+        eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=command.draw_sites.get("selector"))
+        evaluator = _evaluator(context, eval_ctx)
 
         switch_eval = _switch_operand(_row_operand(evaluator, command.switch_ast, context, "switch selector"), eval_ctx.device)
 
@@ -666,9 +677,10 @@ class CommandExecutor:
         # earlier case took; the default runs for the agents no case took. A scalar
         # selector is the degenerate mask.
         remaining_live, remaining = True, context.write_mask
-        for when_ast, body in command.case_asts or []:
+        for index, (when_ast, body) in enumerate(command.case_asts or []):
             if not remaining_live:
                 break
+            eval_ctx.rng = self._random_stream(context, eval_ctx.device, command.draw_sites.get(f"case[{index}]"))
             when_eval = _switch_operand(_row_operand(evaluator, when_ast, context, "switch case"), eval_ctx.device)
             if isinstance(switch_eval, str) or isinstance(when_eval, str):
                 matches = torch.tensor(switch_eval == when_eval, device=eval_ctx.device)
@@ -703,8 +715,8 @@ class CommandExecutor:
         scheduler = context.scheduler
         if scheduler is None:
             raise RuntimeError("delay command cannot run without scheduler")
-        eval_ctx = self._make_eval_context(context, effect=context.effect)
-        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+        eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=command.draw_sites.get("ticks"))
+        evaluator = _evaluator(context, eval_ctx)
         ticks_val = _row_operand(evaluator, command.delay_ticks_ast, context, "delay ticks")
 
         if isinstance(ticks_val, torch.Tensor):
@@ -727,6 +739,7 @@ class CommandExecutor:
             "write_mask": context.write_mask,
             # ... and reads the affordance row of the pipeline that scheduled it.
             "affordance_row": context.affordance_row,
+            "scheduled_at": (*context.scheduled_at, context.current_tick),
         }
 
         # Delayed work is keyed by the entity that owns it (so an agent's death or an
@@ -755,20 +768,20 @@ class CommandExecutor:
         )
 
     @staticmethod
-    def _random_stream(context: ExecutionContext, device: torch.device) -> torch.Generator | None:
-        """The stream this pipeline's randomness draws from: its world's own (S1), if any."""
+    def _random_stream(context: ExecutionContext, device: torch.device, site: str | None) -> torch.Generator | None:
+        """An explicit engine sequence, or this operand's own event in its bound world."""
         if context.rng is not None:
             return context.rng
-        if context.streams is not None:
-            return context.streams.world_rng(context.world_row(), device)
-        return None
+        if site is None or context.streams is None:
+            return None
+        return context.streams.draw(context.world_row(), device, site=site, tick=context.current_tick, subject=context.draw_subject())
 
     @staticmethod
     def evaluate_duration(program: DurationProgram, context: ExecutionContext) -> int:
         """Settle once in the admitted target's world, without the caller's lets or lifecycle counters."""
         assert context.effect is not None
-        row = CommandExecutor._bind_eval_context(context, EFFECT_DURATION, {"intensity": context.effect.intensity}, {})
-        evaluator = Evaluator(row.frame, row)
+        row = CommandExecutor._bind_eval_context(context, EFFECT_DURATION, {"intensity": context.effect.intensity}, {}, program.draw_site)
+        evaluator = _evaluator(context, row)
         result = evaluator.evaluate(program.ast)
         world = context.world_row()
         evaluator.check_live(result, site=program.site, live=None, world_offset=world)
@@ -785,10 +798,10 @@ class CommandExecutor:
 
         if isinstance(node, Constant):
             return bool(node.value)
-        row = self._bind_eval_context(context, INTERACTION_PIPELINE, {}, {})
-        return bool(_as_condition(_row_operand(Evaluator(row.frame, row), node, context, site), site).item())
+        row = self._bind_eval_context(context, INTERACTION_PIPELINE, {}, {}, None)
+        return bool(_as_condition(_row_operand(_evaluator(context, row), node, context, site), site).item())
 
-    def _make_eval_context(self, context: ExecutionContext, effect: Any | None) -> ExprExecutionContext:
+    def _make_eval_context(self, context: ExecutionContext, effect: Any | None, *, draw_site: str | None) -> ExprExecutionContext:
         read_context: ReadContext
         counters: dict[str, float] = {}
         if effect is not None:
@@ -798,7 +811,7 @@ class CommandExecutor:
             read_context = AFFORDANCE_PIPELINE
         else:
             read_context = INTERACTION_PIPELINE
-        return self._bind_eval_context(context, read_context, counters, self._scopes[-1] if self._scopes else {})
+        return self._bind_eval_context(context, read_context, counters, self._scopes[-1] if self._scopes else {}, draw_site)
 
     @staticmethod
     def _bind_eval_context(
@@ -806,6 +819,7 @@ class CommandExecutor:
         read_context: ReadContext,
         counters: dict[str, float],
         lets: dict[str, tuple[str, torch.Tensor]],
+        draw_site: str | None,
     ) -> ExprExecutionContext:
         """Bind and place the pipeline's one world, preserving its leading axis."""
         world = context.world_row()
@@ -854,7 +868,7 @@ class CommandExecutor:
             None if positions is None else positions[selection].to(dtype=torch.float32, device=device),
             None if layout is None else AffordanceLayout(layout.positions[selection].to(dtype=torch.float32, device=device), layout.slots),
             None,
-            CommandExecutor._random_stream(context, device),
+            CommandExecutor._random_stream(context, device, draw_site),
             None,
             substrate=context.substrate,
             variable_bounds=bounds,

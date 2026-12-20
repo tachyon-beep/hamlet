@@ -67,11 +67,24 @@ def family_schema(family: str) -> dict[str, Any]:
     merge = selected.merge
     catalog = None
     if merge is not None:
+        ordered = sorted(selected.ordered_lists)
         catalog = {
             "headers": sorted(merge.headers),
             "lists": sorted(merge.identity),
             "mappings": sorted(merge.keyed),
+            "ordered": ordered,
         }
+        if ordered:
+            payload["properties"]["fragment_order"] = {
+                "type": "object",
+                "properties": {field: {"type": "integer"} for field in ordered},
+                "additionalProperties": False,
+                "minProperties": 1,
+                "description": (
+                    "For each nonempty list split across fragments in this scope, supply a distinct integer per contributor. "
+                    "Lower positions come first. Omit entries for lists with a single contributor."
+                ),
+            }
     return {
         "wrapper": selected.key,
         "scope": selected.scope.name.lower(),
@@ -219,7 +232,13 @@ def compile_result(experiment_dir: Path, *, cache: Literal["off", "read", "read_
         compiled = universe
     diagnostics = tuple(
         Diagnostic(
-            stage=stage, code=message.code, message=message.message, location=message.location, suggested_edit=message.suggested_edit
+            stage=stage,
+            code=message.code,
+            message=message.message,
+            location=message.location,
+            suggested_edit=message.suggested_edit,
+            field_path=message.field_path,
+            column=message.column,
         )
         for message in messages
     )

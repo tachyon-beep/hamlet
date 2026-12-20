@@ -15,13 +15,12 @@ from typing import TYPE_CHECKING
 
 from townlet.world.expression.ast_nodes import (
     ASTNode,
-    BinaryOp,
     Constant,
     FunctionCall,
-    IfThenElse,
     PathAccess,
-    UnaryOp,
     Variable,
+    children,
+    walk_nodes,
 )
 from townlet.world.expression.functions import TEMPORAL_FUNCTIONS
 from townlet.world.expression.history import history_key
@@ -32,23 +31,9 @@ if TYPE_CHECKING:
 __all__ = ["TEMPORAL_FUNCTIONS", "collect_history_requirements", "expression_history", "same_instant_refs", "walk"]
 
 
-def _children(node: ASTNode) -> tuple[ASTNode, ...]:
-    if isinstance(node, BinaryOp):
-        return (node.left, node.right)
-    if isinstance(node, UnaryOp):
-        return (node.operand,)
-    if isinstance(node, FunctionCall):
-        return tuple(node.arguments)
-    if isinstance(node, IfThenElse):
-        return (node.condition, node.true_branch, node.false_branch)
-    return ()
-
-
 def walk(node: ASTNode) -> Iterator[ASTNode]:
-    """Every node of a profile expression, the root first."""
-    yield node
-    for child in _children(node):
-        yield from walk(child)
+    """Every distinct node of a profile expression, the root first."""
+    yield from walk_nodes((node,))
 
 
 def same_instant_refs(node: ASTNode) -> set[str]:
@@ -65,7 +50,7 @@ def same_instant_refs(node: ASTNode) -> set[str]:
         return set()  # item state (``item.x``): never a profile variable
     if isinstance(node, FunctionCall) and node.function_name == "lag":
         return set().union(*(same_instant_refs(argument) for argument in node.arguments[1:]))
-    return set().union(*(same_instant_refs(child) for child in _children(node)))
+    return set().union(*(same_instant_refs(child) for child in children(node)))
 
 
 def _ring_depth(call: FunctionCall) -> int:

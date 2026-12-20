@@ -56,7 +56,7 @@
     <section :key="progress.kind" class="section learning-section">
       <h4 class="section-header">
         <span class="section-icon">{{ progress.kind === 'replay' ? '▶' : '📈' }}</span>
-        {{ progress.kind === 'replay' ? 'REPLAY' : 'TRAINING' }}
+        {{ progress.kind === 'replay' ? 'REPLAY' : 'TRAINING CHECKPOINT' }}
       </h4>
       <div class="context-info">
         <div class="progress-display">
@@ -67,13 +67,12 @@
               </div>
             </div>
           </div>
-          <div v-if="progress.kind === 'replay'" class="progress-labels">
-            <span>Frame {{ progress.current ?? '…' }} of {{ progress.total ?? '…' }}</span>
-          </div>
-          <div v-else class="progress-labels">
-            <span class="label-start">Early Training</span>
-            <span class="label-mid">Learning</span>
-            <span class="label-end">Converged</span>
+          <div class="progress-labels">
+            <span v-if="progress.kind === 'replay'">Frame {{ progress.current ?? '…' }} of {{ progress.total ?? '…' }}</span>
+            <span v-else-if="progress.total && progress.current != null">
+              {{ progress.current }} / {{ progress.total }} {{ progress.total === 1 ? 'episode' : 'episodes' }}
+            </span>
+            <span v-else>Waiting for checkpoint</span>
           </div>
         </div>
       </div>
@@ -726,10 +725,6 @@ const topFavorite = computed(() => {
   font-size: var(--font-size-xs);
   color: var(--color-text-tertiary);
 }
-
-.label-start { color: #3b82f6; }
-.label-mid { color: #06b6d4; }
-.label-end { color: var(--color-success); }
 
 .progress-status {
   display: flex;

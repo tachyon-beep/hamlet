@@ -549,7 +549,7 @@ def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_p
 
     context = EffectContext(vfs_registry=registry, self_index=row, target_index=row, self_is_item=True, target_is_item=True)
     context.effect = _Effect()
-    runtime = CommandExecutor()._make_eval_context(context, context.effect)
+    runtime = CommandExecutor()._make_eval_context(context, context.effect, draw_site=None)
     schema = symbols_for_level(universe, ITEMS_LEVEL).namespace.schema(EFFECT_PIPELINE.with_item(ANY_ITEM))
     medical = {name for name in schema if not name.startswith("item.")} | {f"item.{name}" for name in registry.item_profile_map["medkit"]}
     for spelling in medical:

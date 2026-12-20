@@ -30,7 +30,8 @@ def test_reward_program_reward_calculation(compile_universe, test_config_pack_pa
     rewards = step(actions).rewards
 
     assert rewards.shape == (4,)
-    assert env._reward_calculator._runtime.program is universe.get_level(LEVEL_NAME).reward_program
+    assert env._reward_calculator._runtime.program is env.level.reward_program
+    assert env.level.reward_program == universe.get_level(LEVEL_NAME).reward_program
     assert not hasattr(env, "dac_engine")
     assert not hasattr(env, "reward_strategy")
 
@@ -44,7 +45,8 @@ def test_reward_program_compiles_all_levels(compile_universe, test_config_pack_p
         actions = torch.full((2,), wait_id, dtype=torch.long, device=cpu_device)
         rewards = step(actions).rewards
         assert rewards.shape == (2,)
-        assert env._reward_calculator._runtime.program is universe.get_level(level).reward_program
+        assert env._reward_calculator._runtime.program is env.level.reward_program
+        assert env.level.reward_program == universe.get_level(level).reward_program
 
 
 def test_intrinsic_rewards_integration(rnd_training_parent):

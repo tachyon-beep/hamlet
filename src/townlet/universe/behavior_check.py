@@ -13,11 +13,13 @@ import torch
 from pydantic import BaseModel
 
 from townlet.config.arena_config import RandomPlacement
+from townlet.config.run_config import MAX_RUN_COUNT, MAX_RUN_SEED
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.environment.action_mask_builder import NoLegalActionError
 from townlet.environment.viewer_world import ViewerWorld
 from townlet.measures import WorldEnding, checked_measures, measure_episode
+from townlet.universe.advisories import CheckSaturation, aliased_groups, saturating_observations
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.observation import (
     AliasedItemTypesReport,
@@ -26,18 +28,34 @@ from townlet.universe.compilers.observation import (
     NearTwinReport,
     SumsOnlyReport,
     TokenIdentityReports,
-    aliased_item_types,
     declared_traits,
     observable_effect_ids,
     token_identity_reports,
 )
 from townlet.universe.compilers.terminals import AuthoredTerminal
-from townlet.universe.dto.token_spec import degraded_lines, token_identities
+from townlet.universe.dto.token_spec import degraded_lines
 from townlet.vfs.history import walk
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.vfs.vtc import PhaseWrite
-from townlet.world.expression.ast_nodes import BinaryOp, OperatorType, Variable
+from townlet.world.expression.ast_nodes import ASTNode, BinaryOp, OperatorType, Variable, walk_nodes
 from townlet.world.expression.functions import number_literal
+
+
+def _expression_state(root: ASTNode) -> tuple[Any, ...]:
+    """Compare pending calculations once per node, independent of file and source marks."""
+    nodes = tuple(walk_nodes((root,)))
+    slots = {id(node): index for index, node in enumerate(nodes)}
+
+    def part(value: Any) -> Any:
+        if isinstance(value, ASTNode):
+            return (ASTNode, slots[id(value)])
+        if isinstance(value, tuple):
+            return tuple(map(part, value))
+        return (type(value), _bitwise(value))
+
+    return tuple(
+        (type(node), tuple(part(getattr(node, f.name)) for f in fields(node) if f.metadata.get("identity") is not False)) for node in nodes
+    )
 
 
 def _bitwise(value: Any) -> Any:
@@ -47,6 +65,8 @@ def _bitwise(value: Any) -> Any:
         return (value.dtype, tuple(value.shape), raw.numpy().tobytes())
     if isinstance(value, torch.Generator):
         return _bitwise(value.get_state())
+    if isinstance(value, ASTNode):
+        return _expression_state(value)
     if isinstance(value, Enum):
         return (type(value), value.name)
     if isinstance(value, float):
@@ -89,7 +109,8 @@ def _world_state(env: ViewerWorld) -> dict[str, Any]:
             tuple(tuple(world.active) for world in items.worlds),
             items.world_rngs,
         )
-    state["command_streams"] = (env.command_streams.episode_seqs, env.command_streams.world_rngs)
+    streams = env.command_streams
+    state["command_streams"] = (streams.episode_seqs, streams.cursors, streams.world_rngs)
     scheduler = env.delayed_commands.scheduler
     state["delayed_commands"] = (scheduler.current_tick, scheduler.pending)
     effects = env.effect_manager
@@ -139,13 +160,6 @@ class CheckBoundSat:
     variable: str
     bound: str  # "lower" or "upper"
     value: float
-
-
-@dataclass(frozen=True)
-class CheckSaturation:
-    variable: str
-    normalized: tuple[float, float]
-    bounds: tuple[float, float]
 
 
 @dataclass(frozen=True)
@@ -241,23 +255,6 @@ def _commands_and_writes(universe: CompiledUniverse, level: CompiledUniverse.Lev
     return tuple(found)
 
 
-def _saturating_observations(variables: Mapping[str, VariableDef]) -> tuple[CheckSaturation, ...]:
-    """Exposed bounded variables whose clipped normalization range is narrower than their bounds."""
-    found: list[CheckSaturation] = []
-    for name, variable in variables.items():
-        spec = variable.normalization
-        if "agent" not in variable.exposed_to or variable.bounds is None or spec is None:
-            continue
-        if spec.kind not in ("minmax", "log_scaled") or not spec.clip:
-            continue
-        if not isinstance(spec.min, (int, float)) or not isinstance(spec.max, (int, float)):
-            continue
-        low, high = variable.bounds
-        if spec.min > low or spec.max < high:
-            found.append(CheckSaturation(name, (float(spec.min), float(spec.max)), (float(low), float(high))))
-    return tuple(found)
-
-
 def _identity_reports(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> TokenIdentityReports:
     """What the level's set encoder cannot bind, from the compiled level alone."""
     random_placement: tuple[str, ...] = ()
@@ -273,24 +270,6 @@ def _identity_reports(universe: CompiledUniverse, level: CompiledUniverse.LevelM
         observable_effects=observable_effect_ids(universe.compiled_effect_catalog),
         partial_vision=level.settings.active_vision == "partial",
     )
-
-
-def _aliased_item_types(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> tuple[AliasedItemTypesReport, ...]:
-    """Catalogued item types that act differently and that the level's brain observes as the same."""
-    items = level.interactions.items
-    if items is None:
-        return ()
-    groups = universe.group_table(level.level_name)
-    identities = token_identities(
-        affordances=level.affordances,
-        groups=groups,
-        enabled_affordances=level.settings.enabled_affordances,
-        position_rank=level.token_spec.position_rank,
-        compiled_effect_catalog=universe.compiled_effect_catalog,
-        vfs_variables=level.vfs_variables,
-        traits=declared_traits(universe.declared_variables, universe.declared_effects, level.affordances, universe.groups),
-    )
-    return aliased_item_types(groups, items.item_types, level.brain, identities)
 
 
 def _stored_variables(variables: Mapping[str, VariableDef]) -> tuple[str, ...]:
@@ -355,6 +334,7 @@ def _restore_branch(source: ViewerWorld, target: ViewerWorld) -> None:
 
     streams = target.command_streams
     streams.episode_seqs = source.command_streams.episode_seqs
+    streams.cursors = {world: cursor.copy() for world, cursor in source.command_streams.cursors.items()}
     streams.world_rngs = {world: rng.clone_state() for world, rng in source.command_streams.world_rngs.items()}
     scheduler = target.delayed_commands.scheduler
     scheduler.current_tick = source.delayed_commands.scheduler.current_tick
@@ -391,9 +371,17 @@ def _verify_replay(expected: dict[str, Any], actual: dict[str, Any], sampled_tic
         raise ValueError(f"Replay disagrees bitwise at sampled tick {sampled_tick}: {', '.join(differences)}")
 
 
+def validate_sample_parameters(*, ticks: int, seed: int) -> None:
+    if type(ticks) is not int or not 0 < ticks <= MAX_RUN_COUNT:
+        raise ValueError(f"--ticks must be a positive integer at most {MAX_RUN_COUNT}.")
+    if type(seed) is not int or not 0 <= seed <= MAX_RUN_SEED:
+        raise ValueError(f"--seed must be a nonnegative integer at most {MAX_RUN_SEED}.")
+
+
 @torch.no_grad()
 def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int) -> CheckFindings:
     """Sample every pre-action state on one random legal trajectory."""
+    validate_sample_parameters(ticks=ticks, seed=seed)
     level = universe.get_level(level_name)
     names = {index: name for name, index in level.runtime_action_space.action_ids.items()}
     cap = level.settings.episode.time_limit
@@ -600,7 +588,7 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         requires_never_failed=tuple(name for name in required if name in requires_held and name not in requires_failed),
         structure_tokens=level.token_spec.census["structure"],
         token_advisories=level.token_advisories,
-        saturating_observations=_saturating_observations(variables),
+        saturating_observations=saturating_observations(universe, level),
         commands_and_writes=_commands_and_writes(universe, level),
         sums_only=identity.sums_only,
         near_twins=identity.near_twins,
@@ -611,6 +599,6 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
             if degradation.kind == "history_only"
         ),
         traits=identity.trait_lines,
-        aliased_item_types=_aliased_item_types(universe, level),
+        aliased_item_types=aliased_groups(universe, level),
         degraded=degraded_lines(level.binding_degradations),
     )

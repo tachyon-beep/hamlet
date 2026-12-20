@@ -20,6 +20,7 @@ from typing import get_args
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from townlet.config.resolved_launch import resolve_launch
+from townlet.config.run_config import MAX_RUN_COUNT, MAX_RUN_SEED
 from townlet.demo.policy_transfer import PolicyTransfer
 from townlet.demo.unified_server import UnifiedServer
 from townlet.demo.viewer_access import FRONTEND_DEV_ORIGINS, LOOPBACK_HOST
@@ -136,10 +137,10 @@ Note:
         transfer.add_argument("--state-policy", choices=get_args(StatePolicy), help="Reset or retain compatible receiving learner state"),
     )
     args = parser.parse_args()
-    if args.episodes is not None and args.episodes < 0:
-        parser.error("--episodes must be non-negative")
-    if args.run_seed is not None and args.run_seed < 0:
-        parser.error("--run-seed must be non-negative")
+    if args.episodes is not None and not 0 <= args.episodes <= MAX_RUN_COUNT:
+        parser.error(f"--episodes must be non-negative and at most {MAX_RUN_COUNT}")
+    if args.run_seed is not None and not 0 <= args.run_seed <= MAX_RUN_SEED:
+        parser.error(f"--run-seed must be non-negative and at most {MAX_RUN_SEED}")
     missing = [option.option_strings[0] for option in inputs if getattr(args, option.dest) is None]
     if len(missing) < len(inputs):
         if missing:
@@ -215,7 +216,7 @@ def main():
                 state_policy=args.state_policy,
             )
         server = UnifiedServer(
-            config_dir=str(config_dir),
+            config_dir=resolved,
             # None when --episodes was not given: the run records that nothing was overridden.
             total_episodes=args.episodes,
             checkpoint_dir=args.checkpoint_dir,

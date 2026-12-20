@@ -598,7 +598,7 @@ readout. The join improved binding on slots seen during training. Errors
 remained substantial on slots withheld from training. The study did not
 test policy learning.
 
-`python -m townlet.universe check <pack>` reports
+`python -m townlet.universe validate <pack>` reports
 [aliased item types](declarations.md#checking-pack-behavior) whose behaviour
 differs while their published identities and member rows look alike to the
 encoder. Type-specific actions may still distinguish them in the action mask.

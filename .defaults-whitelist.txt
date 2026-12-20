@@ -53,6 +53,10 @@ src/townlet/effects/manager.py::EffectManager::tick:DEF001
 src/townlet/effects/manager.py::EffectManager::tick::item_manager:ASG001
 src/townlet/effects/manager.py::EffectManager::_despawn_effect:DEF001
 
+# Lowering fills addresses for stochastic operands. Each unsampled command
+# starts with its own empty table, rebuilt on load from the checked program.
+src/townlet/effects/schema.py::CommandNode::::draw_sites:CALL003
+
 # Empty scheduler queues and context, optional owner and effect identifiers,
 # and the current tick for relative scheduling. Delay itself is required.
 src/townlet/effects/scheduler.py::ScheduledItem::::context_overrides:CALL003
@@ -245,6 +249,14 @@ src/townlet/vfs/vtc.py::::lower_vtc_transition_rules::label:ASG002
 # Source locations and conversion of scalar or tensor noise arguments.
 src/townlet/world/expression/ast_nodes.py::ASTNode::::line:CALL003
 src/townlet/world/expression/ast_nodes.py::ASTNode::::column:CALL003
+# Synthetic function calls have no file. Checking binds the original
+# declaration to each authored call, even after formula substitution.
+src/townlet/world/expression/ast_nodes.py::FunctionCall::::origin:CALL003
+# Type checking derives the receiving width only for indexed functions.
+src/townlet/world/expression/ast_nodes.py::FunctionCall::::index_width:CALL003
+# A parsed expression starts unshared. Lowering derives extra incoming
+# edges within this consumer and rebuilds that count on artifact load.
+src/townlet/world/expression/ast_nodes.py::ASTNode::::reuse_count:CALL003
 src/townlet/world/expression/functions.py::::_eval_perlin_noise::y:ASG002
 src/townlet/world/expression/functions.py::::_eval_perlin_noise::seed:ASG002
 

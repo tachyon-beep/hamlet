@@ -105,7 +105,7 @@ or delivered reward raises `NonFiniteRewardError` naming the term and the world,
 Each term's own per-step contribution is also published, by term id. Training publishes each
 term's episode sum and fire rate to TensorBoard (`Drive/<ledger>/<id>`, `Drive/Fire_Rate/<id>`,
 see [TensorBoard](../manual/TENSORBOARD_INTEGRATION.md)). The evaluation report
-(`policy-evaluation-v9`) includes each world's `reward_terms`, with the sum of each extrinsic
+(`policy-evaluation-v10`) includes each world's `reward_terms`, with the sum of each extrinsic
 and shaping term plus the weighted intrinsic term. Each ledger's terms sum to its reported
 component, to float32 rounding. [Declared measures](measures.md) score world outcomes
 separately and never contribute to the reward.

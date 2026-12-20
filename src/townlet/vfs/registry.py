@@ -38,6 +38,7 @@ from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableDef, VariableScope, agent_state_roster
 from townlet.vfs.schema_hashes import compute_variable_schema_hash
 from townlet.vfs.storage_dtype import BATCH_ROW_REFERENCE_TYPES, storage_dtype
+from townlet.world.expression.evaluator import BoundLiterals
 
 __all__ = [
     "VariableRegistry",
@@ -202,6 +203,8 @@ class VariableRegistry:
         self.num_affordances = num_affordances
         self.day_length = day_length
         self.device = device
+        # Shared by the runtime programs bound to this registry. No live reads are cached.
+        self.program_literals = BoundLiterals((), device=device)
         self.item_profiles: dict[str, Any] = item_profiles or {}  # Store compiled profiles
         # Guardrail for tensor allocations
         self._max_tensor_elements = MAX_TENSOR_ELEMENTS

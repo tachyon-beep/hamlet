@@ -24,7 +24,7 @@ from townlet.world.expression.ast_nodes import Constant
 from townlet.world.expression.checked import Expr
 from townlet.world.expression.context import CollectionRead, ExecutionContext
 from townlet.world.expression.domain import ExpressionDomainError
-from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.evaluator import Evaluator, FoldedEvaluator
 from townlet.world.expression.frame import Frame
 
 
@@ -66,7 +66,7 @@ class Predicate:
             interactions=None,
             collection_read=collection_read,
         )
-        return Evaluator(frame, context).settled_live(expr.ast, site=self.site, live=live)
+        return FoldedEvaluator(frame, context, registry.program_literals).settled_live(expr.ast, site=self.site, live=live)
 
     def _read(self, read: Symbol, registry: VariableRegistry) -> torch.Tensor:
         """A registry variable, read by name (a meter is one)."""

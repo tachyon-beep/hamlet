@@ -8,6 +8,7 @@ This module tests the runner's integration with core components:
 """
 
 import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -291,7 +292,7 @@ class TestRunnerAffordanceTransitions:
             assert len(selected) == horizon
             interactions = selected.count(runner.env.action_ids["INTERACT"])
             assert interactions >= 2
-            with sqlite3.connect(runner.db_path) as db:
+            with closing(sqlite3.connect(runner.db_path)) as db:
                 rows = db.execute(
                     "SELECT episode_id, from_affordance, to_affordance, visit_count "
                     "FROM affordance_visits JOIN episodes USING (episode_id)"

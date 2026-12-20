@@ -13,7 +13,7 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from tensorboard.util.tensor_util import make_ndarray
 
 from townlet.demo.database import OWNED_BATCH_PREFIX
-from townlet.demo.policy_evaluation import evaluate_policy
+from townlet.demo.policy_evaluation import EVALUATION_SCHEMA, evaluate_policy
 from townlet.demo.runner import DemoRunner
 from townlet.environment.viewer_world import ViewerWorld
 from townlet.population.vectorized import VectorizedPopulation
@@ -140,7 +140,7 @@ def test_evaluation_stamps_each_episode_and_applies_the_cap_after_checking_the_w
     (batch,) = receipts(runner)
     for cap in (4, 3, 2):
         report = evaluate_policy(config=pack, level=LEVEL, checkpoint=ref.path, episodes=2, overrides={"episode_cap": cap})
-        assert report["schema"] == "policy-evaluation-v9"
+        assert report["schema"] == EVALUATION_SCHEMA
         assert report["measures_hash"] == batch["measures_hash"]
         assert report["measure_declarations"] == batch["measure_declarations"]
         assert [entry["episode"] for entry in report["episode_measures"]] == [1, 2]
@@ -201,7 +201,8 @@ def test_missing_declaration_cannot_silently_disable_committed_measurements(pack
     complete = DemoRunner._complete_training_episode
 
     def lose_declaration(runner):
-        runner.level.family_values["measures"] = None
+        # Inject the fault into the bound training level. Public reads are detached.
+        runner._level.family_values["measures"] = None
         complete(runner)
 
     monkeypatch.setattr(DemoRunner, "_complete_training_episode", lose_declaration)

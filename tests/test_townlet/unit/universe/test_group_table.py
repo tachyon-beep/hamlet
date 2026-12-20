@@ -233,7 +233,7 @@ class TestDerivation:
         )
         altered = dataclasses.replace(
             universe,
-            all_levels={
+            _all_levels={
                 **universe.all_levels,
                 "L0_smoke": dataclasses.replace(level, interactions=dataclasses.replace(level.interactions, items=typeless)),
             },

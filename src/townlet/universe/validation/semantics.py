@@ -624,9 +624,8 @@ def validate_evaluation_inputs(raw: ParsedPack, source_map: SourceMap | None, er
                 code=ErrorCode.EVALUATION_TRAINING_SEED_COLLISION,
                 location=evaluation,
             )
-        training = set(identity.world_roster.world_ids)
         for index, world in enumerate(raw.evaluation_worlds.world_ids):
-            if world in training:
+            if identity.contains_world(world):
                 location_run = locate(source_map, f"levels/{level.name}/run:identity.worlds")
                 errors.add(
                     f"Evaluation world {world!r} overlaps the training roster for level {level.name!r} "

@@ -1,0 +1,1536 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hamlet · Capability map</title>
+<!-- Snapshot of capability-map.md, the editable copy. Local links assume the repository layout. -->
+<style>
+:root{
+ color-scheme:light dark; --paper:#fbfaf6;--surface:#fff;--ink:#172631;--weak:#485961;--rule:#d8dedc;
+ --play:#00664f;--studio:#334f9c;--research:#854522;--accent:#106554;--soft:#e5f2eb;--focus:#284ec4;
+ --tint:#eff1ed;--hit:#fcf1cb;--offset:90px;--font:'Lato','Segoe UI',system-ui,sans-serif;
+ --title:'Bitstream Charter','Charter',Georgia,serif;--mono:ui-monospace,'DejaVu Sans Mono',monospace;
+}
+@media(prefers-color-scheme:dark){
+ :root{--paper:#1e1e2e;--surface:#2a2a3e;--ink:#f5f5f7;--weak:#c0c3d2;--rule:#4a4a5e;--tint:#303046;
+ --play:#6ee7b7;--studio:#a4c8ff;--research:#ffbe8e;--soft:#1b423c;--focus:#6ee7b7;--accent:#6ee7b7;--hit:#504634}
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:var(--offset)}
+body{margin:0;color:var(--ink);background:var(--paper);font:1rem/1.53 var(--font);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button,a,summary{-webkit-tap-highlight-color:transparent}
+button,select,summary{cursor:pointer}
+a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+h1,h2,h3,p,ol{margin:0}
+h1,h2,h3{font-family:var(--title);font-weight:600;line-height:1.1;letter-spacing:-.025em}
+h1{font-size:clamp(2.7rem,4.1vw,4.1rem)}
+h2{font-size:clamp(1.9rem,2.7vw,2.65rem);margin-bottom:12px}
+h3{font-size:1.6rem;margin:32px 0 14px}
+p{max-width:76ch;margin-bottom:.8rem}
+code{font: .87em var(--mono);overflow-wrap:anywhere}
+[hidden]{display:none!important}
+.wrap{width:min(1460px,93%);margin-inline:auto}
+.skip{position:absolute;top:-100px;left:1vw;z-index:9;background:var(--surface);padding:8px 22px}
+.skip:focus{top:6px}
+.mast,.mast a,.brand,.byline,.tools,.switch,.lookup,.hero,.heading,.section-top,.endlinks{display:flex;align-items:center}
+.mast,.tools,.hero,.section-top,.endlinks{justify-content:space-between;gap:18px}
+.mast{padding:20px 0 16px;border-bottom:1px solid var(--rule)}
+.mast a,.brand,.byline{gap:12px}
+.mast a{font-weight:700;text-decoration:none}
+.mast a:hover{text-decoration:underline}
+.brand,.label,.num,.refs,.id,.n,.overline{font:700 .74rem/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.brand{letter-spacing:.105em;font-size:.86rem;color:var(--ink)}
+.brand span,.byline,.label,.refs,.n,small{color:var(--weak)}
+.brand i{color:var(--rule);font-style:normal}
+.byline{font-size:.9rem;gap:22px}
+.hero{padding:31px 0 33px;gap:6%}
+.hero p{font-size:1.09rem;line-height:1.5;margin:0;max-width:min(56ch,50%);color:var(--weak)}
+.hero b{color:var(--ink)}
+.hero .overline{display:block;color:var(--accent);margin:0 0 7px}
+.controls{position:sticky;top:0;z-index:5;background:var(--paper);border-block:1px solid var(--rule)}
+.tools{padding-block:11px}
+.switch{gap:4px}
+.switch button{border:1px solid transparent;border-radius:6px;padding:8px 15px;background:none;font-weight:700;font-size:.96rem;min-height:41px}
+.switch button:hover{background:var(--tint)}
+.switch [aria-pressed=true]{border-color:var(--rule);background:var(--surface);box-shadow:0 1px 2px #1e1e2e10}
+.switch [aria-pressed=true]:first-child{color:var(--paper);background:var(--ink);border-color:var(--ink)}
+.full{display:inline}.short,.compact{display:none}
+.play{--tone:var(--play)}.studio{--tone:var(--studio)}.research{--tone:var(--research)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:var(--tone)}
+.studio .dot{border-radius:2px}
+.research .dot{border-radius:0;transform:rotate(45deg);width:8px;height:8px}
+.lookup{position:relative;min-width:220px;width:min(31%,348px)}
+.lookup svg{position:absolute;left:12px;color:var(--weak);pointer-events:none}
+.lookup input,.compact{width:100%;height:42px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);padding:0 9px 0 38px;font-size:1rem}
+input::placeholder{color:var(--weak);opacity:1}
+.layout{display:grid;grid-template-columns:clamp(188px,17vw,248px) minmax(0,1fr);gap:clamp(32px,4vw,72px);align-items:start;padding-top:27px}
+aside{position:sticky;top:var(--offset);max-height:calc(100vh - var(--offset) - 18px);overflow:auto;padding:5px}
+nav{display:grid;gap:3px}
+.label{margin:0 0 12px 9px}
+nav a{display:grid;grid-template-columns:24px 1fr auto;gap:6px;padding:9px 10px;border-radius:6px;text-decoration:none;color:var(--weak);font-size:.945rem;font-weight:700;line-height:1.35}
+nav a:hover{background:var(--tint)}
+nav a[aria-current]{color:var(--accent);background:var(--soft)}
+.num,.n{font-size:.72rem;letter-spacing:0;line-height:1.85}
+.n{font-weight:400}
+nav .label:not(:first-child){border-top:1px solid var(--rule);margin:18px 0 5px;padding:19px 9px 0}
+nav .wide{display:block}
+.read{max-width:100%;min-width:0}
+details{padding:0;border-block:1px solid var(--rule)}
+details + details{border-top:0}
+body[data-lens]:not([data-lens=all]) .intro article{border-top:0}
+summary{font-size:1rem;line-height:1.45;font-weight:700;padding:14px 4px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';float:right;font-size:1.32rem;line-height:1.1;color:var(--accent)}
+details[open] summary:after{content:'−'}
+summary:hover{color:var(--accent)}
+summary .hint{color:var(--weak);font-weight:400;margin-left:12px}
+.intro{padding-bottom:12px}
+.intro article{padding:14px 0}
+.intro article + article{border-top:1px solid var(--rule)}
+.intro h3{color:var(--tone);font-size:1.45rem;margin:0 0 10px}
+.intro p{max-width:88ch}
+.section-top{margin:0 0 11px;gap:10px}
+.overline{color:var(--accent)}
+.top{color:var(--weak);font-weight:700;font-size:.85rem;text-decoration:none}
+.top:hover{text-decoration:underline}
+section{margin-top:40px}
+section.area{margin-top:32px}
+section.area+section.area,section.extra{border-top:1px solid var(--rule);padding-top:34px;margin-top:44px}
+section p{color:var(--weak)}
+section strong{color:var(--ink)}
+section>.question{font:italic 1.2rem/1.42 var(--title);color:var(--ink);margin-bottom:9px}
+table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;margin:22px 0 0;table-layout:fixed;font-size:.985rem;line-height:1.48}
+th,td{vertical-align:top;overflow-wrap:anywhere;padding:16px 14px;border-bottom:1px solid var(--rule);font-weight:400}
+th:first-child,td:first-child{padding-left:4px}
+th:last-child,td:last-child{padding-right:5px}
+thead th{font-weight:800;color:var(--tone,var(--weak));padding-block:12px;border-block:1px solid var(--rule);font-size:.93rem}
+thead .dot{margin-right:7px}
+.area th:first-child{width:17%}
+.area thead th.basis{width:26%}
+.area td.basis strong{color:var(--accent)}
+.related{display:flex;align-items:baseline;gap:5px 18px;flex-wrap:wrap;font-size:.965rem;padding:0 0 1rem}
+.related span{font-size:.925rem;font-weight:700;color:var(--weak)}
+body[data-lens]:not([data-lens=all]) .area thead th.basis{width:42%}
+tbody tr:last-child>*{border-bottom:0}
+tbody tr:hover{background:var(--tint)}
+section:focus:not(:focus-visible),tr:focus:not(:focus-visible){outline:0}
+tr:focus-visible,section:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+tr:target,.focus-row{background:var(--hit)}
+tbody th strong,.id{display:block}
+.id{font-size:.78rem;margin:0 0 5px;letter-spacing:.09em;text-decoration:none;color:var(--accent);width:fit-content}
+.id:hover{text-decoration:underline}
+.title-link{font-size:1.04rem;font-weight:800;line-height:1.25;color:var(--ink);text-decoration:none;display:block}
+.title-link:hover{text-decoration:underline;text-underline-offset:3px}
+.title-link::after{content:' ↗';font-size:.74rem;vertical-align:top;color:var(--weak)}
+.refs{font-size:.79rem;font-weight:400;letter-spacing:0;margin-top:7px;display:block;text-transform:none}
+.refs a{color:inherit}
+body[data-lens]:not([data-lens=all]) .area th:first-child{width:23%}
+body[data-lens]:not([data-lens=all]) .area table{max-width:960px}
+body[data-lens]:not([data-lens=all]) .area td{font-size:1.06rem}
+body[data-lens]:not([data-lens=all]) .area td,body[data-lens]:not([data-lens=all]) .area th{padding-block:14px}
+body[data-lens]:not([data-lens=all]) .area tbody th .id{display:inline-block;margin:0 10px 0 0}
+.extra table{margin-bottom:22px}
+.extra table th:first-child,.extra table td:first-child{width:26%;font-weight:700}
+.extra ol{max-width:78ch;padding-left:1.4rem}
+.extra ol li{padding:0 0 16px 3px}
+.extra ol li::marker{font-weight:800;color:var(--accent)}
+.extra h3:first-of-type{margin-top:24px}
+.link-id{font-size:.9em;font-weight:700;text-underline-offset:3px}
+.endlinks{margin-top:50px;padding:20px 0 32px;border-top:1px solid var(--rule);font-size:.94rem;flex-wrap:wrap}
+.endlinks span{color:var(--weak)}
+#results{margin:8px 0 0;font-weight:bold}
+#empty{padding:38px 0}
+#reset{padding:9px 18px;border-radius:6px;background:var(--ink);color:var(--paper);border:0;font-weight:700;margin-top:10px}
+@media(max-width:1120px){
+ .wrap{width:94%}
+ .layout{gap:28px;grid-template-columns:185px minmax(0,1fr)}
+ .hero{gap:4%}
+ .hero p{max-width:47%;font-size:1rem}
+ th,td{padding:14px 10px}
+ .switch button{padding-inline:10px}
+ .area th:first-child{width:18%}
+}
+@media(max-width:970px){
+ .layout{display:block;padding-top:20px}
+ aside,.full{display:none}.short{display:inline}
+ .tools{display:grid;grid-template-columns:auto 1fr;gap:8px 18px}
+ .lookup{width:100%;min-width:0}
+ .compact{display:block;grid-column:1/-1;padding:5px 12px;height:38px;color:var(--accent);font-weight:bold;font-size:.945rem}
+ .switch{justify-content:space-between}
+ .switch button{flex:1 0 auto}
+ :root{--offset:126px}
+}
+@media(max-width:740px){
+ .related{font-size:.95rem;gap:6px 15px}
+ .related span{width:100%}
+ .wrap{width:92%}
+ .mast{padding-block:13px}
+ .hero{display:block;padding:23px 0}
+ .hero p{max-width:60ch;margin-top:12px}
+ .byline time,.brand span,.brand i,.hint{display:none}
+ .brand{gap:8px}
+ h1{font-size:clamp(2.22rem,9vw,3rem)}
+ .hero .overline{font-size:.72rem}
+ .tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;padding-block:8px}
+ .switch{grid-column:1/-1;gap:3px}
+ .switch button{font-size:.9rem;padding-inline:6px;min-height:38px}
+ .lookup{grid-column:2;grid-row:2}
+ .compact{grid-column:1;grid-row:2;height:41px;min-width:0}
+ .switch .dot{margin-right:5px;width:7px;height:7px}
+ .area table,.area tbody,.extra table,.extra tbody{display:block}
+ table thead{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
+ tbody tr{display:block;padding:16px 0;border-top:1px solid var(--rule)}
+ tbody th,tbody td,tbody td:first-child,tbody th:first-child,.area th:first-child,.extra table td:first-child,
+ body[data-lens]:not([data-lens=all]) .area th:first-child{display:block;padding:6px 0!important;border:0;width:100%;font-size:1rem}
+ .id, .title-link{display:inline;margin:0 10px 0 0}
+ .refs{display:block;margin:4px 0}
+ td[data-label]:before{display:block;content:attr(data-label);font-size:.82rem;font-weight:800;color:var(--tone,var(--weak));margin-bottom:2px}
+ table{margin-top:16px}
+ tr:target{outline:5px solid var(--hit)}
+ section.area+section.area,section.extra{margin-top:12px;padding-top:24px}
+ .extra h2{margin-bottom:16px}
+ .top{font-size:.84rem}
+}
+@media(max-width:408px){
+ .wrap{width:93%}
+ .switch button{font-size:.84rem;padding:6px 4px}
+ .switch{min-width:0}
+ .switch .dot{display:none}
+ .tools{grid-template-columns:46% minmax(0,1fr)}
+ .compact{padding-left:7px;font-size:.9rem}
+ .lookup input{font-size:.95rem}
+ .hero .overline{letter-spacing:0}
+}
+@media print{
+ :root{color-scheme:light;--paper:#fff;--ink:#111;--weak:#333;--accent:#164039;--rule:#888;--play:#145348;--studio:#334878;--research:#6b3516}
+ .wrap{width:100%}aside,.controls,.top,.mast a:last-child,.endlinks,details:not([open]){display:none}
+ .layout{display:block}
+ .hero{padding-block:12px}
+ h1{font-size:22pt}h2{font-size:16pt}h3{font-size:14pt}
+ body,table,.id,.refs,.title-link,thead th{font-size:9pt}
+ section.area,section.area+section.area,section.extra{margin-top:12px;padding-top:0;border-top:none}
+ h2,h3,.section-top,.question{break-after:avoid}
+ tr,ol li{break-inside:avoid}
+ th,td{padding:5px}
+}
+</style>
+</head>
+<body id="top" data-lens="all">
+<a class="skip" href="#map">Skip to the map</a>
+<header class="wrap">
+  <div class="mast">
+    <div class="brand">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30" fill="none">
+        <path d="M4 23V11L15 4l11 7v12M4 16h22M15 5v18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="4" cy="23" r="3" fill="var(--play)"/>
+        <rect x="12" y="20" width="6" height="6" rx="1" fill="var(--studio)"/>
+        <path d="M26 19l4 4-4 4-4-4z" fill="var(--research)"/>
+      </svg>
+      Hamlet <i aria-hidden="true">/</i> <span>Recovery</span>
+    </div>
+    <div class="byline"><time datetime="2026-12-20">20 December 2026</time><a href="capability-map.md">Markdown ↗</a></div>
+  </div>
+  <div class="hero">
+    <div><span class="overline">First design review · 60 capabilities</span><h1>Capability map</h1></div>
+    <p><b>Can I build it from primitives without code?</b><br>
+    Follow an author’s idea through the design. Check the cost of running it at scale. Compare the design with 0.2.1.</p>
+  </div>
+</header>
+<div class="controls" hidden>
+  <div class="tools wrap">
+    <div class="switch" role="group" aria-label="Filter by audience">
+      <button type="button" class="all" data-choice="all" aria-label="All audiences" aria-pressed="true"><span class="full">All audiences</span><span class="short">All</span></button>
+      <button type="button" class="play" data-choice="play" aria-label="Enthusiasts" aria-pressed="false"><i class="dot" aria-hidden="true"></i><span class="full">Enthusiasts</span><span class="short">Play</span></button>
+      <button type="button" class="studio" data-choice="studio" aria-label="Game developers" aria-pressed="false"><i class="dot" aria-hidden="true"></i><span class="full">Game developers</span><span class="short">Developers</span></button>
+      <button type="button" class="research" data-choice="research" aria-label="Research" aria-pressed="false"><i class="dot" aria-hidden="true"></i><span class="full">Research</span><span class="short">Research</span></button>
+    </div>
+    <label class="lookup">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6.25"/><path d="M12.8 12.8l5.5 5.5"/></svg>
+      <input type="search" id="search" aria-label="Search visible capabilities by topic or ID" placeholder="Search rows" autocomplete="off" spellcheck="false">
+    </label>
+    <select class="compact" id="jump" aria-label="Jump to a section">
+      <option value="">Jump to area</option>
+      <option value="authoring">Authoring</option>
+      <option value="world">World</option>
+      <option value="agents">Agents</option>
+      <option value="brains">Brains</option>
+      <option value="experiments">Experiments</option>
+      <option value="observation-and-comparison">Observation and comparison</option>
+      <option value="continuity-and-export">Continuity and export</option>
+      <option value="which-capabilities-depend-on-each-other">Dependencies</option>
+      <option value="design-examples-to-revisit">Design examples</option>
+      <option value="questions-for-the-first-design-review">Review questions</option>
+    </select>
+  </div>
+</div>
+<div class="layout wrap">
+<aside>
+  <nav aria-label="Contents">
+    <p class="label">Areas · <span id="count">60</span> in view</p>
+    <a href="#authoring"><span class="num">01</span><span class="name">Authoring</span><span class="n">8</span></a>
+    <a href="#world"><span class="num">02</span><span class="name">World</span><span class="n">7</span></a>
+    <a href="#agents"><span class="num">03</span><span class="name">Agents</span><span class="n">6</span></a>
+    <a href="#brains"><span class="num">04</span><span class="name">Brains</span><span class="n">16</span></a>
+    <a href="#experiments"><span class="num">05</span><span class="name">Experiments</span><span class="n">9</span></a>
+    <a href="#observation-and-comparison"><span class="num">06</span><span class="name">Observation and comparison</span><span class="n">10</span></a>
+    <a href="#continuity-and-export"><span class="num">07</span><span class="name">Continuity and export</span><span class="n">4</span></a>
+    <p class="label" id="extra-label">Review</p>
+    <a class="wide" href="#which-capabilities-depend-on-each-other">Dependencies</a>
+    <a class="wide" href="#design-examples-to-revisit">Design examples</a>
+    <a class="wide" href="#questions-for-the-first-design-review">Review questions</a>
+  </nav>
+</aside>
+<main class="read" id="map" tabindex="-1">
+<div class="related"><span>Explore</span><a href="schoolyard.md">Schoolyard</a><a href="design-review.md#inventory-from-vfs-primitives">Inventory</a><a href="design-review.md#what-the-runtime-would-pay">Runtime costs</a><a href="architecture-review.md">Architecture review</a><a href="bac-review.md">Brain as Code</a><a href="bac-audience-matrix.md">BAC audiences</a><a href="uac-review.md">Universe as Code</a><a href="uac-audience-matrix.md">UAC audiences</a><a href="vfs-review.md">VFS</a><a href="vfs-audience-matrix.md">VFS audiences</a><a href="strata-review.md">Strata</a><a href="strata-audience-matrix.md">Strata audiences</a><a href="compiler-review.md">Compiler</a><a href="compiler-audience-matrix.md">Compiler audiences</a><a href="execution-review.md">Execution and training</a><a href="execution-audience-matrix.md">Training audiences</a><a href="visualisation-review.md">Visualisation</a><a href="visualisation-audience-matrix.md">Viewer audiences</a></div>
+<details class="routes">
+  <summary><span id="route-heading">Three ways through the map</span><span class="hint">Read the journeys</span></summary>
+  <div class="intro">
+    <article class="play" data-role="play"><h3>Play with an idea</h3>
+<p><strong>“Garry's Mod but for ML.”</strong> Start with a game mechanic or a learning question.
+Give a worker a job and a bed. Does the worker bother to sleep? Change a consequence,
+watch what happens and try a new idea without writing code. Change the number of
+workers from one to two in the same world. The author decides whether they compete.
+Then <a href="uac-examples.md#schoolyard-with-two-workers">add five burger stores</a>.
+Can you see why both workers still walk past the new stores?</p>
+<p>Try <a href="bac-review.md#learning-from-a-non-ml-policy">teaching from a non-ML policy</a>.
+Declare a strategy you understand. Train a model from it, then put the original
+strategy and its student in <a href="schoolyard.md#teacher-and-student-in-one-world">the same world</a>
+and watch them compete. Add a <a href="schoolyard.md#one-teacher-and-two-students">second student</a>.
+One learns to imitate the teacher. The other learns from the consequences of
+the teacher’s choices. During a <a href="schoolyard.md#learning-from-rivals-during-play">training match</a>,
+let one student learn from both rivals while the other learns only from its own play.
+Try <a href="schoolyard.md#learning-two-ways-from-one-teacher">combining both objectives</a>
+in one student. When a veto changes the teacher’s decision, let that
+student <a href="schoolyard.md#one-teacher-two-imitation-targets">imitate both the proposal and the action</a>
+with different weights. <a href="schoolyard.md#when-to-reduce-imitation">Reduce imitation</a>
+on a schedule or when the student consistently beats its teacher.</p>
+<p><a href="schoolyard.md#a-manual-curriculum">Build a manual curriculum</a> from
+earlier runs. Choose what to teach next and keep a rare example for
+the next student. <a href="schoolyard.md#two-students-with-different-observations">Train both students from the same examples</a>.
+Only one can see its tiredness. Let both race their teacher for one last
+shift. Does the better imitator win? If a worker waits, compare
+<a href="schoolyard.md#why-did-the-worker-wait">its stated reason</a> with what
+it could see.</p>
+<p>Or put <a href="schoolyard.md#four-brains-one-trained-model">the same trained model in four brains</a>
+in one world. Which worker gets the last job? Check whether it predicted
+what a rival would do, guessed the rival’s goal, did both or did neither.
+Then <a href="schoolyard.md#nine-brains-one-trained-model">run nine brains together</a>.
+Try an authored rule for one prediction and a learned model for the other.</p>
+<p>A worker saw a signal earlier. Does it believe the job is open now?
+<a href="schoolyard.md#nine-workers-estimating-the-present-and-planning-ahead">Compare nine copies of one trained brain</a>
+to see how that belief affects choices with and without foresight.</p>
+<p>Give four workers <a href="schoolyard.md#four-brains-sending-and-interpreting-signals">two symbols to exchange</a>.
+Keep one trained model and vary how each worker sends and interprets signals.
+Do all four agree on what a circle means? Then <a href="schoolyard.md#eight-brains-choosing-whom-to-tell">let eight workers choose whom to tell</a>
+and see who gets the last job. <a href="schoolyard.md#sixteen-brains-one-last-shift">Run all sixteen together</a>
+when only half can signal and claim the job on the same tick. Give each setup
+three delivery rules and <a href="schoolyard.md#48-brains-one-world">compare 48 workers</a>
+in the same world, subject to available hardware. Can a true warning arrive too late?</p>
+<p>Try the same rules elsewhere. A worker accepting a shift and a robot accepting a task
+can both exchange one quantity for another. A change of setting should be an edit to
+declarations. No custom simulator or plugin is needed.</p>
+<p><strong>Route</strong> · <a href="#authoring">Start or remix</a> → <a href="#world">compose rules</a> →
+<a href="#agents">choose what agents know</a> → <a href="#brains">vary memory</a> →
+<a href="#experiments">run a trial</a> → <a href="#observation-and-comparison">watch and compare</a> → try again.</p>
+</article>
+    <article class="studio" data-role="studio"><h3>Take a trained brain into a game</h3>
+<p><strong>Pre-train on a small but faithful decision problem. Keep learning in the real game.</strong>
+In the hypothetical Stellaris example, a studio models the choice between investing
+minerals in industry and retaining them for defence. A rival might exploit that choice.
+The author can omit most of the game while preserving the threat, information, costs
+and timing that make a reserve valuable.</p>
+<p>The same primitives must suffice to describe the miniature. Hamlet owes the studio a
+trainable model and guidance on reproducing its decision interface. The developer owns
+the game plugin and chooses whether to continue training. Inference alone falls short.</p>
+<p><strong>Route</strong> · <a href="#world">Isolate the decision</a> → <a href="#agents">represent rivals and information</a>
+→ <a href="#brains">assign policies</a> → <a href="#experiments">train</a> → <a href="#observation-and-comparison">evaluate the trade-off</a>
+→ <a href="#continuity-and-export">hand off a trainable brain</a>.</p>
+</article>
+    <article class="research" data-role="research"><h3>Keep the research path open</h3>
+<p>Try <a href="uac-examples.md#one-bank-agent-without-a-map">prototyping a bank widget</a>.
+Replay identical transactions with a different penalty for each alert.
+Then retrain. What changed because of the reward calculation, and what
+changed because the agent made a different decision?</p>
+<p><strong>“For but not with.”</strong> Preserve the possibility of an industry-standard compiler for
+declarative ML experiments. Replace a survival world with a mapless counter. Can the
+author still define what changes, what counts as success and how to compare two runs?</p>
+<p><strong>Route</strong> · <a href="#authoring">Make assumptions visible</a> → <a href="#brains">separate the task from its learner</a>
+→ <a href="#experiments">declare the protocol</a> → <a href="#observation-and-comparison">compare like with like</a>.
+The research column adds no researcher interface, benchmarks or adoption targets to recovery.</p>
+</article>
+  </div>
+</details>
+<details class="guide">
+  <summary>How to read the map<span class="hint">Scope and sources</span></summary>
+  <div class="intro">
+<p><a href="recovery-exit.md">What needs repairing before exit</a> · <a href="recovery-scope.md">Scope by capability</a></p>
+<p><strong>The author supplies the meaning.</strong> Hamlet gives authors a language of general
+primitives for describing and running ML experiments without code. A person can
+combine a number, an action and a rule into a wage. Only the experiment knows
+that the number is money. A built-in exception for wages would fail this design,
+even if the worker earned exactly the expected amount.
+Apply the <a href="design-review.md#standing-guidance-for-new-capabilities">standing guidance</a>
+on VFS, interoperability and masking across subsystems. Check that different
+rules can coexist in one world where the experiment calls for it.</p>
+<p><strong>The design must be efficient to use and run.</strong> A short template could conceal
+rules or runtime work for every pair of slots just to move one object. Check
+the author's effort and <a href="design-review.md#what-the-runtime-would-pay">what the runtime would pay</a>.
+Prefer extra compilation work once over repeated work in simulation and training.
+Fill a primitive gap with the
+<a href="design-review.md#when-a-primitive-is-missing">smallest reusable operation</a>.
+Authors build inventories from VFS primitives. Hamlet can supply optional
+libraries of these compositions outside the engine.</p>
+<p><strong><a href="design-review.md#when-a-valid-experiment-is-expensive">Warn about expense throughout Hamlet</a>.</strong>
+Hard limits need a technical constraint or an explicit resource budget.
+Preserve the author’s declared experiment. In particular, <a href="design-review.md#spatial-dimensions-without-a-fixed-ceiling">spatial dimensions
+have no fixed ceiling</a>.</p>
+<p>Start with <a href="schoolyard.md">Schoolyard</a> for a worked example or the
+<a href="design-review.md">five subsystem reviews</a> for the reasoning behind the map.
+The <a href="architecture-review.md">architecture review</a> traces conflicting instructions and lost scope.
+The <a href="bac-review.md">Brain as Code review</a> separates recorded decisions from older experiments.
+The <a href="uac-review.md">Universe as Code review</a> separates world facts,
+brain rewards, optional measures and conditions for stopping.
+The <a href="vfs-review.md">VFS walkthrough</a> examines how to define a calculation
+once and control who sees it and when.
+The <a href="strata-review.md">Strata walkthrough</a> traces a worker’s movement
+from a brain’s request through a VFS calculation to the path taken.
+The <a href="compiler-review.md">Compiler walkthrough</a> follows a shared
+experiment, a fork and a new lesson introduced during training.
+The <a href="execution-review.md">execution and training walkthrough</a> follows
+a continuing world, a pause and a comparison across training seeds.
+The <a href="visualisation-review.md">visualisation walkthrough</a> follows the
+worker’s own view, a spectator and a shared replay.
+These are alpha designs. The examples have no assumed calibration,
+learning outcome or release commitment. The <a href="GAP_ANALYSIS.md">implementation comparison</a>
+covers Schoolyard, Brain as Code, Universe as Code, VFS,
+<a href="strata-gap-analysis.md">Strata</a>, <a href="compiler-gap-analysis.md">the compiler</a>,
+<a href="execution-gap-analysis.md">execution and training</a>
+and <a href="visualisation-gap-analysis.md">visualisation</a> at the <a href="README.md#two-streams-of-work">0.2.1 merge</a>.</p>
+<p>The seven areas group <strong>user outcomes</strong>. The <a href="design-review.md">subsystem review</a>
+maps them onto five design subsystems, execution and training, and visualisation.
+Each capability has a stable local ID. The design column tells you where to look.</p>
+<ul>
+<li><strong>Compose</strong> sketches the general operations an author could combine. The example
+supplies the policy. A template may abbreviate only what an author can express directly.</li>
+<li><strong>System</strong> identifies work the compiler, runtime, viewer or handoff must do for any
+suitable declaration. It gives none of them permission to recognise a scenario.</li>
+<li><strong>Open</strong> identifies a specific question about whether the proposed composition
+is faithful and practical. Try varying the example and look for work that grows
+with the number of participants, pairs or slots. Read the
+<a href="../../docs/architecture/PRIMITIVES.md#2-what-a-primitive-is">earlier primitive test</a>
+with the <a href="design-review.md#when-a-primitive-is-missing">20 December clarification</a>.</li>
+</ul>
+<p>These labels are review judgements. They do not grant primitive status or describe
+implementation progress. The <a href="../../docs/architecture/PRIMITIVES.md#3-a-candidate-catalogue-of-primitives">candidate catalogue</a>
+contains proposals. The linked sources anchor each row at the discussion snapshot
+<code>84cee601d48</code>. Read numbered decisions in the <a href="../../docs/architecture/CHANGES.md">decision log</a>
+with their <a href="../../docs/architecture/OPEN_QUESTIONS.md">dated amendments</a>. A ruling
+settles only the point it addresses. See the <a href="openspec-guide.md">OpenSpec guide</a>
+for the later comparison.</p>
+  </div>
+</details>
+<p id="results" role="status" hidden></p>
+<div id="empty" hidden>
+  <p>Nothing matched in this view. Try an ID like <b>TR4</b>, a word like <b>reward</b> or another audience.</p>
+  <button type="button" id="reset">Clear search</button>
+</div>
+<section class="area" id="authoring" tabindex="-1">
+<div class="section-top"><span class="overline">Area 01 · <span class="counter">8 capabilities</span></span><a class="top" href="#top">Top ↑</a></div>
+<h2 data-key="AU">Authoring</h2>
+<p class="question">Can I build and change the same experiment efficiently without the starter?</p>
+<p>A <a href="../../docs/architecture/PRIMITIVES.md#4-templates-target-not-built">template</a> is an
+editable composition. The same expansion rule applies to a starter, a studio library and
+a <a href="../../docs/vision.md#the-demonstration-world">demonstration world</a>. The editor can
+hide detail until requested. The compiler must account for every behavioural choice.
+Only the experiment author can <a href="design-review.md#advanced-primitives-and-explicit-enablement">enable an opt-in primitive</a>.
+Selecting a Hamlet starter, a local template or a third-party library never grants that opt-in.</p>
+<p>The <a href="compiler-audience-matrix.md">Compiler audience matrix</a> compares
+how people share and adapt experiments. The <a href="compiler-review.md#what-a-fork-changes">published original</a>
+stays fixed and inspectable. A recipient can change a separate copy.</p>
+<table aria-label="Authoring">
+<thead>
+<tr>
+<th scope="col">Capability</th>
+<th scope="col" class="basis">Design basis</th>
+<th scope="col" class="play" data-role="play"><i class="dot" aria-hidden="true"></i>Enthusiasts</th>
+<th scope="col" class="studio" data-role="studio"><i class="dot" aria-hidden="true"></i>Game developers</th>
+<th scope="col" class="research" data-role="research"><i class="dot" aria-hidden="true"></i>Keep open for research</th>
+</tr>
+</thead>
+<tbody>
+<tr id="AU1" tabindex="-1">
+<th scope="row"><a class="id" href="#AU1">AU1</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/EXPERIMENTS.md#53-starters-target-not-built">Start and remix</a> <span class="refs">q17</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Expand a named, versioned starter. Record and show every value. Provide a command that writes the full editable files into the pack. Mark an <a href="compiler-review.md#what-a-fork-changes">editable fork</a> with its origin and changes.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Remix a world without setting up a learner by hand.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Replace the example rules with studio rules.</td>
+<td class="research" data-role="research" data-label="Keep open for research">A short declaration can describe a complete experiment.</td>
+</tr>
+<tr id="AU2" tabindex="-1">
+<th scope="row"><a class="id" href="#AU2">AU2</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/PRIMITIVES.md#4-templates-target-not-built">Compose reusable mechanics</a> <span class="refs">q10, q14, q60, q61</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Write directly or use optional, versioned libraries. Expand nested templates to the same primitives. Equivalent ordered expansions give the same world identity. <a href="compiler-review.md#let-the-author-organise-the-files">Filenames</a> cannot set behavioural priority.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Make an inventory yourself or adapt an optional library.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Share studio libraries across packs. The compiler treats bundled and local definitions alike, including nested opt-in requirements.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Check the effort and runtime cost of the expanded declarations.</td>
+</tr>
+<tr id="AU3" tabindex="-1">
+<th scope="row"><a class="id" href="#AU3">AU3</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/EXPERIMENTS.md#5-settings-tiers-and-no-hidden-defaults">Control effective settings</a> <span class="refs">q15–18, q46, q62</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Resolve and show the source, scope and value of every setting by field. Reject hidden behavioural defaults and record external settings.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">See what came from a starter and what you changed. Find <a href="design-review.md#advanced-primitives-and-explicit-enablement">advanced primitives</a> and see which ones require explicit opt-in.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Separate physical rules, run choices and machine settings.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Recover the settings that define the result.</td>
+</tr>
+<tr id="AU4" tabindex="-1">
+<th scope="row"><a class="id" href="#AU4">AU4</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/COMPILER.md#6-diagnostics">Find and fix mistakes</a> <span class="refs">q23, q25, q52</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Check types, references, timing, permissions, unsupported fields and <a href="design-review.md#a-valid-result-or-a-clear-failure">possible results</a> before launch. Halt with a stack trace and relevant state on any runtime mismatch. Reject an <a href="bac-review.md#an-author-specified-default-action">unknown default action</a> at compile time. Locate errors in the declaration and any template it used. <a href="design-review.md#what-the-compiler-must-tell-the-author">List all missing opt-ins</a>, why each primitive is needed and how to enable it.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Find the rule that refers to an unknown value. If two rules conflict during play, <a href="schoolyard.md#when-the-worker-cannot-choose">see the state that triggered them</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Build editor guidance from the compiler’s own declaration schema. <a href="design-review.md#example-compiler-message">Trace a dependency through a starter</a>.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Distinguish an invalid expression from an event absent in a sample.</td>
+</tr>
+<tr id="AU5" tabindex="-1">
+<th scope="row"><a class="id" href="#AU5">AU5</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/HLD.md#3-one-artifact-and-the-provenance-contract">Compile and inspect</a> <span class="refs">q35</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Compile one artifact for the pack. Plan repeated work once, inspect each level and select one at launch. Preserve source history. A compatible installation can inspect expanded declarations and run a <a href="compiler-review.md#what-the-recipient-gets">standalone experiment</a> without its source pack. <a href="design-review.md#when-a-valid-experiment-is-expensive">Warn about costly declarations</a> at compilation when known and in trainer pre-run.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Preview choices and see which settings make a level expensive.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Use compiled layouts and set explicit resource budgets for unattended runs.</td>
+<td class="research" data-role="research" data-label="Keep open for research"><a href="compiler-review.md#what-can-be-reused">Reuse compatible work</a> across copies. Distinguish shared content, changed presentation and exact continuation.</td>
+</tr>
+<tr id="AU6" tabindex="-1">
+<th scope="row"><a class="id" href="#AU6">AU6</a> <a class="title-link" title="Open the design source" href="design-review.md#masking-values-with-ordinary-vfs-expressions">Test list membership and transform values</a> </th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Wherever VFS defines a value, test whether it belongs to a list and choose a replacement under an author-defined condition. Use only permitted inputs.</td>
+<td class="play" data-role="play" data-label="Enthusiasts"><a href="schoolyard.md#one-signal-in-place-of-three">Collapse several reports into one</a> when fog hides the details.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Give many items one appearance without changing their identity.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Apply the same weight to a group of outcomes during one part of training.</td>
+</tr>
+<tr id="AU7" tabindex="-1">
+<th scope="row"><a class="id" href="#AU7">AU7</a> <a class="title-link" title="Open the design source" href="design-review.md#warnings-before-a-run">See warnings before a run</a> <span class="refs"><a href="architecture-review.md#when-an-advisory-reaches-the-author--au4-au7-tr1">q25 amended</a></span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Show warnings during compilation as facts become available. Before starting or resuming, show relevant warnings for the selected level, checkpoint and launch settings, even with a cached artifact.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">See what will happen and which setting to change. Try a <a href="schoolyard.md#replaying-a-decision-after-the-brain-has-changed">mixed memory source</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">See which saved results a rewind would discard before committing to it.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Identify versions and assumptions behind each comparison. Keep valid experiments runnable.</td>
+</tr>
+<tr id="AU8" tabindex="-1">
+<th scope="row"><a class="id" href="#AU8">AU8</a> <a class="title-link" title="Open the design source" href="visualisation-review.md#make-an-edit-and-check-it">Edit and run from the web interface</a> <span class="refs">q52</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Use the same declarations, templates and compiler as the command line. Inspect an expansion, edit a copy, preview, fix errors and launch.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Add five stores and follow one worker without writing code.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Check a mechanic against the studio’s declarations.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Keep the experiment reproducible with no browser running.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section class="area" id="world" tabindex="-1">
+<div class="section-top"><span class="overline">Area 02 · <span class="counter">7 capabilities</span></span><a class="top" href="#top">Top ↑</a></div>
+<h2 data-key="WO">World</h2>
+<p class="question">Which general operations give my idea its consequences?</p>
+<p>Try the <a href="examples/schoolyard/README.md">one-worker world</a>. In the
+<a href="uac-audience-matrix.md">UAC audience matrix</a>, follow the consequences
+of changing a reward while holding the world fixed. The <a href="strata-audience-matrix.md">Strata audience
+matrix</a> compares control, timing and placement.</p>
+<p>Use ordinary declarations to construct a job, a clock-dependent opportunity, a spell
+or a factory. Changing a noun should leave the operations intelligible. A recurring
+window needs a period. Counting three elapsed steps is a different requirement.</p>
+<table aria-label="World">
+<thead>
+<tr>
+<th scope="col">Capability</th>
+<th scope="col" class="basis">Design basis</th>
+<th scope="col" class="play" data-role="play"><i class="dot" aria-hidden="true"></i>Enthusiasts</th>
+<th scope="col" class="studio" data-role="studio"><i class="dot" aria-hidden="true"></i>Game developers</th>
+<th scope="col" class="research" data-role="research"><i class="dot" aria-hidden="true"></i>Keep open for research</th>
+</tr>
+</thead>
+<tbody>
+<tr id="WO1" tabindex="-1">
+<th scope="row"><a class="id" href="#WO1">WO1</a> <a class="title-link" title="Open the design source" href="strata-review.md#what-belongs-in-the-design">Choose space and time</a> <span class="refs">q30–33, q62, q63</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Choose no map, a grid, continuous space or an <a href="strata-review.md#which-places-connect">authored network</a>. Choose placement, movement, distance and optional cyclic time. Grids and continuous spaces start at one dimension with <a href="bac-review.md#how-many-dimensions-can-a-world-have">no fixed dimension ceiling</a>. Strata owns position. Rules can read it.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Try a mapless economy or <a href="design-review.md#spatial-dimensions-without-a-fixed-ceiling">find a bed on axis 100</a>. GridND generates two movement commands per axis.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Match reach, travel time, costs and boundaries. Support selectable moves and <a href="strata-review.md#how-hard-to-push">continuous control</a>. Retain the <a href="architecture-review.md#scope-to-preserve">deferred continuous walls</a> separately from grid obstacles.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Keep position, elapsed steps and the day cycle distinct. Preserve <a href="architecture-review.md#movement-commands-and-the-eight-axis-limit">feature transfer across dimensions</a>.</td>
+</tr>
+<tr id="WO2" tabindex="-1">
+<th scope="row"><a class="id" href="#WO2">WO2</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/VFS.md#3-variables">Define state</a> <span class="refs">q24, q26, q28</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Declare typed state, bounds, references, lifetime, permissions, initial values and derived expressions. <a href="design-review.md#reuse-a-named-predicate-or-save-its-answer">Name a predicate or save its answer</a>.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Give a <a href="vfs-review.md#the-tool-changes-hands">tool wear</a> and a worker fatigue.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Specify which actor or world owns each value.</td>
+<td class="research" data-role="research" data-label="Keep open for research">A variable can exist without being published to a policy.</td>
+</tr>
+<tr id="WO3" tabindex="-1">
+<th scope="row"><a class="id" href="#WO3">WO3</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/VFS.md#6-transitions-the-vfs-transition-compiler-vtc">Describe change over time</a> <span class="refs">q12, q32</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Combine predicates, ordered phases, writes and <a href="design-review.md#determinism-within-a-seed">deterministic VFS draws</a>. Review <a href="architecture-review.md#conflicting-instructions">conflicting timing examples</a> against one entry snapshot and one commit per phase.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Make cold drain energy outside shelter.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Compose writes before applying variable bounds. Read committed results in a <a href="vfs-review.md#a-job-with-three-shifts">later phase</a>.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Keep the order and randomness recoverable.</td>
+</tr>
+<tr id="WO4" tabindex="-1">
+<th scope="row"><a class="id" href="#WO4">WO4</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/UAC.md#44-actions-and-legality">Offer meaningful actions</a> <span class="refs">q13, q26</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Bind actions to targets and conditions. Let an actor <a href="uac-gap-analysis.md#which-target-did-the-worker-choose">choose among eligible targets</a> in the same place or without a map. Declare <a href="bac-review.md#when-sending-consumes-an-action">which choices can occur together</a> per participant. Separate eligibility, attempt, resolution and completion. Declare multi-step commitments and what happens on interruption. <a href="strata-review.md#passing-the-job">Path crossings</a> can trigger rules between decisions.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Try a price, an opening window or <a href="uac-gap-analysis.md#an-interrupted-shift">a refund if interrupted</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Distinguish effort spent on an attempt from a price paid on success. Trace reservations and refunds.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Trace a world restriction separately from a policy veto.</td>
+</tr>
+<tr id="WO5" tabindex="-1">
+<th scope="row"><a class="id" href="#WO5">WO5</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/UAC.md#5-effects">Apply temporary effects</a> </th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Combine an affected instance, a trigger, a duration, update rules and an end condition. The exact primitive boundary for timed effects needs review.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Change how overlapping meals affect energy.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Specify reapplication, interruption and expiry. <a href="uac-review.md#follow-a-temporary-effect">Disclose which tool is affected</a> when permitted.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Check when an effect first and last changes state.</td>
+</tr>
+<tr id="WO6" tabindex="-1">
+<th scope="row"><a class="id" href="#WO6">WO6</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/UAC.md#64-inventory-as-an-authored-program">Build an inventory</a> <span class="refs">q5, q11, q14</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Build an inventory entirely from <a href="design-review.md#inventory-from-vfs-primitives">VFS primitives</a>. Use objects, a bounded collection, references, predicates and changes of membership. Check <a href="uac-gap-analysis.md#creating-and-carrying-objects">membership, placement and storage costs</a> separately.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Choose weight, slots or another rule. Drop a worn tool and recover it.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Keep identity and state as objects move. Reuse or replace the library.</td>
+<td class="research" data-role="research" data-label="Keep open for research">A collection supports many meanings. Stacking and carrying rules belong to the author.</td>
+</tr>
+<tr id="WO7" tabindex="-1">
+<th scope="row"><a class="id" href="#WO7">WO7</a> <a class="title-link" title="Open the design source" href="execution-review.md#give-the-world-a-recording">Use recorded world inputs</a> </th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Bind typed external events to permitted VFS inputs. Preserve source, timing and each world’s position in the stream. Recompute the consequences of new decisions.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Play the same rush of customers with two prices.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Replay arrivals from a match inside a miniature. The studio owns the game adapter.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Pair exogenous events while the policies produce different outcomes. Keep recorded answers outside acting inputs unless declared.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section class="area" id="agents" tabindex="-1">
+<div class="section-top"><span class="overline">Area 03 · <span class="counter">6 capabilities</span></span><a class="top" href="#top">Top ↑</a></div>
+<h2 data-key="AG">Agents</h2>
+<p class="question">Who acts in this world, who can see what, and whose action took effect?</p>
+<p>An <a href="../../docs/architecture/AGENTS.md#1-the-definition">agent</a> combines instance state,
+available actions and a brain binding. Adding a second worker changes one world.
+Adding a second independent world repeats an experiment. Only the first lets workers
+affect each other. See <a href="schoolyard.md#one-worker-then-two">Schoolyard</a>.
+John placed that shared-world experiment in the
+<a href="README.md#first-milestone-after-recovery">first milestone after recovery</a>.</p>
+<table aria-label="Agents">
+<thead>
+<tr>
+<th scope="col">Capability</th>
+<th scope="col" class="basis">Design basis</th>
+<th scope="col" class="play" data-role="play"><i class="dot" aria-hidden="true"></i>Enthusiasts</th>
+<th scope="col" class="studio" data-role="studio"><i class="dot" aria-hidden="true"></i>Game developers</th>
+<th scope="col" class="research" data-role="research"><i class="dot" aria-hidden="true"></i>Keep open for research</th>
+</tr>
+</thead>
+<tbody>
+<tr id="AG1" tabindex="-1">
+<th scope="row"><a class="id" href="#AG1">AG1</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/AGENTS.md#3-instancing-several-agents-target-not-built">Populate a world</a> <span class="refs">q1, q5–7, q48</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Declare a group, per-instance state, population, compiled maximum, actions and binding. Change one worker to two in the same world through configuration.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Add another worker to the town yourself. Give an <a href="strata-review.md#who-is-in-the-yard">aspatial dispatcher</a> no location.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Control spawning, presence and departure. Diagnose missing placement in a spatial world unless explicitly aspatial. Declare what happens if one agent finishes early.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Keep instance count distinct from the number of parallel worlds.</td>
+</tr>
+<tr id="AG2" tabindex="-1">
+<th scope="row"><a class="id" href="#AG2">AG2</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/AGENTS.md#51-which-open-questions-now-come-first">Resolve contention</a> <span class="refs">q33, q38</span></th>
+<td class="basis" data-label="Design basis"><strong>Open</strong> · Compose sharing from state, conditions and transitions. Can <a href="schoolyard.md#two-requests-for-one-unit">one resolution</a> govern all dependent changes for the right actors and target?</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Let both use a place or make them compete. Change only the authored rules.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Separate spatial blocking, instance bounds and use limits.</td>
+<td class="research" data-role="research" data-label="Keep open for research">A seeded tie-break resolves a declared conflict. Record who succeeded.</td>
+</tr>
+<tr id="AG3" tabindex="-1">
+<th scope="row"><a class="id" href="#AG3">AG3</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/VFS.md#4-access-control-and-exposure">Control information</a> <span class="refs">q8, q24, q28, q29, q39, q64–66</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Declare access, exposure and visibility for each observer. Separate acting inputs, legality, privileged training data and spectator information. A <a href="bac-review.md#masking-and-transforming-inputs">mask</a> cannot grant access to hidden inputs. Give two students <a href="design-review.md#what-the-student-can-observe">different observations</a> in one world.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Hide money, show reputation or send a <a href="architecture-review.md#scope-to-preserve">signal to one worker</a>. Who can read it and when?</td>
+<td class="studio" data-role="studio" data-label="Game developers">Reproduce what the actor knows. Could a signal change with the light at the same distance?</td>
+<td class="research" data-role="research" data-label="Keep open for research">Keep training-only information out of acting. Could agents learn the meaning of a signal?</td>
+</tr>
+<tr id="AG4" tabindex="-1">
+<th scope="row"><a class="id" href="#AG4">AG4</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/OPEN_QUESTIONS.md#item-identity">Identify the right thing</a> <span class="refs">q53a, <a href="../../docs/architecture/OPEN_QUESTIONS.md#a44-groups-and-capacity">18 Dec ruling</a></span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Join each instance to its state. Separate presence, instance, observable type and current holder. Declare which types are interchangeable.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Which of two boxes is empty? Can the brain link the reading to the right box?</td>
+<td class="studio" data-role="studio" data-label="Game developers">Preserve identity across changes of owner or position. Report changes in trait membership on transfer.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Two different entities may legitimately look alike.</td>
+</tr>
+<tr id="AG5" tabindex="-1">
+<th scope="row"><a class="id" href="#AG5">AG5</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/VFS.md#101-two-different-reductions">Reason about groups</a> <span class="refs">q27</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Select instances in a world, filter them and reduce a value. Declare the empty result.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Measure the wealth of surviving empires. <a href="uac-review.md#a-question-with-no-preferred-answer">Check whether everyone is still alive and mobile</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Use selected group totals in the rules.</td>
+<td class="research" data-role="research" data-label="Keep open for research">World rules cannot read other worlds. Reports can aggregate across them.</td>
+</tr>
+<tr id="AG6" tabindex="-1">
+<th scope="row"><a class="id" href="#AG6">AG6</a> <a class="title-link" title="Open the design source" href="visualisation-review.md#give-an-agent-eyes">Give an agent eyes</a> </th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Define a camera’s pose, attachment, range and permissions through VFS. Supply structured readings, images or both. Keep the spectator camera independent.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Turn the worker’s head in place. Check <a href="visualisation-gap-analysis.md#turn-in-place">what else it can still see</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Reproduce the sensor and preprocessing in the game plugin.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Compare image input with explicit features. Record the cost, source and sampling time.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section class="area" id="brains" tabindex="-1">
+<div class="section-top"><span class="overline">Area 04 · <span class="counter">16 capabilities</span></span><a class="top" href="#top">Top ↑</a></div>
+<h2 data-key="BR">Brains</h2>
+<p class="question">What chooses an action, constrains it and learns from what happened?</p>
+<p>The <a href="../../docs/architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending">design sequence</a>
+starts with two agents sharing one brain. They can take different actions from their
+own observations.</p>
+<p><strong><a href="bac-review.md#one-trained-model-two-brains">John’s decision, 20 December</a>.</strong>
+An author can also put the same trained model in two different brains and run
+them against each other in one world. In Schoolyard the model scores choices.
+The complete brain includes the rules that govern how it acts on those scores.
+<a href="bac-review.md#a-non-ml-policy-is-a-complete-brain">A policy made entirely of rules</a>
+is also a complete brain. It can act, teach, cooperate and compete without a network.</p>
+<p>An author can <a href="bac-review.md#teaching-one-part-of-a-brain">train one component at a time</a>
+in independent copies of a saved brain. Train only the world model in
+one copy and only the decision model in another. <a href="schoolyard.md#one-trained-brain-three-workers">Run both against the
+original in one world</a>.
+Next, <a href="bac-review.md#combining-parts-from-separately-trained-brains">combine the two trained parts</a>
+in a fourth brain. Copy it and <a href="bac-review.md#training-the-combined-brain">train both models together</a>
+in the fifth. <a href="schoolyard.md#five-brains-competing-for-one-shift">Run all five at once</a>.</p>
+<p>In <a href="schoolyard.md#two-copies-of-c-with-different-teaching-weights">two more copies of the fourth brain</a>,
+vary how much imitation trains the world model. A <a href="schoolyard.md#a-weight-that-changes-during-a-lesson">VFS weight function</a>
+can reduce that influence while the decision model keeps its own
+objective weights. The simplest weight function is a constant float.
+A function can also <a href="schoolyard.md#practising-a-mistake-until-it-gets-easier">give extra weight to a difficult example</a>
+using recorded state, current learner state and training progress.
+<a href="schoolyard.md#learning-to-change-a-confidence-score">Ordinary mixing and training through the weight</a>
+can produce the same score while teaching different things.
+<a href="schoolyard.md#only-west-can-train-the-teacher">Two students can use one teacher’s score</a>
+while only one is allowed to train the teacher through it.
+<a href="schoolyard.md#mixing-a-lesson-down-to-zero-and-freezing-a-component">Compare a frozen world model with zero teaching weights</a>.
+Both can still make forecasts. Only the freeze guarantees that the
+world model’s parameters and optimiser state stay fixed.</p>
+<p>One brain can <a href="bac-review.md#choosing-a-goal-and-acting-on-it">choose a new goal and act on it in the same tick</a>
+using its current observation. A separate cooperating brain reads that
+choice one tick later. An <a href="bac-review.md#can-a-learned-arbiter-see-the-current-proposals">arbiter choosing between rivals</a>
+can inspect the proposals they just made. The <a href="bac-review.md#experiments-to-recover-for-discussion">BAC review</a>
+also covers the experiments still under discussion.
+Authors can vary <a href="bac-review.md#configurable-foresight">foresight</a>
+and choose <a href="bac-review.md#learned-and-authored-world-models">how each brain predicts the world</a>.
+They can also <a href="bac-review.md#anticipating-another-agent">vary predictions about other agents</a>
+while keeping the world model fixed.</p>
+<p>An <a href="bac-review.md#what-does-the-worker-believe-is-happening-now">explicit belief</a>
+estimates what is happening now. A worker can update this estimate without
+planning ahead. It can also plan from observations without producing an
+explicit belief.</p>
+<p>A world model can also <a href="bac-review.md#learning-from-imagined-experience">generate imagined experience</a>.
+Let an agent learn from predicted outcomes, then play without planning.
+Or let it plan while learning from actual experience alone. Both choices
+fit in <a href="schoolyard.md#nine-workers-using-world-models-for-training-and-play">one nine-worker match</a>.
+A learned or authored model can also report <a href="bac-review.md#confidence-in-an-imagined-future">confidence in each forecast</a>.
+The author chooses separately how it affects learning and live decisions.</p>
+<p><a href="bac-review.md#choosing-who-receives-a-signal">Choosing recipients</a>,
+<a href="bac-review.md#can-agents-learn-a-convention">sending and interpreting signals</a>
+are separate choices within each brain. <a href="bac-review.md#when-sending-consumes-an-action">Spending an action</a>
+and <a href="bac-review.md#when-a-signal-arrives">waiting for delivery</a> have distinct effects.
+<a href="bac-review.md#learning-from-a-non-ml-policy">Training from a non-ML policy</a> is part of the
+enthusiast journey. See the <a href="bac-audience-matrix.md">audience matrix</a> for trade-offs.</p>
+<table aria-label="Brains">
+<thead>
+<tr>
+<th scope="col">Capability</th>
+<th scope="col" class="basis">Design basis</th>
+<th scope="col" class="play" data-role="play"><i class="dot" aria-hidden="true"></i>Enthusiasts</th>
+<th scope="col" class="studio" data-role="studio"><i class="dot" aria-hidden="true"></i>Game developers</th>
+<th scope="col" class="research" data-role="research"><i class="dot" aria-hidden="true"></i>Keep open for research</th>
+</tr>
+</thead>
+<tbody>
+<tr id="BR1" tabindex="-1">
+<th scope="row"><a class="id" href="#BR1">BR1</a> <a class="title-link" title="Open the design source" href="bac-review.md#a-non-ml-policy-is-a-complete-brain">Describe a decision maker</a> <span class="refs"><a href="../../docs/architecture/BAC.md#22-brain-slots">Network choices</a> · q57</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · A brain can use rules alone or include a learned model. Use permitted inputs and keep any memory per agent. <a href="bac-review.md#choosing-a-goal-and-acting-on-it">Select a goal and act on it in one tick</a>. Optionally <a href="bac-review.md#what-a-decision-trace-can-show">report a reason</a>. <a href="bac-review.md#decisions-to-preserve">Show before use</a> when a level changes the pack’s brain.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Run a deterministic strategy or add seeded choices without ML. Try memory in a partially visible town or <a href="bac-review.md#learning-without-observing-the-world">learn with constant inputs</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Match the real input flow and memory resets.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Vary foresight independently of memory. Vary <a href="bac-review.md#anticipating-another-agent">predictions of a rival’s next move and goal</a> independently.</td>
+</tr>
+<tr id="BR2" tabindex="-1">
+<th scope="row"><a class="id" href="#BR2">BR2</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/BAC.md#24-the-learner">Choose how it learns</a> <span class="refs">q4, q19, q59</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Give each trainable brain a learner. Define <a href="bac-review.md#reward-functions-belong-to-brains">what it values</a> through VFS. <a href="bac-review.md#can-a-students-loss-train-a-separate-teacher">Explicitly authorise each training connection between brains</a>. <a href="bac-review.md#teaching-one-part-of-a-brain">Train one component</a> or <a href="bac-review.md#training-the-combined-brain">train both models together</a>. Choose <a href="bac-review.md#who-learns-from-whom-during-play">whose play trains each learner</a>. For each source, <a href="bac-review.md#combining-objectives-for-one-student">combine objectives</a>, <a href="bac-review.md#which-objectives-can-change-each-component">set relative weights per component</a> and <a href="bac-review.md#changing-the-balance-during-training">choose when they change</a>. Define every weight with <a href="bac-review.md#calculating-teaching-weights-with-vfs">VFS expressions</a>, from a constant float to a <a href="bac-review.md#weighting-an-example-when-it-is-reused">function evaluated per example</a>. <a href="bac-review.md#learning-from-a-corrected-choice">Weight the proposal and executed action</a> separately for imitation. <a href="bac-review.md#can-an-earlier-episode-supply-learning-context">Choose replay context across episodes</a> independently of acting memory. Opt in separately to <a href="bac-review.md#does-zero-teaching-weight-pause-the-optimiser">conditional component freezing</a> and <a href="bac-review.md#can-a-lesson-train-the-model-that-sets-its-weight">training through a live weight</a>. Declare targets, replay, discount, loss, optimiser, exploration, curiosity and update schedule.</td>
+<td class="play" data-role="play" data-label="Enthusiasts"><a href="schoolyard.md#one-trained-brain-three-workers">Train just the world model</a>, <a href="schoolyard.md#a-weight-that-changes-during-a-lesson">taper imitation for it alone</a> or <a href="schoolyard.md#a-random-weight-each-turn">draw a random weight each turn</a>. <a href="schoolyard.md#learning-from-rivals-during-play">Learn from two rivals</a> at once. Let <a href="schoolyard.md#only-west-can-train-the-teacher">one student train a teacher</a>. <a href="schoolyard.md#teaching-the-first-move-of-a-new-episode">Teach the first move</a> with or without yesterday’s sighting. Choose private or shared novelty across worlds.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Check which experiences trained each decision. Compare <a href="schoolyard.md#mixing-a-lesson-down-to-zero-and-freezing-a-component">zero teaching weights and a component freeze</a>. Compute potential shaping with that brain’s discount.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Separate context from scored steps in <a href="bac-review.md#learning-and-transfer">recurrent replay</a>. Track the examples and updates each learner receives when only one learns from rivals.</td>
+</tr>
+<tr id="BR3" tabindex="-1">
+<th scope="row"><a class="id" href="#BR3">BR3</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/BAC.md#3-target-the-brain-pipeline-target-not-built">Constrain and explain a choice</a> <span class="refs">q9</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Declare <a href="bac-review.md#when-a-rule-insists-on-a-forbidden-choice">hard vetoes</a> through VFS conditions. Overrides and exploration respect them. A <a href="bac-review.md#an-author-specified-default-action">default action</a> must also be permitted when needed. If <a href="bac-review.md#when-no-choice-survives">no choice survives</a>, the trainer reports the defect.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Veto work while exhausted. <a href="schoolyard.md#an-exception-to-a-veto">Allow a last-tick exception</a> by changing the condition.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Trace scores, conditions, excluded actions, selection and the interaction that resolved. Can a filter distinguish targets behind the same interaction action?</td>
+<td class="research" data-role="research" data-label="Keep open for research">Compare a veto with discouraging work while preserving the reward and leaving work available. <a href="bac-review.md#learning-from-a-corrected-choice">Distinguish imitation targets from observed outcomes</a>.</td>
+</tr>
+<tr id="BR4" tabindex="-1">
+<th scope="row"><a class="id" href="#BR4">BR4</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/AGENTS.md#4-binding-brains-to-agents-target-not-built">Assign brains to agents</a> <span class="refs">q2, q42, q54</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Bind a brain to all agents, half, one, a named group of individuals or a random set. For random assignments declare per run or per episode, seed the draw and record it.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Let two workers compete in one world using the <a href="bac-review.md#one-trained-model-two-brains">same trained model in different brains</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Require an explicit choice. Shared parameters come first, separate networks next, before cooperation.</td>
+<td class="research" data-role="research" data-label="Keep open for research">With two agents in each of two worlds, does separate mean two learners or four? <a href="schoolyard.md#two-brains-swap-workers">Swap two brain copies</a> and trace their memories.</td>
+</tr>
+<tr id="BR5" tabindex="-1">
+<th scope="row"><a class="id" href="#BR5">BR5</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/AGENTS.md#41-cooperating-and-competing-brains">Cooperate or compete</a> <span class="refs">q3, q40, q41, q44</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Split simultaneous decisions or arbitrate rival proposals. Start with fixed priority, then allow <a href="bac-review.md#can-a-learned-arbiter-see-the-current-proposals">an arbiter brain</a> to choose with or without access to this tick’s proposals. Attribute the executed action and experience.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Choose a drink and pour it one tick later, or let several brains move different limbs together. Try <a href="schoolyard.md#changing-goals-before-closing-time">changing goals before closing time</a> or <a href="schoolyard.md#two-copies-of-one-trained-arbiter">run two copies of one trained arbiter</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Declare shared, individual or mixed credit for cooperating brains. A cooperating brain reads a choice on the next tick, with no mid-tick re-encoding.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Losing trainable brains learn off-policy from the action taken. <a href="bac-review.md#when-a-rule-insists-on-a-forbidden-choice">Vetoes within one brain</a> constrain its own choices.</td>
+</tr>
+<tr id="BR6" tabindex="-1">
+<th scope="row"><a class="id" href="#BR6">BR6</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/AGENTS.md#41-cooperating-and-competing-brains">Play against earlier policies</a> <span class="refs">q43</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Select uniformly from the last N frozen checkpoints. Declare N, seed the draw and record the selection in the run identity.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Challenge today’s agent with earlier versions of itself.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Keep the sampled opponent fixed while the live policy learns.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Separate self-play from independent evaluation.</td>
+</tr>
+<tr id="BR7" tabindex="-1">
+<th scope="row"><a class="id" href="#BR7">BR7</a> <a class="title-link" title="Open the design source" href="bac-review.md#configurable-foresight">Vary foresight</a> <span class="refs">20 Dec decision</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Turn foresight off or choose a <a href="bac-review.md#learned-and-authored-world-models">learned or authored world model</a> for each brain. Declare how many candidate futures to consider and how far ahead to look. Choose <a href="bac-review.md#learning-from-imagined-experience">imagined training</a> independently. Use <a href="bac-review.md#confidence-in-an-imagined-future">forecast confidence</a> to favour or discount uncertain choices, or ignore it.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Run the same trained model against itself in one world. Try a learned forecast against one you wrote, then turn foresight off for one rival.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Vary planning depth without retraining the decision model. Check the cost at the game’s decision rate.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Compare two depths at a fixed candidate count, then vary the count alone. Separate predictions from observed outcomes.</td>
+</tr>
+<tr id="BR8" tabindex="-1">
+<th scope="row"><a class="id" href="#BR8">BR8</a> <a class="title-link" title="Open the design source" href="bac-review.md#learning-from-a-non-ml-policy">Learn from a non-ML policy</a> <span class="refs"><a href="bac-review.md#one-teacher-two-learning-objectives">Two objectives</a></span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · <a href="bac-review.md#reusing-demonstrations-from-an-earlier-run">Reuse saved demonstrations</a> to teach new students. Train two models from one teacher. Vary the method or <a href="schoolyard.md#two-students-with-different-observations">what each student can see</a>. A single student can also <a href="schoolyard.md#learning-two-ways-from-one-teacher">learn both ways at once</a>. Bind the teacher and one or both students to competing agents in one shared world.</td>
+<td class="play" data-role="play" data-label="Enthusiasts"><a href="schoolyard.md#teacher-and-student-in-one-world">Challenge your own strategy</a>, then <a href="schoolyard.md#one-teacher-and-two-students">play all three together</a>. <a href="schoolyard.md#one-teacher-two-imitation-targets">Imitate both proposed and executed actions</a> in one student.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Balance imitation of a designer’s choices against learning from their consequences.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Check which examples each student saw. Vary starting positions and compare with a learner trained from scratch.</td>
+</tr>
+<tr id="BR9" tabindex="-1">
+<th scope="row"><a class="id" href="#BR9">BR9</a> <a class="title-link" title="Open the design source" href="bac-review.md#anticipating-another-agent">Anticipate another agent</a> <span class="refs"><a href="bac-review.md#choosing-each-prediction-source">Nine combinations</a></span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · For next-action prediction and goal inference, independently choose learned, authored or disabled. Use the same trained decision model in all nine brains in one world.</td>
+<td class="play" data-role="play" data-label="Enthusiasts"><a href="schoolyard.md#four-brains-one-trained-model">Run all four together</a>, then <a href="schoolyard.md#nine-brains-one-trained-model">compare all nine</a>. Can a worker predict <a href="schoolyard.md#one-move-two-possible-goals">the right move for the wrong reason</a>?</td>
+<td class="studio" data-role="studio" data-label="Game developers">Combine known movement rules with learned estimates of a rival fleet’s purpose. Use only what the opposing empire can observe.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Compare one row or column of the nine combinations. Hold visibility rules and foresight fixed. Score inferred goals only when a reference exists.</td>
+</tr>
+<tr id="BR10" tabindex="-1">
+<th scope="row"><a class="id" href="#BR10">BR10</a> <a class="title-link" title="Open the design source" href="bac-review.md#can-agents-learn-a-convention">Send and interpret signals</a> <span class="refs"><a href="bac-review.md#choosing-who-receives-a-signal">Recipient selection</a></span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Choose authored or learned behaviour separately for recipient selection, sending and interpretation. Combine both action rules with <a href="bac-review.md#when-a-signal-arrives">next tick, fixed or calculated delivery</a>.</td>
+<td class="play" data-role="play" data-label="Enthusiasts"><a href="schoolyard.md#four-brains-sending-and-interpreting-signals">Try four brains</a>, <a href="schoolyard.md#eight-brains-choosing-whom-to-tell">eight choosing recipients</a> and <a href="schoolyard.md#sixteen-brains-one-last-shift">all sixteen</a> with different action rules. With enough hardware, <a href="schoolyard.md#48-brains-one-world">run 48 together</a> using one trained model in one world.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Keep existing orders and reporting rules. Let a commander learn which eligible ally to warn.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Separate delivery from use. <a href="schoolyard.md#two-symbols-and-a-hidden-job-status">Scramble the symbols</a> and check for information available through other observations.</td>
+</tr>
+<tr id="BR11" tabindex="-1">
+<th scope="row"><a class="id" href="#BR11">BR11</a> <a class="title-link" title="Open the design source" href="bac-review.md#learning-from-imagined-experience">Learn from imagined experience</a> </th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Choose a learned, authored or disabled world model for training independently of foresight during play. <a href="bac-review.md#calculating-teaching-weights-with-vfs">Weight imagined examples using VFS</a>, optionally using the <a href="bac-review.md#confidence-in-an-imagined-future">confidence of each forecast</a>. Identify the model and preserve the distinction between predictions and actual outcomes.</td>
+<td class="play" data-role="play" data-label="Enthusiasts"><a href="schoolyard.md#nine-workers-using-world-models-for-training-and-play">Run all nine copies in one world</a>. Try <a href="schoolyard.md#four-ways-to-use-confidence">four ways to use confidence</a>. See how a model can <a href="schoolyard.md#learning-to-change-a-confidence-score">lower its penalty by changing its confidence</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Train with an expensive predictor and leave it out of live decisions. Check performance in the real game.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Hold real examples fixed. Compare imagined practice with planning at decision time. Report the cost of each.</td>
+</tr>
+<tr id="BR12" tabindex="-1">
+<th scope="row"><a class="id" href="#BR12">BR12</a> <a class="title-link" title="Open the design source" href="bac-review.md#what-does-the-worker-believe-is-happening-now">Estimate the present</a> </th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Choose learned, authored or disabled belief estimation independently of foresight. Use permitted observations and memory. Inspect the estimate and optional confidence without giving an actor hidden state.</td>
+<td class="play" data-role="play" data-label="Enthusiasts"><a href="schoolyard.md#nine-workers-estimating-the-present-and-planning-ahead">Run all nine combinations</a> in one world. Can a delayed signal leave a worker convinced the job is still open?</td>
+<td class="studio" data-role="studio" data-label="Game developers">Keep a unit’s estimate of an unseen rival’s location separate from the actual position.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Hold weights fixed and vary estimation at each foresight setting. Compare beliefs against current state and forecasts against observed outcomes.</td>
+</tr>
+<tr id="BR13" tabindex="-1">
+<th scope="row"><a class="id" href="#BR13">BR13</a> <a class="title-link" title="Open the design source" href="bac-review.md#which-evidence-reaches-each-part-of-the-brain">Choose inputs per component</a> </th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Select observations and beliefs independently for the decision model. Apply <a href="bac-review.md#masking-and-transforming-inputs">full, partial or conditional masks</a> to permitted inputs for each component.</td>
+<td class="play" data-role="play" data-label="Enthusiasts"><a href="schoolyard.md#four-decision-models-with-different-inputs">Four copies of the same trained brain</a> compete with observations, beliefs, both or neither.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Let a unit estimate distance precisely while its controller sees only near or far. Preserve the trained input format.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Hold estimation fixed. Trace what the decision model receives, including possible clues from other inputs.</td>
+</tr>
+<tr id="BR14" tabindex="-1">
+<th scope="row"><a class="id" href="#BR14">BR14</a> <a class="title-link" title="Open the design source" href="bac-review.md#what-happens-to-information-already-remembered">Control what an agent remembers</a> </th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Use VFS to keep, clear or transform all or part of a named memory. Mask what a component reads independently of what remains stored and what arrives next. <a href="bac-review.md#can-learned-memory-survive-an-episode-reset">Choose recurrent memory lifetime per copy</a>. On reassignment, <a href="bac-review.md#who-keeps-a-memory-when-two-brains-swap-workers">keep each persistent memory with its agent, move it with its brain copy or clear it</a>.</td>
+<td class="play" data-role="play" data-label="Enthusiasts"><a href="schoolyard.md#what-the-workers-remember-after-the-fog">Watch three workers after the fog clears</a>. <a href="schoolyard.md#two-rivals-return-for-another-episode">Race two rivals across episodes</a> with only one retaining memory.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Preserve the time of a sighting while reducing the precision of its location. Keep returning characters’ memories separate.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Compare a temporary mask with a change to a stored record. Hold weights fixed when varying memory lifetime. Identify linked episodes.</td>
+</tr>
+<tr id="BR15" tabindex="-1">
+<th scope="row"><a class="id" href="#BR15">BR15</a> <a class="title-link" title="Open the design source" href="bac-review.md#can-todays-lesson-train-how-yesterdays-memory-was-formed">Choose how far back each component learns</a> </th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Select <a href="bac-review.md#which-memory-should-the-learner-start-from">recorded or reconstructed memory</a> per compatible component. Set backpropagation through time independently for each trainable component. Allow none, part or all of the replayed history. Select scored decisions separately.</td>
+<td class="play" data-role="play" data-label="Enthusiasts"><a href="schoolyard.md#teaching-a-worker-what-to-remember">Teach four copies from the same first move</a>. Which can learn from the original bed sighting?</td>
+<td class="studio" data-role="studio" data-label="Game developers">Give the belief estimator a long span and the decision model a short one. Inspect the cost of each.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Hold evidence and loss weights fixed. Trace which earlier calculations a training signal can reach, separately from the resulting parameter updates.</td>
+</tr>
+<tr id="BR16" tabindex="-1">
+<th scope="row"><a class="id" href="#BR16">BR16</a> <a class="title-link" title="Open the design source" href="bac-review.md#who-teaches-the-student-after-a-swap">Choose who supplies each lesson</a> </th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Select sources per learner by agent, brain copy or exact pairing. Preserve both identities at decision time. Set <a href="bac-review.md#can-a-student-replay-an-earlier-lesson-during-the-swap">replay eligibility</a> separately through VFS.</td>
+<td class="play" data-role="play" data-label="Enthusiasts"><a href="schoolyard.md#three-students-follow-different-teachers-in-one-world">Three students learn in one world</a>. Follow East, B or only B controlling East.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Follow a unit across controller changes or a controller across units.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Compare eligible examples with those used. A student can keep acting and replaying old lessons while the pairing supplies no new examples.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section class="area" id="experiments" tabindex="-1">
+<div class="section-top"><span class="overline">Area 05 · <span class="counter">9 capabilities</span></span><a class="top" href="#top">Top ↑</a></div>
+<h2 data-key="EX">Experiments</h2>
+<p class="question">What ends an episode, what gets rewarded and what may change during training?</p>
+<p>In Dispatch, sorting can earn a larger reward even when shipping is the goal.
+The author separately declares what ends the episode, what the learner earns and
+which outcome, if any, counts as progress. The <a href="examples/transaction-alerts/README.md">bank agent</a>
+runs without a verdict or a progress measure. <a href="design-review.md#curriculum-and-the-three-layers">Curriculum decisions</a>
+constrain how an experiment may change while it runs. Authors can
+also <a href="design-review.md#manual-curricula">select lessons by hand</a> and change
+what a learner studies while the world stays fixed.</p>
+<p>The <a href="execution-audience-matrix.md">execution audience matrix</a> follows a
+single run through pausing, learning, validation and comparison.
+<a href="execution-review.md#who-learns-on-this-tick">One tick</a> may yield many
+decisions. A report can cover part of a continuing world.</p>
+<table aria-label="Experiments">
+<thead>
+<tr>
+<th scope="col">Capability</th>
+<th scope="col" class="basis">Design basis</th>
+<th scope="col" class="play" data-role="play"><i class="dot" aria-hidden="true"></i>Enthusiasts</th>
+<th scope="col" class="studio" data-role="studio"><i class="dot" aria-hidden="true"></i>Game developers</th>
+<th scope="col" class="research" data-role="research"><i class="dot" aria-hidden="true"></i>Keep open for research</th>
+</tr>
+</thead>
+<tbody>
+<tr id="EX1" tabindex="-1">
+<th scope="row"><a class="id" href="#EX1">EX1</a> <a class="title-link" title="Open the design source" href="uac-review.md#3-define-stopping-conditions-through-vfs">Define an ending</a> <span class="refs">q7, q16</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Use VFS to define what stops and when. Order terminal predicates. Record <a href="uac-review.md#2-name-the-ending-and-let-the-author-judge-it">named events</a> independently of any verdict. Separate an instance leaving, a world ending, a time limit and an interrupted run. A goal can end while the episode continues.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Decide whether saving up or collapsing takes priority if both happen together. <a href="uac-examples.md#what-makes-an-experiment-stop">Stop at 500 turns or finish the round</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">One player can lose while 499 others keep playing. Specify when the board resets.</td>
+<td class="research" data-role="research" data-label="Keep open for research">A cap without a terminal allows learning from the successor. The <a href="architecture-review.md#conflicting-instructions">scoring rule</a> distinguishes it from stopping the run.</td>
+</tr>
+<tr id="EX2" tabindex="-1">
+<th scope="row"><a class="id" href="#EX2">EX2</a> <a class="title-link" title="Open the design source" href="uac-review.md#1-define-reward-in-bac-with-vfs">Set incentives</a> <span class="refs">q3, q4, q16, q40, q59</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Define each brain’s reward in BAC through VFS, including the delivered total. Combine step, terminal and shaping terms. Keep curiosity with the learner and declare any team credit.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Pay for progress or completion. See if agents exploit the difference.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Inspect each contribution and learner transformation. Warn when the shaping guarantee no longer holds.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Preserve the delivered reward separately from the training target.</td>
+</tr>
+<tr id="EX3" tabindex="-1">
+<th scope="row"><a class="id" href="#EX3">EX3</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/RUNTIME.md#2-purpose-and-boundaries">Run repeatable trials</a> <span class="refs">q34 revised, q58</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Record levels, seeds, world rosters and budgets. Restore each continuing agent’s <a href="bac-review.md#can-learned-memory-survive-an-episode-reset">persistent memory</a> on resume. <a href="bac-review.md#random-weights-within-a-seed">Reproduce random weights</a> for the same turns. Hold other actions fixed. Changing one world leaves other simulations and their draws bitwise identical.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Repeat a trial or try another seed. A shorter launch leaves the learning schedule intact.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Separate world isolation from shared learning. <a href="bac-review.md#decisions-to-preserve">Shared curiosity</a> can change another world’s bonus.</td>
+<td class="research" data-role="research" data-label="Keep open for research">State the conditions for reproduction. Device and training seed matter.</td>
+</tr>
+<tr id="EX4" tabindex="-1">
+<th scope="row"><a class="id" href="#EX4">EX4</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/CAC.md#2-the-drift-plan-target-not-built">Stage a curriculum</a> <span class="refs">q19, q45–48, q51</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · <a href="schoolyard.md#a-manual-curriculum">Build a manual curriculum</a> from saved examples. Declare stages, triggers and teaching inputs. VFS weight functions can use progress within a stage. <a href="schoolyard.md#practising-a-mistake-until-it-gets-easier">Individual examples</a> can carry different weights. A schedule or measure can trigger a stage change. Compile every stage within fixed bounds. Preserve the brain interface and fixed world definitions.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Add rivals after a score threshold. <a href="schoolyard.md#when-to-reduce-imitation">Reduce imitation</a> when the student gets ahead.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Keep vision and day length fixed even when changing them would preserve the interface.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Keep the plan separate from the level. Record when it advanced.</td>
+</tr>
+<tr id="EX5" tabindex="-1">
+<th scope="row"><a class="id" href="#EX5">EX5</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/CAC.md#7-changing-a-run-by-hand">Steer a run</a> <span class="refs">q49, <a href="../../docs/architecture/CAC.md#3-what-can-drift-the-limits-target-not-built">q55</a></span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Log <a href="design-review.md#manual-curricula">manual changes during training</a> and mark the run as steered. Admit <a href="compiler-review.md#a-new-lesson-during-training">new lessons</a> through a declared input after checking compatibility and permissions. Only a declared stage can ramp reward weights. Count completed batch episodes or, in continuing worlds, <a href="execution-review.md#a-reward-change-without-an-episode-ending">ticks or events defined through VFS</a>. Keep terms fixed and rescore replay per term.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Teach a missed shift with a recording made after the run began.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Retain the settings, counts and weights in force at each point.</td>
+<td class="research" data-role="research" data-label="Keep open for research">A declared progress measure keeps changing incentives distinct from success.</td>
+</tr>
+<tr id="EX6" tabindex="-1">
+<th scope="row"><a class="id" href="#EX6">EX6</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/EXPERIMENTS.md#6-evolution-in-the-box-target-not-built">Select across generations</a> <span class="refs">q21, q50</span></th>
+<td class="basis" data-label="Design basis"><strong>Open</strong> · After per-brain learners, use a declared measure for fitness. What general operations make selection, retention and variation efficient?</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Vary descendants of the best performers.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Specify tournament or truncation selection, elites and weight noise.</td>
+<td class="research" data-role="research" data-label="Keep open for research">A curriculum can schedule a generation. Selection determines its membership.</td>
+</tr>
+<tr id="EX7" tabindex="-1">
+<th scope="row"><a class="id" href="#EX7">EX7</a> <a class="title-link" title="Open the design source" href="execution-review.md#learn-without-resetting-the-world">Train in a continuing world</a> </th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Train and measure over bounded windows without an episode reset. Retain live state, memories and input position. Keep context and scored decisions separate.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Watch a neighbourhood over many days without restarting it when a chart fills up.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Train a recurrent policy on a running game. Close a learning window without inventing an ending.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Measure successive intervals without treating them as independent trials.</td>
+</tr>
+<tr id="EX8" tabindex="-1">
+<th scope="row"><a class="id" href="#EX8">EX8</a> <a class="title-link" title="Open the design source" href="execution-review.md#run-a-set-of-trials">Run a declared set of trials</a> </th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Expand variants, training seeds, starting conditions, budgets and evaluation rules into identifiable runs. Retain failures and interventions.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Repeat a promising experiment with a different start.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Train several variants of a miniature together. Plan hardware use separately from trial count.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Show differences across independent training seeds separately from repeated plays. Keep missing pairs visible.</td>
+</tr>
+<tr id="EX9" tabindex="-1">
+<th scope="row"><a class="id" href="#EX9">EX9</a> <a class="title-link" title="Open the design source" href="visualisation-review.md#show-a-student-how-to-do-a-shift">Record a human demonstration</a> </th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Collect choices in a separate session with the role’s permitted inputs and normal rules. Admit examples through declared teaching inputs. General human play stays deferred.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Show a worker how to reach Job. Teach one student by imitation and another from consequences.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Demonstrate a manoeuvre in the miniature.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Identify the demonstrator, proposal, execution, context and permitted reuse.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section class="area" id="observation-and-comparison" tabindex="-1">
+<div class="section-top"><span class="overline">Area 06 · <span class="counter">10 capabilities</span></span><a class="top" href="#top">Top ↑</a></div>
+<h2 data-key="OB">Observation and comparison</h2>
+<p class="question">Can I see what happened and tell whether the change helped?</p>
+<p>A spectator can have information the agent lacks. Separate what the world permitted,
+what reached the policy, what it chose and what happened. To investigate learning,
+also check whether any updates took place. A brain can
+<a href="bac-review.md#what-a-decision-trace-can-show">report its own reason</a>. Keep that account
+distinct from the observations and decision trace.</p>
+<p>The <a href="visualisation-review.md">visualisation review</a> covers <a href="visualisation-audience-matrix.md">who gains and loses</a>
+and <a href="visualisation-gap-analysis.md">what 0.2.1 shows</a>. Following the
+worker with a camera and supplying its eyes as a model input (<a class="link-id" href="#AG6">AG6</a>)
+have different effects.</p>
+<table aria-label="Observation and comparison">
+<thead>
+<tr>
+<th scope="col">Capability</th>
+<th scope="col" class="basis">Design basis</th>
+<th scope="col" class="play" data-role="play"><i class="dot" aria-hidden="true"></i>Enthusiasts</th>
+<th scope="col" class="studio" data-role="studio"><i class="dot" aria-hidden="true"></i>Game developers</th>
+<th scope="col" class="research" data-role="research"><i class="dot" aria-hidden="true"></i>Keep open for research</th>
+</tr>
+</thead>
+<tbody>
+<tr id="OB1" tabindex="-1">
+<th scope="row"><a class="id" href="#OB1">OB1</a> <a class="title-link" title="Open the design source" href="visualisation-review.md#follow-a-world-while-it-trains">Watch and replay</a> </th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Follow completed training ticks in a selected world. Identify delays, gaps and separate checkpoint play, evaluation and replay. Pause viewing independently of training. Keep <a href="../../docs/config-schemas/presentation.md">presentation</a> independent of experiment semantics.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Watch live, replay a surprise or show someone the recording.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Identify world, actor, tick and policy. Revisit the evaluated checkpoint after training advances.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Distinguish live inference, held-out evaluation and a recording. Separate <a href="visualisation-review.md#what-does-a-heat-map-count">occupancy from novelty</a>.</td>
+</tr>
+<tr id="OB2" tabindex="-1">
+<th scope="row"><a class="id" href="#OB2">OB2</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/BAC.md#3-target-the-brain-pipeline-target-not-built">Understand a decision</a> <span class="refs">q9</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Trace <a href="visualisation-review.md#follow-one-choice">inputs and legal choices at decision time</a>, goal changes, values, proposals, filters, exploration, use of a default, executed actions, resolution and credited experience. For training updates, show whose examples were used and each objective’s contribution <a href="schoolyard.md#two-copies-of-c-with-different-teaching-weights">and effective weight per component</a>. Inspect the inputs for a <a href="schoolyard.md#practising-a-mistake-until-it-gets-easier">single example</a>.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Did the job close, was it unseen or did the worker choose something else? <a href="schoolyard.md#when-the-worker-cannot-choose">Inspect conflicting vetoes</a> at the moment of failure. Compare <a href="schoolyard.md#why-did-the-worker-wait">a worker’s self-report</a> with the trace.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Distinguish zero updates, poor results and unexpected success.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Inspect <a href="bac-review.md#confidence-in-an-imagined-future">forecast confidence</a> separately from reported reasons, recorded goals and results. Separate disagreement from a missing report. Learning claims need comparisons.</td>
+</tr>
+<tr id="OB3" tabindex="-1">
+<th scope="row"><a class="id" href="#OB3">OB3</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/EXPERIMENTS.md#3-measures">Measure the outcome</a> <span class="refs">q16, q19, q27</span></th>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Choose perspective, population, sampling time, aggregation and empty case. <a href="uac-review.md#a-question-with-no-preferred-answer">Report a fact without ranking it</a>. Add an optional <a href="uac-examples.md#schoolyard-with-two-workers">leaderboard with VFS criteria</a>. Define success or a preferred direction when needed. Declare any use for training progress.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">One success, one cap without a winner and one budget cut give one success in two eligible results. A <a href="schoolyard.md#training-a-deliberately-weak-player">deliberately weak player</a> can meet the author’s goal while earning little reward.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Count the last transition in elapsed time. Distinguish duration for all episodes from time among successes.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Keep the evaluation score outside the policy’s inputs.</td>
+</tr>
+<tr id="OB4" tabindex="-1">
+<th scope="row"><a class="id" href="#OB4">OB4</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/RUNTIME.md#10-evaluation-and-serving">Evaluate against baselines</a> <span class="refs">q53, q56</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Evaluate checkpoints and declared baselines on the same held-out worlds under a stated selection protocol.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Compare with waiting, a random legal choice or <a href="bac-review.md#learning-without-observing-the-world">a trained student without changing observations</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Retain per-world results and ending reasons.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Fresh world IDs alone cannot establish novel layouts. Test unfamiliar combinations of relationships separately.</td>
+</tr>
+<tr id="OB5" tabindex="-1">
+<th scope="row"><a class="id" href="#OB5">OB5</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/EXPERIMENTS.md#4-comparing-experiments">Compare variants</a> <span class="refs">q20, q22, q29, q56</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Pair episodes and show differences. For a <a href="vfs-review.md#what-did-the-worker-learn">labelled information comparison</a>, vary only publication. Match physical rules, vision, ordered held-out worlds and episodes, external draws, protocol and measure. Check each checkpoint against its own experiment.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Change one incentive or <a href="vfs-gap-analysis.md#can-these-results-be-paired">vary the precision of a report</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Keep the reference problem and scoring rule fixed.</td>
+<td class="research" data-role="research" data-label="Keep open for research">A checkpoint pair describes two policies. Measure training variability across <a href="execution-gap-analysis.md#three-seeds-two-rewards">independent trials</a>.</td>
+</tr>
+<tr id="OB6" tabindex="-1">
+<th scope="row"><a class="id" href="#OB6">OB6</a> <a class="title-link" title="Open the design source" href="execution-review.md#choose-which-save-to-test">Choose a checkpoint on validation worlds</a> </th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Score candidate saves on separate validation trials using an authored measure. Protect the latest recovery save. Keep the final held-out set separate.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Pick a chess opponent that gives a child a chance.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Compare candidates against a game-specific objective.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Record which data influenced selection before claiming a result on unseen cases.</td>
+</tr>
+<tr id="OB7" tabindex="-1">
+<th scope="row"><a class="id" href="#OB7">OB7</a> <a class="title-link" title="Open the design source" href="visualisation-review.md#share-the-view-you-intended">Capture and share a perspective</a> </th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Capture a declared interval around a VFS event. Offer a standalone interactive replay containing only authorised information. Keep video export available.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Send a friend the lead-up to a missed shift.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Inspect the shared recording without distributing the game model.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Identify participants, capture coverage, omissions and the source of every reading.</td>
+</tr>
+<tr id="OB8" tabindex="-1">
+<th scope="row"><a class="id" href="#OB8">OB8</a> <a class="title-link" title="Open the design source" href="visualisation-review.md#find-the-worker-in-space">Navigate a world</a> </th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Show lines, planes, a 3D camera and slices, higher-dimensional projections and network routes. Keep aspatial events and relations free of invented geometry.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Find the job on another floor.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Trace a continuous burst through a crossing.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Check hidden axes and aggregation before inferring proximity.</td>
+</tr>
+<tr id="OB9" tabindex="-1">
+<th scope="row"><a class="id" href="#OB9">OB9</a> <a class="title-link" title="Open the design source" href="visualisation-review.md#ask-a-frozen-brain-a-question">Test a frozen brain</a> </th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Vary declared inputs in isolation. Hold other context fixed and identify synthetic cases. Preserve the source model, memory, world and draws.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">See <a href="visualisation-gap-analysis.md#nine-questions-for-one-network">when a bank model alerts</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Test a policy at the edge of its valid input range.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Separate hypothetical scores from frequencies and realised rewards.</td>
+</tr>
+<tr id="OB10" tabindex="-1">
+<th scope="row"><a class="id" href="#OB10">OB10</a> <a class="title-link" title="Open the design source" href="visualisation-review.md#what-changed-this-value">Explain a state change</a> </th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Follow a reading to the rules that can affect it. Show the conditions, writes, order and bounds that actually applied where captured.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Find out why a shift added more tiredness than expected.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Locate a repeated cost or missed effect.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Distinguish compiled dependencies, recorded writes and later reconstruction.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section class="area" id="continuity-and-export" tabindex="-1">
+<div class="section-top"><span class="overline">Area 07 · <span class="counter">4 capabilities</span></span><a class="top" href="#top">Top ↑</a></div>
+<h2 data-key="TR">Continuity and export</h2>
+<p class="question">What must survive across sessions, experiments or an external game?</p>
+<p><strong>Replay</strong> shows a recorded event (<a class="link-id" href="#OB1">OB1</a>). <strong>Resume</strong> continues the same run.
+<strong>Transfer</strong> starts a different run with some prior learning. <strong>Export</strong> hands a
+trainable brain to a developer. A <a href="bac-review.md#reusing-demonstrations-from-an-earlier-run">saved demonstration</a>
+can teach a new student without carrying over any trained weights.</p>
+<table aria-label="Continuity and export">
+<thead>
+<tr>
+<th scope="col">Capability</th>
+<th scope="col" class="basis">Design basis</th>
+<th scope="col" class="play" data-role="play"><i class="dot" aria-hidden="true"></i>Enthusiasts</th>
+<th scope="col" class="studio" data-role="studio"><i class="dot" aria-hidden="true"></i>Game developers</th>
+<th scope="col" class="research" data-role="research"><i class="dot" aria-hidden="true"></i>Keep open for research</th>
+</tr>
+</thead>
+<tbody>
+<tr id="TR1" tabindex="-1">
+<th scope="row"><a class="id" href="#TR1">TR1</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/RUNTIME.md#8-custody-and-resume">Resume a run</a> <span class="refs">q34 revised</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Save at an episode boundary or <a href="execution-review.md#save-the-turn-you-just-finished">after a completed tick</a>. Verify the boundary. Restore world, learner, replay, curriculum and random state. Preserve <a href="compiler-review.md#a-new-lesson-during-training">the exact lesson</a>, selection and intervention timing. <a href="bac-review.md#learning-and-transfer">Separate refusal, retry and rewind</a>.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Resume a compatible save. A refused launch leaves run data untouched.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Detect changed decision inputs and training seed. Avoid double credit on retry. Protect backups on rewind.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Define conditions for exact continuation. Check pending events, input position and the next update after a tick save.</td>
+</tr>
+<tr id="TR2" tabindex="-1">
+<th scope="row"><a class="id" href="#TR2">TR2</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/BAC.md#210-transfer">Reuse learning within Hamlet</a> <span class="refs">q36</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Check compatibility and specify what carries into a new run. <a href="bac-review.md#teaching-one-part-of-a-brain">Train independent copies</a> from one saved brain and preserve the original. <a href="bac-review.md#combining-parts-from-separately-trained-brains">Combine compatible components</a> and record each source. Report changed trait membership, including effects. Distinguish <a href="bac-review.md#learning-and-transfer">feature reuse</a>, <a href="bac-review.md#what-can-a-new-learner-inherit-when-the-reward-changes">initialising a new brain after a reward change</a> and transferring a compatible policy.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Reuse a trained model in a brain with different decision rules. <a href="schoolyard.md#one-trained-brain-three-workers">Race the original and both copies</a>, then <a href="schoolyard.md#five-brains-competing-for-one-shift">play all five</a>.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Check meanings, units and actions as well as shapes. Show <a href="execution-gap-analysis.md#the-same-weights-with-a-different-input">changed input scales</a>. A changed reward prevents a claim of policy compatibility.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Reuse compatible features across action sets. With actions fixed, <a href="schoolyard.md#training-a-deliberately-weak-player">compare fresh and inherited action scores</a> under a new reward.</td>
+</tr>
+<tr id="TR3" tabindex="-1">
+<th scope="row"><a class="id" href="#TR3">TR3</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/EXPORT.md#the-contract-an-outside-game-must-meet">Describe the game interface</a> <span class="refs">q36</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Reuse transfer checks. Describe observations, <a href="visualisation-review.md#give-an-agent-eyes">camera inputs</a>, identities, units, normalisation, action order, eligibility, resolution, filters, timing, which memories survive an episode reset and who keeps them after reassignment.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Inspect what a saved brain expects.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Reproduce a decision through the developer’s plugin. Include control units, duration, intensity, custom actions and interaction rules.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Matching widths cannot establish that two interfaces mean the same thing.</td>
+</tr>
+<tr id="TR4" tabindex="-1">
+<th scope="row"><a class="id" href="#TR4">TR4</a> <a class="title-link" title="Open the design source" href="README.md#2-game-developers">Continue training outside Hamlet</a> <span class="refs"><a href="../../docs/architecture/EXPORT.md#scope">export scope</a></span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Provide a trainable model and handoff guidance. Preserve enough meaning to update the learned weights with new experience.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Experiment entirely within Hamlet without a plugin.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Choose whether to continue training in the real game. Inference alone is insufficient.</td>
+<td class="research" data-role="research" data-label="Keep open for research">Export format and treatment of optimiser and replay state remain open.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section class="extra" id="which-capabilities-depend-on-each-other" tabindex="-1">
+<div class="section-top"><span class="overline">Review 01</span><a class="top" href="#top">Top ↑</a></div>
+<h2>Which capabilities depend on each other?</h2>
+<p>Follow an author's change from declaration to observable consequence. These
+connections help review the design without imposing an implementation order.</p>
+<table>
+<thead>
+<tr>
+<th scope="col">Experience</th>
+<th scope="col">What has to fit together</th>
+<th scope="col">Where a shortcut fails</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Experience">Pause at transaction 62</td>
+<td data-label="What has to fit together"><a class="link-id" href="#WO7">WO7</a> supplies the stream. <a class="link-id" href="#EX7">EX7</a> keeps the customer’s state live. <a class="link-id" href="#TR1">TR1</a> captures the pending work. <a class="link-id" href="#OB3">OB3</a> measures the period.</td>
+<td data-label="Where a shortcut fails">A <a href="execution-gap-analysis.md#stopping-at-transaction-62">budget cut</a> closes the sample and changes what the learner sees next.</td>
+</tr>
+<tr>
+<td data-label="Experience">Select a studio candidate</td>
+<td data-label="What has to fit together"><a class="link-id" href="#EX8">EX8</a> launches the variants. <a class="link-id" href="#OB6">OB6</a> selects a save. <a class="link-id" href="#OB4">OB4</a>–5 compare it on held-out worlds. <a class="link-id" href="#TR3">TR3</a>–4 carry the model and its interface into the game.</td>
+<td data-label="Where a shortcut fails">Using the same matches for selection and final scoring hides which cases the selection already favoured.</td>
+</tr>
+<tr>
+<td data-label="Experience">Try a new mechanic</td>
+<td data-label="What has to fit together"><a class="link-id" href="#AU1">AU1</a>–8 let a person build, inspect and vary <a class="link-id" href="#WO1">WO1</a>–7. <a class="link-id" href="#EX1">EX1</a>–3 run the rules. <a class="link-id" href="#OB1">OB1</a>–3 show what changed.</td>
+<td data-label="Where a shortcut fails">A working showcase can hide a rule the author cannot recreate.</td>
+</tr>
+<tr>
+<td data-label="Experience">Move a worn tool</td>
+<td data-label="What has to fit together"><a class="link-id" href="#WO2">WO2</a>–3 and <a class="link-id" href="#WO6">WO6</a> preserve state as <a class="link-id" href="#AG4">AG4</a> identifies the selected object. <a class="link-id" href="#AU2">AU2</a> lets authors reuse the rules.</td>
+<td data-label="Where a shortcut fails">Generating a separate rule for every slot pair makes the example look easy while scaling badly.</td>
+</tr>
+<tr>
+<td data-label="Experience">Revisit an old decision</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR15">BR15</a> chooses each memory source. <a class="link-id" href="#AU4">AU4</a> checks compatibility. <a class="link-id" href="#AU7">AU7</a> shows the consequences at compilation and before training. <a class="link-id" href="#OB2">OB2</a> traces the model versions and history used.</td>
+<td data-label="Where a shortcut fails">A recorded memory and one rebuilt after further training can have the same shape and different values.</td>
+</tr>
+<tr>
+<td data-label="Experience"><a href="strata-review.md#how-hard-to-push">Choose a burst</a></td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR1">BR1</a> proposes duration and intensity. <a class="link-id" href="#WO2">WO2</a>–4 define how health and decay affect each step. <a class="link-id" href="#WO1">WO1</a> resolves the path. <a class="link-id" href="#OB2">OB2</a> explains a stop. <a class="link-id" href="#TR3">TR3</a> preserves the control interface.</td>
+<td data-label="Where a shortcut fails">A menu of directions cannot carry an arbitrary vector. A full lap can cost energy while leaving the position unchanged.</td>
+</tr>
+<tr>
+<td data-label="Experience">Run a sparse 100D world</td>
+<td data-label="What has to fit together"><a class="link-id" href="#WO1">WO1</a> declares 100 axes. <a class="link-id" href="#WO4">WO4</a> offers 200 movement commands. <a class="link-id" href="#AU5">AU5</a> reports the work. <a class="link-id" href="#AG3">AG3</a> governs visible coordinates. <a class="link-id" href="#TR2">TR2</a>–3 preserve feature and action meanings.</td>
+<td data-label="Where a shortcut fails">A fixed token width could lose the last axis. Listing every possible cell could make a world with just two objects impractical.</td>
+</tr>
+<tr>
+<td data-label="Experience">Add a second worker</td>
+<td data-label="What has to fit together"><a class="link-id" href="#AG1">AG1</a> and <a class="link-id" href="#BR4">BR4</a> put two decision makers in one world. <a class="link-id" href="#AG2">AG2</a>–5 describe shared effects and information. <a class="link-id" href="#EX1">EX1</a>–2 and <a class="link-id" href="#BR5">BR5</a> determine endings and credit.</td>
+<td data-label="Where a shortcut fails">More independent worlds cannot produce rivalry. A shared policy need not imply a shared reward.</td>
+</tr>
+<tr>
+<td data-label="Experience">Compare two brains in one world</td>
+<td data-label="What has to fit together"><a class="link-id" href="#TR2">TR2</a> supplies one trained model. Vary a filter (<a class="link-id" href="#BR3">BR3</a>) or foresight (<a class="link-id" href="#BR7">BR7</a>) between two brains (<a class="link-id" href="#BR1">BR1</a>). <a class="link-id" href="#BR4">BR4</a> binds each to a rival. <a class="link-id" href="#AG2">AG2</a> resolves competing actions and <a class="link-id" href="#OB2">OB2</a> explains each choice.</td>
+<td data-label="Where a shortcut fails">A shared brain with different observations can produce different actions. Separate runs cannot show how two rivals change each other’s options.</td>
+</tr>
+<tr>
+<td data-label="Experience">Combine two lessons in one brain</td>
+<td data-label="What has to fit together"><a class="link-id" href="#TR2">TR2</a> identifies the saved source of each component. <a class="link-id" href="#BR2">BR2</a> lets the author train the two parts together in a copy. <a class="link-id" href="#BR4">BR4</a> puts <a href="schoolyard.md#five-brains-competing-for-one-shift">all five versions</a> in one world. <a class="link-id" href="#OB2">OB2</a> and <a class="link-id" href="#OB5">OB5</a> distinguish forecasts, choices and results.</td>
+<td data-label="Where a shortcut fails">If the jointly trained copy wins, extra practice or the tie-break may explain the result.</td>
+</tr>
+<tr>
+<td data-label="Experience">Vary what one component sees</td>
+<td data-label="What has to fit together"><a class="link-id" href="#AG3">AG3</a> limits access. <a class="link-id" href="#BR13">BR13</a> selects inputs. <a class="link-id" href="#AU6">AU6</a> transforms them. <a class="link-id" href="#AU4">AU4</a> checks the result against the recipient. <a class="link-id" href="#OB2">OB2</a> shows what arrived.</td>
+<td data-label="Where a shortcut fails">A worker may still infer a hidden count from a belief or a remembered report. A silent zero can turn missing information into a false fact.</td>
+</tr>
+<tr>
+<td data-label="Experience">Follow a teacher after a swap</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR4">BR4</a> records who controlled whom. <a class="link-id" href="#BR16">BR16</a> selects teaching sources. <a class="link-id" href="#BR2">BR2</a> governs updates. <a class="link-id" href="#AU7">AU7</a> warns when a source may produce no new examples. <a class="link-id" href="#OB2">OB2</a> identifies the examples used.</td>
+<td data-label="Where a shortcut fails">Checking for East or B separately admits two different decisions when the student requires B controlling East.</td>
+</tr>
+<tr>
+<td data-label="Experience">Swap two brains</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR4">BR4</a> records the pairings. <a class="link-id" href="#BR14">BR14</a> resolves each memory’s owner. <a class="link-id" href="#AG3">AG3</a> governs access. <a class="link-id" href="#AU7">AU7</a> warns of disclosure. <a class="link-id" href="#OB2">OB2</a> shows who received what.</td>
+<td data-label="Where a shortcut fails">Assigning all memories by model identity can give a rival a private report. Clearing them all can erase the only sighting of the bed.</td>
+</tr>
+<tr>
+<td data-label="Experience">Change a memory</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR14">BR14</a> changes earlier evidence. <a class="link-id" href="#BR13">BR13</a> controls what each component can read. <a class="link-id" href="#AU6">AU6</a> transforms selected fields. <a class="link-id" href="#OB2">OB2</a> shows the effect when a mask lifts.</td>
+<td data-label="Where a shortcut fails">Deleting an observation from one record cannot erase what another component has already learned from it.</td>
+</tr>
+<tr>
+<td data-label="Experience">Race the same rivals again</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR4">BR4</a> identifies the two copies. <a class="link-id" href="#EX1">EX1</a> ends the episode. <a class="link-id" href="#BR14">BR14</a> governs each memory. <a class="link-id" href="#EX3">EX3</a> restores continuing state on resume. <a class="link-id" href="#TR3">TR3</a> preserves the rule in a game.</td>
+<td data-label="Where a shortcut fails">Resetting both memories loses one worker’s history. Leaving both untouched gives the other worker knowledge it should have lost.</td>
+</tr>
+<tr>
+<td data-label="Experience">Use earlier evidence to teach a later decision</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR14">BR14</a> controls memory during play. <a class="link-id" href="#BR2">BR2</a> selects replay context and scored choices. <a class="link-id" href="#BR15">BR15</a> sets how far back each component learns. <a class="link-id" href="#EX1">EX1</a> preserves episode endings. <a class="link-id" href="#OB2">OB2</a> identifies the evidence used.</td>
+<td data-label="Where a shortcut fails">A shorter history can remove the only observation that explains a decision. A learner can still score that decision and produce a misleading comparison.</td>
+</tr>
+<tr>
+<td data-label="Experience">Estimate now and plan ahead</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR12">BR12</a> estimates the present. <a class="link-id" href="#BR7">BR7</a> forecasts what could happen next. <a class="link-id" href="#AG3">AG3</a> governs the evidence. <a class="link-id" href="#TR2">TR2</a> and <a class="link-id" href="#BR4">BR4</a> put nine copies of the same trained brain in one world. <a class="link-id" href="#OB2">OB2</a> lets the author inspect what each used.</td>
+<td data-label="Where a shortcut fails">A worker can remember the last signal and act on it with both explicit estimation and planning disabled. Check whether action availability reveals hidden state.</td>
+</tr>
+<tr>
+<td data-label="Experience">Train from imagined alternatives</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR11">BR11</a> supplies predicted experience. <a class="link-id" href="#BR2">BR2</a> weights it per component. <a class="link-id" href="#BR7">BR7</a> independently controls foresight. <a class="link-id" href="#TR2">TR2</a> and <a class="link-id" href="#BR4">BR4</a> put <a href="schoolyard.md#nine-workers-using-world-models-for-training-and-play">nine copies of one trained brain</a> in one world. <a class="link-id" href="#OB2">OB2</a> and <a class="link-id" href="#OB5">OB5</a> separate forecasts from actual results.</td>
+<td data-label="Where a shortcut fails">An imagined success cannot consume a real shift or count as an observed win. Turning foresight off must preserve what the worker learned.</td>
+</tr>
+<tr>
+<td data-label="Experience">Predict a rival’s actions and goals</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR1">BR1</a>, <a class="link-id" href="#BR4">BR4</a> and <a class="link-id" href="#TR2">TR2</a> let four or nine brains use the same trained model. <a class="link-id" href="#BR9">BR9</a> varies the two forecasts and their sources. <a class="link-id" href="#AG3">AG3</a> controls what each worker can see. <a class="link-id" href="#OB2">OB2</a> distinguishes a forecast from a choice or an outcome.</td>
+<td data-label="Where a shortcut fails">A prediction that a rival will request work can be accurate even when the rival loses the tie-break. A brain with both forecasts disabled can still win the job.</td>
+</tr>
+<tr>
+<td data-label="Experience">Exchange signals in one world</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR10">BR10</a> lets each brain choose whom to tell, what to send and how to interpret incoming signals. <a class="link-id" href="#AG3">AG3</a>–4 govern eligibility, visibility and identity. <a class="link-id" href="#BR4">BR4</a> assigns each brain. <a class="link-id" href="#OB2">OB2</a> traces choices and delivery.</td>
+<td data-label="Where a shortcut fails">A worker may be eligible but receive no signal. Counting every such case as an ignored message would misrepresent its behaviour.</td>
+</tr>
+<tr>
+<td data-label="Experience">Send and work in the same tick</td>
+<td data-label="What has to fit together"><a class="link-id" href="#WO4">WO4</a> governs whether sending uses the worker’s action. <a class="link-id" href="#BR10">BR10</a> supplies eight communication setups. <a class="link-id" href="#BR4">BR4</a> and <a class="link-id" href="#TR2">TR2</a> let both variants of each share one model. <a class="link-id" href="#AG2">AG2</a> resolves all requests for the same job.</td>
+<td data-label="Where a shortcut fails">An incentive to stay silent still lets a worker send and work. Delaying work by one tick can lose the last shift.</td>
+</tr>
+<tr>
+<td data-label="Experience">Vary signal delivery time</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR10">BR10</a> combines three timing rules with all sixteen setups. <a class="link-id" href="#WO1">WO1</a>–4 supply time, state, calculations and effects. <a class="link-id" href="#AG3">AG3</a> controls what a recipient can see. <a class="link-id" href="#OB2">OB2</a> records when the signal became readable. Check <a href="design-review.md#delivery-time-and-capacity">capacity</a>.</td>
+<td data-label="Where a shortcut fails">A report that was true when sent can be stale on arrival. A worker that never saw it in time had no opportunity to act on it.</td>
+</tr>
+<tr>
+<td data-label="Experience">Give a hard veto an exception</td>
+<td data-label="What has to fit together"><a class="link-id" href="#WO4">WO4</a> determines which actions the world allows. <a class="link-id" href="#AG3">AG3</a> limits what the brain may read. <a class="link-id" href="#BR3">BR3</a> applies the declared conditions. <a class="link-id" href="#OB2">OB2</a> shows the choices before and after filtering.</td>
+<td data-label="Where a shortcut fails">An exception can leave work available. A rule that insists on work cannot reintroduce it once vetoed. Closing time can rule it out for everyone.</td>
+</tr>
+<tr>
+<td data-label="Experience">Diagnose a missing choice</td>
+<td data-label="What has to fit together"><a class="link-id" href="#AU3">AU3</a> identifies an author's default and <a class="link-id" href="#AU4">AU4</a> rejects an unknown action before execution. <a class="link-id" href="#WO4">WO4</a> determines legality. <a class="link-id" href="#BR3">BR3</a> applies vetoes. <a class="link-id" href="#OB2">OB2</a> shows why a required action could not fire.</td>
+<td data-label="Where a shortcut fails"><a href="schoolyard.md#when-the-worker-cannot-choose">An unused default can be unavailable</a>. If needed and blocked, it is a runtime error. A silent substitute could change the results for every worker.</td>
+</tr>
+<tr>
+<td data-label="Experience">Compare two arbiters</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR5">BR5</a> selects a proposer. <a class="link-id" href="#AG3">AG3</a> and <a class="link-id" href="#AU6">AU6</a> govern which current proposals each copy of the trained arbiter (<a class="link-id" href="#TR2">TR2</a>) can inspect. <a class="link-id" href="#OB2">OB2</a> shows the selection and the resulting action.</td>
+<td data-label="Where a shortcut fails">An arbiter can keep choosing A even when A switches from requesting work to waiting. Resolving competing workers’ requests is a later world decision.</td>
+</tr>
+<tr>
+<td data-label="Experience">Change goals before closing time</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR1">BR1</a> lets a brain use a new goal immediately. <a class="link-id" href="#BR5">BR5</a> delays a cooperating brain’s read by one tick. <a class="link-id" href="#EX1">EX1</a> keeps goal completion separate from ending the episode. <a class="link-id" href="#OB2">OB2</a> tracks who could act on the goal and when.</td>
+<td data-label="Where a shortcut fails">The job closes at tick 17. A worker already at the job on tick 16 can still miss it while waiting for an instruction.</td>
+</tr>
+<tr>
+<td data-label="Experience">Train a teacher from a student’s loss</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR2">BR2</a> governs learning through a live weight. <a class="link-id" href="#BR4">BR4</a> identifies both brains. <a class="link-id" href="#AU3">AU3</a> and <a class="link-id" href="#AG3">AG3</a> constrain the connection. <a class="link-id" href="#OB2">OB2</a> records which signal reached the teacher.</td>
+<td data-label="Where a shortcut fails">A teacher trained by one student can later change the lessons of both. Only the declared student supplied the direct training signal.</td>
+</tr>
+<tr>
+<td data-label="Experience">Challenge the teacher</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR1">BR1</a>, <a class="link-id" href="#BR2">BR2</a> and <a class="link-id" href="#BR8">BR8</a> let one policy teach two students by different methods. <a class="link-id" href="#BR4">BR4</a> and <a class="link-id" href="#AG1">AG1</a>–2 let all three act in one world. <a class="link-id" href="#OB2">OB2</a>–5 show their choices and results.</td>
+<td data-label="Where a shortcut fails">A recording cannot react to either student. In three pairwise matches, a third worker can never take the last job from both rivals.</td>
+</tr>
+<tr>
+<td data-label="Experience">Choose the next lesson</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR8">BR8</a> connects saved examples to a learner and its objectives (<a class="link-id" href="#BR2">BR2</a>). <a class="link-id" href="#EX4">EX4</a> orders lessons. <a class="link-id" href="#EX5">EX5</a> records manual interventions during training. <a class="link-id" href="#OB2">OB2</a> identifies which decisions supplied each target.</td>
+<td data-label="Where a shortcut fails">A replay showing that the teacher waited may omit the proposal that the student should imitate. A lesson can change while the game stays the same.</td>
+</tr>
+<tr>
+<td data-label="Experience">Compare two students with different observations</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR8">BR8</a> supplies one teacher. <a class="link-id" href="#AG3">AG3</a> and <a class="link-id" href="#BR1">BR1</a> give A changing input and B constant input. <a class="link-id" href="#BR4">BR4</a> and <a class="link-id" href="#AG1">AG1</a>–2 bring the teacher and both students together to compete. <a class="link-id" href="#OB2">OB2</a> and <a class="link-id" href="#OB4">OB4</a>–5 distinguish choices, preferences and results.</td>
+<td data-label="Where a shortcut fails">B may win the shift despite missing a cue A can use. An action that becomes unavailable can change B’s choice without changing its learned preferences.</td>
+</tr>
+<tr>
+<td data-label="Experience">Follow the worker’s eyes</td>
+<td data-label="What has to fit together"><a class="link-id" href="#AG6">AG6</a> defines the input. <a class="link-id" href="#AG3">AG3</a> controls disclosure. <a class="link-id" href="#OB2">OB2</a> ties what arrived to the decision. <a class="link-id" href="#OB8">OB8</a> controls a spectator’s camera. <a class="link-id" href="#TR3">TR3</a> carries the sensor contract into another game.</td>
+<td data-label="Where a shortcut fails">Moving a spectator camera changes what the model sees, or hidden objects remain visible through another input.</td>
+</tr>
+<tr>
+<td data-label="Experience">Share an example</td>
+<td data-label="What has to fit together"><a class="link-id" href="#EX9">EX9</a> records a demonstration. <a class="link-id" href="#OB7">OB7</a> can share selected evidence. <a class="link-id" href="#BR16">BR16</a> identifies the source. <a class="link-id" href="#EX5">EX5</a> logs a new lesson.</td>
+<td data-label="Where a shortcut fails">A clipped view loses the teacher’s proposal, then a learner mistakes the executed action for it.</td>
+</tr>
+<tr>
+<td data-label="Experience">Inspect a brain’s account</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR1">BR1</a> can supply an optional reason. <a class="link-id" href="#AG3">AG3</a> limits what the actor could know. <a class="link-id" href="#OB1">OB1</a> and <a class="link-id" href="#OB2">OB2</a> show the report and recorded facts for the same decision.</td>
+<td data-label="Where a shortcut fails">A tiredness claim can conflict with the worker’s actual state. The report alone cannot explain why the brain made that claim.</td>
+</tr>
+<tr>
+<td data-label="Experience">Learn from both rivals</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR2">BR2</a> lets A learn from the teacher and B while B learns only from itself. <a class="link-id" href="#AG3">AG3</a> limits what they see when acting. <a class="link-id" href="#OB2">OB2</a> identifies whose examples each used.</td>
+<td data-label="Where a shortcut fails">Losing a job to A affects B’s own experience even if B never trains on A’s decisions. Sharing a world does not mean sharing every training example.</td>
+</tr>
+<tr>
+<td data-label="Experience">Learn two ways from one teacher</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR2">BR2</a> and <a class="link-id" href="#BR8">BR8</a> let one student weight imitation and experience concurrently for the same teacher. Keep the rewards (<a class="link-id" href="#EX2">EX2</a>) fixed. Inspect contributions (<a class="link-id" href="#OB2">OB2</a>) and compare results (<a class="link-id" href="#OB5">OB5</a>).</td>
+<td data-label="Where a shortcut fails">Copying a choice and estimating its value ask different questions about the very same attempt. A training weight cannot tell us how often a student will copy the teacher.</td>
+</tr>
+<tr>
+<td data-label="Experience">Imitate two choices from one decision</td>
+<td data-label="What has to fit together"><a class="link-id" href="#OB2">OB2</a> distinguishes a teacher’s proposal from the action it took. <a class="link-id" href="#BR2">BR2</a> and <a class="link-id" href="#BR8">BR8</a> let a single student weight both imitation targets at once. <a class="link-id" href="#BR3">BR3</a> still constrains the student’s own actions.</td>
+<td data-label="Where a shortcut fails">The teacher proposed work and waited. Both choices can teach the student. Waiting is the only one with an observed result.</td>
+</tr>
+<tr>
+<td data-label="Experience">Vary the balance during training</td>
+<td data-label="What has to fit together"><a class="link-id" href="#BR2">BR2</a> defines objectives and VFS weight functions for each component. <a class="link-id" href="#EX4">EX4</a> controls stage changes. <a class="link-id" href="#OB3">OB3</a> supplies the measure. <a class="link-id" href="#OB2">OB2</a> and <a class="link-id" href="#TR1">TR1</a> track what changed and where to resume.</td>
+<td data-label="Where a shortcut fails">The same plan can trigger at different times for two students. A change to the learning objective can leave the world’s rewards intact.</td>
+</tr>
+<tr>
+<td data-label="Experience">Compare incentives</td>
+<td data-label="What has to fit together"><a class="link-id" href="#EX1">EX1</a>–2 separate endings and payoffs. <a class="link-id" href="#OB3">OB3</a>–5 define a common score and held-out conditions. <a class="link-id" href="#EX5">EX5</a> records interventions.</td>
+<td data-label="Where a shortcut fails">More training reward can coexist with fewer deliveries.</td>
+</tr>
+<tr>
+<td data-label="Experience">Keep training in a game</td>
+<td data-label="What has to fit together"><a class="link-id" href="#WO4">WO4</a> and <a class="link-id" href="#AG3">AG3</a>–4 define choices and information. <a class="link-id" href="#BR1">BR1</a>–3 define the policy. <a class="link-id" href="#TR3">TR3</a>–4 carry the meaning and learned parameters across engines.</td>
+<td data-label="Where a shortcut fails">Matching outputs on a recording leaves the ability to update the weights untested.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section class="extra" id="design-examples-to-revisit" tabindex="-1">
+<div class="section-top"><span class="overline">Review 02</span><a class="top" href="#top">Top ↑</a></div>
+<h2>Design examples to revisit</h2>
+<h3 id="four-reference-experiments">Four reference experiments</h3>
+<p>The <a href="../../docs/architecture/EXPERIMENTS.md#8-reference-experiments-as-the-yardstick">reference decision</a>
+calls for compiling three reference packs and a paired comparison in CI (q22). That checks
+declarations. It leaves the interaction and learning questions below for separate review.
+The sketches preserve intent, even where their configuration syntax has since changed.</p>
+<table>
+<thead>
+<tr>
+<th scope="col">Starting point</th>
+<th scope="col">Question to follow through the design</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Starting point"><a href="../../docs/architecture/REFERENCE_EXPERIMENTS.md#1-schoolyard">Schoolyard</a> · <a class="link-id" href="#AU2">AU2</a>, <a class="link-id" href="#WO1">WO1</a>–4, <a class="link-id" href="#AG1">AG1</a>–3, <a class="link-id" href="#OB2">OB2</a></td>
+<td data-label="Question to follow through the design">Build the job and bed from general rules. <a href="schoolyard.md#one-worker-then-two">Add a second worker</a> by changing configuration. What, if anything, forces the author to rewrite those rules?</td>
+</tr>
+<tr>
+<td data-label="Starting point"><a href="../../docs/architecture/REFERENCE_EXPERIMENTS.md#2-zyjkl">Zyjkl</a> · <a class="link-id" href="#WO1">WO1</a>–2, <a class="link-id" href="#EX1">EX1</a>, <a class="link-id" href="#OB3">OB3</a></td>
+<td data-label="Question to follow through the design">Can a mapless experiment succeed by bringing a counter to ten? With only one action it can illustrate scoring, but offers no choice from which to infer strategy.</td>
+</tr>
+<tr>
+<td data-label="Starting point"><a href="../../docs/architecture/REFERENCE_EXPERIMENTS.md#3-stellaris-like">Competing empires</a> · <a class="link-id" href="#AG1">AG1</a>–5, <a class="link-id" href="#BR4">BR4</a>, <a class="link-id" href="#OB3">OB3</a>, <a class="link-id" href="#TR3">TR3</a>–4</td>
+<td data-label="Question to follow through the design">Can an empire's rival change the value of its next choice? Can the studio preserve that choice when moving the trained brain into the game? The latter question extends the reference sketch.</td>
+</tr>
+<tr>
+<td data-label="Starting point"><a href="../../docs/architecture/EXPERIMENTS.md#4-comparing-experiments">Dispatch A and B</a> · <a class="link-id" href="#EX2">EX2</a>, <a class="link-id" href="#OB3">OB3</a>–5</td>
+<td data-label="Question to follow through the design">Keep the parcel problem fixed. Does changing the reward for sorting improve the fraction of episodes ending in shipment? An unchanged or worse result is informative.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ideas-recovered-from-earlier-designs">Ideas recovered from earlier designs</h3>
+<p>At commit <code>0d19e431fdc</code>, <code>docs/product/prds/0001-corpus-FROZEN.md</code> collected ideas from
+John and an earlier agent. The letters below locate them in that document. These are
+prompts for discovering missing design concepts. Their predictions, scoring procedure
+and earlier implementation verdicts have no role in this map.</p>
+<table>
+<thead>
+<tr>
+<th scope="col">Ideas</th>
+<th scope="col">Distinction worth preserving</th>
+<th scope="col">Where to review it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Ideas">A · momentum, B · spreading through a five-dimensional landscape</td>
+<td data-label="Distinction worth preserving">Moving a point under inertia and growing a region ask more than choosing how many axes a world has.</td>
+<td data-label="Where to review it"><a class="link-id" href="#WO1">WO1</a>–3, <a class="link-id" href="#AG1">AG1</a></td>
+</tr>
+<tr>
+<td data-label="Ideas">C · sleep pressure, I · holding a job, L · cooldowns, M · action chains</td>
+<td data-label="Distinction worth preserving">Time of day, time since use, prior actions and an obligation that survives the initiating action have different meanings.</td>
+<td data-label="Where to review it"><a class="link-id" href="#WO2">WO2</a>–4, <a class="link-id" href="#EX1">EX1</a></td>
+</tr>
+<tr>
+<td data-label="Ideas">F · tool wear, G · crafting, K · reacting to cold</td>
+<td data-label="Distinction worth preserving">A world can impose a pressure. An interesting choice also needs alternatives such as equipping an item, sheltering or accepting a cost.</td>
+<td data-label="Where to review it"><a class="link-id" href="#WO2">WO2</a>–6, <a class="link-id" href="#AG4">AG4</a></td>
+</tr>
+<tr>
+<td data-label="Ideas">D · regional barter, E · hidden roles and reputation, J · a notice board</td>
+<td data-label="Distinction worth preserving">A broadcast has an audience. A belief can be wrong. A posted job can survive its author leaving and be claimed and settled later.</td>
+<td data-label="Where to review it"><a class="link-id" href="#AG1">AG1</a>–4, <a class="link-id" href="#WO2">WO2</a>–4</td>
+</tr>
+<tr>
+<td data-label="Ideas">H · queue, O · bidding, P · a faction vote</td>
+<td data-label="Distinction worth preserving">Sharing a resource, comparing bids and aggregating contributions into a lasting group decision each call for different resolution rules.</td>
+<td data-label="Where to review it"><a class="link-id" href="#AG2">AG2</a>, <a class="link-id" href="#AG5">AG5</a>, <a class="link-id" href="#WO3">WO3</a>–4</td>
+</tr>
+</tbody>
+</table>
+<p>Two earlier records also put the experience of experimenting in focus. The account of
+repeated interaction in <code>816e57852ac:docs/teachable_moments/reward_hacking_interact_spam.md</code>
+makes an unexpected strategy a reason to inspect rewards and try a change (<a class="link-id" href="#OB1">OB1</a>–2).
+The showcase idea in <code>0d19e431fdc:docs/product/roadmap.md</code> distinguishes sharing a design
+from sharing a recording or giving a developer a trainable model (<a class="link-id" href="#AU2">AU2</a>, <a class="link-id" href="#OB1">OB1</a>, <a class="link-id" href="#TR4">TR4</a>).
+<a href="compiler-review.md#decisions-from-this-review">Compiler decisions 1 and 3</a>
+let a recipient run the standalone experiment and inspect its rules.
+A remix is a fork. The original remains unchanged. The physical
+packaging format remains an implementation choice.</p>
+</section>
+<section class="extra" id="questions-for-the-first-design-review" tabindex="-1">
+<div class="section-top"><span class="overline">Review 03</span><a class="top" href="#top">Top ↑</a></div>
+<h2>Questions for the first design review</h2>
+<ol>
+<li><strong>Can the author make the next change efficiently?</strong> Expand an inventory, change
+the number of slots, then replace the count limit with a weight limit. Which
+unrelated rules must the author touch? The <a href="../../docs/architecture/HLD.md#11-three-users">authoring time target</a>
+is a clue. The repeated work tells us where to look.</li>
+<li><strong>What persists between participants?</strong> Follow the same object as it changes
+hands. Follow a posted task after its author leaves. Which operations are
+shared? The <a href="../../docs/architecture/VFS.md#93-relations-between-instances">relation representation</a>
+is a proposal.</li>
+<li><strong>What crosses the studio boundary?</strong> If a miniature has one rival and the
+game has ten, can the developer preserve what the brain knows about each
+rival and train on the next outcome? Exact restoration of the original
+optimiser or experience history is a separate commitment.</li>
+</ol>
+<h3 id="suggested-first-review">Suggested first review</h3>
+<p>Follow <a href="schoolyard.md">Schoolyard</a> from one worker to two. Then try a rule
+that lets both work and a rule that limits one resource. If two requests
+arrive together, trace each attempt once. Can all consequences refer to
+the right result without enumerating worker pairs or repeating the decision?</p>
+<p>The <a href="schoolyard.md#the-job-closes-at-five">closing-time variation</a> follows a
+different question through permission (<a class="link-id" href="#WO4">WO4</a>), observation (<a class="link-id" href="#AG3">AG3</a>), choice (<a class="link-id" href="#BR3">BR3</a>)
+and interpretation (<a class="link-id" href="#OB2">OB2</a>). An author may want to let a worker anticipate
+closing time or deliberately keep the schedule hidden.</p>
+</section>
+<footer class="endlinks">
+  <a href="capability-map.md">Markdown source</a>
+  <a href="README.md">Recovery plan</a>
+  <a href="design-review.md">Subsystem reviews</a>
+  <a href="schoolyard.md">Schoolyard</a>
+  <a href="openspec-guide.md">OpenSpec guide</a>
+  <a href="GAP_ANALYSIS.md">Gap analysis</a>
+  <a href="uac-gap-analysis.md">UAC findings</a>
+  <a href="vfs-gap-analysis.md">VFS findings</a>
+  <a href="strata-gap-analysis.md">Strata findings</a>
+  <a href="compiler-gap-analysis.md">Compiler findings</a>
+  <a href="execution-gap-analysis.md">Execution findings</a>
+  <a href="visualisation-gap-analysis.md">Viewer findings</a>
+  <a href="recovery-exit.md">Recovery exit</a>
+  <a href="recovery-scope.md">Scope by capability</a>
+  <a href="#top">Back to top ↑</a>
+</footer>
+</main>
+</div>
+<script>
+(() => {
+  const one = s => document.querySelector(s);
+  const all = s => [...document.querySelectorAll(s)];
+  const bar = one('.controls'), entry = one('#search'), jump = one('#jump');
+  const areas = all('section.area'), extras = all('section.extra');
+  const lenses = all('[data-choice]'), items = all('nav a');
+  const ways = all('details.routes article'), header = one('#route-heading');
+  let lens = 'all';
+  const normal = s => s.normalize('NFKD').toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  function offset() { return Math.ceil(bar.getBoundingClientRect().height) + 18; }
+  function setOffset() {
+    document.documentElement.style.setProperty('--offset', offset()+'px');
+  }
+  function indicate(){
+    const active=items.filter(a=>!a.hidden && one(a.hash).getBoundingClientRect().top<=offset()+38).at(-1) || items.find(a=>!a.hidden);
+    items.forEach(a => {if(a===active) a.setAttribute('aria-current','location'); else a.removeAttribute('aria-current')});
+  }
+  function apply(){
+    const phrase=normal(entry.value);
+    const terms=phrase.split(' ');
+    const isId=/^[a-z]{2}\d+$/.test(phrase);
+    let n=0;
+    areas.forEach(section=>{
+      const list = [...section.querySelectorAll('tbody tr')];
+      const title=normal(section.querySelector('h2').textContent);
+      const label=normal(section.querySelector('h2').dataset.key);
+      let k=0;
+      list.forEach(row=>{
+        const text=normal([title,label,...[...row.cells].filter(c=>!c.hidden).map(c=>c.textContent)].join(' '));
+        row.hidden = isId ? row.id.toLowerCase()!==phrase : !terms.every(q=>text.includes(q));
+        if(!row.hidden) k++;
+      });
+      n+=k;
+      section.hidden = k===0;
+      const link=one('nav a[href="#'+section.id+'"]');
+      link.hidden=section.hidden;
+      link.querySelector('.n').textContent=k;
+      section.querySelector('.counter').textContent = phrase ? k+' of '+list.length+' shown' : list.length+' capabilities';
+      jump.querySelector('[value="'+section.id+'"]').disabled=section.hidden;
+    });
+    one('.routes').hidden=!!phrase;
+    one('.guide').hidden=!!phrase;
+    one('#extra-label').hidden=!!phrase;
+    extras.forEach(section=>{
+      section.hidden=!!phrase;
+      one('nav a[href="#'+section.id+'"]').hidden=!!phrase;
+      jump.querySelector('[value="'+section.id+'"]').disabled=!!phrase;
+    });
+    one('#results').hidden=!phrase;
+    one('#results').textContent=n+' '+(n===1?'capability':'capabilities')+' found';
+    one('#count').textContent=n;
+    one('#empty').hidden=n!==0;
+    indicate();
+  }
+  function choose(button){
+    const last=all('.area tbody tr:not([hidden])').find(r=>r.getBoundingClientRect().bottom>offset());
+    const y=last?.getBoundingClientRect().top;
+    lens=button.dataset.choice;
+    lenses.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    document.body.dataset.lens=lens;
+    all('[data-role]').forEach(c=>c.hidden=lens!=='all' && c.dataset.role!==lens);
+    header.textContent=lens==='all'?'Three ways through the map':ways.find(a=>!a.hidden).querySelector('h3').textContent;
+    apply();
+    if(last && !last.hidden && y<offset()+120 && !entry.value) window.scrollBy(0,last.getBoundingClientRect().top-y);
+    else if(entry.value) one('main').scrollIntoView();
+    indicate();
+  }
+  function find(){
+    apply();
+    if(window.scrollY>one('main').offsetTop-offset()+5) one('main').scrollIntoView();
+  }
+  function clear(){
+    entry.value='';
+    find();
+    entry.focus({preventScroll:true});
+  }
+  lenses.forEach(b=>b.addEventListener('click',()=>choose(b)));
+  entry.addEventListener('input',find);
+  entry.addEventListener('keydown',e=>{if(e.key==='Escape'){ e.preventDefault();clear(); }});
+  one('#reset').addEventListener('click',clear);
+  jump.addEventListener('change',()=>{
+    const dest=document.getElementById(jump.value);
+    if(!dest) return;
+    location.hash=jump.value;
+    dest.scrollIntoView();
+    dest.focus({preventScroll:true});
+    jump.value='';
+  });
+  function reveal(){
+    const dest=document.getElementById(location.hash.slice(1));
+    if(dest && dest.closest('[hidden]')){
+      entry.value='';apply();
+      dest.scrollIntoView();
+    }
+  }
+  window.addEventListener('hashchange',reveal);
+  window.addEventListener('scroll',indicate,{passive:true});
+  window.addEventListener('resize',()=>{setOffset();indicate()});
+  one('.routes').addEventListener('toggle',indicate);
+  one('.guide').addEventListener('toggle',indicate);
+  bar.hidden=false; setOffset(); apply(); reveal();
+  if(location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 """Tests for CompiledUniverse serialization with new fields."""
 
+import json
 import shutil
 from collections import Counter
 from dataclasses import fields
@@ -11,8 +12,10 @@ import yaml
 
 from tests.test_townlet.helpers.group_declarations import agent_members
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.offer_pack import OFFER_LEVEL, offer_pack
 from townlet.config.level_config import AuthoredLevelConfig
 from townlet.identity import identity
+from townlet.universe import __main__ as compiler_cli
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto import LevelSummary
@@ -170,6 +173,10 @@ def test_compiled_universe_round_trip_serialization(minimal_compiled_universe_wi
         ("substrate_type", "aspatial"),
         ("position_dim", -1),
         ("config_version", "0.0"),
+        ("config_hash", []),
+        ("config_mtime", float("nan")),
+        ("config_mtime", "yesterday"),
+        ("provenance_id", {}),
     ],
 )
 def test_artifact_rejects_inconsistent_universe_metadata(minimal_compiled_universe_with_profiles, field, wrong):
@@ -362,9 +369,7 @@ def test_compiled_universe_deserializes_vfs_evaluation_marks(tmp_path, scope):
 
 
 def test_artifact_does_not_record_where_the_pack_was_compiled(tmp_path: Path) -> None:
-    """Checked-expression origins are stored pack-relative; only experiment_dir names the location."""
-    import json
-
+    """Only experiment_dir names the original location. All recorded marks are pack-relative."""
     pack = tmp_path / "located" / "effects_smoke"
     shutil.copytree(Path("configs/test/effects_smoke"), pack)
     sorted(path.name for path in (pack / "levels").iterdir())[0]
@@ -375,3 +380,108 @@ def test_artifact_does_not_record_where_the_pack_was_compiled(tmp_path: Path) ->
     restored = CompiledUniverse.from_dict(universe.to_dict())
     origins = {expr.origin.path for expr in restored.effect_expressions.values()}
     assert origins and all(path.is_relative_to(pack) for path in origins)
+
+
+def test_recorded_sources_survive_a_rename_cache_hit_and_detached_load(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pack = offer_pack(tmp_path, spatial=True)
+    path = pack / "levels" / OFFER_LEVEL / "affordances.yaml"
+    payload = yaml.safe_load(path.read_text())["affordances"]
+    job, bed = payload["affordances"]
+    job_path = path.with_name("z-job.yml")
+    for destination, member, order in ((path, bed, 20), (job_path, job, 10)):
+        part = {**payload, "affordances": [member], "fragment_order": {"affordances": order}}
+        destination.write_text(yaml.safe_dump({"affordances": part}, sort_keys=False))
+    key = f"levels/{OFFER_LEVEL}/affordances:affordances[0]"
+    original = UniverseCompiler().compile(pack)
+    destination = job_path.rename(job_path.with_name("a-job.yml"))
+    fresh, cached = _compile_fresh_and_cache_served(pack, monkeypatch)
+    path = tmp_path / "detached.msgpack"
+    cached.save_to_cache(path)
+    command = ["inspect", str(path), "--level", OFFER_LEVEL]
+    capsys.readouterr()
+    assert compiler_cli.main([*command, "--format", "json"]) == 0
+    attached = json.loads(capsys.readouterr().out)
+    assert attached["origin_status"] == "verified" and attached["freshness"]["status"] == "fresh"
+    pack.rename(tmp_path / "moved")
+    assert compiler_cli.main([*command, "--format", "json"]) == 0
+    detached = json.loads(capsys.readouterr().out)
+    assert detached["origin_status"] == "recorded" and detached["freshness"]["status"] == "unknown"
+    assert detached["affordance_order"] == attached["affordance_order"]
+    first = detached["affordance_order"][0]
+    assert first["name"] == "Job" and first["origin"]["fragment_order"] == 10
+    assert first["origin"]["location"].startswith(f"{destination}:")
+    assert compiler_cli.main(command) == 0
+    table = capsys.readouterr().out
+    assert "Sources: recorded" in table and "Freshness: UNKNOWN" in table and str(destination) in table
+    restored = CompiledUniverse.load_from_cache(path)
+    contradicted = restored.to_dict()
+    contradicted["source_map"]["fragment_order"][key][0] = "30"
+    with pytest.raises(ValueError, match="fragment_order"):
+        CompiledUniverse.from_dict(contradicted)
+    assert original.source_map.origins[key].path.name == "z-job.yml"
+    for result in (fresh, cached, restored, restored.clone()):
+        assert result.source_map.origins == fresh.source_map.origins
+        assert result.source_map.fragment_order == fresh.source_map.fragment_order
+        assert result.source_map.origins[key].path == destination
+        position, origin = result.source_map.fragment_order[key]
+        assert position == 10 and origin.path == destination and origin.pointer == "fragment_order.affordances"
+        assert result.resume_hash_for_level(OFFER_LEVEL) == original.resume_hash_for_level(OFFER_LEVEL)
+        with pytest.raises(TypeError):
+            result.source_map.record(key, path, 10)
+        with pytest.raises(TypeError):
+            result.source_map.add_fragment_order(key, 0, origin)
+
+
+def test_detached_load_checks_recorded_expression_origin_against_the_index(tmp_path: Path) -> None:
+    pack = offer_pack(tmp_path, spatial=True)
+    payload = UniverseCompiler().compile(pack).to_dict()
+    expressions = payload["all_levels"][OFFER_LEVEL]["level_expressions"]
+    site = next(iter(expressions))
+    expressions[site][-1][0] = "invented.yml"
+    with pytest.raises(ValueError, match="origin"):
+        CompiledUniverse.from_dict(payload)
+
+
+@pytest.mark.parametrize("missing", ["run", "run:identity.seed", "brain", "level:episode.time_limit", "learner:replay.capacity"])
+def test_detached_load_requires_declaration_origins_even_after_compacting_marks(tmp_path: Path, missing: str) -> None:
+    pack = offer_pack(tmp_path, spatial=True)
+    payload = UniverseCompiler().compile(pack).to_dict()
+    sources = payload["source_map"]
+    prefix = f"levels/{OFFER_LEVEL}/{missing}"
+    origins = sources["origins"]
+    assert prefix in origins
+    for key in list(origins):
+        if key == prefix or key.startswith(prefix + ":"):
+            del origins[key]
+    # A missing source must not be detected only because it left an unused mark.
+    order = sources["fragment_order"]
+    used = set(origins.values()) | {entry[1] for entry in order.values()}
+    renumber = {old: new for new, old in enumerate(sorted(used))}
+    sources["marks"] = [sources["marks"][index] for index in renumber]
+    sources["origins"] = {key: renumber[index] for key, index in origins.items()}
+    for entry in order.values():
+        entry[1] = renumber[entry[1]]
+    with pytest.raises(ValueError, match="origin|source_map") as refused:
+        CompiledUniverse.from_dict(payload)
+    assert prefix in str(refused.value)
+
+
+@pytest.mark.parametrize("fault", ["bad_path", "missing_origin", "bad_index", "spurious_order"])
+def test_detached_load_refuses_invalid_recorded_origins(tmp_path: Path, fault: str) -> None:
+    pack = offer_pack(tmp_path, spatial=True)
+    payload = UniverseCompiler().compile(pack).to_dict()
+    sources = payload["source_map"]
+    key = f"levels/{OFFER_LEVEL}/run:identity.seed"
+    mark = sources["origins"][key]
+    if fault == "bad_path":
+        sources["marks"][mark][0] = "../outside.yaml"
+    elif fault == "missing_origin":
+        del sources["origins"][key]
+    elif fault == "bad_index":
+        sources["origins"][key] = -1
+    elif fault == "spurious_order":
+        sources["fragment_order"][key] = ["1", mark]
+    with pytest.raises(ValueError, match="origin|source_map"):
+        CompiledUniverse.from_dict(payload)

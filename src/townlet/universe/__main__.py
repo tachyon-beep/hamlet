@@ -10,12 +10,16 @@ import time
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from townlet.config.run_config import RunIdentityConfig, training_world_id
+from townlet.universe.advisories import level_advisories
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto import UniverseMetadata
 from townlet.universe.dto.token_spec import SlotBinding, degraded_lines
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
+from townlet.universe.inspection import execution_lines, execution_summary
+from townlet.universe.stages import CompilationStage
 from townlet.vfs.schema import agent_state_roster
 
 INSPECT_STAGE = "Inspect"
@@ -86,11 +90,11 @@ def _print_summary(metadata: UniverseMetadata) -> None:
         print(line)
 
 
-def _world_roster_summary(ids: tuple[str, ...]) -> str:
+def _world_roster_summary(run: RunIdentityConfig) -> str:
     """Keep multi-level tables readable. Level detail and JSON always list every ID."""
-    if len(ids) > 16:
-        return f"{ids[0]}..{ids[-1]} ({len(ids)} worlds)"
-    return ", ".join(ids)
+    if run.worlds > 16:
+        return f"{training_world_id(0)}..{training_world_id(run.worlds - 1)} ({run.worlds} worlds)"
+    return ", ".join(run.world_roster.world_ids)
 
 
 def _print_level_table(compiled: CompiledUniverse) -> None:
@@ -122,7 +126,7 @@ def _print_level_table(compiled: CompiledUniverse) -> None:
                 level.vfs_hash[:16],
                 level.token_type_schema_hash[:16],
                 level.layout_hash[:16],
-                _world_roster_summary(level.run.identity.world_roster.world_ids),
+                _world_roster_summary(level.run.identity),
             )
         )
     widths = [max(len(row[column]) for row in rows) for column in range(len(header))]
@@ -130,8 +134,12 @@ def _print_level_table(compiled: CompiledUniverse) -> None:
     for row in rows:
         print("  " + "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip())
     for name in compiled.available_levels:
-        for line in degraded_lines(compiled.get_level(name).binding_degradations):
-            print(f"[{name}] {line}")
+        _print_advisories(compiled, name)
+
+
+def _print_advisories(compiled: CompiledUniverse, name: str) -> None:
+    for issue in level_advisories(compiled, compiled.get_level(name), compiled.source_map):
+        print(f"{issue.severity.upper()} {issue.format()}")
 
 
 def _print_level_detail(compiled: CompiledUniverse, level_name: str) -> None:
@@ -155,8 +163,11 @@ def _print_level_detail(compiled: CompiledUniverse, level_name: str) -> None:
         ]
     ):
         print(line)
+    for line in execution_lines(execution_summary(compiled, level_name)):
+        print(line)
     _print_groups(compiled, level_name)
     _print_token_census(compiled, level_name)
+    _print_advisories(compiled, level_name)
 
 
 def _group_payload(compiled: CompiledUniverse, level_name: str) -> dict:
@@ -257,8 +268,6 @@ def _print_token_census(compiled: CompiledUniverse, level_name: str) -> None:
         print(f"  Token Type Schema Hash : {level.token_type_schema_hash[:16]}")
     if level.layout_hash:
         print(f"  Layout Hash : {level.layout_hash[:16]}")
-    for line in degraded_lines(level.binding_degradations):
-        print(line)
 
 
 def _refusal(stage: str, code: ErrorCode, location: Path | str, message: str) -> CompilationError:
@@ -327,6 +336,11 @@ def _freshness(compiled: CompiledUniverse, source_pack: Path | None) -> dict:
 def _level_payload(compiled: CompiledUniverse, level_name: str) -> dict:
     level = compiled.get_level(level_name)
     payload: dict = {
+        **execution_summary(compiled, level_name),
+        "diagnostics": [
+            {"stage": CompilationStage.LEVELS.label, **dataclasses.asdict(issue)}
+            for issue in level_advisories(compiled, level, compiled.source_map)
+        ],
         "summary": _metadata_to_dict(compiled.level_summary(level_name)),
         "group_table": _group_payload(compiled, level_name),
         "groups_hash": compiled.groups_hash,
@@ -400,6 +414,9 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
     if source_pack is None:
         source_pack = recorded_pack
     freshness = _freshness(compiled, source_pack)
+    origin_status = "recorded"
+    if freshness["status"] == "fresh":
+        origin_status = "verified"
     freshness["source_pack_origin"] = source_origin
     checked = f"checked against {freshness['source_pack']} ({source_origin})"
     if freshness["status"] != "fresh":
@@ -412,6 +429,7 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
         payload: dict = {
             "artifact": str(artifact_path),
             "freshness": freshness,
+            "origin_status": origin_status,
             "evaluation_worlds": compiled.evaluation_worlds.model_dump(mode="json"),
             "evaluation_worlds_hash": compiled.evaluation_worlds_hash,
             "metadata": _metadata_to_dict(compiled.metadata),
@@ -425,6 +443,7 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
         _print_summary(compiled.metadata)
+        print(f"Sources: {origin_status}")
         print("Evaluation worlds: " + ", ".join(compiled.evaluation_worlds.world_ids))
         if args.level is None:
             _print_level_table(compiled)
@@ -450,14 +469,16 @@ def _cmd_validate(args: argparse.Namespace) -> int:
 
 
 def _cmd_check(args: argparse.Namespace) -> int:
-    from townlet.universe.behavior_check import check
+    from townlet.universe.behavior_check import check, validate_sample_parameters
 
     config_dir = Path(args.config_dir).resolve()
-    if args.ticks < 1 or args.seed < 0:
-        raise _refusal(CHECK_STAGE, ErrorCode.CLI_CHECK_ARGUMENT, config_dir, "--ticks must be positive and --seed nonnegative.")
+    try:
+        validate_sample_parameters(ticks=args.ticks, seed=args.seed)
+    except ValueError as error:
+        raise _refusal(CHECK_STAGE, ErrorCode.CLI_CHECK_ARGUMENT, config_dir, str(error)) from error
 
     compiled = UniverseCompiler().compile(config_dir, use_cache=False)
-    if args.level not in compiled.all_levels:
+    if args.level not in compiled.available_levels:
         raise _refusal(
             CHECK_STAGE, ErrorCode.LEVEL_UNKNOWN, config_dir, f"Level '{args.level}' not found. Available: {compiled.available_levels}"
         )
@@ -470,6 +491,7 @@ def _cmd_check(args: argparse.Namespace) -> int:
     if findings.sampled_ticks == 1:
         unit = "tick"
     sample = f"in {findings.sampled_ticks} {unit} from seed {args.seed}"
+    print(f"Sampled level {args.level} {sample}. Findings about play apply only to this sample.")
     for advisory in findings.token_advisories:
         print(f"ADVISORY: {advisory}")
     for group in findings.indistinguishable:

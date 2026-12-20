@@ -16,7 +16,7 @@ _OWNER = {"spawn_effect": "buff_replace", "target": "target", "intensity": 1.0}
 _PEER = {"spawn_effect": "energy_regen", "target": "target", "intensity": 1.0}
 
 
-def _episode(tmp_path: Path, *, owner: dict, peer: dict, start: list[dict]):
+def _episode(tmp_path: Path, *, owner: dict, peer: dict, start: list[dict], reorder: bool = False):
     pack = _pack(tmp_path, 12)
     path = pack / "stratum.yaml"
     stratum = yaml.safe_load(path.read_text())
@@ -27,6 +27,8 @@ def _episode(tmp_path: Path, *, owner: dict, peer: dict, start: list[dict]):
     effects = {effect["id"]: effect for effect in data["effects"]["effect_definitions"]}
     effects["buff_replace"].update(owner)
     effects["energy_regen"].update(peer)
+    if reorder:
+        data["effects"]["effect_definitions"].reverse()
     data["effects"]["max_active_effects"]["global"] = 1
     path.write_text(yaml.safe_dump(data))
     _enable_actions(pack, START=start, OWNER=[_OWNER])
@@ -37,6 +39,37 @@ def _episode(tmp_path: Path, *, owner: dict, peer: dict, start: list[dict]):
         return step(torch.tensor([env.action_ids[left], env.action_ids[right]]))
 
     return env, act
+
+
+def test_effect_hooks_keep_their_sites_when_an_independent_effect_draws_first(tmp_path):
+    def play(extra):
+        draw = {"modify": "day_count", "value": "day_count + uniform()"}
+        owner = {
+            "duration": "where(uniform() < 0.5, 4, 5)",
+            "on_spawn": [draw, {"delay": "where(uniform() < 1.0, 2, 3)", "do": [draw]}],
+            "on_tick": [draw],
+            "on_interrupt": [draw],
+            "on_despawn": [draw],
+        }
+        spare = {"let": "unused", "value": "uniform()"}
+        peer = {"on_spawn": [spare, {"delay": "2", "do": [spare]}], "on_tick": [spare]}
+        env, act = _episode(
+            tmp_path / ("extra" if extra else "base"),
+            owner=owner,
+            peer=peer,
+            start=[_PEER, _OWNER] if extra else [_OWNER],
+            reorder=extra,
+        )
+        trace = []
+        for action in ["START", "WAIT", "WAIT", "OWNER", "WAIT", "WAIT", "WAIT", "WAIT"]:
+            act(action, "WAIT")
+            values = env.vfs_registry.get("day_count", reader="engine")
+            remaining = [e.duration_remaining for e in env.effect_manager.effects_in_world(0) if e.effect_id == "buff_replace"]
+            trace.append((values[0].item(), remaining))
+        assert trace[0][1] and trace[2][1] and trace[-1][1] == []
+        return trace
+
+    assert play(False) == play(True)
 
 
 @pytest.mark.parametrize("delay", [0, 2])

@@ -5,10 +5,11 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import fields
 from enum import Enum
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Any, cast
 
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.universe.source_map import decode_origin, encode_origin
 from townlet.vfs.namespace import ItemBinding, ReadContext, Symbol, SymbolKind
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.ast_nodes import (
@@ -23,15 +24,18 @@ from townlet.world.expression.ast_nodes import (
     Variable,
     WindowBound,
 )
-from townlet.world.expression.checked import Expr, Origin
+from townlet.world.expression.checked import Expr
 
 # A closed set of node types. The positional fields are part of the artifact schema.
 _NODES = {node.__name__: node for node in (BinaryOp, Constant, FunctionCall, IfThenElse, PathAccess, UnaryOp, Variable, WindowBound)}
+_AST_FIELDS: dict[type[ASTNode], tuple[str, ...]] = {
+    node: tuple(f.name for f in fields(node) if not f.metadata.get("runtime")) for node in _NODES.values()
+}
 
 
 def _encode_value(value: Any) -> Any:
     if isinstance(value, ASTNode):
-        return [type(value).__name__, *(_encode_value(getattr(value, field.name)) for field in fields(value))]
+        return [type(value).__name__, *(_encode_value(getattr(value, name)) for name in _AST_FIELDS[type(value)])]
     if isinstance(value, Enum):
         return ["operator", value.value]
     if isinstance(value, tuple):
@@ -56,9 +60,9 @@ def _decode_value(value: Any) -> Any:
     if tag == "list":
         return [_decode_value(item) for item in parts]
     node = _NODES.get(tag)
-    if node is None or len(parts) != len(fields(node)):
+    if node is None or len(parts) != len(_AST_FIELDS[node]):
         raise ValueError(f"Invalid expression AST node {tag!r}")
-    return node(**{field.name: _decode_value(part) for field, part in zip(fields(node), parts, strict=True)})
+    return node(**{name: _decode_value(part) for name, part in zip(_AST_FIELDS[node], parts, strict=True)})
 
 
 def encode_ast(ast: ASTNode) -> list[Any]:
@@ -95,7 +99,6 @@ def encode_expr(expr: Expr, *, root: Path | None) -> list[Any]:
     The origin is stored relative to the pack root, so the artifact does not record where the pack was compiled.
     A standalone artifact (no pack root) already carries pack-relative origins.
     """
-    origin = _pack_relative_origin(expr.origin.path, root)
     context = expr.context
     reads = [
         [
@@ -125,24 +128,8 @@ def encode_expr(expr: Expr, *, root: Path | None) -> list[Any]:
             context.affordance_row,
             _encode_item_binding(context.self_item),
         ],
-        [origin, expr.origin.line, expr.origin.column, expr.origin.pointer],
+        encode_origin(expr.origin, root),
     ]
-
-
-def _pack_relative_origin(path: Path, root: Path | None) -> str:
-    if root is not None:
-        if not path.is_relative_to(root):
-            raise ValueError(f"Checked expression origin {path} lies outside the pack {root}")
-        path = path.relative_to(root)
-    return _stored_origin(path.as_posix()).as_posix()
-
-
-def _stored_origin(stored: str) -> Path:
-    path = Path(stored)
-    windows = PureWindowsPath(stored)
-    if path.is_absolute() or windows.drive or windows.root or ".." in path.parts or ".." in windows.parts:
-        raise ValueError(f"Checked expression origin {stored!r} must be pack-relative without '..' components")
-    return path
 
 
 def decode_expr(payload: Any, *, root: Path | None, field_name: str) -> Expr:
@@ -155,8 +142,6 @@ def decode_expr(payload: Any, *, root: Path | None, field_name: str) -> Expr:
 def _decode_expr(payload: Any, root: Path | None) -> Expr:
     ast, kind, rows, reads, context, origin = _record(payload, 6, "checked expression")
     label, scopes, item, engine, locals_, carries, draw_rows, affordance_row, self_item = _record(context, 9, "read context")
-    path, line, column, pointer = _record(origin, 4, "origin")
-    origin_path = _stored_origin(path)
     return Expr(
         ast=_decode_ast(ast),
         type=kind,
@@ -176,7 +161,7 @@ def _decode_expr(payload: Any, root: Path | None) -> Expr:
             draw_rows=draw_rows,
             affordance_row=affordance_row,
         ),
-        origin=Origin(origin_path if root is None else root / origin_path, line, column, pointer),
+        origin=decode_origin(origin, root),
     )
 
 

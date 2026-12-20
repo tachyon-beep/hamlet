@@ -1,5 +1,6 @@
 # Three boxes can coexist. Each starts with three ticks of freshness.
 groups:
+  fragment_order: {groups: 10}
   version: "1.0"
   traits: {}
   member_traits: {}

@@ -75,7 +75,7 @@ are projections of the authored families (§3). Use the
   compiled products (action space, legality, transition schedule, terminals, reward program,
   interaction programs, item spawn program, `TokenSpec`), the shared products (VFS profiles,
   effect catalog, history requirements) and the identity hashes.
-- **Consumers:** `VectorizedHamletEnv` (via `CompiledUniverse.create_environment`), the training
+- **Consumers:** `VectorizedHamletEnv.from_universe`, the training
   pipeline, checkpoint admission, `scripts/evaluate_policy.py` and the live-inference server.
 - **Out of scope:** substrate implementations (`STRATA.md`) and the runtime (`RUNTIME.md`). The
   brain and learner are not compiled into networks here; they are compiled as declarations
@@ -145,6 +145,15 @@ The family table, with scopes and roles, is in `docs/config-schemas/declarations
 repeated here. Two projected identities are worth knowing: the `rules` hash is computed over the
 lowered rule program, not the authored text (`families.py:243-246`), and the `items` catalog has
 no identity when it declares no item arena (`families.py`, `items` entry).
+
+Discovery visits sorted files and successive YAML documents to capture the
+source fingerprint and locations. For each ordered list split across fragments,
+[`fragment_order`](../config-schemas/declarations.md#identity-fragments-and-order)
+places each nonempty contribution. Lower positions come first. Preserve the
+order within each contribution. The compiler resolves member identities,
+reports collisions at both sources and rejects missing or tied positions.
+The resulting indices drive placement, interaction precedence and action IDs.
+The source map links each index back to the original member and its order field.
 
 ### 3.1 Group lowering
 
@@ -263,18 +272,19 @@ declaration names the affected levels together. The CLI prints `[CODE] file:line
 and exits 1 on refusal. The [authoring API](../../src/townlet/universe/authoring.py) returns
 the structured messages, including hints, without parsing terminal text.
 
-> **Open question for John:** Should "looks wrong but may be intended" findings that are cheap to
-> find statically (an effect scope with budget 0, an item `tags` list, a `for_each … as:` name)
-> become a compile-time advisory channel, or stay out of `compile` entirely and move to `check`?
+The recovery decision on early warnings revises the timing in q25. The compiler
+can determine clipping, item ambiguity, token census, binding degradation and
+storage estimates without sampling. `universe/advisories.py` derives these
+from the selected level and its marked declarations. Validation, compilation,
+inspection, editor results and trainer preflight share that analysis. A valid
+experiment can deliberately produce any of these findings. An exceeded
+technical limit still refuses compilation.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q25):** Everything advisory goes in `check`; `compile` only accepts or refuses.
-
-Run `python -m townlet.universe check` for token census advisories alongside
-behavioral findings. The compiler records the census on the level. JSON
-inspection retains `token_advisories` for tools. The `degraded` lines in level
-inspection report binding degradations (`history_only` and `sums_only`, §12.2).
-The authoring API exposes both kinds of warning after a fresh compile or a
-cache hit. Neither changes whether a pack compiles.
+Run `python -m townlet.universe check` for sampled behaviour. Each report
+names the level, seed and number of sampled ticks. The compiler records the
+census on the level. JSON inspection retains `token_advisories` and
+`binding_degradations` for tools. The `degraded` lines in level inspection
+report `history_only` and `sums_only` (§12.2).
 
 ---
 
@@ -312,25 +322,27 @@ authority and create no new checkpoint format.
 
 ### 8.1 The artifact
 
-`CompiledUniverse` (`universe/compiled.py:306`) holds the pack's family values and hashes, the
-shared products and `all_levels` (one `LevelMetadata` per level). Navigation: `available_levels`,
-`get_level`, `to_level`. Instantiation is `create_environment(*, num_agents, level_name, device,
-world_roster, training_seed, lane_world_ids)`: six keyword-only arguments, all required
-(`compiled.py:994-1030`). The artifact schema version is `COMPILED_SCHEMA_VERSION`
-(`compiled.py:245`); an artifact of any other version is refused on load. Do not copy the number
-into documents.
+[`CompiledUniverse`](../../src/townlet/universe/compiled.py) owns the validated
+declarations, shared programs, level products and hashes. `UniverseMetadata`
+describes the pack. Each level has its own `brain_hash`. Use `available_levels`
+to list names and `level_summary(name)` to read a level’s dimensions.
 
-*Landed since (#121, #124; 00f971ec):* `CompiledUniverse` is at `universe/compiled.py:324`;
-`available_levels` and `get_level` remain (`compiled.py:501-507`), and a level's public shape is
-`universe.level_summary(name)` (`LevelSummary`, `compiled.py:509`). `UniverseMetadata` holds
-pack-scope facts only, and each level carries its own `brain_hash`. `create_environment` is
-gone: an environment is built by `VectorizedHamletEnv.from_universe(universe, *, level_name,
-num_agents, device, world_roster, training_seed, lane_world_ids)`
-(`environment/vectorized_env.py:1102`, `environment/env_factory.py:36-46`), all keyword
-arguments required. The schema version constant is `compiled.py:257`. For training, the compiler
-expands the [run's world count](../config-schemas/run.md) into the ordered IDs `w0` through
-`wN-1` (q58). `inspect` exposes them per level. The low-level environment also serves viewers
-and explicitly selected world IDs. Training always uses the compiled roster.
+`get_level(name)` and `all_levels[name]` each return an independent view of the
+selected level. Editing a nested setting or binding in that view leaves the
+compiled product and future workers unchanged. Edit the declaration and
+recompile to change play. `family_hashes_for_level(name)` reads just the
+level’s stamps. The artifact reader requires `COMPILED_SCHEMA_VERSION`.
+The December recovery changes use declaration schema 5.1.0, compiler
+0.2.0 and artifact 1.97. Recompile older artifacts from their source pack.
+Check [split list order](../config-schemas/declarations.md#identity-fragments-and-order)
+before recompiling.
+
+[`VectorizedHamletEnv.from_universe`](../../src/townlet/environment/vectorized_env.py)
+binds one level and its VFS profiles at construction and reuses them across
+ticks. Supply `universe` and the keyword arguments `level_name`, `num_agents`,
+`device`, `world_roster`, `training_seed` and `lane_world_ids`. Training uses
+the [compiled roster](../config-schemas/run.md) of ordered IDs `w0` through
+`wN-1` (q58). Viewers can bind explicitly selected world IDs.
 
 ### 8.2 Cache
 
@@ -360,21 +372,30 @@ for serialization. The artifact records the Git SHA separately in `metadata.comp
 **Freshness.** `compile` and `inspect` share `UniverseCompiler._snapshot_staleness`. The pack
 root, `config_hash` and `provenance_id` must match, and the newest YAML modification time
 must be no later than the recorded maximum. The artifact's pack and effective level
-declarations must agree with the discovered pack, including mapping order, level replacements
-and fields outside the family hashes. Copying a pack with its `.compiled/` to another root
-triggers a rebuild.
+declarations must agree with the discovered pack, including mapping order, level replacements,
+source marks, fragment positions and fields outside the family hashes. Copying a pack
+with its `.compiled/` to another root triggers a rebuild.
+
+[`resolve_launch`](../../src/townlet/config/resolved_launch.py) selects the
+level and compiles the same captured declarations. A cache hit must match
+that snapshot. If the pack changes while rebuilding, the launcher refuses
+the inconsistent input before opening run outputs. Retry against the edited pack.
 
 **Reload and publication.** `CompiledUniverse.load_from_cache` rechecks family hashes
 and rebuilds the VFS profiles, effect catalog, action products, reward program,
 group table, token spec and transition schedule from the stored declarations.
 It compares the stored table, catalog contexts, keys and derived bindings with
-the rebuilt products. Reading `universe.group_table(level_name)` returns a
-copy so that changing a nested value cannot alter the compiled level.
-A load failure or stale artifact
-causes `compile` to rebuild. With caching enabled, the compiler discovers the pack again
-before emission and refuses a change to the captured texts, paths or maximum modification
-time (`CONFIG_CHANGED`). It stages the artifact beside the destination and replaces it
+the rebuilt products. Checked expression origins must match the stored
+pack-relative source map. Direct loading refuses an inconsistent artifact.
+When compiling a pack, a load failure or stale artifact causes a rebuild.
+With caching enabled, the compiler checks the captured texts, paths, level
+names and maximum modification time again before emission. A change stops
+publication (`CONFIG_CHANGED`). A complete artifact replaces the old file
 atomically. A write failure stops the compile (`CACHE_WRITE_FAILED`).
+
+When inspecting a detached file, `origin_status` is `recorded` if the pack
+is missing (`freshness.status: unknown`) or differs (`stale`). Only a fresh
+match gives `verified` locations.
 
 ### 8.3 Per-level artifacts and issue #19 (built, #124)
 
@@ -415,6 +436,17 @@ launch (`resolve_launch`, `config/resolved_launch.py:38`).
 
 ## 9. Identity and hashes
 
+Consider two visible offers, Job followed by Bed, at a seed-42 start.
+The [worker checks](../../tests/test_townlet/unit/universe/test_compiled_universe.py)
+and [reload checks](../../tests/test_townlet/unit/universe/test_compiled_universe_serialization.py)
+exercise the following changes independently.
+
+| Change | Source and compiler identity | Effective identity and result |
+| --- | --- | --- |
+| Rename Job’s file within the same level and preserve relative order | `config_hash` and `provenance_id` change | Same family and resume hashes, same target bindings. Diagnostics name the new file. |
+| Edit `level.active_vision` from `global` to `partial` and set `vision_range: 0.1` | Both change | `level_hash` and resume identity change. In this start both targets leave sight. |
+| Launch with [`--run-seed 41`](../config-schemas/run.md#launch-overrides) | Both stay fixed | `run_hash`, resume and world execution identities match a pack authored with seed 41. A later unmodified launch still selects 42. |
+
 Do not count hash fields in a document; they are generated. The sources are:
 
 - **Declaration hashes:** one per family with an identity role, at pack and level scope
@@ -449,9 +481,13 @@ different files have equal family hashes and different `config_hash`.
 
 ## 10. Usage
 
-In 0.2.1, inspecting a level reports the arena size, group bindings and
-selector order, plus the item join or flat network input width. The JSON
-output includes `group_table` and `groups_hash`.
+Inspecting a level reports arena size, group bindings, selector order,
+item join or flat network input width. It also shows the effective brain
+alongside its pack declaration, action meanings, interaction and phase
+order, each rule write with its priority source, and run limits. The JSON
+includes `group_table`, `groups_hash`, `brain`, `actions`, `affordance_order`,
+`phase_order`, `rule_writes`, `run` and `diagnostics`. See the
+[worked CLI example](../compiler-diagnostics.md#inspect-a-successful-compilation).
 
 ```bash
 # Compile every level and report errors, writing nothing; one row per level
@@ -469,7 +505,9 @@ python -m townlet.universe check configs/default_curriculum --level L1_full_obse
 ```
 
 `inspect` applies the freshness rule of §8.2 and prints a `Freshness:` line reading `FRESH`,
-`STALE` with its reasons, or `UNKNOWN` when the source pack is gone (`__main__.py:217-226, 313-316`). From Python:
+`STALE` with its reasons, or `UNKNOWN` when the source pack is gone. A fresh match
+sets `origin_status` to `verified`. Otherwise the origins are `recorded` and
+describe the saved declarations. The equivalent Python query uses the compiled level.
 
 ```python
 from pathlib import Path
@@ -668,7 +706,7 @@ complexity is expected.
 
 ## 13. Open questions for John (collected)
 
-1. **Decided 12 Dec 2026 (John accepted the lean): everything advisory goes in `check`; `compile` only accepts or refuses.** (CHANGES.md q25) Was: A compile-time advisory channel, or everything advisory in `check` (§6)?
+1. **Early warnings (20 Dec 2026, updates q25).** Show predictable findings during compilation and before training. Keep sample-dependent findings qualified in `check` (§6).
 2. **Decided 12 Dec 2026 (John accepted the lean): the cache is keyed by pack content alone, and a run names its level at launch.** (CHANGES.md q35) Was: With one artifact per pack, what keys the cache, and where does a run name its level (§8.3)?
 3. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the compiler, not a source lint, enforces no hidden defaults.** (CHANGES.md q18) Was: Should the compiler, not a source lint, enforce "no hidden defaults" (§11.1, proposal)?
 4. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): a tier is a property of each field; operator config may live outside the pack, with every value recorded in the run.** (CHANGES.md q15) Was: Is a tier a property of a family, a field or a file; may operator config live outside the

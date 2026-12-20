@@ -283,7 +283,8 @@ def test_private_reward_and_state_match_across_real_updates(monkeypatch, tmp_pat
     assert not initial_diff and not any(trace_diff), (initial_diff, trace_diff)
 
 
-def test_shared_novelty_is_explicitly_coupled(monkeypatch, tmp_path):
+@pytest.mark.parametrize("q_updates", (False, True))
+def test_shared_novelty_is_explicitly_coupled(monkeypatch, tmp_path, q_updates):
     universe = compile_population(tmp_path, len(IDS))
     selected = universe.get_level("L0_test")
     config = resolve_exploration_policy(
@@ -297,19 +298,22 @@ def test_shared_novelty_is_explicitly_coupled(monkeypatch, tmp_path):
     with torch.random.fork_rng(devices=[]):
         for changed in (False, True):
             with monkeypatch.context() as patch:
-                rig = make_rig(universe, IDS, "rnd", "shared", q_updates=False, selected=config)
+                rig = make_rig(universe, IDS, "rnd", "shared", q_updates=q_updates, selected=config)
+                initial = _freeze(rig.population.q_network.state_dict())
                 trace, _ = run_steps(rig, patch, ticks=3, perturb=changed, scope="shared", peer_end_tick=2 if changed else None)
-                assert rig.population.training_step_counter == 0
+                final = _freeze(rig.population.q_network.state_dict())
+                assert (rig.population.training_step_counter > 0) == q_updates
+                assert (initial != final) == q_updates
                 bank = rig.runtime.snapshot_world(world_id=TARGET)
                 native = bank["backend"]
                 assert not native["optimizer"]["state"]
-                output.append((trace, native))
+                output.append((trace, native, final))
     left, right = output
     assert [x["inputs"] for x in left[0]] == [x["inputs"] for x in right[0]]
     assert [x["state"]["physical"] for x in left[0]] == [x["state"]["physical"] for x in right[0]]
     assert [x["raw"] for x in left[0]] != [x["raw"] for x in right[0]]
     assert left[1]["reward_rms_mean"] != right[1]["reward_rms_mean"]
-    print("shared no-update RMS means", left[1]["reward_rms_mean"], right[1]["reward_rms_mean"])
+    assert (left[2] != right[2]) == q_updates
     assert left[1]["predictor_network"].keys() == right[1]["predictor_network"].keys()
     assert _freeze(left[1]["predictor_network"]) == _freeze(right[1]["predictor_network"])
 
@@ -418,8 +422,7 @@ def test_private_updates_after_world_owned_delayed_draw(tmp_path, monkeypatch, f
                         assert effect is not None and not effect.observable
                 assert len(env.item_manager.items_in_world(row)) == 1
                 before = local_bank(rig, TARGET)
-                generator = mgr.streams.world_rngs.get(row)
-                pre_draw = generator.get_state().clone() if active else None
+                assert row not in mgr.streams.world_rngs, "scheduling for a fixed delay must not draw"
                 trace, _ = run_steps(rig, patch, ticks=5, perturb=roster == moved, scope="per_world", peer_end_tick=None, items=True)
                 after = local_bank(rig, TARGET)
                 assert after["future_service_counters"]["optimizer_updates"] == 2
@@ -435,10 +438,14 @@ def test_private_updates_after_world_owned_delayed_draw(tmp_path, monkeypatch, f
                     assert command["entity_id"] == TARGET and command["effect_instance"] == target_effect["instance_id"]
                     assert command["context_overrides"]["effect"] == target_effect
                     assert trace[1]["state"]["effects"]["scheduled"] and not trace[2]["state"]["effects"]["scheduled"]
-                    assert not torch.equal(generator.get_state(), pre_draw)
+                    assert trace[1]["state"]["effects"]["rng"] is None
+                    after_draw = trace[2]["state"]["effects"]
+                    assert after_draw["rng"]["state"] == TensorReading.capture(mgr.streams.world_rngs[row].get_state())
+                    assert after_draw["command_cursors"]["tick"] == 2
                     assert len(trace[1]["state"]["effects"]["effects_in_world"]) == 1
                 else:
                     assert all(not entry["state"]["effects"]["scheduled"] for entry in trace)
+                    assert row not in mgr.streams.world_rngs
                 samples.append((trace, before, after))
     baseline, shifted, no_draw = samples
     assert baseline[1:] == shifted[1:]

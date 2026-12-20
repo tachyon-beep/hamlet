@@ -152,6 +152,7 @@ class EffectsCompiler:
                     raise EffectCompileError(effect.id, origin, f"Effect {effect.id!r} duration: {exc}") from exc
             programs: dict[str, list[CommandNode]] = {}
             for hook in EFFECT_HOOKS:
+                compiler.begin_pipeline("effect", effect.id, hook)
                 lowered: list[CommandNode] = []
                 programs[hook] = lowered
                 key = effect_key(position, hook)
@@ -197,6 +198,7 @@ class EffectsCompiler:
                 symbols.namespace, context=pipeline.context, time_enabled=symbols.time_enabled, expressions=symbols.expressions
             )
             compiler.using_checked(checked)
+            compiler.begin_pipeline(pipeline.label)
             lowered: list[CommandNode] = []
             programs[pipeline.location] = lowered
             binding = compiler.context

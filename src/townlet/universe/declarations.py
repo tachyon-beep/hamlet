@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ValidationError
 
 from townlet.config.errors import DuplicateIdentifierError
 from townlet.config.groups_config import GroupTraitError
+from townlet.config.world_roster import same_value
 from townlet.universe import families
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector, CompilationMessage
@@ -142,9 +144,17 @@ class Decl[T]:
 
     def at(self, pointer: str) -> Origin:
         """Use the nearest authored container for missing fields and union-branch labels."""
+        return self.origins[self._nearest(pointer)]
+
+    def _nearest(self, pointer: str) -> str:
         while pointer not in self.origins:
             pointer = pointer.rpartition("." if not pointer.endswith("]") else "[")[0]
-        return self.origins[pointer]
+        return pointer
+
+    def authored_pointer(self, pointer: str) -> str:
+        """Restore the local list index of a fragment, keeping any missing-field suffix."""
+        nearest = self._nearest(pointer)
+        return self.origins[nearest].pointer + pointer[len(nearest) :]
 
 
 def _origins(value: MarkedMapping, root: Origin) -> dict[str, Origin]:
@@ -167,6 +177,9 @@ def _origins(value: MarkedMapping, root: Origin) -> dict[str, Origin]:
     return origins
 
 
+type RawDecl = Decl[Mapping[str, Any]]
+
+
 class DeclarationStore:
     """One scoped declaration inventory. No filename selects a schema."""
 
@@ -174,7 +187,9 @@ class DeclarationStore:
         self.experiment_dir = experiment_dir
         self.document_text: dict[Path, str] = {}
         self.config_mtime = 0.0
-        self.declarations: dict[tuple[str | None, str], Decl[Mapping[str, Any]]] = {}
+        self.declarations: dict[tuple[str | None, str], RawDecl] = {}
+        self._fragments: dict[tuple[str | None, str], list[RawDecl]] = defaultdict(list)
+        self._member_sources: dict[tuple[str, str], dict[str | tuple[str, str], Origin]] = defaultdict(dict)
         self._unattributed: set[str | None] = set()
         self._malformed: set[tuple[str | None, str]] = set()
         self._duplicate_members: set[str] = set()
@@ -211,6 +226,11 @@ class DeclarationStore:
             )
             store.errors.check_and_raise()
         cls._discover_documents(store)
+        for key, fragments in store._fragments.items():
+            if len(fragments) > 1 or "fragment_order" in fragments[0].value:
+                store.declarations[key] = store._merge(fragments)
+        store._fragments.clear()
+        store._member_sources.clear()
         store._require_families()
         for declaration in store.declarations.values():
             store._index_origins(declaration, declaration.key)
@@ -360,7 +380,7 @@ class DeclarationStore:
                 location=f"{path}:{document.key_lines[first]}",
             )
 
-    def _add(self, incoming: Decl[Mapping[str, Any]]) -> None:
+    def _add(self, incoming: RawDecl) -> None:
         family = incoming.family
         key = (incoming.scope, family.key)
         previous = self.declarations.get(key)
@@ -375,8 +395,9 @@ class DeclarationStore:
         for field, identity in family.member_identities.items():
             values = incoming.value.get(field)
             if isinstance(values, list):
-                self._duplicates(identity, field, previous, incoming, values)
+                self._duplicates(identity, field, incoming, values)
         if merge is not None:
+            self._fragments[key].append(incoming)
             # Every fragment writes its keyed mappings, so a pack that names nothing says so.
             for field in sorted(merge.keyed - incoming.value.keys()):
                 self.errors.add(
@@ -386,26 +407,19 @@ class DeclarationStore:
                 )
         if previous is None:
             self.declarations[key] = incoming
-        else:
-            self.declarations[key] = self._merge(previous, incoming)
 
     def _duplicates(
         self,
         identity: MemberIdentity,
         field: str,
-        previous: Decl[Mapping[str, Any]] | None,
-        incoming: Decl[Mapping[str, Any]],
+        incoming: RawDecl,
         values: list[Any],
     ) -> None:
         def identifier_path(index: int) -> str:
             member = f"{field}[{index}]"
             return member if identity.field is None else member_pointer(member, identity.field)
 
-        seen: dict[str | tuple[str, str], Origin] = {}
-        if previous is not None and isinstance(prior := previous.value.get(field), list):
-            for index, item in enumerate(prior):
-                if (key := identity(item)) is not None and key not in seen:
-                    seen[key] = previous.at(identifier_path(index))
+        seen = self._member_sources[incoming.key, field]
         for index, item in enumerate(values):
             key = identity(item)
             if key is None:
@@ -425,52 +439,141 @@ class DeclarationStore:
             else:
                 seen[key] = origin
 
-    def _merge(self, previous: Decl[Mapping[str, Any]], incoming: Decl[Mapping[str, Any]]) -> Decl[Mapping[str, Any]]:
-        family = incoming.family
-        assert family.merge is not None
-        values = dict(previous.value)
-        origins = dict(previous.origins)
-        for field, value in incoming.value.items():
-            offset = 0
-            if field not in values:
-                values[field] = value
-            elif field in family.merge.headers and values[field] == value:
+    def _fragment_positions(self, fragments: list[RawDecl], ordered: frozenset[str]) -> dict[str, dict[Origin, int]]:
+        """Validate positions against all contributors before assigning any array indices."""
+        positions: dict[str, dict[Origin, int]] = {field: {} for field in ordered}
+        contributors = {
+            field: [part for part in fragments if isinstance(part.value.get(field), list) and part.value[field]]
+            for field in sorted(ordered)
+        }
+
+        def refuse(part: RawDecl, pointer: str, message: str, code: ErrorCode) -> None:
+            origin = part.at(pointer)
+            self.errors.add(
+                CompilationMessage(
+                    code, f"{part.key}: {message}", origin.location, field_path=f"{part.key}:{pointer}", column=origin.column
+                )
+            )
+
+        collision = ErrorCode.DECLARATION_COLLISION
+        for part in fragments:
+            if "fragment_order" not in part.value:
                 continue
-            elif field in family.merge.keyed and isinstance(values[field], Mapping) and isinstance(value, Mapping):
-                merged = dict(values[field])
-                for key, entry in value.items():
-                    if key in merged:
-                        self.errors.add(
-                            f"Trait '{key}' is declared in two {family.key} fragments; first declared at "
-                            f"{previous.at(member_pointer(field, key)).location}. Declare each trait in one fragment.",
-                            code=ErrorCode.DECLARATION_COLLISION,
-                            location=incoming.at(member_pointer(field, key)).location,
+            supplied = part.value["fragment_order"]
+            if not isinstance(supplied, Mapping) or not supplied:
+                refuse(part, "fragment_order", "fragment_order requires a nonempty mapping of split list names to integers.", collision)
+                continue
+            for field, position in supplied.items():
+                pointer = member_pointer("fragment_order", field)
+                if field not in ordered:
+                    refuse(part, pointer, f"{pointer} does not name an ordered list. Remove this fragment_order entry.", collision)
+                elif not isinstance(part.value.get(field), list) or not part.value[field]:
+                    refuse(part, pointer, f"{pointer} requires a nonempty {field} list in this fragment.", collision)
+                elif len(contributors[field]) == 1:
+                    refuse(part, pointer, f"Remove {pointer}. A single contributor already supplies the order of {field}.", collision)
+                elif type(position) is not int:
+                    refuse(part, pointer, f"{pointer} requires an integer position.", collision)
+                else:
+                    positions[field][part.origin] = position
+        for field, parts in contributors.items():
+            if len(parts) < 2:
+                continue
+            pointer = f"fragment_order.{field}"
+            locations = ", ".join(part.at(field).location for part in parts)
+            used: dict[int, Origin] = {}
+            for part in parts:
+                supplied = part.value.get("fragment_order")
+                if "fragment_order" in part.value and (not isinstance(supplied, Mapping) or not supplied):
+                    continue  # Already refused the malformed mapping at its own source.
+                if supplied is None or field not in supplied:
+                    refuse(
+                        part,
+                        field,
+                        f"Declare a distinct integer {pointer} in each contributor to {field} ({locations}). Lower positions come first.",
+                        ErrorCode.DECLARATION_MISSING,
+                    )
+                elif type(position := supplied[field]) is int:
+                    if position in used:
+                        refuse(
+                            part,
+                            pointer,
+                            f"Duplicate {pointer} {position}, first declared at {used[position].location}. Choose a unique position.",
+                            collision,
                         )
                     else:
-                        merged[key] = entry
-                values[field] = merged
-            elif field in family.merge.identity and isinstance(values[field], list) and isinstance(value, list):
-                offset = len(values[field])
-                values[field] = [*values[field], *value]
-            else:
-                self.errors.add(
-                    f"Duplicate/conflicting {family.key} field '{field}'; first declared at {previous.at(field).location}",
-                    code=ErrorCode.DECLARATION_COLLISION,
-                    location=incoming.at(field).location,
-                )
-                continue
-            for pointer, origin in incoming.origins.items():
-                if pointer == field:
-                    if not offset:
+                        used[position] = part.at(pointer)
+        return positions
+
+    def _merge(self, fragments: list[RawDecl]) -> RawDecl:
+        """Merge by field. The same fragment can come first for items and last for actions."""
+        first = fragments[0]
+        catalog = first.family.merge
+        assert catalog is not None
+        positions = self._fragment_positions(fragments, first.family.ordered_lists)
+        values: dict[str, Any] = {}
+        origins = {"": first.origin}
+        fields: dict[str, list[RawDecl]] = defaultdict(list)
+        for fragment in fragments:
+            for field in fragment.value:
+                if field != "fragment_order":
+                    fields[field].append(fragment)
+
+        for field, parts in fields.items():
+            order = positions.get(field)
+            if order:
+                # Empty or invalid fragments have no position. Invalid inputs still
+                # reach schema validation to collect independent field diagnostics.
+                parts.sort(key=lambda part: (part.origin not in order, order.get(part.origin)))
+            for part in parts:
+                value = part.value[field]
+                offset = 0
+                if field in catalog.identity and isinstance(value, list) and (field not in values or isinstance(values[field], list)):
+                    if field not in values:
+                        values[field] = []
+                    rows = values[field]
+                    offset = len(rows)
+                    rows.extend(value)
+                    if order and part.origin in order:
+                        for index in range(offset, len(rows)):
+                            self.source_map.add_fragment_order(
+                                f"{part.key}:{field}[{index}]", order[part.origin], part.at(f"fragment_order.{field}")
+                            )
+                elif field not in values:
+                    values[field] = value
+                elif field in catalog.headers and same_value(values[field], value):
+                    # All repeated headers must agree in YAML type as well as value.
+                    # Otherwise discovery order could hide 13.0 behind an integer 13.
+                    continue
+                elif field in catalog.keyed and isinstance(values[field], Mapping) and isinstance(value, Mapping):
+                    merged = dict(values[field])
+                    for key, entry in value.items():
+                        if key in merged:
+                            pointer = member_pointer(field, key)
+                            self.errors.add(
+                                f"Trait '{key}' is declared in two {first.family.key} fragments; first declared at "
+                                f"{origins[pointer].location}. Declare each trait in one fragment.",
+                                code=ErrorCode.DECLARATION_COLLISION,
+                                location=part.at(pointer).location,
+                            )
+                        else:
+                            merged[key] = entry
+                    values[field] = merged
+                else:
+                    self.errors.add(
+                        f"Duplicate/conflicting {first.family.key} field '{field}'; first declared at {origins[field].location}",
+                        code=ErrorCode.DECLARATION_COLLISION,
+                        location=part.at(field).location,
+                    )
+                    continue
+                for pointer, origin in part.origins.items():
+                    if pointer.startswith(f"{field}["):
+                        if offset:
+                            local_index, _, suffix = pointer[len(field) + 1 :].partition("]")
+                            pointer = f"{field}[{int(local_index) + offset}]{suffix}"
                         origins[pointer] = origin
-                elif pointer.startswith(f"{field}["):
-                    if offset:
-                        index, _, suffix = pointer[len(field) + 1 :].partition("]")
-                        pointer = f"{field}[{int(index) + offset}]{suffix}"
-                    origins[pointer] = Origin(origin.path, origin.line, origin.column, pointer)
-                elif pointer.startswith(f"{field}."):
-                    origins[pointer] = origin
-        return Decl(family, previous.scope, MappingProxyType(values), origins)
+                    elif (pointer == field or pointer.startswith(f"{field}.")) and pointer not in origins:
+                        origins[pointer] = origin
+        return Decl(first.family, first.scope, MappingProxyType(values), origins)
 
     def _index_origins(self, declaration: Decl[Mapping[str, Any]], key: str) -> None:
         self.source_map.add(key, declaration.origin)
@@ -633,7 +736,8 @@ class DeclarationStore:
                 if issue["type"] == "missing" and len(segments) == 1 and family.merge is not None and segments[0] in family.merge.keyed:
                     continue  # Refused per fragment at discovery, naming the fragment.
                 pointer = validation_pointer(payload, segments, issue)
-                display = pointer
+                authored = declaration.authored_pointer(pointer)
+                display = authored
                 if family.key == "arena":
                     # Keep the selected placement tag in the message. The YAML
                     # pointer skips it because it is a value, not a field name.
@@ -649,10 +753,15 @@ class DeclarationStore:
                             message += ". Replace profiles with kind: item groups named by the item type id and declare their members there"
                         case ("items", "max_items_per_agent"):
                             message += ". Declare collection members on groups and set arena_capacity, projection and actions in items"
+                origin = declaration.at(pointer)
                 self.errors.add(
-                    f"Invalid {family.key} declaration ({display or family.key}): {message}",
-                    code=code,
-                    location=declaration.at(pointer).location,
+                    CompilationMessage(
+                        code=code,
+                        message=f"Invalid {family.key} declaration ({display or family.key}): {message}",
+                        location=origin.location,
+                        field_path=f"{declaration.key}:{authored}" if authored else declaration.key,
+                        column=origin.column,
+                    )
                 )
             return None
         loaded = Decl(family, declaration.scope, value, declaration.origins)

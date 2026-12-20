@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import enum
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from townlet.config.effects_config import EffectScope
@@ -108,9 +108,12 @@ class CommandNode:
     delay_ticks_ast: Any | None = None
     delay_commands: Sequence[CommandNode] = ()
 
+    # Runtime-only operand addresses. Rebuilt from the checked programs on cache load.
+    draw_sites: Mapping[str, str] = field(default_factory=dict, metadata={"identity": False})
+
     def __post_init__(self) -> None:
-        for field in ("then_commands", "else_commands", "body", "default_commands", "parallel_commands", "delay_commands"):
-            object.__setattr__(self, field, tuple(getattr(self, field)))
+        for name in ("then_commands", "else_commands", "body", "default_commands", "parallel_commands", "delay_commands"):
+            object.__setattr__(self, name, tuple(getattr(self, name)))
         object.__setattr__(self, "cases", tuple((when, tuple(body)) for when, body in self.cases))
         if self.case_asts is not None:
             object.__setattr__(self, "case_asts", tuple((when, tuple(body)) for when, body in self.case_asts))

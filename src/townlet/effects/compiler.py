@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 from townlet.config.effects_config import EffectScope
@@ -11,6 +12,7 @@ from townlet.effects.catalog import DurationProgram
 from townlet.effects.command_context import LET_TYPES, bind_loop_source, delay_body_context, let_names, loop_body_context, with_let
 from townlet.effects.schema import OBJECT_WRITES, CommandNode, CommandType
 from townlet.effects.sites import CommandSite, admits
+from townlet.identity import identity
 from townlet.vfs.namespace import (
     ANY_ITEM,
     EFFECT_DURATION,
@@ -24,6 +26,8 @@ from townlet.vfs.namespace import (
 )
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.checked import Expr, Origin, check_expr
+from townlet.world.expression.functions import REQUIRES_RANDOM
+from townlet.world.expression.proofs import calls_requiring
 from townlet.world.expression.references import ENTITY_NAMES, RESERVED_NAMES
 from townlet.world.expression.type_checker import TypeCheckError
 
@@ -71,6 +75,32 @@ class CommandCompileError(TypeCheckError):
         return "".join(f".{segment}" for segment in self.path)
 
 
+@dataclass(frozen=True)
+class _DrawSites:
+    """The logical route through one pipeline, independent of its file and list positions.
+
+    Only equivalent operands on that route share an occurrence counter. Use the checked
+    operand before inlining so a large shared expression graph is never re-expanded here.
+    """
+
+    route: str
+    occurrences: Counter[str]
+
+    def branch(self, *parts: object) -> _DrawSites:
+        return _DrawSites(identity((self.route, *parts)), self.occurrences)
+
+    def next(self, *parts: object) -> str:
+        key = identity((self.route, *parts))
+        ordinal = self.occurrences[key]
+        self.occurrences[key] += 1
+        return f"{key}/{ordinal}"
+
+    def expression(self, role: str, expr: Expr, *parts: object) -> dict[str, str]:
+        if not calls_requiring(expr.ast, REQUIRES_RANDOM):
+            return {}
+        return {role: self.next(role, *parts, expr.ast)}
+
+
 class CommandCompiler:
     """Compile command pipelines: every path and expression resolves through the one resolver."""
 
@@ -101,6 +131,11 @@ class CommandCompiler:
         self.time_enabled = time_enabled
         self.expressions = expressions
         self.checked: Mapping[str, Expr] | None = None
+        self.begin_pipeline("engine")
+
+    def begin_pipeline(self, *owner: str) -> None:
+        """Bind one semantic owner and hook for all addresses in the command tree."""
+        self._sites = _DrawSites(identity(owner), Counter())
 
     @classmethod
     def for_effect_scope(
@@ -165,7 +200,10 @@ class CommandCompiler:
         """Apply the same variable inlining as the effect's command operands."""
         expr = self._checked(text, EFFECT_DURATION.with_item(self.context.item), origin)
         ast, _ = self._lower(expr)
-        return DurationProgram(ast, f"{expr.origin.location} effect {effect_id!r} duration (positive integer ticks)")
+        draw_site = None
+        if calls_requiring(expr.ast, REQUIRES_RANDOM):
+            draw_site = identity(("effect", effect_id, "duration"))
+        return DurationProgram(ast, f"{expr.origin.location} effect {effect_id!r} duration (positive integer ticks)", draw_site)
 
     def compile_command(self, node: CommandNode) -> CommandNode:
         """Compile and validate command.
@@ -183,7 +221,7 @@ class CommandCompiler:
 
     def compile_at(self, node: CommandNode, origin: str, binding: ReadContext) -> CommandNode:
         """Compile the command at ``origin`` under ``binding`` (``binding_after`` the command before it)."""
-        return self._compile_command(node, binding, origin)
+        return self._compile_command(node, binding, origin, self._sites)
 
     def binding_after(self, node: CommandNode, binding: ReadContext, origin: str) -> ReadContext:
         """The binding of the command after ``node`` (authored at ``origin``) in its list: a ``let``
@@ -197,16 +235,18 @@ class CommandCompiler:
         assert node.path is not None and node.value_expr is not None
         return with_let(binding, node.path, self._checked(node.value_expr, binding, f"{origin}.value").type)
 
-    def _compile_child(self, node: CommandNode, binding: ReadContext, origin: str, segment: str) -> CommandNode:
+    def _compile_child(self, node: CommandNode, binding: ReadContext, origin: str, segment: str, sites: _DrawSites) -> CommandNode:
         """Compile a nested command on its own; a refusal carries its authored path (``parallel[1]``)."""
         try:
-            return self._compile_command(node, binding, f"{origin}.{segment}")
+            return self._compile_command(node, binding, f"{origin}.{segment}", sites)
         except CommandCompileError as exc:
             raise CommandCompileError(str(exc), (segment, *exc.path)) from exc
         except TypeCheckError as exc:
             raise CommandCompileError(str(exc), (segment,)) from exc
 
-    def _compile_children(self, nodes: Sequence[CommandNode], binding: ReadContext, origin: str, segment: str) -> list[CommandNode]:
+    def _compile_children(
+        self, nodes: Sequence[CommandNode], binding: ReadContext, origin: str, segment: str, sites: _DrawSites
+    ) -> list[CommandNode]:
         """Compile a nested list; a refusal carries the child's authored path (``then[1]``)."""
         compiled: list[CommandNode] = []
         for index, node in enumerate(nodes):
@@ -214,7 +254,7 @@ class CommandCompiler:
             try:
                 if node.type == CommandType.REMOVE_ITEM and index + 1 != len(nodes):
                     raise TypeCheckError(_REMOVAL_ORDER)
-                compiled.append(self._compile_command(node, binding, f"{origin}.{child}"))
+                compiled.append(self._compile_command(node, binding, f"{origin}.{child}", sites))
             except CommandCompileError as exc:
                 raise CommandCompileError(str(exc), (child, *exc.path)) from exc
             except TypeCheckError as exc:
@@ -222,7 +262,7 @@ class CommandCompiler:
             binding = self._after(node, binding, f"{origin}.{child}")
         return compiled
 
-    def _compile_command(self, node: CommandNode, binding: ReadContext, origin: str) -> CommandNode:
+    def _compile_command(self, node: CommandNode, binding: ReadContext, origin: str, sites: _DrawSites) -> CommandNode:
         node = bind_loop_source(node, self.namespace)
         if node.type in OBJECT_WRITES:
             _check_object_write(node, binding, self.namespace)
@@ -248,13 +288,18 @@ class CommandCompiler:
             if value_type != target_type:
                 raise TypeCheckError(f"Type mismatch for path '{path}': expected {target_type}, got {value_type}")
 
-            return replace(node, path=path, value_ast=value_ast, value_expr=None)
+            return replace(
+                node, path=path, value_ast=value_ast, value_expr=None, draw_sites=sites.expression("value", checked_expr, node.type, path)
+            )
 
         elif node.type == CommandType.LET:
             assert node.path is not None and node.value_expr is not None
             # The expression stage has refused a let whose value is not a number or a bool.
-            value_ast, _ = self._lower(self._checked(node.value_expr, binding, f"{origin}.value"))
-            return replace(node, value_ast=value_ast, value_expr=None)
+            checked_expr = self._checked(node.value_expr, binding, f"{origin}.value")
+            value_ast, _ = self._lower(checked_expr)
+            return replace(
+                node, value_ast=value_ast, value_expr=None, draw_sites=sites.expression("value", checked_expr, node.type, node.path)
+            )
 
         elif node.type == CommandType.SPAWN_EFFECT:
             if node.effect_id is None:
@@ -276,7 +321,9 @@ class CommandCompiler:
                         f"spawn_effect target expression must be an int or a reference, got {target_type} for '{node.target_expr}'"
                     )
 
-                return replace(node, target_ast=target_ast, target_expr=None)
+                return replace(
+                    node, target_ast=target_ast, target_expr=None, draw_sites=sites.expression("target", target_expr, node.effect_id)
+                )
             return replace(node, target_expr=None)
 
         elif node.type == CommandType.SAMPLE:
@@ -327,6 +374,8 @@ class CommandCompiler:
                 raise TypeCheckError(f"SAMPLE target '{store_path}' expects type {target_type}, got {expected_type}")
 
             param_asts: dict[str, Any] = {}
+            sample_site = sites.next("sample", dist, store_path)
+            draws = {"result": sample_site}
             for name, raw_val in params.items():
                 if dist == "categorical" and name == "probs":
                     if not isinstance(raw_val, (list, tuple)):
@@ -335,6 +384,8 @@ class CommandCompiler:
                     for idx, prob in enumerate(raw_val):
                         expr = prob if isinstance(prob, str) else str(prob)
                         checked_expr = self._checked(expr, binding, f"{origin}.params.{name}[{idx}]")
+                        if calls_requiring(checked_expr.ast, REQUIRES_RANDOM):
+                            draws[f"probs[{idx}]"] = f"{sample_site}/probs/{idx}"
                         ast, prob_type = self._lower(checked_expr)
                         if prob_type not in {"int", "float"}:
                             raise TypeCheckError(f"categorical probs[{idx}] must be numeric, got {prob_type}")
@@ -344,12 +395,14 @@ class CommandCompiler:
 
                 expr = raw_val if isinstance(raw_val, str) else str(raw_val)
                 checked_expr = self._checked(expr, binding, f"{origin}.params.{name}")
+                if calls_requiring(checked_expr.ast, REQUIRES_RANDOM):
+                    draws[name] = f"{sample_site}/{name}"
                 ast, arg_type = self._lower(checked_expr)
                 if arg_type not in {"int", "float"}:
                     raise TypeCheckError(f"SAMPLE param '{name}' must be numeric, got {arg_type}")
                 param_asts[name] = ast
 
-            return replace(node, sample_store_path=store_path, sample_param_asts=param_asts, sample_params=None)
+            return replace(node, sample_store_path=store_path, sample_param_asts=param_asts, sample_params=None, draw_sites=draws)
 
         elif node.type == CommandType.IF:
             # Validate required fields are present
@@ -367,8 +420,13 @@ class CommandCompiler:
                 node,
                 condition_ast=cond_ast,
                 condition_expr=None,
-                then_commands=self._compile_children(node.then_commands, binding, origin, "then"),
-                else_commands=self._compile_children(node.else_commands, binding, origin, "else"),
+                draw_sites=sites.expression("condition", checked_expr),
+                then_commands=self._compile_children(
+                    node.then_commands, binding, origin, "then", sites.branch("if", checked_expr.ast, "then")
+                ),
+                else_commands=self._compile_children(
+                    node.else_commands, binding, origin, "else", sites.branch("if", checked_expr.ast, "else")
+                ),
             )
 
         elif node.type == CommandType.FOR_EACH:
@@ -384,10 +442,15 @@ class CommandCompiler:
             # If an explicit collection expression is provided, parse/type-check it and
             # skip resolver validation. Otherwise, validate resolver name.
             coll_ast = None
+            draws = {}
+            loop = sites.branch("for_each", node.collection)
             if has_collection_expr:
                 coll_expr = node.collection_expr
                 assert coll_expr is not None
-                coll_ast, _ = self._lower(self._checked(coll_expr, binding, f"{origin}.for_each"))
+                checked_expr = self._checked(coll_expr, binding, f"{origin}.for_each")
+                coll_ast, _ = self._lower(checked_expr)
+                draws = sites.expression("collection", checked_expr)
+                loop = sites.branch("for_each", checked_expr.ast)
             elif has_collection:
                 if node.collection in REFUSED_COLLECTIONS:
                     raise TypeCheckError(REFUSED_COLLECTIONS[node.collection])
@@ -395,8 +458,8 @@ class CommandCompiler:
                 body_binding = loop_body_context(node, binding, self.namespace)
             except ValueError as exc:
                 raise TypeCheckError(str(exc)) from exc
-            nested = self._compile_children(node.body, body_binding, origin, "do")
-            return replace(node, collection_ast=coll_ast, collection_expr=None, body=nested)
+            nested = self._compile_children(node.body, body_binding, origin, "do", loop)
+            return replace(node, collection_ast=coll_ast, collection_expr=None, body=nested, draw_sites=draws)
 
         elif node.type == CommandType.SWITCH:
             if node.switch_expr is None:
@@ -404,6 +467,8 @@ class CommandCompiler:
 
             checked_expr = self._checked(node.switch_expr, binding, f"{origin}.switch")
             switch_ast, switch_type = self._lower(checked_expr)
+            switch = sites.branch("switch", checked_expr.ast)
+            draws = sites.expression("selector", checked_expr)
 
             compiled_cases: list[tuple[Any, list[CommandNode]]] = []
             for case_index, (when_expr, body) in enumerate(node.cases or []):
@@ -413,7 +478,11 @@ class CommandCompiler:
                 when_ast, when_type = self._lower(checked_expr)
                 if when_type != switch_type:
                     raise TypeCheckError(f"SWITCH case type mismatch: switch is {switch_type}, case is {when_type}")
-                compiled_body = self._compile_children(body, binding, origin, f"cases[{case_index}].do")
+                if calls_requiring(checked_expr.ast, REQUIRES_RANDOM):
+                    draws[f"case[{case_index}]"] = switch.next("when", checked_expr.ast)
+                compiled_body = self._compile_children(
+                    body, binding, origin, f"cases[{case_index}].do", switch.branch("when", checked_expr.ast)
+                )
                 compiled_cases.append((when_ast, compiled_body))
 
             return replace(
@@ -422,7 +491,8 @@ class CommandCompiler:
                 switch_expr=None,
                 cases=(),
                 case_asts=compiled_cases,
-                default_commands=self._compile_children(node.default_commands, binding, origin, "default"),
+                draw_sites=draws,
+                default_commands=self._compile_children(node.default_commands, binding, origin, "default", switch.branch("default")),
             )
 
         elif node.type == CommandType.PARALLEL:
@@ -469,7 +539,8 @@ class CommandCompiler:
             return replace(
                 node,
                 parallel_commands=[
-                    self._compile_child(branch, binding, origin, f"parallel[{index}]") for index, branch in enumerate(branches)
+                    self._compile_child(branch, binding, origin, f"parallel[{index}]", sites.branch("parallel"))
+                    for index, branch in enumerate(branches)
                 ],
             )
 
@@ -491,7 +562,10 @@ class CommandCompiler:
                 node,
                 delay_ticks_ast=ticks_ast,
                 delay_ticks_expr=None,
-                delay_commands=self._compile_children(node.delay_commands, delay_body_context(binding), origin, "do"),
+                draw_sites=sites.expression("ticks", checked_expr),
+                delay_commands=self._compile_children(
+                    node.delay_commands, delay_body_context(binding), origin, "do", sites.branch("delay", checked_expr.ast)
+                ),
             )
 
         elif node.type == CommandType.SPAWN_ITEM:
@@ -501,7 +575,9 @@ class CommandCompiler:
                 raise TypeCheckError(f"SPAWN_ITEM '{node.item_type}' requires a declared quantity >= 1, got {node.quantity}")
 
             child = replace(binding, item=ItemBinding.of_profile(node.item_type))
-            node = replace(node, body=self._compile_children(node.body, child, origin, "do"))
+            node = replace(
+                node, body=self._compile_children(node.body, child, origin, "do", sites.branch("spawn_item", node.item_type, node.position))
+            )
             # Validate position expression if provided (not simple "random"/"self"/"target")
             if node.position_expr is not None and node.position_expr not in _POSITION_OPERANDS:
                 position_ast, _ = self._lower(self._checked(node.position_expr, binding, f"{origin}.position"))
@@ -589,6 +665,9 @@ class CommandListChecker:
         self.refuse = refuse
         self.locate = locate
         self.site = site
+        # Command bodies can be discarded by the enclosing selector. Keep
+        # its origin alongside the expression's own guards during checking.
+        self.guards: list[tuple[str, bool] | None] = []
 
     def check_list(self, nodes: Sequence[CommandNode], prefix: str, binding: ReadContext) -> None:
         lets: dict[str, str] = {}
@@ -625,9 +704,18 @@ class CommandListChecker:
             namespace = namespace.for_write(node.path)
         for key, text in self._operands(node, origin):
             self._operand(key, text, binding, lets, namespace)
+        for index, (when, _) in enumerate(node.cases):
+            # First-match dispatch may never reach a later test.
+            if index:
+                self.guards.append(None)
+            self._operand(f"{origin}.cases[{index}].when", when, binding, lets, namespace)
+            if index:
+                self.guards.pop()
         if node.type == CommandType.LET:
             binding = self._let(node, origin, binding, lets, bound)
         for suffix, body, delayed in _nested(node):
+            if not body:
+                continue
             if delayed:
                 self._list(body, f"{origin}.{suffix}", delay_body_context(binding), lets, {})
             else:
@@ -640,7 +728,13 @@ class CommandListChecker:
                         continue
                 elif node.type == CommandType.SPAWN_ITEM and node.item_type is not None:
                     child = replace(binding, item=ItemBinding.of_profile(node.item_type))
+                if node.type == CommandType.IF:
+                    self.guards.append((f"{origin}.if", suffix == "then"))
+                elif node.type == CommandType.SWITCH:
+                    self.guards.append(None)
                 self._list(body, f"{origin}.{suffix}", child, lets, bound)
+                if node.type in (CommandType.IF, CommandType.SWITCH):
+                    self.guards.pop()
         for index, branch in enumerate(node.parallel_commands or ()):
             branch_origin = f"{origin}.parallel[{index}]"
             if branch.type == CommandType.LET:
@@ -707,5 +801,4 @@ class CommandListChecker:
                     found.extend((f"{origin}.params.{name}[{index}]", str(probability)) for index, probability in enumerate(value))
             else:
                 found.append((f"{origin}.params.{name}", str(value)))
-        found.extend((f"{origin}.cases[{index}].when", when) for index, (when, _) in enumerate(node.cases))
         return found

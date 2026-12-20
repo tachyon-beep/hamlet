@@ -253,18 +253,20 @@ def _split_variables(pack: Path, first: str, second: str) -> tuple[Path, Path]:
     moved = text[start:]
     main.write_text(
         text[:start] + "  - id: counter\n    type: scalar\n    expression: null\n    readable_by: [engine]\n    writable_by: [engine]\n"
-        "    initial_value: 0.0\n    exposed_to: []\n    lifetime: episode\n    bounds: null\n"
+        "    initial_value: 0.0\n    exposed_to: []\n    lifetime: episode\n    bounds: null\n  fragment_order: {declarations: 1}\n"
     )
     _set_traits(main, first)
     other = pack / "z_variables.yaml"
-    other.write_text(f"variables:\n  version: '1.0'\n  {second}\n  declarations:\n{moved}")
+    other.write_text(f"variables:\n  version: '1.0'\n  {second}\n  fragment_order: {{declarations: 2}}\n  declarations:\n{moved}")
     return main, other
 
 
 def test_fragments_merge_traits_by_role_and_resolve_across_fragments(tmp_path):
     pack = _copy(tmp_path, EFFECTS_PACK)
-    _split_variables(pack, "traits: {vital: [counter, day_phase]}", "traits: {clock: [day_phase, counter]}")
-    _compile(pack)
+    _, second = _split_variables(pack, "traits: {vital: [counter, day_phase]}", "traits: {clock: [day_phase, counter]}")
+    original = _compile(pack)
+    second.rename(pack / "a_variables.yml")
+    assert _compile(pack).variables_hash == original.variables_hash
 
 
 def test_a_role_declared_in_two_fragments_is_refused_naming_both(tmp_path):

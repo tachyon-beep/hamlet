@@ -263,6 +263,7 @@ def test_split_catalog_collision_uses_identifier_lines_even_when_they_are_not_fi
     pack = _pack(tmp_path)
     path = pack / "levels/L0_test/rules.yaml"
     _change(path, "- id: move_cost\n    priority: null", "- priority: null\n    id: move_cost")
+    path.write_text(path.read_text() + "\n  fragment_order: {rules: 0}\n")
     other = path.with_name("second.yml")
     other.write_text("""rules:
   version: '1.0'
@@ -280,6 +281,7 @@ def test_split_catalog_collision_uses_identifier_lines_even_when_they_are_not_fi
       phase: null
       clamp: null
       telemetry_label: null
+  fragment_order: {rules: 1}
 """)
     (issue,) = _refusal(pack).issues
     assert (issue.code, issue.location) == (ErrorCode.DECLARATION_COLLISION, f"{other}:5")
@@ -475,7 +477,10 @@ def test_success_advisories_preserve_locations_on_a_cache_hit(tmp_path: Path, ca
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     compiler = UniverseCompiler()
     first = compiler.compile(pack)
-    notices = errors.compilation_advisories(first, compiler.source_map)
+    diagnostics = errors.compilation_advisories(first, compiler.source_map)
+    estimates = [issue for issue in diagnostics if issue.code == ErrorCode.RESOURCE_ESTIMATE]
+    assert len(estimates) == len(first.available_levels) and all(issue.severity == "hint" for issue in estimates)
+    notices = [issue for issue in diagnostics if issue.code != ErrorCode.RESOURCE_ESTIMATE]
     assert notices and all(issue.severity == "warning" and issue.suggested_edit is None for issue in notices)
     assert all(issue.help_ref == "docs/compiler-diagnostics.md#token-encoding" for issue in notices)
     assert {issue.code for issue in notices} == {ErrorCode.TOKEN_BINDING_DEGRADED, ErrorCode.TOKEN_CENSUS}
@@ -488,7 +493,7 @@ def test_success_advisories_preserve_locations_on_a_cache_hit(tmp_path: Path, ca
         second = compiler.compile(pack)
     assert "Loading compiled universe from cache" in caplog.text
     assert [message for message in caplog.messages if message.startswith("Stage ")] == [CompilationStage.PREFLIGHT.label]
-    assert errors.compilation_advisories(second, compiler.source_map) == notices
+    assert errors.compilation_advisories(second, compiler.source_map) == diagnostics
 
 
 def test_first_stage_is_logged_even_on_a_preflight_failure(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:

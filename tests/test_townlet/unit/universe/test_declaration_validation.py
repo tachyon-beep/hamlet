@@ -32,7 +32,9 @@ def test_malformed_fragmented_item_group_reports_its_own_origin(tmp_path, filena
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack)
     malformed = pack / filename
-    malformed.write_text("groups:\n  groups:\n    - bad: value\n  traits: {}\n  member_traits: {}\n")
+    groups = pack / "groups.yaml"
+    groups.write_text(groups.read_text() + "\n  fragment_order: {groups: 1}\n")
+    malformed.write_text("groups:\n  groups:\n    - bad: value\n  traits: {}\n  member_traits: {}\n  fragment_order: {groups: 2}\n")
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(pack, use_cache=False)
     issue = next(issue for issue in caught.value.issues if issue.code == ErrorCode.LOAD_ERROR and ".bad" in issue.message)

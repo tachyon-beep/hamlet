@@ -5,15 +5,12 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
-import sys
 from pathlib import Path
 
 import msgpack  # type: ignore[import]
 import numpy
-import pydantic
 import pydantic_core
 import pyparsing
-import torch
 import yaml
 
 from townlet.config.arena_config import BoxZone, GridArena
@@ -85,7 +82,7 @@ from .validation.semantics import grid_zone_error, validate_level_actions, valid
 
 logger = logging.getLogger(__name__)
 
-COMPILER_VERSION = "0.1.0"
+COMPILER_VERSION = "0.2.0"
 
 
 def _write_ref_location(ref: tuple[str, str | int, int], raw: ParsedPack, level_name: str) -> str:
@@ -152,6 +149,10 @@ class UniverseCompiler:
 
     def compile(self, experiment_dir: Path, *, use_cache: bool = True, write_cache: bool = True) -> CompiledUniverse:
         """Compile every level of a pack, optionally reading but never writing when write_cache is false."""
+        return self._compile_declarations(self._preflight(experiment_dir), use_cache=use_cache, write_cache=write_cache)
+
+    def _preflight(self, experiment_dir: Path) -> DeclarationStore:
+        """Capture the declarations used for level selection, provenance and lowering."""
         self.source_map = None
         self._log_stage(CompilationStage.PREFLIGHT)
         experiment_dir = Path(experiment_dir).resolve()
@@ -163,6 +164,10 @@ class UniverseCompiler:
         # and the declaration comparison both use this same snapshot.
         declarations = DeclarationStore.discover(experiment_dir)
         self.source_map = declarations.source_map
+        return declarations
+
+    def _compile_declarations(self, declarations: DeclarationStore, *, use_cache: bool, write_cache: bool) -> CompiledUniverse:
+        experiment_dir = declarations.experiment_dir
 
         # Optional cache fast-path. The artifact is content-addressed: its file name is
         # derived from the provenance of everything it depends on, one file per pack.
@@ -287,7 +292,11 @@ class UniverseCompiler:
         self._log_stage(CompilationStage.EMIT)
         if use_cache:
             current = DeclarationStore.discover(experiment_dir)
-            if current.document_text != declarations.document_text or current.config_mtime != declarations.config_mtime:
+            if (
+                current.document_text != declarations.document_text
+                or current.level_names != declarations.level_names
+                or current.config_mtime != declarations.config_mtime
+            ):
                 raise CompilationError(
                     CompilationStage.EMIT.label,
                     [
@@ -689,16 +698,17 @@ class UniverseCompiler:
         """Stage 8 – emit the compiled artifact and persist cache."""
         compiled = CompiledUniverse(
             metadata=universe_metadata,
-            family_values=raw.family_values,
-            family_hashes=hashes,
-            compiled_vfs_profiles=compiled_vfs_profiles,
-            compiled_effect_catalog=compiled_effect_catalog,
-            effect_expressions=effect_expressions,
-            effect_commands=effect_commands,
-            vfs_history_spec=vfs_history_spec or None,
-            vfs_evaluation_marks=vfs_evaluation_marks,
+            source_map=raw.source_map,
+            _family_values=raw.family_values,
+            _family_hashes=hashes,
+            _compiled_vfs_profiles=compiled_vfs_profiles,
+            _compiled_effect_catalog=compiled_effect_catalog,
+            _effect_expressions=effect_expressions,
+            _effect_commands=effect_commands,
+            _vfs_history_spec=vfs_history_spec or None,
+            _vfs_evaluation_marks=vfs_evaluation_marks,
             experiment_dir=experiment_dir,
-            all_levels=all_levels,
+            _all_levels=all_levels,
         )
         if write_cache:
             # A failed cache write fails the compile. The user asked for an artifact;
@@ -739,15 +749,16 @@ class UniverseCompiler:
         that touches no source does not), and the interpreter/dependency versions.
         """
         config_hash = declarations.config_hash()
+        versions = self._metadata_compiler.provenance_versions()
         provenance = identity(
             {
                 "config_hash": config_hash,
                 "experiment_dir": str(declarations.experiment_dir.resolve()),
-                "compiler_version": COMPILER_VERSION,
+                "compiler_version": versions["compiler_version"],
                 "source_digest": self._compute_package_source_digest(),
-                "python": sys.version.split()[0],
-                "torch": torch.__version__,
-                "pydantic": pydantic.__version__,
+                "python": versions["python_version"],
+                "torch": versions["torch_version"],
+                "pydantic": versions["pydantic_version"],
                 "pydantic_core": pydantic_core.__version__,
                 "pyyaml": yaml.__version__,
                 "pyparsing": pyparsing.__version__,
@@ -787,6 +798,9 @@ class UniverseCompiler:
         elif meta.provenance_id != provenance_id:
             # provenance_id folds in config_hash, so it is only informative when the content matches.
             reasons.append("compiler provenance changed (pack path, townlet source, compiler, Python or dependency version)")
+        for field, expected in self._metadata_compiler.provenance_versions().items():
+            if getattr(meta, field) != expected:
+                reasons.append(f"metadata.{field} differs from current compiler provenance ({expected})")
         if meta.config_mtime < declarations.config_mtime:
             reasons.append("a pack file was modified after compile")
         if not reasons:
@@ -801,7 +815,7 @@ class UniverseCompiler:
         """Compare the declarations themselves, including fields outside the runtime hashes."""
 
         def check_origins(expressions: dict[str, Expr]) -> None:
-            # A standalone artifact can verify the expression proof, but only the pack has the source marks.
+            # Only a matching current pack can verify recorded locations.
             for site, expr in expressions.items():
                 stored = expr.origin
                 expected = expression_origin(declarations.source_map, declarations.experiment_dir, site)
@@ -838,6 +852,11 @@ class UniverseCompiler:
                 field_name=f"all_levels.{name}",
             )
             check_origins(cached.level_expressions)
+        if (
+            compiled.source_map.origins != declarations.source_map.origins
+            or compiled.source_map.fragment_order != declarations.source_map.fragment_order
+        ):
+            raise ValueError("Compiled source_map disagrees with the pack's declaration or ordering origins")
 
     def _cache_directory_for(self, config_dir: Path) -> Path:
         """Return the cache directory path for a config pack."""

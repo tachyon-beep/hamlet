@@ -32,6 +32,7 @@ from townlet.config.world_roster import (
     world_execution_identity,
 )
 from townlet.device import process_device
+from townlet.effects.streams import COMMAND_DRAW_DOMAIN
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.identity import identity
 from townlet.training.load_modes import (
@@ -85,8 +86,9 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 34: the level's binding degradations (`degraded:` lines) are recorded, never compared.
 # 35: the trained level is stamped as `level_name` (was `primary_level`); there is no primary level.
 # 36: the 0.2.1 schema migration changes the level, Q head and token identities together.
-# Format 37 stamps groups in place of the former environment family.
-CHECKPOINT_FORMAT_VERSION = 37
+# 37: groups in place of the former environment family.
+# 38: command draws are scoped by event. The accepted VFS context restores their episode binding.
+CHECKPOINT_FORMAT_VERSION = 38
 
 
 class _NonFailureHorizonVerdict(TypedDict):
@@ -115,6 +117,7 @@ _DEMO_RUNTIME_KEYS = frozenset(
         "curriculum_state",
         "vfs_persistent_state",
         "vfs_random_state",
+        "command_draw_domain",
         "agent_ids",
         "epsilon",
         "completed_live_agent_steps",
@@ -220,9 +223,15 @@ def _validate_checkpoint_format_version(checkpoint: Mapping[str, Any]) -> None:
     if type(version) is not int or version != CHECKPOINT_FORMAT_VERSION:
         raise ValueError(
             f"Unsupported checkpoint version: {version}\nExpected version {CHECKPOINT_FORMAT_VERSION}. "
-            "The 0.2.1 migration replaces curriculum_hash with level_hash and changes Q head and token identities. "
-            "Please retrain from scratch."
+            "The current format requires event-scoped command draws and consumer-snapshot VFS expressions. "
+            "Use the matching version to inspect the original run. Please retrain from scratch."
         )
+
+
+def _validate_command_domain(checkpoint: Mapping[str, Any]) -> None:
+    domain = checkpoint.get("command_draw_domain")
+    if type(domain) is not str or domain != COMMAND_DRAW_DOMAIN:
+        raise ValueError(f"Checkpoint command_draw_domain {domain!r} is incompatible. Expected {COMMAND_DRAW_DOMAIN!r}.")
 
 
 def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
@@ -240,6 +249,7 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
             "This checkpoint payload is no longer supported; retrain from scratch."
         )
 
+    _validate_command_domain(checkpoint)
     check_run_id(checkpoint["run_id"])
     if type(checkpoint["run_identity"]) is not dict:
         raise ValueError("checkpoint run_identity must be a serialized record")
@@ -427,6 +437,7 @@ def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUnive
     checkpoint["agent_state_names"] = list(agent_state_roster(level.vfs_variables))
     checkpoint["observation_schema_hash"] = level.observation_schema_hash
     checkpoint["vfs_hash"] = level.vfs_hash
+    checkpoint["command_draw_domain"] = COMMAND_DRAW_DOMAIN
     # The two TokenSpec hashes ARE the observation identity since the unit-3 cut.
     # `token_type_schema_hash` is the token-net transfer contract (payload-schema
     # contents, MAX_POSITION_RANK, VALUE_BLOCK_WIDTH via the feature names);
@@ -547,7 +558,7 @@ def assert_checkpoint_dimensions(
 
 def _family_digest(universe: CompiledUniverse, level_name: str, field: CheckpointField) -> str | None:
     if field.stored_at_level:
-        return universe.get_level(level_name).family_hashes[field.key]
+        return universe.family_hashes_for_level(level_name)[field.key]
     return universe.family_hashes[field.key]
 
 
@@ -682,6 +693,7 @@ def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: Compiled
     Returns True when the checkpoint may be resumed. Every mismatch raises ValueError.
     """
     _validate_checkpoint_format_version(checkpoint)
+    _validate_command_domain(checkpoint)
     if universe is None:
         raise ValueError("universe parameter cannot be None - compiled universe required for identity validation")
 
@@ -1286,9 +1298,9 @@ def _validate_source(checkpoint: Any, *, run_id: str) -> CheckpointBoundary:
             num_agents=len(roster.world_ids),
         )
         validate_demo_continuation_fields(checkpoint)
-        rng = checkpoint["native_boundary"]["rng_state"]
+        rng = checkpoint["native_boundary"].get("rng_state")
         if not isinstance(rng, dict) or not isinstance(rng.get("torch_cuda"), dict):
-            raise ValueError("malformed native RNG device mapping")
+            raise ValueError("malformed native RNG device mapping in checkpoint rng_state")
         validate_demo_native_boundary(checkpoint, cuda_devices=tuple(rng["torch_cuda"]))
         pop = checkpoint["population_state"]
         child_identity = pop["universe_metadata"]

@@ -227,7 +227,8 @@ def test_scores_require_the_original_world_order_and_membership(pack, worlds):
 def test_check_rejects_a_missing_stamped_declaration_before_an_episode_finishes(pack):
     copy(EXAMPLE, pack)
     compiled = compile_pack(pack)
-    compiled.get_level(LEVEL).family_values["measures"] = None
+    # Public level views are detached. Simulate an internal stamp mismatch.
+    compiled._all_levels[LEVEL].family_values["measures"] = None
     with pytest.raises(ValueError, match="measures_hash"):
         check(compiled, level_name=LEVEL, ticks=1, seed=7)
 

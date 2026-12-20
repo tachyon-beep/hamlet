@@ -9,19 +9,36 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, m
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.training.load_modes import is_reserved_checkpoint_name
 
+# An unsigned seed must fit both Torch's generator and a MessagePack integer.
+MAX_RUN_SEED = 2**64 - 1
+# Step tensors and SQLite episode counters use signed 64-bit integers.
+MAX_RUN_COUNT = 2**63 - 1
+
+
+def training_world_id(lane: int) -> str:
+    return f"w{lane}"
+
 
 @lru_cache(maxsize=16)
 def _training_roster(worlds: int) -> WorldRosterDeclaration:
     """Share immutable rosters by count, including across levels and identity copies."""
-    return WorldRosterDeclaration(tuple(f"w{lane}" for lane in range(worlds)))
+    return WorldRosterDeclaration(tuple(training_world_id(lane) for lane in range(worlds)))
 
 
 class RunIdentityConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
-    seed: int = Field(ge=0)
-    worlds: StrictInt = Field(gt=0)
-    episodes: int = Field(gt=0)
+    seed: StrictInt = Field(ge=0, le=MAX_RUN_SEED)
+    worlds: StrictInt = Field(gt=0, le=MAX_RUN_COUNT)
+    episodes: StrictInt = Field(gt=0, le=MAX_RUN_COUNT)
+
+    def contains_world(self, world_id: str) -> bool:
+        """Check held-out names exactly without first allocating every training lane."""
+        number = world_id.removeprefix("w")
+        if len(number) > len(str(self.worlds)) or not number.isascii() or not number.isdecimal():
+            return False
+        lane = int(number)
+        return lane < self.worlds and world_id == training_world_id(lane)
 
     @property
     def world_roster(self) -> WorldRosterDeclaration:

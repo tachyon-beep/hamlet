@@ -1,0 +1,336 @@
+# Execution and training recovery review
+
+**20 December 2026** · [Capability map](capability-map.md) · [Three audiences](execution-audience-matrix.md)
+· [0.2.1 findings](execution-gap-analysis.md)
+
+**The bank learner has seen 62 transactions.** You want to stop for
+lunch, come back and train on transaction 63. Another operator wants
+to end training after 62 decisions and score the result. A third
+wants to check the last 30 alerts while training continues. All three
+look at the same instant. Only one intends to finish training.
+
+The execution layer runs the compiled rules, records what each
+participant could see and do, and delivers experience to the right
+learner. It must explain what changed between two decisions, including
+what the learner changed in itself. The [release trials](execution-gap-analysis.md#stopping-at-transaction-62)
+show why a pause, a budget cut and a measurement need separate meanings.
+
+## Decisions from this review
+
+| John’s decision | Consequence | Map |
+| --- | --- | --- |
+| [1 · Save after a complete tick](#save-the-turn-you-just-finished) | Offer both tick and episode saves. Warn about the cost of saving a live world. | TR1, EX3 |
+| [2 · Run a declared set of trials](#run-a-set-of-trials) | Launch variations and training seeds together. Report each attempt and the variation across independent training runs. Primarily for studios and researchers. | EX8, OB4–5 |
+| [3 · Support continuing worlds](#learn-without-resetting-the-world) | Train and report over bounded windows while the world continues. A recurrent learner can use completed history before the world ends. | EX7, BR2, BR14–15 |
+| [4 · Admit recorded external events](#give-the-world-a-recording) | Declare a typed source. VFS uses the arriving events. Preserve their identity, timing and position. | WO7, EX3, TR1 |
+| [5 · Select a checkpoint on validation trials](#choose-which-save-to-test) | Authors can test candidates on practice worlds. Protect the latest recovery save and reserve the common held-out worlds for final comparison. | OB6, OB4–5, TR1 |
+| [6 · Define what counts as an event in VFS](#a-reward-change-without-an-episode-ending) | In a continuing world, advance a gradual reward change over a declared number of ticks or events. The author defines the event and whose activity counts. | EX2, EX5, EX7, TR1 |
+
+These are design commitments. The examples illustrate their consequences.
+The [exit review](recovery-exit.md) identifies the parts required for recovery.
+The [second worker in one world](README.md#first-milestone-after-recovery)
+still comes first after recovery.
+
+## Save the turn you just finished
+
+**Decision 1.** A completed-tick save at transaction 62 must allow
+the next process to begin with transaction 63. The current clean
+shutdown [repeats 30 transactions](execution-gap-analysis.md#stopping-at-transaction-62)
+to reach the same state. For a long simulation the cost of that
+repetition can exceed the cost of a larger save.
+
+An earlier design illustrated a checkpoint at step 500
+(`a800da6a:internal/docs/architecture-archive/hld/03-run-bundles-provenance.md:239–297`).
+[Q34](../../docs/architecture/RUNTIME.md#L487-L496) preserved live
+random state. This decision extends **where a save can be taken**.
+
+- A request during a tick waits for a consistent boundary. Finish
+  the decisions, rule effects, experience and learning due on that
+  tick. Identify the last completed work and the next work due.
+- Include active and already finished worlds, private memories, pending
+  messages, effects, open commitments, unclosed sequences, partial
+  measures, replay, learners, random streams and input positions.
+  Retain the exact [lesson admitted during training](compiler-review.md#a-new-lesson-during-training).
+- Resume without reapplying an action, scoring a shift twice, consuming
+  another event or advancing a schedule. Never manufacture an ending
+  to make a save possible. A crash can only recover the last durable
+  save. Keep the lighter episode save available.
+- Check compatibility before mutation. [Retry and rewind](bac-review.md#what-survives-a-retry--tr1-ex3)
+  remain distinct. A rewind can discard later results. Show that cost
+  before proceeding. Identify changes to the compiled design as a fork.
+
+**If transaction 63 fails**, halt with the failed expression, stack,
+world, tick and relevant values. Preserve the save at 62. A [failure
+report](execution-gap-analysis.md#a-bad-reward-on-transaction-63)
+can explain what happened without crediting the failed turn to the
+learner or counting it as a valid result.
+
+**Acceptance example.** Save a yard with one worker partway through
+a shift and a second waiting for a delayed signal. Compare the next
+payment, delivery, sample and update against uninterrupted play.
+Repeat with one independent world already finished. Match the actual
+state and draw sequence under the same execution conditions. A
+recording alone cannot supply the optimiser and pending work.
+
+## Learn without resetting the world
+
+**Decision 3.** A world can continue for as long as the experiment
+allows. The author can still [stop on a VFS condition](uac-review.md#3-define-stopping-conditions-through-vfs)
+or impose a resource budget. A continuing bank customer can accumulate
+fatigue across days. Measuring one day must leave the next transaction,
+the policy’s memory and the customer’s state intact.
+
+| Boundary | What can change | What stays independent |
+| --- | --- | --- |
+| A worker leaves | Presence and the worker’s final experience under q7 | Other workers can continue, and a whole world need not end. |
+| A declared terminal fires | Record the event and close the affected trajectory. For a true terminal there is no future value to learn from. | BAC calculates reward. Measures decide what was desirable. |
+| A time cap truncates play | Close the sample and retain the real successor for learning where applicable. | A cap carries no verdict. A separate run interruption supplies no invented progress reading. |
+| A reporting window closes | Publish eligible readings and their denominators. | No automatic update, reset, new random stream or change of lesson. |
+| A learning window becomes ready | Use eligible history and score only the selected examples. | A learner can retain context across windows. A window end supplies no terminal signal. |
+| A save completes | Record what can resume. | Schedules advance only on their own declared events. |
+
+A learner with memory may need observations preceding the first scored
+turn. Preserve [history and its starting state](bac-review.md#which-memory-should-the-learner-start-from)
+and the authorised reach of training through that history. Overlapping
+windows may share context. Reusing a scored example for an update
+requires the declared sampling rule. A decision today cannot use
+tomorrow’s events. Bound working history independently of the life
+of the world. [Splitting the bank stream](execution-gap-analysis.md#one-stream-or-four-short-episodes)
+into shorter episodes changes both the inputs and learning opportunities.
+
+## Give the world a recording
+
+**Decision 4.** A studio can replay arrival times from a match. A bank
+prototype can read a fixed sequence of amounts. Declare the fields,
+units, source, order and timing of events. Bind the current event to a
+permitted VFS input. Keep the source and position with the run.
+A shared recording may feed several worlds. Each has its own cursor.
+
+In the [four-transaction example](execution-gap-analysis.md#the-same-events-with-different-actions),
+both policies see 95 on transaction three. One has already alerted twice.
+It earns 0.20 while the other earns 0.70. Replay the amount. Recalculate
+fatigue and reward from each policy’s actions.
+
+| What an author supplies | How to use it |
+| --- | --- |
+| A match log containing arrivals and recorded sales | Offer the arrivals as inputs. Recompute purchases if they depend on the new policy. |
+| A recorded teacher response | Check the student’s [teaching input](compiler-review.md#a-new-lesson-during-training) and objective. A label for training need never enter the acting brain’s observation. |
+| An exact recording for a spectator | Show the recorded result within the captured detail. New actions would produce a different trial. |
+
+Check a known mismatch before launch. Halt with the source, record,
+world, tick and stack if a mismatch emerges later. Make exhaustion of
+the source explicit. Never silently repeat the last row. A standalone
+experiment that depends on a recording must [account for that input](compiler-review.md#what-the-recipient-gets).
+This ruling covers recorded events. It gives Hamlet no responsibility
+for a live game adapter or production data service.
+
+For human teaching examples, use the [separate demonstration recorder](visualisation-review.md#show-a-student-how-to-do-a-shift).
+A [live training feed](visualisation-review.md#follow-a-world-while-it-trains)
+can show a completed tick of a continuing world without ending its episode.
+
+## Run a set of trials
+
+**Decision 2.** This mainly serves game developers and researchers.
+A studio can try two incentives in its miniature, retrain both and
+identify a promising candidate before committing time in the real game.
+A researcher can tell which variation came from training and which
+came from playing a saved policy again. An enthusiast can still press
+play on one world.
+
+The earlier comparison design proposed a declared cohort and spread
+across seeds (`16bc0b2b981:docs/architecture/EXPERIMENTS.md:180–209`).
+[Q20](../../docs/architecture/EXPERIMENTS.md#4-comparing-experiments)
+settled the minimum comparison between two runs. Now the experiment
+can also say which runs Hamlet should carry out.
+
+1. **Declare the differences.** Name the alternatives, shared inputs,
+   training seeds, starting models, budgets, evaluation conditions
+   and measures. Expand the trial list before launch. Two rewards
+   and three training seeds make six training runs.
+2. **Show the cost.** Estimate work and storage for the whole list,
+   including validation. Show parallelism, hardware and actual limits
+   again before running. Executing two jobs at a time leaves six jobs.
+   Sharing a learner between jobs would change the experiment.
+3. **Keep each attempt identifiable.** Record effective settings,
+   parent saves, counts of decisions, transitions and updates, cuts,
+   failures and operator interventions. Resume
+   or retry under the original identity checks. Report missing pairs
+   and changed conditions, including manual lessons.
+4. **Pair only what matches.** Compare the same measure on matching
+   conditions. Show per-world readings, differences within each
+   training seed and spread across seeds. Replaying one policy 100
+   times still gives one trained policy. A [change in published
+   information](vfs-review.md#what-did-the-worker-learn) requires its
+   own label. A change in physical rules may require a common test
+   problem before the results can be paired.
+
+In the [six-run example](execution-gap-analysis.md#three-seeds-two-rewards)
+the two policies for seed 42 never alerted. The other pairs differed.
+A low fatigue score alone rewards silence. Show missed important
+transactions alongside fatigue if those are the operator’s concerns.
+[Try one pair in the current release](execution-gap-analysis.md#try-the-seed-43-pair).
+A predeclared set of trials needs no automatic search or choice of winner.
+
+## Choose which save to test
+
+**Decision 5.** A studio training a weak chess opponent might prefer
+a model that gives a child winnable positions over one that wins every
+game. Let the studio choose a measure, test candidate saves on declared
+validation worlds and keep the one that fits. The [older trainer](execution-gap-analysis.md#which-checkpoint-was-best)
+ranked by total reward. That hard-coded preference can answer the
+wrong question.
+
+| Use | What determines the choice |
+| --- | --- |
+| Recovery | The latest safe save, or a deliberate rewind to a verified one |
+| Candidate selection | An authored validation rule applied to named candidates, including how to handle ties and missing readings |
+| Self-play | [Q43](../../docs/architecture/BAC.md#L528-L533) draws uniformly from the last declared number of frozen checkpoints, with a recorded seed |
+| Final evaluation | [Q56](../../docs/architecture/OPEN_QUESTIONS.md#L38-L40) keeps one shared held-out set, separate from training and validation |
+
+For each candidate, keep the checkpoint identity, validation inputs,
+score, selection rule and outcome. A selection should never delete
+the only resumable save. Validation runs should leave the original
+learner, replay and random streams untouched. Preserve a frozen baseline
+so the author can see whether changes in the test itself explain the result.
+
+If the operator turns a failed test into a new lesson, preserve that
+choice. The example is now practice for that student. Disclose the
+reuse and obtain fresh, disjoint evidence before claiming performance
+on unseen cases. [Matching world IDs](../../docs/config-schemas/evaluation.md#pairing-and-isolation)
+alone cannot establish that the underlying examples were unseen.
+
+## Who learns on this tick?
+
+Return to [two workers asking for one shift](schoolyard.md#two-requests-for-one-unit).
+In one yard the workers can compete. In a second copy of the yard a
+worker cannot lose its shift to someone in the first. The two yards
+may still deliberately contribute experience to one learner.
+
+1. **Read and decide.** Bind world, agent, brain copy, model version
+   and memory owner. Use only permitted observations. Training-only
+   information stays outside the acting path. A participant without a
+   turn has no decision due. If a decision is due and no legal action
+   survives, follow the [authorised default and failure rules](bac-review.md#an-author-specified-default-action).
+2. **Resolve the turn.** Preserve proposal, filters, arbitration,
+   attempted action, execution, outcome and delivered reward. Apply
+   contention once within the world. Stop the [movement path](strata-review.md#passing-the-job)
+   when the rules require it. Deliver signals on their declared ticks.
+   Finish a participant’s final transition once and exclude later
+   inactive rows.
+3. **Route the experience.** Keep identity at collection time and
+   permission at sampling time. One student can imitate a proposal,
+   another can learn from the executed action. A third can study saved
+   examples with the teacher absent. Count that work in examples and
+   updates without inventing world actions.
+4. **Update the right components.** Evaluate each authorised VFS weight
+   at its declared time. [A freeze](bac-review.md#does-zero-teaching-weight-pause-the-optimiser)
+   holds learning state even when momentum might still move a component
+   with zero teaching weight. Preserve independent opt-ins for training
+   through a weight and into another learner. Record actual updates.
+5. **Explain the result.** A learner that received no examples, one
+   still waiting for replay, a deliberately frozen model and a trained
+   model that chose to wait are four different outcomes. A spectator
+   needs the version actually used at the decision.
+
+### Count the right work
+
+[Today’s clocks](../../src/townlet/training/clock_ledger.py#L12-L34)
+distinguish batched ticks, eligible transitions, optimiser updates,
+completed batches and curiosity work. With four worlds, a single
+batched tick can supply four transitions. An update every four ticks
+therefore has a different meaning from an update every four examples.
+An [unused budget](execution-gap-analysis.md#a-completed-run-with-no-work)
+should be visible. Preserve the declared unit for exploration, target
+updates, scheduling, self-play and progress. A change in batch size
+can change learning.
+
+The [current learner](../../docs/config-schemas/learner.md) supports
+DQN and Double DQN, flat or sequential replay and uniform or prioritised
+sampling. Preserve legal successor masks and the distinction between
+delivered rewards and [target transforms](../../docs/config-schemas/learner.md#reward-transforms).
+The [earlier targets](../../docs/architecture/BAC.md#L32-L51) include
+returns over several steps, gradual target updates and other learner
+families. [Direct continuous control](strata-review.md#how-hard-to-push)
+needs a learner that can produce that action. No particular replacement
+algorithm follows from the requirement.
+
+Keep world draws private even with a shared policy. At fixed weights,
+a change to another world’s actions must leave this world’s draws and
+decisions intact. A [shared learner or novelty calculation](architecture-review.md#conflicting-instructions)
+can intentionally convey experience between worlds. Name that dependency
+and separate it from [accidental coupling](execution-gap-analysis.md#one-more-tick-in-another-world).
+
+### Change the lesson or the population
+
+[An earlier trainer](execution-gap-analysis.md#what-the-old-curriculum-did)
+advanced and retreated within one episode. **John requires automatic
+progression and retreat for one learner [before recovery exit](recovery-exit.md#7-restore-lost-training-controls).**
+Compile compatible stages, use general conditions and declared measures,
+and verify that the actual lesson changes and survives resume. Record who progressed and why. Make
+shared progression explicit. A student changing stage cannot quietly
+change everyone’s physics. Keep the [compiled curriculum and manual
+changes](design-review.md#manual-curricula) visible to replay and resume.
+
+[Q21 and q50](../../docs/architecture/EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
+put evolution after per-brain learners. A curriculum can schedule a
+generation. The author supplies fitness separately from teaching reward.
+Retain seeded tournaments or selection by rank, elites and weight noise.
+Record parents, replacements, selection evidence and draws. Check the
+[earlier reset alternatives](../../docs/architecture/RUNTIME.md#L765-L779)
+against an explicit choice of what to retain. A copied network alone
+grants no access to a parent’s private examples. Test which generic
+operations are [efficient enough](architecture-review.md#conflicting-instructions)
+before assigning anything special to the engine.
+
+### A reward change without an episode ending
+
+**Decision 6.** Keep [q55’s completed batch episodes](../../docs/architecture/CAC.md#L190-L208)
+for episodic runs. A continuing world can advance a scheduled reward
+change over a declared number of ticks or events. **The author defines
+what counts as an event through VFS.** The event can come from the
+simulation itself, even when the experiment reads no recording.
+
+Suppose the cost of alert fatigue rises gradually as the learner gains
+experience. What experience counts? In the [same four transactions](execution-gap-analysis.md#which-events-count),
+both policies handle two amounts of at least 50. Count only those that
+prompted an alert and one policy advances twice, the other once. The
+second rule lets the policy influence how quickly its own costs rise.
+
+- Name the [VFS condition](vfs-review.md#one-event-with-several-readers),
+  when to read it and whose events count toward which schedule. For
+  example, count each completed shift by this worker. Two workers
+  finishing together could advance a shared count twice. A rule that
+  counts ticks with any completion would advance it once.
+- A persistent condition can count every matching turn. To count only
+  the start of a spell, use a transition such as `rising_edge(ready)`.
+  Reusing the condition in a report or a reward adds no occurrences.
+- For a linear increase from 1 to 2 over 10,000 qualifying events,
+  the weight is 1.5 after 5,000. Save and restore that count and weight.
+  An interrupted turn, a report, a validation trial or a replay sample
+  contributes no new training event. Report the count alongside ticks
+  so operators can explain why two policies reached different weights.
+
+Keep the named curriculum stage, fixed terms, per-term replay and
+independent progress measure. Warn when changing a shaping weight
+removes its guarantee. When [VFS transforms the combined reward](uac-review.md#1-define-reward-in-bac-with-vfs),
+reapply the transformation with the original inputs when rescoring.
+Keep the payment actually received intact. A [weight on a learning
+objective](bac-review.md#changing-the-balance-during-training) can
+already vary per example under the design. It changes the strength of
+a lesson and leaves the payment alone.
+
+## Hand the model to a developer
+
+A studio can [copy a trained network and update it inside Hamlet](execution-gap-analysis.md#the-same-weights-with-a-different-input).
+To move from a miniature to a full game, the studio needs the actual
+observation meanings, normalisation, masks, timing, memory rules and
+action interface. Report every change that affects interpretation.
+A smaller prototype can still teach reusable features when action
+heads need to change.
+
+The original studio requirement named normalisation and cadence
+(`a800da6a:internal/docs/product/decisions/0119-the-exit-door-is-load-bearing-train-here-deploy-there.md:15–35`).
+The [developer owns the plugin](../../docs/architecture/EXPORT.md#scope).
+Hamlet owes the developer a trainable model, its contract and a guide.
+Continuing to train on game experience is required. Exact restoration
+of a Hamlet run inside the game remains a separate question.

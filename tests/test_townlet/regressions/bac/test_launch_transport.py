@@ -421,7 +421,9 @@ def test_server_start_records_the_readmitted_training_origin(tmp_path, monkeypat
             assert server.run_config_origin == admitted.declaration_origins[f"levels/{LEVEL}/run"]
             assert server.run_config_origin == f"{moved.resolve()}:1"
             assert server.run_config_path == moved.resolve()
-            assert server._load_run_config() is admitted.compiled.get_level(LEVEL).run
+            selected = admitted.compiled.get_level(LEVEL).run
+            actual = server._load_run_config()
+            assert actual == selected and actual is not selected
             assert server.training_thread is None and server.inference_process is None and server.checkpoint_dir is None
             raise AdmissionBoundaryError("Admission verified before checkpoint naming")
 
