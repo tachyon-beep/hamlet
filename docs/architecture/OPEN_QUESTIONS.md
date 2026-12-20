@@ -1,15 +1,15 @@
 # Hamlet design decisions
 
 Start with the [recovery decisions](#recovery-decisions) for the amendments
-to q1–q66 and the [outstanding choices](#choices-for-the-owner) for questions
-that would change an experiment. [CHANGES](CHANGES.md) retains the original
+to q1–q66 and the [eight decisions from the audits](#decisions-from-the-three-audits)
+for the latest authoring rules. [CHANGES](CHANGES.md) retains the original
 numbering and reasoning. The original entries below are dated. Later rulings
 change only the points they address. A merged change can establish behaviour
 without revising the design.
 
 Global q1 puts several agents in one world before several brains
 ([Step B before Step A](AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending)).
-The first question in [Runtime §14](RUNTIME.md#14-open-questions-for-john-collected)
+The first question in [Runtime §14](RUNTIME.md#14-runtime-decisions)
 concerns deriving the training roster and belongs to q58. The numbered
 decisions describe required outcomes. Use each chapter's status for
 delivery.
@@ -448,77 +448,94 @@ The [compiler quality pass](COMPILER.md#compiler-quality) describes how
 to support this design. Declaration syntax and the choice of optimisation
 algorithms remain engineering work.
 
-## Choices for the owner
+<a id="choices-for-the-owner"></a>
 
-These are questions about supported experiments. They do not change
-existing behaviour. The recommendations below are proposals. Inventory,
-calendars and other [VFS definitions](#what-belongs-in-a-vfs-library)
-already have direction.
+## Decisions from the three audits
+
+**John approved all eight recommendations on 21 December 2026.**
+Of these eight, the first applies to repair 7. The [delivery order](../../openspec/recovery/recovery-scope.md)
+still applies. Approval settles intent. Each chapter records the
+implementation status separately.
+
+**Authors must ultimately be able to define experiment behaviour in VFS.**
+That includes the rules that decide who acts, which examples teach a
+learner, what passes to a replacement and how evidence is selected.
+Provide typed inputs and operations at the relevant boundary. An author
+can change a policy without adding Python or choosing from a fixed list
+of scenarios. The engine enforces permissions, compatible state, reliable
+evidence and reproducible execution. The [OpenSpec design](../../openspec/recovery/design-review.md#authoring-the-eight-decisions)
+shows how to distinguish a rule the author controls from a guarantee
+the engine must enforce.
 
 ### Changing lessons
 
-**First decision, for recovery repair 7.** Which experiences can still
-teach the learner after a task change? I recommend requiring an explicit
-eligibility rule over permitted, retained evidence, expressible in VFS.
-Keep the collection task, original payment and draws. Separate retention
-from permission to sample and declare how priorities and scaling history
-respond. A filter cannot grant access to private or expired evidence.
+**1. Replay after a lesson change · repair 7.** Require an explicit
+VFS eligibility rule over permitted evidence. Keep the collection
+task, original payment and realised draws with each retained example.
+Define in VFS what happens to applicable priorities and scaling history.
+Permission to retain an example and permission to sample it are distinct. Recheck
+rights, lifetime and compatibility when using it.
 
-For [two tasks with the same reward](CAC.md#two-tasks-in-one-run), I
-recommend allowing compatible examples from either task and keeping
-their priorities and scale. Restricting replay to the active task or
-starting again would teach a different lesson. None is an implicit
-default. The [proposal](../../openspec/changes/connect-training-controls-and-observation/design.md)
-leaves the supported policies open. Later, if manual and automatic
-controls can conflict, I recommend refusing ambiguous writes unless the
-author specifies their composition.
+In the [fixed-reward example](CAC.md#two-tasks-in-one-run), keep
+compatible, permitted examples from both tasks with their priorities
+and scale. An author can instead select only examples from the active
+task. Neither policy is automatic. [Practice progression](../../openspec/changes/connect-training-controls-and-observation/specs/practice-progression/spec.md)
+requires an exact continuation under the declared rule. Resolve conflicting
+controls explicitly under [the curriculum rules](CAC.md#5-the-compiler-checks-every-stage-target-not-built).
 
 ### Evaluation and participant decisions
 
-- **Before claiming unseen performance.** Should an operator be able to
-  require a comparison to refuse a pair when training exposure anywhere
-  in the donor chain is unknown or overlaps the evaluation? I recommend
-  preserving descriptive pairs while withholding an unseen-case claim
-  unless the relevant history is disjoint. [The existing decision](../../openspec/recovery/execution-review.md#choose-which-save-to-test)
-  requires fresh evidence for that claim. It leaves donor admission open.
-- **Before learning under a hard veto.** When the highest-scoring legal
-  successor is forbidden by the acting brain, may an author train a value
-  estimate for the unrestricted policy too? I recommend valuing only
-  permitted choices for the constrained policy. An unrestricted learning
-  objective would need an explicit declaration. [The veto ruling](../../openspec/recovery/bac-review.md#when-a-rule-insists-on-a-forbidden-choice)
-  settles action selection, including exploration.
-- **Before Step B, a world with no remaining actors.** If the last participant leaves and
-  no world stop fires, should a world be able to keep advancing its rules
-  and pending work without decisions? I recommend allowing this when the
-  author defines how the world proceeds and ends or receives another actor.
-  Otherwise diagnose the missing policy. [Participant departure and world
-  closure](../../openspec/recovery/uac-review.md#3-define-stopping-conditions-through-vfs)
-  already have distinct meanings.
+**2. Last participant leaves · Step B.** A world may advance with no
+actors when the author defines in VFS how unattended work advances and
+how the world ends or receives a new participant. Honour an existing
+world stop. Diagnose missing policy if the world can remain empty
+without one. A departed worker makes no more decisions. See [the
+Schoolyard example](../../openspec/recovery/schoolyard.md#after-the-last-worker-leaves).
+
+**3. Donor exposure · evaluation.** Preserve an otherwise admissible
+descriptive comparison when exposure is unknown or overlaps evaluation.
+Withhold an unseen-case claim unless relevant history is demonstrably
+disjoint, including inherited training, teaching and selection evidence.
+VFS can select eligible cases and apply stricter criteria. It cannot
+certify missing history. [Comparison rules](EXPERIMENTS.md#4-comparing-experiments)
+still apply independently.
+
+**4. Hard vetoes · learning.** A constrained objective values only
+world-legal successors permitted by the relevant brain. Apply that set
+to [successor selection and valuation](../../openspec/recovery/bac-review.md#which-choices-can-teach-a-value).
+Require a separate explicit objective for an unrestricted estimate over
+world-legal actions. VFS defines vetoes and their exceptions. An extra
+estimate cannot override the acting veto, including during exploration.
 
 ### Later learning choices
 
-- **Sharing live weights.** May independent learners update the same
-  model while it is in use? I recommend one accountable updater per
-  live parameter set initially. [Several copies sharing initial
-  weights](BAC.md#43-binding-and-scoping) and a single shared learner
-  remain distinct cases.
-- **Next head schema revision.** Should a [direct Q projection](BAC.md#22-brain-slots)
-  continue requiring activation, normalisation and dropout solely for
-  identity? I recommend rejecting these fields when there is no hidden
-  layer, keeping q57 independent configuration wherever they apply.
-  Until that choice is made, the three values remain required and hashed.
-  Changing this would need a versioned declaration and identity change.
+**5. Shared live parameters.** Start with one accountable updater per
+live parameter set. Several participants may share a model and several
+permitted objectives may contribute to its update. VFS defines their
+eligibility, timing, weights and freezes. [Update ownership](BAC.md#43-binding-and-scoping)
+must remain unambiguous. Independent writers to the same live weights
+are outside this first design.
+
+**6. Direct Q projection · next head schema revision.** Reject
+`activation`, `layer_norm` and `dropout` on a `q` head with `hidden: []`.
+Require them independently of the encoder when the head has hidden
+layers (q57). [Today](BAC.md#22-brain-slots) the direct variant requires
+and hashes all three. [Version the change](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built)
+and reject obsolete declarations. VFS inputs remain subject to the
+same applicability rules as literals.
 
 ### Later product scope
 
-These can wait until the corresponding capabilities are designed.
+**7. Evolution.** Require explicit inheritance choices for parameters,
+target state, optimiser, replay, memory and progress. Authors define
+selection, replacement and inheritance in VFS. Check each choice for
+compatibility, ownership and continuing access. Preserve lineage and
+the effective decision for each component. See [evolution](EXPERIMENTS.md#6-evolution-in-the-box-target-not-built).
 
-- **Evolution.** Which state may a [replacement learner](EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
-  inherit? I recommend explicit choices for learned parameters, target,
-  optimiser, replay, memory and progress, subject to compatibility and
-  continuing permission to use the data.
-- **External training.** Which [model profile](EXPORT.md#which-combinations-can-travel)
-  should the developer guide support first? I recommend a stateless
-  token-set encoder, Q head and one-step DQN. The example must update
-  inherited parameters from new play. Flat models and recurrent memory
-  remain separate scope choices.
+**8. External training.** Start with a stateless token-set encoder, a
+Q head and one-step DQN. Demonstrate an update to inherited parameters
+from new play through the developer's plugin. Preserve the experiment's
+VFS-defined behaviour and its input, action, reward and training contracts.
+The [first profile](EXPORT.md#which-combinations-can-travel) sets the
+initial handoff scope. Flat models and recurrent memory remain separate
+extensions.

@@ -1,6 +1,6 @@
 # Hamlet capability map
 
-**Design review · 21 December 2026** · [Filter by audience](capability-map.html) · [Recovery plan](README.md)
+**Design review · 21 December 2026** · [Earlier audience snapshot](capability-map.html) · [Recovery plan](README.md)
 
 [What needs repairing before exit](recovery-exit.md) · [Scope by capability](recovery-scope.md)
 
@@ -12,6 +12,14 @@ even if the worker earned exactly the expected amount.
 Apply the [standing guidance](design-review.md#standing-guidance-for-new-capabilities)
 on VFS, interoperability and masking across subsystems. Check that different
 rules can coexist in one world where the experiment calls for it.
+
+The [eight approved decisions](design-review.md#authoring-the-eight-decisions)
+extend VFS authoring through lesson changes (EX4), unattended play
+(EX1), comparison evidence (OB4–6), learning and head configuration
+(BR1–3), inheritance (EX6) and external training (TR4). The author can
+change the experiment within the declared permissions and supported
+interfaces. See [delivery scope](recovery-scope.md) for the work due
+before recovery exit.
 
 **The design must be efficient to use and run.** A short template could conceal
 rules or runtime work for every pair of slots just to move one object. Check

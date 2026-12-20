@@ -40,6 +40,34 @@ Hamlet SHALL apply each decision at its declared boundary using only authorised 
 - **WHEN** no eligible sample arrives
 - **THEN** practice remains unchanged and no fallback score enters history
 
+### Requirement: Let the author define replay across lessons
+
+For a plan that changes lessons, Hamlet SHALL require explicit VFS rules for sampling eligibility and the response of applicable priorities and scaling history. These rules SHALL operate on permitted evidence. Retained examples SHALL preserve their collection task, original payment and realised draws. Sampling SHALL respect current permissions, lifetime, compatibility and required context even when the rule accepts an example.
+
+#### Scenario: Two tasks share a reward
+
+- **GIVEN** a plan that admits compatible examples from either task and keeps their priorities and running scale
+- **WHEN** practice advances from A to B and the progress window clears
+- **THEN** eligible A examples remain available with their priorities and scale intact at the change
+- **AND** the learner can identify their original task and payment without repeating any draws
+
+#### Scenario: The author restricts sampling without discarding history
+
+- **GIVEN** another plan whose VFS predicate compares the collection task to the active task
+- **WHEN** practice advances to B and later retreats to A
+- **THEN** the learner excludes A examples while practising B and can reuse permitted A examples still retained on retreat
+- **AND** filtering alone neither relabels the examples nor restores expired rights
+
+#### Scenario: A permissive rule cannot widen access
+
+- **WHEN** a retained example passes the rule but the learner no longer has permission to use its required context
+- **THEN** the learner cannot use that example or reconstruct the missing context from another participant's history
+
+#### Scenario: The plan omits a replay decision
+
+- **WHEN** a plan changes lessons without specifying eligibility or how applicable priorities and scaling history respond
+- **THEN** compilation identifies the missing decision without assuming retention or reset
+
 ### Requirement: Resume the effective curriculum
 
 Hamlet SHALL retain the effective plan, consumed definitions, stage history, applicable replay policy, clocks and draws needed to resume learning. Changing a learning input SHALL invalidate incompatible continuation. Independent report changes SHALL leave learning unchanged.

@@ -171,8 +171,11 @@ learner per agent slot across worlds, before cooperation inside an
 agent. Even when one declaration supplies both networks, each owner
 needs its own weights, target, optimiser, replay, exploration state,
 clocks and checkpoint history. A [learner per instance](../../openspec/recovery/schoolyard.md#who-learns-from-four-workers)
-would give different results. [Sharing live updates](OPEN_QUESTIONS.md#later-learning-choices)
-between independent learners remains open.
+would give different results. Initially, [one updater](OPEN_QUESTIONS.md#later-learning-choices)
+owns each live trainable parameter set. An author can use VFS to
+choose which workers' permitted examples contribute and how much
+each counts. The compiler must reject two independent updaters for
+the same live parameters. Several workers may share one learner.
 
 **Frozen opponents** (q43) act without training. Draw uniformly from
 the last declared N checkpoints with a seed and record the draw in
@@ -329,8 +332,17 @@ location (q31) and declared contention (q38) apply together. For a
 seeded tie-break, preserve the draw and its participants. Keep the
 [world and participant stopping rules](UAC.md) distinct. Preserve
 [resume and random state](RUNTIME.md) across the same boundary as the
-decisions they affect. See the [remaining choices](OPEN_QUESTIONS.md#choices-for-the-owner)
-for the case in which the last participant leaves.
+decisions they affect.
+
+**After the last departure.** [The owner ruling](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+allows a world to continue without participants when the author
+defines in VFS what still advances and how the world stops or admits
+another participant. Diagnose the missing policy if no stop fires
+and the world would otherwise be left unattended. A departing worker's
+last transition closes once. Later unattended ticks have no actor,
+selection draws or new action samples. Keep q7's first departure
+option intact. The vacated slot stays absent until episode end.
+See [the yard after closing](../../openspec/recovery/schoolyard.md#after-the-last-worker-leaves).
 
 **Who acts and learns?** Distinguish world ticks, decisions due per
 participant and samples eligible for learning. A worker waiting for a

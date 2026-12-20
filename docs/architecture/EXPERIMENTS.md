@@ -62,6 +62,10 @@ across both completed worlds. Never silently change the denominator.
 play continues. Q7 requires an explicit setting per group. The first
 option to implement is leaving, with presence false until the episode
 ends and capacity unchanged. Waiting and staying brainless come later.
+If the last worker leaves, [unattended play](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+requires explicit VFS rules governing advancement and how the world
+ends or admits another participant. Diagnose a missing policy when
+no world stop applies.
 The [continuing world design](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world)
 also separates reporting and learning intervals from world resets.
 
@@ -241,12 +245,21 @@ recipient's training roster. It does not verify disjointness from every
 donor. For example, a recipient trained only on `w0` could evaluate on
 `w1` with the same seed and episode sequence used to train its donor.
 A valid pair therefore establishes matched evaluation conditions.
-An unseen-case claim also needs evidence about inherited experience.
-Distinguish verified disjoint histories, known overlap and unknown
-exposure through donors, taught examples or earlier validation.
-Separate recipient seeds cannot establish independent origins when
-two runs share a trained ancestor. [Stricter admission](OPEN_QUESTIONS.md#choices-for-the-owner)
-remains open.
+
+**[Approved evidence rule](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+for inherited experience.** Preserve an otherwise valid descriptive
+comparison. For each side, trace relevant exposure through the donor
+chain, teaching examples, validation and any reuse as practice. Report
+known overlap and unknown exposure separately. Only verified disjoint
+histories support a claim that the cases were unseen by both policies.
+In the example, report the matched results for `w1` and disclose the
+donor's exposure. Separate recipient seeds cannot establish independent
+origins when two runs share a trained ancestor.
+
+Authors can use VFS to select cases, impose stricter eligibility and
+define measures over permitted evidence. The runtime preserves the
+evidence for those choices. A predicate cannot certify a missing
+history or turn a known overlap into an unseen case.
 
 ### Selecting a save and running a study
 
@@ -331,12 +344,22 @@ cases are seeded tournament or truncation selection, an elite count and
 weight-noise mutation. Q50 lets CAC schedule a generation boundary.
 The selection operators remain here.
 
-Record fitness evidence, parents, replacements and draws. For each
-[replacement](../../openspec/recovery/execution-review.md#change-the-lesson-or-the-population),
-identify what is copied, reset, shared or forbidden. Account separately
-for weights, target parameters, optimiser state, replay, acting memory
-and progress history. Copying a network confers no access to private
-teaching examples. Permitted combinations remain open.
+**[Approved inheritance rule](OPEN_QUESTIONS.md#later-product-scope).**
+For each replacement the author defines selection and inheritance in
+VFS. Specify the source and treatment of each applicable component
+separately, including learned parameters, target parameters, optimiser
+state, replay, acting memory and progress history. For example, a child
+could copy a parent's online weights, initialise its target from the
+copy and start the other four components fresh. Declare this even when
+the two learners have identical interfaces.
+
+Check the entire [replacement](../../openspec/recovery/execution-review.md#change-the-lesson-or-the-population)
+for compatibility, ownership and continuing permission before installing
+it. Copying weights grants no access to private examples. Live sharing
+initially requires [one accountable updater](OPEN_QUESTIONS.md#later-learning-choices)
+per mutable parameter set. Refuse an incompatible choice and identify
+the affected component. Record fitness evidence, parent and recipient
+identities, effective component choices, replacements and draws.
 
 ## 7. Changing the experiment during a run (target, not built)
 
@@ -344,11 +367,14 @@ teaching examples. Permitted combinations remain open.
 changes. Its first requirement is to change actual practice for one
 learner using a VFS condition over a training measure. An operator's
 mid-run intervention is recorded separately from the original plan.
-Include that distinction when comparing runs. Later plans with multiple
-learners need to identify which recipient and lesson an intervention
-affects when it coincides with a replacement. Declare the scope of any
-change to a shared world. One learner's progress cannot silently change
-another's practice.
+Include that distinction when comparing runs.
+Make [replay eligibility](OPEN_QUESTIONS.md#changing-lessons) explicit
+in VFS. Preserve each retained sample's collection task, original
+payment and draws. Record what happens to priorities and scaling.
+Later plans with multiple learners need to identify which recipient
+and lesson an intervention affects when it coincides with a replacement.
+Declare the scope of any change to a shared world. One learner's
+progress cannot silently change another's practice.
 
 ## 8. Reference experiments as the yardstick
 
@@ -373,14 +399,14 @@ training history and opponent. State which assignments change, how seats
 are balanced and whose outcome counts. Replacing a rival changes the
 decision problem beyond either treatment in §4.
 
-## 9. Open questions for John (collected)
+<a id="9-open-questions-for-john-collected"></a>
 
-- How far should a held-out or independent-training claim follow inherited
-  weights and teaching data? Distinguish verified local separation from
-  unknown donor exposure, including two runs that share an ancestor.
-  See [the proposed treatment](OPEN_QUESTIONS.md#choices-for-the-owner).
-- Which parts of a replaced learner may carry into a generation, and
-  which combinations of retained state and example permissions are valid?
+## 9. Decisions on inherited experience
+
+The [comparison rule](#4-comparing-experiments) governs the claims
+supported by inherited experience. The [evolution rule](#6-evolution-in-the-box-target-not-built)
+governs what a replacement learner can receive. Both are approved design
+requirements. The current transfer report alone cannot enforce either.
 
 ## 10. Related
 

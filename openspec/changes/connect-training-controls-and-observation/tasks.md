@@ -11,7 +11,8 @@ These tasks implement the [three contracts](proposal.md#capabilities). Follow th
 
 - [ ] 2.1 Compile both directions between two authored tasks. Publish the example and demonstrate rejection of an indirect change to vision while an ordinary change of active task succeeds.
 - [ ] 2.2 Bind ordered eligible samples to VFS at batch acceptance. Cover advance, hold, retreat, an empty window, a mixed cut and a retry. Match the next actual opportunities to the selected task.
-- [ ] 2.3 Resolve the [open replay choice](../../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons) with the owner and expose the approved policy to authors. Document admission and compare flat and recurrent samples, priorities, scaling and next updates on restore at the higher stage.
+- [ ] 2.3 Compile the [approved VFS eligibility rule](../../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons) and the declared handling of priorities and scale. Diagnose missing policies, unavailable evidence and incompatible contexts. Identify their effects on continuation and expose the effective rules to the author.
+- [ ] 2.4 Demonstrate cross-task and active-task-only sampling through advance and retreat. Include revoked access, expired evidence and no eligible examples. Preserve collection task, payment and draws. Compare flat and recurrent samples, priorities, scaling and the next update after restore. Account for work per lesson change and per sample.
 
 ## 3. Retain the chosen candidate
 

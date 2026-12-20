@@ -15,8 +15,8 @@ the game is a separate, unresolved question.
 
 Q36 requires export to reuse [policy-transfer checks](BAC.md#210-transfer).
 The game needs a checkable description of its side of the interface.
-It need not load Hamlet YAML. Packaging, the supported profiles and
-the guide below remain proposals.
+It need not load Hamlet YAML. The [first supported profile](#which-combinations-can-travel)
+is agreed. The packaging and guide remain design work.
 
 ## Status
 
@@ -42,14 +42,22 @@ establishes neither portability nor compatibility with the game.
 | Observation, decision and learner | Training in Hamlet today | Policy transfer in Hamlet today | External training |
 | --- | --- | --- | --- |
 | Positional `flat_mlp`, finite menu, DQN | Supported with the selected layout | Refused | Path undecided |
-| `token_set`, finite menu, DQN | Supported | Subject to the checks below | Proposed starting point |
+| `token_set`, finite menu, DQN | Supported | Subject to the checks below | Agreed first for a stateless model with a Q head and one-step DQN |
 | Authored image input or direct continuous output | Later design | Unavailable | Needs its own model and learner contract |
 
-Both current encoders support a Q or dueling Q head with or without
-LSTM memory. A game profile must identify the exact supported subset.
-For example, start with a stateless token-set encoder, a Q head and
-one-step vanilla DQN. Passing that case would establish nothing about
-recurrent state handling or direct control.
+**[Approved first handoff](OPEN_QUESTIONS.md#later-product-scope).**
+Use a stateless token-set encoder, a Q head, a finite action menu and
+one-step vanilla DQN. Demonstrate a real update to inherited parameters
+from new play. Both current Hamlet encoders also support dueling heads
+and LSTM memory. Those options, flat inputs and direct controls need
+separate export coverage.
+
+The profile fixes the supported model and update method. Authors define
+experiment behaviour in VFS, including observation calculations,
+legality, reward delivery and stopping conditions. Carry the effective
+rules, inputs, units and sampling times into the handoff. A developer
+must be able to identify the corresponding game-side readings and check
+the results. A changed VFS rule needs no scenario-specific Hamlet code.
 
 ## The contract an outside game must meet
 
@@ -92,7 +100,10 @@ can be reachable and available yet fail every `requires` check at
 resolution. Preserve the proposal where available, the executed choice,
 its outcome and the successor mask separately. A game cannot safely
 map two actions by position alone. A future brain with filters also
-needs its vetoes, defaults and arbitration rules.
+needs its vetoes, defaults and arbitration rules. For a constrained
+objective preserve the [permitted successor set](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+used in learning. An unrestricted estimate requires its own explicit
+objective.
 
 **Time and memory.** Specify when an observation is sampled, when an
 action takes effect, how many simulation ticks it occupies and when
@@ -129,7 +140,8 @@ For each supported profile, identify differences that permit reuse
 with a notice, those that exclude a component and those that prevent
 installation. A changed reward cannot silently pass the current policy
 check. Report any unsupported or unverifiable mapping before copying
-parameters. The first profile and its acceptance limits are still open.
+parameters. Numerical tolerances and packaging details for the first
+profile remain to be specified.
 
 ### Authored sensors and direct controls
 
@@ -158,8 +170,8 @@ game side of this contract.
 
 ## What the guide would need (target, not built)
 
-A proposed guide would walk a developer through one small experiment
-from a named publication to one verified update in the game.
+The guide must follow the first profile from a named publication to
+one verified update in the game. The sequence below is illustrative.
 
 1. **Identify the source.** Select the experiment, level, brain and
    publication. Package trainable parameters, construction details,
@@ -180,7 +192,7 @@ from a named publication to one verified update in the game.
    Verify that the original publication remains unchanged. Report this
    separately from a claim that the policy performs well in the game.
 
-For example, give the proposed vanilla DQN a delivered reward of 1,
+For example, give the first profile's DQN a delivered reward of 1,
 no reward transform, a discount of 0.5 and successor scores of 4 and
 9. Only the first action is legal. A time cap retains the successor
 and gives a target of `1 + 0.5 × 4 = 3`. A true terminal gives 1.

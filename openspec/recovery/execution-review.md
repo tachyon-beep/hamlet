@@ -31,6 +31,11 @@ The [exit review](recovery-exit.md) identifies the parts required for recovery.
 The [second worker in one world](README.md#first-milestone-after-recovery)
 still comes first after recovery.
 
+**21 December 2026 amendment.** The [approved choices](../../docs/architecture/OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+below refine the design of training, comparison and handoff. Authors
+define experiment behaviour in VFS. Execution enforces ownership,
+permissions, compatibility and evidence requirements.
+
 ## Save the turn you just finished
 
 **Decision 1.** A completed-tick save at transaction 62 must allow
@@ -88,6 +93,11 @@ the policy’s memory and the customer’s state intact.
 | A reporting window closes | Publish eligible readings and their denominators. | No automatic update, reset, new random stream or change of lesson. |
 | A learning window becomes ready | Use eligible history and score only the selected examples. | A learner can retain context across windows. A window end supplies no terminal signal. |
 | A save completes | Record what can resume. | Schedules advance only on their own declared events. |
+
+If the last participant leaves without a world stop, require an
+[explicit VFS rule](../../docs/architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+for unattended advancement and how the world ends or admits another
+participant. A tick with no decisions supplies no invented actions.
 
 A learner with memory may need observations preceding the first scored
 turn. Preserve [history and its starting state](bac-review.md#which-memory-should-the-learner-start-from)
@@ -226,6 +236,16 @@ reuse and obtain fresh, disjoint evidence before claiming performance
 on unseen cases. [Matching world IDs](../../docs/config-schemas/evaluation.md#pairing-and-isolation)
 alone cannot establish that the underlying examples were unseen.
 
+**[Inherited exposure](../../docs/architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions).**
+Suppose a policy's donor trained on the first evaluation case and an
+earlier donor has incomplete records for the second. Keep an otherwise
+valid descriptive pair. Report overlap on the first case and unknown
+exposure on the second. Neither supports an unseen-case claim. Require
+verified disjoint histories on both sides for that claim, including
+relevant training, teaching and selection evidence through the donor
+chain. A VFS rule can narrow the population using authorised evidence.
+It cannot assert disjointness where the evidence is missing.
+
 ## Who learns on this tick?
 
 Return to [two workers asking for one shift](schoolyard.md#two-requests-for-one-unit).
@@ -248,12 +268,17 @@ may still deliberately contribute experience to one learner.
    permission at sampling time. One student can imitate a proposal,
    another can learn from the executed action. A third can study saved
    examples with the teacher absent. Count that work in examples and
-   updates without inventing world actions.
+   updates without inventing world actions. A [constrained objective](bac-review.md#which-choices-can-teach-a-value)
+   values only legal successor choices permitted by the brain.
+   Declare any unrestricted estimate over legal choices as a separate
+   objective. It grants no right to act against a veto.
 4. **Update the right components.** Evaluate each authorised VFS weight
    at its declared time. [A freeze](bac-review.md#does-zero-teaching-weight-pause-the-optimiser)
    holds learning state even when momentum might still move a component
    with zero teaching weight. Preserve independent opt-ins for training
-   through a weight and into another learner. Record actual updates.
+   through a weight and into another learner. Initially require [one
+   accountable updater](../../docs/architecture/OPEN_QUESTIONS.md#later-learning-choices)
+   per live parameter set. Record actual updates.
 5. **Explain the result.** A learner that received no examples, one
    still waiting for replay, a deliberately frozen model and a trained
    model that chose to wait are four different outcomes. A spectator
@@ -317,11 +342,16 @@ compilation. Admission checks cannot authorise a live resize or an
 put evolution after per-brain learners. A curriculum can schedule a
 generation. The author supplies fitness separately from teaching reward.
 Retain seeded tournaments or selection by rank, elites and weight noise.
-Record parents, replacements, selection evidence and draws. Check the
-[reset alternatives](../../docs/architecture/RUNTIME.md#134-the-runtime-side-of-evolutionary-primitives-target-not-built)
-against an explicit choice of what to retain. A copied network alone
-grants no access to a parent’s private examples. Authors compose the
-selection policy. If the compiler cannot make that composition efficient,
+Authors define the selection and [inheritance rules](../../docs/architecture/OPEN_QUESTIONS.md#later-product-scope)
+in VFS. Require a decision for each applicable component, including
+online and target parameters, optimiser state, replay, memory and
+progress. Check the [replacement](../../docs/architecture/RUNTIME.md#134-the-runtime-side-of-evolutionary-primitives-target-not-built)
+before installation. For example, copying compatible weights can
+succeed where a request for the parent's private replay must fail.
+Refuse the latter plan without silently resetting its replay or
+installing part of the replacement. Record parents, recipients,
+component choices, selection evidence and draws.
+If the compiler cannot make that composition efficient,
 investigate the [smallest reusable operation](design-review.md#when-a-primitive-is-missing)
 that removes the cost.
 
@@ -342,6 +372,16 @@ change. Score candidates separately on each batch with eligible results.
 For this example the author explicitly ranks both tasks by the same
 completion fraction, retains the earliest tie and skips missing scores.
 Such a ranking does not establish equal difficulty.
+
+**[Approved replay rule](../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons).**
+The author specifies eligibility in VFS and declares what happens to
+priorities and scaling history. In this fixed-reward example, retain
+compatible authorised examples from A and B with their original task,
+payment and draws. Keep priorities and the running scale across both
+changes. Clearing the progress window leaves this replay policy intact.
+Recheck sampling permission and required context at use. As a second
+authored case, restrict eligibility to the current task. A retained A
+sample cannot teach B under that rule even when its shape still fits.
 
 | Point in this run | What the learner and operator can establish |
 | --- | --- |
@@ -420,5 +460,13 @@ The original studio requirement named normalisation and cadence
 (`a800da6a:internal/docs/product/decisions/0119-the-exit-door-is-load-bearing-train-here-deploy-there.md:15–35`).
 The [developer owns the plugin](../../docs/architecture/EXPORT.md#scope).
 Hamlet owes the developer a trainable model, its contract and a guide.
-Continuing to train on game experience is required. Exact restoration
-of a Hamlet run inside the game remains a separate question.
+The [approved first profile](../../docs/architecture/EXPORT.md#which-combinations-can-travel)
+uses a stateless token-set encoder, a finite menu, a Q head and one-step
+vanilla DQN. Trace the authored VFS inputs, legal mask, reward and
+ending through one new transition in the game. Check the successor
+choices and target, then show that the new experience changes an
+inherited parameter while the source publication stays intact.
+Refuse incompatible action meanings or rewards under the
+[transfer checks](../../docs/architecture/BAC.md#210-transfer)
+before installation. Exact restoration of a Hamlet run inside the game
+remains a separate question.

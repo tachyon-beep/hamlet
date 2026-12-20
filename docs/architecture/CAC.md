@@ -11,7 +11,7 @@ the declared evidence warrants it.
 | Scope | What it means |
 | --- | --- |
 | Available today | One selected level, a static stage, per-world progress samples and optional curiosity annealing. The compiler already builds every level in one artifact. |
-| [Required before recovery exit](../../openspec/recovery/recovery-exit.md#7-restore-lost-training-controls) | One learner advances, holds and retreats between two compatible stages. Practice changes and the decision survives resume. |
+| [Required before recovery exit](../../openspec/recovery/recovery-exit.md#7-restore-lost-training-controls) | One learner advances, holds and retreats between two compatible stages. Practice and VFS replay eligibility follow the plan and survive resume. |
 | Further design | More learners, population changes, self-play, manual interventions, new lessons, scheduled reward changes and continuing worlds. |
 
 The [owner rulings](OPEN_QUESTIONS.md) cover q19, q45–51, q55 and q62.
@@ -255,17 +255,27 @@ Keep a separate record for candidate selection. A measure used only for
 display can change without affecting practice. Reclassify it when the
 author makes a decision depend on it.
 
-**Replay policy awaits [owner direction](OPEN_QUESTIONS.md#changing-lessons).**
-For the two-counter example, the recommendation is to retain authorised
-examples from either task with their original task and payment. Keep
-their priorities and the running scale while the objective is unchanged.
-Record the policy explicitly. Recurrent windows must respect trajectory
-boundaries and retain the context needed to interpret each sample.
-Compare the next sampled examples and update after restore. If a later
-plan rescores a payment, reject expressions requiring unavailable
-history and specify how priorities, scaling and target updates respond.
-Do not silently treat historical statistics as measurements of the new
-objective.
+**[Approved replay policy](OPEN_QUESTIONS.md#changing-lessons) · repair 7.**
+A plan that changes tasks defines in VFS which examples can be sampled
+and how applicable replay priorities and scaling history respond. Keep the
+collection task, original payment and realised draws with each retained
+example. Applying a stage change once must also apply its treatment of
+learning state once. Resetting a progress window has no implicit effect
+on the replay buffer.
+
+| Authored policy for the two counters | After A advances to B | When B retreats to A |
+| --- | --- | --- |
+| Admit compatible examples from either task. Keep priorities and running scale. | Eligible A examples can still teach the learner on B. | Eligible A and B examples remain usable. |
+| Require the collection task to equal the active task. Retain examples and keep priorities and scale. | Only B examples can teach the learner. An empty eligible set supplies no update from this replay. | Surviving A examples can teach again. B examples stay out of the sample. |
+
+The first row is the agreed example for an unchanged reward. Both
+policies use ordinary VFS. Enforce retention limits and current access
+before evaluating the predicate. Recurrent windows must respect
+trajectory boundaries and have permitted context. A rule cannot recover
+expired data. Resume must reproduce the next sample and update, including
+draw positions. If a later plan [rescores a payment](#scheduled-reward-changes),
+reject unavailable operands and specify how priorities, scaling and
+target updates respond to the changed objective.
 
 The [runner today](RUNTIME.md) admits the selected level and its
 checkpoint identity at a safe boundary. It has no stage transition log.
@@ -309,12 +319,15 @@ the operator can offer a recording to a learner already practising.
 | [Compiler](COMPILER.md) | Compile stages and validate all permitted changes and lesson inputs. |
 | [Runtime](RUNTIME.md) | Apply changes at declared boundaries and restore the accepted state with its record. |
 
-## 9. Open questions for John (collected)
+<a id="9-open-questions-for-john-collected"></a>
 
-The [lesson replay decision](OPEN_QUESTIONS.md#changing-lessons) affects
-the first automatic plan. The broader case of a retreat coinciding with
-a manual lesson also needs an explicit conflict rule (§5). Both are
-separate from the settled limits on drift and intervention.
+## 9. Decisions on lesson changes
+
+Apply the [replay decision](OPEN_QUESTIONS.md#changing-lessons) to
+both directions in the first automatic plan. Later, if an automatic
+retreat and a manual intervention target the same setting, the author
+must define how to combine them or the compiler must refuse the conflict
+(§5). A manual edit cannot silently replace the active sampling policy.
 
 ## 10. Related
 

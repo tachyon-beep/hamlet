@@ -202,6 +202,15 @@ to reconcile the candidate, lesson and spectator after a retry or rewind.
 Report [full-vocabulary Q entropy](../../docs/architecture/RUNTIME.md#9-telemetry-metrics-and-recording)
 separately from the legal score gap and the probabilities of acting.
 
+**T2 includes [replay across lessons](../changes/connect-training-controls-and-observation/specs/practice-progression/spec.md).**
+Compile a VFS eligibility predicate with the applicable priority and
+scaling policy. At promotion, change only the predicate between two
+otherwise equivalent packs. One learner may still sample permitted A
+examples in B. The other can use them again only on retreat, if
+retained and still authorised. Compare the next sample and update
+after restoring each run against its own history. Keep original task,
+payment and draws in both.
+
 | Work and source | Design | Implementation | Deliverable and acceptance example |
 | --- | --- | --- | --- |
 | **T1 · Select a useful save.** [Periodic and final publication](../../src/townlet/demo/runner.py#L2549) supplies no independent authored selection criterion. | Approved | Missing criterion | Retain an earlier candidate using a declared, recorded training measure. Explain why it won. Resume from the independently protected latest safe point even when its score is worse. Keep held-out evidence separate. |
@@ -216,7 +225,7 @@ reader. Keep learner-only evidence out of the acting observation.
 
 | Work and source | Design | Implementation | Deliverable and acceptance example |
 | --- | --- | --- | --- |
-| **T3 · Controllers and vetoes.** [Q selection](../../src/townlet/exploration/action_selection.py#L103) applies world legality and exploration. [Baselines](../../src/townlet/config/evaluation_config.py#L35) are uniform or constant. | Approved | Partial | Compile a VFS controller as an actor, teacher or baseline. A tired worker can veto overtime even during exploration while it stays world-legal. Preserve proposals, overrides, fallback and actual outcomes. Keep unresolved successor valuation separate. |
+| **T3 · Controllers and vetoes.** [Q selection](../../src/townlet/exploration/action_selection.py#L103) applies world legality and exploration. [Baselines](../../src/townlet/config/evaluation_config.py#L35) are uniform or constant. | Approved | Partial | Compile a VFS controller as an actor, teacher or baseline. A tired worker can veto overtime even during exploration while it stays world-legal. Preserve proposals, overrides, fallback and actual outcomes. [Exclude vetoed successors](bac-review.md#which-choices-can-teach-a-value) from constrained valuation. Require a separate objective for unrestricted estimates. |
 | **T4 · Teaching weights.** [ICM](../../src/townlet/exploration/icm.py#L211) applies [fixed coefficients](../../src/townlet/config/intrinsic_config.py#L38) after reduction. [DQN](../../src/townlet/training/dqn_learner.py#L219) handles replay correction. | Approved | Missing per-example objective weights | Bind [each teaching weight](bac-review.md#calculating-teaching-weights-with-vfs) before reduction using saved evidence, pre-update error and learner progress. Give a night-shift example more influence on one predictor without changing the payment, replay sampling or unrelated gradients. |
 | **T5 · Learning controls.** [Epsilon decay](../../src/townlet/exploration/epsilon_greedy.py#L128), [adaptive curiosity](../../src/townlet/exploration/adaptive_intrinsic.py#L50) and [target transforms](../../src/townlet/config/reward_transform_config.py#L15) offer fixed calculations or presets. | Proposed extensions | Partial | Preserve today’s selectable algorithms and authored novelty weight. Evaluate an exploration increase after a plateau and a training-only transform such as hyperbolic tangent. Define the evidence, clock and update point. Neither changes the original payment. |
 | **T6 · Reward delivery and rescoring.** [Terms](../../src/townlet/universe/compilers/rewards.py#L323) and [delivery](../../src/townlet/universe/compilers/rewards.py#L399) are authored. Delivery can read [four totals](../../src/townlet/universe/compilers/rewards.py#L52). | Approved scheduled rescoring, proposed extra delivery inputs | Partial | Preserve original eligibility, quotes, draws, novelty and payment. [Rebuild totals](execution-review.md#a-reward-change-without-an-episode-ending) in order under new weights before delivery and apply learner transforms separately. A state-dependent combined cap would require captured evidence from that transition. |

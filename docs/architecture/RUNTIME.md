@@ -326,6 +326,13 @@ waits for both enough retained transitions and enough sampleable units.
 episodes for recurrent brains. Every world writes to the same replay
 under S1. [BAC](BAC.md) owns the network, memory and update contract.
 
+**Hard vetoes (target).** For a constrained objective intersect the
+successor's legal mask with the choices permitted by the brain being
+valued. In Double DQN restrict online selection before evaluating
+the chosen action on the target network. [An additional unrestricted
+objective](../../openspec/recovery/bac-review.md#which-choices-can-teach-a-value)
+must be declared separately. It cannot expand acting permissions.
+
 **Reusing predictions (target).** [Batching calls, sharing parameters
 and reusing a result](../../openspec/recovery/compiler-directed-batching.md#three-decisions-the-compiler-must-keep-separate)
 are separate choices. A prediction can serve several permitted
@@ -365,6 +372,12 @@ a declared boundary. Demonstrate advance, hold and retreat with an
 observable change of lesson. Save the learner, measure, value, rule,
 boundary, stage change and required history so the next decision survives
 resume. Changing a curiosity weight alone leaves the stage unchanged.
+
+Apply [the plan’s VFS replay rule](CAC.md#6-provenance-resume-and-comparison-target-not-built)
+before sampling under the new task. Preserve the example’s collection
+task and payment. Restore the policy, usable context, applicable
+priorities, scale and sampling streams together. Repeated acknowledgement
+of one accepted boundary cannot repeat a reset.
 
 **Later · continuing worlds.** [Decision 3](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world)
 separates reporting and learning windows from a world ending. A report
@@ -628,6 +641,10 @@ baseline. Leave learner state, replay and streams untouched. Self-play
 saves with a recorded seed. Reserve the common held-out worlds for the
 final comparison. A test turned into a lesson becomes practice. Disclose
 reuse and obtain fresh evidence for any claim about unseen examples.
+Account for donor training, teaching and selection history too.
+Unknown or overlapping exposure permits an otherwise valid descriptive
+comparison. It precludes an [unseen-case claim](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+for the affected cases. A VFS inclusion rule may narrow the population.
 
 **Later · sets of trials.** [Decision 2](../../openspec/recovery/execution-review.md#run-a-set-of-trials)
 expands alternatives, starting models, training seeds, budgets, shared
@@ -779,8 +796,11 @@ A [skipped turn](../../openspec/recovery/schoolyard.md#a-skipped-turn)
 advances the world without inventing a WAIT decision. A required turn
 with no legal action is an error. Track elapsed ticks, due decisions
 and learner updates separately. Record the reward interval and discount
-unit used to connect decisions. If the last participant leaves, apply
-the [declared world policy](OPEN_QUESTIONS.md#evaluation-and-participant-decisions).
+unit used to connect decisions. When the last participant leaves,
+honour a world stop. Otherwise require a [VFS policy for unattended
+work](../../openspec/recovery/schoolyard.md#after-the-last-worker-leaves)
+that specifies advancement and closure or admission. Advance only
+the applicable clocks. No absent actor consumes a decision draw.
 
 ### 13.2 Per-brain selection and replay ownership (target, not built)
 
@@ -799,6 +819,11 @@ and [who can learn](../../openspec/recovery/bac-review.md#who-learns-from-whom-d
 are separate. Each learner needs identified replay, clocks, optimiser
 and target state wherever applicable. One authorised example may feed
 several students. Copying weights confers no access to private examples.
+
+Initially [one learner owns each live trainable parameter set](BAC.md#43-binding-and-scoping).
+It applies permitted contributions under the VFS learning rules.
+Reject a second updater even when it sees the same batch. Preserve
+ownership, optimiser state and the update clock across resume.
 
 * Match a [teacher](../../openspec/recovery/bac-review.md#who-teaches-the-student-after-a-swap)
   by agent, exact brain copy or both at decision time. Record whether
@@ -833,8 +858,10 @@ After independent learners, a curriculum can schedule a generation
 (q21 and q50). The author supplies fitness separately from teaching
 reward. Preserve seeded tournaments or selection by rank, elites and
 weight noise through reusable operations. Record the criteria, ranks,
-parents, replacements and draws. Make retention or reset of optimiser,
-memory and replay explicit, subject to permissions. A batch boundary
+parents, replacements and draws. Resolve the VFS inheritance policy
+for parameters, targets, optimiser, replay, memory and progress before
+installing the replacement. Require a compatible source, continuing
+permission and explicit treatment of each component. A batch boundary
 is one possible schedule. [Experiments](EXPERIMENTS.md) covers the
 authoring side.
 
@@ -848,11 +875,13 @@ world-isolation condition (§3), the next update after restore (§8)
 and the [first milestone](../../openspec/recovery/recovery-scope.md#the-first-milestone)
 with simultaneous requests. One control world remains independent.
 
-## 14. Open questions for John (collected)
+<a id="14-open-questions-for-john-collected"></a>
+
+## 14. Runtime decisions
 
 The original seven questions are settled. [Decisions and amendments](OPEN_QUESTIONS.md)
 and the [change history](CHANGES.md) preserve the rulings. See the
-[remaining choices](OPEN_QUESTIONS.md#choices-for-the-owner) for donor
+[later decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits) for donor
 exposure, constrained successor values and worlds with no actors.
 
 1. Settings tiers apply per field. The run owns the world count (q15, q58).

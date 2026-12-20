@@ -17,6 +17,13 @@ experiments. It preserves the design, including experiments recovered
 from old proposals. It assigns no delivery date. A newly demonstrated
 loss or a failed current path brings the affected part back into review.
 
+**21 December 2026 · [eight approved decisions](design-review.md#authoring-the-eight-decisions).**
+Read these as refinements to the capabilities below. The author controls
+experiment behaviour in VFS. A stage can change which examples teach the
+learner without changing permissions or enabling a new training method.
+The next Q head schema revision, the first shared world and the first
+external training profile each have their own scope.
+
 ## Authoring and world rules
 
 | [Map](capability-map.md#authoring) | Before exit | Later or deliberately superseded |
@@ -38,7 +45,7 @@ loss or a failed current path brings the affected part back into review.
 | AG1, AG2 | 3–4. Keep one actor per independent world with isolated resources. | [Two in one world](#the-first-milestone), then richer groups and competition. Retire cross-world contention. |
 | AG3, AG4, AG5 | 2–4, 8. Follow permitted information to each reader. Preserve item joins and filtered reductions, including empty populations. | Multiple observers, within-world rank, larger rosters and general group operations. Check an actual need before specifying a new fold. |
 | AG6 | Check other channels when an author hides a fact. | [Structured and image observations](visualisation-review.md#give-an-agent-eyes) from declared sensors independent of the viewer. |
-| BR1, BR2, BR3 | 1, 3, 5–7. Show the selected brain, actual updates, mask, payment and errors. Keep private and shared learning distinct. | Independent authored policies, component objectives and freezes, brain vetoes and a declared, legal default. Never invent a fallback. |
+| BR1, BR2, BR3 | 1, 3, 5–7. Show the selected brain, actual updates, mask, payment and errors. Keep private and shared learning distinct. | [Direct Q field checks](compiler-review.md#which-head-settings-apply) at the next head schema revision. Independent authored policies, component objectives and freezes. One accountable updater per live parameter set initially. Respect [hard vetoes in selection and valuation](bac-review.md#which-choices-can-teach-a-value). Never invent a fallback. |
 | BR4, BR5, BR6 | Preserve the shared learner across independent worlds. | Bindings and reassignment, simultaneous proposals, arbitration, rivals and self-play. |
 | BR7, BR8, BR9, BR10 | Protect the evidence used by current decisions. | Foresight, teacher and peer learning, action and goal prediction, addressed signals and their costs and delays. Old [message storage](GAP_ANALYSIS.md#what-the-old-message-tests-covered) proved no delivery to a second acting recipient. |
 | BR11, BR12, BR13 | 2, 4. Preserve deliberate input selection and masking on the current path. | Imagined experience, beliefs, component-specific routing and separate models for training and play. |
@@ -49,15 +56,15 @@ loss or a failed current path brings the affected part back into review.
 | [Map](capability-map.md#experiments) | Before exit | Later or deliberately superseded |
 | --- | --- | --- |
 | EX1, EX2, EX3 | 2–6. Separate facts, stopping, verdicts, paid reward and learning. Preserve term detail, deterministic draws and independent worlds. | Participant endings with others still active, shared credit and [scheduled rescoring](GAP_ANALYSIS.md#when-the-reward-changes-during-a-run). |
-| EX4, EX5 | 6–7. Respect training clocks. [Advance and retreat automatically](recovery-exit.md#7-restore-lost-training-controls) with one learner, a declared measure and resumable stages. | Wider compiled curricula, manual interventions, new compatible lessons and changes across populations. |
-| EX6 | Keep author measures distinct from rewards. | Q21 evolution follows independent learners. |
+| EX4, EX5 | 6–7. Respect training clocks. [Advance and retreat automatically](recovery-exit.md#7-restore-lost-training-controls) with one learner, a declared measure, explicit replay eligibility and resumable stages. | Wider compiled curricula, manual interventions, new compatible lessons and changes across populations. |
+| EX6 | Keep author measures distinct from rewards. | Q21 evolution follows independent learners. Specify [inheritance for each component](execution-review.md#change-the-lesson-or-the-population) in VFS. |
 | EX7, EX8, EX9 | 6. Preserve finite training and show the work behind a comparison. | Continuing worlds, declared sets of trials and a separate human demonstration recorder. Human play remains deferred. |
 | OB1, OB2, OB3 | 5, 8. Watch actual training, identify the decision and read the correct payment, outcome, event counts and denominator. | Richer traces of new brain components, leaderboards and optional self-reports. |
-| OB4, OB5, OB6 | 3, 6–7. Isolate baselines, compare eligible variants and retain useful candidates alongside the recovery save. | Independent validation trials, study orchestration and generalisation beyond the declared comparison. |
+| OB4, OB5, OB6 | 3, 6–7. Isolate baselines, compare eligible variants and retain useful candidates alongside the recovery save. | Independent validation trials and study orchestration. [Unseen-case claims](execution-review.md#choose-which-save-to-test) need disjoint exposure history. Unknown exposure still allows an otherwise valid descriptive pair. |
 | OB7, OB8 | 8. Keep the right lane, perspective, coordinates, playback and occupancy visible. | Standalone restricted replay, new capture windows, slices and a rotatable 3D camera. |
 | OB9, OB10 | 8. Recover possible dependencies. Keep them distinct from actual changes and from synthetic scores. | Full causal inspection and isolated tests on authored hypothetical inputs. |
 | TR1, TR2 | 3, 5–7. Preserve episode continuation and trainable in-Hamlet reuse. Explain changes in meaning. | Tick saves, continuation of new schedules and multi-component transfers. |
-| TR3, TR4 | 1, 4, 6. Preserve the meanings of inputs, actions and timing. | [Trainable handoff](GAP_ANALYSIS.md#e-what-can-travel-between-runs) with a developer-owned plugin. Keep the ability to learn from new game experience. |
+| TR3, TR4 | 1, 4, 6. Preserve the meanings of inputs, actions and timing. | [First external profile](execution-review.md#hand-the-model-to-a-developer) uses a stateless token-set encoder, Q head and one-step DQN. The developer's plugin must update inherited parameters from new game experience. |
 
 ## The first milestone
 
@@ -65,7 +72,10 @@ loss or a failed current path brings the affected part back into review.
 count and shared brain. Change only the active count in a group with room
 for two. Check both observations and actions, then two requests for one
 remaining unit under an authored rule. Preserve a separate world as the
-isolation control. [Separate brains](README.md#first-milestone-after-recovery)
+isolation control. Define [what happens on the last departure](schoolyard.md#after-the-last-worker-leaves)
+in VFS. Immediate closure is a valid first example. A world that stays
+open needs explicit unattended behaviour and a stop or admission rule.
+[Separate brains](README.md#first-milestone-after-recovery)
 follow. [Teaching quality](../../docs/architecture/OPEN_QUESTIONS.md#step-b-and-teaching-quality)
 remains a separate investigation.
 

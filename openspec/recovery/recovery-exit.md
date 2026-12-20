@@ -294,6 +294,13 @@ Other lanes that finished can still supply eligible results.
    stage. Resume from the higher stage with any history the condition
    needs. The same subsequent evidence must yield the same transition,
    work and learning state as the uninterrupted run.
+4. Apply the [approved replay rule](../changes/connect-training-controls-and-observation/specs/practice-progression/spec.md).
+   Keep the same reward in both stages. In one pack admit compatible
+   examples from both tasks and keep priorities and scale. In another
+   select only the active task in VFS. Demonstrate the difference on
+   promotion and retreat, preserving original payments and draws.
+   Restore the same eligible examples and next update under each policy.
+   Neither rule can revive expired access.
 
 Use controlled readings to exercise the decision and an ordinary
 training run to verify the connection. Keep timing and settings explicit.

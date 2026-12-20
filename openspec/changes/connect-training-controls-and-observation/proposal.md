@@ -7,6 +7,7 @@ A worker can earn a payment just before shutdown discards its batch. Adding live
 ## What Changes
 
 - Let a VFS condition over accepted training evidence choose the next practice task for one learner. Preserve the history that makes the next choice reproducible.
+- Require a VFS rule for replay eligibility across lessons. Make the treatment of priorities and scaling history explicit. Preserve the original task, payment and draws on retained examples.
 - Select a useful training candidate by a separate authored criterion. Protect the latest safe continuation even when it scores worse.
 - Let spectators follow a chosen training world from observation to decision to result. Distinguish attempted work, accepted batches and durable saves across pause, retry and rewind.
 - **BREAKING** Version any changed compiled, checkpoint, recording, database and viewer contracts with their implementation. Refuse incompatible continuation or playback explicitly.
@@ -27,4 +28,4 @@ None. The proposal builds on pending changes listed below.
 
 This proposal builds on [training accounting](../explain-training-and-comparisons/specs/training-accounting/spec.md), [payment evidence](../separate-events-rewards-and-measures/proposal.md) and [interaction reporting](../correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md). It affects compilation, VFS read permissions, learner state, replay, checkpoint publication, recording and the viewer. The existing static curriculum and episode-boundary recovery remain supported.
 
-The [worked example](../../recovery/execution-review.md#one-decision-through-recovery) is a proposed way to meet the existing exit criteria. It leaves [replay eligibility](../../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons) for owner review. Shared worlds, validation trials and saves within an episode retain their [later scope](../../recovery/recovery-scope.md#training-observation-and-handoff).
+The [worked example](../../recovery/execution-review.md#one-decision-through-recovery) applies the [approved replay rule](../../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons) to two tasks with the same reward. The author chooses to keep compatible examples from both. Shared worlds, validation trials and saves within an episode retain their [later scope](../../recovery/recovery-scope.md#training-observation-and-handoff).

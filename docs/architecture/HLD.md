@@ -51,6 +51,12 @@ A blank pack and an editable starter answer different questions.
   that can calculate a value but cannot use it still exposes a gap.
   Follow [one clock into two different shifts](VFS.md#experiment-values)
   to see where context, authority and timing matter.
+- **Authors define experiment behaviour in VFS.** The [eight decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+  extend this requirement through learning and evaluation. A pack can
+  decide which experience remains useful, when to update a shared
+  model and what a replacement inherits. Hamlet checks that the reader
+  has access, the update has an owner and the state fits. A missing
+  input or operation calls for a general capability usable without Python.
 - **Check practical cost.** Follow the [primitive test](PRIMITIVES.md#2-what-a-primitive-is).
   Try the smallest faithful composition and a second use. Plan work once
   where possible. Inspect storage and the work repeated per world, actor,
@@ -202,8 +208,9 @@ when comparing older examples with the current schemas.
 to see how a payment, a useful policy and the next task can share one
 accepted result even if a spectator sees a retry. The [OpenSpec proposal](../../openspec/changes/connect-training-controls-and-observation/proposal.md)
 connects [repairs 7 and 8](../../openspec/recovery/recovery-exit.md#repair-order).
-The [replay policy at a lesson change](OPEN_QUESTIONS.md#changing-lessons)
-still needs a ruling.
+The [replay decision](OPEN_QUESTIONS.md#changing-lessons) requires
+an explicit VFS eligibility rule. Keeping both tasks’ examples is one
+author's choice.
 
 A multi-tick commitment uses elapsed work. Authors can compose
 [time of day and dates](PRIMITIVES.md#clocks-and-dates) in VFS.
@@ -227,13 +234,15 @@ experiment. Use these chapters for the systems around them.
 | [Visualisation](VISUALISATION.md) | Watching training, checkpoint play, recordings, perspective and sensors |
 | [Export](EXPORT.md) | The interface a developer needs to continue learning in a game |
 | [Reference experiments](REFERENCE_EXPERIMENTS.md) | Runnable examples, historical sketches and remaining demonstrations |
-| [Decisions](OPEN_QUESTIONS.md#recovery-decisions) and [change history](CHANGES.md) | Accepted amendments, their original context and outstanding choices |
+| [Decisions](OPEN_QUESTIONS.md#recovery-decisions) and [change history](CHANGES.md) | Accepted amendments, their original context and delivery scope |
 
 Use [configuration references](../config-schemas/) for fields,
 [the project vision](../vision.md) for product context and
 [contributor guidance](../../CONTRIBUTING.md) for implementation checks.
 
-## 6. Decisions and remaining choices
+<a id="6-decisions-and-remaining-choices"></a>
+
+## 6. Decisions and amendments
 
 1. **Decided 12 Dec 2026 (John accepted the lean): the documents stand without the `internal/` audits; they are not brought into the repo.** (CHANGES.md q37) Was: The status chain: should the `internal/` audits these documents used to cite come into the
    repo, or should the documents stand without them (this revision assumes the latter)?
@@ -244,5 +253,6 @@ Use [configuration references](../config-schemas/) for fields,
    alongside episode-boundary re-seeding of effect streams.
 4. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the three reference experiments become packs compiled in CI, as the remediation's yardstick, and an A-against-B pair is added.** (CHANGES.md q22) Was: Should the three reference experiments become packs compiled in CI (REFERENCE_EXPERIMENTS.md)?
 
-Earlier questions above have rulings. See [choices still requiring owner
-direction](OPEN_QUESTIONS.md#choices-for-the-owner) for the outstanding cases.
+See the [eight subsequent rulings](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+for author control of experiment behaviour and the scope of the first
+external training profile.

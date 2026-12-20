@@ -139,7 +139,17 @@ can defeat an otherwise adequate expression language.
 | Creation, reset or spawn | An initial balance derived from a grant, or a tool’s initial condition | Bind the new instance, order dependencies and sample once per declared lifetime. Resume restores the existing value and draw position. |
 | Decision or transition phase | A predicate, amount or computed member such as current fatigue cost | Check owner, reader, inputs and snapshot. Simultaneous writes see phase entry. Ordered commands can see earlier commits. |
 | An event and its later consequence | A quoted wage captured on acceptance or a price read on delivery | Preserve the selected instant, instance identity, due time, cancellation and outcome. A reused slot cannot inherit someone else’s payment. |
+| No participant is present | Whether the world stops, advances queued work or admits a new actor under [declared conditions](../../openspec/recovery/schoolyard.md#after-the-last-worker-leaves) | Run world rules without fabricating an actor, a decision or an action draw. |
+| Lesson change or learning update | Replay eligibility, permitted successor choices, contributions to a shared update and their weights | Check access to retained facts and the objective's authority. Preserve the source task, payment and draws. Keep one updater per live parameter set initially. |
+| Replacement | Which model and learning state each successor inherits | Resolve each source, component and recipient. Reject incompatible state or an unauthorised transfer. |
 | Measurement, learning or presentation | An overtime count, teaching weight or viewer reading | Bind only the permitted evidence and population at that instant. A cross-world report never becomes an input to a worker. |
+
+These [authoring decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+apply to behaviour as well as values. Bind typed facts at the point of
+use. For instance a learner can compare an example's collection task
+with the active task. The comparison needs no new field in an actor's
+observation. A compiler may specialise that predicate once, provided
+the next sample still reflects the right task and permissions.
 
 The compiler should identify which part is missing. If a rule needs
 an existing count at a new point, supply a checked live read there.

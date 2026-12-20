@@ -22,7 +22,13 @@ At a declared boundary use the same accepted outcomes and parameter version for 
 
 Record the selected candidate's capture identity independently of the safe save. An eligible improvement between saves must keep its own weights if selected. Restricting selection to periodic saves is a different declared cadence. A selection reference may share a verified payload with a continuation. Retention must protect both references and their evidence before releasing the previous versions.
 
-Carry the replay policy explicitly. The [owner question](../../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons) concerns the permitted history after a task change. The recommendation is to let authors express eligibility in VFS against the retained, permitted facts. Preserve the collection task, original payment and permissions on each retained sample. Enforce access again when sampling. In the [fixed-reward example](../../../docs/architecture/CAC.md#6-provenance-resume-and-comparison-target-not-built) compatible examples from either task keep their priorities and scale. This example supplies no engine default.
+### Sampling after a change of task
+
+The [owner decision](../../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons) requires an explicit VFS predicate over permitted retained evidence and the learner's active practice. Compile it with the rules governing applicable priorities and scaling history. Include the effective rules and their inputs in continuation identity. Evaluate the change once at the accepted boundary before sampling under the new task.
+
+Keep retention, sample eligibility and weighting separate. Check that the learner can still use the example and any required recurrent context before exposing facts to the predicate. Preserve the source task, original payment and realised draws. An empty eligible population supplies no update from that population. Reuse the declared sampling method within the eligible population. Excluding an example must not make it a scored example of weight zero.
+
+In the [fixed-reward example](../../../docs/architecture/CAC.md#6-provenance-resume-and-comparison-target-not-built) compatible examples from either task keep their priorities and running scale. In a second pack the author compares collection task with active task in VFS. On retreat, surviving A examples may become eligible again. Clearing the progress window does not itself clear replay. Preserve the sampling position, retained evidence and effective statistics across resume. Plan eligibility updates around the inputs that can change, and account for scans of the buffer on repeated draws.
 
 ### Reconcile observation with recovery
 

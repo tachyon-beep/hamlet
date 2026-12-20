@@ -185,8 +185,23 @@ holds, or each time it becomes true. These can give different rewards.
 **Separate the trigger from the scope.** A worker reaching 100 could
 update a display, finish that worker's participation or end the episode.
 The author can choose any of those consequences independently. Keep
-[per-instance departure](../../docs/architecture/AGENTS.md#L315-L322)
+[per-instance departure](../../docs/architecture/AGENTS.md#51-dependencies-for-several-agents)
 distinct from stopping a world or a training run.
+
+**After the last departure · owner decision, 21 December 2026.**
+An authored world stop can close the world on that transition.
+Otherwise, [continuing without participants](../../docs/architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+requires explicit VFS rules for advancing the world and its pending
+work, with a declared route to closure or admission of another
+participant. Diagnose an absent rule where the omission is known.
+At execution identify the world and tick if no policy covers the
+actual departure. A valid rule can depend on future events.
+
+Record the departing participant's final result once. Preserve the
+world clock, pending work and world-owned random streams across
+unattended ticks. No choice, payment or replay row arises solely
+because the roster is empty. A tick with participants present and
+no decision due is a separate case. See [the two closing policies](schoolyard.md#after-the-last-worker-leaves).
 
 **A permission can differ from a trigger.** “Stop when the queue empties”
 can fire every time it empties. “When asked to stop, finish the queue”

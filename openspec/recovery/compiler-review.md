@@ -357,6 +357,27 @@ in a transfer](../../docs/architecture/BAC.md#210-transfer) as wording
 in the explanation, separately from changes that alter play. Preserve
 the actual admission verdict until its rules change.
 
+### Which head settings apply?
+
+**[Approved for the next head schema](../../docs/architecture/OPEN_QUESTIONS.md#later-learning-choices).**
+Today [the Q declaration](../../src/townlet/config/brain_config.py#L103)
+requires three settings that a direct projection never uses. Preserve
+the projection while making the applicable fields depend on the
+resolved head.
+
+| Effective `q` head | Author-visible result after the revision |
+| --- | --- |
+| `hidden: []` without hidden-layer settings | Compile a direct linear projection. Show no invented activation, layer normalisation or dropout. |
+| `hidden: []` with any of `activation`, `layer_norm` or `dropout` | Refuse each supplied field at its origin, including `false` and `0`. Explain which fields to remove. |
+| At least one hidden layer | Require all three settings independently of the encoder. Identify any missing field. |
+
+Apply the same checks to direct declarations, pinned libraries, VFS
+constants and effective level overrides. Trace a change of variant back
+to its source. Version the declaration and affected persisted layouts,
+update packs together and show the effects on the selected and pack
+brain hashes, resume admission and transfer. Refuse stale forms on
+reload. Preserve the separate dueling head contract.
+
 ### Reuse a library and inspect its work
 
 Also try two libraries that both import the same third one. Follow both

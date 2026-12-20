@@ -8,6 +8,18 @@ with those decisions and the implementation at `2ce7dbc0e27`.
 The [recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes
 work needed for exit from later capabilities.
 
+### Eight decisions after the audits · 21 December 2026
+
+John [accepted all eight recommendations](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+and required authors to be able to define experiment behaviour in VFS.
+This includes lesson replay, unattended worlds, case selection, successor
+values under a veto, shared updates and evolutionary inheritance. The
+next Q head schema will refuse inapplicable fields. The first external
+training profile uses a stateless token-set encoder, Q head and one-step
+DQN. The [OpenSpec design](../../openspec/recovery/design-review.md#authoring-the-eight-decisions)
+distinguishes author choices from engine guarantees. These decisions
+preserve the recovery schedule and describe work still to implement.
+
 ### Cross-chapter clarifications · 21 December 2026
 
 - The [step timeline](VFS.md#62-the-phase-graph-and-the-order-of-a-step)
@@ -17,9 +29,8 @@ work needed for exit from later capabilities.
   remain about typed holders and indirect command writes.
 - The [recovery example](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
   links proposed training controls, candidate selection and observation.
-  See [owner choices](OPEN_QUESTIONS.md#choices-for-the-owner) for the
-  replay question and later decisions. These clarifications confer no
-  new rulings or implementation status.
+  The [replay decision](OPEN_QUESTIONS.md#changing-lessons)
+  settles how authors control reuse across the two lessons.
 
 ### Experiment state and the compiler · 21 December 2026
 

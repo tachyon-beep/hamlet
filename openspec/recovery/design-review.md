@@ -137,6 +137,33 @@ can instead read a later balance. Charge retained history and repeated
 work to the uses that need them. An optional display cannot become the
 only source of learning evidence.
 
+### Authoring the eight decisions
+
+**[Owner decision · 21 December 2026](../../docs/architecture/OPEN_QUESTIONS.md#decisions-from-the-three-audits).**
+Ultimately an author must be able to change experiment behaviour in VFS.
+Apply this to the settings a learner consumes and the rules a study
+uses, as well as to a worker's world. A supplied policy must expand to
+ordinary declarations. A fixed menu that covers only the examples below
+would leave the author unable to extend the experiment.
+
+| Decision | An edit the author must be able to make in VFS | What Hamlet must guarantee |
+| --- | --- | --- |
+| [Lesson replay](../changes/connect-training-controls-and-observation/specs/practice-progression/spec.md) | Use both tasks, then restrict examples to the active task by comparing it to the collection task. Specify how priorities and scale respond. | Use permitted retained history only. Keep the original task, payment and draws. Reproduce the next sample on continuation. |
+| [Unattended world](schoolyard.md#after-the-last-worker-leaves) | End the world on departure or let pending work finish before closing. | Require an advancement rule and a route to closure or admission when the world stays open. Fabricate no decisions. |
+| [Inherited exposure](execution-review.md#choose-which-save-to-test) | Select a cohort, exclude additional cases or require a stricter evidence predicate. | Preserve otherwise valid descriptive pairs. Withhold unseen-case claims unless relevant exposure is demonstrably disjoint. |
+| [Constrained learning](bac-review.md#which-choices-can-teach-a-value) | Change a veto condition or define a separate unrestricted learning objective. | Apply the permitted successor set to constrained valuation. Extra estimates grant no acting rights. |
+| [Shared parameters](execution-review.md#who-learns-on-this-tick) | Change which permitted losses contribute to a shared update, when and with what weight. | Initially allow just one accountable updater per live trainable parameter set. Enforce freezes and gradient permissions. |
+| [Direct Q head](compiler-review.md#which-head-settings-apply) | Supply a fixed head layout and the applicable layer settings. | After resolution, reject inapplicable fields on the direct variant in the next schema. |
+| [Evolution](execution-review.md#change-the-lesson-or-the-population) | Select parents and explicitly define each component's inheritance at replacement. | Require a compatible, authorised source for every inherited component. Preserve lineage and ownership. |
+| [Training outside Hamlet](execution-review.md#hand-the-model-to-a-developer) | Change the reward or action rule before producing a compatible new model and interface. | For the first profile, preserve the declared behaviour and demonstrate a real update from new play using a stateless token-set encoder, Q head and one-step DQN. |
+
+Resolve fixed inputs before building the affected product. At run time,
+bind only the facts available to the relevant actor, learner or evaluator
+at that point. Keep the expression, its dependencies, permissions and
+effective outcome inspectable. If a consumer cannot accept a value, fix
+the binding or supply the smallest efficient general operation. A VFS
+predicate cannot make missing evidence true or grant extra authority.
+
 ### Reuse a named predicate or save its answer
 
 **John’s VFS direction · 20 December · AU2, WO2–3, EX1–2.** Authors

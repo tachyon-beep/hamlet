@@ -638,9 +638,22 @@ Five [normalisation kinds](VFS.md#52-normalisation) reach the parser
 but fail at exposure, their only permitted use. A [direct Q head](BAC.md#22-brain-slots)
 is a different case. It compiles with three required settings which
 [inspection](../../src/townlet/universe/inspection.py#L138) reports as
-`identity_only`. Keep their effect on compatibility visible while
-[the q25 and q57 question](OPEN_QUESTIONS.md#later-learning-choices)
-is open.
+`identity_only`. Keep their effect on compatibility visible for this
+revision.
+
+**[Approved for the next head schema](OPEN_QUESTIONS.md#later-learning-choices).**
+Resolve the effective `q` head before checking its fields. With
+`hidden: []`, reject `activation`, `layer_norm` and `dropout` at their
+source even for a zero or false value. With hidden layers, require
+all three independently of the encoder under q57. The same checks
+apply after constant resolution and library expansion. Preserve the
+separate `dueling_q` contract.
+
+Version the declaration and affected persisted formats with the change.
+Update packs and references together. Recompute the effective brain
+and any pack baseline hashes and check dependent resume and transfer
+identities. An old direct head must receive a diagnostic identifying
+the fields to remove. Never silently drop them on load.
 
 **Effect capacity.** The old ceiling of 64 per scope is gone.
 [`max_active_effects`](../config-schemas/effects.md#max_active_effects-mapping-required-for-a-nonempty-catalog)
@@ -852,8 +865,9 @@ See [constant scope](#constants-and-level-overrides) and [compiler quality](#com
 for the 21 December amendment, §6 for early findings (q25), §8.3 for whole-pack compilation (q35),
 §11 for defaults and tiers (q18, q15), §12.1 for seeded bindings and
 per-agent rewards (q2, q3) and §12.5 for YAML (q52). The
-[remaining choices](OPEN_QUESTIONS.md#choices-for-the-owner) concern
-behaviour the compiler would have to preserve.
+[eight decisions](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
+also govern the next head schema, VFS inputs to learning and admission
+of state at a lesson or generation boundary.
 
 ---
 

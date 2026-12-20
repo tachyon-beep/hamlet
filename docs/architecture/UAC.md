@@ -691,10 +691,20 @@ of the request and result remains open.
 
 Under q7 a group explicitly declares what happens when an instance
 finishes. The first option leaves its slot absent until episode end.
-World closure remains independent. [What happens after the last departure](OPEN_QUESTIONS.md#choices-for-the-owner)
-when no stop fires remains open. Under q3 individual rewards use the
-actor's own row unless the author declares team terms. Keep any report
-of the original entrants distinct from a reduction over present actors.
+Under q3 individual rewards use the actor's own row unless the author
+declares team terms. Keep any report of the original entrants distinct
+from a reduction over present actors.
+
+**World closure after the last departure (agreed target).** Apply
+the ordered [world stops](#47-facts-and-stopping). An author can
+explicitly stop when no participants remain. If the world stays open
+without participants, [require a VFS policy](OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+that defines how world rules and pending work proceed and how the
+world ends or receives a new participant. For example, let a queue
+drain and stop when the last order clears. Diagnose missing policy.
+No implicit stop, WAIT or payment follows from the empty roster.
+Later arrival support must respect capacity and lifetime bindings.
+Today S1 has no unattended interval.
 
 ---
 

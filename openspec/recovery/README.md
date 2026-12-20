@@ -30,11 +30,18 @@ The plan follows the remaining gaps through compiler inputs, shifts,
 inventory, training and reporting. It separates the work needed before
 exit from later extensions. No behaviour has been verified by this review.
 
+**Eight decisions · 21 December 2026.** John approved the
+[eight recommendations](../../docs/architecture/OPEN_QUESTIONS.md#decisions-from-the-three-audits).
+The [authoring examples](design-review.md#authoring-the-eight-decisions)
+show what each author can change in VFS and what the engine enforces.
+The approvals settle design scope. They leave implementation and the
+existing [repair order](recovery-exit.md#repair-order) intact.
+
 **Proposed work for repairs 7 and 8.** [One decision through recovery](execution-review.md#one-decision-through-recovery)
 follows the same practice through interruption, promotion, selection and
 rewind. See the [change proposal](../changes/connect-training-controls-and-observation/proposal.md),
 [ordered work](../changes/connect-training-controls-and-observation/tasks.md)
-and [open replay decision](../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons).
+and [approved replay requirements](../changes/connect-training-controls-and-observation/specs/practice-progression/spec.md).
 The examples specify how to recognise the outcomes. The implementation
 and verification remain open.
 
@@ -126,7 +133,8 @@ describe what people should be able to try. They include ambitions beyond recove
   choosing which brain to follow.
   [Give a veto an exception](schoolyard.md#an-exception-to-a-veto)
   by changing its VFS condition. Once active, a hard veto excludes the
-  action even during exploration. The author may [name one default action](bac-review.md#an-author-specified-default-action).
+  action even during exploration and from [constrained successor values](bac-review.md#which-choices-can-teach-a-value).
+  The author may [name one default action](bac-review.md#an-author-specified-default-action).
   The compiler rejects an unknown action. If the default cannot fire
   when needed, the trainer [reports the defect and the state that caused it](schoolyard.md#when-the-worker-cannot-choose).
   [Teach one student from the proposal and the executed action](schoolyard.md#one-teacher-two-imitation-targets)
@@ -294,6 +302,9 @@ and takes it into the game.
 **The developer must be able to continue training the transferred brain in the real
 game.** Whether to do so is their choice. An inference-only export falls short. This
 sets a minimum for the handoff and leaves open how training state is represented.
+The [first profile](execution-review.md#hand-the-model-to-a-developer)
+uses a stateless token-set encoder, a Q head and one-step DQN. Follow
+an update to inherited parameters using new game experience.
 
 Hamlet's part is a usable trained model, a documented interface for observations,
 actions and decision timing, and guidance for the handoff. **The developer writes

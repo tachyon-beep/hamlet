@@ -42,7 +42,7 @@ to decide whether a worker moved.
 | Define the worker’s reward in BAC. | Pay +1 for saving up and −1 for collapse using VFS. | Can I change what the worker values without changing wages or endings? |
 | Choose what to report. | Count episodes that end in saving up. Report elapsed time for eligible episodes. | How would time among savers differ from time among everyone? |
 
-The [ordering rule](../../docs/architecture/UAC.md#47-terminals-the-only-ending-fact)
+The [ordering rule](../../docs/architecture/UAC.md#47-facts-and-stopping)
 gives `saved_up` priority if both conditions hold in this sketch.
 Halving the wage in the draft changed the direct route from 12 to 22
 ticks. Both routes paid the brain +1. A separate [reading](uac-review.md#a-question-with-no-preferred-answer)
@@ -120,8 +120,7 @@ The author’s date or shift clock is [another reading](#the-job-closes-at-five)
 
 Now let A leave on the transition from 11 to 12. In this variant A’s
 last sample ends there with no future value. B can still act. The
-pack explicitly stops when both have left. Whether a world with no
-workers and no stop may continue is [open](../../docs/architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions).
+pack explicitly stops when both have left.
 Give a time limit its own rule for the final observation and value.
 
 **Check isolation.** With B’s inputs, memory and policy fixed, skipping
@@ -130,6 +129,24 @@ affect B through the world. In a second world with unchanged actions
 and external inputs, require identical state and random draws. A later
 shared update can affect both policies. Preserve [draw ownership](../../docs/architecture/AGENTS.md#51-dependencies-for-several-agents)
 across storage reordering and restart.
+
+### After the last worker leaves
+
+Compare two authored VFS policies in the [shared-world design](uac-review.md#3-define-stopping-conditions-through-vfs).
+The last worker leaves at tick 12. Two orders remain in a world-owned
+queue. Both workers’ slots stay absent until episode end (q7).
+
+| Author's rule | Consequence |
+| --- | --- |
+| Stop when the last worker leaves | End at tick 12. No later order is processed in this episode. |
+| While unattended, clear one order per tick and stop when the queue is empty | Clear one order at tick 13 and the other at 14, then stop. Record both world changes without inventing a worker, WAIT, wage or policy draw. |
+
+Remove the stop and the unattended policy. The engine must explain
+which behaviour is missing. [The ruling](../../docs/architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions)
+also permits a policy that advances the world until a new participant
+arrives. A running world needs separate admission support for that
+variant. An incoming worker has its own lifetime and cannot silently
+inherit the previous worker's pending actions.
 
 ## Two symbols and a hidden job status
 
@@ -356,6 +373,13 @@ The other rows explain why [the wording of “separate” matters](bac-review.md
 All three experiments can evaluate four workers together. Only a declared
 training relationship lets one worker change another's model. A batched
 forward pass alone cannot establish that relationship.
+
+Under the [initial update rule](../../docs/architecture/OPEN_QUESTIONS.md#later-learning-choices),
+each trainable parameter set has one accountable updater. In the
+first row an author could change the VFS rule to let East and West
+contribute examples with different weights to a single update.
+In the second row two independent updaters
+need distinct parameters even if they begin with identical values.
 
 Now repeat the first row with private curiosity. East in world 1 can
 change the shared policy without teaching the predictor in world 2 that
@@ -966,6 +990,12 @@ At tick 17 the world closes the job for both.
 keeps the exception inside B’s condition. Inspect the legal actions, the
 inputs to each condition, which vetoes applied, and the choices left
 before selection. This distinguishes an exception from a broken veto.
+
+Use tick 16 as the successor of a prior decision. Suppose the value
+estimates are 9 for work and 4 for wait. For a [constrained maximum](bac-review.md#which-choices-can-teach-a-value),
+A uses 4 and B uses 9. The VFS veto applies to A's successor even
+when the teacher once recommended working. Learning an unrestricted
+estimate requires a separate explicit objective.
 
 ## When the worker cannot choose
 

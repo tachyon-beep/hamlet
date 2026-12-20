@@ -94,11 +94,16 @@ normalisation setting and no dropout.
 applies only a linear projection in the head. [Inspection](../../src/townlet/universe/inspection.py#L138)
 labels the three hidden-layer settings `identity_only`. Changing dropout
 can therefore block resume or transfer without changing a single score.
-The current schema requires all three settings. Under
-[q25](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built)
-the open question is whether a direct head should reject those fields
-or retain an explicit exception for compatibility checks. Q57 settles
-independent configuration of the encoder and head.
+The current schema requires all three settings.
+
+**[Next head schema](OPEN_QUESTIONS.md#later-learning-choices), approved
+21 December 2026.** With `type: q` and `hidden: []`, reject
+`activation`, `layer_norm` and `dropout` at the head, even when
+their values would have no effect. With hidden layers, require them
+independently of the encoder (q57). Apply [q25](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built)
+after resolving any VFS constants used to define the head. Version
+the declaration and identity change together. Keep the direct linear
+projection available.
 
 ### 2.3 Network inputs and parameter identity
 
@@ -235,8 +240,11 @@ updates and a calendar composed by an author in VFS have distinct units.
 [progress measure](../config-schemas/measures.md#measure-progress) feeds
 the completion clock and can guide adaptive curiosity. [CAC](CAC.md)
 owns the planned automatic advance, hold and retreat between compatible
-lessons for one learner. Reward schedules and manual interventions have
-their own later requirements.
+lessons for one learner. At a [lesson change](OPEN_QUESTIONS.md#changing-lessons)
+the author defines replay eligibility in VFS over permitted retained
+evidence. Record each sample's original task, payment and draws. Declare
+how priorities and scaling history respond. Reward schedules and manual
+interventions have their own later requirements.
 
 ### 2.9 Evaluation and serving
 
@@ -410,6 +418,14 @@ mask, rules, relevant state and any failed default. Never invent a wait
 or a teaching transition. Distinguish an empty world mask from a brain
 vetoing the last legal action.
 
+**[Successor values](../../openspec/recovery/bac-review.md#which-choices-can-teach-a-value).**
+A constrained learner values only choices legal in the successor
+and permitted by the policy being valued. Apply its VFS vetoes before
+the target maximum in vanilla DQN or the online selection in Double
+DQN. An author may declare a separate objective over all world-legal
+choices. Its estimate cannot override acting restrictions. Preserve the
+successor evidence and applicable rule version for each objective.
+
 A [decision trace](../../openspec/recovery/bac-review.md#what-a-decision-trace-can-show)
 keeps permitted inputs, goals, scores where present, proposals, applied
 rules, selected action and world resolution distinguishable. A brain's
@@ -539,7 +555,9 @@ the update. Any extension to delivery itself must preserve additional
 realised inputs for [rescoring](CAC.md#scheduled-reward-changes).
 Refuse a rescore that needs an unavailable operand. A changed reward
 can leave replay priorities, target values and running scaling statistics
-based on earlier payments. How those states respond remains open.
+based on earlier payments. The author must specify the response in VFS.
+The fixed-reward [lesson example](CAC.md#two-tasks-in-one-run) supplies
+no rule for a new objective.
 
 #### Component reuse and update permissions
 
@@ -596,9 +614,16 @@ cooperating brains and finally rival brains inside an agent.
 [Separate ownership](../../openspec/recovery/bac-review.md#keep-distinct-ways-of-sharing--ag1-br2-br46-ex3)
 can mean a learner per agent slot across worlds or one per instance
 within each world. Name the owner of each mutable parameter, optimiser
-state and replay buffer. [Who may update a live shared model](OPEN_QUESTIONS.md#choices-for-the-owner)
-remains open. Several copies can share initial weights and later diverge.
-Sharing inference alone gives a caller no update rights.
+state and replay buffer.
+
+**[One accountable updater](OPEN_QUESTIONS.md#later-learning-choices).**
+Initially, each live trainable parameter set has one updating learner,
+including parameters shared by several components. Reject overlapping
+update ownership. Authors can use VFS to select examples, weight
+permitted contributions and control when learning occurs. Only the
+owner applies the update, subject to freezes and gradient permissions.
+Several copies can share initial weights and later diverge. Sharing
+inference alone gives a caller no update rights.
 
 ### 4.4 Cooperating and competing brains
 
@@ -630,18 +655,21 @@ Sharing inference alone gives a caller no update rights.
   who proposed it, which vetoes applied and whose evidence each learner
   may use. An explicit imitation objective can separately teach proposals.
 
-Two details remain open. Which [successor choices](../../openspec/recovery/bac-review.md#which-choices-can-teach-a-value)
-should a filtered DQN use for bootstrapping? How should the compiler
-represent simultaneous choices and joint constraints while preserving
-a reused model's interface?
+The [successor rule](#filters-choices-and-evidence-of-a-decision) applies
+to entire permitted combinations. How the compiler represents simultaneous
+choices and joint constraints while preserving a reused model's interface
+remains open.
 
 ### 4.5 Evolution belongs in the box
 
 [Selection and mutation](EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
 follow per-brain learners. BAC must identify each brain and parameter
-that may be copied, frozen, scored, perturbed or replaced. Copying a
-network cannot silently copy a parent's private lessons. CAC may schedule
-the generation boundary.
+that may be copied, frozen, scored, perturbed or replaced. The author
+defines selection and [inheritance](OPEN_QUESTIONS.md#later-product-scope)
+in VFS, specifying what happens to parameters, target network, optimiser,
+replay, memory and progress. Check compatibility and continuing access
+for every inherited component. Copying a network grants no access to a
+parent's private lessons. CAC may schedule the generation boundary.
 
 ## 5. The bridge: token observations
 
