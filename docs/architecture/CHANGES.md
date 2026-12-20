@@ -8,6 +8,19 @@ with those decisions and the implementation at `2ce7dbc0e27`.
 The [recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes
 work needed for exit from later capabilities.
 
+### Cross-chapter clarifications · 21 December 2026
+
+- The [step timeline](VFS.md#62-the-phase-graph-and-the-order-of-a-step)
+  names the state available to each reader. [Schoolyard](../../openspec/recovery/schoolyard.md#two-requests-for-one-unit)
+  extends the example to two requests and one delivery under an authored
+  rule. [Two implementation questions](../../openspec/recovery/vfs-remediation.md#two-investigations-before-relying-on-these-operations)
+  remain about typed holders and indirect command writes.
+- The [recovery example](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+  links proposed training controls, candidate selection and observation.
+  See [owner choices](OPEN_QUESTIONS.md#choices-for-the-owner) for the
+  replay question and later decisions. These clarifications confer no
+  new rulings or implementation status.
+
 ### Experiment state and the compiler · 21 December 2026
 
 The [owner decision](OPEN_QUESTIONS.md#experiment-values-and-level-overrides)
@@ -179,11 +192,11 @@ New open questions from the triage (also in the triage file):
 - **Ruling:** step B's first cut ships the shared network only; `per_agent` stays required and
   `separate` is refused as not built yet. Separate networks per agent remain a required option
   and are the next deliverable after that cut, before any cooperating or competing brains.
-  Recorded in AGENTS.md §5, BAC.md §4.4, HLD.md §4 and RUNTIME.md §13.5.
+  See AGENTS.md §5, [BAC §4.3](BAC.md#43-binding-and-scoping), HLD.md §4 and RUNTIME.md §13.5.
 - **Ruling:** resume re-seeds every random stream at episode boundaries instead of restoring live
-  generator state (question 34). Recorded in RUNTIME.md §8.6, HLD.md §3.3 and §6, and AGENTS.md
-  §5.1. A proposal beside it: re-seed at every boundary in uninterrupted runs too, so resumed runs
-  still match uninterrupted ones.
+  generator state (question 34). The accompanying proposal was to
+  re-seed at every boundary in uninterrupted runs too. **Revised on
+  13 December.** See [current RNG custody](RUNTIME.md#85-rng-custody).
 - **Ruling (12 Dec, was a proposal):** reward weights may drift mid-run only as a declared CAC step,
   with per-term replay rescoring, a ramp, progress judged by a measure, and a fixed term list
   (CAC.md §3). It replaces the earlier note about drifting a weight through a global variable.
@@ -262,7 +275,7 @@ Text that now disagrees and was **not** changed:
 
 **Thirteenth update, 12 Dec (several brains, molecules, two Gemini follow-ups):**
 - **Step A rulings.** John accepted my leans on the five several-brains questions: q2 (random
-  brain set drawn by a required `per_run` or `per_episode` setting, both built, seeded and
+  brain set drawn by a required `per_run` or `per_episode` setting, both required, seeded and
   recorded), q21 (the evolution set stands, built after per-brain learners), q40 (shared team
   reward, per-brain reward or both, each declared; shared first), q43 (frozen opponents from a
   declared pool of the last N checkpoints, seeded uniform draw) and q44 (arbiter brain is the
@@ -388,7 +401,7 @@ written; what was recorded here was checked against them:
    Recorded in AGENTS.md §5 and HLD.md §2.1. Marked below: **(now first)** for questions step B
    needs settled before design starts, **(later, step A)** for questions that wait for several
    brains.
-2. **Decided 12 Dec 2026 (John accepted the lean): a random brain set is drawn by a required setting with no default, `per_run` or `per_episode`, and both are built. The draw is seeded and recorded either way. Per run is the easier one to compare.** Was: Random brain set drawn once per run or per episode? (Seeded and recorded either way.) **(later, step A)**
+2. **Decided 12 Dec 2026 (John accepted the lean): a random brain set is drawn by a required setting with no default, `per_run` or `per_episode`. Support both. The draw is seeded and recorded either way. Per run is the easier one to compare.** Was: Random brain set drawn once per run or per episode? (Seeded and recorded either way.) **(later, step A)** The original wording “both are built” described the scope of the ruling. [Assignment remains planned](AGENTS.md).
 3. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): each agent's reward is computed from its own row; team terms only where declared.** Was: Does each brain optimise only its own agents' reward? **(now first, reshaped)** With one brain the question is whether each agent's reward is its own or shared across the world; rival brains come later. **[OBVIOUS]** Obvious default: each agent's reward is computed from its own row, with team terms only where declared. Policy it hides: whether agents sharing a world are rivals, a team or indifferent to each other: the social design of the experiment.
 4. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): one learner per brain, each with its own γ; potential shaping evaluated per brain.** Was: Shared or separate learners per brain? Per-brain `gamma` vs one potential-shaping γ per level? **(later, step A)** **[OBVIOUS]** Obvious default: one learner per brain, each with its own γ, potential shaping evaluated per brain. Policy it hides: whether two minds in one world may value the future differently, and whether such a pair is still one comparable experiment.
 5. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): one group mechanism for agents, items and affordances.** Was: Items and affordances as groups in the same declaration as agents, or separate families? **(now first)** **[OBVIOUS]** Obvious default: one group mechanism for agents, items and affordances. Policy it hides: the nouns a student or designer sees; "everything is a group" is simpler for the compiler and may be harder to teach.
@@ -430,7 +443,7 @@ written; what was recorded here was checked against them:
 33. **Decided 12 Dec 2026 (John accepted the lean): split by owner: the stratum declares what space allows (whether a cell may hold more than one thing, movement and blocking physics); each agent group declares whether its instances block, and how they spawn, including spawn separation.** Was: For several agents per world: which of occupancy, collision, spawn separation and agents-as-obstacles are stratum defines vs agent-group declarations? Mixed axes? **(now first)**
 
 **Runtime, compiler and export**
-34. ~~Is bitwise-exact resume with RNG custody a fixed requirement, given its size?~~ **Decided 11 Dec 2026: re-seed at episode boundaries (RUNTIME.md §8.6).** *Revised 13 Dec 2026 (OPEN_QUESTIONS, 13 Dec): live mid-episode custody stays; the re-seed ruling meant "nice to have but other priorities".*
+34. ~~Is bitwise-exact resume with RNG custody a fixed requirement, given its size?~~ **Decided 11 Dec 2026: re-seed at episode boundaries.** *Revised 13 Dec 2026 (OPEN_QUESTIONS, 13 Dec).* [Live mid-episode custody](RUNTIME.md#85-rng-custody) stays. The re-seed ruling meant “nice to have but other priorities”.
 35. **Decided 12 Dec 2026 (John accepted the lean): the cache is keyed by pack content alone, and a training run names its level at launch, not at compile.** Was: One artifact per pack: cache key, and does a run name its level at launch?
 36. **Decided 12 Dec 2026 (John accepted the lean): export reuses the transfer path's checks, so a model leaves Hamlet with the same identity guarantees; a command for `transfer_artifact` can wait.** Was: Should export reuse the transfer path's checks, or be a plain dump? Should `transfer_artifact` get a command?
 37. **Decided 12 Dec 2026 (John accepted the lean): the documents stand without the `internal/` audits; they are not brought into the repo.** Was: Should the `internal/` audits come into the repo, or the docs stand without them (this pass assumes without)?

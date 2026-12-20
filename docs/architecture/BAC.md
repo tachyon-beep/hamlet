@@ -87,10 +87,18 @@ requires flat replay.
 
 The [`q` head](../config-schemas/brain.md#head) declares activation,
 layer normalisation and dropout independently of the encoder (q57).
-The output projection is linear. With no hidden layers those settings
-still enter `brain_hash` and gate resume and transfer, although they
-change no hidden computation. The `dueling_q` streams have individual
-activations, a shared layer normalisation setting and no dropout.
+The `dueling_q` streams have individual activations, a shared layer
+normalisation setting and no dropout.
+
+**Direct Q projection.** With `hidden: []` the [network](../../src/townlet/agent/networks.py#L569)
+applies only a linear projection in the head. [Inspection](../../src/townlet/universe/inspection.py#L138)
+labels the three hidden-layer settings `identity_only`. Changing dropout
+can therefore block resume or transfer without changing a single score.
+The current schema requires all three settings. Under
+[q25](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built)
+the open question is whether a direct head should reject those fields
+or retain an explicit exception for compatibility checks. Q57 settles
+independent configuration of the encoder and head.
 
 ### 2.3 Network inputs and parameter identity
 
@@ -145,7 +153,10 @@ and checks them again on load. Read them alongside evaluation results.
   affect when an update is possible. A recurrent window stays inside an
   episode. Context rows can affect a scored decision without receiving
   a score. Keep the target network's unroll separate. Completed recurrent
-  lanes enter replay after learning on the ending tick. See the
+  lanes enter replay after learning on the ending tick. A deliberate
+  budget cut [closes the recorded prefix](../../src/townlet/population/vectorized.py#L2003)
+  with the original successor mask and terminal flags. A prefix shorter
+  than the declared `fixed_full` window supplies no such window. See the
   [replay declaration](../config-schemas/learner.md#replay).
 - **Cadence.** Train every `train_frequency` vector ticks when a batch is
   available. Clip gradients at `update.max_grad_norm`. Learning-rate
@@ -283,23 +294,30 @@ excludes it. Report editorial changes separately.
   Report loaded, dropped and newly initialised parameters and individual
   keyed rows. Identity follows keys and traits follow names. A change
   in trait carriers alone can preserve the learned vector.
-- `fresh_target` resets local learning state. `retain_compatible` can
-  retain compatible recipient state at a settled boundary. Neither
-  imports donor replay, optimiser history or counters. The donor stays
-  unchanged. The receiver can update inherited parameters immediately
-  when its own learning conditions are met.
-- A new run saves the transferred initial boundary. The transfer report
+- [DemoRunner](../../src/townlet/demo/runner.py#L483) requires a new
+  training run and saves the transferred initial boundary. The transfer report
   in `metrics.db.transfer.json` is bound by digest to its checkpoints and
   required for resume. [Standalone evaluation](../../src/townlet/demo/policy_evaluation.py)
   can report the digest without loading the donor. Zero local updates
   cannot establish that the starting model was untrained.
+- The [population operation](../../src/townlet/population/vectorized.py#L3623)
+  can also install parameters in a settled recipient. `fresh_target`
+  resets its replay, optimiser, scheduler, reward scaling, local update
+  count, rollout memory and curiosity learning. `retain_compatible`
+  keeps the recipient's compatible state. Both copy the staged parameters
+  to the online and target networks, clear gradients and preserve the
+  recipient's lifetime work, exploration cadence and ownership of random
+  streams. Neither copies donor learning history. The donor stays unchanged.
 
 ### 2.11 Telemetry
 
 [Training telemetry](../../src/townlet/training/telemetry.py) reports
 loss, TD error, Q values, gradient and weight norms, clipping, learning
-rate, target copies, replay, curiosity, drive contributions and policy
-entropy. Slot diagnostics include dueling streams, set encoders and LSTM
+rate, target copies, replay, curiosity and drive contributions.
+[`policy_entropy`](RUNTIME.md#9-telemetry-metrics-and-recording) describes
+the spread of softmax scores across the full Q vocabulary. It ignores
+legality and exploration, so it can be high with just one legal action.
+Slot diagnostics include dueling streams, set encoders and LSTM
 resets. Read the [TensorBoard axes](../manual/TENSORBOARD_INTEGRATION.md)
 alongside the database's committed outcomes, launch receipts and any
 selected recordings. Aggregate diagnostics cannot reconstruct every
@@ -308,8 +326,11 @@ decision.
 ### 2.12 Provenance
 
 `brain_hash` belongs to the named level and covers the network and reward
-reference. `drive_hash` covers the reward program. `pack_brain_hash`
-records the pack declaration separately. `learner_hash` covers the learning
+reference. [Inspection](../../src/townlet/universe/inspection.py#L108)
+shows whether the level inherits, replaces or supplies the brain.
+`pack_brain_hash` records the optional pack baseline. Its presence in a
+checkpoint cannot establish compatibility with the selected brain.
+`drive_hash` covers the reward program. `learner_hash` covers the learning
 rules, `run_hash` covers effective run identity and `level_hash` includes
 the selected progress measure and its definition. See the
 [registry](../../src/townlet/universe/families.py) and
@@ -359,6 +380,14 @@ halts the run with the relevant state and stack. Q64–65 allow explicitly
 declared privileged inputs for training alone. No component can use them
 to bypass acting permissions.
 
+For a forecast, identify the predicting model and version, its permitted
+inputs, the predicted subject, horizon and candidate choice. Only the
+executed branch can supply an observed outcome for that decision. Keep
+imagined transitions identifiable through replay and mark which objectives
+may use them. Account for simulated steps and model calls separately from
+live decisions. Changing foresight depth changes that cost even with the
+same parameters.
+
 ### Filters, choices and evidence of a decision
 
 The [world](UAC.md) offers legal actions. The brain can express preferences,
@@ -401,8 +430,10 @@ let the author separate four choices.
    each persistent memory can stay with the agent, follow the individual
    brain copy or clear. Verify permissions for the new reader. Record the
    world, agent, copy, reassignment and outcome. Reusing a storage slot
-   grants no access. Resume restores the assignment. Fresh held-out play
-   starts without training memories.
+   grants no access. A hidden vector can still encode the old worker's
+   private reading after that input is masked. Check rights to the history
+   behind the vector before carrying it across the swap. Resume restores
+   the assignment. Fresh held-out play starts without training memories.
 3. **What the learner sees.** Select no earlier context, a window or
    the full permitted history, including earlier episodes. Identify the
    scored decisions separately. Each compatible component can start
@@ -420,7 +451,11 @@ Warn at compilation when risks are known and before launch or resume
 with actual settings. Identify private information that could change
 hands, older memory versions and storage or recomputation costs.
 Honour valid expensive choices within declared budgets and technical
-limits. Silently shortening a history changes the lesson.
+limits. For a cross-episode window, establish how long the permitted
+frames, resets and producer versions survive replay eviction and recovery.
+Estimate storage and repeated unroll cost for the requested gradient span.
+If required context is unavailable, explain which examples or requested
+reconstruction cannot be used. Silently shortening a history changes the lesson.
 
 ### 3.1 Superseded: the three-layer cognitive-topology design
 
@@ -490,6 +525,10 @@ different declaration.
 Apply the weight **before** reducing the batch. Keep sample selection,
 replay importance correction, gradient permissions and the original
 payment independent. Record the inputs, effective weights and updates.
+The [reduction rule](../../openspec/recovery/bac-review.md#how-much-does-one-example-count)
+remains open. Averaging over eligible examples and dividing by the sum of
+their weights produce different gradients. Specify the denominator and
+what happens with no eligible examples or zero total weight.
 
 Two proposed extensions use different inputs. A training-only VFS
 transform could apply `tanh` to the delivered amount when forming the
@@ -498,6 +537,9 @@ after a measured stall. Declare the clock, evidence window and point of applicat
 Keep the optimiser and numerical kernels responsible for executing
 the update. Any extension to delivery itself must preserve additional
 realised inputs for [rescoring](CAC.md#scheduled-reward-changes).
+Refuse a rescore that needs an unavailable operand. A changed reward
+can leave replay priorities, target values and running scaling statistics
+based on earlier payments. How those states respond remains open.
 
 #### Component reuse and update permissions
 
@@ -534,10 +576,18 @@ including when a starter or nested library uses them.
 
 ### 4.3 Binding and scoping
 
-Bind a brain to all, half, one, an explicitly nominated set or a random
-set of agents. Q2 requires a seeded, recorded choice of per-run or
-per-episode random assignment. Q43 allows a frozen opponent sampled
-uniformly from the last declared N checkpoints with a recorded draw.
+[Agent selectors](AGENTS.md#4-binding-brains-to-agents-target-not-built)
+can bind a brain to all, half, one, an explicitly nominated set or a
+random set of agents. Q2 requires a seeded, recorded choice of per-run
+or per-episode random assignment. Keep the rule and effective seed
+with the realised assignments so a learner can identify each source.
+
+Q43 allows a frozen opponent sampled uniformly from the last declared
+N checkpoints with a recorded draw. Specify which publications qualify,
+how to start with a short or empty pool and which opponents remain
+eligible after rewind. Restore the pool and draw position. Retaining
+access to a frozen policy need not duplicate its learner's replay.
+This draw is independent of [training candidate selection](EXPERIMENTS.md#selecting-a-save-and-running-a-study).
 
 Q42 and q54 require an explicit sharing choice. Start with one shared
 brain and separate observations, actions and memories. Refuse unsupported
@@ -545,9 +595,10 @@ separate networks until available. Then support separate networks,
 cooperating brains and finally rival brains inside an agent.
 [Separate ownership](../../openspec/recovery/bac-review.md#keep-distinct-ways-of-sharing--ag1-br2-br46-ex3)
 can mean a learner per agent slot across worlds or one per instance
-within each world. Preserve both cases in the design. Which learners
-can update one live shared model remains open. Sharing fixed starting
-parameters requires no such arrangement.
+within each world. Name the owner of each mutable parameter, optimiser
+state and replay buffer. [Who may update a live shared model](OPEN_QUESTIONS.md#choices-for-the-owner)
+remains open. Several copies can share initial weights and later diverge.
+Sharing inference alone gives a caller no update rights.
 
 ### 4.4 Cooperating and competing brains
 
@@ -555,8 +606,11 @@ parameters requires no such arrangement.
   only by declaration (q3). Inside one agent, q40 supports a shared team
   reward first, a reward per brain or a shared term plus individual terms.
 - **Cooperation.** Four controllers can each choose a limb movement on
-  the same tick. Named action heads are a proposal. Check any joint
-  constraints without silently serialising the choices. Q41 delays
+  the same tick. Named action heads are a proposal. Each arm may lift
+  an object alone when the agent lacks strength to lift both together.
+  Independent masks admit that impossible pair. Preserve joint validity
+  in selection, replay and successor valuation without silently
+  serialising the choices. Q41 delays
   reading another brain's new instruction by one tick. There is no
   second encoding of the world in the same decision.
 - **Signals.** Each brain can learn or author sending, interpretation
@@ -564,19 +618,22 @@ parameters requires no such arrangement.
   recipients. Declare whether sending consumes the action or can accompany
   another choice. [Delivery](../../openspec/recovery/bac-review.md#when-a-signal-arrives)
   can be next tick, after a fixed delay or after a VFS-calculated delay.
-  Permission to send grants no immediate read.
+  Bind the recipient instance, delay unit, first readable tick and the
+  rule for departure or reassignment before delivery. A replacement
+  occupying the same slot gains no automatic right to the message.
 - **Rival proposals.** Q44 starts with fixed priority and allows an
   arbiter brain. Each [arbiter](../../openspec/recovery/bac-review.md#can-a-learned-arbiter-see-the-current-proposals)
   may see committed proposals if authorised or use earlier information
   alone. It chooses whom to follow. Proposers cannot revise, reobserve
   the world or take another action. Legality and vetoes still apply.
-  Losing brains learn off-policy from the executed action. An explicit
-  imitation objective can separately teach proposals.
+  Losing brains learn off-policy from the executed action. Preserve
+  who proposed it, which vetoes applied and whose evidence each learner
+  may use. An explicit imitation objective can separately teach proposals.
 
-Two details remain open. Which [successor choices](OPEN_QUESTIONS.md#choices-for-the-owner)
-should a filtered DQN use for bootstrapping? How should the compiler represent simultaneous
-choices and joint constraints while preserving a reused model's interface?
-Both affect what a learner can infer from recorded decisions.
+Two details remain open. Which [successor choices](../../openspec/recovery/bac-review.md#which-choices-can-teach-a-value)
+should a filtered DQN use for bootstrapping? How should the compiler
+represent simultaneous choices and joint constraints while preserving
+a reused model's interface?
 
 ### 4.5 Evolution belongs in the box
 

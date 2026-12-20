@@ -30,6 +30,14 @@ The plan follows the remaining gaps through compiler inputs, shifts,
 inventory, training and reporting. It separates the work needed before
 exit from later extensions. No behaviour has been verified by this review.
 
+**Proposed work for repairs 7 and 8.** [One decision through recovery](execution-review.md#one-decision-through-recovery)
+follows the same practice through interruption, promotion, selection and
+rewind. See the [change proposal](../changes/connect-training-controls-and-observation/proposal.md),
+[ordered work](../changes/connect-training-controls-and-observation/tasks.md)
+and [open replay decision](../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons).
+The examples specify how to recognise the outcomes. The implementation
+and verification remain open.
+
 **Hamlet 0.2.1 landed on `main` at `9febd1e72c8`.** Use that
 [baseline](#two-streams-of-work) to compare the implementation with the
 reviewed design. The [gap analysis](GAP_ANALYSIS.md) covers Schoolyard,

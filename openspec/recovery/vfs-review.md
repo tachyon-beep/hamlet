@@ -29,6 +29,26 @@ and [standing guidance](design-review.md#standing-guidance-for-new-capabilities)
 settle most of the design. Recommendations below identify the review’s
 judgement. Examples are uncalibrated and confer no delivery date.
 
+## What a consumer needs
+
+Use [C1–C6](vfs-remediation.md#2-connect-consumers-to-vfs) to follow a definition to
+each operation that reads it. Identify the permitted forms, type and
+shape, subject and reader, binding time and failure outcome. Trace an
+edit to the affected compiled products and continuation checks. Compare
+one-time work with storage, simulation, publication and learning cost.
+
+| Example | Current limit | What a general replacement must demonstrate |
+| --- | --- | --- |
+| Two machines with different deadlines | Affordances repeat one roster. Only scalar initial values may differ between them. An effect cannot directly read its offer's variables. | Bind each deadline on creation and read the exact integer on the affected machine at delivery. Reject a missing or unauthorised member at its use. |
+| Update a vector of stocks | Ordinary vector and tensor writes accept a constant fill. | Check a computed update against its element type and axes. Distinguish an explicit fill from one value per element. Diagnose a missing axis before execution where known. |
+| Private opening window | Current window and display paths share a level period. | Expand a VFS clock using fixed inputs and live time. Hiding it must preserve the schedule, the authorised display and independent permission for delayed commands. |
+| Transfer into a queue | Creating an object requires room on the ground. | Check the live pool and intended destination at admission. Capture the accepted identity, preserve refusal reasons and keep later work bound to that life. |
+
+When replacing a dedicated path, exercise its existing behaviour and
+a second policy with the same general operations. A more flexible
+declaration that loses a reader, timing guarantee or failure outcome
+does not cover the original use.
+
 ## One clock, many schedules
 
 **Design amendment · 21 December 2026.** Begin with an optional VFS
@@ -99,10 +119,9 @@ whether the copy and increment share a phase. Changing the sampling
 point changes the question. Merely naming a pure calculation should
 preserve the answer.
 
-**3 · Make the instant of the read apparent.** For ordinary action writes
-and rules, use the [phase entry snapshot](GAP_ANALYSIS.md#who-gets-the-last-unit)
-as the working interpretation of the conflicting texts. Simultaneous
-readers see two. A later phase sees eight. In the
+**3 · Make the instant of the read apparent.** Ordinary action writes
+and rules share the [phase entry snapshot](../../docs/architecture/VFS.md#62-the-phase-graph-and-the-order-of-a-step).
+Simultaneous readers see two. A later phase sees eight. In the
 [current commit step](../../src/townlet/vfs/vtc.py#L272-L315), purely additive
 changes are summed in ascending value order per cell. Other admitted mixes
 use priority, writer and index. Apply the variable bounds to the combined result. Explicitly sequential commands
@@ -119,6 +138,32 @@ reads a stored expression containing the draw can reuse an earlier
 sample of the **whole product**, including the old stock. Inspect
 [which values are stored](vfs-gap-analysis.md#yesterday-and-the-next-draw)
 before treating these expressions as interchangeable.
+
+## Exact membership in a sparse set
+
+[Recovery item 2](recovery-exit.md#2-give-a-reusable-rule-one-meaning) calls for an immutable
+typed set prepared once for use by several predicates. The following
+is a **proposed first contract** for integer codes. Public syntax and
+the lookup representation remain open.
+
+- Use exact signed 64-bit integers for keys and queries. Reject overflow,
+  floats, Booleans and implicit rounding. A well-typed miss returns
+  false, including a lookup in a typed empty set. An invalid query
+  follows the expression's error rules.
+- Reject duplicate declarations after resolving constants, locating both
+  entries. The semantic identity covers the key type and unordered
+  contents. Reordering keeps the meaning. Retain the original sources
+  separately. A changed key invalidates dependent products and the
+  applicable identity checks follow each use.
+- Use the same effective set in a visibility predicate and a transaction
+  rule. For {2, 5, 1,000,003}, query each key and its neighbours. Include
+  consecutive keys above 2⁵³ and both int64 endpoints in a second case.
+  Check agreement after reload and after a permitted level override.
+- Vary maximum key, number of entries and world count independently.
+  Show storage per distinct set and repeated work per query. Avoid
+  per-world tables indexed through the maximum key or a comparison
+  per declared key on every query. A transfer that changes a live
+  collection must affect the next eligible read of that collection.
 
 ## What the worker can know
 
@@ -139,6 +184,15 @@ to the observing instance. Changing the controlling brain grants no new
 observation rights. A critic can have declared training privileges. A mask
 on new input leaves [prior memory](bac-review.md#what-happens-to-information-already-remembered)
 alone unless the author changes it too.
+
+An S1 grant to `agent` cannot always be translated to `self`.
+Try a global clock, an offer shared by two workers and a tool with
+no position. Identify the intended observers for each, including a
+dispatcher without a location. A repair list may identify a tool
+without granting sight of its wear. Hold authorised facts fixed while
+varying the private state and compare masks, joins, row order, memory
+inputs and permitted replay views. Then vary just an authorised clue,
+such as whether a purchase can succeed.
 
 **5 · Keep the original report.** In [Schoolyard fog](schoolyard.md#one-signal-in-place-of-three),
 codes 2, 5 and 8 all become 9. Zero still means closed. An absent report differs
@@ -212,6 +266,17 @@ once and let stock, wages and tiredness read that result. An author can
 charge for trying as well as reward success. A previous holder can lose a
 new request. Keep attempts, outcomes and lasting ownership distinguishable.
 
+**Current coverage to establish.** Follow [`capacity_claim`](../../docs/architecture/VFS.md#64-occupancy-claims)
+from an authored two-slot member through compilation, reload and use.
+The [write check](../../src/townlet/vfs/vtc.py#L2466-L2479) checks the
+expression's row axes. The operation also needs a slot axis on the
+target. Establish which declaration can preserve two world-local
+holder identities. A hand-built tensor exercises only the operation.
+Check a full target, repeated claimant, release and reclaim. Require
+located diagnostics for a scalar target, missing capacity and a
+fractional, negative or oversized slot count. Separate physical width,
+authored admission and numeric bounds in the eventual design.
+
 **12 · Let a relationship have state.** East can owe West two units while
 West owes East zero. A recorded zero and no relationship can mean different
 things. Transfer control of East to another brain. A debt attached to the
@@ -224,6 +289,12 @@ uses bounded records with two typed references. Test both debt and a route
 between depots before choosing a representation. Two links among a thousand
 endpoints should be cheap to store **and query**. Materialising every possible
 pair on every turn defeats the point.
+
+Specify the key and whether repeated links update one obligation or
+create distinct records. Exercise a full store, concurrent settlement
+and expiry of a permission link. Define who can read a link and what
+happens to it when an endpoint leaves. A replacement in the same row
+cannot silently assume the departing worker's debt.
 
 ## Yesterday and the next draw
 
@@ -269,6 +340,15 @@ starts false. The [history operator](../../docs/config-schemas/expressions.md#te
 `rising_edge(ready)` returns false because the reset value was true.
 Today it runs in a global or agent variable expression. A reward can
 read the stored result.
+
+**Check the last transition.** Let the last ticket expire and schedule
+a replacement on the same step. The [current order](../../docs/architecture/VFS.md#62-the-phase-graph-and-the-order-of-a-step)
+lets a named event see the empty inbox after the last rule phase.
+A rule that tested emptiness earlier can miss it. Payment and a closing
+measure can reuse that match even when the observer sees a new ticket
+on the ground. To count earlier occurrences, [T7](vfs-remediation.md#later-learning-assessment-and-presentation)
+needs the committed matches, rises or selected stops over the declared
+interval. Check that two matches on one step can select only one stop.
 
 In the continuing-world design, bind payment, reporting and [schedule
 progress](execution-review.md#a-reward-change-without-an-episode-ending)

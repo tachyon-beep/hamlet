@@ -43,6 +43,26 @@ or lesson must remain explicit and preclude uses requiring the lost detail.
 [Continuing worlds](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world)
 extend the same contract beyond episode boundaries.
 
+### What survives a retry?
+
+In the [proposed training feed](../../openspec/changes/connect-training-controls-and-observation/specs/training-observation/spec.md)
+a spectator can see a payment before the learner accepts the batch.
+Show how far the run has reached at each boundary.
+
+| Boundary | What the spectator can count |
+| --- | --- |
+| Observed | A completed step can be shown provisionally. Abandoning the open batch withdraws that attempt. |
+| Accepted | The learner counts the accepted batch once. Disconnecting a spectator leaves this work intact. |
+| Retained on save | A verified continuation establishes what survives restart. Restore or rewind withdraws later attempts, including accepted work beyond the restored frontier. |
+
+Identify the logical decision by run, level, world, episode or
+continuing sequence, participant lifetime and entry tick. Distinguish
+each attempt at it, including after rewind. Keep this distinction out
+of the simulation’s draw keys. Publish the authoritative range and
+affected attempts so paused or returning viewers can remove discarded
+payments and count a retry once. Mark any missing history. See
+[one decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery).
+
 ## 2. Follow one decision
 
 Use the same [sequence of facts](../../openspec/recovery/visualisation-review.md#follow-one-choice)
@@ -83,24 +103,29 @@ Utils and jsdom with synthetic inputs at the revision above.
   `[-50, 100]` rendered as 0% and 100% with “100% Very confident”.
   [AgentBehaviorPanel](../../frontend/src/components/AgentBehaviorPanel.vue)
   rescales legal Q-values by their range and multiplies the gap by
-  `1 − ε`. Show the signed values and identify the selected action,
-  legality and exploration rate separately. Neither the rescaled gap
-  nor [Q softmax entropy](RUNTIME.md#9-telemetry-metrics-and-recording)
-  measures confidence.
+  `1 − ε`. With exactly two distinct legal scores, the gap spans
+  the range. More choices can change that ratio. Show the signed
+  values, chosen action, legality and exploration rate separately.
+  Label [normalised full-vocabulary Q softmax entropy](RUNTIME.md#9-telemetry-metrics-and-recording)
+  as a score statistic. It ignores masks and exploration. Neither
+  measure establishes confidence or action probabilities.
 * **Actions and targets.** Four consecutive WAIT decisions produced four
   trail icons and one entry in [AspatialView](../../frontend/src/components/AspatialView.vue).
   That log watches changes of action ID and labels every listed target
   “Ready”. [App.vue](../../frontend/src/App.vue) tries to infer the
   target from grid coordinates even on a mapless level. Count decisions
-  by their identity, show actual entry availability and read the resolved
-  subject from the interaction record. List all deployed targets, including
+  by their identity, show entry availability for each offer and read
+  the resolved subject from the interaction record. An open offer can
+  fail its requirements and a later one succeed. Explain the fallback
+  only where evidence and access permit. List all deployed targets, including
   ones with zero visits. Distinguish occupying a place, arriving, trying
   to use it and completing a transaction.
 * **Completions.** The [training log](../../src/townlet/demo/runner.py)
   divides interaction ticks by duration. Two interrupted two-tick attempts
-  at a three-tick job would count as one completion. Count the
-  [executor’s completion events](../../src/townlet/environment/action_executor.py)
-  in reports and replay. Keep effort and interruptions separate.
+  at a three-tick job would count as one completion. [Live activity](../../src/townlet/demo/live_inference.py#L973)
+  counts interaction ticks. The [proposed reporting repair](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
+  counts four ticks, two interruptions and zero completions. Use
+  committed outcomes for the resolved offer in the selected world.
 * **Alerts.** The browser suppresses repeated alerts for the same meter
   for five seconds of wall time. Keep notifications, threshold crossings
   and qualifying simulation ticks distinct. Changing playback speed or
@@ -151,9 +176,12 @@ The [WebSocket protocol](../manual/REPLAY_USAGE.md#state-updates) is
 is a separate contract. [Live and replay frames](../../src/townlet/demo/live_inference.py)
 use the same display shape. The live bar payload selects the bar roster.
 Replay currently sends the entire recorded scalar roster, even when a
-panel draws fewer fields. That operator record carries no guarantee
-that the actor received those values. Policy inputs, training-only
-readings and spectator access need separate checks.
+panel draws fewer fields. An operator record cannot establish which
+values reached the actor. Check policy inputs, training-only readings
+and spectator access separately. Apply the selected view before
+delivery, including effects, labels, ordering and derived totals.
+Keep the [selected recording lane](RUNTIME.md#9-telemetry-metrics-and-recording)
+distinct from the database’s lane-zero summary and batch totals.
 
 **Playback before exit.** Preserve source, world, participant and tick on
 late join and seek. Clear stale history on switches. Each spectator needs
@@ -164,8 +192,16 @@ can let the rest of that episode run without the display delay. Exercise
 two viewers while a third joins mid-replay and verify each displayed
 identity and position.
 
-**Cost.** Live totals and [replay seeks](../../src/townlet/recording/replay.py)
-sum a prefix through the current frame. Watching T frames in order visits
+**Cost.** [Score copies](../../src/townlet/population/vectorized.py#L2407)
+can include every row. The [recorder](../../src/townlet/recording/recorder.py#L332)
+can buffer an episode before deciding to keep it. Select eligible
+capture rows and intervals before preparing optional display data.
+Bound preparation work, bytes per frame, queued frames and retained
+history separately. Preserve the numerical inference batch.
+
+Live totals and [replay seeks](../../src/townlet/recording/replay.py)
+sum a prefix through the current frame. One seek costs work linear
+in that prefix. Watching T frames in order visits
 T × (T + 1) / 2 contributions per accumulated channel. A faster path must
 match [ledger arithmetic](../../src/townlet/environment/reward_ledger.py)
 on random seeks and cancellation as well as forward playback. Include
@@ -207,6 +243,7 @@ Today only rank-two grids carry a drawable grid and support video export.
 Aspatial worlds use an event and meter dashboard. Other spaces have no
 map renderer. The frame builder drops the agent position when `grid`
 is null and emits named target coordinates only for ranks two and three.
+Check the original recording before reporting a missing coordinate.
 Before exit, preserve the complete permitted coordinates for supported
 spaces even without a renderer. Keep an aspatial participant mapless.
 Later, show lines and planes, movable 3D views and slices. At higher rank

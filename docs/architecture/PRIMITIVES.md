@@ -135,8 +135,17 @@ rules:
 
 At decision entries 0, 1 and 2 the intended readings are day 17 at
 22:00, day 17 at 23:00 and day 18 at 00:00. The rule reads the entry
-hour. Later phases can see the increment before the next decision.
-Choose the read instant deliberately. Both values are private here.
+hour. On the midnight step, `after_tick` can see the new day number
+while `hour` is still 23. Do not use that pair as a timestamp.
+
+**Keep the pair together.** For a late rule or payment that needs
+the decision time, add two stored integers and an unconditional rule
+in the same `tick` phase. Copy `day_number` and `hour` into those
+integers on every step. The [shared phase snapshot](VFS.md#62-the-phase-graph-and-the-order-of-a-step)
+captures day 17 at 23:00 even when the midnight rule fires. Read both
+copies for the accepted job. After the successor profiles run, read
+both current variables for the next decision, day 18 at 00:00.
+Both values are private here.
 Publishing a clock, testing `hour >= 9 and hour < 17` and accepting a
 three-tick job are independent choices.
 
@@ -228,7 +237,7 @@ needed to implement it remains open.
 | Expressions | reductions with `where:` and `empty:` (VFS.md §10) | Built in 0.2.1 for the world's one agent. Filtering across named groups and object arrays remains pending (q27). | Primitive |
 | Change | action writes, legality (`when` and `available_when`), named rule phases (UAC.md §4.4-4.5) | Built | Primitive |
 | Change | [Timed effects](UAC.md#55-values-at-request-and-delivery) | Scoped effects with fixed reapplication modes and budgets | General scheduling, identity, cancellation and capacity enforcement support authored VFS policies. |
-| Change | affordance: a brainless group an agent acts on, with multi-tick progress (UAC.md §4.6; its costs became `requires` conjuncts and commands in #121) | Built | Template, with multi-tick progress the primitive part (q13) |
+| Change | [Affordance](UAC.md#46-affordances) on a brainless group | Instant or fixed-duration interaction with commands | A template uses general commitment and exactly-once settlement. The author defines progress, interruption and refunds in VFS (q13). |
 | Endings | events and ordered stops ([UAC](UAC.md#47-facts-and-stopping)). Measures express success or failure | Built | Primitive |
 | Reward | [BAC](BAC.md) binds the drive. VFS defines delivery and the learner configures novelty | Built | Primitive |
 | Mind | brain slots, learner (BAC.md §2) | Built | Primitive |
@@ -259,7 +268,20 @@ These examples show which parts of each concept an author can already compose.
 
 > **John's ruling (12 Dec 2026, CHANGES.md q13):** An affordance is a template over a brainless group, custom actions and legality; multi-tick progress (commitment over several ticks, refunds on interruption) is the primitive part.
 
+Read “multi-tick progress” here and in the historical rulings below
+with the [later decision](../../openspec/recovery/uac-review.md#follow-one-action-through-the-world).
+The engine preserves a commitment across decisions and settles it
+once. A single authored rule could advance repair work by the worker's
+current strength or pause it when a relay loses power.
+
 ## 4. Templates (target, not built)
+
+A **library** packages reusable declarations. A **template** is one
+named expansion in it. An inventory library can supply groups, actions
+and rules as well as VFS expressions. A **starter** supplies a working
+starting configuration, including any declared brain and learner.
+[Q17](UAC.md#2-the-authoring-test-uac-must-pass) also calls for writing
+the expanded files out for editing.
 
 > **Proposal, decided (molecule ruling and q14, below):** a template is a named, versioned,
 > inspectable config fragment that expands to primitives at compile time.
@@ -326,6 +348,16 @@ Following the C analogy, and learning from `<String.h>`:
 > changes simply replaces the old one, and a pack naming a removed version is refused, naming the
 > replacement. Versions in names stay, so the path can be added once people depend on them.
 
+**Reproducing a run and editing its source.** The compiled experiment
+contains the resolved expansion. Running it needs no library lookup.
+An editable fork needs the pinned definitions, including dependencies
+(q60–61), or the ordinary declarations written out in full. Keep origin
+and version information alongside the expansion. A removed pin cannot
+silently select a newer version. [Expansion checks](../../openspec/recovery/compiler-review.md#reuse-a-library-and-inspect-its-work)
+should identify both import paths for an irreconcilable requirement,
+detect cycles and bound the work before allocation. The distribution
+of shared libraries remains open.
+
 Candidate first templates, chosen by what the reference experiments need:
 
 | Template | Expands to | Used by |
@@ -377,12 +409,13 @@ built.
 | Compiler | Bind names and check structure, then [expand templates](COMPILER.md#124-template-expansion-target-not-built) with definition and use sites intact. Check opt-ins on the full expansion. Resolve fixed inputs before validating concrete values and allocating storage. The stage boundaries remain open. |
 | BAC | Starters supply brain and learner declarations. The [filter step](BAC.md#filters-choices-and-evidence-of-a-decision) enforces the author’s preferences and vetoes according to the declared rules. |
 | Strata | Supply geometry, movement and visibility queries for authored conditions. Preserve [time as a VFS definition](STRATA.md#9-time). |
+| [CAC](CAC.md) | A curriculum can reuse VFS conditions over authorised practice measures. Keep lesson changes and their record separate from world rules. |
 
 ## 6. Open questions for John (collected)
 
 1. **Historical q10, extended by the [20 December amendment](OPEN_QUESTIONS.md#authorship-and-collections).** **Decided 12 Dec 2026 (John accepted the lean): the primitive test stands: a primitive needs its own compiler semantics and cannot be expressed by composing others.** (CHANGES.md q10) Was: Is the primitive test in §2 the right one?
 2. **Decided 12 Dec 2026 (John accepted the lean): an object array starts as a member of a group (an agent's `bag`); an object array as its own group with an owner reference is a later template.** (CHANGES.md q11) Was: Object array: a member of a group, its own group with an owner, or either?
 3. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): bars become a template over rules, not a primitive.** (CHANGES.md q12) Was: Bars: template over rules, or primitive?
-4. **Decided 12 Dec 2026 (John accepted the lean): an affordance is a template over a brainless group, custom actions and legality; multi-tick progress (commitment over several ticks, refunds on interruption) is the primitive part.** (CHANGES.md q13) Was: Affordance: primitive, or template with multi-tick progress as the primitive part?
+4. **Q13, 12 December 2026, clarified by the [extended VFS design](UAC.md#46-affordances).** An affordance is a template over a brainless group, actions and legality. General operations keep commitments across ticks and settle once. The pack defines how work advances and whether interruption earns a refund.
 5. **Decided 12 Dec 2026 (John accepted the lean): a versioned, namespaced standard library (`std/inventory@1`) ships in the repo, and packs may define local templates, namespaced to the pack and hashed as expanded.** (CHANGES.md q14) Was: Where does the template library live?
 6. **Decided 12 Dec 2026 (John accepted the lean): a versioned, namespaced standard library (`std/inventory@1`) ships in the repo, and packs may define local templates, namespaced to the pack and hashed as expanded.** (CHANGES.md q14) Was: Can a pack define local templates?

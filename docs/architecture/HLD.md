@@ -28,8 +28,12 @@ give us three ways to judge the design.
 
 The **20-minute authoring target** is an ambition. The early
 [reference sketches](REFERENCE_EXPERIMENTS.md) counted files and lines.
-To assess the target, observe someone creating, running and explaining
-a change. Compilation alone cannot measure authoring time.
+For a trial, record the author's experience, installed tools, starter,
+instructions and help received. Time a first-time author from opening
+the materials to running a changed rule and explaining the result.
+For example, move a worker's shift across midnight and identify the
+first affected decision. Record time spent waiting for a run separately.
+A blank pack and an editable starter answer different questions.
 
 ### 1.2 Design rules
 
@@ -194,6 +198,13 @@ when comparing older examples with the current schemas.
 | First after exit | [One worker, then two](../../openspec/recovery/README.md#first-milestone-after-recovery) with the same shared model. Resolve contention under the author’s policy. Separate networks follow. [Teaching quality](OPEN_QUESTIONS.md#step-b-and-teaching-quality) remains a separate investigation. |
 | Longer-term design | Multiple brains, addressed signals, authored sensors, direct control, continuing worlds, tick saves, broader curricula, evolution, editable libraries, the web authoring workflow and trainable external export. [Recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes the required subsets. |
 
+[Follow one decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+to see how a payment, a useful policy and the next task can share one
+accepted result even if a spectator sees a retry. The [OpenSpec proposal](../../openspec/changes/connect-training-controls-and-observation/proposal.md)
+connects [repairs 7 and 8](../../openspec/recovery/recovery-exit.md#repair-order).
+The [replay policy at a lesson change](OPEN_QUESTIONS.md#changing-lessons)
+still needs a ruling.
+
 A multi-tick commitment uses elapsed work. Authors can compose
 [time of day and dates](PRIMITIVES.md#clocks-and-dates) in VFS.
 The existing `time_in_window(tick, start, end)` helper reads a level
@@ -229,7 +240,7 @@ Use [configuration references](../config-schemas/) for fields,
 2. ~~Step A or step B first?~~ Decided 11 Dec 2026: several agents per world first. The
    questions that now come first are listed in AGENTS.md §5.1.
 3. ~~Is bitwise-exact resume a fixed requirement?~~ Decided 11 Dec 2026: re-seed at episode
-   boundaries (RUNTIME.md §8.6). Revised 13 Dec 2026 (q34): live mid-episode RNG custody stays,
+   boundaries ([Runtime §8.5](RUNTIME.md#85-rng-custody)). Revised 13 Dec 2026 (q34): live mid-episode RNG custody stays,
    alongside episode-boundary re-seeding of effect streams.
 4. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the three reference experiments become packs compiled in CI, as the remediation's yardstick, and an A-against-B pair is added.** (CHANGES.md q22) Was: Should the three reference experiments become packs compiled in CI (REFERENCE_EXPERIMENTS.md)?
 

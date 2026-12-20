@@ -98,6 +98,16 @@ tomorrow’s events. Bound working history independently of the life
 of the world. [Splitting the bank stream](execution-gap-analysis.md#one-stream-or-four-short-episodes)
 into shorter episodes changes both the inputs and learning opportunities.
 
+**Later scheduling contract.** Each control names its clock, owner,
+initial reading, cadence and behaviour on interruption. For example,
+advance exploration on decisions by this policy, replay importance
+correction on successful updates, and curiosity on eligible samples.
+A lesson can read a declared window of those samples. Save publication
+and opponent refresh can have different cadences. These choices are
+illustrative. Diagnose an episode-only schedule in a mode with no such
+boundary. Preserve the next due reading and any unfinished window on
+restore. Extending a report must never extend a discount interval.
+
 ## Give the world a recording
 
 **Decision 4.** A studio can replay arrival times from a match. A bank
@@ -110,6 +120,15 @@ In the [four-transaction example](execution-gap-analysis.md#the-same-events-with
 both policies see 95 on transaction three. One has already alerted twice.
 It earns 0.20 while the other earns 0.70. Replay the amount. Recalculate
 fatigue and reward from each policy’s actions.
+
+For a paired claim, identify which external facts the author holds fixed.
+An arrival that depends on a previous purchase is a consequence to
+recompute unless the experiment explicitly imposes the recorded arrival.
+Label that intervention. Compare the actual consumed records by source,
+position and decision. Report different stopping points and unmatched
+suffixes. Do not pass a shared seed or a common prefix off as a complete
+matched trial. The [current information comparison](../../docs/config-schemas/comparison.md#compare-what-a-policy-sees)
+requires the common inputs to match.
 
 | What an author supplies | How to use it |
 | --- | --- |
@@ -305,6 +324,48 @@ grants no access to a parent’s private examples. Authors compose the
 selection policy. If the compiler cannot make that composition efficient,
 investigate the [smallest reusable operation](design-review.md#when-a-primitive-is-missing)
 that removes the cost.
+
+### One decision through recovery
+
+**Proposed example for [repairs 7 and 8](../changes/connect-training-controls-and-observation/proposal.md).**
+This example connects the [curriculum](../../docs/architecture/CAC.md#two-tasks-in-one-run),
+the [useful candidate](../changes/connect-training-controls-and-observation/specs/training-candidates/spec.md)
+and the [training feed](../changes/connect-training-controls-and-observation/specs/training-observation/spec.md).
+It specifies a future exercise. No pack, result or new default is implied.
+
+Use one learner and ten worlds with one worker in each. Each worker
+practises at a near counter (A) or a far counter (B). Both
+already exist in one level. Only the selected counter takes requests.
+Start on A. Use the illustrative [ten-sample rule](../../docs/architecture/CAC.md#2-the-drift-plan-target-not-built).
+Append eligible completions in roster order. Clear the window on a
+change. Score candidates separately on each batch with eligible results.
+For this example the author explicitly ranks both tasks by the same
+completion fraction, retains the earliest tie and skips missing scores.
+Such a ranking does not establish equal difficulty.
+
+| Point in this run | What the learner and operator can establish |
+| --- | --- |
+| A spectator follows world 1 | Show the entry view, mask, scores, choice and resolved payment. Identify the acting model. The step is visible before acceptance. Its payment is provisional. |
+| Shutdown discards the open batch | The discarded tick supplies no candidate, progress sample or retained payment. A retry at the same logical tick has a different attempt identity. A disconnected spectator can reconcile the range on return. |
+| Ten eligible samples on A, eight successes | Assume this batch has the best score so far and periodic publication is not due. Select the parameters captured at this boundary for the work on A. Record B as next. Capture does not imply that these parameters performed every earlier action. |
+| An accepted cut on B supplies no eligible samples | Hold on B with an empty window. Preserve A's candidate. A later verified save can resume B even though the best score came from A. |
+| Ten more eligible samples on B, three successes | Retreat once to A. Keep the earlier candidate. A repeated acknowledgement must leave both decisions unchanged. |
+| Restore the higher-stage save and repeat the last batch | With the same cut history, inputs and interventions, recover the same task, sampled experience, update, draws and retreat. A viewer reconnecting after rewind sees only one retained history. |
+
+**Interrupt publication separately.** Start with a safe save before
+promotion. Accept the improvement, then lose the process before publishing
+its continuation. On restart, admit the verified save first. Reconcile
+the selection record, training evidence and any provisional viewing
+range to that save. An orphaned capture has no standing in the restored
+history. A display outage alone leaves accepted training
+intact. A later lower score must never evict the latest safe continuation.
+
+Use the learner's accepted evidence once. A single boundary can produce
+both a candidate for the completed task and a different next task.
+If only periodic saves are eligible in another experiment, an intervening
+peak cannot win. Distinguish such a rule from a failure to capture an
+eligible candidate. A recording offered later as teaching material is
+a separate, authorised intervention.
 
 ### A reward change without an episode ending
 

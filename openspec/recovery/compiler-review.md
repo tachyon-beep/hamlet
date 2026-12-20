@@ -65,6 +65,16 @@ nothing about whether the received experiment is internally consistent
 or compatible. Running the design on another machine carries no blanket
 promise of bitwise continuation of the author’s run.
 
+**Proposed admission examples.** With the author's folder absent, a
+complete, compatible publication should still support inspection and
+launch. Report the publisher's recorded identity, provenance and any
+unverified claims separately from the receiver's compatibility checks.
+A missing required teacher blocks that launch. A missing editable
+library source limits re-editing if only its expansion travels. Neither
+case permits silently resolving a different version. A recipient who
+edits the expansion creates a new revision and can compare its effective
+declarations with the published copy.
+
 A [standalone interactive replay](visualisation-review.md#share-the-view-you-intended)
 can carry less information than the full experiment. It preserves
 a selected perspective for inspection, with no entitlement to hidden
@@ -327,7 +337,33 @@ still render as text. In the [batch validator](../../scripts/validate_compiler_c
 any nonzero exit can satisfy an expected refusal. A compiler crash must
 be distinguishable from the intended diagnostic.
 
+**Proposed result for automation.** Carry a result version, operation,
+stage, input identity, level, diagnostic codes and ranges. A caller
+expecting an invalid declaration must match the refusal and its subject.
+A warning leaves the compile successful. A dead end found by `check`
+can yield exit 1 after successful compilation and sampling. Report
+execution failure and incomplete coverage independently of findings.
+Include requested and completed ticks, seed, eligible alternatives and
+what was compared. Distinguish changing one actor's choice from varying
+a joint action. For a continuous domain record the sampled region and
+points. Never claim an exhaustive comparison from that sample.
+
+**Limits to show today.** [Uncached compilation](../../docs/architecture/COMPILER.md#2-the-pipeline-built)
+describes captured sources. Display the selected brain separately from
+the pack baseline and report [identity-only settings](../../docs/architecture/BAC.md#22-brain-slots).
+For example, changing dropout on a direct Q projection can change
+admission while leaving scores alone. Treat a [description difference
+in a transfer](../../docs/architecture/BAC.md#210-transfer) as wording
+in the explanation, separately from changes that alter play. Preserve
+the actual admission verdict until its rules change.
+
 ### Reuse a library and inspect its work
+
+Also try two libraries that both import the same third one. Follow both
+version pins, identify incompatible requests at both uses, and expose
+the path of a cycle. Bound expansion depth, expanded size and constant
+work before materialising large declarations. Preserve distinct local
+identities and draws even when a shared definition is checked once.
 
 1. An author imports a pinned VFS library twice to define work and
    maintenance windows. Each instance has its own local names. Passing

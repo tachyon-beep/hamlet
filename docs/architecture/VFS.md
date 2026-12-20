@@ -88,7 +88,8 @@ with an agent, three item groups and an affordance.
 | Several agents per world and observer-relative access | Accepted, pending | [Agent model](AGENTS.md), §11 |
 | Seven token types, normalisation, identity checks and binding reports | Built | [Brain inputs](../config-schemas/brain.md), §5 |
 | Exposure per experiment, presence per observation | Built | q29, §4.4 |
-| Checked writes, occupancy claims, progress, rules and bounds | Built | [Transition schedule](../../src/townlet/vfs/transition_schedule.py), §6 |
+| Phase writes, progress, rules, bounds and single-holder claims | Built | [Transition schedule](../../src/townlet/vfs/transition_schedule.py), §6 |
+| Multiple holders on one offer | Slot operation exists. Typed declaration unverified. | [Occupancy claims](#64-occupancy-claims) |
 | Pure formulas, saved readings, history and reproducible sampling | Built | [Expression language](../config-schemas/expressions.md), §§3.5 and 7 |
 | In-world filtered reductions | Built for one agent | Group argument and general collection reductions pending, §10 |
 | Identity and exact resume | Built | [Schema hashes](../../src/townlet/vfs/schema_hashes.py), §8 |
@@ -105,8 +106,10 @@ with an agent, three item groups and an affordance.
    meaningful nulls. Derived values and optional descriptions follow the
    [declaration contract](../config-schemas/declarations.md).
 3. **State is typed.** The declaration supplies type, shape, lifetime, bounds,
-   initial value and access policy. Its location determines scope. The compiler
-   proves the type and row shape of every expression and write.
+   initial value and access policy. Its location determines scope. Check
+   types and row shapes before execution wherever declarations suffice.
+   Some [command checks](UAC.md#43-expressions) still run at execution.
+   Proving the expression's shape alone can miss a storage constraint (§6.4).
 4. **Visibility is modelled.** Read access and exposure say what an observer may know, not only
    what code may touch. Today the only observers are the engine and "the agent" (§4, §11).
 5. **The observation layout is an ABI.** It is compiled, hashed and checked at resume, never
@@ -144,6 +147,9 @@ If no general operation can compute or apply the value efficiently,
 investigate a [primitive gap](PRIMITIVES.md#2-what-a-primitive-is).
 Optimise the expanded program before adding a primitive for cost alone.
 The author must be able to replace a library with its ordinary declarations.
+For each [consumer](../../openspec/recovery/vfs-review.md#what-a-consumer-needs)
+show which forms it accepts today, how it handles failure, what changes
+its identity and which costs recur on each use.
 
 #### One clock and two workers
 
@@ -257,13 +263,17 @@ differ and each group supplies its own scalar initial values. The loader combine
 the repeated roster into **one registry column per member**, indexed in the level's
 affordance order. Occupancy claims (§6.4) and transition rules write these columns.
 An affordance's own `available_when`, `requires` and commands can read its row.
-Exposed rows follow their affordance's presence.
+Hidden members may include integers. Only scalars can have distinct
+initial values across groups or be exposed. Exposed rows follow their
+affordance's presence. An [effect attached to that offer](UAC.md#52-bindings-and-budgets)
+does not yet receive the same variable bindings.
 
 Each item group has its own roster. At spawn the manager binds the instance to
 one row in the world's pooled arena (§9.1). `read_item` and `write_item` check the
 member's access policy. The compiled VFS calls this roster an item profile. An
-item member can be a scalar, bool or reference, with episode lifetime and no
-expression. A member can have the same id in several groups.
+item member can be a scalar, bool or reference with episode lifetime.
+Neither item nor affordance members currently support
+computed expressions. A member can have the same id in several item groups.
 
 The same member has different spellings at three interfaces.
 
@@ -302,6 +312,11 @@ agent reduction or random function requires its own evaluation context.
 Consumers read its stored result. The compiler rejects reads when a
 `tick` reset would erase the sample before use. A pure formula can combine
 an earlier sample with fresh state while preserving the sample's identity.
+For example, storing the product of stock and a draw samples **both**
+operands together. Storing just the draw lets a rule multiply it by
+current stock. Global profiles run first. [Agent reductions](../config-schemas/variables.md#agent-reductions)
+cannot read agent expression variables, even through `lag`. Reduce
+stored inputs directly when the expression context permits it.
 
 The compiler counts references to shared pure calculations within one
 consumer, including a rule and write condition evaluated together. It
@@ -452,6 +467,14 @@ from a reported zero. Withholding a reading does not by itself erase
 earlier memories. [Local wall reports](STRATA.md#74-walls-and-the-structure-token)
 illustrate why filtering can change the number of visible fragments.
 
+A legal purchase can reveal that stock is positive even when the
+count is private. Trace the permission for that public fact through
+the predicate, mask, outcome, row order and joins. Vary the count
+from one to two while keeping all authorised facts fixed. The worker
+should see the same inputs. Changing it to zero may change the mask
+if the author intended the clue. Check [each reader](../../openspec/recovery/vfs-review.md#what-the-worker-can-know)
+independently, including an operator who can inspect the count.
+
 ---
 
 ## 5. The observation ABI
@@ -546,7 +569,7 @@ nor tests whether a trained model can bind a visible value to its owner (§9.2).
 > vocabulary, so the same word in two families is two traits. Item-profile variables are spelled
 > `profile:id` everywhere (in trait lists, identity keys and reports).
 
-**Schema 5.** `groups.traits` names observed item groups. `groups.member_traits`
+**Introduced in schema 5 and retained in 6.0.0.** `groups.traits` names observed item groups. `groups.member_traits`
 names variable members as `group:member`, including on the agent. World variables
 remain under `variables.traits`. Both sets of variable traits feed the same
 `variable_element` vocabulary. Effects and affordances keep their family mappings.
@@ -568,9 +591,9 @@ applies them. The declared kind and every parameter enter `variable_schema_hash`
 | `cyclical_sin_cos` | Compiles | bounded; fills both value lanes |
 | `binary` | Compiles | bounded |
 | `minmax` / `log_scaled` with `clip: false` | Refused at exposure | unbounded |
-| `none`, `zscore`, `masked_value` | Parses but inert | unbounded, refused at exposure; normalisation has no other use |
-| `one_hot` | Parses but inert | widens one value to C lanes, which the two-lane value block cannot hold |
-| `rank_scaled` | Parses but inert | ranks across the batch, which under S1 is across independent worlds |
+| `none`, `zscore`, `masked_value` | Parses, refused at exposure | unbounded |
+| `one_hot` | Parses, refused at exposure | widens one value to C lanes, which the two-lane value block cannot hold |
+| `rank_scaled` | Parses, refused at exposure | ranks across the batch, which under S1 is across independent worlds |
 
 A range narrower than the declared bounds can saturate several
 readings at the same value. The compiler reports that as an advisory.
@@ -658,12 +681,24 @@ phase reads their combined commit. A [sequential command list](../config-schemas
 instead sees earlier commands in the list. The graph, order and
 `last_action_phase` enter `transition_graph_hash`.
 
-The runtime then clamps item state and advances the integer tick.
-Expiry clears affected memberships before the global and agent
-profiles and history update. All named terminal predicates read this
-state. Scheduled respawns follow the checks. The environment computes
-payment, captures final samples before cancelling terminal work and
-publishes the successor observation and mask.
+**Which value does a reader see?** Follow [one step](../../src/townlet/environment/vectorized_env.py#L1563-L1714)
+from decision tick `k` to successor tick `k + 1`.
+
+| Reader | State available to it |
+| --- | --- |
+| Entry mask and selection | Entry geometry and `available_when`. Preserve availability across the tick reset. |
+| Custom and item commands | The phase 0 commit. Commands run in movement and commit before phase 1. |
+| Interaction | After phase 1, check reach and `requires` with the saved availability. Run the [applicable hooks](UAC.md#46-affordances) in order and commit once before phase 2. A phase 2 claim cannot undo them. |
+| Due commands, effects and zero-delay work | Phase 8 has committed. Earlier mutations are visible within the command work. [Commit](../../src/townlet/vfs/registry.py#L435-L447) bounds registry **and item** rows for the affected worlds before phase 9. A final item clamp follows phase 10. |
+| Profiles, history and events | Advance to `k + 1`. Expiry clears live memberships. Evaluate global then agent profiles and commit history. Match all events and select the stop before scheduled replacements. |
+| Replacement predicates, payment and closing samples | Process scheduled replacements in worlds live on entry, even on a stopping step. Payment follows. Events and sampled profiles remain fixed. The [legacy display hour](STRATA.md#9-time) still describes entry. Capture newly terminal samples before cancelling pending work. |
+| Next observation and legal mask | Read surviving and newly placed objects with the updated clock. Only permitted inputs reach the actor. |
+
+An expiry can leave an inbox empty at the event check even if a new
+object appears on the ground in the observation. Ground placement
+does not insert it into the inbox. A later reward or measure can use
+the recorded event without re-evaluating it. See [one event with several
+readers](../../openspec/recovery/vfs-review.md#one-event-with-several-readers).
 
 An action write is admitted only at phases 0-6; a later or unknown phase is refused at compile
 with the write's `file:line` (`VTCWriteRefusalError`). A rule may use any phase. A write to a
@@ -682,8 +717,14 @@ each element in ascending value order. [Order-dependent conflicts](../config-sch
 need explicit priorities. Candidates compose in ascending priority,
 with action writes before rules on ties, then in declaration order.
 Every expression and condition still reads the same snapshot. Variable
-bounds apply once to the resulting written cells. A write's own
-`clamp` is a separate operation.
+bounds apply once to the resulting written cells. An additive write
+sharing its target and phase with another write must use `clamp: null`,
+even when priorities differ. Starting at 5 with bounds [0, 10], adding
+10 and −10 in one phase leaves 5. Clamping either delta locally is
+[refused](../../src/townlet/vfs/transition_schedule.py#L338-L398).
+For an order-dependent pair that can fire together, a numeric priority
+on the rule or its write suffices. Inheriting only the declaration
+index with both priorities null does not.
 
 In the [mixed example](../config-schemas/variables.md#transition-phases-and-evaluation-order)
 an action overwrites 0.8 with 0.5. A higher-priority rule overwrites
@@ -698,33 +739,44 @@ phase and 0.25 when the rule moves to the next phase.
 | `multiplicative_modifier` | current × value | |
 | `min`, `max` | elementwise against current | |
 | `claim_if_free` | writes the claimant only where the row is free | action writes with `source_affordance` only |
-| `capacity_claim` | takes the first free slot of N | action writes only; `clamp` high declares N |
+| `capacity_claim` | operation takes the first free slot of N | action writes only. `clamp` high declares N. See [declaration limits](#64-occupancy-claims). |
 
 Composed results that are non-finite (or leave int64) raise before any clamp, naming the write.
-The write's `clamp` field limits its result. A variable's `bounds` constrain the
-committed value. Use `overwrite` to store the expression value.
+An ordinary write's `clamp` limits its result. A variable's `bounds`
+constrain the committed value. The slot operation in §6.4 uses
+`clamp` for a different purpose.
 
-Compile-time checks on every action write and rule (code `VTC-WRITE-TYPE`, with `file:line`):
-the expression and condition type-check against the target's declared type
-(`vfs/storage_dtype.py`); their row shape fits the target's scope (`vtc.py:564-594`); a
-vector or tensor target takes only a constant (`vtc.py:597-627`); `clamp` on a bool or
-reference is refused; a reference write must be provably world-local. A write whose target
-carries an expression is refused (`UAC-STATIC-WRITE`). The runtime keeps the same checks as
-engine-defect assertions.
+The compiler checks expression and condition types and their row axes
+against the target (`VTC-WRITE-TYPE`, with `file:line`). Ordinary
+[vector and tensor writes](../../src/townlet/vfs/vtc.py#L614-L638)
+accept only constant payloads. A numeric clamp on a Boolean or reference
+is refused. A row reference must be provably world-local. A write to
+a formula is refused (`UAC-STATIC-WRITE`).
 
 ### 6.4 Occupancy claims
 
-An action that declares `source_affordance` may write an `affordance`-scope variable with
-`claim_if_free` or `capacity_claim` at `resolve_affordance_access_and_occupancy`; the write
-lands in the acting agent's world's row of that affordance. Under S1 a world has one agent, so
-claims never contend across worlds: occupancy is built and tested
-(`tests/test_townlet/unit/vfs/test_occupancy_wiring.py`) but only becomes meaningful when
-several agents share a world. A claim composition on any other target, or in a rule, is
-refused.
+The schedule recognises `claim_if_free` and `capacity_claim` on actions
+with `source_affordance` at `resolve_affordance_access_and_occupancy`.
+The write addresses the acting agent's world's row of that affordance.
+Under S1 a world has one agent, so
+claims never contend across worlds. A claim composition on any other
+scope, or in a rule, is refused.
 
-An illustrative custom action with three compositions at three phases (`ambulance_cost`, a
-global scalar, and `occupied_by`, an affordance-scope `agent_ref`, are names the pack would
-declare; `DOCTOR` is a `default_curriculum` affordance). Not compiled in this pass.
+**Current coverage.** The [pack example](../../tests/test_townlet/unit/vfs/test_occupancy_wiring.py)
+covers `claim_if_free`. For `capacity_claim` the [operation](../../src/townlet/vfs/vtc.py#L1192-L1219)
+expects a slot axis after world and affordance. It uses the upper
+`clamp` endpoint as a nonnegative integer count within that width.
+The lower endpoint does not set a minimum. The [two-slot example](../../tests/test_townlet/unit/vfs/test_vtc_affordance_occupancy.py#L89-L112)
+supplies its own tensor. A [scalar column](../../src/townlet/vfs/registry.py#L570-L588)
+has no slot axis and a [row reference](../../src/townlet/vfs/vtc.py#L675-L705)
+does not admit this composition. A numeric vector alone cannot guarantee
+world-local owners. [Check whether a pack can declare two typed
+holders](../../openspec/recovery/vfs-review.md#east-and-west) and where
+the compiler rejects an invalid capacity.
+
+This illustrative custom action uses three phases. The pack would
+declare `ambulance_cost` as a global scalar and `occupied_by` as an
+affordance-scope `agent_ref`. `DOCTOR` is a `default_curriculum` offer.
 
 ```yaml
 custom_actions:
@@ -848,11 +900,15 @@ rules:
           clamp: null
 ```
 
-The social examples below read names no shipped pack declares. They show the shape a social
-mechanic takes; under S1 the "observer" can only be the agent itself, so `was_observed` is a
-variable some other mechanic must write.
+Each social example below stands alone. The pack supplies an observation
+fact and a recorded action code, with distinct codes for distinct acts.
+S1 has no second worker to witness them. To test this step's actual
+action instead, a pack declaring a `HELP` action can use
+`was_observed and acted("HELP")`. The last two examples express the
+same help condition by splitting it across a rule and its write or
+putting it all on the rule.
 
-*Illustrative names: `public_reputation`, `was_observed`, `chosen_action`, `STEAL` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `STEAL` is an identifier like any other, not an action literal).*
+*Illustrative names: declare `public_reputation`, `was_observed` and `chosen_action` on the agent group and `STEAL` as a global code.*
 
 ```yaml
 rules:
@@ -873,7 +929,7 @@ rules:
           clamp: [0.0, 1.0]
 ```
 
-*Illustrative names: `public_reputation`, `chosen_action`, `CALL_AMBULANCE` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `CALL_AMBULANCE` is an identifier like any other, not an action literal).*
+*Illustrative names: declare `public_reputation` and `chosen_action` on the agent group and `CALL_AMBULANCE` as a global code.*
 
 ```yaml
 rules:
@@ -894,7 +950,7 @@ rules:
           clamp: [0.0, 1.0]
 ```
 
-*Illustrative names: `public_reputation`, `was_observed`, `chosen_action`, `HELP` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `HELP` is an identifier like any other, not an action literal).*
+*Illustrative names: declare `public_reputation`, `was_observed` and `chosen_action` on the agent group and `HELP` as a global code.*
 
 ```yaml
 rules:
@@ -915,7 +971,7 @@ rules:
           clamp: [0.0, 1.0]
 ```
 
-*Illustrative names: `public_reputation`, `was_observed` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles.*
+*Illustrative names: `public_reputation`, `was_observed`, `chosen_action` and `HELP` need declarations. Here `HELP` is a stored code.*
 
 ```yaml
 rules:
@@ -924,7 +980,7 @@ rules:
     - id: "public_help_increases_reputation"
       priority: null
       phase: "after_effects"
-      condition: "was_observed"
+      condition: "was_observed and chosen_action == HELP"
       writes:
         - variable_id: "public_reputation"
           phase: null
@@ -936,11 +992,11 @@ rules:
           clamp: [0.0, 1.0]
 ```
 
-These seven rule examples are compiled and stepped in a scratch copy of `default_curriculum`
-by `tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py`, which reads this
-file's `yaml` blocks; keep them valid, and keep the `*Illustrative names:*` line directly above
-any rule block that reads `public_reputation` (`tests/.../test_verify_r12_repairs.py:642-651`).
-Write target-design syntax in `text` blocks so that test does not pick it up.
+The [example test](../../tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py)
+supplies illustrative declarations and exercises each rule separately.
+Combining these examples can give multiple additive writes to the
+same target in the same phase. Put the shared bounds on the variable
+and remove the local clamps in that case (§6.3).
 
 Declare priorities, write phases and telemetry labels even when they inherit.
 With `null`, a rule uses its declaration index, and a write uses the rule's
@@ -956,14 +1012,14 @@ The separate `modulations` list was removed.
 
 ## 7. Expressions
 
-One closed, typed expression language serves every consumer: variable expressions, action
-writes, rules, effect and interaction commands, item spawn predicates, terminals and drive
-terms. It is parsed, type-checked and shape-proved at compile, resolves every reference
-through one resolver (`vfs/namespace.py`: a variable is its bare id, the bound item's state is
-`item.<x>`, the clock is `tick`), and marks out-of-domain values per row so that `where` and
-`and`/`or` can select them away; a marked value used in a live world raises a located domain
-error (#91). The language reference, including the generated function inventory, is
-[expressions.md](../config-schemas/expressions.md).
+One closed, typed language serves variable expressions, action writes,
+rules, effect and interaction commands, item spawn predicates, terminals
+and drives. The [resolver](../../src/townlet/vfs/namespace.py) checks
+names in each context. Use the variable's bare id, `item.<x>` for bound
+item state and `tick` for decision time. Some consumers still check
+shapes at execution (§2). Domain errors are marked per row so `where`,
+`and` and `or` can exclude them. Using a marked value in a live world
+raises a located error. See the [expression reference](../config-schemas/expressions.md).
 
 The current expression language excludes `eval`, imports, arbitrary
 attribute access and author-defined functions. The target adds
@@ -990,12 +1046,14 @@ The kit relies on the following expression features.
   `time_in_window` and display paths still depend on a
   [level period](STRATA.md#9-time). This dependency is due for replacement.
   The independent permission for delayed commands must survive.
-- **Draws.** [Simulation draws](../config-schemas/variables.md#random-draws)
+- **Draws.** [VFS expression draws](../config-schemas/variables.md#random-draws)
   bind to world, episode, tick, site and element. [Command draws](../config-schemas/effects.md#command-draws)
   additionally distinguish operands, bound subjects and invocations.
   Reuse one stored sample to share a draw. A different operand has
   its own identity. [Recovery](../../openspec/changes/isolate-world-randomness/specs/world-randomness/spec.md)
-  preserves draw position across refused admissions and supported saves.
+  preserves draw position across refused effect admissions and supported
+  saves. [Item placement and timing](UAC.md#65-creating-and-replacing-an-object)
+  currently share a stream within each world.
 
 **Design still to complete.** Check a [transformed result](../../openspec/recovery/design-review.md#a-valid-result-or-a-clear-failure)
 against the receiver's type, shape, bounds, vocabulary and absence
@@ -1010,8 +1068,10 @@ lookup used 8,000,032 bytes per world. Explicit comparisons repeated
 work per code. The target is exact membership in a typed constant set
 prepared once for both signal masking and transaction alerts. Storage
 should follow the declared keys without replicating a dense lookup per
-world. Representation and public syntax remain open. Mutable collections
-and relations require live reads.
+world. The [proposed contract](../../openspec/recovery/vfs-review.md#exact-membership-in-a-sparse-set)
+addresses exact keys, empty sets, duplicates, misses and invalidation.
+Representation and public syntax remain open. Mutable collections and
+relations require live reads.
 
 ---
 
@@ -1111,8 +1171,10 @@ references. Releasing a block clears its contents before the next claim.
 Each world advances its own spawn counter. Interleaving the sequences
 gives every live object a distinct id in the batch. Spawning in one world
 leaves the other worlds' stored references bitwise unchanged.
-Removal clears references before the arena row is reused. Membership and
-placement are independent. An object can stay on the ground, follow another
+Despawn clears live collection entries before the arena row is reused.
+A stored [raw row number](#33-scopes-and-the-s1-world-axis) can outlive
+the object. Membership and placement are independent.
+An object can stay on the ground, follow another
 object or agent, or have no position. [RUNTIME §11](RUNTIME.md#11-effects-and-items-at-runtime)
 describes the lifetime rules.
 
@@ -1144,7 +1206,11 @@ An [item token](../config-schemas/items.md) participates in four distinct lookup
    `variable_element` rows. Only a visible instance of that member's group
    publishes a present row. For slot `s` its member's `owner_slot` and the item's
    `item_slot` carry the same float32 `s / N` (q53a). Match present rows in
-   the same world. A member's learned key is shared across all these slots.
+   the same world. The [current arena](../../src/townlet/config/items_config.py#L139-L141)
+   holds at most 1,010 rows. Adjacent keys differ by at least 1/1,010
+   before rounding, well above float32 spacing near one. A capacity
+   change can still rescale the same slot. A member's learned key is
+   shared across all these slots.
 3. **Which collection slot, if any?** The item's own `owner_slot`
    and `owner_slot_applicable` describe membership in the one collection
    named by `items.projection`. A null projection omits this information.
@@ -1229,6 +1295,10 @@ can carry state and its own permissions. A debt from East to West
 survives a controller change. Zero debt and an absent relation can
 be distinct. Test sparse storage and lookup on debts and depot routes.
 A sparse store that scans every pair per tick still defeats the purpose.
+Specify whether two obligations between the same endpoints share a
+record. Bind each endpoint to its intended life. Define what remains
+readable after expiry, departure or replacement and how to handle
+simultaneous edits or a full store. These details remain open.
 
 > **Proposal (not decided):** a relation is itself a group whose members include two typed
 > references (`from: villager_ref`, `to: villager_ref`) and its state (`trust`, `obligation`).
@@ -1259,7 +1329,9 @@ There are two quantities that both get called "group fitness". They must stay se
 
 Under S1 an in-world mean over living agents returns the sole living
 agent’s health or the declared empty result. A batch-wide mean is an
-experiment measure. Keep it out of each agent’s observation and reward.
+experiment measure. Keep it out of the world's predicates and actor
+observations. [Shared learning](RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure)
+can affect later choices and the learner's novelty contribution.
 Selection in a proposed [evolutionary loop](EXPERIMENTS.md) can use the
 measure in its own context outside the world.
 
@@ -1278,8 +1350,8 @@ additional consumers and any specialised count form remain open.
 mean_over(villager, health, where: alive, empty: 0.0)        # average health of every living villager
 count_over(villager, where: alive)                            # empty is 0 by definition
 sum_over(villager, money, where: alive and tiredness < 0.5, empty: 0.0)
-max_over(bread, freshness, where: owner == self, empty: 0.0)  # an inventory predicate is a reduction
-count_over(bread, where: owner == self) > 0                   # has_item, without a special function
+max_over(bread, freshness, where: owner == self, empty: 0.0)  # freshest owned loaf
+count_over(bag, where: edible) > 0                            # edible member of this collection
 ```
 
 The proposal would work as follows.
@@ -1293,6 +1365,12 @@ The proposal would work as follows.
 - Its result is a scalar per world (from a global context) or per instance (from a member
   context); the shape checker proves which, as it does for every function today.
 - Absent instances (presence false) are never candidates; the filter decides the rest.
+
+The `bag` example proposes selecting a collection on a bound holder.
+An owned loaf on a shelf can satisfy the ownership predicate without
+being in the bag. A tool in both a bag and a repair list contributes
+once to a reduction over that bag. General reductions over members
+still need typed access to each selected instance and its fields.
 
 > **Open question for John:** should `#117`'s `sum_agents` land first as the narrow built-in
 > (sum over the agents of one world, no filter), or wait for the general `*_over` family with
@@ -1346,8 +1424,8 @@ alone leaves delivery unspecified.
 > and *exposure* vocabulary, relative to the observing instance:
 >
 > - `readable_by` / `exposed_to` take `engine`, `self`, `others` (other instances of the same
->   group) and `group:<name>` (instances of another group); `agent` becomes a spelling of
->   `self`.
+>   group) and `group:<name>` (instances of another group). `self` is
+>   meaningful for a participant's own state.
 > - Exposure to `others` publishes the value for the other instance, joined to its `agent`
 >   token row by the key that §9.2 calls for (the `agent` payload has no value lanes today), under
 >   the stratum's visibility rule, so "visible only within range" is the existing partial-vision
@@ -1358,6 +1436,13 @@ alone leaves delivery unspecified.
 > - Writes to another instance's variables go only through declared mechanics that name the
 >   target (a rule or command whose write target is a typed reference such as
 >   `target: villager_ref`); a policy never writes, and there is no `writable_by: [agent]`.
+
+**Unresolved cases.** A global clock, shared offer or unplaced object
+has no unique observing self. Specify eligible readers directly for
+these facts. An object's owner, a list containing it and a controller
+are independent of that permission. When extending an S1 experiment,
+identify the intended readers of each existing grant. Diagnose an
+ambiguous grant before it can widen or remove access.
 
 > **Open question for John:** does a brain ever get privileged reads beyond its agents'
 > observations (centralised training, a shared team critic), or is "a brain sees only through

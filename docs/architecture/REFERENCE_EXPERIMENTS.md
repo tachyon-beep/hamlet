@@ -15,7 +15,7 @@ preserves the demands that motivated these examples.
 | [Schoolyard](../../openspec/recovery/examples/schoolyard/README.md) | Editable one-worker draft | A wage changes world state. A reward teaches the brain. A measure counts success. The [first milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone) adds a second worker in that same world by changing the active count. The shipped reference is still due. |
 | [Orbital Foundry](../../configs/reference/orbital_foundry/) | Solitaire economy | Running independent galaxies demonstrates isolation. The competing-empires reference needs rivals in the same world. |
 | [Lunchbox](../../configs/reference/lunchbox/) and [Workshop](../../configs/reference/workshop/) | Collections, effects and other mechanics | Use these to examine both the desired behaviour and the conditions that block it. |
-| [Transaction alerts](../../openspec/recovery/examples/transaction-alerts/README.md) | Mapless draft with a stream of synthetic amounts | [Compare what the policy sees](../config-schemas/comparison.md#compare-what-a-policy-sees) by exposing an exact value or a threshold flag while keeping both calculations in both packs. |
+| [Transaction alerts](../../openspec/recovery/examples/transaction-alerts/README.md) | Mapless draft with a stream of synthetic amounts | The [paired variant](../config-schemas/comparison.md#compare-what-a-policy-sees) adds `fatigue_end` and a flag calculation to both copies. Vary which reading the policy sees. The draft alone supplies no comparison measure. |
 
 [CI discovery](../../scripts/validate_compiler_cli.py) starts under
 `configs/`. Drafts under `openspec/recovery/examples/` sit outside that
@@ -23,6 +23,12 @@ discovery. **q22 is partly delivered.** The two-worker and competing
 examples remain open. The 20-minute authoring goal is a target. The
 original line counts and illustrative strategies provide no timing or
 learning evidence for the current examples.
+
+For [an authoring trial](HLD.md#11-three-users), record the starting
+materials and what the author can explain after the change. To assess
+behaviour, give the policy a meaningful alternative and compare against
+available constant, random and authored baselines on the same problem.
+Compiling a reference in CI establishes a narrower result.
 
 ## Original audit
 
@@ -656,6 +662,11 @@ empire), or the galaxy's total alloys reaching zero (failure for everyone).
 > YAML comments below that cite `docs/remediation/STATUS.md` §3 name a file deleted in #125; the S1
 > rule is `CONTRIBUTING.md:120-123` at 00f971ec.
 
+**Correction to the historical MINE example.** The sketch below gives
+`minerals + 5.0` as an additive delta. Starting with 10, that adds 15
+and leaves 25. To leave 15, add the constant `5.0` or overwrite with
+`minerals + 5.0`. The original expression is preserved for context.
+
 Lines in today's spelling carry no marker if they would be accepted. Lines with no spelling today
 use an illustrative spelling and are marked `BLOCKED`. The illustrative spellings are not a
 design; `AGENTS.md` and `EXPERIMENTS.md` own the real ones.
@@ -856,6 +867,9 @@ now use commands and expressions.
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q22):** The three reference experiments become packs compiled in CI, as the remediation's yardstick. The yardstick also gains an A-against-B pair (decided 12 Dec 2026).
 > *Not built yet: no reference pack exists beyond `configs/reference/model_pack` at 00f971ec.*
 
+That status is specific to the historical revision. See [current packs
+and remaining drafts](#what-can-i-run) for q22 on the recovery branch.
+
 > **Open question for John:** should the meter vocabulary stay embodied? `bars` names
 > movement and interaction rates, "recovery" and "lethal" bounds, and cascades that fire when a
 > level is low. A neutral spelling (per-tick rate, per-action rates keyed by action name, any
@@ -870,6 +884,9 @@ now use commands and expressions.
 > authored failure terminal, and its observation token is `variable_element`.
 
 ## Not verified
+
+These limits belong to the [original audit](#original-audit). In
+particular, the current Zyjkl reference above has just one legal choice.
 
 - No pack was compiled. The Schoolyard and zyjkl sketches were checked against the DTOs and
   validators named above, and their counts were taken from scratch copies with a YAML parser.

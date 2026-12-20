@@ -121,6 +121,22 @@ storage limit. An author can change what a shift pays without changing
 how the ledger reconciles. A library can supply a date without choosing
 which observer is entitled to see it.
 
+Follow [one value to each consumer](vfs-review.md#what-a-consumer-needs).
+For example, the same completed job can play four different roles.
+
+| Use | Which reading and authority? | Consequence of an edit or missing evidence |
+| --- | --- | --- |
+| World rule | The permitted resolved completion on this tick, with the subject and instance still identified | A new predicate can change the world. Count a repeated event only when it actually occurs again. |
+| Practice | The learner's directed measure over accepted, eligible outcomes, ordered by the declared clock | Preserve the window and rule for continuation. An unfinished lane supplies no score. |
+| Candidate | Results eligible at the author's selection boundary and the corresponding parameter version | Keep selection identity and history. Apply the declared tie and missing-score rules independently of the next task. |
+| Display | The audience's permitted event fields for this attempt, with publication status | A label edit cannot change learning. Show a gap when a reading was never captured. |
+
+Compile the required type, dimensions and reader for each use. A saved
+amount must survive as long as its outstanding request. A live formula
+can instead read a later balance. Charge retained history and repeated
+work to the uses that need them. An optional display cannot become the
+only source of learning evidence.
+
 ### Reuse a named predicate or save its answer
 
 **John’s VFS direction · 20 December · AU2, WO2–3, EX1–2.** Authors
@@ -459,7 +475,7 @@ see a known consequence even if they never run that command.
 
 **John’s [decision 12g](bac-review.md#should-cost-alone-limit-an-experiment),
 20 December.** Expense alone warrants a warning throughout Hamlet.
-This covers all five design subsystems, execution, training and
+This covers all six pillars, execution, training and
 visualisation. [Show what generates the work](#warnings-before-a-run)
 at compilation when known and in the trainer before launch. An author
 who has the resources can run the experiment as declared.
@@ -540,10 +556,11 @@ just to place two objects, measure distance or make that move.
 
 ## Five design subsystems
 
-The [architecture documents](../../docs/architecture/HLD.md#2-the-five-pillars-and-the-kit-around-them)
-mix decisions, proposals and dated accounts of code. These reviews use them
-as untested alpha designs. A subsystem can support an operation without having
-to know why a particular experiment wants it.
+The five reviews below cover VFS, UAC, Strata, BAC and the compiler.
+[Curriculum](#curriculum-and-the-three-layers) has a separate section
+and retains its own compilation and record under q45. The [architecture](../../docs/architecture/HLD.md#2-the-six-pillars-and-the-kit-around-them)
+counts all six pillars. Distinguish proposed designs, accepted decisions
+and dated accounts of delivery throughout.
 
 ### VFS · Variable & Feature System
 

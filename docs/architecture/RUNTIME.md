@@ -137,27 +137,30 @@ those about to finish. A completed world still occupies a physical row.
 
 **Resolve and commit.**
 
-4. Run `before_movement`, execute movement and object programs, then
-   run `after_movement`. Rules and action writes within a phase read
-   one snapshot. A later phase sees the committed result. An ordered
-   command list has its own sequential reads.
+4. Run `before_movement`, execute movement including custom commands
+   and object programs, then run `after_movement`. A custom command
+   sees an action write from the first phase. Rules and action writes
+   within a phase read one snapshot. A later phase sees the committed
+   result. An ordered command list has its own sequential reads.
 5. Resolve interactions once. Among reachable candidates in declaration
-   order, the first available one satisfying `requires` at resolution
+   order, the first available **at entry** satisfying `requires` at resolution
    gets the attempt. No match means no target. Preserve the attempted
    action, resolved subject, progress, interruption and completion
    separately. [Interaction resolution](../../openspec/changes/preserve-world-interactions/specs/interaction-resolution/spec.md)
    covers two targets sharing one place.
-6. Run five fresh snapshots after resolution, in order.
+6. The [interaction hooks have already committed](VFS.md#62-the-phase-graph-and-the-order-of-a-step).
+   Run five fresh snapshots after resolution, in order.
    `resolve_affordance_access_and_occupancy`, `after_access`,
    `advance_interaction_progress`, `after_interactions` and
    `after_completions` all see the engine result. Then run `tick`
    and `after_tick`. Movement charges, prices, depletion and recovery
    exist only through authored rules, conditions or commands.
 7. For worlds live at entry, run due delayed commands, tick active
-   effects and drain zero-delay work they scheduled. Commit before
-   `after_effects`. Run `clamp_and_validate` and bound item state.
+   effects and drain zero-delay work they scheduled. The [commit](../../src/townlet/vfs/registry.py#L435)
+   bounds affected registry and item values before `after_effects`.
+   Run `clamp_and_validate` and [bound items again](../../src/townlet/environment/vectorized_env.py#L1651).
 8. Publish the next integer tick to the registry. Age and expire items,
-   clearing stale references. Evaluate global then agent expressions
+   clearing their live memberships (§11). Evaluate global then agent expressions
    and commit history once. A stored collection count now reflects expiry.
 9. Record all [matching events](../config-schemas/terminals.md) in
    declaration order. The first match in `terminals.stops` selects
@@ -240,6 +243,16 @@ stop selected in declaration order. The event history retains all matches.
 [measures](../config-schemas/measures.md). A budget cut leaves an
 unfinished world unscored.
 
+**Retained cut.** Suppose one world has finished and another is still
+working when the transition budget runs out. Keep eligible results from
+the first. [Close the second](../../src/townlet/population/vectorized.py#L1942)
+with its nonempty prefix, including recurrent replay, and preserve the
+actual terminal flags. A committed batch advances the batch clock and
+its exploration and prioritised replay schedules. Record the cut in the
+[launch evidence](../config-schemas/run.md#L160). Match the sequence
+of cuts when comparing continuations. Cutting and then extending a run
+can change both learning and future practice.
+
 **Interrupted episodes.** A shutdown discards the open batch. On failure,
 `DemoRunner._report_failed_episode` can retain confirmed lane endings
 privately for diagnosis. Already finished worlds keep their original ending.
@@ -249,6 +262,14 @@ uncommitted batch from training history, published recordings, progress
 and scores. A completed batch whose observer failed after acceptance keeps
 its original result. Operator diagnostics identify the last published
 save, which may predate the latest completed batch.
+
+**Training view and curriculum (proposed).** Keep a logical decision
+key and a distinct attempt ID. A viewer can see a provisional payment
+twice across a retry. Only one accepted outcome can change the score,
+the next lesson or the candidate history. On restart reconcile all
+three and any reconnecting spectator to the admitted save, including
+accepted work lost since publication. [One decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+follows a retry, promotion and rewind.
 
 **Orderly stop requests (target).** The [current signal handler](../../src/townlet/demo/runner.py#L648)
 sets a shutdown flag. An [authored stop request](EXPERIMENTS.md#2-episode-boundaries)
@@ -320,7 +341,7 @@ records the sample alongside each lane's outcome. Before accepting the batch the
 runner checks those samples against the episode readings. A retry uses the same
 completion. The static curriculum remains at stage 0 and records one value per
 eligible world completion. Its progress field reports signed improvement from the
-previous sample. Cuts contribute no value. There is no implied score for duration.
+previous sample. Cut lanes contribute no value. There is no implied score for duration.
 
 **Curiosity annealing.** `learner.intrinsic.strategy: adaptive_rnd` requires the
 named measure. Each provider accumulates eligible individual values, in accepted
@@ -435,7 +456,10 @@ resume-gating family, changed curiosity scope, wrong effective seed or
 roster, incompatible device profile or a step budget below work already
 retained. A refused launch leaves run data unchanged apart from lock
 files. [Transfer](../config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet)
-checks the donor separately and starts a new learner in the receiving run.
+checks the donor separately. [DemoRunner](../../src/townlet/demo/runner.py#L483)
+starts a new learner. The [lower-level operation](BAC.md#210-transfer)
+can preserve compatible state of an existing recipient at a settled
+boundary. Neither imports the donor's replay.
 
 ### 8.5 RNG custody
 
@@ -558,7 +582,9 @@ persistent state and episode cursors. Physical draws use the evaluation seed, wo
 and world episode sequence, starting at 1. Changing a run's training width or training
 history leaves these inputs intact. For a per-world curiosity snapshot the caller names
 one training source per held-out ID. Each evaluation world receives its own copy. The
-live viewer still projects the checkpoint's actual training worlds.
+checkpoint viewer runs a separate simulation with the training roster.
+Observing the decisions that trained the model requires the [training
+view](VISUALISATION.md).
 
 For [Monte Carlo dropout](../config-schemas/evaluation.md#pairing-and-isolation),
 the viewer and evaluator key each layer, call boundary and feature to the evaluation seed,
@@ -573,9 +599,13 @@ identifies the effective seeds, retained work, cuts and updates.
 The [pairing contract](../../openspec/changes/explain-training-and-comparisons/specs/paired-evaluation/spec.md)
 allows a reward comparison or a labelled difference in permitted
 publication with its necessary metadata. Match the physical rules,
-rights, vision, input generation, horizon, ordered held-out trials,
-evaluation protocol and selected measure. Check [cut history and
-input evidence](../config-schemas/comparison.md). Report both eligible
+rights, vision, input generation, evaluation cap, ordered held-out
+trials, protocol and selected measure. [Information comparisons](../config-schemas/comparison.md#compare-what-a-policy-sees)
+also fix reward, brain, learner, training seed, training horizon,
+requested limits, completed batches, prior cuts and the transfer
+report digest. A reward comparison can admit other training differences.
+Inspect those differences before
+attributing an effect to reward alone. Report both eligible
 counts and exclusions. Withhold the difference when the common problem
 cannot be established. Keep individually valid results. In the [transaction
 example](../../openspec/recovery/repairs-4-to-6.md#what-happened-in-the-two-experiments)
@@ -586,7 +616,9 @@ the other experiment.
 **Before exit · retain candidates.** An [authored training criterion](../../openspec/recovery/recovery-exit.md#7-restore-lost-training-controls)
 must be able to keep a useful earlier candidate and its reason alongside
 the latest safe recovery save. Resume still follows §8. The training
-result is in-sample evidence.
+result is in-sample evidence. The [proposed capture rule](../../openspec/changes/connect-training-controls-and-observation/specs/training-candidates/spec.md)
+labels it with the practice that earned it, even when the same boundary
+selects a different task for the next batch.
 
 **Later · validation.** [Decision 5](../../openspec/recovery/execution-review.md#choose-which-save-to-test)
 adds selection among named saves on separate practice worlds. Retain
@@ -635,8 +667,8 @@ membership separate.
 - **Admission and bounds.** A denied immediate cascade rolls back
   [registry, scheduling, items, collections and command draws](../../src/townlet/effects/admission.py),
   including invocation counts. Ordinary execution commits delayed and
-  effect writes before `after_effects`. Item bounds apply at the
-  final clamp (§5).
+  effect writes before `after_effects`. Item bounds apply at this
+  commit and at the final clamp (§5).
 - **Items** occupy the world's pooled arena. The [item manager](../../src/townlet/items/manager.py)
   checks each group's live limit, the ground limit, cooldown and free rows.
   Each live instance counts once, regardless of membership or location. A
@@ -651,12 +683,13 @@ membership separate.
   ground, attach it to a spatial parent or clear its placement. All
   preserve its arena row. Inside `spawn_item.do` each successful creation
   binds the new instance as `item` and `target`. A refusal skips that body.
-- **Removal and expiry** unregister the item from VFS, clear references and
-  spatial attachments, discard its effects, cancel its delayed work and return
+- **Removal and expiry** unregister the item from VFS, clear live collection
+  memberships and spatial attachments, discard its effects, cancel its delayed work and return
   the row to the pool. The item's cooldown and the appearance rule's respawn
   schedule apply. Work already in progress checks that the original instance
   still owns the row. A newly allocated item cannot inherit the old one's
-  commands. A refused immediate effect cascade rolls back item removal as
+  commands. A raw `item_ref` can still name the reused row. A refused
+  immediate effect cascade rolls back item removal as
   well as spawning, including collection contents, attachments and timers.
 - **Iteration** over a named collection captures its live members in slot
   order. Each body binds `target` and `item` to that instance. The original `self` stays separate. If that owner
@@ -734,11 +767,29 @@ is a separate question.
 | Endings | Finish a participant's last transition once while others can continue. Keep participant endings and whole-world stops distinct. |
 | Replay and outcomes | Preserve decision-time identities on examples, updates and participant outcomes. Keep world-level readings for declared group measures. |
 
+For [two requests for one unit](../../openspec/recovery/schoolyard.md#two-requests-for-one-unit),
+record each attempt, grant, delivery and resulting settlement separately.
+Resolve the competing requests before running grant-dependent hooks.
+Copying the single-worker order in [§5](#5-one-tick-end-to-end) for
+each worker would let both start before the occupancy phase. The author
+determines which event incurs each charge and what follows a failed
+delivery. Neither an old holder nor a missing payment proves who won.
+
+A [skipped turn](../../openspec/recovery/schoolyard.md#a-skipped-turn)
+advances the world without inventing a WAIT decision. A required turn
+with no legal action is an error. Track elapsed ticks, due decisions
+and learner updates separately. Record the reward interval and discount
+unit used to connect decisions. If the last participant leaves, apply
+the [declared world policy](OPEN_QUESTIONS.md#evaluation-and-participant-decisions).
+
 ### 13.2 Per-brain selection and replay ownership (target, not built)
 
 A random assignment declares `per_run` or `per_episode` (q2).
 Both modes must be supported, seeded and recorded. Save the bindings
-and private selection streams. A possible execution plan groups
+and private selection streams. Preserve the assignment rule and seed
+separately from each realised assignment. Associate draws with the
+participant's lifetime and decision, and record the actual controller
+and parameter version. A possible execution plan groups
 compatible decisions for forward passes, then returns their choices to
 the original worlds for a single resolution. Validate numerical parity
 before changing batch shape (§6).

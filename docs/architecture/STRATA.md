@@ -48,6 +48,7 @@ December design reviews at `07b865072` or `00f971ec`.
 | **UAC**, Universe as Code | *What exists, and how does it change?* | the rest of the world declarations | `UAC.md` |
 | **VFS** | *What is the typed state and what does the agent see?* | Compiled from `variables`, `groups` and other declarations | `VFS.md` |
 | **BAC**, Brain as Code | *How does a brain decide and learn?* | `brain`, `drive`, `learner` | `BAC.md` |
+| **CAC**, Curriculum as Code | *What changes as practice progresses?* | Curriculum program and record (target) | [CAC](CAC.md) |
 | **Compiler** | *Is the pack coherent, and what is its identity?* | (all of the above) | `COMPILER.md` |
 
 The action and observation compilers both query the level's substrate.
@@ -58,7 +59,10 @@ same grid can change reach, travel time and how many wall fragments fit in
 sight. Read the compiled level before transferring a policy.
 
 **Settings tier.** In the three-tier model (define / operator config / user settings, see
-`EXPERIMENTS.md`), `stratum` and `arena` are both "the physics of the world": defines.
+`EXPERIMENTS.md`), `stratum` and `arena` are defines. A
+[lesson](CAC.md) can select a declared task without changing the
+geometry. A live VFS reading can change a requested movement within
+that geometry in the target design.
 
 **Built in 0.2.1 (q46, q62).** The four space-and-time facts in
 [`level.yaml`](../config-schemas/declarations.md#level-settings) are defines too.
@@ -151,6 +155,13 @@ offers drawing from {A, B} then {B, C}, the six rankings yield (A, B)
 once, (A, C) twice and (B, C) three times. Drawing each offer uniformly
 from its remaining candidates would change this experiment.
 
+The [grid capacity check](../../src/townlet/universe/validation/semantics.py#L213-L233)
+rejects an order that can leave a required draw with no free cell.
+For example, drawing first from {A, B} then from {B} can strand the
+second participant. The existence of the assignment (A, B) alone
+does not make that order safe. The compiler preserves the ranking
+law without rerolling a bad start.
+
 Small grids retain the dense ordering. Above 256 cells, random offers
 and constrained spawns use [sparse placement](../../src/townlet/substrate/grid_sampling.py).
 Partition overlapping boxes by zone membership and take explicit cells
@@ -174,7 +185,10 @@ can give each free cell near an exit twice the weight of another free
 cell when placing a worker.
 Check statically impossible starts before launch. Preserve the declared
 distribution, avoidance, resampling lifetime and draw identity when
-selecting feasible positions. Later, a rule can distinguish starting
+selecting feasible positions. If a live predicate removes every
+candidate or all remaining weights are zero, [make the outcome
+explicit](../../openspec/recovery/strata-review.md#what-the-compiler-can-settle-before-movement).
+Later, a rule can distinguish starting
 inside the yard from crossing into it during a move.
 
 ## 3. Substrate families
@@ -250,6 +264,10 @@ needs no map, named event or stop. A worker in
 [aspatial_test](../../configs/aspatial_test/) can use a deployed offer.
 The same [interaction order](../config-schemas/affordances.md#interaction-selection)
 applies when several offers qualify.
+With Job first and Bed second, a worker cannot choose Bed through
+`INTERACT` while Job also qualifies. [Target selection](UAC.md#46-affordances)
+must preserve first-eligible resolution as an option and allow a
+single decision to name Bed. This requires no invented position.
 
 The 0-D case is the yardstick for the rest of this document: anything Strata adds must cost a
 0-D pack nothing, and nothing outside Strata may assume a position exists.
@@ -296,9 +314,19 @@ arenas declare one mode.
   repeated wall crossings in one step. Grid walls are the first and last cells; continuous walls
   are the interval endpoints. An enabled move stays eligible at either wall.
 - **Sticky.** Each axis keeps its previous coordinate if the proposed step would cross that
-  axis's bound; an axis landing exactly on its bound can advance. A move is selectable whenever
-  at least one coordinate changes: a diagonal can slide along a wall, while a step from 9.75
-  toward 10.25 on a sticky interval ending at 10 stays at 9.75 and is masked.
+  axis's bound. An axis landing exactly on its bound can advance.
+  On an all-sticky arena a move must change at least one coordinate.
+  A diagonal can slide along a wall. A step from 9.75 toward 10.25 on
+  a sticky interval ending at 10 stays at 9.75 and is masked.
+
+**Mixed grid example.** An outward clamp component vetoes the whole
+move. Otherwise a [nonzero wrap or bounce component](../../src/townlet/substrate/grid_geometry.py#L221-L239)
+counts as movement for the sticky check even if it returns to its
+origin. A diagonal crossing a one-cell wrap axis and overshooting a
+sticky edge can therefore be legal with zero displacement. Blocked
+targets still fail. For [signed grid offsets](../../src/townlet/substrate/grid_geometry.py#L253-L264),
+half-period ties go negative. On a four-cell wrap axis, 0 to 2 and
+2 to 0 both give −2.
 
 **Distance metrics** (`Literal["manhattan", "euclidean", "chebyshev"]`): L1, L2, L∞. The field is
 required on every spatial family; there is no default. On grids, `manhattan` matches
@@ -382,7 +410,8 @@ the request, actual motion, path events and reasons for rejection.
 also lets a compatible brain request a vector or select duration and
 intensity. UAC defines commitment, interruption and costs. A learner
 with only discrete outputs needs a diagnostic for incompatible control.
-No algorithm is chosen.
+No algorithm is chosen. Direct controls and the discrete line belong
+to the intended design. Neither has a scheduled delivery here.
 
 [Path responses](../../openspec/recovery/strata-review.md#passing-the-job)
 can stop a move or apply an authored consequence between decisions. A
@@ -529,6 +558,9 @@ two. Withholding a finished row cannot increase the row count. For cell
 filters, bound the number of fragments across supported masks as well as
 observer positions. Diagnose insufficient capacity. Never drop a fragment
 to fit or reveal a hidden connection through grouping or row order.
+The [proposed bound](../../openspec/recovery/strata-review.md#what-the-worker-can-see)
+uses the number of potentially visible cells when a tighter proof is
+unavailable. A wall's effect on sight remains an authored choice.
 
 ---
 

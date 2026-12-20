@@ -27,10 +27,13 @@ strategies need measurement before anyone treats them as evidence.
 | Professional game developers | Test a decision in a small world and [continue training in a game](EXPORT.md) through a developer-owned plugin. |
 | Researchers | Reproduce an intervention, inspect exclusions and compare repeated training on matched conditions. |
 
-The 20-minute authoring goal is a design target. Measure it on current
-examples, including the effort of understanding the expanded rules. For
-the future authoring interface q23 calls for schema generation from the
-family DTOs, with source locations, diagnostics and visible expansions.
+The [20-minute authoring goal](HLD.md) is a design target. To assess it,
+identify the author's prior experience, the starting pack or blank page,
+available tools and help. Time a declared change through running it and
+explaining the expanded rules. Report incomplete attempts and where the
+author needed assistance. For the future authoring interface q23 calls
+for schema generation from the family DTOs, with source locations,
+diagnostics and visible expansions.
 [Visualisation](VISUALISATION.md) distinguishes watching training from
 replaying evidence or trying out a saved policy.
 
@@ -74,7 +77,8 @@ still enforces hard limits and shutdown.
 
 A **measure** records what the experimenter wants to assess. The score is never
 an observation or a reward term. A selected progress measure can affect subsequent
-curiosity weights. Among measures, only that selection and its definition gate resume.
+curiosity weights. Among measures today, only that selection and its definition
+gate resume.
 
 Keep calculations inside the world separate from reporting across worlds.
 
@@ -127,8 +131,9 @@ author's question. It grants no additional access. A calculation can
 read a draw already stored in the committed state but cannot draw again.
 
 Training pins the selected value at each world's own terminal or cap,
-including the final action. A budget or shutdown cut contributes no
-sample. Training publishes the samples, aggregate, count and exclusions
+including the final action. A retained budget cut excludes unfinished
+worlds. Shutdown discards the open batch. Training publishes the
+samples, aggregate, count and exclusions
 with the committed episode, alongside the exact declarations and their
 hash. Evaluation applies the same rules.
 `check` validates the declaration and samples one seeded trajectory.
@@ -139,6 +144,12 @@ change the recorded measure identity. Changing `level.progress_measure`
 or the chosen measure's definition changes `level_hash` and requires a
 new run. Broader studies can combine episode results without making
 cross-world statistics readable by an acting agent.
+
+**Target.** Trace what consumes the reading, including indirect
+[VFS dependencies](VFS.md#experiment-values). A change to what the
+learner practises affects continuation identity. A criterion used
+only to select a publication needs its own reproducible selection
+history. A display edit alone leaves both decisions intact.
 
 ### Choosing when and whom to measure (target)
 
@@ -175,17 +186,27 @@ different choices and receive different results.
 
 | Treatment | What may differ |
 | --- | --- |
-| `--treatment reward` (default) | The [Dispatch pair](../../configs/reference/README.md) varies sorting incentives. Training seeds, rosters, brains and learners may also differ. Inspect `family_differences` and describe the joint change if several vary. |
+| `--treatment reward` (default) | The [Dispatch comparison](../config-schemas/comparison.md#try-the-dispatch-experiment) varies sorting incentives. Training seeds, rosters, brains and learners may also differ. Inspect `family_differences` and describe the joint change if several vary. |
 | [`--treatment information`](../config-schemas/comparison.md#compare-what-a-policy-sees) | Change only publication through `exposed_to` and the semantic type and normalisation required for that publication. Both sides retain the underlying variables, read and write rights and physical input generation. |
 
-An information comparison also holds reward, learner, brain, training
-seed, horizon, requested limits, prior budget cuts and completed batch
-episodes fixed. Actual transitions and updates can differ. The Transaction
-alerts example matches all 64 ordered inputs across two worlds before
-comparing an exact amount with a threshold flag. Equal observation width
-cannot establish this. If common inputs cannot be established, or another
-required condition differs, the report keeps independently valid scores
-with `paired: false` and no paired difference.
+The [information checks](../../scripts/compare_runs.py#L106) also hold
+reward, learner, brain, training seed, horizon, requested limits, prior
+budget cuts, transfer report digest and completed batch episodes fixed.
+Actual transitions and updates can differ. The
+[comparison guide](../config-schemas/comparison.md#compare-what-a-policy-sees)
+extends **both** copies of the [Transaction alerts draft](../../openspec/recovery/examples/transaction-alerts/)
+with a threshold flag and the `fatigue_end` measure. It exposes the exact
+amount in one copy and the flag in the other. The comparison matches
+all 64 ordered inputs across two worlds. Equal observation width cannot
+establish this.
+
+[Input matching](../../scripts/compare_runs.py#L132) checks the sources,
+sequence and digests of recorded external inputs. If one policy stops
+early and misses a later input, the sequences differ. A mismatch leaves
+independently valid scores with `paired: false` and no paired difference.
+A future external event protocol must distinguish a fixed offer from
+an answer caused by the policy's previous choice. Define which inputs
+can be matched and how early stops affect coverage before comparing them.
 
 **Reading the result.** For each episode, take only worlds with eligible
 samples on both sides. Apply the declared aggregation separately to each
@@ -193,6 +214,15 @@ side on that same population, then subtract B from A. Average the
 differences across episodes with common samples. An empty fallback
 cannot supply a missing score. With no common samples the difference is
 null. Check direction before interpreting the sign.
+
+For example, suppose both policies finish an easy shift equally quickly
+and only B finishes a hard shift. A duration measure restricted to
+completed shifts reports a tie on the one common shift. B completed two
+out of two and A completed one. Report eligible counts on each side,
+the intersection and exclusions using [`excluded_sides` and `paired_samples`](../../scripts/compare_runs.py#L166).
+Keep the declared denominator. Use a separate completion measure to ask
+how often each policy finishes. Pairing alone cannot isolate the effect
+of an incentive when the brain or learner changed too.
 
 **What counts as independent evidence.** Read the effective training
 seeds, source runs, checkpoint identities, retained work, interruptions,
@@ -212,6 +242,11 @@ donor. For example, a recipient trained only on `w0` could evaluate on
 `w1` with the same seed and episode sequence used to train its donor.
 A valid pair therefore establishes matched evaluation conditions.
 An unseen-case claim also needs evidence about inherited experience.
+Distinguish verified disjoint histories, known overlap and unknown
+exposure through donors, taught examples or earlier validation.
+Separate recipient seeds cannot establish independent origins when
+two runs share a trained ancestor. [Stricter admission](OPEN_QUESTIONS.md#choices-for-the-owner)
+remains open.
 
 ### Selecting a save and running a study
 
@@ -220,6 +255,9 @@ Today the runner makes periodic and final saves. The
 adds a separate VFS criterion over **training** evidence. For example,
 keep the first save with the highest eligible goal rate, skipping empty
 samples. Record the candidate, boundary, supporting readings and reason.
+Identify the lesson that produced the score separately from the lesson
+selected for the next batch. State which boundaries are eligible and
+how ties, missing evidence and rewinds affect selection.
 Protect the latest safe save for resume even when its score is poor.
 Training scores are in-sample evidence. This selection is independent
 of [changing practice](CAC.md#2-the-drift-plan-target-not-built) and
@@ -293,11 +331,12 @@ cases are seeded tournament or truncation selection, an elite count and
 weight-noise mutation. Q50 lets CAC schedule a generation boundary.
 The selection operators remain here.
 
-Record fitness evidence, parents, replacements and draws. Copying a
-network confers no access to private teaching examples. The
-[replacement design](../../openspec/recovery/execution-review.md#change-the-lesson-or-the-population)
-needs an explicit account of which learning state survives, including
-optimiser history and replay.
+Record fitness evidence, parents, replacements and draws. For each
+[replacement](../../openspec/recovery/execution-review.md#change-the-lesson-or-the-population),
+identify what is copied, reset, shared or forbidden. Account separately
+for weights, target parameters, optimiser state, replay, acting memory
+and progress history. Copying a network confers no access to private
+teaching examples. Permitted combinations remain open.
 
 ## 7. Changing the experiment during a run (target, not built)
 
@@ -305,7 +344,11 @@ optimiser history and replay.
 changes. Its first requirement is to change actual practice for one
 learner using a VFS condition over a training measure. An operator's
 mid-run intervention is recorded separately from the original plan.
-Include that distinction when comparing runs.
+Include that distinction when comparing runs. Later plans with multiple
+learners need to identify which recipient and lesson an intervention
+affects when it coincides with a replacement. Declare the scope of any
+change to a shared world. One learner's progress cannot silently change
+another's practice.
 
 ## 8. Reference experiments as the yardstick
 
@@ -315,8 +358,20 @@ A-against-B pair as the authoring and CI yardstick. Current
 the Dispatch pair. The [Schoolyard working example](../../openspec/recovery/examples/schoolyard/README.md)
 starts with one worker. The [first milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone)
 adds a second worker to the same world by configuration. Independent
-worlds cannot demonstrate competition for the same job. The full
-multi-participant yardstick and authoring-time goal remain open.
+worlds cannot demonstrate competition for the same job.
+
+Read the [status of each example](REFERENCE_EXPERIMENTS.md#what-can-i-run)
+separately from CI discovery and evidence of learning. Zyjkl's one
+legal action can demonstrate reaching a target. It cannot demonstrate
+learning a preference. Where there is a choice, compare the trained
+policy with uniform-legal and constant baselines on the same evidence.
+An [authored policy](BAC.md#3-target-the-brain-pipeline-target-not-built)
+can supply a further baseline when available.
+
+The future four-empire comparison needs to identify each seat, controller,
+training history and opponent. State which assignments change, how seats
+are balanced and whose outcome counts. Replacing a rival changes the
+decision problem beyond either treatment in §4.
 
 ## 9. Open questions for John (collected)
 

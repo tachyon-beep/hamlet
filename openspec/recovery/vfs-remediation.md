@@ -106,6 +106,33 @@ observation, simulation and update cost over one-time compilation. Report
 actual work for sparse and dense cases. A shorter template can still
 hide a scan of every pair of slots.
 
+Use the [consumer examples](vfs-review.md#what-a-consumer-needs) for
+computed tensor writes and reading the affected offer from an effect.
+For C6 start with the [proposed exact membership contract](vfs-review.md#exact-membership-in-a-sparse-set).
+Keep this immutable lookup distinct from a live collection.
+
+### Two investigations before relying on these operations
+
+These are coverage questions from source inspection, separate from the
+six risks above. Neither establishes a reproduced pack failure.
+
+1. **Can a pack declare two typed holders?** Follow [`capacity_claim`](../../docs/architecture/VFS.md#64-occupancy-claims)
+   from a group through validation, allocation, execution and reload.
+   Require world-local owners, two slots and a declared count within
+   that width. Try a scalar, a missing count, excessive width demand
+   and a numeric vector without reference guarantees. Identify which
+   cases the compiler refuses and where. A hand-built tensor only
+   demonstrates the operation. If no declaration carries the required
+   semantics, preserve the capability in the general replacement.
+2. **Which writes conflict?** Follow [parallel commands](uac-review.md#follow-a-temporary-effect)
+   with a direct collision, a later branch reading an earlier write,
+   an immediate hook touching the same target and a delayed write.
+   Record the first observable difference when order changes. Keep
+   sequential programs usable. Account for fan-out while draining work.
+   Align the [action field description](../../src/townlet/config/actions_config.py#L48)
+   with the [phase order](../../docs/architecture/VFS.md#62-the-phase-graph-and-the-order-of-a-step)
+   when updating the schema and configuration guide.
+
 ## 3. Exercise shifts and inventory
 
 Use ordinary packs and editable VFS libraries. Compare their expansions
@@ -169,12 +196,16 @@ samples. Integrate them by selecting an earlier candidate, then resuming
 the latest higher-stage save. Start V1 with one live training world and
 compare its authorised recording over the same decisions. Apply V2 across
 both views. The selected recording lane can differ from the console lane.
-Check R6 with recording disabled as well.
+Check R6 with recording disabled as well. Use the [combined proposal](../changes/connect-training-controls-and-observation/proposal.md)
+and [worked example](execution-review.md#one-decision-through-recovery)
+to reconcile the candidate, lesson and spectator after a retry or rewind.
+Report [full-vocabulary Q entropy](../../docs/architecture/RUNTIME.md#9-telemetry-metrics-and-recording)
+separately from the legal score gap and the probabilities of acting.
 
 | Work and source | Design | Implementation | Deliverable and acceptance example |
 | --- | --- | --- | --- |
 | **T1 · Select a useful save.** [Periodic and final publication](../../src/townlet/demo/runner.py#L2549) supplies no independent authored selection criterion. | Approved | Missing criterion | Retain an earlier candidate using a declared, recorded training measure. Explain why it won. Resume from the independently protected latest safe point even when its score is worse. Keep held-out evidence separate. |
-| **T2 · Change a lesson.** [The factory](../../src/townlet/curriculum/factory.py#L6) installs [stage zero](../../src/townlet/curriculum/static.py#L12). It accumulates readings and episode counts. | Approved | Missing automatic transition | Compile two compatible lessons for one learner. VFS conditions over directed training evidence advance, hold and retreat at a declared boundary. Show the practice task actually changes, retain evidence and resume at the higher stage with identical subsequent learning. A cut contributes no sample. Require no live resize. |
+| **T2 · Change a lesson.** [The factory](../../src/townlet/curriculum/factory.py#L6) installs [stage zero](../../src/townlet/curriculum/static.py#L12). It accumulates readings and episode counts. | Approved | Missing automatic transition | Compile two compatible lessons for one learner. VFS conditions over directed training evidence advance, hold and retreat at a declared boundary. Show the practice task actually changes, retain evidence and resume at the higher stage with identical subsequent learning. A cut lane contributes no sample. Require no live resize. |
 | **V1 · Explain the actual decision.** [Recording](../../src/townlet/demo/runner.py#L2254) lacks the full entry observation. [Live bars](../../src/townlet/demo/live_inference.py#L337) and [replay](../../src/townlet/demo/live_inference.py#L1460) select different readings. | Approved | Partial | Use R6 and the selected world’s permitted entry inputs, mask, scores, action and outcome. Distinguish successor state, training, checkpoint play and replay. Show zero visits, occupancy, purchases and interruptions separately. Check audience limits in the payload, late joins, independent cursors, bounded lag and unchanged learning. Operator evidence alone establishes no policy leak. |
 | **V2 · Describe the experiment faithfully.** [Eight names select colours](../../src/townlet/recording/video_renderer.py#L21). [Live status](../../src/townlet/demo/live_inference.py#L1064) calls steps and cap progress age and lifetime. [Recording metadata](../../src/townlet/recording/data_structures.py#L474) requires a nonempty [stored scalar roster](../../src/townlet/vfs/schema.py#L664). | Approved accurate reporting | Partial, empty-roster impact unknown | Use declared or neutral styles. Label elapsed steps and caps precisely. Use VFS for an actual age. Restore dependency hints, actual payment labels and recorded outcomes. Follow an otherwise legal scalar-free pack through capture and playback. If it fails, repair the format without inventing a dummy meter. |
 

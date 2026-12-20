@@ -234,6 +234,15 @@ Keep that option. The [target design](schoolyard.md#choosing-a-target-in-one-dec
 also lets an author give the actor a choice of operation and target
 in a single decision.
 
+**Change the offer after selection.** Let Job and Bed be reachable.
+Close Job with an `after_movement` rule and let its `requires` hold.
+Job still qualifies on its entry availability. Change the rule to make
+the requirement fail instead and Bed can run. Reverse the availability
+change and confirm that an initially closed Job stays out of that
+attempt. Record the entry mask, chosen subject and subsequent mask
+separately. Compare the cost of scoring eligible targets with exposing
+one choice per slot, including a mapless world.
+
 Q13 treats a named interaction such as a bed as a composition of a
 passive group, available actions and conditions. The reusable need is
 tracking a commitment across ticks. [The interrupted shift](uac-gap-analysis.md#an-interrupted-shift)
@@ -263,6 +272,13 @@ VFS policy over eligible contenders. Preserve any tie-break draw. The
 author decides whether to share, wait or refuse. Settlement, measures
 and the permitted readers must agree on what happened.
 
+The [current timeline](../../docs/architecture/VFS.md#62-the-phase-graph-and-the-order-of-a-step)
+commits the interaction hooks before phase 2 occupancy writes. For
+shared work, a consequence conditional on winning must wait for that
+result. Make the winning destination full. Specify whether the author
+releases the unit, allows partial delivery or makes a new offer. A
+failed delivery alone supplies no fallback order or second draw.
+
 ### Follow an object past its owner
 
 A transferable tool can belong to one list, appear on a second list
@@ -287,6 +303,24 @@ subject to its chosen mass, reference and destination rules. When the
 author requires the whole transfer to succeed, failure must leave all
 seven and no partial credit at the destination. The same typed selection,
 filtered reduction, empty result and dependent writes serve a queue.
+
+**Exercise admission as one operation.** Put the source stack in a
+bag and on a repair list. Count its mass once when reducing over the
+bag. Give the destination room for only two units. For an all-or-nothing
+request of three, preserve both lists, the source quantity and the
+destination. If the author permits a partial transfer, five stay at
+source and two arrive. Use the actual result for payment. Keep any
+declared attempt fee separate. Repeat with a full object pool, denied
+write access and a competing reservation. Preserve the declared draw
+order and leave unrelated worlds unchanged.
+
+**Exercise reuse.** Remove the object while it has an attached effect
+and a pending write. [Live memberships and pending work](../changes/preserve-world-interactions/specs/object-references/spec.md)
+must not follow the next occupant. An ordinary [`item_ref`](../../docs/architecture/VFS.md#33-scopes-and-the-s1-world-axis)
+is only a row coordinate. Check unplaced objects too. Today's
+[despawn](../../src/townlet/items/manager.py#L561-L602) detaches children
+and discards attached effects. A general replacement needs a point
+where the author can still dispose of contents safely.
 
 Define arrivals, expiry, cooldown and retries in VFS. Two objects of
 the same type can have independent replacement deadlines. An author
@@ -365,6 +399,27 @@ selection. A delayed action can capture the amount at scheduling or read
 it again at delivery. Preserve cancellation, order and the intended
 instance across supported saves. Slot reuse must never redirect it.
 See the [current command limits](../../docs/architecture/UAC.md#55-values-at-request-and-delivery).
+
+**What a parallel branch can observe.** Start with two distinct
+variables. Let the first branch change one and the second copy it into
+the other. [Execution](../../src/townlet/effects/executor.py#L680-L683)
+currently follows branch order. Reverse the branches and compare the
+copy. Writing the same variable directly in both branches is already
+[rejected](../../src/townlet/effects/compiler.py#L503-L541). Repeat via
+an immediate spawn hook, then via a scheduled command. Establish which
+indirect mutations share a conflict check and when they become visible.
+Preserve explicit sequential commands where order is intended.
+
+**How much can run in one tick?** The compiler checks [unconditional
+spawn cycles](../../docs/config-schemas/effects.md#L1113-L1128). There is
+a cascade depth limit of 10 and [scheduler limits](../../src/townlet/effects/scheduler.py#L60-L70)
+of 1,000 ticks of delay and 10,000 pending entries per world. A delay
+carries its spawn depth. A pending count alone does not bound total
+work as [draining](../../src/townlet/effects/delayed.py#L143-L165)
+frees queue space. Account for branches scheduling several due jobs,
+reapplication hooks and cancelled subjects. Establish a finite work
+bound or diagnose exhaustion with the world, tick and command chain.
+Do not publish a partial step as complete.
 
 ## What belongs in the recovery decision
 

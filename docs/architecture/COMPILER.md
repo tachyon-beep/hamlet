@@ -34,11 +34,13 @@ retains its stored hash tag so changing the Python name preserves resume
 and transfer identity. The older source locations below refer to the
 historical commits named at the top of this document.
 
-**A44 update, 19 December 2026.** Schema 5 requires a pack-level
+**A44 release baseline, 19 December 2026.** Declaration schema 5 introduced a pack-level
 [groups declaration](../config-schemas/groups.md). `ParsedPack.groups`
 returns the authored groups. `ParsedPack.variables` and `ParsedPack.items`
-are projections of the authored families (§3). Use the
-[migration tool](../../scripts/migration_0_2_1/README.md) for schema 4 packs.
+are projections of the authored families (§3). The [schema 4 migration](../../scripts/migration_0_2_1/README.md)
+targets that release. For this branch use [declaration 6.0.0](#81-the-artifact)
+and the [format changes](../../openspec/recovery/repairs-4-to-6.md#format-changes).
+Compiler and artifact versions have separate numbers.
 
 ## Status at a glance
 
@@ -91,11 +93,14 @@ markers and diagnostics cite it. `UniverseCompiler.compile` (`universe/compiler.
 | 5 | Resolve | Walk cross-declaration references; type-check every expression in its read context (§4); resolve presentation references; check static write targets | `validation/references.py:48`; `compilers/expressions.py:101`; `compiler.py:300-339`; `validation/static_access.py:89` |
 | 6 | Shared | Compile world and group variables into VFS profiles, collect history requirements and build effect catalog metadata | `compiler.py`, `compilers/vfs.py` |
 | 7 | Levels | Derive the group table and build the action space, legality, token spec, VFS hashes, transition schedule, family hashes, interaction programs, terminals, item spawn program and reward program | `compiler.py`, `dto/group_table.py` |
-| 8 | Emit | Refuse if the pack changed during compilation; build the `CompiledUniverse`; write the cache atomically | `compiler.py:259-297`, `640-692` |
+| 8 | Emit | With caching enabled, rediscover and refuse changed inputs. Build the `CompiledUniverse` and publish any requested cache write atomically. | [Emission](../../src/townlet/universe/compiler.py#L294) |
 
 A cache hit at preflight still requires discovery and validation of
-the stored artifact (§8.2). `validate` and `check` compile without the
-cache. The shared stage prepares effect metadata. After lowering the
+the stored artifact (§8.2). On a rebuild `use_cache` controls the final
+rediscovery even when writes are disabled. [`validate` and `check`](../../src/townlet/universe/__main__.py#L464)
+and [`compile --no-cache`](../../src/townlet/universe/__main__.py#L216)
+describe the inputs captured during discovery. They skip that final
+comparison. The shared stage prepares effect metadata. After lowering the
 levels, the compiler finishes the shared effect catalog against the
 pack’s VFS profiles. The [stage names](../../src/townlet/universe/stages.py)
 also identify where a diagnostic originated.
@@ -175,13 +180,23 @@ type checker (`world/expression/type_checker.py:45`):
   compiler resolves each [collection path](../config-schemas/expressions.md#named-collections)
   against its owner, checks the allowed member groups and validates fixed slots.
 - **Types and shapes.** Operand types, vector widths, index ranges, literal ranges (a float
-  literal beyond float32 is refused), the boolean type of predicates, and the shape of a value
-  against its write target's scope.
+  literal beyond float32 is refused), the boolean type of predicates, and
+  [expression rows](../../src/townlet/vfs/vtc.py#L2466) against their target scope.
 - **Facts about the pack.** Whether the substrate is aspatial (position functions refused),
   which affordances exist and which are deployed per level.
 - **Location.** Each problem is reported at the expression's authored `file:line`, with a code
   (`EXPRESSION-*`, `TERMINAL-PREDICATE`, `LEGALITY-PREDICATE`, `VTC-WRITE-TYPE`, `DRIVE-TERM`,
   and others in `error_codes.py`).
+
+**Limits of that guarantee.** A valid expression row alone cannot prove
+the destination has the required storage axes. For [occupancy claims](VFS.md#64-occupancy-claims)
+the [operation](../../src/townlet/vfs/vtc.py#L1192) needs an additional
+slot axis. A scalar affordance member has only world and affordance
+axes. The [reference validator](../../src/townlet/vfs/vtc.py#L675) also
+restricts composition. Establish the complete path from a declaration
+to two typed holders before promising that capability. Diagnose a
+statically incompatible target at its use. Keep checks for live
+availability, selected rows and command results at execution.
 
 **Domain errors are run-time, and per world.** The checker cannot know that `log(x)` will meet a
 non-positive `x`. Evaluation is eager: an out-of-domain operation marks only its own world's lane,
@@ -292,6 +307,15 @@ to its current state. The checker also compares each pair of legal actions.
 These snapshots belong to the CPU checker only. They grant no training resume
 authority and create no new checkpoint format.
 
+**Proposed structured result.** Return a versioned verdict with stage,
+diagnostics, source locations and coverage. Distinguish invalid input,
+successful analysis with advisories, completed samples with findings,
+incomplete sampling and execution failure. A caller expecting a specific
+refusal must match its code. A nonzero exit alone can also mean a
+completed sample found a dead end. For joint or continuous choices
+record the sampling rule and unexplored alternatives. See [what the
+author receives](../../openspec/recovery/compiler-review.md#explain-an-edit-before-launch).
+
 ---
 
 ## 8. Artifact, cache and provenance (built)
@@ -383,8 +407,10 @@ match gives `verified` locations.
 ### 8.3 One artifact per pack
 
 q35 settles the unit of compilation. Select the level at launch. There
-is no primary level or pack-wide brain stamp. Inspect `get_level(name)`
-for its interface and brain. A level can replace the pack brain and
+is no primary level. [Inspection](../../src/townlet/universe/inspection.py#L127)
+shows the optional pack baseline (`pack_brain_hash`) alongside the
+effective `level.brain_hash`. Use the selected level’s interface and
+brain for admission. A level can replace the pack brain and
 supply its own learner. Unchanged world calculations can in principle
 be reused when a brain changes. Check the resulting combination again,
 including whether the encoder can distinguish its targets.
@@ -545,6 +571,11 @@ setting can live outside the pack provided the run records its effective
 value. A tier describes editing authority. The [registry](../../src/townlet/universe/families.py)
 separately determines scope and which identities each family affects.
 For example, a measure selected for progress can affect resume (§9).
+Keeping the drive term list fixed during training still allows an
+operator to compare two separately compiled reward treatments on the
+same physical problem. Trace the dependencies of a [lesson input](CAC.md#two-tasks-in-one-run)
+through expansion and expressions. It may change the availability of a
+declared counter. It cannot redefine the action that uses it.
 
 **Built in 0.2.1 (q46, q62).** The compiler requires one `level:` declaration per level.
 Its `active_vision`, `vision_range`, `active_temporal` and `day_length` are defines. The
@@ -603,6 +634,14 @@ consumer. Refuse obsolete forms at their source. For example, prices
 belong in requirements and commands. The former `opening_hours` key is
 replaced by an availability predicate.
 
+Five [normalisation kinds](VFS.md#52-normalisation) reach the parser
+but fail at exposure, their only permitted use. A [direct Q head](BAC.md#22-brain-slots)
+is a different case. It compiles with three required settings which
+[inspection](../../src/townlet/universe/inspection.py#L138) reports as
+`identity_only`. Keep their effect on compatibility visible while
+[the q25 and q57 question](OPEN_QUESTIONS.md#later-learning-choices)
+is open.
+
 **Effect capacity.** The old ceiling of 64 per scope is gone.
 [`max_active_effects`](../config-schemas/effects.md#max_active_effects-mapping-required-for-a-nonempty-catalog)
 is a budget per target, shared by effect IDs including hidden effects.
@@ -639,6 +678,13 @@ sites through nested expansions. Expanding a clock or inventory by hand
 must preserve the behaviour, permissions and recurring work of the supplied
 version. Keep provenance separately from the meaning of the result.
 The spelling and the division of work between compiler stages remain open.
+
+If two libraries import the same helper, resolve each pinned version
+and record both paths. Share immutable definitions where safe. Each
+instance retains its own arguments, names, state and draw sites. Reject
+cycles and conflicting resolutions with both origins. Editing an
+expansion creates ordinary source for a new revision. Preserve the
+published copy and its dependencies for reproducibility.
 
 After expansion, check the [experiment’s explicit permissions](../../openspec/recovery/design-review.md#advanced-primitives-and-explicit-enablement)
 for every advanced operation. Identify the selecting declaration and the

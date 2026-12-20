@@ -280,7 +280,8 @@ costs as the worker acts. Recovery also needs the trainer to select the
 next lesson using evidence about the learner. Reuse the
 [existing progress samples](../../docs/architecture/RUNTIME.md#7-learner-cadence-and-the-completion-clock).
 Current curiosity annealing can adjust a weight while the curriculum
-stays at stage zero. A cut supplies no new progress sample.
+stays at stage zero. A cut lane supplies no new progress sample.
+Other lanes that finished can still supply eligible results.
 
 1. Compile two compatible stages and a VFS condition over a declared
    training measure for one learner. Keep world definitions and the
@@ -329,6 +330,21 @@ can follow.
   without inventing a map. Honour the selected view in the payload.
   The [extra replay fields](visualisation-gap-analysis.md#what-the-recorder-keeps)
   were observed in a browser message. Policy access was never established.
+
+### How repairs 7 and 8 meet
+
+The [proposed walkthrough](execution-review.md#one-decision-through-recovery)
+uses one batch for promotion and selection. Attribute the candidate to
+the completed task, record the next task, then publish and protect the
+latest continuation independently. Interrupt an open batch and separately
+interrupt publication of accepted work. A returning spectator must be
+able to reconcile the displayed payments to the same retained range as
+the learner. Resume with matching cuts and interventions, and compare
+the next replay sample, update and retreat. Include the [interrupted
+job](vfs-remediation.md#1-correct-existing-behaviour) with zero completions.
+The [change](../changes/connect-training-controls-and-observation/proposal.md)
+connects existing obligations. Its example thresholds and cadences are
+author choices.
 
 ## What we need to get back
 

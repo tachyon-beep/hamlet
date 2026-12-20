@@ -65,6 +65,15 @@ already excluded a target cannot extend reach. Strata owns feasible
 motion, contact and the resulting position. Let VFS query occupancy,
 entry, exit, crossings and the outcome of a request at the relevant instant.
 
+**Try an empty placement.** The [current grid check](../../docs/architecture/STRATA.md#drawing-a-layout)
+rejects a required draw that earlier draws can strand. With live
+weights, exercise both a predicate excluding every free cell and
+several eligible cells whose weights are all zero. Report the subject,
+constraints and reason. A required initial placement needs a feasible
+start or an explicit failure. For an optional arrival, let the authored
+rule handle refusal and any retry. Silently drawing uniformly would
+change the distribution. Preserve the draws of other worlds.
+
 ## How hard to push
 
 **Decision 2.** A menu entry can mean “walk right”. A compatible brain
@@ -216,6 +225,13 @@ a cell before either can apply. Resolve each contest once under q38,
 using recorded, world-local seeded draws where required. Never make
 workers in independent worlds compete.
 
+If only one worker can enter the cell, establish who is in reach
+before resolving a job that requires arrival. If admission reserves
+both the cell and the job, state which changes commit together.
+Record requested movement, actual displacement and offer outcome
+separately. A [mixed-boundary move](../../docs/architecture/STRATA.md#5-topology-boundaries-distance)
+can be legal even with no displacement.
+
 **Where does a zone end?** Let two service areas overlap. As the
 worker enters the overlap, count them in both areas while counting
 the worker once in the population. Use a named membership test, group
@@ -279,6 +295,15 @@ layout and the reader’s permissions intact.
   layout with one row cannot support that rule. [Size the layout](../../docs/architecture/STRATA.md#74-walls-and-the-structure-token)
   across allowed masks and viewpoints or diagnose insufficient capacity.
   Withholding a whole row after grouping is a different operation.
+  **Proposed sizing rule.** Each visible fragment contains at least
+  one distinct visible cell. An upper bound on the number of cells
+  that can be reported together therefore bounds fragments too. The
+  declared blocked cell count is a conservative bound independent of
+  arena volume. Tighten it with the sensor's maximum footprint where
+  possible. Compare reservation, per-observer grouping and replay cost
+  for local and whole-region reports. Avoid enumerating every mask.
+  If the conservative bound exceeds a budget, distinguish inability
+  to prove a tighter bound from a known overflowing view.
 - **Same view, different travel.** Keep a common bounded coordinate
   representation for transfer. Let the author separately expose scale,
   distance or a permitted estimate of travel time. A [larger town](strata-gap-analysis.md#four-steps-or-49)

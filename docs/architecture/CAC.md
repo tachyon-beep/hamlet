@@ -51,8 +51,9 @@ one level. [StaticCurriculum](../../src/townlet/curriculum/static.py)
 stays at stage zero. The [completion clock](../config-schemas/measures.md#measure-progress)
 tracks the previous sample, signed improvement, running total and count
 for each world with a selected directed measure. An eligible authored
-stop or time cap can supply a reading. A budget or shutdown cut supplies
-none. Adaptive curiosity can use these samples while the lesson stays fixed.
+stop or time cap can supply a reading. In a retained batch, each lane
+cut short by the budget supplies none. Shutdown discards the open batch.
+Adaptive curiosity can use accepted samples while the lesson stays fixed.
 
 ## 2. The drift plan (target, not built)
 
@@ -85,11 +86,41 @@ minimum practice, missing-data rule and when to reset the history.
 An empty report value supplies no practice.
 
 This case needs neither a second agent nor a reward change. Later
-controls can vary presence within capacity, activate a declared
-affordance, rotate bindings or freeze a brain for self-play. For q43,
+controls can vary presence within capacity, rotate bindings or freeze
+a brain for self-play. For q43,
 draw uniformly from the last declared N frozen checkpoints using a
 recorded seed. Selection of a useful training save is a
 [separate operation](EXPERIMENTS.md#4-comparing-experiments).
+
+### Two tasks in one run
+
+**Proposed first case.** Use one level, one learner and one worker
+in each world. Place two service counters, one near the start and one
+farther away. The author declares a practice selection with two possible
+values. Each counter has a fixed VFS availability predicate that reads
+the selection. Both counters, their locations, the cost of service,
+the reward for completion and the meaning of `INTERACT` stay fixed.
+After promotion only the far counter accepts service. On retreat only
+the near one does. Inspect the first changed availability and actual
+service on the next batch. A changed stage label alone proves nothing.
+
+The selection belongs to the learner's plan. Bind it for the next batch
+before initial observations and keep it fixed throughout that batch.
+World rules read only that authorised setting. The condition itself runs
+at batch acceptance with the learner's directed training samples,
+current stage and declared history. It cannot inspect held-out cases,
+future readings or an unrelated learner's history. The author can
+express the condition in VFS without adding a counter-specific control.
+
+Keep the selected level's run, seed, world roster, horizon, learner and
+replay geometry throughout. A flat encoder can retain its positional
+layout. No policy transfer occurs. A future plan spanning levels must
+identify the governing run and compatible effective products for every
+stage before the compiler can admit it.
+
+The [worked recovery example](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
+follows this worker through a retry, both lesson changes and a save
+selected on an earlier task.
 
 ## 3. What can drift: the limits (target, not built)
 
@@ -190,6 +221,21 @@ types, units, action meanings and required history. Include the plan and
 its permitted inputs in identity. Explain an unreachable trigger or a
 likely loss of information separately from an invalid transition.
 
+Check **what a control may write** separately from what a fixed rule
+can observe. Follow the control through constants, library arguments
+and named expressions. An indirect change to a vision setting, exposure
+grant or clock definition is still forbidden. A change to what is in
+view when a worker walks farther under unchanged rules is expected.
+Report the path from the control to any forbidden use. A compatible
+layout alone cannot settle this question.
+
+Resolve simultaneous controls from the same evidence. The proposed
+rule combines independent changes and requires an authored resolution
+for conflicting changes to one target. Never use file order as a silent
+tie-break. In a shared world, changing a common opportunity is a
+declared change for everyone affected. A private learner control has no
+authority to make that change.
+
 For lessons supplied later, the compiler can check the contract in
 advance and check the material when it arrives (§7). No change may bypass
 the existing compiler or checkpoint checks.
@@ -201,6 +247,25 @@ stage. Preserve any history needed by the next condition, schedule
 counters, draws, binding changes and lesson position. Restore the
 accepted choice exactly once. A retry must neither apply a change twice
 nor lose the evidence that would cause a later retreat.
+
+The [progression contract](../../openspec/changes/connect-training-controls-and-observation/specs/practice-progression/spec.md)
+distinguishes the stage that produced the sample from the next stage.
+Bind every control input and its dependencies to continuation identity.
+Keep a separate record for candidate selection. A measure used only for
+display can change without affecting practice. Reclassify it when the
+author makes a decision depend on it.
+
+**Replay policy awaits [owner direction](OPEN_QUESTIONS.md#changing-lessons).**
+For the two-counter example, the recommendation is to retain authorised
+examples from either task with their original task and payment. Keep
+their priorities and the running scale while the objective is unchanged.
+Record the policy explicitly. Recurrent windows must respect trajectory
+boundaries and retain the context needed to interpret each sample.
+Compare the next sampled examples and update after restore. If a later
+plan rescores a payment, reject expressions requiring unavailable
+history and specify how priorities, scaling and target updates respond.
+Do not silently treat historical statistics as measurements of the new
+objective.
 
 The [runner today](RUNTIME.md) admits the selected level and its
 checkpoint identity at a safe boundary. It has no stage transition log.
@@ -246,15 +311,10 @@ the operator can offer a recording to a learner already practising.
 
 ## 9. Open questions for John (collected)
 
-The scope, fixed limits, hand-steering and reward rules above are settled.
-Two implementation choices still affect learning outcomes.
-
-- When the practice task changes, which old examples remain eligible?
-  How should priorities and running reward-scale history respond to a
-  rescore? Compare the next sampled batch and target under each choice.
-- When several controls fire together, which changes compose and which
-  conflict? Check a simultaneous retreat and manual lesson against the
-  same evidence after resume.
+The [lesson replay decision](OPEN_QUESTIONS.md#changing-lessons) affects
+the first automatic plan. The broader case of a retreat coinciding with
+a manual lesson also needs an explicit conflict rule (§5). Both are
+separate from the settled limits on drift and intervention.
 
 ## 10. Related
 

@@ -35,7 +35,10 @@ interaction targets. The [settings tiers](EXPERIMENTS.md#5-settings-tiers-and-no
 distinguish the experiment definition from operator and user controls.
 Which component owns a program and which fields an author can adjust
 during training are separate questions. The [curriculum design](CAC.md)
-retains its own compilation and record.
+retains its own compilation and record. A reward term list can be fixed
+throughout a run while remaining a property of the brain's payment
+program. Two drives can therefore describe different incentives in the
+same physical world.
 
 **Accepted VFS extension.** UAC defines the operation and who may
 attempt it. [VFS](VFS.md#experiment-values) supplies the values it uses.
@@ -60,7 +63,8 @@ also identifies a learning input.
 | Strata | Where can things be? Substrate family, rank, metric, movement; each level's arena | `stratum`, `arena` | `STRATA.md` |
 | UAC | What exists, what changes and which events stop an episode? | Groups, variables, actions, affordances, rules, effects, items, terminals and level settings | this document |
 | BAC | How does a brain act, receive payment and learn? | `brain`, `drive`, `learner` | [BAC](BAC.md) |
-| VFS | How are state, transitions and observations represented? | Typed declarations and expressions across families | [VFS](VFS.md) |
+| VFS | How are values defined, changed and shown to each reader? | Typed declarations and expressions across families | [VFS](VFS.md) |
+| CAC | What is practised next and when does it change? | Curriculum program and record (target) | [CAC](CAC.md) |
 | Compiler | Which declarations are valid and what do they mean together? | A frozen `CompiledUniverse` with an effective contract per level | [Compiler](COMPILER.md) |
 
 The [runtime](RUNTIME.md) executes the compiled declarations. A
@@ -125,6 +129,9 @@ John's budget for this (11 Dec 2026): "zero setup means take 20 minutes to write
 then send it". The original sketch in `REFERENCE_EXPERIMENTS.md` §1 took 16 files and about 159 lines,
 most of them brain, learner, evaluation and run rather than world. Templates (`PRIMITIVES.md` §4)
 and starters (`EXPERIMENTS.md` §5.3) are the proposed way down to that budget.
+The estimate describes a historical sketch. For a timed trial record
+the author's experience, guide, supplied starter and editable files.
+Distinguish writing the pack from training and interpreting a policy.
 
 > **Open question for John:** Should the authoring test be a written acceptance criterion
 > (a pack a student writes from a one-page guide, checked by `validate` and `check`), and should
@@ -282,7 +289,10 @@ The phase graph is closed: `before_movement`, `after_movement`,
 an unknown phase is refused. All action writes and rules in a phase
 use the [same snapshot](VFS.md#62-the-phase-graph-and-the-order-of-a-step)
 and commit together. Each later phase sees the earlier commit.
-A sequential command list sees its own earlier mutations.
+A sequential command list sees its own earlier mutations. A custom
+action's `before_movement` writes commit **before** its command list.
+The list commits before `after_movement`. This [execution order](../../src/townlet/environment/vectorized_env.py#L1913-L1920)
+qualifies the broader wording in the [action schema](../../src/townlet/config/actions_config.py#L46-L50).
 The [named expression contract](../../openspec/changes/correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
 preserves that distinction for reusable formulas and stored answers.
 
@@ -296,17 +306,27 @@ separates three questions.
 1. **Can the actor try?** A reachable deployed offer passing
    `available_when` on entry can enable `INTERACT`. A rule can charge
    for the attempt with `acted("INTERACT")`.
-2. **Which offer ran?** After movement and the preceding rules, take the
-   first available candidate in declaration order whose `requires` now
-   holds. If Job fails, Bed may still run. If both fail the record has an
+2. **Which offer ran?** After movement and the preceding rules, check
+   reach and `requires` in the current state. Reuse the entry value of
+   `available_when`. If a rule closes Job after entry, Job can still run
+   when reachable and eligible. An offer closed on entry cannot become
+   eligible this way. Take the first qualifying offer in declaration
+   order. If Job fails, Bed may still run. If both fail the record has an
    attempt with no resolved offer. Use `interacted("Job")` for success at Job.
 3. **Did work finish?** An instant interaction runs `on_start`. For
    elapsed work, successful consecutive attempts run `on_start` once,
    `per_tick` on every successful tick and `on_completion` on the last.
-   A break clears progress. The author decides whether `interrupted("Job")`
+   The [interaction hooks](../../src/townlet/environment/affordance_engine.py#L157-L212)
+   commit together before phase 2. A break clears progress.
+   The author decides whether `interrupted("Job")`
    refunds a deposit and `completed("Job")` earns a payment. The
    [restart example](../config-schemas/affordances.md#restarting-a-three-tick-interaction)
    needs no calendar.
+
+**Reporting gap.** The [current summary](../../src/townlet/demo/runner.py#L2487)
+divides successful ticks by duration. Two interrupted two-tick attempts
+at a three-tick job have zero completions. The [planned correction](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
+counts completion events on the resolved subject.
 
 The [step record](../config-schemas/affordances.md#interaction-selection)
 identifies the attempted action, resolved subject, elapsed work, completion
@@ -336,8 +356,11 @@ eligible targets with generating an action for each slot.
 
 ### 4.7 Facts and stopping
 
-[Events and stops](../config-schemas/terminals.md) share the successor
-after committed writes and profile evaluation. The compiler checks all
+[Events and stops](../config-schemas/terminals.md) share the state
+after expiry and profile evaluation, before scheduled replacement.
+Payment and final samples follow replacement. They can reuse the
+recorded matches. See the [reader timeline](VFS.md#62-the-phase-graph-and-the-order-of-a-step).
+The compiler checks all
 named `conditions` and binds their IDs to the ordered `stops` list.
 The world evaluates each predicate once and retains all matches. The
 first matching stop wins even on the final allowed tick. Both lists may
@@ -418,6 +441,16 @@ and reported in the step. A denied admission rolls back its changes and
 random draw positions. [Subject disclosure](../config-schemas/effects.md#subject_disclosure-required)
 controls whether an observable effect identifies its visible subject.
 
+**Branch order.** The [compiler](../../src/townlet/effects/compiler.py#L503-L541)
+refuses overlapping direct writes in `parallel`, including writes it
+finds in nested conditionals. The [executor](../../src/townlet/effects/executor.py#L680-L683)
+visits branches in order. A second branch that writes a different
+variable can read the first branch's change. This differs from a rule
+phase snapshot. The direct check alone cannot establish that a spawned
+hook has no conflicting writes. [Indirect writes and total scheduled
+work](../../openspec/recovery/uac-review.md#follow-a-temporary-effect)
+need separate checks.
+
 In 0.2.1, [effect duration](../config-schemas/effects.md#duration) accepts a positive
 integer tick count or an expression. An admitted spawn evaluates the expression once in
 the target's world, using the incoming intensity, before any hook runs. A renewal samples
@@ -437,7 +470,8 @@ duration feature as for a literal, and catalogs of literals retain their compact
 The old `as:` binder was removed. `for_each: active_effects` is refused.
 `for_each: all_agents` visits this world's one agent. An effect can
 address a named affordance collection but cannot read an affordance
-variable directly.
+variable directly. A target use for [typed reads](../../openspec/recovery/vfs-review.md#what-a-consumer-needs)
+is an effect reading the deadline on the machine it affects.
 
 **Budget checks.** A zero limit is valid for a scope with no spawn.
 The compiler rejects a declared spawn into that scope with
@@ -450,9 +484,10 @@ allows larger experiments within the actual batched publication budget.
 
 Prices, rates and cascades follow the [same write permissions](VFS.md#43-engine-dynamics-that-write-around-the-check)
 as other state changes. Sequential commands may read earlier changes
-within a list. The effects step bounds written registry values at commit
-so an `after_effects` rule sees bounded state. VFS applies item bounds at
-the final transition boundary (§4.5).
+within a list. The [effects commit](../../src/townlet/environment/vectorized_env.py#L1641-L1660)
+applies bounds to [registry and item rows](../../src/townlet/vfs/registry.py#L435-L472)
+in the affected worlds before `after_effects`. The runtime also clamps
+item state after `clamp_and_validate`.
 
 ### 5.4 Exercise
 
@@ -474,6 +509,10 @@ expression and retains entity bindings. A command's local `let` ends
 with its list. Effect hooks currently read elapsed and remaining ticks
 as [float32](../../src/townlet/effects/executor.py#L844-L845), which loses the
 distinction between 16,777,216 and 16,777,217.
+The [exact hook time change](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/effect-time-readings/spec.md)
+is planned. Reordering offers can also change which one an integer
+row selects. The first eligible offer and the intended recipient of
+an effect are separate decisions.
 
 **Target.** Use checked VFS operands for duration, intensity
 and quantity. Check finite strength and positive integer counts and
@@ -520,6 +559,11 @@ Use `count(inbox)` for occupancy or `count(inbox, ticket)` for the number of
 tickets. A derived agent member can publish a count or pass it to a terminal.
 `for_each: inbox` visits a snapshot in slot order. `discard: item` removes
 a reference from the named collection. `remove_item: item` ends the instance.
+[Despawn](../../src/townlet/items/manager.py#L561-L592) clears its live
+memberships, detaches children, removes attached effects and cancels
+work bound to that life. A raw `item_ref` identifies a storage row
+that can later hold another instance. Use [live references](../../openspec/changes/preserve-world-interactions/specs/object-references/spec.md)
+where the distinction matters.
 [RUNTIME §11](RUNTIME.md#11-effects-and-items-at-runtime) covers creation,
 movement, attachment, removal and expiry.
 
@@ -571,8 +615,13 @@ Expiry follows each instance, including one off the ground. A despawn
 starts a cooldown for that type across spawn sources in its world.
 [Appearance rules](../config-schemas/items.md#appearance-configuration)
 provide four schedule kinds and one rule per type. A window can defer
-the initial batch. A `when` predicate gates an attempt only when it is
-due. Scripted events have their own timing and drop refused attempts.
+the initial batch. Scripted events have their own timing and drop
+refused attempts. The [current dispatcher](../../src/townlet/items/manager.py#L923-L1007)
+passes all live rows to `when` when one reaches the check. Whether an
+invalid waiting row can fail another world's attempt needs investigation.
+Physical refusal can leave a periodic timer overdue. An initial count
+of zero can suppress a later replacement and a larger initial count
+can trigger several random placement candidates.
 
 **Static finding at `2ce7dbc0e27`.** The [documented Poisson schedule](../config-schemas/items.md#L629-L635)
 admits an attempt with probability `1 − exp(−rate)`. The [item manager](../../src/townlet/items/manager.py#L778-L783)
@@ -580,11 +629,22 @@ returns true without drawing once that probability reaches 0.9999.
 At rate 10 this removes a small but real chance of refusal and changes
 which draw the next operation consumes. The cutoff remains in the code.
 
+**Approved repairs, pending.** The [attempt contract](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/spawn-attempts/spec.md)
+keeps a refused periodic replacement on its cadence. A refusal at
+tick 5 with period 5 makes the next attempt due at 10. A single random
+replacement requests one candidate regardless of the initial quantity.
+Fixed-position search retains its declared order.
+The same change addresses due predicates, exhausted limits and the
+Poisson draw. These repairs preserve one set of behaviours. The
+[authored alternatives](../../openspec/recovery/uac-review.md#authoring-retries-and-placement-candidates)
+also allow a computed retry deadline and multiple candidates for a
+single request.
+
 **Target.** Allocate a live identity independently of placement.
 Give VFS the admission result, any new instance, lifecycle events and
 scoped deadlines. A workshop can create a part directly in an inbox
 while every floor space is occupied. The runtime checks the object pool
-and destination capacity. Destruction clears references and cancels work
+and destination capacity. Destruction clears live references and cancels work
 bound to that life.
 
 If two parts expire, the current timer for their type holds one next
@@ -618,8 +678,9 @@ requires one declared, seeded, recorded resolution per contest (q38).
 Use its result for stock, pay and effort. Checking positive stock twice
 and then clamping it to zero could pay both workers. A previous holder
 can lose a new request. Today's [VFS claims](VFS.md#64-occupancy-claims)
-operate in a single-agent world. `capacity_claim` uses the upper clamp
-endpoint as a slot count and selects the first free slot.
+operate in a single-agent world. The `capacity_claim` operation uses
+the upper clamp endpoint as a slot count. A complete authoring path
+for several typed holders still needs investigation.
 
 **Target.** Separate physical slots from the limit the author
 sets for this decision. Bind the contenders and intended subject, use

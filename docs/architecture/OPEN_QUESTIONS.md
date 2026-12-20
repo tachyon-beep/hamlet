@@ -7,6 +7,13 @@ numbering and reasoning. The original entries below are dated. Later rulings
 change only the points they address. A merged change can establish behaviour
 without revising the design.
 
+Global q1 puts several agents in one world before several brains
+([Step B before Step A](AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending)).
+The first question in [Runtime §14](RUNTIME.md#14-open-questions-for-john-collected)
+concerns deriving the training roster and belongs to q58. The numbered
+decisions describe required outcomes. Use each chapter's status for
+delivery.
+
 **Status, 12 Dec 2026: all 66 questions decided** (62 to 66, found late, in group H). John accepted both proposals (55, 56), all 23 [OBVIOUS]
 defaults in group B, my leans in groups C, D, E and F, the two group G defaults and the five
 leftover parts at the end of group B, all recorded in CHANGES.md and the documents. The two token
@@ -118,7 +125,7 @@ Leftover parts not covered by the accepted defaults (still open):
 
 | # | Question | My lean |
 | --- | --- | --- |
-| 2 | Random brain set drawn once per run or per episode? | A required setting with no default, both options built; per run is easier to compare. Seeded and recorded either way |
+| 2 | Random brain set drawn once per run or per episode? | Require an explicit choice. Support both cadences, seeded and recorded. Per run is easier to compare. [Step A assignment is pending](AGENTS.md). |
 | 21 | Evolution set (tournament/truncation, elitism, weight noise, fitness = measure); before or after per-brain learners? | Right set; after per-brain learners |
 | 40 | Credit between cooperating brains: shared team reward, a reward per brain, or both? | Both allowed, each declared; start with shared team reward, the drink example works with it |
 | 43 | Self-play against frozen checkpoints: how is the pool declared and sampled? | Yes; a pool of the last N checkpoints, sampled uniformly by a seeded draw, N declared |
@@ -448,21 +455,39 @@ existing behaviour. The recommendations below are proposals. Inventory,
 calendars and other [VFS definitions](#what-belongs-in-a-vfs-library)
 already have direction.
 
+### Changing lessons
+
+**First decision, for recovery repair 7.** Which experiences can still
+teach the learner after a task change? I recommend requiring an explicit
+eligibility rule over permitted, retained evidence, expressible in VFS.
+Keep the collection task, original payment and draws. Separate retention
+from permission to sample and declare how priorities and scaling history
+respond. A filter cannot grant access to private or expired evidence.
+
+For [two tasks with the same reward](CAC.md#two-tasks-in-one-run), I
+recommend allowing compatible examples from either task and keeping
+their priorities and scale. Restricting replay to the active task or
+starting again would teach a different lesson. None is an implicit
+default. The [proposal](../../openspec/changes/connect-training-controls-and-observation/design.md)
+leaves the supported policies open. Later, if manual and automatic
+controls can conflict, I recommend refusing ambiguous writes unless the
+author specifies their composition.
+
 ### Evaluation and participant decisions
 
-- **Transferred policies and unseen cases.** Should an operator be able to
+- **Before claiming unseen performance.** Should an operator be able to
   require a comparison to refuse a pair when training exposure anywhere
   in the donor chain is unknown or overlaps the evaluation? I recommend
   preserving descriptive pairs while withholding an unseen-case claim
   unless the relevant history is disjoint. [The existing decision](../../openspec/recovery/execution-review.md#choose-which-save-to-test)
   requires fresh evidence for that claim. It leaves donor admission open.
-- **Successor values under a hard veto.** When the highest-scoring legal
+- **Before learning under a hard veto.** When the highest-scoring legal
   successor is forbidden by the acting brain, may an author train a value
   estimate for the unrestricted policy too? I recommend valuing only
   permitted choices for the constrained policy. An unrestricted learning
   objective would need an explicit declaration. [The veto ruling](../../openspec/recovery/bac-review.md#when-a-rule-insists-on-a-forbidden-choice)
   settles action selection, including exploration.
-- **A world with no remaining actors.** If the last participant leaves and
+- **Before Step B, a world with no remaining actors.** If the last participant leaves and
   no world stop fires, should a world be able to keep advancing its rules
   and pending work without decisions? I recommend allowing this when the
   author defines how the world proceeds and ends or receives another actor.
@@ -472,13 +497,28 @@ already have direction.
 
 ### Later learning choices
 
-- **Changing lessons.** Which earlier experiences can [remain in
-  replay](CAC.md#scheduled-reward-changes) after a task change? I
-  recommend declaring eligibility and how priorities and scaling history
-  respond, while preserving the original payments and draws. A new
-  score alone cannot answer whether an old lesson still applies.
 - **Sharing live weights.** May independent learners update the same
   model while it is in use? I recommend one accountable updater per
   live parameter set initially. [Several copies sharing initial
   weights](BAC.md#43-binding-and-scoping) and a single shared learner
   remain distinct cases.
+- **Next head schema revision.** Should a [direct Q projection](BAC.md#22-brain-slots)
+  continue requiring activation, normalisation and dropout solely for
+  identity? I recommend rejecting these fields when there is no hidden
+  layer, keeping q57 independent configuration wherever they apply.
+  Until that choice is made, the three values remain required and hashed.
+  Changing this would need a versioned declaration and identity change.
+
+### Later product scope
+
+These can wait until the corresponding capabilities are designed.
+
+- **Evolution.** Which state may a [replacement learner](EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
+  inherit? I recommend explicit choices for learned parameters, target,
+  optimiser, replay, memory and progress, subject to compatibility and
+  continuing permission to use the data.
+- **External training.** Which [model profile](EXPORT.md#which-combinations-can-travel)
+  should the developer guide support first? I recommend a stateless
+  token-set encoder, Q head and one-step DQN. The example must update
+  inherited parameters from new play. Flat models and recurrent memory
+  remain separate scope choices.

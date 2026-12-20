@@ -64,12 +64,15 @@ one of those 18 steps would still leave 0.64. A worker can succeed without
 resting. This example says little about whether a learner can plan for recovery.
 An author interested in that question can change the consequences.
 
-**Now change the worker count from 1 to 2.** The same declarations should apply
-to both instances. In a level with room for two and a policy bound to the group,
-the author should change the count alone. The [group bound](../../docs/architecture/AGENTS.md#51-which-open-questions-now-come-first)
-is fixed at compile time. If it also needs changing, the author should see why.
-This is a change to the experiment configuration. Live insertion into an existing
-run is a separate capability.
+**Prepare the level once.** The [editable draft](examples/schoolyard/groups.yaml)
+has capacity one. In the [first milestone after recovery](../../docs/architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending),
+reserve two places in the group with one worker active. Bind the
+level’s brain to all active workers with `per_agent: shared`. Declare
+placement, access, departure and [how requests interact](#two-requests-for-one-unit).
+
+**Change the active count from one to two.** Keep world count, capacity,
+brain and rules fixed. Recompile and start the new experiment. Inserting
+a worker into a running world is a separate capability.
 
 | Independent choice | What adding a worker means |
 | --- | --- |
@@ -95,7 +98,38 @@ requests. Comparing every unordered pair would take 4,950 comparisons.
 Does the chosen policy require pairwise comparisons, or could one selection
 serve all the consequences? Prefer extra work at compile time when it saves
 work every tick. [Other examples](design-review.md#what-the-runtime-would-pay)
-follow the cost through observations and learning.
+follow the cost through observations and learning. Count
+[pool slots per exposed field](../../docs/architecture/VFS.md#91-capacity-and-storage),
+wall rows, projections per observer and what replay retains. Keeping
+only the nearest few targets changes the available information and
+requires an explicit author choice.
+
+### A skipped turn
+
+Suppose A decides at ticks 10 and 13 while B acts every tick. The
+world advances three times in that interval. A stays present and
+receives the usual tiredness increases. No WAIT or extra selection
+draw is implied for A at 11 or 12.
+
+For one possible learning rule, give A rewards of 1, 0 and 2 on the
+transitions starting at 10, 11 and 12. Use a per-tick discount γ. The sample for
+A’s choice at 10 contains `1 + γ² × 2` and uses `γ³` for the value at
+13, with A’s observation and permitted choices then. Declare the
+accumulation, discount unit, sample eligibility and successor rule.
+The author’s date or shift clock is [another reading](#the-job-closes-at-five).
+
+Now let A leave on the transition from 11 to 12. In this variant A’s
+last sample ends there with no future value. B can still act. The
+pack explicitly stops when both have left. Whether a world with no
+workers and no stop may continue is [open](../../docs/architecture/OPEN_QUESTIONS.md#evaluation-and-participant-decisions).
+Give a time limit its own rule for the final observation and value.
+
+**Check isolation.** With B’s inputs, memory and policy fixed, skipping
+A’s turn must preserve B’s selection draws. Changing A’s action can
+affect B through the world. In a second world with unchanged actions
+and external inputs, require identical state and random draws. A later
+shared update can affect both policies. Preserve [draw ownership](../../docs/architecture/AGENTS.md#51-dependencies-for-several-agents)
+across storage reordering and restart.
 
 ## Two symbols and a hidden job status
 
@@ -317,7 +351,7 @@ With no other training, who can use the new weight on their next turn?
 | One trainable brain per slot across worlds | 2 | East in both worlds |
 | A separately trainable copy for every worker in every world | 4 | Only East in world 1 |
 
-The first row is the [agreed first step](../../docs/architecture/AGENTS.md#L301-L324).
+The first row is the [agreed first step](../../docs/architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending).
 The other rows explain why [the wording of “separate” matters](bac-review.md#keep-distinct-ways-of-sharing--ag1-br2-br46-ex3).
 All three experiments can evaluate four workers together. Only a declared
 training relationship lets one worker change another's model. A batched
@@ -631,15 +665,50 @@ brain and reward design unchanged.
 
 | Point in the step | A possible authored outcome |
 | --- | --- |
-| Read | A and B each see one unit and submit eligible requests for that target. |
-| Resolve | Group the requests by world and target. Apply the declared, seeded tie-break (q38) once. In this example B wins. Record that result. |
-| Apply | Consume one unit. Pay B and apply the work-related tiredness to B. A gets neither effect. Both still get their normal per-tick increase. |
+| Choose | A and B each see one unit at entry. Both can legally attempt to interact. Identify each request by world, participant lifetime, decision and target. |
+| Check | Both are in reach at resolution and meet the requirements. Group their requests for this unit in this world. |
+| Settle | Use the author’s seeded tie-break once. B wins and delivery succeeds. Record both requests, the draw and the result for each before applying any effect conditional on that result. |
+| Apply | Consume one unit. Pay B 10 and add 0.2 tiredness to B. Both get the ordinary 0.01 increase. A earns nothing. Score each worker’s reward under its declared terms. |
 | Repeat | Stock is zero. A previous success gives B no new payment. New attempts have their own outcomes. |
 
 Two independent checks of “stock greater than zero” can both pass on the same
 snapshot. Clamping the final stock at zero hides the double payment. A numeric
 total of one also leaves the actor unidentified. If a rule instead charges
 everyone for *trying*, the author needs a way to refer to the attempt separately.
+Start both balances at 5. Charging 1 per attempt leaves A with 4 and
+B with 14. Charging 1 per completed delivery leaves A with 5 and B
+with 14. Both variants use exactly the same settlement.
+
+**When can another offer qualify?** Today [ordered interaction](../../docs/architecture/AGENTS.md#1-the-definition)
+can pass over an offer whose requirements fail. Here both requests
+qualify and A loses. A gets no second target in this example. Specify
+any fallback explicitly. If movement can change eligibility, declare
+when to test reach and how to handle blocked moves, shared cells and
+swaps. Winning a move and receiving stock are independent decisions.
+
+**What if delivery fails?** Give B a full destination. One author
+could exclude full destinations before selection. Another could let
+B win, then release the undelivered unit and pay nobody. A third
+could offer it to the next eligible requester in a recorded order.
+Declare that order, any further draw and which costs still apply.
+Use the final settlement for delivery, payment and conditional hooks.
+Reversing storage order must preserve the authored outcome.
+
+**Who saw the result?** Let A see only its own refusal. Let B see
+the receipt. Reserve priority, request order, other participants
+and reasons for an authorised observer. Change a hidden priority
+while holding permitted facts fixed. Check each worker’s inputs
+and [viewer projection](visualisation-review.md#share-the-view-you-intended),
+including masks, labels and ordering. Shared weights give neither
+worker permission to see the other’s evidence.
+
+**Later, compare alternatives.** A unilateral comparison varies A’s
+choice while holding B’s proposal fixed. A joint comparison can
+vary both. Repeat the declared resolution from the same entry state
+and identify the draw convention. Compare named outcomes such as
+delivery and balances. Report which legal combinations were covered.
+For sampled continuous controls give the range, sampling rule and
+omissions. Equal results on a sample leave other choices untested.
 
 **Vary the brains.** After the simple population change, try
 [one trained model in two different brains](bac-review.md#one-trained-model-two-brains).
@@ -694,12 +763,14 @@ what it sees even if the spectator has closed the browser.
 
 ## The job closes at five
 
-The original job is always available. For this optional variation, take
-the hour as `tick % 24` and open from 9 inclusive to 17 exclusive. The
-author can extend [the same clock](vfs-review.md#one-clock-many-schedules)
-with a different schedule for each worker. Only the existing
-[window helper](../../docs/architecture/STRATA.md#9-time) needs a level
-period. Exhaustion can still accumulate in a world without a day cycle.
+The original job is always available. For this optional variation,
+compose the hour in [VFS](../../docs/architecture/PRIMITIVES.md#clocks-and-dates)
+as `tick % 24` and open from 9 inclusive to 17 exclusive. Sample
+the hour at decision entry. The author can use [the same clock](vfs-review.md#one-clock-many-schedules)
+with a different schedule for each worker. The current
+[window helper](../../docs/architecture/STRATA.md#9-time) uses a level
+period. This example needs only ordinary VFS arithmetic and comparisons.
+Exhaustion can still accumulate in a world without a day cycle.
 
 Imagine two otherwise identical worlds at tick 16. In one, the job closes at
 17. In the other, it closes at 21. The worker is one move away. Moving and

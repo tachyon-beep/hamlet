@@ -734,6 +734,26 @@ explicitly, for example with a legal action or an ending condition.
 Silently treating a contradictory decision as a forfeiture would hide
 the defect and change the experiment.
 
+### Which choices can teach a value?
+
+**Open design for filtered learners.** Decision 7 settles acting.
+[Today's DQN](../../docs/architecture/BAC.md#24-the-learner) uses the
+recorded world mask for a successor that needs a value. Consider a
+successor where the target network scores work at 8 and rest at 3.
+Both are legal. A worker's fatigue rule vetoes work. A vanilla DQN
+valuing that constrained choice would use 3 before discounting.
+The unrestricted maximum is 8. Whether to support both objectives
+is an [owner question](../../docs/architecture/OPEN_QUESTIONS.md#choices-for-the-owner).
+
+For a constrained objective, specify whose veto applies and whether
+to use the rule at collection or at learning. A losing rival can
+learn from an executed action under q44 without adopting the winner's
+permissions or exclusions. Preserve the rule version and the authorised
+successor evidence needed to reconstruct the chosen set. If a replay
+example lacks that evidence or the set is empty, the treatment of
+that example needs an explicit rule. Neither case establishes a
+world terminal. A live required decision still follows decision 7a.
+
 ### An author-specified default action
 
 **John’s decision 7b, 20 December 2026 · AU3–4, BR3, WO4, OB2**
@@ -1082,6 +1102,27 @@ examples in the same update. Keep replay sampling corrections, permission
 to update a component and any training-only reward transform separate.
 An exploration schedule can use authorised training progress without
 making that progress visible to the acting worker.
+
+### How much does one example count?
+
+**Open design for teaching objectives.** Two eligible examples have
+losses 2 and 6 and constant weights 1 and 0. Their weighted sum is 2.
+A mean over eligible examples gives 1. Dividing by the sum of the
+weights gives 2. Doubling both weights doubles the first result and
+leaves the second unchanged.
+
+Specify the unit being averaged, the eligible set, the denominator
+and what happens with an empty set or a zero denominator. For a
+recurrent lesson, a mean over sequences can differ from a mean over
+their scored decisions. Keep padding and context distinguishable from
+a scored example weighted at zero. Show the reduction and whether an
+optimiser step occurred.
+
+With a [live weight](#can-a-lesson-train-the-model-that-sets-its-weight),
+identify whether learning also passes through a weight used in the
+denominator. The same opt-in and [freeze](#does-zero-teaching-weight-pause-the-optimiser)
+rules apply to that path. A zero contribution alone establishes
+neither a skipped update nor a freeze.
 
 ### Weighting an example when it is reused
 
@@ -1828,11 +1869,12 @@ before launching, comparing or taking it into a game. The change can be valid.
    `88343d3123d:docs/config-schemas/brain.md:22–33` the guide promises it.
    The wording survived up to `6530a73502d^`. The rewrite in `6530a73502d`
    removed it.
-3. [Brain 210–213](../../docs/config-schemas/brain.md) and
-   [BAC 321–328](../../docs/architecture/BAC.md#212-provenance) describe
-   `pack_brain_hash` and `brain_hash`. Recording two identities lets software
-   detect a difference. A later refusal leaves someone who wanted to compare
-   the two brains looking for an explanation. Preserve the human notice.
+3. [Inspection](../../src/townlet/universe/inspection.py#L127) now shows
+   the optional pack baseline and selected declaration, hashes and origins.
+   Use the [selected level](../../docs/architecture/BAC.md#212-provenance)
+   to decide compatibility. Explain a replacement before use. Even an
+   [identity-only setting](../../docs/architecture/BAC.md#22-brain-slots)
+   can change admission without changing the forward calculation.
 
 ### Keep distinct ways of sharing · AG1, BR2, BR4–6, EX3
 
@@ -1842,7 +1884,11 @@ Several agents can use the same parameters. Each still has its own inputs,
 actions and memory. The proposal to reject overlapping assignments at that
 stage cannot become a permanent ban on several brains inside one agent.
 
-| Author's choice | What survives | Where the wording slips |
+The last column records the wording reviewed on 20 December. See
+[current binding and credit rules](../../docs/architecture/BAC.md#43-binding-and-scoping)
+for the amended design.
+
+| Author's choice | What survives | Earlier wording |
 | --- | --- | --- |
 | Which agents does this brain control? | All, half, one, an explicit pairing or a random set. Q2 requires a recorded, seeded choice per run or per episode. For a frozen rival, q43 specifies a uniform seeded draw from the last N checkpoints, with N declared. | [BAC 417–433, 494–500](../../docs/architecture/BAC.md) leaves each question beside the ruling that answers it. [Decisions 171–176](../../docs/architecture/CHANGES.md) confirm both. |
 | Who learns? | Q42/54 require an explicit choice. Shared comes first, separate networks next, then cooperating brains, then competing brains within an agent. Q4 gives each trainable brain its own learner, discount and potential shaping. | [BAC 404–406, 514–518](../../docs/architecture/BAC.md) offers a common learner or discount across brains. [Decisions 86–89, 300, 352](../../docs/architecture/CHANGES.md) distinguish one brain serving many agents from several learners. |
@@ -1865,12 +1911,12 @@ the comparisons authors need to be able to run.
 
 **Count learners from the declared bindings.** Q4 gives each trainable
 brain a learner. Q42 and q54 settle the order and require a visible choice.
-Start with one shared learner. For separate networks,
-[Agents](../../docs/architecture/AGENTS.md#L301-L307) describes one per
-agent slot across worlds. [BAC](../../docs/architecture/BAC.md#L510-L525)
-and the [change record](../../docs/architecture/CHANGES.md#L64-L66)
-call that interpretation a proposal. [Runtime](../../docs/architecture/RUNTIME.md#L700-L708)
-uses “per agent instance”, which can include the world.
+Start with one shared learner. Separate networks could give one learner
+to each agent slot across worlds or to each instance within each world.
+For every mutable parameter identify who owns the optimiser state and
+which losses can reach it. [Whether independent learners may both update
+one live parameter set](../../docs/architecture/OPEN_QUESTIONS.md#choices-for-the-owner)
+remains open.
 
 The [four-worker example](schoolyard.md#who-learns-from-four-workers)
 distinguishes these experiments by asking whose next decision can change
@@ -1880,11 +1926,9 @@ The compiler can batch compatible work under either reading.
 
 ### Preserve private and shared curiosity · BR2, EX2, EX3
 
-[Q59](../../docs/architecture/CHANGES.md) (106) puts curiosity in the learner.
-[BAC 35, 102, 189–192](../../docs/architecture/BAC.md) and
-[Primitives 101](../../docs/architecture/PRIMITIVES.md) still contain the
-earlier drive wording. The [learner declaration](../../docs/config-schemas/learner.md)
-(55, 95–98) preserves two scopes. The December review explicitly records
+[Q59](../../docs/architecture/CHANGES.md) puts [curiosity](../../docs/architecture/BAC.md#25-exploration-and-curiosity)
+in the learner. The [learner declaration](../../docs/config-schemas/learner.md#curiosity)
+preserves two scopes. The December review explicitly records
 owner approval for private curiosity amid the wider recovery problems
 (`6530a73502d:docs/remediation/bac/findings.md:9–19, 56–57, 119`).
 
@@ -1892,8 +1936,8 @@ Hold world B's actions and local history fixed. Let A visit somewhere new
 while the predictors learn. In private mode B's novelty bonus and total
 reward must stay bitwise identical. In shared mode A can change what B
 finds novel. Preserve the world simulation and its random streams in both
-cases. A shared policy can still learn from both worlds. [Runtime 118–141](../../docs/architecture/RUNTIME.md)
-needs that qualification.
+cases. A [shared policy](../../docs/architecture/RUNTIME.md) can still
+learn from both worlds.
 
 **Implication for a swap.** Keep the learner and the world fixed. After B
 moves from East to West, B's learner still owns its novelty predictor.
@@ -1990,8 +2034,8 @@ currently recovers by repeating the unfinished batch.
 | Continue training independent copies of one brain | [Decision 10a](#teaching-one-part-of-a-brain) preserves the original and lets each copy train a different component. |
 | Assemble a trainable brain from several saves | [Decision 10b](#combining-parts-from-separately-trained-brains) preserves each source and the assembled brain. [Decision 10c](#training-the-combined-brain) lets an author train those parts together in another copy. |
 | Reuse learned features across different worlds | [The August token decision](../../docs/design/2026-08-22-token-observation-representation-design.md) (44–48, 466–473, 498–503) allows matching token types across different vocabularies. It distinguishes feature reuse from action values that must be learned again. With matching inputs and actions, [decision 13](#what-can-a-new-learner-inherit-when-the-reward-changes) lets the author retain or reset the head when the reward changes. No immediate competence is promised. |
-| Start a new run with a compatible policy | [BAC 550–552](../../docs/architecture/BAC.md) and [UAC 671–674](../../docs/architecture/UAC.md) suggest matching types suffice. [BAC 289–306](../../docs/architecture/BAC.md#210-transfer) requires compatible brain, action meanings, drive and learning assumptions even for a partial transfer. A trait name can stay the same while its members change. [The accepted design](../../docs/design/item-identity-selector.md#rulings-and-what-remains) (380–391) requires reporting that change for effects too. |
-| Continue learning in the developer's game | [Export 12–23, 46–55, 108–123](../../docs/architecture/EXPORT.md#scope) keeps the plugin with the developer and reuses transfer checks (q36). Its one-index example mentions only `available_when`. Account for movement, custom `when`, interaction eligibility, resolution `requires`, [policy filters](../../docs/architecture/BAC.md#3-target-the-brain-pipeline-target-not-built) and memory timing. [UAC 299–308](../../docs/architecture/UAC.md#44-actions-and-legality) separates these stages. The developer must be able to update the trained weights from new play. |
+| Transfer a compatible policy inside Hamlet | [BAC](../../docs/architecture/BAC.md#210-transfer) checks both brains, action meanings, drive and learning assumptions even for a partial transfer. Identify the recipient's own retained state. Report changed trait carriers even when names agree, including [effects](../../docs/design/item-identity-selector.md#rulings-and-what-remains). |
+| Continue learning in the developer's game | [Export](../../docs/architecture/EXPORT.md#scope) keeps the plugin with the developer and reuses transfer checks (q36). Preserve movement, custom `when`, interaction eligibility, resolution `requires`, [policy filters](../../docs/architecture/BAC.md#3-target-the-brain-pipeline-target-not-built) and memory timing. Verify a learning update to inherited parameters from new play. |
 
 **Change the available actions.** Preserve compatible learned features under
 the August ruling and [decision 10b](#combining-parts-from-separately-trained-brains).

@@ -14,8 +14,9 @@ establish that outcome. Recreating the entire Hamlet training run inside
 the game is a separate, unresolved question.
 
 Q36 requires export to reuse [policy-transfer checks](BAC.md#210-transfer).
-The packaging and guide below are proposals. Neither a particular file
-format nor an engine SDK is part of that ruling.
+The game needs a checkable description of its side of the interface.
+It need not load Hamlet YAML. Packaging, the supported profiles and
+the guide below remain proposals.
 
 ## Status
 
@@ -23,13 +24,32 @@ format nor an engine SDK is part of that ruling.
 | --- | --- |
 | Resume training in Hamlet | [Checkpoint admission](RUNTIME.md) verifies the run, effective level, learner, replay and accepted boundary. |
 | Evaluate or serve a checkpoint | [Evaluation](../config-schemas/evaluation.md) and [live projection](VISUALISATION.md) run a policy under a verified interface. |
-| Start another Hamlet learner | [Trainable transfer](../config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet) copies compatible parameters from a verified token-set donor, reports changes and leaves the donor intact. |
+| Transfer parameters inside Hamlet | [Trainable transfer](BAC.md#210-transfer) copies compatible parameters from a verified token-set donor, reports changes and leaves the donor intact. The runner starts a new run. The population operation also supports a settled recipient. |
 | Continue training in another engine | [Later design](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff). The portable package and guide remain to build. |
 
 A model trained on a small prototype may learn useful features. How much
 survives a change in fidelity, population or timing is an empirical
 question. The contract tells the developer which meanings changed and
 what can be reused.
+
+A [standalone experiment](../../openspec/recovery/compiler-review.md#what-the-recipient-gets)
+would let another installation run the published Hamlet experiment.
+That requires its own compatibility checks. A [local cache hit](../../openspec/recovery/compiler-review.md#what-can-be-reused)
+establishes neither portability nor compatibility with the game.
+
+### Which combinations can travel?
+
+| Observation, decision and learner | Training in Hamlet today | Policy transfer in Hamlet today | External training |
+| --- | --- | --- | --- |
+| Positional `flat_mlp`, finite menu, DQN | Supported with the selected layout | Refused | Path undecided |
+| `token_set`, finite menu, DQN | Supported | Subject to the checks below | Proposed starting point |
+| Authored image input or direct continuous output | Later design | Unavailable | Needs its own model and learner contract |
+
+Both current encoders support a Q or dueling Q head with or without
+LSTM memory. A game profile must identify the exact supported subset.
+For example, start with a stateless token-set encoder, a Q head and
+one-step vanilla DQN. Passing that case would establish nothing about
+recurrent state handling or direct control.
 
 ## The contract an outside game must meet
 
@@ -105,6 +125,12 @@ a new brain with a reused component and a different reward is a
 Flat models require their precise positional layout and currently cannot
 use policy transfer. Their export path remains undecided.
 
+For each supported profile, identify differences that permit reuse
+with a notice, those that exclude a component and those that prevent
+installation. A changed reward cannot silently pass the current policy
+check. Report any unsupported or unverifiable mapping before copying
+parameters. The first profile and its acceptance limits are still open.
+
 ### Authored sensors and direct controls
 
 **Target.** Carry the selected level’s effective constants and VFS
@@ -139,18 +165,26 @@ from a named publication to one verified update in the game.
    publication. Package trainable parameters, construction details,
    versioned interface data and identity checks. Generate or check the
    interface against compiled declarations to prevent drift.
-2. **Map a decision.** Supply permitted examples of the selected inputs,
-   memory, masks and outputs. Include absence, a refused choice and a
-   reset where applicable. For a continuous request, follow its effect
-   over time. Explain how to compare the plugin’s values with the originals.
+2. **Map a decision.** Supply permitted examples of inputs, memory,
+   masks and outputs, including absence, a refused choice and a reset
+   where applicable. Compare identities and masks exactly. Declare
+   absolute and relative tolerances for numerical outputs on the named
+   devices and precision. Check the selected action separately, including
+   ties. For a continuous request, follow its effect over time.
 3. **Review changes.** Show compatible, excluded and newly initialised
    parameters before installation. Demonstrate a changed input scale and
    a refused action mismatch. Record any deliberate differences between
    the miniature and game.
-4. **Train in the game.** Obtain new game experience, construct a valid
-   target and show a nonzero update changing an inherited parameter.
+4. **Train in the game.** Obtain new game experience, verify the target
+   and trace a nonzero update from that experience to an inherited parameter.
    Verify that the original publication remains unchanged. Report this
    separately from a claim that the policy performs well in the game.
+
+For example, give the proposed vanilla DQN a delivered reward of 1,
+no reward transform, a discount of 0.5 and successor scores of 4 and
+9. Only the first action is legal. A time cap retains the successor
+and gives a target of `1 + 0.5 × 4 = 3`. A true terminal gives 1.
+A parameter can move even when the plugin uses the wrong target.
 
 ## Related
 

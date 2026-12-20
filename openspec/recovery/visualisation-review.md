@@ -63,11 +63,37 @@ obligation. Report incomplete capture and refuse any use that needs
 missing data. [Warn before running](design-review.md#warnings-before-a-run)
 about expected processing, device transfers, storage and actual limits.
 
-For independent inspection, let each spectator pause or seek locally.
-Make any shared presentation apparent to everyone following it. This is
-a recommendation about playback controls. It implies no remote hosting
-service. An operator can separately pause training, [save a tick](execution-review.md#save-the-turn-you-just-finished)
-or change a declared lesson. Record interventions as such.
+For [independent inspection](recovery-exit.md#8-let-a-spectator-see-what-happened),
+let each spectator pause or seek locally. Identify any shared presentation
+to everyone following it. An operator can separately pause training,
+[save a tick](execution-review.md#save-the-turn-you-just-finished) or
+change a declared lesson. Record interventions as such.
+
+### Three spectators and a retry
+
+Follow [one decision through recovery](execution-review.md#one-decision-through-recovery)
+in the proposed [training feed](../changes/connect-training-controls-and-observation/specs/training-observation/spec.md).
+Select the second lane by its world identity. The first spectator
+pauses on a completed decision with a provisional payment. The second
+follows live. A third joins late. Check the displayed world, actor,
+attempt and tick on each screen. Stepping the first viewer advances
+one decision within that history. A slow client that exceeds the
+buffer sees the missing interval.
+
+1. Discard the open batch and retry. When the paused spectator returns,
+   identify the withdrawn payment and the replacement attempt at the
+   same logical decision. Repeated notifications leave totals unchanged.
+2. In a separate run, accept the batch and disconnect a viewer before
+   a save. Reconnecting to the running learner shows the accepted payment
+   once. Losing that connection cannot undo the update.
+3. Restart from a verified save preceding the batch. Reconcile each
+   cursor and total to the [restored history](../../docs/architecture/VISUALISATION.md#what-survives-a-retry).
+   Mark gaps where evidence has expired. Replaying a model to fill a
+   gap would answer a different question.
+
+Compare the same training work with no spectators. Preserve the
+decisions, draws, updates and saves. Measure preparation and transfer
+per watched row, queue sizes and seek costs as history grows.
 
 ## Follow one choice
 
@@ -98,6 +124,14 @@ same countdown, legal attempt, resolved subject, outcome and next mask.
 Use the recorded publication. Rechecking the schedule after the write
 can reverse the answer. If pay was agreed earlier, distinguish that
 captured rate from a rate read at completion. Report missing evidence.
+
+**Try two offers.** Keep both open at entry. Let the first fail its
+requirement and the second complete. Show the resolved subject and
+only the permitted reasons. In another lane interrupt the first offer
+twice after two ticks of a three-tick job. [Count](../changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
+four ticks of effort, two interruptions and zero completions there.
+Compare each recording with the summary for its own world. Keep the
+counts unchanged across playback speeds, repeated actions and seeks.
 
 ### What changed this value?
 
@@ -186,6 +220,13 @@ private reasoning in the operator’s own trace if authorised.
   more inspection. A [compiled experiment](compiler-review.md#what-the-recipient-gets)
   can produce new outcomes. A save supports continuation. Offering any
   material as a lesson still requires permission and compatible evidence.
+
+**Two views of [one settlement](schoolyard.md#two-requests-for-one-unit).**
+If A may see only its own refusal, omit B’s receipt and the private
+priority order from A’s live payload and any later shared clip. Check
+labels, reason codes, event order and totals for the same disclosure.
+An operator may have richer evidence. The recording alone cannot
+establish what A knew at entry.
 
 **Catching a surprise.** [Recording today](../../src/townlet/config/run_config.py)
 selects a lane and a periodic episode interval. This review recommends
