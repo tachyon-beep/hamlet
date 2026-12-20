@@ -21,6 +21,7 @@ was held fixed between trials.
 | [1 · Standalone compiled experiments](#what-the-recipient-gets) | A compatible Hamlet installation can inspect and run a complete compiled experiment without the original pack. Make the expanded declarations available to the recipient. | AU1–3, AU5, EX3 |
 | [2 · New lessons during training](#a-new-lesson-during-training) | Declare the teaching input in advance. An operator can then supply compatible demonstrations that did not exist at compilation. Preserve the lesson and record the intervention. | BR2, BR8, EX4–5, TR1 |
 | [3 · A fixed original and editable forks](#what-a-fork-changes) | Keep a published experiment inspectable and unchanged. Let the recipient edit a separate copy and identify it as changed. Recipients can always read the declarations in this sharing mode. | AU1–2, AU5, OB1, OB5 |
+| [Level overrides · 21 December](#level-overrides) | A level can override a pack constant for level products. Require explicit specialisation for any shared product that would vary. | AU1–3, AU5, WO1–2 |
 
 These are design commitments. The [release comparison](compiler-gap-analysis.md)
 separates working paths, gaps and earlier plans. The [recovery decision](README.md#where-recovery-ends)
@@ -175,10 +176,41 @@ Keep each value’s source separate from who may vary it.
 
 | Example | What follows from the earlier rulings |
 | --- | --- |
-| Level visibility, day length, terminal definitions and reward term list | Fixed definitions. The brain can own the reward formula while its term list stays fixed within a run. |
+| Visibility rules, clock definitions, terminal predicates and reward term list | Keep these definitions fixed during a run. An authored rule can still change sight with the light or give workers different hours. The brain owns its reward formula. |
 | Declared reward weights, reports and planned lesson changes | User choices subject to the rules for drift. A measure used for progression affects continuation even if reports are otherwise independent. |
 | Machine settings supplied at launch | Operator values may come from outside the pack. Record their effective values and check numerical compatibility where needed. |
 | A roster derived from a declared count | A visible derivation under q58 is valid. Show the resulting world IDs. Reject an unexplained behavioural default. |
+
+### Level overrides
+
+**21 December 2026 · [owner decision](../../docs/architecture/OPEN_QUESTIONS.md#experiment-values-and-level-overrides).**
+Consider a pack with a constant of three rooms and four cells in each.
+An arena takes its width from the product. An author changes only East
+to five rooms. These cases specify the expected behaviour. The names and
+values are illustrative.
+
+| Given the author’s edit | What compiling the pack must do |
+| --- | --- |
+| The arena is level-scoped and inherited from a pack default. | Produce width 20 for East and 12 for West, in either discovery order. Explain the override, inherited factor, derived width and resulting geometry. |
+| A shared structure also gets its capacity from a library argument derived from the room count. | Refuse the implicit change of scope. Locate the level edit, definition, argument and affected structure. A pack-wide fallback for that use would conceal two meanings for one constant. |
+| The author explicitly declares that structure level-dependent. | Where supported, specialise and check all affected products, including downstream shared dependencies. Otherwise name the unsupported dependency. No other product gains permission to vary silently. |
+| A library uses the same override to add a private variable to East’s exposure declarations. | Refuse the new grant, even with explicit specialisation. [Exposure is experiment-wide](../../docs/architecture/VFS.md#44-experiment-wide-exposure-and-per-observer-masks) under q29. Show the path through the library. A per-observer mask can still withhold an authorised reading. |
+| An observation width changes as a result. | Show the actual layout and identity differences. Explain resume and each kind of transfer against its own contract before launch. Keep the original published experiment intact. |
+| The author tries to set width from a live worker count. | Explain why allocation precedes the count. Show the path from the use to the late input. The author could bound the arena and vary occupancy instead. |
+
+The compiler resolves the complete effective values before validating
+the receiving fields and allocating anything that depends on them.
+Require a valid result at **every** use. A positive integer used for
+both a width and a slot count can pass one budget and exceed the other.
+A cycle through two files must identify both definitions. Changing a
+constant in the pack does not grant permission to override a family
+partially or change a definition during training.
+
+Today [strict family parsing](../../src/townlet/universe/declarations.py)
+and [substrate construction](../../src/townlet/universe/compiler.py)
+precede ordinary expression resolution. The existing clock link and
+constant-expression proofs cover narrower cases. This amendment describes
+the [target compiler](../../docs/architecture/COMPILER.md#constants-and-level-overrides).
 
 ### Check the world and every participant together
 
@@ -189,6 +221,10 @@ alone cannot establish a valid combination. For example, the
 [continuous burst](strata-review.md#how-hard-to-push) needs a compatible
 control output, a permitted VFS calculation and a movement rule.
 Choosing a nearby button without an explicit mapping changes the action.
+For a [local wall report](strata-review.md#what-the-worker-can-see),
+check capacity for all supported combinations of observer position and
+cell visibility. Explain which filter can split a region and exhaust
+the available rows.
 
 For each participant, inspect the effective model and its inputs.
 Two copies of a brain may receive different, explicitly transformed
@@ -250,3 +286,69 @@ A learner’s gradients, a worker’s private evidence and a world’s seeded
 draws must still belong to the right recipient. Execution strategy is a
 compiler choice within those constraints. An author needs no Python
 and no knowledge of the chosen tensor kernels.
+
+## Compiler quality
+
+**Design amendment · 21 December 2026.** The goal is for an author to
+extend a pack using ordinary VFS declarations, understand what will
+run and locate the cause when an edit fails. The [architecture](../../docs/architecture/COMPILER.md#compiler-quality)
+describes the compiler work. These scenarios describe what the author
+should experience. They add no release or recovery gate.
+
+**Suggested order.** First expose the existing diagnostic information
+consistently and align editor scopes with the compiler. Resolve fixed
+inputs early and retain types and dependencies through lowering. Use
+those facts to specialise repeated work, explain costs and invalidate
+only affected products. The same information supports library navigation,
+portable inspection and launch.
+
+### Explain an edit before launch
+
+- **While typing**, an author sees the names, local bindings, allowed
+  reads and writes, expected type and evaluation point in an unsaved
+  document. A final measure can see its event facts. Reward delivery can
+  see only its declared inputs. The editor and compiler must agree.
+- **On a bad edit**, show independent errors together when their
+  prerequisites are valid. A fractional subject index and a bad assignment
+  shape in another level should both point at their expressions. A missing
+  definition should not generate an error for every operation beneath it.
+  Include stable codes, source ranges, expansion history and a valid repair
+  where known. Preserve structured results across the editor and CLI for
+  validation, compilation, inspection and sampled checks.
+- **On a valid edit**, explain derived values, users, permissions, masks,
+  unused definitions, ineffective writes and estimated costs. Distinguish
+  a proved conflict from a warning, a sampled observation and an execution
+  failure. A runtime-only error identifies the selected expression, state,
+  participant and tick. Keep the author’s deliberate choices.
+
+The [authoring API](../../src/townlet/universe/authoring.py) already returns
+structured diagnostics. [CLI failures](../../src/townlet/universe/__main__.py)
+still render as text. In the [batch validator](../../scripts/validate_compiler_cli.py)
+any nonzero exit can satisfy an expected refusal. A compiler crash must
+be distinguishable from the intended diagnostic.
+
+### Reuse a library and inspect its work
+
+1. An author imports a pinned VFS library twice to define work and
+   maintenance windows. Each instance has its own local names. Passing
+   the wrong type shows both the argument and the parameter. A private
+   input in one use stays private. Find references, rename a local and
+   jump to its definition without changing the other instance.
+2. The author writes out the expansion and edits it. The same inputs and
+   operations yield the same results, access checks and draws. Namespaces,
+   typed pure functions and parameters add no hidden state or permissions.
+   Report every missing opt-in even when a nested dependency needs it.
+3. The author inspects the plan. An immutable set with three sparse codes
+   should require storage proportional to its keys. A live count after a
+   transfer sees the commit. A saved count still refers to the earlier
+   instant. Show what is evaluated once, per world, per member, per
+   decision and per learning update. Identify repeated scans and copies
+   after expansion. Keep estimates distinct from measurements.
+4. Two consumers can reuse a pure result when subjects, permissions and
+   snapshots agree. Preserve branch validity, exact integer deadlines,
+   floating-point order and stochastic effects. Folding a draw merely
+   because both arguments are literals would change the experiment.
+5. Editing a label may reuse checked movement. Editing a dimension must
+   recheck every dependent contract. Rebind diagnostics to current sources.
+   Explain what changed and what remains reusable inside one complete
+   compiled experiment. Preserve [standalone inspection and launch](#what-the-recipient-gets).

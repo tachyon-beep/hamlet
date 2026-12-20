@@ -2,6 +2,10 @@
 
 **20 December 2026 · [0.2.1 on main](README.md#two-streams-of-work) · `9febd1e72c8`**
 
+For the later static comparison against `2ce7dbc0e27`, see the
+[VFS gaps and remediation plan](vfs-remediation.md). The findings below
+describe the original baseline.
+
 **[One worker runs](uac-gap-analysis.md#one-worker-from-declarations-to-training).**
 The author can vary wages, visibility and opening hours. Even with one
 worker, the compiler requires a verdict for every declared terminal and

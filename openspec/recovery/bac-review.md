@@ -1072,6 +1072,17 @@ behaviour and the student’s acting permissions intact. [Q55](../../docs/archit
 still governs changes to reward weights. Keep [experiment measures](../../docs/architecture/VFS.md#101-two-different-reductions)
 outside the world.
 
+**Application to a night shift · 21 December 2026.** A worker’s
+[captured wage](vfs-review.md#one-clock-many-schedules) and actual
+completion can determine the brain’s reward. The learner can separately
+give a night example more weight when learning to predict fatigue.
+Apply that weight to the individual example before reducing the batch.
+A fixed multiplier on an already averaged loss cannot distinguish two
+examples in the same update. Keep replay sampling corrections, permission
+to update a component and any training-only reward transform separate.
+An exploration schedule can use authorised training progress without
+making that progress visible to the acting worker.
+
 ### Weighting an example when it is reused
 
 **John’s decision 10f, 20 December 2026 · BR2, EX4, OB2, TR1**

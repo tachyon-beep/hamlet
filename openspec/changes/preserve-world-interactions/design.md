@@ -87,8 +87,11 @@ individual placement looked legal.
 Use an integer tick through the engine, VFS comparisons, clock reduction
 and records. Reduce by the period before forming a floating phase. Preserve
 decimal window boundaries. Check exactness where a publication requires a
-conversion. An elapsed duration needs only advancing ticks. Reject calendar
-expressions that lack a declared period.
+conversion. The existing `time_in_window` helper requires a declared level
+period. Diagnose a missing period at that use. Elapsed work and a
+counter advanced by a VFS rule need only the decision tick. The
+[authored clock design](../../recovery/vfs-review.md#one-clock-many-schedules)
+allows independent schedules over that tick.
 
 Use the compiled order when resolving `INTERACT`. Capture the active world,
 actor, entry tick, chosen action, actual target if any, and progress change

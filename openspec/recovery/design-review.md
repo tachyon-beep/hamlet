@@ -58,9 +58,68 @@ it needs. Access to the transform gives a worker no access to learner data.
 
 For [objective weights](bac-review.md#calculating-teaching-weights-with-vfs)
 the choice is settled. Every weight is a VFS function, including a constant
-float. Elsewhere, if VFS cannot express a definition faithfully and
-efficiently, identify [the missing operation](#when-a-primitive-is-missing)
-before adding a special rule to one subsystem.
+float. If an author cannot express or use a definition faithfully and
+efficiently, check the receiving field and the compiler plan first.
+If the language still falls short, add the [smallest general operation](#when-a-primitive-is-missing)
+that also works in a second setting. Keep the policy in the experiment
+or an editable VFS library. The engine can index pending deadlines.
+The author decides when a tool expires and whether to replace it.
+
+### Experiment values
+
+**21 December 2026 · [owner amendment](../../docs/architecture/OPEN_QUESTIONS.md#experiment-values-and-level-overrides).**
+An author must be able to implement **any experiment state value** in VFS.
+Health, energy, XP, interaction progress and time of day all qualify.
+Use VFS for the values and conditions of UAC settings wherever their
+inputs exist, including fixed quantities supplied to Strata at compilation.
+Keep each brain’s reward definition in BAC using the same language.
+The purpose is to let someone change the experiment without new Python.
+
+Start with [the operating window](vfs-review.md#one-clock-many-schedules).
+An author can turn it into a shift system by adding variables to each
+worker. A machine can use the same calculation for maintenance. Ask the
+following questions whenever another subsystem consumes an experiment value.
+
+| Question | Consequence for the design |
+| --- | --- |
+| Can the author define the value? | Support the needed type, owner, units and operations. Preserve exact counts through comparisons, including in commands and hooks. |
+| Can the intended reader use it? | Bind the subject, permitted inputs and result at the receiving field. A movement amount that a physics call always replaces with a fixed step still leaves the experiment impossible. |
+| When must the answer exist? | Resolve constants before allocation. Distinguish initialisation, a live read, a captured answer and a later report. A fixed formula can produce a different answer on every turn. |
+| Can the author extend it efficiently? | Inspect library expansion, storage and repeated work. Improve the compiler plan first. If the language forces the cost, supply the smallest general operation that also works in another setting. |
+| Which part stays with the engine? | Enforce permissions, identity, shape, physical feasibility, phase and draw order, safe interruption and world isolation. Expose relevant facts through typed inputs. The pack supplies the policy. |
+
+For example, a pack can choose which arrivals to retry and what a
+failed transfer costs. The engine provides an unambiguous outcome and
+commits the admitted writes consistently. A declaration cannot authorise
+itself to read another worker’s private state. A report across independent
+worlds cannot feed the current decision in one of them.
+
+See [the VFS contract](../../docs/architecture/VFS.md#experiment-values),
+[level overrides](compiler-review.md#level-overrides) and the
+[compiler quality requirements](compiler-review.md#compiler-quality).
+
+#### Which declarations consume VFS values?
+
+This table applies the design to the [22 registered families](../../src/townlet/universe/families.py).
+It describes the target boundary. For current inputs see the
+[declaration reference](../../docs/config-schemas/declarations.md).
+
+| Families | What authors should be able to define | What the engine must still guarantee |
+| --- | --- | --- |
+| `experiment` | Shared constants, library selections and parameters | Schema, provenance and identity of the published experiment |
+| `stratum`, `arena`, `level` | Fixed geometry inputs, eligible starts, movement, reach and visibility | Feasible geometry, bounds, level selection and action layout |
+| `variables`, `groups` | Initialisers, clocks, computed members, exact counters, relations, reductions and conditional publication | Types, lifetimes, storage limits and access |
+| `actions`, `rules`, `affordances` | Targets, costs, legality, progress, interruption and settlement | Vocabulary, phase order, conflict resolution and evidence of each outcome |
+| `items`, `items_appearance`, `effects` | Inventory libraries, expiry, arrivals, retries, effect operands and captured payloads | Instance identity, capacity, placement, cancellation and isolated draws |
+| `terminals`, `drive`, `measures` | Events, stop predicates, each brain’s rewards and delivery, optional reports | Ordered decisions, payment evidence and reporting provenance |
+| `brain`, `learner` | Fixed dimensions, controllers, filters, teaching weights and training transforms | Compatible inputs and outputs, gradient permissions, numerical operations and replay safety |
+| `run`, `evaluation`, `evaluation_worlds` | Fixed counts, progress, save and capture criteria, evaluation baselines | World identities, budgets, seeds, held-out evidence and safe shutdown |
+| `presentation`, `action_labels` | Status, dates, units and views derived from permitted facts | Audience boundaries, formatting and faithful transport of readings |
+
+A fixed capacity can come from a VFS constant while remaining a hard
+storage limit. An author can change what a shift pays without changing
+how the ledger reconciles. A library can supply a date without choosing
+which observer is entitled to see it.
 
 ### Reuse a named predicate or save its answer
 
@@ -73,7 +132,7 @@ or refer to it directly from a rule, reward and stopping condition.
 
 | What the author defines | What stays fixed | What can change |
 | --- | --- | --- |
-| A constant such as a 500-turn threshold | The value | The operator can edit the definition for another experiment. |
+| A constant such as a 500-turn threshold | The effective value for the compiled consumer | A new compilation may apply an authorised [level override](compiler-review.md#level-overrides). |
 | A named predicate such as `ready` | The expression `turns >= 500.0 and fatigue <= 0.0` | Its answer follows the state visible at the evaluation point. An action cannot assign a new answer to the predicate. |
 | A Boolean such as `saved_ready` | The declared type, lifetime and write permissions | An authorised rule can store the answer every turn, only at a checkpoint in play or on another declared condition. The value holds until a write or reset. |
 
@@ -123,10 +182,11 @@ the meaning for three codes. The [type reference](../../docs/config-schemas/expr
 mentions limited list support and [future extensions](../../docs/config-schemas/expressions.md#future-extensions)
 include array types. Leave the exact list syntax and implementation
 assessment open beyond the [two tested compositions](vfs-gap-analysis.md#can-the-worker-see-a-coarser-report).
-Can the compiler prepare a lookup for a constant list
-once? Check whether a longer list forces authors to repeat comparisons
-or makes every actor scan the list every tick. Apply the [primitive
-test](#when-a-primitive-is-missing) to the general operation.
+For an [immutable sparse set](first-three-repairs.md#an-editable-set-of-sparse-codes),
+prepare exact membership once at compilation. Avoid repeated author
+comparisons and a scan per actor per tick. Mutable memberships need
+live reads at the selected instant. Apply the [primitive test](#when-a-primitive-is-missing)
+to both the representation and repeated work.
 
 ## A valid result or a clear failure
 
@@ -524,8 +584,12 @@ can describe a bed or cooling pad (q13). Distinguish permission to attempt,
 requirements at resolution and the consequences of completion. For a task
 lasting several ticks, q13 identifies general support for progress and
 interruption, including refunds. Authors set the amounts and conditions.
-The [working refund](uac-gap-analysis.md#an-interrupted-shift) still needs
-a calendar for a job defined entirely by elapsed ticks. For [timed effects](../../docs/architecture/UAC.md#5-effects),
+The [refund example in 0.2.1](uac-gap-analysis.md#an-interrupted-shift)
+needed a calendar for a job defined entirely by elapsed ticks. The
+[interaction repair](repairs-4-to-6.md) removed that requirement.
+Author-defined rates, pauses and completion rules remain a wider
+[design requirement](uac-review.md#follow-one-action-through-the-world).
+For [timed effects](../../docs/architecture/UAC.md#5-effects),
 trace first application, overlap and expiry before deciding which operations
 must be primitive.
 
@@ -550,8 +614,10 @@ of possible positions.
 Separate [movement and blocking](../../docs/architecture/STRATA.md#10-several-agents-per-world-on-one-stratum-target-not-built),
 visibility and access to a resource. The stratum owns position and movement
 (q31). Groups specify blocking participation and spawn rules (q33). A wall
-can prevent travel without necessarily hiding a target. A recurring window
-uses the level's period (q32).
+can prevent travel without necessarily hiding a target. The current
+`time_in_window` helper uses the level’s period (q32). An [authored
+schedule](vfs-review.md#one-clock-many-schedules) can take its own
+period, independently of other schedules and delayed work.
 
 Scale an empty town from 5 × 5 to 50 × 50 with the same entities and global
 vision. Travel takes longer. The [coordinate representation](../../docs/architecture/STRATA.md#71-canonical-bounded-position-encoding)
@@ -977,8 +1043,9 @@ directory. Keep local source locations accurate. A cache hit alone
 cannot establish that a saved learner can resume.
 
 Use compilation to resolve stable references, check types and phase order,
-and plan repeated work. A missing required clock can be diagnosed before
-execution. Reject a default action that does not exist, pointing to the
+and plan repeated work. The [compiler quality pass](compiler-review.md#compiler-quality)
+explains how to report a reference to a live input where a compile-time
+constant is required. Reject a default action that does not exist, pointing to the
 author’s declaration. For an action that exists but can become unavailable,
 the trainer must report the state if the default fails when needed.
 An event unseen in a short sample warrants a different
@@ -1050,7 +1117,7 @@ the same number of turns.
 | Execution and training | Apply the chosen roster and record any stage transition. Keep each world isolated. Attribute each attempt, outcome, reward and learning update. A policy that received no updates needs a different diagnosis from one that learned an unexpected strategy. |
 | Visualisation | [Inspect one turn](visualisation-review.md#follow-one-choice) from the spectator’s view and each worker’s permitted inputs. Preserve the legal choices at entry and the target and result of each action. |
 
-**Two further boundaries matter.** [Exposure](../../docs/architecture/VFS.md#44-exposure-by-level-target-not-built)
+**Two further boundaries matter.** [Exposure](../../docs/architecture/VFS.md#44-experiment-wide-exposure-and-per-observer-masks)
 is per experiment (q29). When comparing two versions that reveal different
 information, identify what changed and how the [physical comparison](../../docs/architecture/EXPERIMENTS.md#4-comparing-experiments)
 can hold the problem fixed. For a [studio handoff](../../docs/architecture/EXPORT.md#scope),
@@ -1058,5 +1125,8 @@ preserve observations, units, actions, filtering, timing and the choice
 of which memories survive an episode reset.
 For a [camera observation](visualisation-review.md#give-an-agent-eyes),
 include the sensor’s pose, timing, projection and preprocessing.
+For [direct controls](../../docs/architecture/EXPORT.md#authored-sensors-and-direct-controls),
+distinguish the requested movement from the result. Preserve which
+values were captured at entry and which were read as the action unfolded.
 The developer owns the plugin and must be able to keep training the brain.
 Exact restoration of the original training history remains a separate question.

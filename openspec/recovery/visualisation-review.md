@@ -29,6 +29,12 @@ These are design commitments. The examples and checks below apply them
 alongside earlier rulings. They set no release deadline. [Recovery exit](README.md#where-recovery-ends)
 remains open. The first same-world pair still follows recovery.
 
+**21 December follow-up.** The [viewer design](../../docs/architecture/VISUALISATION.md)
+applies VFS readings and compiler diagnostics to these decisions.
+The editor and event-triggered recording remain later work. The
+[exit checks](recovery-exit.md#8-let-a-spectator-see-what-happened)
+already require the permitted entry view and dependency hints.
+
 ## Follow a world while it trains
 
 **Decision 1.** Choose a world and a participant. A bank learner has
@@ -86,6 +92,13 @@ The [four bank responses](visualisation-gap-analysis.md#the-action-that-looked-i
 demonstrate how taking a correct reading one step late can reverse the
 explanation.
 
+**Try a closing shift.** At entry the worker sees one tick left. The
+job closes during resolution. Seek back to the decision and check the
+same countdown, legal attempt, resolved subject, outcome and next mask.
+Use the recorded publication. Rechecking the schedule after the write
+can reverse the answer. If pay was agreed earlier, distinguish that
+captured rate from a rate read at completion. Report missing evidence.
+
 ### What changed this value?
 
 Start from a reading such as tiredness. Use the compiled dependencies
@@ -104,19 +117,29 @@ Label any later reconstruction with its inputs and assumptions.
 
 ### Make an edit and check it
 
-[Q52](../../docs/architecture/COMPILER.md#L643-L662) expects the web
+[Q52](../../docs/architecture/COMPILER.md#125-the-authoring-format-q52) expects the web
 front end to write most declarations. Let a person open an editable
 copy, inspect the primitives behind a template, add stores, adjust
 visibility, see the cost, fix an invalid rule and run the changed copy.
 Keep [the original fixed](compiler-review.md#what-a-fork-changes).
-Bring diagnostics back to the relevant entry. Compile the same declarations
-as the command line. An editor has no privileged scenario operations.
+Compile the same declarations as the command line.
+Use the [compiler’s authoring queries](compiler-review.md#compiler-quality)
+for the unsaved copy. Offer names valid for this reader, phase and type.
+Show independent errors together with their codes, the offending use,
+the supplying definition and any suggested fix. Keep compiler failures,
+invalid declarations, advisories and sampled outcomes distinguishable.
+
+Trace a changed constant through its uses. Allow a level override only
+for level-scoped products or shared products explicitly specialised by
+level. Show any affected layout, identity, transfer eligibility and
+recurring cost before launch.
 
 Use [presentation](../../docs/config-schemas/presentation.md) to
-choose labels, units and visual cues. A currency symbol may be useful
-in a showcase. A threshold can draw attention without deciding that
-an event is bad. Count matching turns, threshold crossings and visible
-notifications separately. Changing playback speed must leave world
+choose labels, units and visual cues. Changing a warning colour should
+leave pay unchanged. Changing the [VFS rule](../../docs/architecture/VFS.md#experiment-values)
+that defines overtime can affect both pay and the warning. Count
+matching turns, threshold crossings and visible notifications
+separately. Changing playback speed must leave world
 events, [authored measures](uac-review.md#a-question-with-no-preferred-answer)
 and leaderboard rankings unchanged.
 
@@ -164,13 +187,20 @@ private reasoning in the operator’s own trace if authorised.
   can produce new outcomes. A save supports continuation. Offering any
   material as a lesson still requires permission and compatible evidence.
 
-**Catching a surprise.** This review recommends a bounded history.
+**Catching a surprise.** [Recording today](../../src/townlet/config/run_config.py)
+selects a lane and a periodic episode interval. This review recommends
+adding a bounded history. Queue size, compression and file location
+remain operational choices.
+
 The [earlier recording plan](visualisation-gap-analysis.md#what-the-recorder-keeps)
 wanted to preserve the lead-up to a change. Apply the general VFS
 event rule. An author might ask for ten turns before two workers claim
 the last shift and five after. Allow a declared amount of recent history
 to be retained for this purpose. Show the cost even if the event never
 fires. Include the trigger, actual interval and any unavailable lead-up.
+Check whether the choice of interval itself reveals a private event
+before sharing the clip.
+
 Periodic samples, selected turns and a recording of a whole episode
 serve different questions. Continuing worlds need no artificial ending.
 
@@ -256,7 +286,7 @@ attachment, sampling phase, delay, range, visibility, filtering and
 recipients. For images, specify the projection, resolution, channels,
 scene appearance and preprocessing that affect model inputs. A change
 to those inputs must be visible to compilation, compatibility checks,
-replay and the [studio’s integration guide](execution-review.md#hand-the-model-to-a-developer).
+replay and the [studio’s integration guide](../../docs/architecture/EXPORT.md#authored-sensors-and-direct-controls).
 Keep observer-only labels, highlights and free camera movements out of
 the model’s input. Keep this an optional input alongside structured observations.
 The [earlier representation decision](../../docs/design/2026-08-22-token-observation-representation-design.md#L239-L246)
@@ -264,7 +294,8 @@ retired a fixed spatial grid imposed on unrelated observations.
 
 **Check the whole path.** A camera can hide Job while another input
 still names its position. Inspect object rows, masks and derived readings
-together. Let authors combine channels deliberately. Compare two copies
+together. Show the author how an entry mask can disclose a hidden
+condition before an attempt. The author may intend that clue. Compare two copies
 of a compatible brain in one world, one getting the unmodified feed and
 the other a masked version. A change of viewing angle or sensor range
 changes the experiment itself. A permitted change to publication alone

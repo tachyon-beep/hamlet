@@ -12,6 +12,24 @@ The gap analyses below describe the original baseline.
 The [scope review](recovery-scope.md) connects each of the 60 capabilities
 to current repairs, recovered losses or further development.
 
+**Design amendment · 21 December 2026.** [Experiment values](design-review.md#experiment-values)
+connect [one clock and several schedules](vfs-review.md#one-clock-many-schedules)
+to world rules, learning and presentation. The [compiler quality pass](compiler-review.md#compiler-quality)
+includes typed constants and the [level override decision](compiler-review.md#level-overrides).
+These requirements extend the design. The repair order, exit criteria and
+first shared-world milestone remain in place.
+
+**VFS implementation review · 21 December 2026.** The
+[remediation plan](vfs-remediation.md) compares the amended design with
+`2ce7dbc0e27`. Start with the [six correctness risks](vfs-remediation.md#1-correct-existing-behaviour)
+and their [proposed repair](../changes/correct-vfs-lifecycle-outcomes/proposal.md).
+The [retry and placement decisions](vfs-remediation.md#retry-timing-and-candidate-count)
+settle the current forms. Authors must ultimately be able to
+[change either rule independently in VFS](uac-review.md#authoring-retries-and-placement-candidates).
+The plan follows the remaining gaps through compiler inputs, shifts,
+inventory, training and reporting. It separates the work needed before
+exit from later extensions. No behaviour has been verified by this review.
+
 **Hamlet 0.2.1 landed on `main` at `9febd1e72c8`.** Use that
 [baseline](#two-streams-of-work) to compare the implementation with the
 reviewed design. The [gap analysis](GAP_ANALYSIS.md) covers Schoolyard,
@@ -118,18 +136,26 @@ describe what people should be able to try. They include ambitions beyond recove
 ## What counts as a capability
 
 **An author must be able to build it efficiently from generic primitives without
-code.** Hamlet has no scenario-specific behaviour. Authors can build an inventory
-from VFS primitives. A library supplied by Hamlet or another author is optional
-content. It expands to the same operations anyone can use directly.
+code.** Scenario rules belong in declarations. An author must be able to
+build an entire inventory from VFS primitives, including ownership,
+stacking, transfers and expiry. Any library supplied by Hamlet or another
+author must be optional and expand to the same operations available directly.
 Only the experiment can [enable a primitive that requires opt-in](design-review.md#advanced-primitives-and-explicit-enablement).
 Even Hamlet’s own libraries follow this rule. The compiler names missing
 primitives, explains why each is needed and shows how to enable it.
 
-**[Prefer VFS for definitions](design-review.md#prefer-vfs-for-definitions).**
-John confirmed this principle on 20 December. Sharing the same primitives
-gives authors access to advanced transformations across subsystems. Let
-authors declare the rule and its inputs, combine alternatives and vary
-them within a world where appropriate.
+These are design requirements. Today authors can compose a satchel
+and a watchlist, while the [item manager](../../docs/architecture/UAC.md#64-inventory-as-an-authored-program)
+still controls expiry, cooldown and respawn. The [video renderer](../../docs/architecture/VISUALISATION.md#what-the-viewer-still-gets-wrong)
+still assigns colours to particular names. Neither dependency belongs
+in a completed implementation of this design.
+
+**[Every experiment state value must be expressible in VFS](design-review.md#experiment-values).**
+This extends the [20 December principle](design-review.md#prefer-vfs-for-definitions).
+Sharing the same primitives gives authors access to advanced
+transformations across subsystems. Let authors declare the rule and
+its inputs, combine alternatives and vary them within a world where
+appropriate.
 Apply the [standing guidance](design-review.md#standing-guidance-for-new-capabilities)
 on VFS, interoperability and masking across features. Raise an unusually
 high cost or a conflict that would change the experiment. Keep example

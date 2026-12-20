@@ -60,6 +60,14 @@ can expose a general defect. Passing it covers only the behaviour tested.
 The sequence is a recommendation. Review [recurring costs](#costs-that-affect-exit)
 with each repair. The detailed sections below link back to the evidence.
 
+**Follow-up on `2ce7dbc0e27`.** The [six VFS risks](vfs-remediation.md#1-correct-existing-behaviour)
+concern isolation (3), replacement timing and draws, effect counters (4)
+and interaction reporting (6 and 8). Reconcile the [proposed scenarios](../changes/correct-vfs-lifecycle-outcomes/proposal.md)
+with the candidate and correct demonstrated defects under the existing
+ruling. [Training controls and observation](vfs-remediation.md#4-restore-training-controls-and-observation-in-parallel)
+can proceed in parallel. The wider library design remains outside the
+exit criteria unless a current capability depends on it.
+
 ### Working on the first three repairs in parallel
 
 The [integration review](first-three-repairs.md) covers the three changes
@@ -111,8 +119,11 @@ governs the next decision and any learning target that uses it.
    paired claim to fail. In separate copies, compare shutdown at 62,
    a budget of 62 and a fault at 63 against uninterrupted training.
 3. Repeat across fresh compilation, cache and reload. Reorder two
-   independent worlds. Check the unchanged world’s simulation and draws
-   at fixed weights. Run the [local and CUDA checks](../../CONTRIBUTING.md#the-local-gate)
+   independent worlds. With the same actions, the unchanged world’s
+   simulation and draws must remain bitwise identical. When comparing
+   [policy decisions](../../docs/architecture/RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure), also
+   hold inputs, weights, memory, mode, exploration settings, lesson and
+   selection streams fixed. Run the [local and CUDA checks](../../CONTRIBUTING.md#the-local-gate)
    together on one revision and identify any unverified path.
 
 [Training controls](#7-restore-lost-training-controls) and

@@ -694,10 +694,12 @@ what it sees even if the spectator has closed the browser.
 
 ## The job closes at five
 
-The original job is always available. For this optional variation, give the
-level a 24-tick period and use the interval from 9 inclusive to 17 exclusive.
-This uses [recurring time](../../docs/architecture/STRATA.md#9-time).
-Exhaustion can still accumulate on a level without a day cycle.
+The original job is always available. For this optional variation, take
+the hour as `tick % 24` and open from 9 inclusive to 17 exclusive. The
+author can extend [the same clock](vfs-review.md#one-clock-many-schedules)
+with a different schedule for each worker. Only the existing
+[window helper](../../docs/architecture/STRATA.md#9-time) needs a level
+period. Exhaustion can still accumulate in a world without a day cycle.
 
 Imagine two otherwise identical worlds at tick 16. In one, the job closes at
 17. In the other, it closes at 21. The worker is one move away. Moving and

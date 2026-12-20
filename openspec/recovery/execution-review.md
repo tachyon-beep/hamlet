@@ -193,6 +193,14 @@ the only resumable save. Validation runs should leave the original
 learner, replay and random streams untouched. Preserve a frozen baseline
 so the author can see whether changes in the test itself explain the result.
 
+Use [VFS definitions](design-review.md#experiment-values) for the
+measurement and selection criteria. State which population contributes,
+when each reading is taken, how to combine readings and what an empty
+sample means. Averaging every shift and giving each worker equal weight
+can select different candidates. Preserve counts, exclusions and the
+effective rule. A useful candidate and the latest safe recovery point
+can be different saves.
+
 If the operator turns a failed test into a new lesson, preserve that
 choice. The example is now practice for that student. Disclose the
 reuse and obtain fresh, disjoint evidence before claiming performance
@@ -254,11 +262,15 @@ families. [Direct continuous control](strata-review.md#how-hard-to-push)
 needs a learner that can produce that action. No particular replacement
 algorithm follows from the requirement.
 
-Keep world draws private even with a shared policy. At fixed weights,
-a change to another world’s actions must leave this world’s draws and
-decisions intact. A [shared learner or novelty calculation](architecture-review.md#conflicting-instructions)
-can intentionally convey experience between worlds. Name that dependency
-and separate it from [accidental coupling](execution-gap-analysis.md#one-more-tick-in-another-world).
+Keep [world draws private](execution-gap-analysis.md#one-more-tick-in-another-world)
+even with a shared policy. Change one world’s actions and hold the others
+fixed. Every other simulation and its draws must remain bitwise identical.
+[Check selection separately](../../docs/architecture/RUNTIME.md#3-the-s1-model-and-what-it-means-for-every-structure).
+Decisions must also match with the same observations, masks, model,
+memory, mode, exploration settings, lesson and private draw streams.
+Name any influence through a [shared learner or novelty calculation](architecture-review.md#conflicting-instructions),
+progress or lesson assignment. A declared training dependency gives
+simulation rules no direct access to another world.
 
 ### Change the lesson or the population
 
@@ -266,25 +278,37 @@ and separate it from [accidental coupling](execution-gap-analysis.md#one-more-ti
 advanced and retreated within one episode. **John requires automatic
 progression and retreat for one learner [before recovery exit](recovery-exit.md#7-restore-lost-training-controls).**
 Compile compatible stages, use general conditions and declared measures,
-and verify that the actual lesson changes and survives resume. Record who progressed and why. Make
-shared progression explicit. A student changing stage cannot quietly
-change everyone’s physics. Keep the [compiled curriculum and manual
+and verify that the actual lesson changes and survives resume. Record
+who progressed and why. Make shared progression explicit. A student
+changing stage cannot quietly change everyone’s physics. Keep the [compiled curriculum and manual
 changes](design-review.md#manual-curricula) visible to replay and resume.
+
+For example, a VFS predicate can use declared measures of worker
+experience and recent completions to decide when to advance. A separate
+predicate can request retreat. Record the sample window, time in the
+lesson, decision and effective boundary, including sufficient state to resume.
+
+A [level constant override](compiler-review.md#level-overrides) happens
+during compilation. A lesson can activate workers within compiled
+capacity. A larger bound or different brain interface requires a new
+compilation. Admission checks cannot authorise a live resize or an
+[incompatible stage](../../docs/architecture/CAC.md#5-the-compiler-checks-every-stage-target-not-built).
 
 [Q21 and q50](../../docs/architecture/EXPERIMENTS.md#6-evolution-in-the-box-target-not-built)
 put evolution after per-brain learners. A curriculum can schedule a
 generation. The author supplies fitness separately from teaching reward.
 Retain seeded tournaments or selection by rank, elites and weight noise.
 Record parents, replacements, selection evidence and draws. Check the
-[earlier reset alternatives](../../docs/architecture/RUNTIME.md#L765-L779)
+[reset alternatives](../../docs/architecture/RUNTIME.md#134-the-runtime-side-of-evolutionary-primitives-target-not-built)
 against an explicit choice of what to retain. A copied network alone
-grants no access to a parent’s private examples. Test which generic
-operations are [efficient enough](architecture-review.md#conflicting-instructions)
-before assigning anything special to the engine.
+grants no access to a parent’s private examples. Authors compose the
+selection policy. If the compiler cannot make that composition efficient,
+investigate the [smallest reusable operation](design-review.md#when-a-primitive-is-missing)
+that removes the cost.
 
 ### A reward change without an episode ending
 
-**Decision 6.** Keep [q55’s completed batch episodes](../../docs/architecture/CAC.md#L190-L208)
+**Decision 6.** Keep [q55’s completed batch episodes](../../docs/architecture/CAC.md#scheduled-reward-changes)
 for episodic runs. A continuing world can advance a scheduled reward
 change over a declared number of ticks or events. **The author defines
 what counts as an event through VFS.** The event can come from the
@@ -301,9 +325,9 @@ second rule lets the policy influence how quickly its own costs rise.
   example, count each completed shift by this worker. Two workers
   finishing together could advance a shared count twice. A rule that
   counts ticks with any completion would advance it once.
-- A persistent condition can count every matching turn. To count only
-  the start of a spell, use a transition such as `rising_edge(ready)`.
-  Reusing the condition in a report or a reward adds no occurrences.
+- Count every match or just the onset. Specify whether readiness
+  already present at reset counts on the first transition. Reuse the
+  chosen occurrence for payment and reporting without counting it again.
 - For a linear increase from 1 to 2 over 10,000 qualifying events,
   the weight is 1.5 after 5,000. Save and restore that count and weight.
   An interrupted turn, a report, a validation trial or a replay sample
@@ -312,9 +336,11 @@ second rule lets the policy influence how quickly its own costs rise.
 
 Keep the named curriculum stage, fixed terms, per-term replay and
 independent progress measure. Warn when changing a shaping weight
-removes its guarantee. When [VFS transforms the combined reward](uac-review.md#1-define-reward-in-bac-with-vfs),
-reapply the transformation with the original inputs when rescoring.
-Keep the payment actually received intact. A [weight on a learning
+removes its guarantee. To rescore, retain eligibility, quoted values,
+realised draws and novelty from the transition. Apply the new weights,
+rebuild the component sums and combined total in order, then reapply
+[delivery](uac-review.md#1-define-reward-in-bac-with-vfs) to those totals.
+Keep the original payment for reports. A [weight on a learning
 objective](bac-review.md#changing-the-balance-during-training) can
 already vary per example under the design. It changes the strength of
 a lesson and leaves the payment alone.
@@ -324,7 +350,8 @@ a lesson and leaves the payment alone.
 A studio can [copy a trained network and update it inside Hamlet](execution-gap-analysis.md#the-same-weights-with-a-different-input).
 To move from a miniature to a full game, the studio needs the actual
 observation meanings, normalisation, masks, timing, memory rules and
-action interface. Report every change that affects interpretation.
+action interface. Include [authored sensors and direct controls](../../docs/architecture/EXPORT.md#authored-sensors-and-direct-controls)
+when present. Report every change that affects interpretation.
 A smaller prototype can still teach reusable features when action
 heads need to change.
 

@@ -232,7 +232,7 @@ body[data-lens]:not([data-lens=all]) .area tbody th .id{display:inline-block;mar
       </svg>
       Hamlet <i aria-hidden="true">/</i> <span>Recovery</span>
     </div>
-    <div class="byline"><time datetime="2026-12-20">20 December 2026</time><a href="capability-map.md">Markdown ↗</a></div>
+    <div class="byline"><time datetime="2026-12-21">21 December 2026</time><a href="capability-map.md">Markdown ↗</a></div>
   </div>
   <div class="hero">
     <div><span class="overline">First design review · 60 capabilities</span><h1>Capability map</h1></div>
@@ -477,8 +477,8 @@ stays fixed and inspectable. A recipient can change a separate copy.</p>
 <td class="research" data-role="research" data-label="Keep open for research">Check the effort and runtime cost of the expanded declarations.</td>
 </tr>
 <tr id="AU3" tabindex="-1">
-<th scope="row"><a class="id" href="#AU3">AU3</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/EXPERIMENTS.md#5-settings-tiers-and-no-hidden-defaults">Control effective settings</a> <span class="refs">q15–18, q46, q62</span></th>
-<td class="basis" data-label="Design basis"><strong>System</strong> · Resolve and show the source, scope and value of every setting by field. Reject hidden behavioural defaults and record external settings.</td>
+<th scope="row"><a class="id" href="#AU3">AU3</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/EXPERIMENTS.md#5-settings-tiers-and-no-hidden-defaults">Control effective settings</a> <span class="refs">q15–18, q29, q46, q62</span></th>
+<td class="basis" data-label="Design basis"><strong>System</strong> · Show each setting’s source, scope and value. Reject hidden behavioural defaults and record external settings. At compile time, trace every direct and indirect use of a <a href="compiler-review.md#level-overrides">pack constant</a>. Allow level overrides for level-scoped products. Each affected shared product must support specialisation by level and the author must explicitly declare it.</td>
 <td class="play" data-role="play" data-label="Enthusiasts">See what came from a starter and what you changed. Find <a href="design-review.md#advanced-primitives-and-explicit-enablement">advanced primitives</a> and see which ones require explicit opt-in.</td>
 <td class="studio" data-role="studio" data-label="Game developers">Separate physical rules, run choices and machine settings.</td>
 <td class="research" data-role="research" data-label="Keep open for research">Recover the settings that define the result.</td>
@@ -545,14 +545,14 @@ window needs a period. Counting three elapsed steps is a different requirement.<
 <tbody>
 <tr id="WO1" tabindex="-1">
 <th scope="row"><a class="id" href="#WO1">WO1</a> <a class="title-link" title="Open the design source" href="strata-review.md#what-belongs-in-the-design">Choose space and time</a> <span class="refs">q30–33, q62, q63</span></th>
-<td class="basis" data-label="Design basis"><strong>Compose</strong> · Choose no map, a grid, continuous space or an <a href="strata-review.md#which-places-connect">authored network</a>. Choose placement, movement, distance and optional cyclic time. Grids and continuous spaces start at one dimension with <a href="bac-review.md#how-many-dimensions-can-a-world-have">no fixed dimension ceiling</a>. Strata owns position. Rules can read it.</td>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Choose no map, a grid, continuous space or an <a href="strata-review.md#which-places-connect">authored network</a>. Choose placement, movement and distance. Grids and continuous spaces start at one dimension with <a href="bac-review.md#how-many-dimensions-can-a-world-have">no fixed dimension ceiling</a>. Strata owns position. Rules can read it. The runtime supplies the exact decision tick. Authors compose <a href="../../docs/architecture/OPEN_QUESTIONS.md#clocks-and-dates">clocks, dates and windows</a> in VFS.</td>
 <td class="play" data-role="play" data-label="Enthusiasts">Try a mapless economy or <a href="design-review.md#spatial-dimensions-without-a-fixed-ceiling">find a bed on axis 100</a>. GridND generates two movement commands per axis.</td>
 <td class="studio" data-role="studio" data-label="Game developers">Match reach, travel time, costs and boundaries. Support selectable moves and <a href="strata-review.md#how-hard-to-push">continuous control</a>. Retain the <a href="architecture-review.md#scope-to-preserve">deferred continuous walls</a> separately from grid obstacles.</td>
 <td class="research" data-role="research" data-label="Keep open for research">Keep position, elapsed steps and the day cycle distinct. Preserve <a href="architecture-review.md#movement-commands-and-the-eight-axis-limit">feature transfer across dimensions</a>.</td>
 </tr>
 <tr id="WO2" tabindex="-1">
 <th scope="row"><a class="id" href="#WO2">WO2</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/VFS.md#3-variables">Define state</a> <span class="refs">q24, q26, q28</span></th>
-<td class="basis" data-label="Design basis"><strong>Compose</strong> · Declare typed state, bounds, references, lifetime, permissions, initial values and derived expressions. <a href="design-review.md#reuse-a-named-predicate-or-save-its-answer">Name a predicate or save its answer</a>.</td>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Define <a href="../../docs/architecture/VFS.md#experiment-values">experiment values in VFS</a>, from typed constants resolved before allocation to live readings and values captured at an event. Declare bounds, references, lifetime, permissions, initial values and derived expressions. <a href="design-review.md#reuse-a-named-predicate-or-save-its-answer">Name a predicate or save its answer</a>.</td>
 <td class="play" data-role="play" data-label="Enthusiasts">Give a <a href="vfs-review.md#the-tool-changes-hands">tool wear</a> and a worker fatigue.</td>
 <td class="studio" data-role="studio" data-label="Game developers">Specify which actor or world owns each value.</td>
 <td class="research" data-role="research" data-label="Keep open for research">A variable can exist without being published to a policy.</td>
@@ -628,11 +628,11 @@ John placed that shared-world experiment in the
 <td class="basis" data-label="Design basis"><strong>Open</strong> · Compose sharing from state, conditions and transitions. Can <a href="schoolyard.md#two-requests-for-one-unit">one resolution</a> govern all dependent changes for the right actors and target?</td>
 <td class="play" data-role="play" data-label="Enthusiasts">Let both use a place or make them compete. Change only the authored rules.</td>
 <td class="studio" data-role="studio" data-label="Game developers">Separate spatial blocking, instance bounds and use limits.</td>
-<td class="research" data-role="research" data-label="Keep open for research">A seeded tie-break resolves a declared conflict. Record who succeeded.</td>
+<td class="research" data-role="research" data-label="Keep open for research">If the author chooses a seeded tie-break, apply it once per conflict and record who succeeded.</td>
 </tr>
 <tr id="AG3" tabindex="-1">
 <th scope="row"><a class="id" href="#AG3">AG3</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/VFS.md#4-access-control-and-exposure">Control information</a> <span class="refs">q8, q24, q28, q29, q39, q64–66</span></th>
-<td class="basis" data-label="Design basis"><strong>Compose</strong> · Declare access, exposure and visibility for each observer. Separate acting inputs, legality, privileged training data and spectator information. A <a href="bac-review.md#masking-and-transforming-inputs">mask</a> cannot grant access to hidden inputs. Give two students <a href="design-review.md#what-the-student-can-observe">different observations</a> in one world.</td>
+<td class="basis" data-label="Design basis"><strong>Compose</strong> · Declare access and exposure for the experiment. Visibility and presence can vary by observer and level. A level override cannot expose a private variable. Separate acting inputs, legality, privileged training data and spectator information. A <a href="bac-review.md#masking-and-transforming-inputs">mask</a> cannot grant access to hidden inputs. Give two students <a href="design-review.md#what-the-student-can-observe">different observations</a> in one world.</td>
 <td class="play" data-role="play" data-label="Enthusiasts">Hide money, show reputation or send a <a href="architecture-review.md#scope-to-preserve">signal to one worker</a>. Who can read it and when?</td>
 <td class="studio" data-role="studio" data-label="Game developers">Reproduce what the actor knows. Could a signal change with the light at the same distance?</td>
 <td class="research" data-role="research" data-label="Keep open for research">Keep training-only information out of acting. Could agents learn the meaning of a signal?</td>
@@ -895,8 +895,8 @@ decisions. A report can cover part of a continuing world.</p>
 <tr id="EX4" tabindex="-1">
 <th scope="row"><a class="id" href="#EX4">EX4</a> <a class="title-link" title="Open the design source" href="../../docs/architecture/CAC.md#2-the-drift-plan-target-not-built">Stage a curriculum</a> <span class="refs">q19, q45–48, q51</span></th>
 <td class="basis" data-label="Design basis"><strong>Compose</strong> · <a href="schoolyard.md#a-manual-curriculum">Build a manual curriculum</a> from saved examples. Declare stages, triggers and teaching inputs. VFS weight functions can use progress within a stage. <a href="schoolyard.md#practising-a-mistake-until-it-gets-easier">Individual examples</a> can carry different weights. A schedule or measure can trigger a stage change. Compile every stage within fixed bounds. Preserve the brain interface and fixed world definitions.</td>
-<td class="play" data-role="play" data-label="Enthusiasts">Add rivals after a score threshold. <a href="schoolyard.md#when-to-reduce-imitation">Reduce imitation</a> when the student gets ahead.</td>
-<td class="studio" data-role="studio" data-label="Game developers">Keep vision and day length fixed even when changing them would preserve the interface.</td>
+<td class="play" data-role="play" data-label="Enthusiasts">Activate rivals within the compiled capacity after a score threshold. <a href="schoolyard.md#when-to-reduce-imitation">Reduce imitation</a> when the student gets ahead.</td>
+<td class="studio" data-role="studio" data-label="Game developers">Keep visibility and clock definitions fixed during training. Their VFS readings can vary by worker and tick.</td>
 <td class="research" data-role="research" data-label="Keep open for research">Keep the plan separate from the level. Record when it advanced.</td>
 </tr>
 <tr id="EX5" tabindex="-1">

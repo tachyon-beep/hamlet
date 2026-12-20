@@ -7,7 +7,7 @@ Give rules, learners and authorised reports a common account of the action, its 
 ## ADDED Requirements
 
 ### Requirement: Exact decision time
-Hamlet SHALL keep the identity of every supported tick exact in VFS, availability, action masks, execution and recorded decisions. Calendar operations SHALL use the declared period.
+Hamlet SHALL keep the identity of every supported tick exact in VFS, availability, action masks, execution and recorded decisions. A periodic calculation SHALL use the period declared for that calculation. Ordinary tick arithmetic and elapsed work SHALL remain available without a level calendar.
 
 #### Scenario: A clock crosses the single-precision boundary
 - **WHEN** a two-tick day opens an offer only in the interval [1, 2)
@@ -17,10 +17,10 @@ Hamlet SHALL keep the identity of every supported tick exact in VFS, availabilit
 #### Scenario: A window crosses midnight
 - **WHEN** a seven-tick day opens from 5 inclusive to 1 exclusive
 - **THEN** the offer is open on ticks 0, 5, 6 and 7 and closed on ticks 1 through 4 and 8
-- **AND** a calendar-dependent rule without a period fails at its declaration
+- **AND** a use of `time_in_window` without its required level period fails at its declaration
 
 ### Requirement: Deterministic target resolution
-Hamlet SHALL resolve one interaction by the declared target priority using availability at selection and requirements at resolution. It SHALL identify which offer actually fired for each world, actor and tick, subject to each reader’s permissions.
+For the existing `INTERACT` action, Hamlet SHALL resolve one interaction by the declared target priority using availability at selection and requirements at resolution. It SHALL identify which offer actually fired for each world, actor and tick, subject to each reader’s permissions.
 
 #### Scenario: Two open offers
 - **WHEN** Job and Bed are open, in reach and eligible, with Job first

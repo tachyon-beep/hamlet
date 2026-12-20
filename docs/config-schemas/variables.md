@@ -436,23 +436,22 @@ Action writes (`actions.custom_actions[].writes`) and transition rules
 (`rules[]`) name a `phase`. The phase graph is closed and is
 exactly the schedule `step()` executes, in this order:
 
-1. The action phases, with the tick's actions, and the engine's own steps at their phases:
-   - `before_movement`: the step's actions, on the state the previous step committed;
-   - `after_movement`: the engine first moves agents (movement and its costs, velocity,
-     item actions), then the phase's rules and action writes run;
-   - `resolve_affordance_access_and_occupancy`, `after_access`, `advance_interaction_progress`,
-     `after_interactions`, `after_completions`, in this order. The engine resolves this step's
-     interactions once, before the first of them: INTERACT's base cost, then each co-located
-     affordance in declaration order (its availability, cost gate and `requires`, then its
-     effects), then multi-tick progress and completion. All five run after that, so none sees
-     an interaction half-done. Their names are historical labels for five sequencing slots,
-     not separate engine events: each phase is a fresh snapshot point, so a rule at a later
-     one reads what a rule at an earlier one wrote, while rules within one phase read the
-     same phase-entry snapshot.
+1. In the action phases, the engine performs the following operations.
+   - `before_movement` reads the previous commit.
+   - `after_movement` runs after movement, velocity updates, item
+     actions and custom action commands.
+   - Before `resolve_affordance_access_and_occupancy` the engine resolves
+     the attempt once. In declaration order it chooses the first reachable,
+     available offer that meets `requires`. An author can charge for an
+     attempt or for a successful interaction. See [interaction selection](affordances.md#interaction-selection).
+   - `resolve_affordance_access_and_occupancy`, `after_access`,
+     `advance_interaction_progress`, `after_interactions` and
+     `after_completions` are successive snapshots after resolution.
+     Each sees the previous phase’s commit.
 
    A rule at `after_movement` therefore runs after movement and before interactions
    resolve. A rule at `before_movement` runs before movement.
-   `interacted()`, `completed()` and `interaction_progress()` require the interaction
+   `interacted()`, `completed()`, `interrupted()` and `interaction_progress()` require the interaction
    result, so a rule that calls them at
    `before_movement` or `after_movement` refuses at compile.
 2. `tick`, then `after_tick`; then scheduled effects tick.
@@ -481,8 +480,9 @@ writes that affordance's row in the acting agent's world. A claim composition is
 occupancy claim only: on any other target it is refused. Any other target (`global`, `item`, or an
 `affordance` variable outside that form) is refused at compile with the variable, its
 declared scope and the write's `actions.yaml` `file:line`. Whether a pack compiles never
-depends on `num_agents`. A transition rule applies at any phase of the graph. Rewards are not a
-transition phase: they are computed by the drive (DAC) after the transition.
+depends on `num_agents`. A transition rule applies at any phase of the graph. After the
+transition the brain’s [bound drive](drive.md) determines payment,
+including the declared treatment of novelty from the learner.
 
 A write's expression and condition are shape-proved as well as type-checked. A read has
 its scope's shape: `agent` variables, meters and `agent_id` are one per agent,
@@ -544,19 +544,16 @@ spawn and the first observation, so no expression ever shows its declared litera
 previous episode's value. An expression derived from `tick` is therefore `episode`
 lifetime, like `tick` itself.
 
-**Writes within one phase read the phase-entry snapshot.** All the transition rules (and,
-separately, all the action writes) scheduled at one phase evaluate their expressions and
-conditions against the state as it was when the phase began, then commit in priority order.
-When one phase holds both, **the action writes commit first and the rules second**: the rules'
-snapshot is taken after the action writes committed, so a rule sees the action's result. With
-an action write `satiation = 0.5` and a rule `satiation = satiation * 0.5` at one
-phase, the meter ends at `0.25`; with a rule overwrite of `0.2` against an action overwrite of
-`0.5`, the rule's `0.2` stands.
-So a priority-0 write is not visible to a priority-1 write in the same phase, whether that
-write reads the target directly or through an inlined expression variable; two
-`additive_delta` writes to one target both apply (each composes onto the running value); a
-rule that reads its own target sees the entry value; and on `overwrite`/`priority_write` the
-later-priority write wins. To make one write see another, schedule it at a later phase.
+**Action writes and transition rules share one phase-entry snapshot.** They
+evaluate their conditions and expressions before any of those writes commit.
+[Composition](rules.md#writes-that-share-a-target) determines the result.
+
+Suppose `satiation` starts at 0.8. In one phase an action at priority 0
+overwrites it with 0.5 and a rule at priority 1 overwrites it with
+`satiation * 0.5`. The rule reads 0.8, so its overwrite wins with **0.4**.
+Reversing the priorities gives **0.5**. Moving the rule to a later phase
+lets it read the action's committed 0.5 and gives **0.25**. The same
+answers hold when the rule uses a named pure expression for the calculation.
 
 A write, rule, command or spawn predicate reads a pure expression variable
 against the state visible at that point. This holds for both `episode` and

@@ -1,4 +1,97 @@
-# Architecture docs: fix and flesh-out pass (11 Dec 2026)
+# Architecture change history
+
+## Recovery amendments
+
+Read the [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) alongside
+the original rulings. The following changes reconcile the architecture
+with those decisions and the implementation at `2ce7dbc0e27`.
+The [recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes
+work needed for exit from later capabilities.
+
+### Experiment state and the compiler · 21 December 2026
+
+The [owner decision](OPEN_QUESTIONS.md#experiment-values-and-level-overrides)
+extends the clock and inventory clarifications to **all experiment state**.
+VFS supplies values to other subsystems at the point they need them. This
+includes fixed settings before allocation, state initialised on creation,
+live calculations and values captured for later use. A user can extend a
+world clock with a different rota for each worker in ordinary declarations.
+
+The [override ruling](COMPILER.md#constants-and-level-overrides) permits
+level-specific values for level products. A shared product can vary only
+where supported and explicitly declared. [Exposure stays experiment-wide](VFS.md#44-experiment-wide-exposure-and-per-observer-masks).
+A level can change what lies in sight without granting access to private state.
+
+The [compiler quality requirements](../../openspec/recovery/compiler-review.md#compiler-quality)
+cover type information, diagnostics, execution cost, libraries and reuse.
+These additions describe target behaviour. The recovery revision above
+still parses concrete settings before resolving general expressions.
+
+### Earlier recovery amendments
+
+- The [six pillars](HLD.md#2-the-six-pillars-and-the-kit-around-them)
+  include CAC (q45). UAC owns facts and stopping, BAC binds the reward
+  program, and the author defines the measure. [Experiments](EXPERIMENTS.md)
+  covers the information treatment alongside reward comparisons.
+- The [primitive test](PRIMITIVES.md#2-what-a-primitive-is) includes
+  authoring and repeated cost. The [clock clarification](OPEN_QUESTIONS.md#clocks-and-dates)
+  applies it to time of day and dates. [Compiler diagnostics](COMPILER.md#6-diagnostics)
+  update q25. Known warnings belong at compile and preflight.
+- The [first three repairs](../../openspec/recovery/first-three-repairs.md)
+  changed declaration order, expression reuse and draw isolation.
+  [Repairs 4–6](../../openspec/recovery/repairs-4-to-6.md) changed spatial
+  capacity, interaction timing, payment evidence and reporting. These
+  supersede earlier implementation notes, including the old effect ceiling.
+- [Visualisation](VISUALISATION.md) now owns the viewer’s account of
+  training, checkpoint play, recordings and evaluation. The
+  [reference experiments](REFERENCE_EXPERIMENTS.md) distinguish runnable
+  packs from the original sketches. Preserve unbuilt experiments in the
+  design when a narrower case already works.
+
+### Time in VFS
+
+The [current decision](OPEN_QUESTIONS.md#clocks-and-dates) restores the
+explicit scope of the earlier VFS design. The history distinguishes the
+appearance of a switch, the loss of design text and changes in execution.
+
+| When | What changed |
+| --- | --- |
+| October and November 2025 | [An optional 24-tick day](https://github.com/tachyon-beep/hamlet/commit/3d44683f34c7acea91b4200e74032b3c2060d309) added two observation fields. The [7 November VFS guide](https://github.com/tachyon-beep/hamlet/blob/48c1ee2c4ca41cb39bc8faa760a5a1058e8ecda8/docs/vfs-integration-guide.md#L493-L497) already showed global time and weekday. The [15 November design](https://github.com/tachyon-beep/hamlet/commit/7c049b1345b9c2bbd29be9611799cb6695c73800) kept observation width constant for transfer. Stratum support reserved time fields, and the [curriculum switch](https://github.com/tachyon-beep/hamlet/commit/fcf039ee34313c65b3309d14edb050d6ee29fd37) let L0–L2 mask them and [L3 use them](https://github.com/tachyon-beep/hamlet/commit/65dd3b53b3c4a4cc0da4c3c175afabeaaafd7325). |
+| 15 May 2026 | The [VFS design](https://github.com/tachyon-beep/hamlet/blob/2ec9290cafc9e95f64c8eda2291824004b93ac5d/docs/architecture/vfs.md#L117-L130) placed time of day, operating hours and multi-tick progress in scoped VFS variables. Its [progress example](https://github.com/tachyon-beep/hamlet/blob/2ec9290cafc9e95f64c8eda2291824004b93ac5d/docs/architecture/vfs.md#L1136-L1144) illustrated an author-defined transition. |
+| August 2026 | The [observation decision](../design/2026-08-22-token-observation-representation-design.md) called for the tick as the time input. The [always-on tick](https://github.com/tachyon-beep/hamlet/commit/2d14d5f758e6e46a506f81b4253490071d828f7f) and [declared phase token](https://github.com/tachyon-beep/hamlet/commit/9563dc45bd79f52b73728c55ca7fc23b3d7b3817) implemented the observation path. Windows and other consumers still had separate dependencies. |
+| 31 October 2026 | The [progress example was removed](https://github.com/tachyon-beep/hamlet/blob/dcf09db1d96c612d11da3a6fb1c6640659536797/docs/architecture/VFS.md#L1490-L1493) because packs lacked its inputs. The implementation generated the program. The design requirement itself remained. |
+| 12–13 December 2026 | [An explicit period](https://github.com/tachyon-beep/hamlet/commit/022e16213912b3bb023bd99eb0172ec3b6286aaf) briefly replaced the fixed 24 in `time_in_window`. q32 chose the level period and [reaffirmed that choice](OPEN_QUESTIONS.md#13-dec-2026-rulings-after-the-reconcile-against-main-00f971ec). **On 13 December the [architecture rewrite](https://github.com/tachyon-beep/hamlet/commit/16bc0b2b9811659a317571caf47a5dada95bc9cb) removed the [explicit VFS assignment](https://github.com/tachyon-beep/hamlet/blob/00f971ec92f5a6c01a4ec1cf6337274132b80985/docs/architecture/VFS.md#L171-L172).** No ruling retiring the broader authoring requirement was found. |
+| 20–21 December 2026 | [0.2.1](https://github.com/tachyon-beep/hamlet/commit/2d9ea7ef429a33568fc821dcb3e48cb40e64aa42) moved the switch and period from curriculum to level (q46, q62) and implemented q32. [The recovery change](https://github.com/tachyon-beep/hamlet/commit/2ce7dbc0e275780dbeca95d46850290f97e95d74) removed the calendar requirement for multi-tick work. The existing window helper and observer paths still depend on the clock settings. |
+
+### Items and inventory
+
+The [7 November 2025 VFS goal](https://github.com/tachyon-beep/hamlet/blob/8e259a4ce6c15475e65240ae9baf159c682a2887/docs/tasks/GAP-001-VARIABLE-AND-FEATURE-SYSTEM.md#L352-L356)
+already called for compiled definitions of hours and cooldowns. The
+[18 November item plan](https://github.com/tachyon-beep/hamlet/blob/6199fcc063a3f144eaa3225bb8567a0493bd334f/docs/plans/2025-11-18-items-and-vfs-profiles.md#L61-L78)
+put object state in VFS while [assigning lifetime, cooldown and
+scheduling](https://github.com/tachyon-beep/hamlet/blob/6199fcc063a3f144eaa3225bb8567a0493bd334f/docs/plans/2025-11-18-items-and-vfs-profiles.md#L343-L357)
+to a dedicated manager. [That manager landed on 20 November](https://github.com/tachyon-beep/hamlet/commit/5e83bb5d0e568f6272b63aad54a04f7f1b123548).
+The split existed from the start.
+
+The [December catalogue](https://github.com/tachyon-beep/hamlet/blob/16bc0b2b9811659a317571caf47a5dada95bc9cb/docs/architecture/PRIMITIVES.md#L93-L94)
+treated an item **as an entity**. [0.2.1](https://github.com/tachyon-beep/hamlet/commit/2d9ea7ef429a33568fc821dcb3e48cb40e64aa42)
+removed `items/inventory.py` and added authored collections. Its catalogue
+also labelled the item group **and matching behaviour** as core. That
+broadened the earlier ruling. The [clarification](OPEN_QUESTIONS.md#what-belongs-in-a-vfs-library)
+restores the distinction. [Object identity and collections](VFS.md#9-variable-groups-and-instancing)
+are general capabilities. An inventory is a VFS library. The current
+item-specific implementation still needs generalisation.
+
+The [19 November 2025 effect design](https://github.com/tachyon-beep/hamlet/blob/fd1c1aaec788e48f8a6c674672d0fb38869729d2/docs/plans/vfs_uplift/2025-11-19-effects-system-design.md#L920-L925)
+calculated intensity from an object’s state. On [2 September 2026](https://github.com/tachyon-beep/hamlet/commit/cb02851d2ac04ebc1fa9cdc4e2fb7f65518153e4)
+the reference pack replaced a calculated intensity with `1.0` because
+the compiled representation required a literal. That edit narrowed the
+example. It establishes no prior working implementation. The early
+[spawn quantity reference](https://github.com/tachyon-beep/hamlet/blob/9f631d64abd5d6df2ddc882c6f3d912f6a46804c/docs/plans/vfs_uplift/command_reference.md#L34-L43)
+already specified a static integer. The requirement to support authored
+calculations there follows from the [general VFS decision](../../openspec/recovery/design-review.md#prefer-vfs-for-definitions).
+
+## Original review of 11 December 2026
 
 **In the repo, 13 Dec 2026.** This file and [OPEN_QUESTIONS](OPEN_QUESTIONS.md) are the decisions
 log. It is kept as written on 11-12 Dec: its file:line evidence cites main 07b865072 and its
@@ -280,7 +373,7 @@ written; what was recorded here was checked against them:
 | --- | --- |
 | **AGENTS.md** | The agent model (instanced variable group + bound brain + action set; items/affordances as groups without a brain); what exists under S1; instancing; a `bindings` proposal for all/half/one/random/explicit pairings; the path from S1 as **step B** (several agents per world), which John ruled comes first on 11 Dec, then **step A** (several brains); §5.1 lists the questions that now come first; §4.1 covers cooperating and competing brains in John's order (one brain per agent, cooperating inside an agent, competing inside an agent), action heads, communication as a variable, self-play |
 | **EXPERIMENTS.md** | The layer above the pillars (changing a run now points to CAC.md); the three users and what each needs; "done" and where survival still leaks in (curriculum clock, adaptive RND, evaluation reports); declared measures (proposal) and the in-world reduction vs experiment measure split; comparing experiments (family-hash diff, cohorts, a `compare` command, proposal); settings tiers and starters; evolution (proposal: training vs selection signal, minimal operator set) |
-| **PRIMITIVES.md** | Your rulings on primitives vs value-add (object and object array are primitives; inventory, pick-up/drop, weight, stacks are value-add; items stay core); a proposed test for what's a primitive; a candidate catalogue; what in core today is value-add (inventory, the bars "needs" vocabulary, opening hours); templates as a namespaced, versioned standard library (`std/inventory@1`), explicit, visible, hashed as expanded |
+| **PRIMITIVES.md** | Your rulings on primitives vs value-add (object and object array are primitives; inventory, pick-up/drop, weight, stacks are value-add; items stay core [as entities, clarified above](#items-and-inventory)); a proposed test for what's a primitive; a candidate catalogue; what in core today is value-add (inventory, the bars "needs" vocabulary, opening hours); templates as a namespaced, versioned standard library (`std/inventory@1`), explicit, visible, hashed as expanded |
 | **RUNTIME.md** | How one training run executes, covering the ~half of the code no doc described: S1 and the world-0 differential, one tick end to end, batch episodes and lane outcomes, learner cadence, custody and resume (about 8,000 lines of custody-only code), telemetry, evaluation, effects and items at runtime, orphaned code; target section for several agents and brains, including the generation boundary for evolution |
 | **EXPORT.md** | Short, per your "just a guide" scope: the observation/action contract an outside game must meet, what exists (token spec, transfer hash, test-only transfer), and what a guide would need (an `export` command with a manifest, a written observation contract) |
 | **CAC.md** | Curriculum as Code, a proposed sixth pillar (John's name): the drift plan of stages and controls that changes an experiment during a run; what can drift (presence, enabled sets) and what cannot (anything moving the brain's contract hashes); capacity from the plan; every stage compiled; every step recorded; supersedes `curriculum/` |

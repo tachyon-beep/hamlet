@@ -29,6 +29,37 @@ and [standing guidance](design-review.md#standing-guidance-for-new-capabilities)
 settle most of the design. Recommendations below identify the review’s
 judgement. Examples are uncalibrated and confer no delivery date.
 
+## One clock, many schedules
+
+**Design amendment · 21 December 2026.** Begin with an optional VFS
+library deriving time of day from the world tick. Its editable expansion
+uses the same ordinary operations as the rest of the pack. For a positive
+period, the remainder gives the hour and the integer quotient counts
+complete days. An exact rollover counter also works. Choose whether to
+expose a date, a cyclic phase, a predicate or nothing.
+
+Give each worker a start and a length. With 24 turns per day and eight
+hours per shift, a worker starting at 22 is still on duty at midnight.
+The worker starting at 08 is off. At 06 the night shift has ended.
+Changing one worker’s start leaves the other worker’s schedule and the
+world clock alone. The [arithmetic](../../docs/architecture/VFS.md#one-clock-and-two-workers)
+also handles zero-length and all-day shifts. These are illustrative
+semantics. A different author can change them in the library.
+
+| Change the experiment | Required observable result |
+| --- | --- |
+| Draw each initial schedule once at creation. | Resume preserves the schedule and the next draw. A later edit to a worker’s start persists until another write or the declared reset. |
+| Change the pay rate after acceptance. | A captured quote retains the old amount. A live calculation at completion sees the new rate. The author chooses which feeds the payment. |
+| Give the actor only an on-duty reading. | The private hour stays out of the actor’s inputs. The compiler explains any additional clues in action masks or related rows. A permitted viewer can see a different projection. |
+| Award XP when a shift completes. | Two interrupted attempts can consume energy without completing a shift. Compare the exact integer count even if the actor sees only a band. A cyclic encoding cannot distinguish totals a period apart. |
+| Apply the predicate to a machine. | Initialise an instance, bind its own integer deadline and compute availability from that member. Replacement in the same slot must not inherit an old pending event. |
+
+The current branch supports single-worker arithmetic and stored state.
+Two workers in the same world, general computed object members and
+non-cyclic integer publication are targets. See [what remains before
+and after recovery](recovery-scope.md). Neither a calendar switch nor a
+dedicated Python library is part of this design.
+
 ## A job with three shifts
 
 **1 · Give every fact an owner and a lifetime.** The target has three shifts.
@@ -47,7 +78,11 @@ on a 0–10 scale. Change the maximum to 20 to see which the author meant.
 capacity of ten. A restock changes stock from two to eight. A later rule
 checks whether at least half the shifts are available. With bounds 0–10,
 `stock / 10.0` and `fraction(stock)` should both yield 0.8. Giving the
-second formula a name currently [changes the answer](vfs-gap-analysis.md#which-stock-did-the-rule-read).
+second formula a name [changed the answer in 0.2.1](vfs-gap-analysis.md#which-stock-did-the-rule-read).
+The [expression repair](first-three-repairs.md#vfs) restores the consumer’s
+snapshot for pure formulas. Extending the available inputs at a use site
+is separate work. Diagnose a missing live input there. Reading an earlier
+sample requires an explicit choice.
 
 **What should the compiler substitute?** In the
 [bank example](examples/transaction-alerts/README.md#use-one-condition-for-stopping-and-reward)
@@ -153,6 +188,12 @@ may supply those rules. The author can change them without Python.
 applies inside a library too. Show the missing primitive, which definition
 needs it and how to enable it.
 
+When a tool leaves, let the author decide how to replace it. Bind the
+[candidate limit and retry deadline](uac-review.md#authoring-retries-and-placement-candidates)
+separately. One request can try several positions and still create at
+most one replacement. A refusal can schedule another attempt using the
+worker’s state and the reason for refusal.
+
 **10 · Ask a question before changing anything.** Can the worker pick up a
 tool? Sum the mass of carried items matching a predicate, add the candidate
 once and compare with a declared limit. Define what an empty set returns.
@@ -214,15 +255,25 @@ before launch. Preserve [explicit budgets and technical limits](design-review.md
 ## One event with several readers
 
 Start with the [bank agent](uac-examples.md#one-bank-agent-without-a-map).
-State and reward suffice. The world needs no concept of a winner. The
-operator can choose to end the episode when `ready` becomes true, pay
-a bonus for that event, or keep going and use `rising_edge(ready)` to
-pay only on a transition to readiness. These choices reuse the same
-definition. In a continuing world the author can use the same event
-to [advance a scheduled change to reward](execution-review.md#a-reward-change-without-an-episode-ending).
-Counting each ready turn and counting only the start of each spell
-can produce different schedules. The operator can also create a
-[spectator leaderboard](uac-examples.md#schoolyard-with-two-workers)
+State and reward suffice. The world needs no concept of a winner. In
+the [bank example](examples/transaction-alerts/README.md#read-one-fact-in-several-ways),
+the operator can stop on `rested` or keep going. If the run continues
+and the agent stays rested, a live step term using `event.rested` pays
+on both responses 503 and 504. Using `rose.rested` pays only on 503.
+
+**Check the first transition.** Suppose a Boolean variable `ready` is
+true at reset and stays true. Let an event named `available` test `ready`.
+On transition one, `rose.available` is true because the [previous event
+reading](../../docs/config-schemas/terminals.md#precedence-and-payment)
+starts false. The [history operator](../../docs/config-schemas/expressions.md#temporal)
+`rising_edge(ready)` returns false because the reset value was true.
+Today it runs in a global or agent variable expression. A reward can
+read the stored result.
+
+In the continuing-world design, bind payment, reporting and [schedule
+progress](execution-review.md#a-reward-change-without-an-episode-ending)
+to the same committed occurrence when they must agree. The operator can
+also create a [spectator leaderboard](uac-examples.md#schoolyard-with-two-workers)
 from VFS criteria without giving a player access to it.
 
 Now add an [authored result](uac-review.md#2-name-the-ending-and-let-the-author-judge-it).

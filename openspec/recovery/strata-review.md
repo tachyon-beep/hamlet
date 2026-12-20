@@ -47,6 +47,24 @@ intended functionality. [Recovery exit](README.md#where-recovery-ends)
 and [the first milestone after it](README.md#first-milestone-after-recovery)
 are separate decisions.
 
+## What the compiler can settle before movement
+
+**Design amendment · 21 December 2026.** The author can use typed VFS
+constants for dimensions, bounds, bins, coordinates and other fixed
+Strata inputs. An inherited arena width can vary by level under the
+[override ruling](compiler-review.md#level-overrides). A shared structure
+needs explicit specialisation before it can vary. Validate each effective
+geometry, including rank, feasible positions, representation and cost.
+
+The same author can use a live predicate to choose eligible starting
+positions and weight them. Preserve the subject, eligible set and seeded
+choice. Changing a health value during play can change a request for
+speed or reach within the compiled controls. VFS needs the input before
+the reach decision. A predicate that runs only after a fixed radius has
+already excluded a target cannot extend reach. Strata owns feasible
+motion, contact and the resulting position. Let VFS query occupancy,
+entry, exit, crossings and the outcome of a request at the relevant instant.
+
 ## How hard to push
 
 **Decision 2.** A menu entry can mean “walk right”. A compatible brain
@@ -240,14 +258,27 @@ whether other inputs still reveal what should be out of sight.
 Keep spatial eligibility, VFS access and the report to each reader
 separate. A wall can block travel while allowing vision. An author
 can also require a clear sight line or reduce what a worker sees when
-lights go off. Test whether a general obstruction query can serve
-visibility, reach and signalling before adding a specialised rule.
+lights go off. In the target design, a general obstruction query can
+supply facts to visibility, reach and signalling rules. The author
+chooses which obstructions matter to each one.
+
+Apply the same rule per observer. A worker can lose sight while a
+neighbour’s sensor still works. A reported zero, a withheld reading
+and an absent subject are different. Explain which facts can still be
+inferred from legal choices or related rows. Keep the compiled observation
+layout and the reader’s permissions intact.
 
 - **Same view, different wall.** A region report can reveal that two
   ends belong to one wall. A strictly local report must avoid that clue.
   [The two layouts](strata-gap-analysis.md#two-visible-ends) differ
   beyond sight and have the same observation width. Hiding one field
   after grouping is insufficient.
+- **Same wall, changing light.** In a row of three connected cells,
+  a VFS rule hides the middle cell at night. Local grouping must now
+  report two fragments without revealing the hidden connection. A
+  layout with one row cannot support that rule. [Size the layout](../../docs/architecture/STRATA.md#74-walls-and-the-structure-token)
+  across allowed masks and viewpoints or diagnose insufficient capacity.
+  Withholding a whole row after grouping is a different operation.
 - **Same view, different travel.** Keep a common bounded coordinate
   representation for transfer. Let the author separately expose scale,
   distance or a permitted estimate of travel time. A [larger town](strata-gap-analysis.md#four-steps-or-49)
@@ -260,9 +291,12 @@ visibility, reach and signalling before adding a specialised rule.
 
 A day can repeat every seven ticks. A three-tick burst needs elapsed
 time even in a world with no day. A training cutoff, an episode ending
-and a learner update each answer a different question. Under q32 and
-q62, declare the level’s calendar and visibility as experiment facts.
-A recurring window uses the level’s period. Author rules for movement,
+and a learner update each answer a different question. The [21 December
+clock ruling](../../docs/architecture/OPEN_QUESTIONS.md#clocks-and-dates)
+clarifies q32 and q62. The level period belongs to the current helper.
+An authored VFS clock needs no level calendar. Different operating
+windows and private schedules can coexist over the same tick. The
+author can keep every phase reading private. Rules for movement,
 work, rewards and [stopping](uac-review.md#3-define-stopping-conditions-through-vfs)
 can reuse the same VFS predicate or use different ones.
 

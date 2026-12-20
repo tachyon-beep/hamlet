@@ -1,21 +1,13 @@
 # Primitives and templates: the language and its standard library
 
-Written 11 December 2026. Updated 20 December for the 0.2.1 collection design.
-Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
-[OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
-New document. §1 records John's words (11-12 Dec 2026). Decided since: the primitive test (q10),
-the object array as a group member (q11), bars as a template over rules (q12), the affordance as
-a template with multi-tick progress as its primitive part (q13), the template properties and
-molecules (12 Dec), the `std/` library and pack-local templates (q14), molecules of molecules
-(q60) and libraries usable outside their pack (q61). What no ruling covers (the rest of §3's
-verdict column, the first templates in §4.1, listing) stays a **proposal**. None of the template
-layer is built.
-
-File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since* notes
-mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree, the note is
-current.
-
----
+**21 December 2026 · Recovery revision `2ce7dbc0e27`.** Start with the
+[primitive test](#2-what-a-primitive-is) and the worked examples of
+[inventory](#inventory-as-a-vfs-library) and [time](#clocks-and-dates). Section 1 preserves the original
+discussion. The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions)
+extend q10 and q11. The [experiment values decision](OPEN_QUESTIONS.md#experiment-values-and-level-overrides)
+applies throughout the catalogue. The versioned template mechanism in §4
+remains a design. Earlier file references describe `07b865072` or the
+revision named in the note.
 
 ## 1. What John has ruled
 
@@ -53,25 +45,34 @@ On 12 Dec 2026 he added, in his words (spelling tidied):
 
 ## 2. What a primitive is
 
-> **Proposal, decided (q10, and the molecule ruling below):** a primitive is a concept the compiler or runtime must know about
-> because it has its own semantics (storage shape, timing, legality, randomness or identity),
-> and that cannot be written by composing other primitives without changing what it means.
-> Anything that can be written as a composition is a template, even if it is common.
+A primitive supplies a general operation the compiler or runtime needs
+to understand. A template packages declarations in that language.
+Under [q10 as amended](OPEN_QUESTIONS.md#authorship-and-collections),
+a possible but impractical composition still warrants investigation.
 
-Two tests follow from that:
+1. Write the smallest faithful pack. Change its policy and use the same
+   operations in a second setting. Can an author do both without code,
+   a special name or a rule copied for every instance?
+2. Inspect the expanded declarations, state, observations, repeated
+   simulation work and replay cost. Prefer compilation once over work
+   repeated for every world, actor, step or learning update.
+3. Try improving the compiler plan first. Preserve timing, types, access,
+   identity, branch validity and the number and order of seeded draws.
+   If the existing operations still force the problem, isolate the
+   smallest reusable operation that removes it. A convenient domain
+   name alone adds no capability.
 
-1. **Would the compiler need new code to support it?** If an idea can be lowered entirely into
-   existing declarations, it is a template.
-2. **Does it widen what a pack can mean, or only shorten what a pack must say?** Widening is a
-   primitive; shortening is a template.
+[Exact membership in a sparse fixed set](../../openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes)
+illustrates the cost test. A fog rule and a transaction alert can both
+check the same codes. A dense table grows with the largest code. The
+target design compiles the typed immutable set once and tests exact
+membership. Its public syntax remains open.
 
-**Authoring test, 20 December 2026.** Start with what the author wants to express.
-Write the smallest faithful pack. Change its policy and try the same operations
-in a second setting. Neither exercise should require Python, changes to the engine,
-or special names. If an author needs code, has to duplicate a rule for each
-instance, or cannot run a faithful composition efficiently, investigate the gap.
-First check whether the compiler can optimise the existing composition. Where
-semantics are missing, add the smallest reusable operation that supplies them.
+A changing debt between two workers needs a different representation.
+Bind the debtor and creditor by typed reference and store the balance
+for each live relationship. A settlement can remove the relationship.
+Avoid reserving a balance for every possible pair. This design also
+serves a changing permission between an observer and a sensor.
 
 For example, a collection can index objects that stay where they are. An
 inventory can also attach each member to the actor so it moves with them.
@@ -80,41 +81,160 @@ The [editable examples](../../examples/collections/README.md) use the same
 world with no collection, a satchel and a watchlist. They are ordinary pack
 files. The versioned import and expansion mechanism in §4 remains a design.
 
-> **John's ruling (12 Dec 2026, molecules):** a template (John's proposed name: a **molecule**)
-> is made only of primitives (**atoms**) and adds no behaviour of its own. Users can write their
-> own libraries of molecules, as YAML or similar markup that defines relationships between
-> primitives, but never native Python, so Hamlet stays no-code end to end. Anything a user
-> cannot build from atoms is a gap in the primitive library, to be filled by a new primitive
-> that passes the test above. The markup is compiled into something fast, so speed is never a
-> reason to make a molecule into an atom. This is the primitive test (q10) applied to users:
-> an idea is an atom only if it needs its own compiler semantics; everything else is a molecule,
-> whoever writes it.
+### Clocks and dates
+
+**Time of day and date are authored VFS values.** The engine supplies
+an exact decision `tick`. The author chooses how a tick relates to time,
+the starting date, rollover rules and what each observer can read.
+An ordinary VFS library can package those declarations. It would
+expand visibly and use the same compiler as a hand-written pack.
+The [owner clarification](OPEN_QUESTIONS.md#clocks-and-dates) sets the
+performance goal for compiled VFS. A Python calendar would give one
+library behaviour that other authors could not express.
+
+For example, let one tick represent one hour. Start the episode on day
+17 at 22:00. In this illustration the date is an ordinal day. These are
+ordinary [global declarations](../config-schemas/variables.md) and a
+[rule](../config-schemas/rules.md), shown as a fragment of a pack.
+
+```yaml
+variables:
+  version: "1.0"
+  traits: {}
+  declarations:
+    - id: hour
+      type: int
+      lifetime: episode
+      initial_value: 22
+      bounds: null
+      expression: "((tick % 24) + 22) % 24"
+      readable_by: [engine]
+      writable_by: [engine]
+      exposed_to: []
+    - id: day_number
+      type: int
+      lifetime: episode
+      initial_value: 17
+      bounds: null
+      expression: null
+      readable_by: [engine]
+      writable_by: [engine]
+      exposed_to: []
+rules:
+  version: "1.0"
+  rules:
+    - id: midnight
+      phase: tick
+      priority: null
+      condition: "hour == 23"
+      writes:
+        - {variable_id: day_number, expression: "day_number + 1",
+           composition: overwrite, condition: null, phase: null,
+           priority: null, clamp: null, telemetry_label: null}
+```
+
+At decision entries 0, 1 and 2 the intended readings are day 17 at
+22:00, day 17 at 23:00 and day 18 at 00:00. The rule reads the entry
+hour. Later phases can see the increment before the next decision.
+Choose the read instant deliberately. Both values are private here.
+Publishing a clock, testing `hour >= 9 and hour < 17` and accepting a
+three-tick job are independent choices.
+
+Neither expression needs a built-in day. For a different rate or
+calendar, change the declarations. The current [level clock binding](../config-schemas/declarations.md#clock-period-reference)
+is used by the existing `time_in_window` helper and observer fields.
+[Strata](STRATA.md#9-time) describes that implementation boundary.
+A change to those fields must preserve the pack’s intended choices,
+recordings and the scheduler’s separate ability to delay work.
+
+**Extending the example.** A worker's eight-hour shift starting at 22
+continues through midnight and ends at 06:00. A machine can use the
+same [window predicate](VFS.md#one-clock-and-two-workers) for maintenance.
+A library should take the period, phase, start and length as typed
+inputs. This exposes a current gap. An item representing the machine
+cannot declare a computed member or store an integer deadline.
+
+### Which settings belong in VFS?
+
+**The author defines the behaviour in VFS.** This follows from the
+[general decision](../../openspec/recovery/design-review.md#prefer-vfs-for-definitions)
+and the [library clarification](OPEN_QUESTIONS.md#what-belongs-in-a-vfs-library).
+An author can supply a constant, a live expression or a stored value
+when the meaning calls for it. A stored deadline needs a scope and a
+lifetime. An expression can derive readiness from the deadline and
+`tick`. A separate Boolean enabling the concept of time adds nothing.
+
+| Current setting | Author controls in VFS | What compilation and execution must preserve |
+| --- | --- | --- |
+| [`level.active_temporal` and `level.day_length`](../../src/townlet/config/level_config.py) | Rate, period, phase, date, opening predicates and publication. A world can have two clocks or none. | Exact ticks, wrap and endpoint semantics, disclosure, recorded readings and identity. No replacement enable flag. |
+| [`stratum.temporal_support`](../../src/townlet/environment/vectorized_env.py) | When a delayed operation is due, independently of any calendar. | Scheduling, admission, cancellation and pending work. Preserve the current permission to schedule when removing the calendar dependency. |
+| `level.active_vision`, `vision_range` and effect `observable` | What a reader can sense within its permissions, including conditions such as changing light. | [Spatial queries](STRATA.md), disclosure limits, layout and absence. |
+| `grid.diagonals` and `arena.spawn.avoid_affordances` | A fixed definition can supply the movement set. Live conditions can restrict a move or weight an eligible start. | The compiled action vocabulary, spatial geometry, feasibility checks and placement draws. |
+| [Item `cooldown` and `duration`](../../src/townlet/items/manager.py) | Whether an object expires and whether a replacement can appear. | Today cooldown prevents spawns of that type across sources in one world. Expiry belongs to an instance, even when unplaced. Preserve both behaviours and their timing. |
+| [Appearance schedules](../../src/townlet/config/items_config.py) | Deadline, window, successful-spawn count, admission and retry rules. | Deferred initial batches, despawn-relative timing, expiry and the order of seeded draws. A `when` predicate alone cannot queue an attempt. |
+| [Interaction mode and duration](../../src/townlet/config/affordances_config.py) | Progress, conditions to continue, interruption and settlement. | Track the commitment (q13), the chosen participant and target. Settle each completed or interrupted commitment once. |
+| [Spawn quantity and intensity](../../src/townlet/config/effects_config.py) | How many instances to request and how strong an effect should be. Today both take literals. | Evaluate at the declared instant. Enforce type, range, capacity and failure behaviour. |
+| [Effects and delays](UAC.md#55-values-at-request-and-delivery) | Which values to capture, which to read at delivery, when to reapply or cancel and how to respond to refusal. | Keep the subject and pending operation distinct. Preserve deadlines, outcomes, ordering and cancellation on destruction. |
+
+The table states design obligations. The precise replacements for current
+fields remain engineering work. Build efficient plans for due operations.
+An indexed timer can execute an authored deadline without scanning every
+object on every tick. Apply the cost test above.
+
+### Inventory as a VFS library
+
+Take a stack of seven units and split off three into a second collection.
+In one possible library the author declares the unit count, the maximum
+stack size, which objects can merge and who may transfer them. A successful
+split leaves four on the original and three on the new object. If the
+author requires an all-or-nothing transfer and no destination is eligible,
+the original seven must remain available. Another library may allow
+partial transfers. Neither policy follows from the object type.
+
+In the extended design, select the source and destination by reference.
+Sum the weight of the destination's live members, using zero for an
+empty selection in this example. Check the author's carrying limit and
+permission to transfer. If the split needs a new object, bind it to the
+[creation result](UAC.md#65-creating-and-replacing-an-object). Apply
+the dependent writes according to the declared outcome. A second use
+is assigning queued tasks to a processor with a limit on outstanding
+work. The author chooses what state a split copies and how it affects
+wear, ownership and visibility.
+
+[Existing collections](../../examples/collections/README.md) hold
+item references. They support occupancy, counts and ordered iteration.
+Summing an arbitrary member field currently takes an accumulator and
+commands. The [OpenSpec inventory example](../../openspec/recovery/design-review.md#inventory-from-vfs-primitives)
+asks whether transfers can avoid enumerating every pair of slots.
+An impractical answer identifies a general selection or write problem.
+A built-in stack command would hide that problem from the next author.
 
 ## 3. A candidate catalogue of primitives
 
-> **Proposal (not decided, except where a ruling below covers a row: q11 object array, q12 bars,
-> q13 affordance):** the table sorts today's surface (and the planned pieces) by the tests in §2.
-> The status column says what is built; the verdict column is the proposal.
+The table separates delivery from the proposed classification of each
+operation. The rulings below and the [extended VFS design](VFS.md#experiment-values)
+settle who controls behaviour. The exact set of low-level operations
+needed to implement it remains open.
 
 | Area | Concept | Built today | Proposed verdict |
 | --- | --- | --- | --- |
 | Space | stratum family, topology, boundary, distance (STRATA.md) | Built | Primitive |
-| Space | arena: extent, walls, zones, placement (STRATA.md §2) | Built | Primitive |
+| Space | [Arena geometry and placement](STRATA.md#drawing-a-layout) | Fixed geometry and placement modes | Strata checks feasibility and resolves geometry. VFS supplies fixed inputs, selection rules and relative weights. |
 | State | variable: type, bounds, scope, lifetime, access, exposure, normalisation (VFS.md §3) | Built | Primitive |
 | State | Instanced group with fixed capacity ([VFS §9](VFS.md#9-variable-groups-and-instancing)) | Built in A44. One agent per world. | Primitive |
 | State | **Object** (a group instance) and **object array** (a bounded collection) | A44 implements named, bounded collections of item references on agents, affordances and items. See [VFS §9](VFS.md#9-variable-groups-and-instancing). | **Primitive (John's ruling)** |
-| State | Item group and matching behaviour in `items` | Built in A44 | Core |
+| State | [Items and their behaviour](UAC.md#64-inventory-as-an-authored-program) | Item groups and a specialised catalogue still coexist | Objects and references are general. Inventory and item policies are authored VFS. |
 | Expressions | operators, functions, domain errors (VFS.md §7) | Built | Primitive |
 | Expressions | reductions with `where:` and `empty:` (VFS.md §10) | Built in 0.2.1 for the world's one agent. Filtering across named groups and object arrays remains pending (q27). | Primitive |
-| Change | action writes, legality (`available_when`), named rule phases (UAC.md §4.4-4.5) | Built | Primitive |
-| Change | timed effects with scope and budget (UAC.md §5) | Built | Primitive (timing and budget need runtime support) |
+| Change | action writes, legality (`when` and `available_when`), named rule phases (UAC.md §4.4-4.5) | Built | Primitive |
+| Change | [Timed effects](UAC.md#55-values-at-request-and-delivery) | Scoped effects with fixed reapplication modes and budgets | General scheduling, identity, cancellation and capacity enforcement support authored VFS policies. |
 | Change | affordance: a brainless group an agent acts on, with multi-tick progress (UAC.md §4.6; its costs became `requires` conjuncts and commands in #121) | Built | Template, with multi-tick progress the primitive part (q13) |
-| Endings | terminals, success and failure (UAC.md §4.7) | Built | Primitive |
-| Reward | drive terms: step, terminal, potential, intrinsic (UAC.md §4.8) | Built | Primitive |
+| Endings | events and ordered stops ([UAC](UAC.md#47-facts-and-stopping)). Measures express success or failure | Built | Primitive |
+| Reward | [BAC](BAC.md) binds the drive. VFS defines delivery and the learner configures novelty | Built | Primitive |
 | Mind | brain slots, learner (BAC.md §2) | Built | Primitive |
 | Mind | bindings of brains to agents (AGENTS.md §4) | Target | Primitive |
 | Experiment | [Episode measures](../config-schemas/measures.md) (EXPERIMENTS.md §3) | Built in 0.2.1 | Primitive |
-| Experiment | evolution operators (EXPERIMENTS.md §6) | Target, not decided | Primitive (users can't write Python, so the box must hold them) |
+| Experiment | Evolution operators ([Experiments](EXPERIMENTS.md), q21) | Decided for after per-brain learners | Tournament or truncation selection, elites, weight-noise mutation and declared-measure fitness. CAC can schedule the generation boundary (q50). |
 
 These examples show which parts of each concept an author can already compose.
 
@@ -122,17 +242,7 @@ These examples show which parts of each concept an author can already compose.
 | --- | --- | --- |
 | **Inventory** with pickup, use and drop | [Pack declarations](../config-schemas/items.md#inventory-management) select objects, name programs, check predicates and state what changes. | A collection, selection, membership edits, spatial placement, ordinary writes and optional removal. No verb or member name is reserved for inventory. |
 | **Needs with decay** (the bars vocabulary: per-move and per-interact rates, `recovery`, `lethal_*` bounds, cascades that fire below a threshold) | `config/bars_v2_config.py`; cascades and modulations lowered in `vfs/vtc.py`. *Landed since (#121):* the `bars` family is deleted from core (`universe/declarations.py:23-29`, 00f971ec); packs write the rates and cascades as `rules` and the lethal bounds as `terminals` by hand (`configs/default_curriculum/rules.yaml`) | bounded variables, per-tick and per-action rule writes, and terminals. The `std/needs` template that gives the vocabulary back (q12) is *not built* |
-| **Opening hours** | An `available_when` conjunct such as `time_in_window(tick, 9, 17)` | The active level's `day_length` supplies the period (q32). |
-
-Weight and stack splitting are author policies. Before proposing a template,
-check that it can express the required constraints, including what happens
-when there is no room for another instance.
-
-> **Open question for John:** is an object array a member of a group (an agent's `bag`), a group of
-> its own with an owner reference, or either? VFS.md §9.2 sketched items with an `owner:
-> villager_ref` and `count_over(bread, where: owner == self)` as the "has item" test. Your ruling
-> names the object array as the primitive, which reads as the first form. The two differ in how
-> order, capacity and the token layout work.
+| **Opening hours** | An `available_when` conjunct such as `time_in_window(tick, 9, 17)` uses the active level’s period (q32). | An [authored VFS clock](#clocks-and-dates) and an availability predicate. |
 
 > **John's ruling (12 Dec 2026, CHANGES.md q11):** An object array starts as a member of a group (an agent's `bag`); an object array as its own group with an owner reference is a later template.
 
@@ -154,7 +264,12 @@ when there is no room for another instance.
 > **Proposal, decided (molecule ruling and q14, below):** a template is a named, versioned,
 > inspectable config fragment that expands to primitives at compile time.
 
-Properties it must have:
+Only the experiment may [enable an advanced operation](../../openspec/recovery/design-review.md#advanced-primitives-and-explicit-enablement).
+Check after expanding all dependencies, including bundled templates.
+Report each missing opt-in, which declaration needs it and how to enable
+it. A template cannot grant itself permission.
+
+A template has the following properties.
 
 - **Explicit.** A pack selects a template by name and version. Nothing is applied unless named,
   so a template is never a hidden default.
@@ -164,20 +279,29 @@ Properties it must have:
 - **Hashed as expanded.** Identity covers the expanded values, not the template's name, so two
   packs that expand to the same world have the same world identity, and a template upgrade that
   changes a value changes identity.
-- **Overridable by writing.** Overriding a field means writing it in the pack; the expansion
-  records which values came from the template and which the author wrote.
+- **Explicit overrides.** Record which values came from the library and
+  which the author supplied. A level may override a constant for an
+  already level-scoped product. A shared product needs
+  [explicit level specialisation](COMPILER.md#constants-and-level-overrides)
+  before a level can change its inputs, including indirect dependencies.
 - **No new semantics.** A template can only produce declarations the compiler already accepts.
   If a template needs a new capability, that capability is a primitive and goes through the
   pillars first.
-- **Parameterised, not programmable.** Templates take declared parameters (a name, a capacity, a
-  rate). They have no loops or conditionals of their own beyond what expansion of a list needs;
-  users never write Python and template authors don't either.
+- **Typed parameters and local names.** A library can declare a pure VFS
+  predicate with typed inputs and result. A worker and a machine can
+  each supply their own start and period. Resolve local names in the
+  defining scope. A caller's variable named `start` cannot silently
+  replace a library's `start`. Keep draws, writes and scheduled work
+  explicit in the expanded declarations. Expansion needs no general
+  programming language or Python hooks.
 
 > **John's ruling (12 Dec 2026, molecules):** these properties stand as the definition of a
 > molecule. "No new semantics" is the ruling that a molecule is made only of atoms; "Parameterised,
 > not programmable" is the ruling that users write libraries of primitives in markup, never
-> Python. Molecules expand at compile time, so they cost nothing at run time; the expanded atoms
-> are what the compiler lowers to tensors.
+> Python. Molecules expand at compile time. The compiler lowers their atoms to tensors.
+
+Expansion itself adds no per-tick dispatch. The expanded declarations
+still incur storage, evaluation, publication and learning costs (§2).
 
 ### 4.1 The standard library (target, not built)
 
@@ -208,22 +332,18 @@ Candidate first templates, chosen by what the reference experiments need:
 | --- | --- | --- |
 | `std/job` | an affordance (or brainless group plus action) that trades one variable for another | Schoolyard |
 | `std/bed` | an affordance that restores a variable over ticks | Schoolyard |
-| `std/needs` | bounded variables with per-tick decay, rule writes and an optional failure terminal | Schoolyard, the survival demonstration |
-| `std/inventory` | an object array on the agent group, pick-up / use / drop actions, a capacity rule | demonstration pack's items levels |
+| `std/needs` | bounded variables with per-tick decay, rule writes and an optional stop and a separate measure | Schoolyard, the survival demonstration |
+| `std/inventory` | an object array on the agent group, pick-up / use / drop actions, a capacity rule | packs with authored collections |
 | `std/starter/*` | brain, learner, evaluation and run values (EXPERIMENTS.md §5.3) | every experiment |
 
-Templates are how the 20-minute target (EXPERIMENTS.md §1) is met: the Schoolyard pack's 159
-lines and 200 values today (REFERENCE_EXPERIMENTS.md §1) would shrink to a few template
-selections plus the values that make this experiment different.
+Templates and starters may help meet the [20-minute authoring target](HLD.md#11-three-users).
+The original Schoolyard counts describe an older sketch. Time an author
+building and changing a working pack before claiming a saving.
 
-> **Open question for John:** where does the library live: in the repo beside `configs/`, as a
-> separate package, or both (a core set shipped with the compiler, others installable)?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q14):** A versioned, namespaced standard library (`std/inventory@1`) ships in the repo, and packs may define local templates, namespaced to the pack and hashed as expanded.
-
-> **Open question for John:** can a pack define its own local templates, or only use the library?
-
-> **John's ruling (12 Dec 2026, CHANGES.md q14):** A versioned, namespaced standard library (`std/inventory@1`) ships in the repo, and packs may define local templates, namespaced to the pack and hashed as expanded.
+q14 calls for a versioned, namespaced standard library in the repository
+and pack-local libraries. Hash the expanded declarations. The name
+`std/inventory@1` illustrates this convention. Its contents remain to be
+built.
 
 > **John's ruling (12 Dec 2026, molecules):** the `std/` library is Hamlet's own molecule
 > library, and a pack's local templates are a user-written molecule library; both follow the
@@ -253,14 +373,14 @@ selections plus the values that make this experiment different.
 | Pillar | Consequence |
 | --- | --- |
 | VFS | object and object array become first-class state; reductions run over them (VFS.md §9-10) |
-| UAC | inventory, needs and opening hours move toward templates; UAC keeps only primitives (UAC.md §6-7). *Landed since (#121):* needs and opening hours have left core and are written by hand as rules, terminals and `available_when`; their templates are not built |
-| Compiler | a template expansion stage before parsing families, with source maps that survive expansion (COMPILER.md §12) |
-| BAC | starters are templates for brain and learner; the brain pipeline's action filters (BAC.md §3) are primitives |
-| Strata | unchanged: space is already a small set of primitives |
+| UAC | Authors can write needs and opening rules directly. The old fields are gone. The [window helper and display](STRATA.md#9-time) still depend on a level period. Inventory, needs and clock libraries must expand to ordinary VFS. |
+| Compiler | Bind names and check structure, then [expand templates](COMPILER.md#124-template-expansion-target-not-built) with definition and use sites intact. Check opt-ins on the full expansion. Resolve fixed inputs before validating concrete values and allocating storage. The stage boundaries remain open. |
+| BAC | Starters supply brain and learner declarations. The [filter step](BAC.md#filters-choices-and-evidence-of-a-decision) enforces the author’s preferences and vetoes according to the declared rules. |
+| Strata | Supply geometry, movement and visibility queries for authored conditions. Preserve [time as a VFS definition](STRATA.md#9-time). |
 
 ## 6. Open questions for John (collected)
 
-1. **Decided 12 Dec 2026 (John accepted the lean): the primitive test stands: a primitive needs its own compiler semantics and cannot be expressed by composing others.** (CHANGES.md q10) Was: Is the primitive test in §2 the right one?
+1. **Historical q10, extended by the [20 December amendment](OPEN_QUESTIONS.md#authorship-and-collections).** **Decided 12 Dec 2026 (John accepted the lean): the primitive test stands: a primitive needs its own compiler semantics and cannot be expressed by composing others.** (CHANGES.md q10) Was: Is the primitive test in §2 the right one?
 2. **Decided 12 Dec 2026 (John accepted the lean): an object array starts as a member of a group (an agent's `bag`); an object array as its own group with an owner reference is a later template.** (CHANGES.md q11) Was: Object array: a member of a group, its own group with an owner, or either?
 3. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): bars become a template over rules, not a primitive.** (CHANGES.md q12) Was: Bars: template over rules, or primitive?
 4. **Decided 12 Dec 2026 (John accepted the lean): an affordance is a template over a brainless group, custom actions and legality; multi-tick progress (commitment over several ticks, refunds on interruption) is the primitive part.** (CHANGES.md q13) Was: Affordance: primitive, or template with multi-tick progress as the primitive part?

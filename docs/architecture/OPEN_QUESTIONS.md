@@ -1,13 +1,11 @@
-# Hamlet open design questions: one list for rulings (11 Dec 2026)
+# Hamlet design decisions
 
-**In the repo, 13 Dec 2026.** This list and [CHANGES](CHANGES.md) are Hamlet's decisions log. The
-other documents in `docs/architecture/` cite rulings by these numbers (q1 to q66). A ruling
-changes only by a new entry here, in John's words, never by a merged PR. Section 13 Dec below
-records the rulings made after the reconcile of the 66 against main 00f971ec.
-
-Numbers are CHANGES.md's. 61 questions in all: 56 from CHANGES.md, three found inline in the
-documents but missing from its list (57 to 59, marked *new*), and two follow-ups to John's
-molecule ruling (60, 61, group G).
+Start with the [recovery decisions](#recovery-decisions) for the amendments
+to q1–q66 and the [outstanding choices](#choices-for-the-owner) for questions
+that would change an experiment. [CHANGES](CHANGES.md) retains the original
+numbering and reasoning. The original entries below are dated. Later rulings
+change only the points they address. A merged change can establish behaviour
+without revising the design.
 
 **Status, 12 Dec 2026: all 66 questions decided** (62 to 66, found late, in group H). John accepted both proposals (55, 56), all 23 [OBVIOUS]
 defaults in group B, my leans in groups C, D, E and F, the two group G defaults and the five
@@ -80,7 +78,7 @@ Leftover parts not covered by the accepted defaults (still open):
 - **Accepted 12 Dec 2026.** q15: may operator config live outside the pack? (Lean: yes, since it describes the machine rather than the experiment, with every value recorded in the run record.)
 - **Accepted 12 Dec 2026.** q18: remove the affordance and item hidden defaults before the hash move, or with it? (Lean: with it, so packs break once.)
 - **Accepted 12 Dec 2026.** q22: add an A-against-B pair and an items-and-effects experiment to the yardstick? (Lean: yes to the pair.)
-- **Accepted 12 Dec 2026.** q25: a compile-time advisory channel for "looks wrong but may be intended", or all in `check`? (Lean: all in `check`, so `compile` only accepts or refuses.)
+- **Accepted 12 Dec 2026.** q25: a compile-time advisory channel for "looks wrong but may be intended", or all in `check`? (Lean: all in `check`, so `compile` only accepts or refuses.) **Timing revised on 20 December.** See [q25 during recovery](#recovery-decisions).
 - **Accepted 12 Dec 2026.** RUNTIME.md §14 q1: should the world roster stay a separate file from `run.identity.worlds`? (Lean: no, keep it in the run.)
 
 ---
@@ -338,7 +336,7 @@ for the implemented group and selector contract.
 
 This implementation note applies the 20 December clarification of q10 and
 q11 to [A44 §2.4](../design/a44-groups-and-capacity.md#24-membership-and-bag).
-Authors must be able to build inventory from general VFS primitives. A library
+Authors must be able to build inventory from general VFS primitives. A [VFS library](#what-belongs-in-a-vfs-library)
 may package those declarations for convenience. The author can edit, replace
 or omit the library. It adds no engine behaviour.
 
@@ -348,3 +346,139 @@ that resolves the gap.
 
 [The authoring test](PRIMITIVES.md#2-what-a-primitive-is) applies to the
 language, examples and any future libraries. The author needs no Python.
+
+## Recovery decisions
+
+**20–21 December 2026.** These entries index the decisions in the
+[OpenSpec recovery reviews](../../openspec/recovery/README.md). The linked
+decisions supply the wording and qualifications. A numbered ruling and
+a recovery review can both apply. The review examples, suggested syntax,
+benchmarks and alternative implementations are illustrative.
+
+| Earlier ruling or topic | Decision to carry forward |
+| --- | --- |
+| Scope and timing · q1, q22, q54 | [Restore lost outcomes and fix current defects](../../openspec/recovery/README.md#where-recovery-ends). Recover automatic advance and retreat for one learner before exit. The [first milestone after recovery](../../openspec/recovery/README.md#first-milestone-after-recovery) adds a second worker by configuration at fixed world count with a shared brain. Keep the full rivalry example and separate networks in scope. |
+| Composition · q10–14, q60–61 | Apply the [authorship amendment](#authorship-and-collections) to effort and repeated cost. Prefer VFS definitions, preserve permissions, seeded draws, timing, masking and validity, and require [explicit enablement](../../openspec/recovery/design-review.md#advanced-primitives-and-explicit-enablement) by the experiment even for bundled libraries. |
+| Diagnostics · q25 | [Warn as soon as the facts permit](../../openspec/recovery/bac-review.md#when-should-the-author-see-a-warning). Report predictable consequences at compilation and selected preflight. Qualify sampled findings in `check`. Preserve deliberate expensive experiments within technical and authored limits. Invalid settings still fail. |
+| World, payment and judgement · q3, q16, q19, q40, q59 | [UAC supplies facts and stopping predicates](../../openspec/recovery/uac-review.md#decisions-from-the-walkthrough). [BAC owns reward](../../openspec/recovery/bac-review.md#reward-functions-belong-to-brains) expressed through VFS. Keep novelty configuration with the learner. Separate delivered reward, training targets and optional measures. An event can be reported without ending anything or implying a winner. |
+| Acting and learning · q4, q9, q41, q44, q64–66 | Keep the fixed pipeline. Distinguish [models, brain copies, teachers and learners](../../openspec/recovery/bac-review.md#decisions-to-preserve). Support rule-only policies, optional beliefs and foresight, addressed signals, explicit memory ownership and component training. Hard vetoes constrain exploration. Only an authored legal default that passes them can act. A student can imitate proposals and executed actions with separate weights. Observed consequences attach to execution. |
+| Space · q30–33, q62–63 | [Discrete lines and direct control belong in core](../../openspec/recovery/strata-review.md#what-belongs-in-the-design). Paths can trigger rules between decisions. Declare location or aspatial participation explicitly. Network space is extended. Keep continuous walls and mixed axes deferred on their existing terms. Use actual [representation limits](../../openspec/recovery/design-review.md#spatial-dimensions-without-a-fixed-ceiling). |
+| Sharing · q17, q35, q49 | [A standalone experiment](../../openspec/recovery/compiler-review.md#decisions-from-this-review) preserves inspectable expanded declarations. Keep the original fixed and identify editable forks. A declared teaching input may receive compatible lessons later. Record which lessons arrived and the intervention. |
+| Assessment · q20, q29, q56 | Keep publication at experiment scope. Allow a [labelled information comparison](../../openspec/recovery/vfs-review.md#what-did-the-worker-learn) across independently admitted checkpoints with the physical problem, inputs, protocol and measure matched. Keep practice and validation separate from final evidence. |
+| Execution · q34, q36, q45, q47, q51, q55 | [Preserve episode continuation](../../openspec/recovery/execution-review.md#decisions-from-this-review). The wider design includes completed-tick saves, continuing worlds, typed external events, trial sets and validation selection. A continuing world can advance a reward ramp by ticks or VFS-defined events. Keep fixed terms, rescoring evidence and an independent progress measure. A developer must be able to continue training through their own plugin. |
+| Visualisation | [Six decisions](../../openspec/recovery/visualisation-review.md#decisions-from-this-review) cover following real training, separate human demonstrations, restricted standalone replay, spatial exploration, frozen-brain questions and authored sensors. [Recovery scope](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff) identifies the subset due before exit. |
+
+### Clocks and dates
+
+**Owner clarification, 21 December 2026 · q10, q32, q46 and q62.**
+
+The author builds time of day and dates from ordinary VFS primitives.
+A likely convenience is a **VFS library**, written in the same declarations
+available to authors. No calendar-specific implementation belongs in Python.
+The performance goal is for compiled VFS to serve this use directly.
+Investigate repeated cost in compilation and execution before considering
+a missing general operation. No library name, calendar convention or
+performance figure is decided.
+
+The engine supplies the decision tick. Authors define time of day,
+operating windows and progress in VFS at the appropriate scope. The
+runtime can execute a compiled timer efficiently. The author determines
+what advances, interrupts and completes the work. Preserve existing
+timing, observations and reproducibility when changing the interface.
+See [the clock example](PRIMITIVES.md#clocks-and-dates), [today’s
+wiring](STRATA.md#9-time) and the [history of the split](CHANGES.md#time-in-vfs).
+
+q32 chose the period source for the existing `time_in_window` helper.
+q46 and q62 specify where the current level settings live and how to
+classify edits. Those decisions still explain the format. A calendar
+composed from VFS needs no level switch. Keeping time is independent of
+scheduling delayed work, ending an episode or advancing a curriculum.
+
+### What belongs in a VFS library
+
+**Owner clarification, 21 December 2026 · q5, q10–14.** Inventory is the
+reference example. An object is a group instance. A collection is a
+bounded member holding references. The author defines ownership,
+eligibility, carrying limits, stacking, splitting, sorting, transfer,
+use and disposal. A supplied library and a user library have exactly the
+same operations available as a hand-written pack. Each can be replaced
+by its visible expansion.
+
+The earlier acceptance of items as entities concerns the ability to
+represent an object. It grants no special status to an item catalogue,
+item-specific timers or inventory commands. Preserve capabilities
+when replacing the [current specialised paths](UAC.md#64-inventory-as-an-authored-program).
+[The general VFS rule](../../openspec/recovery/design-review.md#prefer-vfs-for-definitions)
+also covers the values, conditions and transformations in spawning,
+interaction and effect programs. See [which settings belong in VFS](PRIMITIVES.md#which-settings-belong-in-vfs)
+and [how the item system arose](CHANGES.md#items-and-inventory).
+
+### Experiment values and level overrides
+
+**Owner decision, 21 December 2026 · q10–18, q35, q46, q51 and q62.**
+Authors must be able to implement any experiment state value in VFS.
+World settings should generally accept VFS definitions, including
+constants where the compiler needs a fixed value. The same principle
+applies to each brain’s reward and teaching weights. If the author
+cannot extend a clock into a shift system without Python, find the
+missing [primitive or connection to a consumer](VFS.md#experiment-values).
+The engine remains responsible for enforcing types, access, isolation
+and the timing of reads and writes.
+
+**A level may override a pack constant for a level-scoped product.**
+If the change would also specialise a shared product, require an explicit
+declaration that the product varies by level. Trace indirect dependencies
+too. Refuse an undeclared split and identify the affected uses. Never let
+compilation order select a value. Show the effect on geometry, layout,
+identity and transfer before launch. This concerns compilation. It gives
+no new authority to edit a definition during a run. Existing field
+restrictions still apply. In particular, q29 keeps [exposure](VFS.md#44-experiment-wide-exposure-and-per-observer-masks)
+at experiment scope even when a level specialises a related capacity.
+
+See [constant resolution](COMPILER.md#constants-and-level-overrides)
+and the [OpenSpec examples](../../openspec/recovery/compiler-review.md#level-overrides).
+The [compiler quality pass](COMPILER.md#compiler-quality) describes how
+to support this design. Declaration syntax and the choice of optimisation
+algorithms remain engineering work.
+
+## Choices for the owner
+
+These are questions about supported experiments. They do not change
+existing behaviour. The recommendations below are proposals. Inventory,
+calendars and other [VFS definitions](#what-belongs-in-a-vfs-library)
+already have direction.
+
+### Evaluation and participant decisions
+
+- **Transferred policies and unseen cases.** Should an operator be able to
+  require a comparison to refuse a pair when training exposure anywhere
+  in the donor chain is unknown or overlaps the evaluation? I recommend
+  preserving descriptive pairs while withholding an unseen-case claim
+  unless the relevant history is disjoint. [The existing decision](../../openspec/recovery/execution-review.md#choose-which-save-to-test)
+  requires fresh evidence for that claim. It leaves donor admission open.
+- **Successor values under a hard veto.** When the highest-scoring legal
+  successor is forbidden by the acting brain, may an author train a value
+  estimate for the unrestricted policy too? I recommend valuing only
+  permitted choices for the constrained policy. An unrestricted learning
+  objective would need an explicit declaration. [The veto ruling](../../openspec/recovery/bac-review.md#when-a-rule-insists-on-a-forbidden-choice)
+  settles action selection, including exploration.
+- **A world with no remaining actors.** If the last participant leaves and
+  no world stop fires, should a world be able to keep advancing its rules
+  and pending work without decisions? I recommend allowing this when the
+  author defines how the world proceeds and ends or receives another actor.
+  Otherwise diagnose the missing policy. [Participant departure and world
+  closure](../../openspec/recovery/uac-review.md#3-define-stopping-conditions-through-vfs)
+  already have distinct meanings.
+
+### Later learning choices
+
+- **Changing lessons.** Which earlier experiences can [remain in
+  replay](CAC.md#scheduled-reward-changes) after a task change? I
+  recommend declaring eligibility and how priorities and scaling history
+  respond, while preserving the original payments and draws. A new
+  score alone cannot answer whether an old lesson still applies.
+- **Sharing live weights.** May independent learners update the same
+  model while it is in use? I recommend one accountable updater per
+  live parameter set initially. [Several copies sharing initial
+  weights](BAC.md#43-binding-and-scoping) and a single shared learner
+  remain distinct cases.

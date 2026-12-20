@@ -27,8 +27,10 @@ teaching goal. A loss alone proves little about that goal.
 | What do I want to know? | Authored [measures](../../docs/architecture/EXPERIMENTS.md#3-measures) | The perspective, eligible population and reading, with a scoring rule only when judging results |
 | How does the learner update? | BAC and the trainer | Optimisation, learning objectives, their weights and the transformation of the training target |
 
-VFS supplies the common language for definitions. Strata supplies space,
-movement and clocks. The compiler checks the declarations together.
+Strata supplies geometry and resolves movement. The runtime supplies
+the exact decision tick. Authors use VFS to define [clocks, dates,
+operating windows](vfs-review.md#one-clock-many-schedules) and progress.
+Delayed work needs no calendar. The compiler checks how these rules fit together.
 A viewer must be able to trace a result without leaking spectator
 information to a worker.
 
@@ -42,10 +44,10 @@ the usual benefit of potential shaping, which can otherwise help learning
 without changing which policy is optimal.
 
 The historical name **Drive as Code** came from an early experiment in
-expressing reward through VFS primitives. That approach became common
-across Hamlet. The [December UAC document](../../docs/architecture/UAC.md#48-drive-dac-is-a-uac-surface)
-still puts reward inside world rules. In the recovered design the brain
-owns its reward function. The [runnable example](examples/schoolyard/learning.yaml)
+expressing reward through VFS primitives. An earlier design grouped
+reward with world rules. [UAC now supplies committed facts](../../docs/architecture/UAC.md#48-payment-at-the-brain-boundary).
+BAC binds each brain’s reward function to those facts through VFS.
+The [runnable example](examples/schoolyard/learning.yaml)
 uses the `drive` declaration accepted by 0.2.1. Grouping declarations in
 one file cannot confer per-brain control on that release.
 
@@ -138,7 +140,10 @@ If members can leave, retain enough history to answer the question.
 Report an empty population according to the declared rule.
 
 - **Alive** might mean positive health, continued membership or another
-  authored condition. A world need not have health at all.
+  authored condition. A world need not have health at all. Any
+  [authorised consumer](../../docs/architecture/VFS.md#4-access-control-and-exposure)
+  with the necessary inputs can use the predicate. Calling it `alive`
+  triggers no action, payment or publication.
 - **Mobile** could mean able to change position now. A worker who stood
   still by choice could still move. On a wrapped line a [legal full lap](strata-gap-analysis.md#passing-the-job)
   consumed health and left the worker at the same coordinate.
@@ -223,6 +228,12 @@ interrupted. Preserve the facts needed to distinguish these events.
 | Continue | Whether commitment persists, what each elapsed tick costs and what can interrupt progress |
 | Settle | When to pay, release a reservation or refund a deposit exactly once |
 
+Today [`INTERACT`](../../docs/architecture/UAC.md#46-affordances)
+takes the first available offer in authored order that passes `requires`.
+Keep that option. The [target design](schoolyard.md#choosing-a-target-in-one-decision)
+also lets an author give the actor a choice of operation and target
+in a single decision.
+
 Q13 treats a named interaction such as a bed as a composition of a
 passive group, available actions and conditions. The reusable need is
 tracking a commitment across ticks. [The interrupted shift](uac-gap-analysis.md#an-interrupted-shift)
@@ -235,6 +246,22 @@ the actor stays in place and requiring a fresh choice each tick are
 different experiments. An older name, `dual`, cannot tell us which an
 author intended. Requiring a second decision merely to select a target
 can change a game when the window closes on the next tick.
+
+**Design amendment · 21 December 2026.** Apply the [experiment value
+rule](design-review.md#experiment-values) to each step above. Change a
+job from three uninterrupted ticks to a quantity of work. One author
+uses live energy to set the rate, another saves the starting rate, and
+a third pauses work at the end of the shift. Preserve the participant,
+target, elapsed ticks, actual progress and interruption reason separately.
+The author can complete, refund or release once on the chosen outcome.
+Two interrupted attempts cannot be reported as a completion by adding
+their elapsed ticks.
+
+If two workers claim the last place, distinguish an intended target,
+eligibility, each request and the resulting allocation. Use a declared
+VFS policy over eligible contenders. Preserve any tie-break draw. The
+author decides whether to share, wait or refuse. Settlement, measures
+and the permitted readers must agree on what happened.
 
 ### Follow an object past its owner
 
@@ -253,6 +280,71 @@ path to it can still consume capacity. Check each outcome independently.
 also tests whether a printer can create a ticket for an inbox when
 there is no space on the floor.
 
+The design separates identity allocation from placement. Give the author
+the new subject or an explicit refusal, including capacity exhaustion.
+Let a VFS inventory library move three units out of a stack of seven
+subject to its chosen mass, reference and destination rules. When the
+author requires the whole transfer to succeed, failure must leave all
+seven and no partial credit at the destination. The same typed selection,
+filtered reduction, empty result and dependent writes serve a queue.
+
+Define arrivals, expiry, cooldown and retries in VFS. Two objects of
+the same type can have independent replacement deadlines. An author
+can also choose one shared request. Distinguish a blocked first arrival
+from a later retry and a committed creation. Preserve draw site, owner
+and order within the world. The engine may index pending work by deadline.
+
+### Authoring retries and placement candidates
+
+**Owner decision · 21 December 2026 · WO6.** The [current repair](vfs-remediation.md#retry-timing-and-candidate-count)
+keeps periodic retries on their declared interval and requests one random
+placement candidate for a single scheduled replacement. The target VFS
+design must let authors write both rules themselves, vary either one
+independently and supply alternatives without changing Python.
+
+#### When to retry
+
+Authors SHALL be able to compute the next deadline after a refused
+request in ordinary VFS using the attempt tick, reason and permitted
+state. Waiting one period and retrying next tick are two possible
+expressions. An author can choose a different delay for a full group.
+
+#### How many candidates to try
+
+Authors SHALL be able to compute a bounded candidate count in VFS
+independently of the initial batch and the number of objects requested.
+An author can explicitly bind two counts to a shared definition. No
+implicit link follows from the initial quantity. One replacement stops
+on its first success or when it runs out of candidates. Each actual
+refusal counts once.
+
+#### Changing either rule independently
+
+One replacement is due at tick 5. Placement reaches a full group that
+refuses every candidate. Use a period of five. The table shows the
+outcome of the first request with the same starting state in all cases.
+
+| Authored deadline after refusal | Candidate limit at tick 5 | Group refusals at tick 5 | Next attempt |
+| --- | ---: | ---: | ---: |
+| Attempt tick plus period | 1 | 1 | 10 |
+| Attempt tick plus period | 3 | 3 | 10 |
+| Attempt tick plus one | 1 | 1 | 6 |
+| Attempt tick plus one | 3 | 3 | 6 |
+
+The refusal of three candidates schedules one retry for the request.
+If the first candidate succeeds instead, admit one object, draw no
+unused candidates and leave no retry. Require the same results for
+handwritten VFS and an expanded VFS library. Check the next draw,
+the recorded counts, the restored deadline at a supported save boundary
+and the unchanged state and draws of an unrelated world. Keep geometry,
+authority, capacity and draw isolation under engine control.
+
+Also vary both rules within one run. For example, let a worker try up to
+three positions according to its remaining search budget. After refusal,
+retry a full store at its next opening and an occupied position next tick.
+The pack supplies the budget, opening time and response to each reason.
+Authors must be able to write new policies beyond the four examples.
+
 ### Follow a temporary effect
 
 Start two identical tools and put a visible effect on only one. Swap
@@ -265,6 +357,14 @@ and expiry separately. The author may want to charge for attempting
 an effect or only for a successful application. When a declared budget
 is full, the outcome of that attempt matters. A timer alone cannot
 say which application succeeded or who received it.
+
+Duration, intensity and creation quantity should all accept typed VFS
+values. Check counts, ranges and finite results at the receiving field.
+Bind a named subject by its typed identity. Distinguish deliberate row
+selection. A delayed action can capture the amount at scheduling or read
+it again at delivery. Preserve cancellation, order and the intended
+instance across supported saves. Slot reuse must never redirect it.
+See the [current command limits](../../docs/architecture/UAC.md#55-values-at-request-and-delivery).
 
 ## What belongs in the recovery decision
 

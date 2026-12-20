@@ -1,301 +1,228 @@
 # Townlet (Hamlet): High-Level Design
 
-Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
-Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
-[OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
-
-File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since* notes
-mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree, the note is
-current.
-
-This is the top of the architecture tree. Where a document in this set and `README.md`
-disagree about what ships, README wins; where either disagrees with `src/townlet/`, the source
-wins. Every document in the set separates what is **built** from what is **target design**, with
-a status table near its top and `(target, not built)` on target headings. Undecided points are
-marked `> **Open question for John:**` or `> **Proposal (not decided):**`.
-
----
+**21 December 2026 · Recovery implementation `2ce7dbc0e27`.** This chapter
+describes the recovery branch. See the [README](../../README.md) for release
+status. The [decision log](OPEN_QUESTIONS.md#recovery-decisions) links the
+numbered rulings to later owner decisions. Use those decisions for intent,
+and the implementation and tests for what a revision actually does.
+A proposal or an example alone settles neither question.
 
 ## 1. What Hamlet is for
 
-Hamlet (package `townlet`) is **a kit for building any deep-RL experiment out of declared
-primitives and comparing it against another of similar design**, without writing Python. A world,
-a mind and an experiment are written as YAML, compiled into one frozen, hash-stamped artifact and
-run on PyTorch tensors.
-
-The motivation, in John's words: watching the Stellaris developers "flail around when they have
-a perfect (admittedly complex) DRL problem to train on". The strategic intent: "give game
-designers and high school students a way to play around with DRL without having to learn
-Python".
+Hamlet (Python package `townlet`) lets an author describe a world, a mind
+and an experiment in YAML. The compiler turns the pack into a frozen,
+identified `CompiledUniverse`. The runtime uses batched PyTorch tensors to
+run the experiment. Authors can change what a policy sees, what it can
+do, what it learns from and how they judge the result.
 
 ### 1.1 Three users
 
-| User | What they want | What it asks of the design |
-| --- | --- | --- |
-| **Students and game designers** | "Just declare an agent, health, money, tiredness and then give them a job and a bed." End state: a web front end that writes the configs, so "a kid in year 10 could literally make that and then get into AI before they realise it's just maths". | No Python anywhere; short packs through templates (PRIMITIVES.md); every diagnostic located and readable, so a front end can show it. The front end is a downstream consumer of the schema and the compiler's diagnostics, not designed here. |
-| **Professional game developers** | Build "the lightest possible version of Stellaris", pre-train, then plug the model into the real game for further training. Hamlet provides a guide, not an integration layer. | A stable observation/action contract and an export path (EXPORT.md). |
-| **Pro/am researchers** | Try a throwaway idea without setting up an environment. "Zero setup means take 20 minutes to write out a config and then send it." | Declared measures, side-by-side comparison and reproducibility (EXPERIMENTS.md). |
+The [audience decisions](../../openspec/recovery/README.md#who-hamlet-is-for)
+give us three ways to judge the design.
 
-The **20-minute budget** is the concrete authoring target. Today the high-school pack takes 16
-files and about 159 lines, mostly training machinery rather than world
-(REFERENCE_EXPERIMENTS.md §1).
+| Audience | What a good result lets them do |
+| --- | --- |
+| Gaming enthusiasts and ML fans, including students | Invent a mechanic, train an agent, watch it do something unexpected and change one rule without programming. The planned web editor uses the same declarations and diagnostics. |
+| Game developers | Model the decision that matters, pre-train a brain and continue training it from experience in the real game. The developer owns the plugin. Hamlet owes a trainable model and a documented [interface](EXPORT.md#scope). |
+| ML researchers | Describe different experiments, reproduce trials and compare results. Keep this longer-term use possible. Research adoption is outside the recovery criteria. |
+
+The **20-minute authoring target** is an ambition. The early
+[reference sketches](REFERENCE_EXPERIMENTS.md) counted files and lines.
+To assess the target, observe someone creating, running and explaining
+a change. Compilation alone cannot measure authoring time.
 
 ### 1.2 Design rules
 
-- **The design test:** can someone express this in a config pack? If only by editing Python, that
-  is a product defect, not a shortcut. The engine never branches on a variable's name.
-- **No hidden defaults.** Every setting lives in exactly one of three tiers: a **define** ("just
-  the physics of the world"), **operator config** ("stuff you probably shouldn't change but might
-  anyway") or **user settings**. A tier attaches to each field (q15). The tier mechanism is not
-  built; EXPERIMENTS.md §5 and COMPILER.md §11 hold the design and the mapping.
-- **No built-in survival.** An experiment declares "what are you measuring and what are you
-  calling done". On a 0-D stratum with one meter called `zyjkl` there is nothing to survive.
-- **Primitives in core, value-add in templates.** Core is a small language; conveniences such as
-  an inventory are templates built from it, like C and its standard library (PRIMITIVES.md).
-  John's ruling (12 Dec 2026): a template (his proposed name, a molecule) is made only of
-  primitives (atoms); users write libraries of them in markup, never Python, and anything they
-  cannot build is a gap in the primitive library.
-- **No backward compatibility yet.** John's policy (12 Dec 2026): "we start worrying about
-  backwards compatibility when we have a working product that people are using". Until then a
-  breaking change to packs, hashes, checkpoints or the schema is made in one step, with no
-  migration path, shim or old-version support; packs are updated alongside it.
-- **The demonstration world is not the product.** `configs/default_curriculum` (the survival
-  town) must be authored like any user's pack; its content must not harden into the framework.
+- **Authors use primitives without code.** The demonstration curriculum
+  and an author’s own pack use the same language. Libraries expand visibly.
+  Only the experiment can enable advanced operations. No special variable
+  name, inventory convention, sharing rule or survival objective may
+  determine engine behaviour. [Inventory](PRIMITIVES.md#inventory-as-a-vfs-library)
+  and [calendars](PRIMITIVES.md#clocks-and-dates) illustrate how a VFS
+  library gives authors reusable rules. The [current item subsystem](UAC.md#64-inventory-as-an-authored-program)
+  and [clock bindings](STRATA.md#9-time) still fall short of that goal.
+- **Every experiment state value must be expressible in VFS.** A worker’s
+  health, energy, XP and shift start are ordinary state. The same language
+  supplies values to world rules, rewards and other consumers. A rule
+  that can calculate a value but cannot use it still exposes a gap.
+  Follow [one clock into two different shifts](VFS.md#experiment-values)
+  to see where context, authority and timing matter.
+- **Check practical cost.** Follow the [primitive test](PRIMITIVES.md#2-what-a-primitive-is).
+  Try the smallest faithful composition and a second use. Plan work once
+  where possible. Inspect storage and the work repeated per world, actor,
+  decision and update. Poor usability or unavoidable cost can expose a gap
+  even when a workaround exists.
+- **Make choices visible.** Require behavioural settings or show the
+  declaration that determines them. The planned tiers apply per field
+  (q15). They distinguish world definitions, operator configuration and
+  user settings. Changing a field’s tier does not establish compatibility.
+- **Preserve experimental meaning.** Respect declared access, units,
+  order, timing and draw identity. Deliberate asymmetry and surprising
+  learned strategies are valid. Diagnose impossible settings and broken
+  computations. Warn about plausible but costly or ambiguous experiments.
+- **Preserve capabilities across format changes.** Before 1.0 obsolete
+  formats can be rejected explicitly. Change packs, readers and identities
+  together. Account for each outcome before removing its old mechanism.
 
----
+<a id="2-the-five-pillars-and-the-kit-around-them"></a>
 
-## 2. The five pillars and the kit around them
+## 2. The six pillars and the kit around them
 
-John's framing: **VFS, BAC, UAC, Strata and the compiler are the high-level designs.** CAC joined
-them as a sixth pillar by ruling (q45, below). The rest is the kit that runs and measures
-experiments built from them.
+[Curriculum as Code](CAC.md) joined the original five pillars under q45.
+It has its own compilation step and run record in the design. The current
+compiler has nine stages. The ruling does not specify a tenth stage.
 
-| Pillar | Question | Authored in | Document |
-| --- | --- | --- | --- |
-| **Strata** | Where can things be? Space itself, from 0-D to N-D | `stratum` (pack), `arena` (level) | STRATA.md |
-| **UAC**, Universe as Code | What exists, and how does it change? Variables, affordances, effects, items, actions, rules, terminals, drive | the world families | UAC.md |
-| **VFS**, Variable & Feature System | The typed state, observation and transition ABI everything in UAC compiles to | (compiled from UAC) | VFS.md |
-| **BAC**, Brain as Code | How does an agent think and learn? Encoder, memory, head; learner | `brain` (pack, replaceable per level), `learner` (level) | BAC.md |
-| **Compiler** | One pack in, one frozen hash-carrying artifact out; refuse what can't work, report what looks wrong | (all of it) | COMPILER.md |
-
-Around them, documented in this set for the first time:
-
-| Document | Covers |
-| --- | --- |
-| AGENTS.md | The agent model: an instanced variable group + a bound brain + an action set; brain binding and scoping; the path from S1 |
-| EXPERIMENTS.md | Measures, "done", comparing experiments, settings tiers and starters, evolution (proposal) |
-| CAC.md | Curriculum as Code, the sixth pillar (q45): the drift plan that changes an experiment during a run, its limits, stage checking and provenance |
-| PRIMITIVES.md | What a primitive is, a candidate catalogue, templates as a namespaced, versioned standard library |
-| RUNTIME.md | How one training run executes: environment, population, learner, custody and resume, telemetry, evaluation |
-| EXPORT.md | The observation/action contract an outside game must meet, and what a guide would need |
-| REFERENCE_EXPERIMENTS.md | Three small experiments (Schoolyard, Zyjkl, Stellaris-like) audited line by line against today's code; ruled to become packs compiled in CI, plus an A-against-B pair (q22; not built) |
-
-**DAC**, Drive as Code (rewards as declared terms), is a UAC surface, not a sixth pillar.
-
-**Sixth pillar: CAC, Curriculum as Code** (John, 11 Dec 2026, "to go with UAC and BAC"; ruled a
-pillar with its own compile step and record on 12 Dec 2026, q45; target, not built). It owns
-how an experiment changes while it runs: a drift plan of stages and controls ("first the world starts off with 5 people", then self-play, brain rotation and more
-agents and affordances). It supersedes today's `curriculum/` module, whose `StaticCurriculum`
-never leaves its first stage. Document: CAC.md.
+| Pillar | What it owns | Where the author sees it |
+| --- | --- | --- |
+| [Strata](STRATA.md) | Geometry, movement, reach and spatial visibility | Pack `stratum` and the selected level’s `arena` where applicable |
+| [Universe as Code](UAC.md) | World objects, actions, interactions, effects, events and ordered stopping rules | Groups and other world declarations, including `terminals` |
+| [Variable & Feature System](VFS.md) | Typed state, access, expressions, timed writes and published observations | Group members, variables and expressions used across the experiment |
+| [Brain as Code](BAC.md) | Decision policy, reward binding and learning | `brain.reward` selects `drive.id`. Brain, drive and learner each allow a pack default and a whole level replacement. |
+| [Compiler](COMPILER.md) | Checked declarations, efficient execution plans, source locations and identities | One pack, all levels, diagnostics and inspection |
+| [Curriculum as Code](CAC.md) | What may change during training and when, including the recorded transition | Planned compiled stages and controls. The current completion clock alone cannot change lessons. |
 
 ### 2.1 The agent, in one paragraph
 
-An agent is not an embodied unit at a location with HP. It is **an instanced variable group + a
-bound brain + an action set** (John confirmed this on 11 Dec 2026). Items and affordances are
-variable groups without a brain. The proposed binding model can scope a brain to all,
-half, one or a random set of agents and allow explicit pairings. Today the
-**S1 ruling** (2026-10-25; now the design rule "Worlds are independent" in `CONTRIBUTING.md`)
-makes every batch N independent single-agent worlds:
-world *i*'s agent is row *i*, and one network, learner and replay serve them all. AGENTS.md
-separates the path into step B (several agents per world) and step A (several brains). John ruled
-on 11 Dec 2026 that **several agents per world comes first**. A44 starts
-step B with [named groups](VFS.md#9-variable-groups-and-instancing) of fixed capacity.
-The agent group must still declare capacity 1. A45 introduces the agent axis.
-Step A, several brains, follows step B (AGENTS.md §5). Several brains can **cooperate** (sharing one
-agent's work, such as four brains each driving one limb of a robot, or passing information, such
-as one brain choosing a drink and another pouring it) or **compete** (each playing its own
-agents). John ruled on 11 Dec 2026 that both stay on the list, in this order: one brain per
-agent, several brains cooperating inside one agent, then several brains competing inside one
-agent; competing across agents stays on the list too (AGENTS.md §4.1, BAC.md §4.4). For "one brain
-per agent", the user picks a shared network or a network per agent, as a required setting with no
-default; both must exist, and self-play is the case for shared.
+An agent combines an instanced variable group, a bound brain and an action
+set. Items and affordances have state without a brain. Today each independent
+world contains one actor (S1). Its group has capacity one. One network,
+learner and replay serve the batch. Increasing the world count creates
+independent copies. The [first shared-world milestone](AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending)
+keeps that count fixed and adds an active participant to the same world.
+Their model can be shared while their readings, actions and histories differ.
 
----
+### 2.2 Follow one decision
+
+In the [interrupted shift test](../../tests/test_townlet/integration/test_recovery_shift.py),
+Job and Bed share a square. One worker makes one INTERACT choice.
+The example connects the six pillars to the systems that run and report it.
+
+1. The compiler preserves the author’s target order. Strata supplies reach.
+   A legal attempt can still fail a requirement. UAC resolves the first
+   eligible target, Job. VFS commits the declared changes in phase order.
+2. On the final decision, work completes and `shift_end` matches.
+   All matching events remain available. The first qualifying declared
+   stop closes the episode. The condition, the stop and whether the
+   author considers it a success are separate facts.
+3. The bound drive receives 2 for work plus realised novelty. The author’s
+   `min(combined, 2.0)` delivers 2. The learner can transform its target
+   separately. The [run record](../../openspec/recovery/repairs-4-to-6.md#what-happened-in-the-two-experiments)
+   shows seven decisions and zero savers. The wage, the learning signal
+   and the author’s measure answer different questions.
+4. Runtime retains the resolved target, masks and reward evidence.
+   [Visualisation](VISUALISATION.md) must identify the source of a
+   displayed decision. Playing a checkpoint produces a new trajectory.
+   The planned curriculum reads an eligible training measure at its
+   declared boundary. Watching or replaying a step cannot advance it.
 
 ## 3. One artifact and the provenance contract
 
 ### 3.1 The pipeline
 
-`UniverseCompiler.compile` runs nine stages, numbered by `CompilationStage`
-(`universe/stages.py:8-26`): preflight, parse, limits, semantics, symbols, resolve, shared,
-levels, emit (COMPILER.md §2). There is no optimization stage. **Nothing reads YAML past compile
-time**: the runtime is built from the artifact through `CompiledUniverse.create_environment(...)`.
+[CompilationStage](../../src/townlet/universe/stages.py) defines the order.
+Preflight and parsing discover declarations. Limits and semantic checks
+test feasibility. Symbols and resolution bind names. Shared products,
+level products and emission complete the artifact. Explicit `fragment_order`
+controls split ordered lists. File discovery order determines source
+capture. A rename alone cannot change which target wins.
 
-The compiler discovers declarations by wrapper and scope. In 0.2.1 each level supplies one
-`level:` declaration, conventionally in `levels/<id>/level.yaml`. It defines the level's
-vision and clock, names the enabled actions and affordances, and sets the episode cap.
-The [level settings](../config-schemas/declarations.md#level-settings) gate resume.
+The [compiler quality pass](COMPILER.md#compiler-quality) extends this
+design. Resolve typed VFS constants early enough to size a Strata arena.
+Allow [level overrides](COMPILER.md#constants-and-level-overrides) for
+level products. A shared structure needs explicit specialisation before
+it can vary. Keep live expressions for decisions such as how far a tired
+worker can move. Show the author what supplied each value, when it is
+available and what a change would affect. These are design requirements
+beyond the current pipeline.
 
-`compile` compiles the whole pack. *Landed since (#124, 00f971ec):* one artifact per pack (#19).
-`UniverseCompiler().compile(pack, *, use_cache, write_cache)` (`universe/compiler.py:143`)
-compiles every level into one `CompiledUniverse`; `primary_level` and the CLI's `--primary-level`
-are deleted; each level carries its own `brain_hash`; the cache is one file per pack,
-`.compiled/universe-<provenance_id[:16]>.msgpack` (`universe/compiler.py:811`). Every consumer
-names the level it runs, and the checkpoint records it as `level_name`
-(`training/checkpoint_utils.py:418`). This is q35: the level is named at launch (COMPILER.md §8.3).
+Compile the whole pack once. Select a level at launch. Obtain its brain,
+action vocabulary, roster and token layout from the checked product.
 
-`check` is the second half: it samples one seeded world of one level and reports actions that
-can't be told apart, actions never legal, terminals never fired and dead ends. It reports rather
-than refuses, and a clean result is not a proof (COMPILER.md §7).
+```python
+from pathlib import Path
+from townlet.universe.compiler import UniverseCompiler
+
+universe = UniverseCompiler().compile(Path("configs/default_curriculum"), write_cache=False)
+level = universe.get_level("L1_full_observability")
+spec = level.token_spec
+print(spec.total_dims, spec.census, spec.row_layout())
+print(level.brain_hash, level.action_metadata)
+```
+
+The compiler refuses invalid inputs and reports predictable consequences.
+Trainer preflight repeats relevant warnings for the effective launch.
+`check` adds a sample for one level, seed and tick budget. A terminal
+missed in that sample may still be reachable. See [compiler diagnostics](COMPILER.md)
+and the [q25 amendment](OPEN_QUESTIONS.md#recovery-decisions).
 
 ### 3.2 Identity
 
-Family hashes come from the declaration registry (`universe/families.py`), over resolved values,
-not text. Training resume and serving gate on the registered resume families, the VFS identity,
-the encoder's token contract, the action count and the world roster. `experiment`,
-`evaluation_worlds` and `evaluation` are recorded separately. `config_hash` and `provenance_id` are cache fingerprints
-only. Do not count hash fields in a document: read them from `families.py` (COMPILER.md §9).
+| Question | Evidence to use |
+| --- | --- |
+| Did the source change? | `config_hash` covers captured relative paths and YAML text. A label edit can change it without changing a single policy input. |
+| Can this installation reuse its cache? | [Provenance and freshness](COMPILER.md#82-cache) also depend on the root, implementation, versions and source snapshot. One artifact serves all levels (q35). |
+| Can training continue? | [Resume](RUNTIME.md) verifies the selected level, registered identity roles, interface, roster, run identity and saved state. Restore the last accepted boundary with its random streams (q34). |
+| Can parameters move? | [Transfer](BAC.md#210-transfer) checks the encoder, token contract, bindings and action meanings under the requested policy. Matching widths alone are insufficient. The recipient starts its own training history. |
+| Can two results be paired? | [Comparison](../config-schemas/comparison.md) admits each checkpoint under its own experiment, then checks the chosen treatment, common evaluation inputs and selected measure. A pairing grants no right to resume or transfer. |
 
 ### 3.3 Why the contract matters
 
-1. **Reproducibility.** A checkpoint is pinned to the world it was trained in, and resume refuses
-   on mismatch. The runtime goes further: resume is bitwise exact, with every random stream keyed
-   by (seed, world id, episode, site) and held under RNG custody (RUNTIME.md §8). John ruled on
-   11 Dec 2026 that resume may re-seed every stream at episode boundaries instead of restoring
-   live generator state (RUNTIME.md §8.6), and revised it on 13 Dec 2026 (q34): live mid-episode
-   RNG custody stays, because it works, alongside episode-boundary re-seeding of effect streams
-   (`effects/streams.py:26-45`, 00f971ec). The 11 Dec ruling meant "nice to have, but other
-   priorities", not removing working code.
-2. **Transfer across levels.** The observation is a set of typed tokens with a fixed payload
-   width per type and a per-level capacity. `token_type_schema_hash` is the transfer contract and
-   is equal across every compilable shipped level; the flat width and `layout_hash` belong to
-   each level (VFS.md §5). The [training command](../../README.md#transfer-a-policy)
-   transfers weights to a compatible new run (BAC.md §2.10).
-3. **Leaving Hamlet.** The same token and action contract is what an outside game must produce to
-   run a Hamlet-trained network. There is no export path yet (EXPORT.md).
+The demonstration levels L1 and L2 have matching network interfaces on
+this revision. One exposes the whole grid and the other limits vision.
+Vision is a world definition (q62). A [curriculum](CAC.md) may change
+neither a definition (q51) nor the brain contract (q47). Matching layouts
+therefore cannot justify a stage transition. The current transfer path
+also requires a token-set encoder. These levels use flat encoders.
 
-> **No dimension literals.** Ask the compiled artifact:
->
-> ```python
-> spec = universe.get_level("L1_full_observability").token_spec
-> spec.total_dims      # width of the flat view
-> spec.census          # {token type: count}
-> spec.row_layout()    # (type, slot, start, end) per row; presence leads each row
-> ```
-
----
+The same separation applies to a label change. Rebuild stale local
+metadata so a viewer names the right quantity. Check the actual resume
+identity before discarding an otherwise usable save. See the
+[family registry](../../src/townlet/universe/families.py) for the roles.
 
 ## 4. Honest status
 
-[README](../../README.md#project-status) is the canonical status. The architectural shape:
+The [0.2.1 comparison](../../openspec/recovery/GAP_ANALYSIS.md) describes
+`9febd1e72c8`. The [first three repairs](../../openspec/recovery/first-three-repairs.md)
+and [next three](../../openspec/recovery/repairs-4-to-6.md) describe
+later work on this branch. Consult the [format table](../../openspec/recovery/repairs-4-to-6.md#format-changes)
+when comparing older examples with the current schemas.
 
-**Built.** A YAML pack compiles to a frozen, hash-carrying artifact that drives N vectorised
-single-agent worlds on torch. Variables live in one store (#114) and meters are bounded variables
-(#119). *Landed since (#121):* meters are variables and nothing more: the `bars` family and the
-`meter` token are deleted, depletion, recovery and cascades are authored transition rules, and a
-lethal bound is an authored failure terminal. Affordance prices, hours and action costs are
-authored expressions (`requires`, `available_when`, leading commands). General `rules` with
-named phases (#91), terminals as the only fact about how an episode ends, and rewards as declared terms with potential shaping (#81) are built. The brain declares
-encoder, memory and head (eight combinations); the learner declares DQN or Double DQN, optimizer,
-loss, replay and cadence. Resume is exact under RNG custody. Training telemetry, evaluation per
-drive term, recording and a replay viewer landed in #116 and #120.
+| Scope | What to rely on |
+| --- | --- |
+| Available on this branch | One agent per world, authored collections and interactions, typed observations, enabled actions and named phases. The learner supports DQN and Double DQN. Episode saves, checkpoint play, recordings, evaluation, [reward and information comparisons](../config-schemas/comparison.md) and compatible parameter transfer are available. |
+| Recovery still open | Resolve remaining defects and material losses, including the [sparse membership gap](../../openspec/recovery/recovery-exit.md#2-give-a-reusable-rule-one-meaning). Restore automatic advance and retreat for one learner, protect the latest safe save when selecting a useful candidate, and let spectators follow actual training. Recheck these outcomes on the [exit candidate](../../openspec/recovery/recovery-exit.md#the-exit-decision). |
+| First after exit | [One worker, then two](../../openspec/recovery/README.md#first-milestone-after-recovery) with the same shared model. Resolve contention under the author’s policy. Separate networks follow. [Teaching quality](OPEN_QUESTIONS.md#step-b-and-teaching-quality) remains a separate investigation. |
+| Longer-term design | Multiple brains, addressed signals, authored sensors, direct control, continuing worlds, tick saves, broader curricula, evolution, editable libraries, the web authoring workflow and trainable external export. [Recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes the required subsets. |
 
-**Built but unexercised.** The demonstration pack uses none of effects, items or multi-tick
-affordances (UAC.md §5.4, §6.3). *Landed since (#121):* it is now written in the general
-language: its meters move by authored rules (`configs/default_curriculum/rules.yaml`), its
-episodes end on authored terminals (`terminals.yaml`), and `L3_temporal_mechanics` gates hours
-through `available_when`. Bitwise-equal traces across landings still prove nothing about effects
-and items, which no shipped demonstration level touches.
-
-**Unused settings (q25).** The compiler rejects obsolete command binders,
-unused item tags and obsolete write modes. A scope with declared effects
-requires a budget from 1 to 64. Write labels identify a failure in diagnostics.
-See [compiler checks](COMPILER.md#122-refusing-what-parses-but-cannot-run-target-partly-built)
-for the remaining limits on normalization.
-
-**Embodied assumptions still in code.** Position is substrate state, not an agent variable;
-access control knows only `engine` and `agent`; a multi-tick affordance needs the day clock
-switched on. The clock and adaptive curiosity now use a [declared measure](../config-schemas/measures.md#measure-progress). *Landed since (#121):* costs on meters only and the
-24-tick opening hours are gone; a price is a `requires` conjunct and a command on any variable
-(q26), and hours are an `available_when` conjunct.
-
-**Pending.** ~~The token-schema hash move, one artifact per pack (#19) and the learning check
-(#8).~~ *Landed since:* the token-schema hash move in #121 (meter token into `variable_element`,
-lethal lanes deleted, a `structure` token, opening hours into `available_when`, the affordance
-command summary cut, token identity v3; UAC.md §9), one artifact per pack in #124, and the
-learning check in #125. That first check measured extrinsic return on training worlds.
-The [0.2.1 study](../experiments/learning-0.2.1.md) compares final checkpoints with
-declared baselines using episode length on two held-out worlds. The [evaluator](../config-schemas/evaluation.md)
-also reports each world's winning terminal and outcome. In 0.2.1
-each blocked region publishes one `structure` token under the declared grid cap
-(q30, [STRATA §7.4](STRATA.md#74-walls-and-the-structure-token)). The item token's
-`item_slot` joins to `owner_slot` on its exposed state rows, separately from the
-projected collection slot (q53a, [VFS §9.2](VFS.md#92-identity-and-state)).
-
-> **John's ruling (11 Dec 2026, after the Gemini review triage):** three things land **before**
-> step B: the token type schema change (UAC.md §9) carrying a join key that ties each agent's and
-> item's state rows to its own token (VFS.md §9.2), so the schema moves once; the evaluator fixes
-> (each report names the terminal that fired and its outcome, and evaluation worlds no longer
-> follow the training roster, RUNTIME.md §10); and the learning check (#8) against random and
-> constant baselines. Step B follows them; step A follows step B. The first cut of step B ships a shared network only, with separate networks per agent
-> next (AGENTS.md §5).
-
-**0.2.1 integration.** These changes supersede the interfaces on main at 00f971ec.
-
-- The [groups family](../config-schemas/groups.md) declares agent, item and
-  affordance state. Item groups share a per-world pool. A pack with observed
-  items gains a compact catalog selector. Set brains declare how to join item
-  state to its owner ([VFS §9.2](VFS.md#92-identity-and-state)).
-
-- The [six reductions](../config-schemas/expressions.md) select agents in one world with
-  `where:` and require an explicit `empty:` result (q27). Under S1 the world has one agent.
-- `time_in_window(time, start, end)` reads the active level's `day_length` (q32).
-- The [training roster](../config-schemas/run.md) comes from the declared world count, appears
-  in `inspect` and is recorded in the run (q58).
-- One [held-out roster](../config-schemas/evaluation.md) serves every level in an experiment (q56).
-
-**Target, not built.** Several agents per world; several brains with scoping and pairings;
-named groups for cross-agent reductions (q27);
-experiment comparison on [declared measures](../config-schemas/measures.md); settings tiers and starters; templates; CAC; the
-brain's filter pipeline (perceive, remember, evaluate, filter, act); model export; evolutionary primitives (an evolution set after per-brain learners, q21; outside
-CAC, q50).
-
----
+A multi-tick commitment uses elapsed work. Authors can compose
+[time of day and dates](PRIMITIVES.md#clocks-and-dates) in VFS.
+The existing `time_in_window(tick, start, end)` helper reads a level
+period. An authored calendar needs no such switch.
+Authored [effect limits](../config-schemas/effects.md) bind per target.
+A large declared capacity can produce a warning or exceed a real tensor
+budget. The old 64-slot ceiling no longer determines admission.
 
 ## 5. Document map
 
-The architecture set is the fifteen documents in `docs/architecture/`. OPEN_QUESTIONS.md and
-CHANGES.md are its decisions log: every ruling by number, and what each ruling changed.
+The [six pillars](#2-the-six-pillars-and-the-kit-around-them) define the
+experiment. Use these chapters for the systems around them.
 
-| Document | Covers |
+| Chapter | Start here to understand |
 | --- | --- |
-| HLD.md (this) | purpose, users, design rules, the pillars, the artifact contract, status |
-| STRATA.md | space: substrate families, the 0-D stratum, topology, the action and observation seams, position, time |
-| UAC.md | world rules: variables, meters, rules, affordances, terminals, drive, effects, items, `check` |
-| VFS.md | Variables, groups, scopes, access control, tokens, VTC, expressions and reductions. Access with several brains remains a target. |
-| BAC.md | the brain and learner today; the filter pipeline and brains as bindable units (target) |
-| COMPILER.md | the nine stages, diagnostics, `check` vs `compile`, cache and provenance, no hidden defaults, templates (target) |
-| CAC.md | Curriculum as Code, the sixth pillar: drift plans, limits, stage checking (target) |
-| AGENTS.md | the agent model and brain binding |
-| EXPERIMENTS.md | measures, done, comparison, tiers, starters, evolution |
-| PRIMITIVES.md | primitives and the template library |
-| RUNTIME.md | how a run executes; custody and resume |
-| EXPORT.md | taking a model out of Hamlet |
-| REFERENCE_EXPERIMENTS.md | the three yardstick experiments, to become packs compiled in CI (q22) |
-| OPEN_QUESTIONS.md | decisions log: every question put to John, numbered q1 to q66, with his ruling |
-| CHANGES.md | decisions log: what each ruling changed in this set, and what was noticed outside it |
+| [Agents](AGENTS.md) | Instances, action ownership, shared parameters and cooperation |
+| [Experiments](EXPERIMENTS.md) | Measures, trials, treatments, settings and evolution |
+| [Primitives](PRIMITIVES.md) | The authoring test, expansion and optional libraries |
+| [Runtime](RUNTIME.md) | Execution order, replay, training, saving and evaluation |
+| [Visualisation](VISUALISATION.md) | Watching training, checkpoint play, recordings, perspective and sensors |
+| [Export](EXPORT.md) | The interface a developer needs to continue learning in a game |
+| [Reference experiments](REFERENCE_EXPERIMENTS.md) | Runnable examples, historical sketches and remaining demonstrations |
+| [Decisions](OPEN_QUESTIONS.md#recovery-decisions) and [change history](CHANGES.md) | Accepted amendments, their original context and outstanding choices |
 
-Supporting, authoritative in their lanes:
+Use [configuration references](../config-schemas/) for fields,
+[the project vision](../vision.md) for product context and
+[contributor guidance](../../CONTRIBUTING.md) for implementation checks.
 
-- `docs/config-schemas/`: one field-level reference per authoring family. Trust a page unless it
-  opens with its own staleness banner.
-- `README.md`: what ships.
-- `docs/vision.md`: product framing.
-- `CONTRIBUTING.md`: the design rules a contributor needs ("Worlds are independent", which is
-  the S1 rule; one spelling per reference; no domain knowledge in the engine), persisted formats
-  and hashes, and the local gate. It took over these from `docs/remediation/`, deleted in #125.
-
-## 6. Open questions for John raised at this level
+## 6. Decisions and remaining choices
 
 1. **Decided 12 Dec 2026 (John accepted the lean): the documents stand without the `internal/` audits; they are not brought into the repo.** (CHANGES.md q37) Was: The status chain: should the `internal/` audits these documents used to cite come into the
    repo, or should the documents stand without them (this revision assumes the latter)?
@@ -306,4 +233,5 @@ Supporting, authoritative in their lanes:
    alongside episode-boundary re-seeding of effect streams.
 4. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the three reference experiments become packs compiled in CI, as the remediation's yardstick, and an A-against-B pair is added.** (CHANGES.md q22) Was: Should the three reference experiments become packs compiled in CI (REFERENCE_EXPERIMENTS.md)?
 
-Each document collects its own open questions at its end; CHANGES.md lists them all.
+Earlier questions above have rulings. See [choices still requiring owner
+direction](OPEN_QUESTIONS.md#choices-for-the-owner) for the outstanding cases.

@@ -26,6 +26,7 @@ openspec/
 ├── recovery/                         Hamlet's working notes
 │   ├── README.md
 │   ├── GAP_ANALYSIS.md               Behaviour at the integrated baseline
+│   ├── vfs-remediation.md            VFS gaps after repairs 1–6 and proposed order
 │   ├── recovery-exit.md              Repairs and candidate checks
 │   ├── recovery-scope.md             Timing across the capability map
 │   ├── openspec-guide.md
@@ -142,8 +143,8 @@ The HTML is a snapshot, so refresh it when the source changes.
 The [Schoolyard sketch](../../docs/architecture/REFERENCE_EXPERIMENTS.md#1-schoolyard)
 starts with an always-available job. A suggested variation adds a schedule.
 The author should be able to construct it with a period, a predicate over
-time and a condition on an interaction. The following expression illustrates
-the [clock rule](../../docs/architecture/STRATA.md#9-time) from q32.
+time and a condition on an interaction. The following expression uses
+the [current helper](../../docs/architecture/STRATA.md#9-time) from q32.
 
 ```yaml
 available_when: "time_in_window(tick, 9, 17)"
@@ -155,7 +156,7 @@ at tick 16. The difference matters to the next decision.
 
 | Follow the change | Question to resolve in the design |
 | --- | --- |
-| Enforce the window | Does the active level supply the period? Which instant determines eligibility? |
+| Enforce the window | Which definition supplies the period? Which instant determines eligibility? |
 | Represent the information | Can an author derive “open now” or time remaining from the same declaration, then decide which to expose? |
 | Explain the behaviour | Can the viewer distinguish what the worker knew from what the world allowed? |
 | Avoid repeated work | If many workers consult the same schedule, which values are constant, which vary once per tick and which genuinely depend on the worker? |
@@ -170,45 +171,50 @@ cost with several workers open. See the [authoring guide](../../docs/config-sche
 
 ### Illustrative OpenSpec requirement
 
-This is an illustration for review, outside the agreed specs. It describes the
-general time operation. How much of a schedule to reveal belongs to the author.
+This illustration follows the [21 December clock clarification](../../docs/architecture/OPEN_QUESTIONS.md#clocks-and-dates).
+It describes a target authoring outcome. Only the current helper above
+needs an active level clock. The author decides how much to reveal.
 
 ```markdown
 # Temporal availability
 
 ## Purpose
 
-Allow authors to express recurring availability conditions using the executing level's clock.
+Allow authors to define recurring availability from VFS values.
 
 ## Requirements
 
-### Requirement: Recurring windows use the active level clock
+### Requirement: Recurring windows use the declared period
 
-The runtime SHALL evaluate recurring availability windows using the active level's declared day length.
+An author SHALL be able to compose a repeating window from the decision
+tick and a VFS period without enabling a calendar.
 
 #### Scenario: A window crosses the period boundary
 
-- GIVEN a level with a ten-tick day
-- AND an availability window from tick 8 to tick 2
+- GIVEN a world with no level clock and a ten-tick authored period
+- AND a window starting at phase 8 for four ticks
 - WHEN the runtime evaluates the window
-- THEN the window is open at ticks 8, 9, 0 and 1 of each day
+- THEN the window is open at phases 8, 9, 0 and 1 of each period
 - AND it is closed at all other ticks
 
-### Requirement: Missing clock diagnostic
+### Requirement: Validate each use of a constant
 
-The compiler SHALL reject recurring availability windows on levels without an active clock.
+The compiler SHALL report a constant that violates a receiving field’s
+declared constraints at both the definition and use.
 
-#### Scenario: A level uses a window without a clock
+#### Scenario: An override breaks a library’s period constraint
 
-- GIVEN a level without an active clock
-- WHEN an author declares a recurring availability window used by that level
-- THEN compilation fails with a diagnostic identifying the level and source location
+- GIVEN a VFS library accepting a positive integer period
+- WHEN a level overrides the period with zero
+- THEN compilation fails with the level, override and library use identified
 ```
 
 ## How to record gaps
 
 Use [the integrated 0.2.1 baseline](README.md#two-streams-of-work) at
-`9febd1e72c8` for implementation findings. During design review, describe
+`9febd1e72c8` for the original comparison. For later findings name the
+assessed revision, as in the [VFS review at `2ce7dbc0e27`](vfs-remediation.md).
+Keep predictions from source separate from reproduced results. During design review, describe
 what an author needs, the proposed composition and any unresolved consequences.
 
 | Finding | How to handle it |
