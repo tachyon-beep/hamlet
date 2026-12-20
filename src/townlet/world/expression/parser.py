@@ -175,17 +175,14 @@ class ExpressionParser:
                             source, location, f"Function '{name}' needs an unquoted {argument} as its second argument"
                         )
             if name == "time_in_window" and len(operands) == 3:
-                # Only decimal bounds need help. Integers already wrap exactly.
-                first, last = number_literal(operands[1]), number_literal(operands[2])
-                if isinstance(first, float) or isinstance(last, float):
-                    start = exact_bound(source, args[1], first)
-                    end = exact_bound(source, args[2], last)
-                    if start is not None and end is not None and (end - start).denominator == 1:
-                        span = str((end - start).numerator)
-                        if isinstance(last, float):
-                            operands[2] = WindowBound(value=last, span_ticks=span)
-                        elif isinstance(first, float):
-                            operands[1] = WindowBound(value=first, span_ticks=span)
+                # Keep literal digits until the level's period is known. Computed
+                # operands retain their own storage precision, even after inlining.
+                for i in (1, 2):
+                    literal = number_literal(operands[i])
+                    if isinstance(literal, float):
+                        bound = exact_bound(source, args[i], literal)
+                        if bound is not None:
+                            operands[i] = WindowBound(value=literal, exact=str(bound))
             return FunctionCall(function_name=name, arguments=tuple(operands))
 
         def missing_value(source, location, _tokens):

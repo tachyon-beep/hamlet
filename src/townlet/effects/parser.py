@@ -37,7 +37,7 @@ class CommandParser:
                 value_expr=config.value,
             )
 
-        elif config.spawn_effect is not None:
+        elif config.spawn_effect is not None or config.interrupt_effect is not None:
             # `self` / `target` name the context's entity; anything else is an int expression
             # the compiler type-checks (an integer literal is refused there: S1).
             raw_target = config.target
@@ -46,6 +46,15 @@ class CommandParser:
             if raw_target in ENTITY_NAMES:
                 resolved_target = raw_target
 
+            if config.interrupt_effect is not None:
+                return CommandNode(
+                    type=CommandType.INTERRUPT_EFFECT,
+                    effect_id=config.interrupt_effect,
+                    target=resolved_target,
+                    target_expr=raw_target,
+                    which=config.which,
+                    if_absent=config.if_absent,
+                )
             return CommandNode(
                 type=CommandType.SPAWN_EFFECT,
                 effect_id=config.spawn_effect,

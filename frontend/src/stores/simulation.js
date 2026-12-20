@@ -4,6 +4,21 @@ import { criticalMargin, formatMeterValue, meterLabel } from '../utils/formattin
 
 /** Fraction of the declared range inside a critical threshold that still reads as 'low'. */
 const LOW_MARGIN = 0.1
+export const VIEWER_SCHEMA = '5.0.0'
+const versionedMessages = new Set([
+  'connected', 'model_loaded', 'episode_start', 'state_update', 'episode_end', 'replay_loaded', 'recordings_list',
+])
+
+function ledger(message, delivered) {
+  return {
+    delivered,
+    extrinsic: message.extrinsic_reward,
+    intrinsic: message.intrinsic_reward,
+    shaping: message.shaping_reward,
+    adjustment: message.adjustment_reward,
+    rounding: message.composition_reward,
+  }
+}
 
 export const useSimulationStore = defineStore('simulation', () => {
   // WebSocket connection
@@ -66,9 +81,12 @@ export const useSimulationStore = defineStore('simulation', () => {
   const episodeHistory = ref([])
   const maxHistoryLength = 10
 
-  // Death certificates (tracks episode deaths with meter states and affordance usage)
-  const deathCertificates = ref([])
-  let nextCertId = 0
+  const episodeSummaries = ref([])
+  const replaySummary = ref(null)
+  const visibleSummaries = computed(() => serverMode.value === 'replay'
+    ? (replaySummary.value ? [replaySummary.value] : [])
+    : episodeSummaries.value.slice().reverse())
+  let nextSummaryId = 0
 
   // Replay screen. serverMode is the server's mode ('inference' or 'replay'); `mode` above is
   // the connection mode and is reused on reconnect, so the two stay separate.
@@ -95,17 +113,21 @@ export const useSimulationStore = defineStore('simulation', () => {
   const affordanceStats = ref([])  // Affordance interaction counts
 
   // Temporal mechanics state
-  const temporalEnabled = ref(false)  // Whether temporal mechanics is enabled
-  const timeOfDay = ref(0)  // Current time of day (0-23)
+  const dayLength = ref(null)
+  const timeOfDay = ref(null)  // Clock phase at the decision, before the tick advances.
   const interactionProgress = ref(0)  // Current interaction progress (0-1)
   const agentAge = ref(0)  // Agent age in steps
   const lifetimeProgress = ref(0)  // Progress toward the episode step cap (0-1)
 
   // Reward tracking
-  const stepReward = ref(1.0)  // Reward for current step (0-1 range)
+  const stepReward = ref(null)
+  const transition = ref(null)
+  const temporalEnabled = computed(() =>
+    dayLength.value > 0 && timeOfDay.value !== null && transition.value?.events?.decision_tick != null
+  )
 
   // Computed
-  const averageSurvivalTime = computed(() => {
+  const averageDuration = computed(() => {
     if (episodeHistory.value.length === 0) return 0
     const sum = episodeHistory.value.reduce((acc, ep) => acc + ep.steps, 0)
     return Math.round(sum / episodeHistory.value.length)
@@ -177,8 +199,11 @@ export const useSimulationStore = defineStore('simulation', () => {
       reconnectAttempts.value = 0
 
       // Clear ephemeral UI data on new connection
-      deathCertificates.value = []
-      nextCertId = 0
+      episodeSummaries.value = []
+      episodeHistory.value = []
+      replaySummary.value = null
+      transition.value = null
+      nextSummaryId = 0
     }
 
     ws.value.onclose = () => {
@@ -196,7 +221,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       } else if (manualDisconnect.value) {
         console.log('Manual disconnect - not reconnecting')
         reconnectAttempts.value = 0
-        connectionError.value = null  // ✅ Clear error on manual disconnect
+        // Manual disconnect clears any previous error before closing the socket.
       } else {
         console.error('Max reconnect attempts reached')
         // ✅ Set error state when max reconnects reached
@@ -242,7 +267,15 @@ export const useSimulationStore = defineStore('simulation', () => {
   }
 
   function handleMessage(message) {
-    console.log('Received message:', message.type)
+    if (versionedMessages.has(message.type) && message.schema_version !== VIEWER_SCHEMA) {
+      disconnect()
+      isConnected.value = false
+      connectionError.value = {
+        title: 'Unsupported viewer format',
+        message: `Expected ${VIEWER_SCHEMA}. Received ${message.schema_version ?? 'an unversioned message'}.`,
+      }
+      return
+    }
 
     // Handle substrate metadata (present in connected, episode_start, state_update)
     if ('substrate' in message) {
@@ -276,7 +309,8 @@ export const useSimulationStore = defineStore('simulation', () => {
         if (message.auto_checkpoint_mode !== undefined) {
           autoCheckpointMode.value = message.auto_checkpoint_mode
         }
-        // Observer metadata. Missing = server predates the contract → render nothing.
+        // Observer metadata comes from the selected pack.
+        dayLength.value = message.day_length
         meterMetadata.value = Array.isArray(message.meters) ? message.meters : []
         presentation.value = message.presentation ?? null
         break
@@ -287,6 +321,8 @@ export const useSimulationStore = defineStore('simulation', () => {
         currentStep.value = 0
         cumulativeReward.value = 0
         lastAction.value = null
+        transition.value = null
+        stepReward.value = null
         if (message.epsilon !== undefined) {
           trainingMetrics.value.epsilon = message.epsilon
         }
@@ -314,6 +350,8 @@ export const useSimulationStore = defineStore('simulation', () => {
 
       case 'replay_loaded':
         serverMode.value = 'replay'
+        transition.value = null
+        replaySummary.value = null
         replay.value = {
           runId: message.run_id,
           lane: message.lane,
@@ -334,6 +372,8 @@ export const useSimulationStore = defineStore('simulation', () => {
       case 'mode_changed':
         serverMode.value = message.mode
         if (message.mode !== 'replay') {
+          transition.value = null
+          replaySummary.value = null
           replay.value = null
           replayPlaying.value = false
           updateCheckpoint(message)
@@ -399,10 +439,38 @@ export const useSimulationStore = defineStore('simulation', () => {
     const temporal = message.temporal
     timeOfDay.value = temporal?.time_of_day ?? null
     interactionProgress.value = temporal?.interaction_progress ?? null
-    temporalEnabled.value = timeOfDay.value !== null
     agentAge.value = temporal?.agent_age ?? 0
     lifetimeProgress.value = temporal?.lifetime_progress ?? null
     stepReward.value = message.step_reward
+    transition.value = {
+      metric: message.reward_metric,
+      selected: message.step_reward,
+      selectedTotal: message.cumulative_reward,
+      deliveredTotal: message.cumulative_total_reward,
+      ledger: ledger(message, message.reward),
+      events: message.events,
+      interaction: message.interaction,
+      inputs: message.reward_inputs,
+      successorMask: message.successor_action_masks,
+      measurements: message.measurements,
+    }
+    if (message.mode === 'replay') {
+      const metadata = message.replay_metadata
+      replaySummary.value = metadata && metadata.current_step + 1 === metadata.total_steps
+        ? {
+            id: message.episode_id,
+            episode: message.episode_id,
+            steps: metadata.live_transitions,
+            reason: metadata.completion_reason,
+            terminalId: metadata.terminal_id,
+            ledger: ledger(metadata, metadata.total_reward),
+            measurements: metadata.measurements,
+            events: metadata.events,
+            criticalMeters: criticalReadings(message.agent_meters.agent_0.meters),
+            topAffordances: message.affordance_stats.slice(0, 5),
+          }
+        : null
+    }
 
     // Handle epsilon updates (exploration rate)
     if (message.epsilon !== undefined) {
@@ -412,50 +480,15 @@ export const useSimulationStore = defineStore('simulation', () => {
     if (serverMode.value === 'inference') updateCheckpoint(message)
   }
 
-  function handleEpisodeEnd(message) {
-    console.log(`[EPISODE_END] Episode ${message.episode} ended: ${message.steps} steps, reward: ${message.total_reward}`)
-    console.log(`[EPISODE_END] Current stored episode number: ${currentEpisode.value}`)
-
-    // Add to history
-    episodeHistory.value.push({
-      episode: message.episode,
-      steps: message.steps,
-      reward: message.total_reward,
-      reason: message.reason,
-    })
-
-    // Keep only last N episodes
-    if (episodeHistory.value.length > maxHistoryLength) {
-      episodeHistory.value = episodeHistory.value.slice(-maxHistoryLength)
-    }
-
-    // Create death certificate with affordance stats from episode_end message
-    createDeathCertificate(message, message.affordance_stats || [])
-  }
-
-  function createDeathCertificate(message, affordanceStatsFromMessage) {
-    console.log('Creating death certificate for episode', message.episode, 'with', message.steps, 'steps')
-
-    // Get meter states from episode_end message (direct from backend)
-    // Create deep copy to prevent reactivity leakage
-    const metersSource = message.final_meters || agentMeters.value
-    const meters = JSON.parse(JSON.stringify(metersSource))
-
-    const criticalMeters = []
-
-    console.log('Agent meters at death (from message.final_meters):', meters)
-
-    // Meters at or near a DECLARED critical threshold (the pack's presentation), judged as a
-    // fraction of the declared range (no name, no hardcoded [0,1]): 'critical' = past the
-    // threshold (isMeterCritical), 'low' = within LOW_MARGIN of it. Meters without a declared
-    // threshold never appear here.
+  function criticalReadings(meters) {
+    const readings = []
     for (const [name, value] of Object.entries(meters)) {
       const meta = meterMetaByName.value[name]
       if (!meta) continue
       const entry = presentation.value?.meters?.[name] ?? null
       const distance = criticalMargin(value, meta.bounds, entry)
-      if (distance === null || !(distance <= LOW_MARGIN)) continue
-      criticalMeters.push({
+      if (distance === null || distance > LOW_MARGIN) continue
+      readings.push({
         name,
         label: meterLabel(name, entry),
         display: formatMeterValue(value, meta.bounds, entry),
@@ -463,39 +496,30 @@ export const useSimulationStore = defineStore('simulation', () => {
         severity: distance < 0 ? 'critical' : 'low',
       })
     }
+    return readings.sort((a, b) => a.distance - b.distance)
+  }
 
-    // Furthest past (or closest to) a threshold first
-    criticalMeters.sort((a, b) => a.distance - b.distance)
-
-    console.log('Critical meters:', criticalMeters)
-    console.log('Affordance stats from message:', affordanceStatsFromMessage)
-
-    // Get affordance usage (top 5 most used) from episode_end message
-    // Deep copy to prevent reactivity
-    const topAffordances = affordanceStatsFromMessage
-      .slice(0, 5)
-      .map(aff => ({ name: String(aff.name), count: Number(aff.count) }))
-
-    // Create certificate with primitive values only (no reactive references)
-    const certificate = {
-      id: nextCertId++,
-      episode: Number(message.episode),
-      survivalSteps: Number(message.steps),
-      totalReward: Number(message.total_reward),
-      criticalMeters: JSON.parse(JSON.stringify(criticalMeters)),
-      topAffordances: JSON.parse(JSON.stringify(topAffordances)),
-      timestamp: Date.now(),
-    }
-
-    console.log('Created certificate:', certificate)
-
-    deathCertificates.value.push(certificate)
-    console.log('Total certificates now:', deathCertificates.value.length)
-
-    // Keep last 20 certificates
-    if (deathCertificates.value.length > 20) {
-      deathCertificates.value = deathCertificates.value.slice(-20)
-    }
+  function handleEpisodeEnd(message) {
+    episodeHistory.value.push({
+      episode: message.episode,
+      steps: message.steps,
+      reward: message.total_reward,
+      reason: message.reason,
+    })
+    episodeHistory.value = episodeHistory.value.slice(-maxHistoryLength)
+    episodeSummaries.value.push({
+      id: nextSummaryId++,
+      episode: message.episode,
+      steps: message.steps,
+      reason: message.reason,
+      terminalId: message.terminal_id,
+      ledger: ledger(message, message.total_reward),
+      measurements: message.measurements,
+      events: message.events,
+      criticalMeters: criticalReadings(message.final_meters),
+      topAffordances: message.affordance_stats.slice(0, 5),
+    })
+    episodeSummaries.value = episodeSummaries.value.slice(-20)
   }
 
   // Control commands
@@ -587,14 +611,17 @@ export const useSimulationStore = defineStore('simulation', () => {
     presentation,
     handleMessage,
     episodeHistory,
-    deathCertificates,
-    averageSurvivalTime,
+    episodeSummaries,
+    visibleSummaries,
+    transition,
+    averageDuration,
     actionLabels,
     actionNames,
     qValues,
     actionMasks,
     affordanceStats,
     temporalEnabled,
+    dayLength,
     timeOfDay,
     interactionProgress,
     agentAge,

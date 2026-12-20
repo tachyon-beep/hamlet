@@ -41,7 +41,7 @@ def _term(term_id: str, text: str) -> RewardTerm:
     """An unconditional step shaping term, checked in the level namespace and injected into its compiled program."""
     namespace = level_namespace(ParsedPack.from_declarations(DeclarationStore.discover(PACK)), LEVEL)
     expr = check_expr(text, Origin(PACK, 1, 1, f"test:{term_id}"), REWARD_TERM, namespace)
-    return RewardTerm(term_id, "shaping", "step", None, None, expr, False)
+    return RewardTerm(term_id, "shaping", "step", "continuing", None, None, expr, None, False)
 
 
 def _potential_pack(root: Path, phi: str, *, gamma: float | None = None, lethal: bool = False) -> CompiledUniverse:
@@ -56,12 +56,21 @@ def _potential_pack(root: Path, phi: str, *, gamma: float | None = None, lethal:
     if gamma is not None:
         _edit(level / "learner.yaml", lambda learner: learner["learner"]["algorithm"].update(gamma=gamma))
     if lethal:
-        lethal = {"id": "fuel_lethal_min", "when": "fuel <= 0.0", "outcome": "failure"}
+        lethal = {"id": "fuel_lethal_min", "when": "fuel <= 0.0"}
         _edit(
             level / "terminals.yaml",
-            lambda terminals: terminals["terminals"].update(conditions=[lethal, *terminals["terminals"]["conditions"][:-1]]),
+            lambda terminals: terminals["terminals"].update(
+                conditions=[lethal, *terminals["terminals"]["conditions"][:-1]], stops=["fuel_lethal_min", "goal"]
+            ),
         )
-        pay = {"id": "fuel_lethal_min_pay", "kind": "terminal", "terminal": "fuel_lethal_min", "when": "true", "value": "0.0"}
+        pay = {
+            "weight": "1.0",
+            "id": "fuel_lethal_min_pay",
+            "kind": "terminal",
+            "terminal": "fuel_lethal_min",
+            "when": "true",
+            "value": "0.0",
+        }
         _edit(
             level / "drive.yaml",
             lambda drive: drive["drive"].update(
@@ -273,7 +282,7 @@ def test_potential_pays_minus_phi_entry_when_a_terminal_fires(tmp_path, lethal):
     worlds 1 and 2 at tick 3). With it, out_of_fuel is replaced by the lethal terminal
     ``fuel_lethal_min``, which fires instead and pays its 0.0 term, so the step's shaping is -Phi(s)."""
     universe = _potential_pack(tmp_path, PHI, lethal=lethal)
-    entries = universe.get_level(LEVEL).terminal_program.to_plain()
+    entries = universe.get_level(LEVEL).terminal_program.to_plain()["conditions"]
     fuel = "fuel_lethal_min" if lethal else "out_of_fuel"
     assert [entry["id"] for entry in entries] == (["fuel_lethal_min", "goal"] if lethal else ["goal", "out_of_fuel"])
     goal_index, fuel_index = (next(i for i, entry in enumerate(entries) if entry["id"] == name) for name in ("goal", fuel))

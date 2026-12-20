@@ -1,6 +1,8 @@
 """Arena placement, spawn and zone authoring share one spatial contract."""
 
 import shutil
+from collections import Counter
+from itertools import combinations, permutations, product
 from pathlib import Path
 
 import pytest
@@ -11,9 +13,13 @@ from tests.test_townlet.helpers.manual_episode import start_vector_action_episod
 from tests.test_townlet.helpers.meter_variables import declared_meters
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
+from townlet.config.arena_config import GridArena
+from townlet.environment import arena_placement
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
-from townlet.universe.errors import CompilationError
+from townlet.universe.errors import CompilationError, CompilationErrorCollector
+from townlet.universe.validation.semantics import _validate_grid_capacity
+from townlet.vfs.random_draws import VFSWorldContext
 
 EFFECTS_LEVEL = "L0_effects"
 
@@ -131,18 +137,17 @@ def test_continuous_fixed_position_accepts_fraction_inside_bounds_then_refuses_o
     _refuses_at(pack, "L0", arena_file, "lies outside the continuous bounds", ErrorCode.AFFORDANCE_POSITION_SUBSTRATE)
 
 
-def test_continuous_fixed_position_is_checked_as_the_float32_value_the_runtime_stores(tmp_path):
+def test_continuous_fixed_position_is_checked_before_the_float32_policy_conversion(tmp_path):
     pack = shutil.copytree("configs/test/action_space/continuous1d", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     arena_file = pack / "levels/L0/arena.yaml"
     with edit(arena_file) as doc:
         doc["arena"]["bounds"] = [[0.5, 10.0]]
-        # 0.49999999 rounds to 0.5 in float32: inside once stored, so accepted.
+        # The old float32 conversion rounded this onto the endpoint.
         doc["arena"]["placement"]["affordances"]["Bed"]["at"] = [0.49999999]
-    env, _ = start_vector_action_episode(_compile(pack), level="L0", worlds=("one", "two"))
-    assert env.affordance_positions[:, env.affordance_slots["Bed"]].tolist() == [[0.5], [0.5]]
+    _refuses_at(pack, "L0", arena_file, "lies outside the continuous bounds", ErrorCode.AFFORDANCE_POSITION_SUBSTRATE)
     with edit(arena_file) as doc:
         doc["arena"]["placement"]["affordances"]["Bed"]["at"] = [1.0e-50]
-    _refuses_at(pack, "L0", arena_file, "no float32 runtime value", ErrorCode.AFFORDANCE_POSITION_SUBSTRATE)
+    _refuses_at(pack, "L0", arena_file, "lies outside the continuous bounds", ErrorCode.AFFORDANCE_POSITION_SUBSTRATE)
 
 
 def test_l5_colocation_uses_affordance_declaration_order():
@@ -215,6 +220,61 @@ def test_mixed_zoned_layout_and_spawn_across_episodes(effects, avoid):
         parent.complete()
     assert saw_sharing is not avoid
     assert saw_layout_change
+
+
+@pytest.mark.parametrize("lifetime", ["never", "every_episode"])
+def test_two_targets_exhaust_ab_but_c_remains_for_worker(effects, lifetime):
+    pack, path = effects
+    with edit(path) as doc:
+        arena = doc["arena"]
+        arena["zones"] = {"ab": {"box": [[0, 0], [1, 0]]}, "bc": {"box": [[1, 0], [2, 0]]}}
+        arena["placement"] = {
+            "resample": lifetime,
+            "affordances": {name: {"type": "random", "zone": "ab"} for name in ("BED", "FOOD")},
+        }
+        arena["spawn"] = {"type": "random", "zone": "bc", "avoid_affordances": True}
+    with edit(path.with_name("run.yaml")) as doc:
+        doc["run"]["identity"]["worlds"] = 12
+    parent = build_authored_parent(pack, tuple(map(str, range(12))), level_name=EFFECTS_LEVEL)
+    parent.enter(batch=0)
+    assert parent.env.positions.tolist() == [[2, 0]] * 12
+    assert set(map(tuple, parent.env.affordance_positions[:, :, 0].tolist())) == {(0, 1), (1, 0)}
+    with controlled_action_schedule(parent.runtime, parent.env, [("WAIT",) * 12]):
+        parent.population.step_population(parent.env)
+    parent.complete()
+    with edit(path) as doc:
+        doc["arena"]["zones"]["bc"] = {"box": [[1, 0], [1, 0]]}
+    _refuses_at(pack, EFFECTS_LEVEL, path, "Earlier draws (2 × zone 'ab')", ErrorCode.GRID_CAPACITY_EXCEEDED)
+
+
+def test_zone_capacity_matches_every_possible_earlier_draw_on_a_strip():
+    strip = tuple((i, 0) for i in range(4))
+    sets = {str(i): frozenset(cells) for i, cells in enumerate(combinations(strip, 2))}
+    sets["only_b"] = frozenset([strip[1]])
+    arena = GridArena.model_validate(
+        {
+            "axes": [{"size": size, "boundary": "clamp"} for size in (4, 1)],
+            "zones": {key: {"cells": tuple(cells)} for key, cells in sets.items()},
+            "placement": {"resample": "every_episode", "affordances": {}},
+            "spawn": {"type": "random", "zone": None, "avoid_affordances": True},
+            "blocked": [],
+            "structure_disclosure": "whole_region",
+            "max_structure_regions": 0,
+        }
+    )
+    domains = {**sets, None: frozenset(strip)}
+
+    def guaranteed(draws, available):
+        if not draws:
+            return True
+        options = available & domains[draws[0]]
+        return bool(options) and all(guaranteed(draws[1:], available - {cell}) for cell in options)
+
+    for fixed in (set(), {strip[0]}):
+        for draws in product(domains, repeat=4):
+            errors = CompilationErrorCollector()
+            _validate_grid_capacity(arena, list(draws), fixed, "arena", errors)
+            assert (not errors.issues) == guaranteed(draws, set(strip) - fixed), (draws, fixed)
 
 
 def test_overlapping_random_placements_are_distinct_and_fixed_spawn_can_share(effects):
@@ -310,6 +370,85 @@ def test_arena_hash_tracks_zone_geometry_binding_and_resample(effects, change):
     assert changed.token_type_schema_hash == base.token_type_schema_hash
 
 
+def _sparse_arena(sizes, *, zones, resample="every_episode", blocked=()):
+    return GridArena.model_validate(
+        {
+            "axes": [{"size": size, "boundary": "clamp"} for size in sizes],
+            "structure_disclosure": "whole_region",
+            "max_structure_regions": len(blocked),
+            "blocked": blocked,
+            "zones": zones,
+            "placement": {"resample": resample, "affordances": {"A": {"type": "random", "zone": None}}},
+            "spawn": {"type": "random", "zone": None, "avoid_affordances": True},
+        }
+    ).lower_zones()
+
+
+@pytest.mark.parametrize("width", [3, 10**8])
+def test_shared_order_overlapping_zones_has_the_same_six_outcomes(width, monkeypatch):
+    from townlet.substrate import grid_sampling
+
+    arena = _sparse_arena([width, 1], zones={"ab": {"box": [[0, 0], [1, 0]]}, "bc": {"box": [[1, 0], [2, 0]]}})
+    # Fix the spawn so only the two overlapping targets use this ranking.
+    arena.spawn = arena_placement.FixedPlacement(type="fixed", at=(0, 0))
+    ctx = VFSWorldContext(training_seed=75, world_ids=("one",), world_episode_seqs=(4,))
+    pairs = Counter()
+    for ranking in permutations(range(3)):
+        priorities = iter(map(ranking.index, range(3)))
+        monkeypatch.setattr(grid_sampling, "_next_priority", lambda *args: next(priorities))
+        monkeypatch.setattr(arena_placement, "_rank_cells", lambda *a, **kw: torch.tensor([ranking]))
+        placed, _ = arena_placement.draw_grid_positions(arena, ctx, zones=["ab", "bc"], fixed_cells=(), device=torch.device("cpu"))
+        pairs[tuple(placed[0, :, 0].tolist())] += 1
+    assert pairs == {(0, 1): 1, (0, 2): 2, (1, 2): 3}
+
+
+@pytest.mark.parametrize("lifetime", ["never", "every_episode"])
+def test_sparse_placement_uses_world_and_episode_not_lane_or_flat_index(lifetime, monkeypatch):
+    arena = _sparse_arena((2,) * 100, zones={"half": {"box": [(0,) * 100, (0,) + (1,) * 99]}}, resample=lifetime)
+    monkeypatch.setattr(arena_placement, "_rank_cells", lambda *a, **kw: pytest.fail("ranked an open grid"))
+    monkeypatch.setattr(GridArena, "zone_cells", lambda *a: pytest.fail("enumerated an open grid"))
+
+    def sample(ids, sequences):
+        context = VFSWorldContext(training_seed=42, world_ids=ids, world_episode_seqs=sequences)
+        return arena_placement.draw_grid_positions(
+            arena, context, zones=["half", None], fixed_cells=((0,) * 100,), device=torch.device("cpu")
+        )
+
+    layout, spawn = sample(("x", "y"), (7, 3))
+    assert layout.shape == (2, 2, 100) and spawn.shape == (2, 100)
+    assert layout[:, 0, 0].tolist() == [0, 0]
+    assert (layout[:, 0] != layout[:, 1]).any(-1).all()
+    assert (layout != spawn[:, None]).any(-1).all()
+    swapped, respawn = sample(("y", "x"), (3, 7))
+    assert torch.equal(layout, swapped.flip(0)) and torch.equal(spawn, respawn.flip(0))
+    new_layout, new_spawn = sample(("x", "y"), (8, 4))
+    assert torch.equal(layout, new_layout) == (lifetime == "never")
+    assert not torch.equal(spawn, new_spawn)
+    alone, resumed = sample(("y",), (3,))
+    assert torch.equal(layout[1], alone[0]) and torch.equal(spawn[1], resumed[0])
+
+
+@pytest.mark.parametrize("edge", [8, 403])
+def test_sparse_selection_maps_every_free_ordinal_once_after_walls_and_fixed_targets(edge):
+    from townlet.substrate.grid_sampling import draw_ordered, placement_regions
+
+    arena = _sparse_arena((10**8, 1), zones={"a": {"box": [[0, 0], [edge - 1, 0]]}}, blocked=((1, 0), (2, 0), (7, 0)))
+    regions = placement_regions(arena, ["a"])
+
+    class Choice:
+        def __init__(self, ordinal):
+            self.ordinal = ordinal
+
+        def randrange(self, count):
+            assert count == edge - 5
+            return self.ordinal
+
+    fixed = {(1, 0), (3, 0), (6, 0)}
+    assert [draw_ordered(regions, ["a"], fixed, Choice(i))[0] for i in range(edge - 5)] == [
+        (i, 0) for i in range(edge) if i not in (1, 2, 3, 6, 7)
+    ]
+
+
 def test_non_avoiding_spawn_does_not_reuse_the_layout_ranking():
     """A spawn that may share cells draws its own stream, not the uniforms that ranked the layout cells."""
     from townlet.config.arena_config import GridArena
@@ -318,6 +457,7 @@ def test_non_avoiding_spawn_does_not_reuse_the_layout_ranking():
 
     arena = GridArena.model_validate(
         {
+            "structure_disclosure": "whole_region",
             "max_structure_regions": 0,
             "blocked": [],
             "axes": [{"size": 6, "boundary": "clamp"}, {"size": 6, "boundary": "clamp"}],
@@ -377,6 +517,27 @@ def test_items_never_spawn_on_walls(tmp_path):
         if bool(step(wait).dones.any()):
             break
     assert seen > 0 and tick >= 400, (seen, tick)
+
+
+def test_grid_item_rule_visits_only_its_requested_lattice_prefix(tmp_path, monkeypatch):
+    from townlet.substrate.grid2d import Grid2DSubstrate
+
+    pack = shutil.copytree("configs/test/items_smoke", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    folder = pack / "levels/L0_smoke"
+    with edit(folder / "arena.yaml") as doc:
+        arena = doc["arena"]
+        arena["axes"] = [{"size": 10**7, "boundary": "clamp"}] * 2
+        arena["blocked"] = [[0, 0]]
+        arena["max_structure_regions"] = 1
+    with edit(folder / "items.yaml") as doc:
+        rule = doc["items_appearance"]["items"][0]
+        rule["placement"] = {"mode": "grid", "grid_spacing": 10**6}
+        assert rule["spawn_count"] == 3
+    monkeypatch.setattr(Grid2DSubstrate, "get_all_positions", lambda self: pytest.fail("enumerated a sparse grid"))
+    env, _ = start_vector_action_episode(_compile(pack), level="L0_smoke", worlds=("x", "y", "z", "w"))
+    for lane in range(4):
+        items = list(env.item_manager.world_state(lane).active.values())
+        assert [tuple(item.position) for item in items[:3]] == [(0, 10**6), (0, 2 * 10**6), (0, 3 * 10**6)]
 
 
 def test_grid_free_cells_and_uniform_draw_exclude_walls(tmp_path):

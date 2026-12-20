@@ -125,6 +125,12 @@ class EpisodeRecorder:
         time_of_day,
         interaction_progress,
         *,
+        interaction,
+        active_effects,
+        events,
+        reward_inputs,
+        successor_action_masks,
+        adjustment_reward,
         position_dtype: torch.dtype,
     ):
         """Capture one frame of the bound episode and return its ticket."""
@@ -144,6 +150,12 @@ class EpisodeRecorder:
             action_masks,
             time_of_day,
             interaction_progress,
+            interaction=interaction,
+            active_effects=active_effects,
+            events=events,
+            reward_inputs=reward_inputs,
+            successor_action_masks=successor_action_masks,
+            adjustment_reward=adjustment_reward,
             position_dtype=position_dtype,
         )
 
@@ -165,6 +177,12 @@ class EpisodeRecorder:
         time_of_day,
         interaction_progress,
         *,
+        interaction,
+        active_effects,
+        events,
+        reward_inputs,
+        successor_action_masks,
+        adjustment_reward,
         position_dtype: torch.dtype,
     ):
         with self._admission:
@@ -178,21 +196,22 @@ class EpisodeRecorder:
                 raise ValueError(f"Recording position tensor has dtype {positions.dtype}, expected {position_dtype} for the substrate")
             q_tuple = None
             if q_values is not None:
-                if hasattr(q_values, "tolist"):
-                    q_tuple = tuple(q_values.tolist())
-                else:
-                    q_tuple = tuple(q_values)
-            mask_tuple = None
-            if action_masks is not None:
-                if hasattr(action_masks, "tolist"):
-                    mask_tuple = tuple(action_masks.tolist())
-                else:
-                    mask_tuple = tuple(action_masks)
+                q_tuple = tuple(q_values.tolist() if isinstance(q_values, torch.Tensor) else q_values)
+            mask_tuple = tuple(action_masks.tolist() if isinstance(action_masks, torch.Tensor) else action_masks)
+            successor = tuple(
+                successor_action_masks.tolist() if isinstance(successor_action_masks, torch.Tensor) else successor_action_masks
+            )
             frame = RecordedStep(
                 step=step,
                 position=tuple(positions.tolist()),
                 state=tuple(state.tolist()),
                 action=action,
+                interaction=interaction,
+                active_effects=active_effects,
+                events=events,
+                reward_inputs=reward_inputs,
+                successor_action_masks=successor,
+                adjustment_reward=adjustment_reward,
                 reward=reward,
                 extrinsic_reward=extrinsic_reward,
                 intrinsic_reward=intrinsic_reward,

@@ -8,8 +8,8 @@ It shares immutable catalog/compiler objects and retains original runtime
 objects. It is not a transaction for arbitrary callbacks, environment ticks,
 variable declaration changes, or future delayed execution.
 
-The manager captures once at the outer admission boundary, lets nested spawns
-execute in their normal order, and restores only on PermissionError. In
+The manager captures once at the outer admission boundary, lets nested hooks
+execute in their normal order, and restores on a denied write, membership failure or required missing instance. In
 particular, dynamic targets see earlier sibling writes and random expressions
 are evaluated once. Successful cascades require no commit/copy-back step.
 """
@@ -33,12 +33,16 @@ if TYPE_CHECKING:
     from townlet.vfs.collections import CollectionSnapshot
     from townlet.vfs.registry import VariableRegistry
 
-__all__ = ["EffectAdmissionSnapshot", "permission_denial_rng"]
+__all__ = ["EffectAdmissionError", "EffectAdmissionSnapshot", "permission_denial_rng"]
+
+
+class EffectAdmissionError(ValueError):
+    """An immediate effect operation could not acquire or change a required subject or membership."""
 
 
 @contextmanager
 def permission_denial_rng(context: ExecutionContext) -> Iterator[None]:
-    """Undo target-expression sampling if resolving/admitting a spawn is denied."""
+    """Undo target-expression sampling if the effect command is denied."""
     # The target is evaluated before the manager starts the admission transaction.
     # Capture its one stream without materializing an unused world generator.
     stream = context.rng
@@ -60,7 +64,7 @@ def permission_denial_rng(context: ExecutionContext) -> Iterator[None]:
         cuda_rng = None
     try:
         yield
-    except PermissionError:
+    except PermissionError, EffectAdmissionError:
         if stream is not None and before is not None:
             stream.set_state(before)
         elif streams is not None and world is not None:

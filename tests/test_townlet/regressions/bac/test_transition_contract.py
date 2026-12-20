@@ -37,6 +37,8 @@ def batch(recurrent: bool):
     shape = (1, 3) if recurrent else (1,)
     observations = torch.zeros((*shape, 2))
     return rc.ReplayBatch(
+        reward_layout=None,
+        reward_evidence=None,
         legality_recorded=torch.ones(shape, dtype=torch.bool),
         observations=observations,
         actions=torch.zeros(shape, dtype=torch.int64),

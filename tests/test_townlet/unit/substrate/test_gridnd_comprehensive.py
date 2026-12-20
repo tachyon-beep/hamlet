@@ -445,12 +445,8 @@ class TestGridNDValidationEdgeCases:
     Coverage for initialization validation
     """
 
-    def test_exceeds_100_dimensions_raises_error(self):
-        """Should raise ValueError when dimensions > 100.
-
-        Coverage target: lines 64-65
-        """
-        with pytest.raises(ValueError, match="exceeds limit"):
+    def test_action_space_above_one_hundred_axes(self):
+        with pytest.warns(UserWarning, match="203 substrate actions"):
             GridNDSubstrate(
                 dimension_sizes=[5] * 101,  # 101 dimensions
                 boundaries=("clamp",) * len([5] * 101),

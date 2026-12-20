@@ -15,7 +15,7 @@ Semantics pinned:
 - ``egocentric_delta(self_pos [N, D], entity_pos [M, D]) -> [N, M, D] float32`` =
   entity − self, shortest path under wrap, divided by the same axis span as
   ``normalize_positions`` and therefore bounded to [−1, 1].
-- GridND thereby gains partial observability (rank ≤ MAX_POSITION_RANK — the §1 trade);
+- GridND applies partial observability across all compiled axes.
   Aspatial: visible = all, delta = zeros (width 0).
 """
 
@@ -95,6 +95,41 @@ class TestVisibleShapesAndFullObservability:
             substrate.visible(torch.zeros((1, 3), dtype=torch.long), torch.zeros((1, 2), dtype=torch.long), None)
         with pytest.raises(ValueError, match="position_dim"):
             substrate.egocentric_delta(torch.zeros((1, 2), dtype=torch.long), torch.zeros((1, 3), dtype=torch.long))
+
+
+@pytest.mark.parametrize(
+    "device", ["cpu", pytest.param("cuda", marks=pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA"))]
+)
+@pytest.mark.parametrize(
+    "metric,edge,fraction,radius",
+    [
+        ("manhattan", 100, 0.14, 7),
+        ("euclidean", 8192, 1.0, 4096),
+        ("euclidean", 2**33, 1.0, 2**32),
+        ("euclidean", 2**63 - 3, 1.0, 2**62 - 1),
+        ("manhattan", 2**25, 1.0, 2**24),
+        ("manhattan", 2**62, 1.0, 2**61),
+        ("chebyshev", 2**63 - 1, 1.0, 2**62),
+    ],
+)
+def test_only_cells_within_the_declared_radius_reach_the_view(metric, edge, fraction, radius, device):
+    grid = GridNDSubstrate([edge] * 4, ("clamp",) * 4, metric, "hypercube", blocked=())
+    observers = torch.tensor([[0] * 4, [edge - 1] * 4], device=device)
+    cells = [[radius, 0, 0, 0], [radius, 1, 0, 0], [radius + 1, 0, 0, 0], [edge - 1] * 4]
+    visible = grid.visible(observers, torch.tensor(cells, device=device), fraction)
+    expected = []
+    for origin in observers.tolist():
+        allowed = []
+        for cell in cells:
+            distances = [abs(a - b) for a, b in zip(origin, cell, strict=True)]
+            if metric == "manhattan":
+                allowed.append(sum(distances) <= radius)
+            elif metric == "euclidean":
+                allowed.append(sum(d * d for d in distances) <= radius * radius)
+            else:
+                allowed.append(max(distances) <= radius)
+        expected.append(allowed)
+    assert visible.tolist() == expected
 
 
 class TestGrid2DBoundaryModeTable:

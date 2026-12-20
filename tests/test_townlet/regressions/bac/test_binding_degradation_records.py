@@ -205,7 +205,7 @@ def test_a_transfer_made_checkpoint_carries_the_receiving_levels_lines(tmp_path,
     pack = _pack(receiver_dir, source, level)
     runner = DemoRunner(pack, receiver_dir / "run.db", receiver_dir / "models", max_episodes=1, level_name=level)
     runner.run()
-    runner._last_native_checkpoint = None
+    runner._retained_boundary = None
     transfer_artifact(runner.population, artifact, parameter_policy="strict_complete", state_policy="fresh_target")
     runner._capture_native_boundary()
     checkpoint = runner._last_native_checkpoint

@@ -125,6 +125,7 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
         duration=1,
         reapply_policy="stack",
         observable=True,
+        subject_disclosure=None,
         on_spawn=[],
         on_tick=[],
         on_despawn=[

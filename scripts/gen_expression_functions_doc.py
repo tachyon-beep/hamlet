@@ -87,7 +87,9 @@ FAMILY_NOTES: dict[str, str] = {
         "or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per "
         "tick, which is episode-scoped and seeded with the value the argument held when the episode began. See "
         "[variables.md](variables.md#history-operators). `time_in_window(time, start, end)` uses the running level's "
-        "resolved `day_length`. Every level using the expression must have an active clock."
+        "resolved `day_length`. Every level using the expression must have an active clock. "
+        "Use the signed 64-bit engine `tick` or an integer variable to keep adjacent ticks distinct. "
+        "The window includes its start and excludes its end. A wrap can cross midnight."
     ),
     "Spatial": (
         "Vector inputs can be variables or expressions. Both points in a distance calculation must have the same width, "
@@ -104,8 +106,14 @@ FAMILY_NOTES: dict[str, str] = {
     "Affordance": (
         "`distance_to_affordance`, `direction_to_affordance` and `in_range` return one value per agent. They use the "
         "substrate's declared distance metric and boundary, taking the shortest path around a `wrap` axis and measuring "
-        "in world units on a continuous substrate. A metric argument fails at compile time. Each agent reads its own "
-        "world's layout from the first observation at `reset()`. Effect ticks read positions after movement.\n\n"
+        "in world units on a continuous substrate. Each agent reads its own world's layout from the first observation "
+        "at `reset()`. Effect ticks read positions after movement.\n\n"
+        '**Two distance readings.** Pass a literal `"manhattan"`, `"euclidean"` or `"chebyshev"` to '
+        "`distance_to_affordance` to select the metric for one reading. For displacement (3, 4), "
+        '`distance_to_affordance("SLEEP", "manhattan")` reads 7 and `distance_to_affordance("SLEEP", "euclidean")` '
+        "reads 5. Both measure the same boundary-adjusted displacement directly. `in_range`, direction, "
+        "reach and visibility keep the metric declared by the substrate. When a target can be undeployed, "
+        'supply a fallback after the metric, as in `distance_to_affordance("EAT", "euclidean", -1.0)`.\n\n'
         "Use these functions in agent variables, agent reductions in global variables, drive terms, effect durations and hooks, "
         "item action `where` predicates, item and custom action commands, and an affordance's commands, `available_when` "
         "and `requires`. Transition writes and rules, custom action `when` conditions, terminals and spawn predicates "
@@ -125,10 +133,11 @@ FAMILY_NOTES: dict[str, str] = {
         "cannot supply a missing position. The fallback is checked and evaluated even when the target exists, so draws "
         "still run. Only a selected fallback propagates its domain errors. An unknown name or an aspatial substrate "
         "always fails a geometry read at compile time.\n\n"
-        "`completed` and `interacted` read this step's interactions, one "
-        "deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read "
-        "false at instant 0. `interaction_progress` reads the [unfinished fraction](variables.md#observe-an-unfinished-interaction) "
-        "for the selected slot. All three work in an agent expression, a transition rule and a drive term (not a "
+        "`completed` and `interacted` identify this step's resolved offer, one per world. "
+        "`interrupted` identifies the unfinished offer that lost progress, even if a different offer ran this step. "
+        "All three read false at reset. `interaction_progress` reads the "
+        "[unfinished fraction](variables.md#observe-an-unfinished-interaction) "
+        "for the selected slot. All four work in an agent expression, a transition rule and a drive term (not a "
         "potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts "
         "consecutive interaction ticks: "
         '`streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at '
@@ -136,8 +145,8 @@ FAMILY_NOTES: dict[str, str] = {
         "earlier phase they are unavailable, so the rule refuses at compile, naming the first phase where they can be "
         "read. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the "
         "level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false "
-        "there. Use a literal name declared by the pack. When a level omits the affordance, both interaction predicates "
-        "read false and progress reads zero. The three interaction functions also work on an aspatial substrate."
+        "there. Use a literal name declared by the pack. When a level omits the affordance, the interaction predicates "
+        "read false and progress reads zero. These functions also work on an aspatial substrate."
     ),
 }
 

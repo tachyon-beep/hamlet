@@ -20,6 +20,7 @@ class TestEffectsBenchmarks:
             duration=1,
             reapply_policy="stack",
             observable=True,
+            subject_disclosure=None,
             on_spawn=[],
             on_tick=[],
             on_despawn=[],

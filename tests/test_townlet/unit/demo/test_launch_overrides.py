@@ -360,7 +360,13 @@ def test_override_moves_only_the_run_identity_stamps_and_the_learned_state(runs)
     changed = {field for field in runs.override.keys() - WRITER_FIELDS if not _same(runs.override[field], runs.declared[field])}
     # The seed reaches training, and no stamp but the run's own moves: every other family hash is the pack's.
     assert {"run_hash", "run_identity", "population_state", "native_boundary", "vfs_random_state"} <= changed
-    assert changed <= {"run_hash", "run_identity", *LEARNED_FIELDS}
+    assert changed <= {"run_hash", "run_identity", "training_evidence", *LEARNED_FIELDS}
+    for checkpoint, seed in ((runs.override, SEED), (runs.declared, DECLARED_SEED)):
+        evidence = checkpoint["training_evidence"]
+        assert evidence["seed"] == seed
+        assert evidence["declared_episodes"] == DECLARED_EPISODES
+        assert evidence["requested_episodes"] == SHORT
+        assert evidence["lifetime"] == checkpoint["population_state"]["clock_ledger"]
     assert runs.declared["run_identity"] == {"seed": DECLARED_SEED, "worlds": 8, "episodes": DECLARED_EPISODES}
     # The episode bound is not identity: a five-episode launch keeps the declared horizon and its run_hash.
     declared = resolve_launch(runs.pack, level_name=LEVEL).compiled.get_level(LEVEL)

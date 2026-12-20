@@ -58,11 +58,10 @@ def test_continuousnd_warns_at_10_dimensions():
     assert len(substrate.get_default_actions()) == 21  # 2*10 + 1
 
 
-def test_continuousnd_exceeds_100_dimensions():
-    """ContinuousND should reject dimension count > 100."""
-    with pytest.raises(ValueError, match="dimension count.*exceeds limit"):
+def test_action_space_above_one_hundred_axes():
+    with pytest.warns(UserWarning, match="203 substrate actions"):
         ContinuousNDSubstrate(
-            bounds=[(0.0, 10.0)] * 101,  # Too many dimensions
+            bounds=[(0.0, 10.0)] * 101,  # Above the former ceiling
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
@@ -210,7 +209,7 @@ def test_continuousnd_initialize_positions():
     positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=torch.Generator())
 
     assert positions.shape == (10, 4)
-    assert positions.dtype == torch.float32
+    assert positions.dtype == torch.float64
 
     # Check all positions are within bounds
     for i in range(10):

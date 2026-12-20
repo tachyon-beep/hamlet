@@ -196,3 +196,118 @@ def test_tick_lifetime_expression_tracks_the_clock(expression_env):
         _wait_ticks(expression_env, 1)
         assert _global(env, "tick") == float(env.global_tick)
         assert _global(env, "tick_mirror") == float(env.global_tick) + 1.0
+
+
+def _recorded_decision(env, reward, done, info, mask, hour):
+    """Round-trip the actual physical readings through the recording decoder."""
+    from dataclasses import asdict
+
+    import msgpack
+
+    from townlet.environment.interaction import interaction_record
+    from townlet.environment.reward_ledger import derive_composition, reward_inputs_for_lane
+    from townlet.recording.data_structures import RecordedStep, deserialize_step
+    from townlet.universe.compilers.terminals import event_record
+
+    facts = info["interaction"]
+    components = info["reward_components"]
+    delivered = float(reward[0])
+    extrinsic, intrinsic, shaping, adjustment = (float(components[name][0]) for name in ("extrinsic", "intrinsic", "shaping", "adjustment"))
+    sample = RecordedStep(
+        step=facts["entry_tick"],
+        action=int(facts["attempted_action"][0]),
+        time_of_day=hour,
+        interaction=interaction_record(facts, 0),
+        active_effects=env.effect_records_for_lane(0),
+        events=event_record(info["events"], 0),
+        action_masks=tuple(mask.tolist()),
+        successor_action_masks=tuple(info["successor_action_masks"][0].tolist()),
+        reward_inputs=reward_inputs_for_lane(info, env.level.reward_program, 0),
+        position=tuple(env.positions[0].tolist()),
+        state=tuple(env.vfs_registry.agent_state()[0].tolist()),
+        reward=delivered,
+        intrinsic_reward=intrinsic,
+        extrinsic_reward=extrinsic,
+        shaping_reward=shaping,
+        adjustment_reward=adjustment,
+        composition_reward=derive_composition(delivered, extrinsic, intrinsic, shaping, adjustment),
+        done=bool(done[0]),
+        q_values=None,
+    )
+    return deserialize_step(msgpack.unpackb(msgpack.packb(asdict(sample)), raw=False))
+
+
+@pytest.mark.parametrize(
+    "period, window, first, open_ticks",
+    [
+        (2, "1, 2", 16_777_215, [True, False, True, False]),
+        (7, "5, 1", 0, [True, False, False, False, False, True, True, True, False]),
+        (2, "0.99999999999999999, 1.00000000000000001", 16_777_215, [True, False, True, False]),
+        (2, "16777216.5, 16777217.5", 16_777_215, [True, False, True, False]),
+    ],
+)
+def test_entry_tick_masks_resolution_and_playback_agree(tmp_path, period, window, first, open_ticks):
+    import shutil
+
+    from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
+    from townlet.universe.compiled import CompiledUniverse
+    from townlet.universe.inspection import execution_summary
+
+    pack = shutil.copytree(
+        REPO / "configs/test/meters_fixtures/hours_exposed", tmp_path / "clock", ignore=shutil.ignore_patterns(".compiled")
+    )
+    with edit(pack / "variables.yaml") as doc:
+        clock, report = doc["variables"]["declarations"]
+        clock["normalization"]["period"] = period
+        report["expression"] = f"where(time_in_window(day_phase, {window}), 1.0, 0.0)"
+        doc["variables"]["declarations"].extend(
+            [
+                dict(clock, id="hour", expression=f"tick % {period}", type="int", initial_value=0, exposed_to=[], normalization=None),
+                dict(report, id="cosine", expression=f"phase_cos(tick, {period})", exposed_to=[], normalization=None),
+            ]
+        )
+        for declaration in doc["variables"]["declarations"][2:]:
+            del declaration["semantic_type"]
+            del declaration["normalization"]
+    with edit(pack / "levels/L0/arena.yaml") as doc:
+        doc["arena"]["spawn"] = {"type": "fixed", "at": [0, 0]}
+    with edit(pack / "levels/L0/affordances.yaml") as doc:
+        doc["affordances"]["affordances"][0]["available_when"] = f"time_in_window(tick, {window})"
+    fresh = UniverseCompiler().compile(pack, use_cache=False)
+    universe = CompiledUniverse.from_dict(fresh.to_dict())
+    inspected = execution_summary(universe, "L0")
+    assert inspected["clock"] == {"tick_dtype": "int64", "day_length": period}
+    offer = inspected["affordance_order"][0]
+    assert offer["available_when"] == f"time_in_window(tick, {window})" and offer["requires"] == "true"
+    env, step = start_vector_action_episode(universe, level="L0", worlds=("clock",))
+    # A manual receipt requires an unaltered reset. Drive the same physical step directly
+    # when jumping to a distant boundary, and the whole public session for the short run.
+    env.global_tick = first
+    env._publish_engine_tick()
+    env.time_of_day = env._clock_hour()
+    env._evaluate_vfs_profiles()
+    for tick, expected in enumerate(open_ticks, first):
+        hour = tick % period
+        assert _registry(env, "tick").dtype == _registry(env, "day_phase").dtype == torch.int64
+        assert _registry(env, "tick").tolist() == _registry(env, "day_phase").tolist() == [tick]
+        assert env.time_of_day == hour == _registry(env, "hour").item()
+        assert _registry(env, "work_open").item() == float(expected)
+        row = _variable_rows(env, env._get_observations())["day_phase"]
+        assert row[1:3] == pytest.approx([math.sin(math.tau * hour / period), math.cos(math.tau * hour / period)], abs=1e-6)
+        assert _registry(env, "cosine").item() == pytest.approx(row[2], abs=1e-6)
+        mask = env.get_action_masks()[0]
+        interact = env.action_ids["INTERACT"]
+        assert bool(mask[interact]) is expected
+        action = interact if expected else env.action_ids["WAIT"]
+        if first:
+            _, reward, done, info = env._advance_physics(torch.tensor([action]), ~env.dones, env._physical_reward)
+        else:
+            result = step(torch.tensor([action]))
+            reward, done, info = result.rewards, result.dones, result.info
+        playback = _recorded_decision(env, reward, done, info, mask, hour)
+        assert playback.step == playback.events["decision_tick"] == tick
+        assert playback.time_of_day == hour
+        assert playback.action_masks[interact] is expected
+        assert playback.action == action
+        assert playback.interaction["resolved"] == (offer["name"] if expected else None)
+        assert playback.interaction["completed"] is expected

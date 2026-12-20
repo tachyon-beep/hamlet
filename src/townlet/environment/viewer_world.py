@@ -110,7 +110,13 @@ class ViewerWorld(VectorizedHamletEnv):
                 return self._serving_reward(curiosity, predecessor, actions, active)
 
         try:
-            return self._advance_physics(actions, active, reward)
+            entry_hour = None
+            if self.enable_temporal_mechanics:
+                entry_hour = self.time_of_day
+            observations, rewards, dones, info = self._advance_physics(actions, active, reward)
+            info["entry_action_masks"] = masks
+            info["entry_time_of_day"] = entry_hour
+            return observations, rewards, dones, info
         except BaseException:
             self._world_phase = "quarantined"
             raise

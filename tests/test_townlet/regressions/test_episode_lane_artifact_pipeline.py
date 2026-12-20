@@ -35,7 +35,13 @@ from townlet.demo.database import DemoDatabase
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.runner import DemoRunner
 from townlet.environment.reward_ledger import derive_composition
-from townlet.recording.data_structures import RECORDING_FORMAT_VERSION, EpisodeEndMarker, EpisodeMetadata, RecordedStep
+from townlet.recording.data_structures import (
+    RECORDING_FORMAT_VERSION,
+    EpisodeEndMarker,
+    EpisodeMetadata,
+    RecordedStep,
+    validate_recording_episode,
+)
 from townlet.recording.recorder import RecordingWriter, _Boundary, _Capture
 from townlet.recording.replay import ReplayManager
 from townlet.training.checkpoint_utils import persist_checkpoint_digest
@@ -46,10 +52,11 @@ REWARD_FIELDS = {
     "extrinsic_reward": "extrinsic_reward",
     "intrinsic_reward": "intrinsic_reward",
     "shaping_reward": "shaping_reward",
+    "adjustment_reward": "adjustment_reward",
     "composition_reward": "composition_reward",
 }
 CURVE_HEADER = (
-    "episode,survival_steps_agent0,batch_episode_steps,live_agent_transitions,"
+    "episode,live_transitions_agent0,batch_episode_steps,live_agent_transitions,"
     "total_live_agent_transitions_cumulative,epsilon,intrinsic_weight"
 )
 
@@ -219,7 +226,13 @@ def _episode_rewards_from_frames(steps: list[dict]) -> dict[str, float]:
         if metadata_key != "composition_reward"
     }
     totals["composition_reward"] = math.fsum(
-        (totals["total_reward"], -totals["extrinsic_reward"], -totals["intrinsic_reward"], -totals["shaping_reward"])
+        (
+            totals["total_reward"],
+            -totals["extrinsic_reward"],
+            -totals["intrinsic_reward"],
+            -totals["shaping_reward"],
+            -totals["adjustment_reward"],
+        )
     )
     return totals
 
@@ -230,7 +243,7 @@ def _assert_payload_ledger(data: dict, ticks: list[dict], action_ids: dict[str, 
     observed = [item for item in ticks if item["episode"] == metadata["episode_id"] and bool(item["active"][0])]
     assert data["version"] == RECORDING_FORMAT_VERSION
     assert metadata["completion_reason"] == "authored_terminal"
-    assert len(data["steps"]) == metadata["survival_steps"] == len(observed) == 2
+    assert len(data["steps"]) == metadata["live_transitions"] == len(observed) == 2
     usage = Counter(int(item["actions"][0]) for item in observed)
     assert metadata["custom_action_uses"] == {name: usage[number] for name, number in action_ids.items() if usage[number]}
     for index, (frame, tick) in enumerate(zip(data["steps"], observed, strict=True)):
@@ -239,7 +252,7 @@ def _assert_payload_ledger(data: dict, ticks: list[dict], action_ids: dict[str, 
         assert frame["done"] == bool(tick["dones"][0])
         assert frame["state"] == pytest.approx(tick["meters"][0].tolist())
         assert frame["reward"] == pytest.approx(float(tick["rewards"][0]), rel=1e-5, abs=1e-6)
-        for name in ("extrinsic", "intrinsic", "shaping", "composition"):
+        for name in ("extrinsic", "intrinsic", "shaping", "adjustment", "composition"):
             assert frame[f"{name}_reward"] == pytest.approx(float(tick["components"][name][0]), rel=1e-5, abs=1e-6)
     for metadata_key, expected in _episode_rewards_from_frames(data["steps"]).items():
         assert metadata[metadata_key] == expected
@@ -249,7 +262,7 @@ def _assert_payload_ledger(data: dict, ticks: list[dict], action_ids: dict[str, 
     # rounding is not zero here, so a sink that drops or zeroes the column fails these two checks.
     first = data["steps"][0]
     assert first["composition_reward"] == derive_composition(
-        first["reward"], first["extrinsic_reward"], first["intrinsic_reward"], first["shaping_reward"]
+        first["reward"], first["extrinsic_reward"], first["intrinsic_reward"], first["shaping_reward"], first["adjustment_reward"]
     )
     assert first["composition_reward"] != 0.0
     assert data["steps"][1]["reward"] == 0.0
@@ -282,7 +295,7 @@ def test_ordinary_two_episode_files_index_sql_and_tb_match_actual_eligible_ledge
         expected_layout = {name: layout[0, slot].tolist() for name, slot in run.runner.env.affordance_slots.items()}
         assert payload["affordances"] == payload["metadata"]["affordance_layout"] == expected_layout
         assert torch.stack([item["active"] for item in observed]).sum(dim=0).tolist() == [2, 5]
-        assert row["survival_time"] == recording["frame_count"] == 2
+        assert row["live_transitions"] == recording["frame_count"] == 2
         assert row["batch_episode_steps"] == 5
         assert row["live_agent_transitions"] == 7
         assert row["completion_reason"] == recording["completion_reason"] == "authored_terminal"
@@ -294,7 +307,7 @@ def test_ordinary_two_episode_files_index_sql_and_tb_match_actual_eligible_ledge
         for metadata_key in REWARD_FIELDS.values():
             assert recording[metadata_key] == pytest.approx(payload["metadata"][metadata_key], rel=1e-5, abs=1e-6)
         for agent in range(2):
-            assert chart_value(accumulator, f"agent_{agent}/Episode/Survival_Time", episode=episode, dtype=DT_INT64) == (2, 5)[agent]
+            assert chart_value(accumulator, f"agent_{agent}/Episode/Live_Transitions", episode=episode, dtype=DT_INT64) == (2, 5)[agent]
             for frame_key, metadata_key in REWARD_FIELDS.items():
                 values = [
                     float(item["rewards"][agent] if frame_key == "reward" else item["components"][frame_key.removesuffix("_reward")][agent])
@@ -490,7 +503,7 @@ def test_both_real_exporters_use_same_run_and_actual_fourteen_transition_metadat
     assert token == baseline
     assert token.splitlines()[0] == CURVE_HEADER
     rows = list(csv.DictReader(token.splitlines()))
-    assert [(int(row["survival_steps_agent0"]), int(row["batch_episode_steps"]), int(row["live_agent_transitions"])) for row in rows] == [
+    assert [(int(row["live_transitions_agent0"]), int(row["batch_episode_steps"]), int(row["live_agent_transitions"])) for row in rows] == [
         (2, 5, 7),
         (2, 5, 7),
     ]
@@ -517,7 +530,7 @@ def _publish_replay_copy(run: PersistedRun, root: Path, compressed: bytes, metad
                 file_path=str(relative),
                 codec="lz4",
                 file_sha256=hashlib.sha256(compressed).hexdigest(),
-                frame_count=metadata["survival_steps"],
+                frame_count=metadata["live_transitions"],
                 final_done=bool(run.recordings[0]["final_done"]),
                 metadata=EpisodeMetadata(**metadata),
                 reason="periodic",
@@ -528,7 +541,53 @@ def _publish_replay_copy(run: PersistedRun, root: Path, compressed: bytes, metad
 
 
 @pytest.mark.parametrize(
-    "corruption", ["schema", "reason", "missing_component", "nan", "sum", "phantom", "consistent_phantom", "raw_intrinsic"]
+    ("change", "message"),
+    [
+        ("population", "world count"),
+        ("duration", "lane duration"),
+        ("aggregate", "invalid duration"),
+        ("identity", "measures_hash"),
+        ("scale", "scale"),
+        ("weight", "intrinsic ledger"),
+        ("base_weight", "base weight"),
+        ("ledger", "term contributions"),
+        ("operands", "term contributions"),
+        ("contribution", "realised product"),
+    ],
+)
+def test_recording_refuses_inconsistent_measurements_and_reward_inputs(persisted_run, change, message):
+    data = copy.deepcopy(persisted_run.payloads[0])
+    validate_recording_episode(data, expected_episode_id=0)
+    measurements = data["metadata"]["measurements"]
+    assert measurements["world_count"] == 2
+    inputs = data["steps"][0]["reward_inputs"]
+    if change == "population":
+        measurements["aggregates"]["episode_length"]["samples"] = 999
+    elif change == "duration":
+        measurements["measures"]["episode_length"] = 998.0
+    elif change == "aggregate":
+        measurements["aggregates"]["episode_length"]["value"] = -1
+    elif change == "identity":
+        measurements["measures_hash"] = "x" * 64
+    elif change == "scale":
+        inputs["novelty"]["scale"] = -3.0
+    elif change == "weight":
+        inputs["novelty"]["weight"] = 0.0
+    elif change == "base_weight":
+        inputs["novelty"]["base_weight"] = 0.0
+    elif change == "ledger":
+        inputs["terms"][0]["ledger"] = "shaping"
+    elif change == "operands":
+        inputs["terms"][0].update(value=999.0, weight=1.0, contribution=999.0)
+    elif change == "contribution":
+        inputs["terms"][0]["contribution"] = 999.0
+    with pytest.raises(ValueError, match=message):
+        validate_recording_episode(data, expected_episode_id=0)
+
+
+@pytest.mark.parametrize(
+    "corruption",
+    ["schema", "reason", "missing_component", "nan", "sum", "phantom", "consistent_phantom", "raw_intrinsic", "event_tick", "subtotal"],
 )
 def test_copied_real_artifact_corruption_is_refused_or_detected_against_ledger(persisted_run: PersistedRun, corruption: str) -> None:
     run = persisted_run
@@ -556,20 +615,36 @@ def test_copied_real_artifact_corruption_is_refused_or_detected_against_ledger(p
         data["steps"][0]["reward"] = float("nan")
     elif corruption == "sum":
         data["steps"][0]["reward"] += 1.0
+    elif corruption == "event_tick":
+        data["steps"][0]["events"].update(decision_tick=1, tick=2)
+    elif corruption == "subtotal":
+        data["steps"][0]["reward_inputs"]["subtotal"] += 1.0
     elif corruption in {"phantom", "consistent_phantom"}:
         frame = copy.deepcopy(data["steps"][-1])
         if semantic:
             data["steps"][-1]["done"] = False
+            data["steps"][-1]["events"].update(matched=[], terminal_id=None)
+            data["steps"][-1]["successor_action_masks"] = frame["action_masks"]
             frame["step"] = 2
-            data["metadata"]["survival_steps"] = 3
+            frame["events"].update(decision_tick=2, tick=3)
+            data["metadata"]["live_transitions"] = 3
+            measurements = data["metadata"]["measurements"]
+            measurements["measures"]["episode_length"] = 3.0
+            measurements["aggregates"]["episode_length"]["value"] = 4.0  # fabricated 3 plus the other world's 5
+            data["metadata"].update(_episode_rewards_from_frames([*data["steps"], frame]))
         data["steps"].append(frame)
     elif corruption == "raw_intrinsic":
         frame = data["steps"][0]
         raw = float(run.ticks[0]["components"]["intrinsic_raw"][0])
         assert raw != frame["intrinsic_reward"]
-        delta = raw - frame["intrinsic_reward"]
         frame["intrinsic_reward"] = raw
-        frame["reward"] += delta
+        extrinsic, intrinsic, shaping = (
+            torch.tensor(frame[f"{key}_reward"], dtype=torch.float32) for key in ("extrinsic", "intrinsic", "shaping")
+        )
+        frame["reward"] = float((extrinsic + intrinsic) + shaping)
+        frame["composition_reward"] = math.fsum((frame["reward"], -float(extrinsic), -raw, -float(shaping)))
+        frame["reward_inputs"]["subtotal"] = frame["reward"]
+        frame["reward_inputs"]["novelty"]["weight"] = 1.0
         data["metadata"].update(_episode_rewards_from_frames(data["steps"]))
     corrupt_root = root / "corrupted"
     compressed = lz4.frame.compress(msgpack.packb(data, use_bin_type=True))

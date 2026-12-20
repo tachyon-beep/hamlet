@@ -1,4 +1,5 @@
 arena:
+  structure_disclosure: whole_region
   max_structure_regions: 1
   blocked: [[0, 4]]
   axes: [{size: 5, boundary: clamp}, {size: 5, boundary: clamp}]

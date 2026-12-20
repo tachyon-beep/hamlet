@@ -77,7 +77,7 @@ def test_int_initial_value_must_be_an_exact_integer(initial):
     ("fields", "reason"),
     [
         ({"scope": "item", "item_profile": "food"}, "item-arena"),
-        ({"exposed_to": ["agent"], "semantic_type": "custom", "normalization": {"kind": "none"}}, "float32"),
+        ({"exposed_to": ["agent"], "semantic_type": "custom", "normalization": {"kind": "none"}}, "cyclical_sin_cos"),
         ({"bounds": [0, 4]}, "bounds"),
         ({"dims": 2}, "dims"),
         ({"shape": [1]}, "shape"),

@@ -62,12 +62,13 @@ Each row carries its `run_id` and `lane`.
 // Response
 {
   "type": "recordings_list",
+  "schema_version": "5.0.0",
   "recordings": [
     {
       "run_id": "run-…",
       "lane": 0,
       "episode_id": 100,
-      "survival_steps": 50,
+      "live_transitions": 50,
       "total_reward": 123.4,
       "curriculum_stage": 2,
       "recording_reason": "periodic",
@@ -99,11 +100,12 @@ refused with a message naming the lanes it did record.
 // Response
 {
   "type": "replay_loaded",
+  "schema_version": "5.0.0",
   "run_id": "run-…",
   "lane": 0,
   "episode_id": 100,
   "metadata": {
-    "survival_steps": 50,
+    "live_transitions": 50,
     "total_reward": 123.4,
     "curriculum_stage": 2,
     "timestamp": 1699123456.78
@@ -155,9 +157,10 @@ The frame on screen is the replay's current step. `step` advances one frame and 
 
 ### State Updates
 
-Protocol 4.1.0 uses the same grid payload in live and replay `state_update`
-messages. Read `schema_version` from a frame or a live `episode_start`.
-The initial `connected` message has no version field. Live `episode_start`
+Protocol 5.0.0 uses the same grid payload in live and replay `state_update`
+messages. Read `schema_version` on `connected`, recording listings, replay
+loads, model loads, state updates and live episode boundaries. The viewer
+refuses a stale format before using its data. Live `episode_start`
 also reports the simulated worlds, their episode sequences and the
 [seeds used for simulation and policy draws](../config-schemas/evaluation.md#pairing-and-isolation).
 
@@ -177,19 +180,57 @@ Live `connected` also carries two maps keyed by action index:
 `action_labels`, the display labels (a pack may rename any action, INTERACT
 included), and `action_names`, the canonical names. The viewer shows labels
 and keys engine actions such as INTERACT on the canonical names.
-Live and replay share `step_reward` and `temporal`. Replay's step reward is
-the recorded delivered reward. Unrecorded temporal readings and progress
-toward an unknown episode cap are `null`. Replay adds `replay_metadata`.
+Live `step_reward` and `cumulative_reward` track the selected `reward_metric`.
+Replay selects the recorded total. In both modes `reward` and
+`cumulative_total_reward` are what the brain received. Read
+`reward_inputs` for each term's ID, ledger, eligibility, value, weight
+and contribution. Novelty includes its raw reading, runtime scale,
+base weight, base-weighted reading and expression weight. A null
+`base_weight` means the provider is disabled. `adjustment_reward` is the effect of the authored delivery
+expression. `composition_reward` accounts for rounding.
+
+The entry action mask belongs to the decision. The successor mask
+belongs to the resulting state, including when the time limit cuts the
+episode. `events` carries matching IDs, the selected stop if present,
+world, actor and ticks. `measurements` at the final frame reports the
+author's [selected readings and aggregate counts](../config-schemas/measures.md).
+A run without declarations has no measures. Missing clock and progress
+readings use `null`. The viewer gets the selected level’s active period
+from `connected.day_length`. It shows the clock at the decision and counts
+elapsed ticks through the successor. For example, the seventh frame
+starts on tick 6 and ends on tick 7. The excerpt below starts on tick 25.
 
 ```javascript
 {
   "type": "state_update",
   "mode": "replay",
-  "schema_version": "4.1.0",
+  "schema_version": "5.0.0",
   "episode_id": 100,
   "step": 25,
   "cumulative_reward": 25.0,
   "step_reward": 1.0,
+  "reward_metric": "total",
+  "reward": 1.0,
+  "cumulative_total_reward": 25.0,
+  "extrinsic_reward": 1.0,
+  "intrinsic_reward": 0.0,
+  "shaping_reward": 0.0,
+  "adjustment_reward": 0.0,
+  "composition_reward": 0.0,
+  "reward_inputs": {
+    "terms": [
+      {"id": "pay", "ledger": "extrinsic", "fired": true, "value": 2.0, "weight": 0.5, "contribution": 1.0}
+    ],
+    "subtotal": 1.0,
+    "novelty": {"fired": false, "raw": 0.0, "base_weight": null, "base_weighted": 0.0, "scale": 0.0, "weight": 1.0}
+  },
+  "events": {
+    "world_id": "w0", "world_episode_seq": 101, "actor": 0,
+    "decision_tick": 25, "tick": 26, "matched": [], "terminal_id": null
+  },
+  "action_masks": [true, true, true, false, false],
+  "successor_action_masks": [true, false, true, true, false],
+  "measurements": null,
   "last_action": 2,
   "substrate": {
     "kind": "grid",
@@ -238,7 +279,7 @@ toward an unknown episode cap are `null`. Replay adds `replay_metadata`.
   "replay_metadata": {
     "total_steps": 50,
     "current_step": 25,
-    "survival_steps": 50,
+    "live_transitions": 50,
     "total_reward": 123.4,
     "curriculum_stage": 2
   }
@@ -312,14 +353,14 @@ ws.send(JSON.stringify({
 }));
 ```
 
-### Find Problem Episodes
+### Filter by delivered reward
 
 ```javascript
-// Find low-reward episodes (failures)
+// Find episodes at or below the selected threshold
 ws.send(JSON.stringify({
   command: "list_recordings",
   filters: {
-    max_reward: 50.0,  // Failed early
+    max_reward: 50.0,
     limit: 20
   }
 }));
@@ -330,32 +371,32 @@ ws.send(JSON.stringify({
 ### Storage Format
 
 - Recordings contain MessagePack. The default `compression: lz4` writes `episode_{id:06d}.msgpack.lz4`. Set `compression: none` to write raw `episode_{id:06d}.msgpack`.
-- Recording format 5 replaces `metadata.grid_extent` with
-  `metadata.substrate`, the full description of the recorded level. It
-  includes walls and axis order for grids and direction and magnitude bins for
-  continuous 2-D movement. Grid coordinates are integers and continuous
-  coordinates preserve the runtime's float32 values.
-- Recording format 7 stores the agent state roster: `metadata.state_names` lists
-  the stored agent-scope variables in declaration order, and `metadata.state_bounds`
-  gives each one's bounds (null when unbounded); each frame's `state` follows that
-  order. Video export draws rank-2 grid recordings, including walls; a bounded
-  variable is drawn as a bar spanning its bounds, an unbounded one as its value.
-- Listing, replay and video export refuse formats 4 and older. The live server
-  replays a recording only when its full substrate description matches the
-  served arena. Rank-2 grids are drawn, aspatial recordings show meters without
-  a grid, and other spatial recordings stay unrendered.
-- Recording readers obtain the codec from the scoped recording index (schema 6)
-  and verify the indexed digest and stored and decoded sizes.
-- **Size**: ~15-30 KB per episode (compressed)
-- **Location**: Recordings directory specified at server startup
+- Format 10 stores the world and episode identities, closure reason,
+  selected stop, measurements and reward ledger. Every step includes
+  the realised reward inputs, interaction, active effects, matched events
+  and both the entry and successor action masks. The reader checks terms
+  and component totals in their original calculation order. In a measured
+  episode, each sample count plus exclusions equals `measurements.world_count`.
+  The selected lane constrains its duration, terminal rates and aggregate.
+- `metadata.substrate` gives the full substrate description. Grid
+  coordinates are integers and continuous coordinates preserve binary64
+  precision. The served arena must match the recording.
+- `metadata.state_names` lists the stored agent variables in declaration
+  order, with `metadata.state_bounds` giving each range or `null`.
+  Video export draws rank-2 grid recordings, including walls. A bounded
+  variable uses a bar. An unbounded variable shows its value.
+- Listing, replay and video export refuse earlier formats. Recording
+  index schema 9 binds the codec, digest and stored and decoded sizes.
+  File size depends on episode length and recorded evidence.
 
 ### Database Schema
 
-Recordings are indexed in SQLite with:
+The SQLite index identifies each recording by run, lane and episode.
+The listing includes the following fields.
 
-- episode_id (primary key)
-- survival_steps
-- total_reward
+- run_id, lane, episode_id
+- live_transitions, terminal_id, completion_reason
+- total_reward and its ledger columns
 - curriculum_stage
 - recording_reason
 - timestamp

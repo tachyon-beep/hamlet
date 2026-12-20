@@ -10,10 +10,33 @@ from townlet.universe.compilers.artifact import validate_stored_commands
 
 
 def test_command_transport_excludes_only_rebuilt_expression_trees_and_draw_addresses():
-    (wire,) = encode_commands([CommandNode(type=CommandType.IF, draw_sites={"condition": "derived"})])
-    assert set(wire) == {f.name for f in fields(CommandNode) if not f.name.endswith(("_ast", "_asts")) and f.name != "draw_sites"}
+    wire, interrupt = encode_commands(
+        [
+            CommandNode(type=CommandType.IF, draw_sites={"condition": "derived"}),
+            CommandNode(type=CommandType.INTERRUPT_EFFECT, effect_id="work", target="self", which="oldest", if_absent="ignore"),
+        ]
+    )
+    fields_on_wire = {f.name for f in fields(CommandNode) if not f.name.endswith(("_ast", "_asts")) and f.name != "draw_sites"}
+    assert set(interrupt) == fields_on_wire
+    assert set(wire) == fields_on_wire - {"which", "if_absent"}
     with pytest.raises(ValueError, match="draw_sites"):
         decode_commands([{**wire, "draw_sites": {"condition": "untrusted"}}], field_name="actions")
+    with pytest.raises(ValueError, match="which"):
+        decode_commands([{**wire, "which": "oldest"}], field_name="actions")
+
+
+@pytest.mark.parametrize("name,other", [("which", "newest"), ("if_absent", "error")])
+def test_interrupt_selection_survives_reload_and_cannot_be_rebound(name, other):
+    expected = (CommandNode(type=CommandType.INTERRUPT_EFFECT, effect_id="work", target="self", which="all", if_absent="ignore"),)
+    wire = encode_commands(expected)
+    assert decode_commands(wire, field_name="items") == expected
+    wire[0][name] = other
+    with pytest.raises(ValueError, match="disagrees with its declaration"):
+        altered = decode_commands(wire, field_name="items")
+        validate_stored_commands({"program": altered}, {"program": expected}, field_name="items")
+    del wire[0][name]
+    with pytest.raises(ValueError, match=name):
+        decode_commands(wire, field_name="items")
 
 
 @pytest.mark.parametrize("slot", [None, 0, 1])

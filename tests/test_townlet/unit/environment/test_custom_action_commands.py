@@ -47,6 +47,7 @@ def _effect(effect_id: str, policy: str, on_spawn: list[dict]) -> dict:
         "duration": 5,
         "reapply_policy": policy,
         "observable": False,
+        "subject_disclosure": None,
         "on_spawn": on_spawn,
         "on_tick": [],
         "on_despawn": [],
@@ -174,6 +175,10 @@ EVERY_KIND: dict[CommandType, list[dict]] = {
     CommandType.MODIFY: [{"modify": "apples", "value": "apples - 1"}],
     CommandType.LET: [{"let": "left", "value": "apples - 1"}, {"modify": "apples", "value": "left"}],
     CommandType.SPAWN_EFFECT: [{"spawn_effect": "sated", "target": "target", "intensity": 1.0}],
+    CommandType.INTERRUPT_EFFECT: [
+        {"spawn_effect": "sated", "target": "target", "intensity": 1.0},
+        {"interrupt_effect": "sated", "target": "target", "which": "all", "if_absent": "error"},
+    ],
     CommandType.SPAWN_ITEM: [{"spawn_item": "apple", "position": "target", "quantity": 1, "do": []}],
     CommandType.INSERT: [{"insert": "item", "into": "bag", "slot": None}],
     CommandType.DISCARD: [{"insert": "item", "into": "bag", "slot": None}, {"discard": "item", "from": "bag"}],

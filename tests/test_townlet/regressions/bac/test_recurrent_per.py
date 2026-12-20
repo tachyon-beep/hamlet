@@ -384,7 +384,7 @@ def test_rng_codec_owned_roundtrip_and_failed_sample(family, tmp_path, monkeypat
     )
     assert set(saved) == set(
         "replay_kind format_version capacity num_transitions episodes action_dim legality_mode replay_options "
-        "next_episode_id next_transition_id priority_state".split()
+        "next_episode_id next_transition_id priority_state reward_layout".split()
     )
     assert set(saved["priority_state"]) == set(
         "priority_state_version alpha beta_initial beta beta_annealing beta_episode_horizon completed_episodes origin "

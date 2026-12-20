@@ -34,6 +34,15 @@ def test_effect_scope_enum():
     assert EffectScope.AFFORDANCE.value == "affordance"
 
 
+@pytest.mark.parametrize("missing", ["interrupt_effect", "target", "which", "if_absent"])
+def test_interruption_requires_the_entire_selection_and_absence_rule(missing):
+    command = {"interrupt_effect": "cooling", "target": "self", "which": "all", "if_absent": "error"}
+    assert CommandConfig.model_validate(command).model_dump() == command
+    del command[missing]
+    with pytest.raises(ValidationError):
+        CommandConfig.model_validate(command)
+
+
 def test_effect_scope_case_insensitive():
     """EffectScope accepts mixed case strings."""
     assert EffectScope("global") == EffectScope.GLOBAL
@@ -137,6 +146,7 @@ def test_effect_definition_minimal():
         duration=10,
         reapply_policy="stack",
         observable=True,
+        subject_disclosure=None,
         on_spawn=[],
         on_tick=[],
         on_despawn=[],
@@ -161,6 +171,7 @@ def test_effect_definition_with_commands():
         duration=20,
         reapply_policy="merge",
         observable=True,
+        subject_disclosure=None,
         on_spawn=[{"modify": "is_poisoned", "value": "true"}],
         on_tick=[{"modify": "health", "value": "health - (0.1 * intensity)"}],
         on_despawn=[{"modify": "is_poisoned", "value": "false"}],
@@ -182,6 +193,7 @@ def test_effect_definition_requires_duration():
             scope="agent",
             reapply_policy="stack",
             observable=True,
+            subject_disclosure=None,
             # Missing duration
         )
 
@@ -189,6 +201,31 @@ def test_effect_definition_requires_duration():
 def test_effect_definition_requires_observable():
     with pytest.raises(ValidationError, match="observable"):
         EffectDefinitionConfig(id="invalid", scope="agent", duration=1, reapply_policy="stack")
+
+
+@pytest.mark.parametrize("scope", ["agent", "global", "item", "affordance"])
+@pytest.mark.parametrize("observable", [True, False])
+def test_subject_disclosure_must_be_an_explicit_applicable_choice(scope, observable):
+    payload = dict(
+        id="marked",
+        scope=scope,
+        duration=3,
+        observable=observable,
+        reapply_policy="renew",
+        on_spawn=[],
+        on_tick=[],
+        on_despawn=[],
+        on_interrupt=[],
+    )
+    with pytest.raises(ValidationError, match="subject_disclosure"):
+        EffectDefinitionConfig.model_validate(payload)
+    permitted = {"visible", "hidden"} if observable and scope in {"item", "affordance"} else {None}
+    for value in (None, "visible", "hidden", "always"):
+        if value in permitted:
+            assert EffectDefinitionConfig(**payload, subject_disclosure=value).subject_disclosure == value
+        else:
+            with pytest.raises(ValidationError, match="subject_disclosure"):
+                EffectDefinitionConfig(**payload, subject_disclosure=value)
 
 
 @pytest.mark.parametrize("field", ("on_spawn", "on_tick", "on_despawn", "on_interrupt"))
@@ -200,6 +237,7 @@ def test_effect_definition_requires_explicit_nonnull_lifecycle_lists(field: str,
         "duration": 1,
         "reapply_policy": "stack",
         "observable": True,
+        "subject_disclosure": None,
         "on_spawn": [],
         "on_tick": [],
         "on_despawn": [],
@@ -222,6 +260,7 @@ def test_effect_definition_requires_reapply_policy():
             scope="agent",
             duration=10,
             observable=True,
+            subject_disclosure=None,
             # Missing reapply_policy
         )
 
@@ -241,6 +280,7 @@ def test_effects_config_minimal():
                 "duration": 10,
                 "reapply_policy": "stack",
                 "observable": True,
+                "subject_disclosure": None,
                 "on_spawn": [],
                 "on_tick": [],
                 "on_despawn": [],
@@ -269,6 +309,7 @@ def test_effects_config_rejects_duplicate_ids():
                     "duration": 10,
                     "reapply_policy": "stack",
                     "observable": True,
+                    "subject_disclosure": None,
                     "on_spawn": [],
                     "on_tick": [],
                     "on_despawn": [],
@@ -280,6 +321,7 @@ def test_effects_config_rejects_duplicate_ids():
                     "duration": 20,
                     "reapply_policy": "merge",
                     "observable": True,
+                    "subject_disclosure": None,
                     "on_spawn": [],
                     "on_tick": [],
                     "on_despawn": [],
@@ -306,6 +348,7 @@ effect_definitions:
     duration: 10
     reapply_policy: stack
     observable: true
+    subject_disclosure: null
     on_spawn: []
     on_tick:
       - modify: energy
@@ -318,6 +361,7 @@ effect_definitions:
     duration: 20
     reapply_policy: merge
     observable: true
+    subject_disclosure: null
     on_spawn: []
     on_tick:
       - modify: health

@@ -118,6 +118,7 @@ class EffectsCompiler:
                     duration=definition.duration,
                     reapply_policy=definition.reapply_policy.value,
                     observable=definition.observable,
+                    subject_disclosure=definition.subject_disclosure,
                     on_spawn=[],
                     on_tick=[],
                     on_despawn=[],

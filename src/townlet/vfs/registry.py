@@ -65,7 +65,7 @@ def _snapshot_access_policy(identifier: str, declaration: Any) -> StaticAccessPo
 class ScopeArena:
     """One per-scope storage arena (the item_vfs shape).
 
-    ``tensor`` is ``[rows, elements]`` float32 — ``num_worlds`` rows for the global
+    ``tensor`` is ``[rows, elements]`` float32 or int64 — ``num_worlds`` rows for the global
     scope, ``num_agents`` for the agent scope (equal under S1: one agent per world); ``index`` maps each backed variable id to its
     ``(offset, element_count)`` column span. Backed variables' registry storage tensors
     are VIEWS into this arena, so every write path (set / set_engine_value / lifetime
@@ -216,6 +216,14 @@ class VariableRegistry:
         for var in variables:
             if var.id in self._definitions:
                 raise ValueError(f"Duplicate variable id '{var.id}' in registry initialization")
+            # A manual world or evaluation can have a different batch width
+            # from training. Check it before allocating the shared backing slab.
+            if var.shape or var.dims is not None:
+                shape = self._compute_shape(var)
+                if math.prod(shape) > self._max_tensor_elements:
+                    raise ValueError(
+                        f"Tensor variable '{var.id}' shape {list(shape)} exceeds max supported elements ({self._max_tensor_elements})."
+                    )
             self._access_policies[var.id] = _snapshot_access_policy(var.id, var)
             self._definitions[var.id] = var
 
@@ -349,12 +357,7 @@ class VariableRegistry:
         return self._scope_arenas
 
     def _arena_scope_key(self, var_def: VariableDef) -> str | None:
-        """Arena membership rule: float32-typed `global`/`agent` variables, nothing else.
-
-        Integer/bool-typed variables keep standalone storage (the arena is float32, the value-token dtype);
-        no shipped pack exposes one, and a compiled binding against one is refused by the
-        publisher at construction.
-        """
+        """Group float values and exposed int64 phases into separate typed slabs."""
         scope = VariableScope(var_def.scope)
         if scope == VariableScope.GLOBAL:
             key = "global"
@@ -362,6 +365,8 @@ class VariableRegistry:
             key = "agent"
         else:
             return None
+        if var_def.type == "int" and var_def.exposed_to:
+            return key + "_int"
         return key if self._storage_dtype(var_def) == torch.float32 else None
 
     @staticmethod
@@ -390,13 +395,20 @@ class VariableRegistry:
             if scope_key is None:
                 continue
             count = self._arena_element_count(var_def)
+            if scope_key not in layouts:
+                layouts[scope_key] = {}
+                offsets[scope_key] = 0
             layouts[scope_key][var_id] = (offsets[scope_key], count)
             offsets[scope_key] += count
             self._arena_backed[var_id] = scope_key
         rows = {"global": self.num_worlds, "agent": self.num_agents}
-        for scope_key in ("global", "agent"):
+        for scope_key in layouts:
             self._scope_arenas[scope_key] = ScopeArena(
-                tensor=torch.zeros((rows[scope_key], offsets[scope_key]), dtype=torch.float32, device=self.device),
+                tensor=torch.zeros(
+                    (rows[scope_key.removesuffix("_int")], offsets[scope_key]),
+                    dtype=torch.long if scope_key.endswith("_int") else torch.float32,
+                    device=self.device,
+                ),
                 index=layouts[scope_key],
             )
 
@@ -1001,13 +1013,6 @@ class VariableRegistry:
         payload_shape = tuple(var_def.shape)
         full_shape = self._compute_shape(var_def)
         prefix_shape = full_shape[: len(full_shape) - len(payload_shape)]
-        total_elements = 1
-        for dim in full_shape:
-            total_elements *= dim
-        if total_elements > self._max_tensor_elements:
-            raise ValueError(
-                f"Tensor variable '{var_def.id}' shape {list(full_shape)} exceeds max supported elements ({self._max_tensor_elements})."
-            )
         mode = var_def.initial_value_mode or "zeros"
         params = var_def.initial_value_params or {}
 

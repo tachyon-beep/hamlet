@@ -143,35 +143,41 @@ names the selected declaration or is null for a checkpoint policy. Baselines
 report null network fields and epsilon. Per-world `action_counts` count only
 live decisions, including the final transition.
 
+The `training` record describes the exact checkpoint, even if training has
+since advanced. Inspect `lifetime.optimizer_updates`, `budget_cuts`,
+`interruptions` and `diagnosis` alongside [the launch counters](run.md).
+A short training run can produce a policy with zero updates. Playing it
+repeatedly does not train it. `policy.parameter_digest` identifies the
+online weights. For a baseline this field is null and the training record
+describes its reference checkpoint.
+
+For [comparisons](comparison.md), `comparison_contract` identifies the
+published inputs, physical declarations and external sources.
+`input_digests` associate source readings at each live decision with their
+seed, world, episode, site and tick. These are operator records. Keep
+reports with the experiment, especially when a private variable has few
+possible values and its digest would be easy to reproduce.
+
 ## Episode results
 
-In `policy-evaluation-v10`, each entry in `worlds` covers one episode for one
-world. `survival_steps` counts the steps it took, including the final step.
-The first terminal to win in that world determines its result, even if other
-worlds keep running or the terminal fires on the last permitted step.
+In `policy-evaluation-v11`, each entry in `worlds` covers one episode for one
+world. `live_transitions` counts its decisions, including the final step.
+`events` identifies the matched conditions and selected stop with the
+actor, world, episode sequence and timing. A match can occur without
+ending the world. The authored stop order resolves simultaneous stops.
 
-| Ending | `end_reason` | `terminal_id` | `terminal_outcome` | `success` |
-| --- | --- | --- | --- | --- |
-| Authored success | `done` | Winning id | `success` | 1 |
-| Authored failure | `done` | Winning id | `failure` | 0 |
-| Time cap | `max_steps` | `null` | `null` | 0 |
+| Ending | `completion_reason` | `terminal_id` |
+| --- | --- | --- |
+| An authored stop, including on the last permitted step | `authored_terminal` | Selected stop ID |
+| Time limit without an authored stop | `cap` | `null` |
 
-`summary.success_rate` and `summary.failure_rate` each divide the number of
-matching terminal outcomes by **all** world episodes. With one success, one
-failure and two caps, both rates are 0.25. A cap counts in the denominator
-without inventing a failure terminal.
-
-During training, `get_stage_info` reports the latest committed episode's
-`completion_reason`, `survival_time` in steps, `terminal_id`, `terminal_outcome`
-and `success`. A recorded budget or shutdown cut has a duration
-and a null score. On a clean mid-episode shutdown the runner discards the
-open episode for replay, so the previous committed result stays in place.
-
-TensorBoard's `Episode/Success` includes a zero for a cap and skips external
-cuts. In stage information, `measure_name`, `measure_better` and `measure_value`
-describe the selected progress score. `learning_progress` tracks the signed
-change from the previous eligible sample. The measure can distinguish a win
-from a loss at the same step even when the two durations agree.
+`summary` counts world episodes and averages live transitions and rewards.
+Use an authored measure to judge a result. For example, an author can
+count a cap as a sample, exclude it, or measure elapsed decisions regardless
+of the ending. The learner uses the level's selected progress measure.
+An external budget cut during training leaves the unfinished world unscored.
+On shutdown the runner discards the open batch and keeps the previous
+committed result for recovery.
 
 ## Declared measures
 
@@ -181,11 +187,13 @@ settings. Changing a reporting-only measure changes its hash independently
 of the evaluation protocol and checkpoint identity. A measure selected by
 `level.progress_measure` also affects training and gates resume.
 
-Each `worlds[]` entry includes `measures` keyed by name. The matching
-`episode_measures[]` entry has the same `episode` number and a `measures` mapping
-of `{value, samples}` results across those worlds. Evaluation numbers episodes
-from one. A cap contributes a sample even when no terminal fired.
+Each `worlds[]` entry includes `measures` keyed by name. The declaration's
+`select` expression determines eligibility and `perspective` labels whose
+interests the reading represents. An excluded world has a null value. The
+matching `episode_measures[]` entry has the same `episode` number and a
+`measures` mapping of `{value, samples, excluded}` across those worlds.
+Evaluation numbers episodes from one. Check `samples` before using a value.
+An empty aggregate can have a declared display value but no observations.
 
-The built-in `summary` fields describe evaluation outcomes and rewards. They
-do not create a measure for the pack. With no declaration, the measure fields
-are absent. An explicit `measures: {}` produces empty mappings and its own hash.
+With no declaration the measure fields are absent. An explicit
+`measures: {}` produces empty mappings and its own hash.

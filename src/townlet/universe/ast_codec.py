@@ -204,18 +204,26 @@ _COMMAND_BLOCKS = (
     "delay_commands",
 )
 _COMMAND_FIELDS = frozenset(("type", "cases", *_COMMAND_OPERANDS, *_COMMAND_BLOCKS))
+_INTERRUPT_FIELDS = _COMMAND_FIELDS | {"which", "if_absent"}
 
 
 def encode_commands(commands: Sequence[CommandNode]) -> list[dict[str, Any]]:
     return [
         {
             "type": command.type.value,
+            **_interrupt_fields(command),
             **{field: getattr(command, field) for field in _COMMAND_OPERANDS},
             **{field: encode_commands(getattr(command, field)) for field in _COMMAND_BLOCKS},
             "cases": [{"when": when, "commands": encode_commands(body)} for when, body in command.cases],
         }
         for command in commands
     ]
+
+
+def _interrupt_fields(command: CommandNode) -> dict[str, str | None]:
+    if command.type == CommandType.INTERRUPT_EFFECT:
+        return {"which": command.which, "if_absent": command.if_absent}
+    return {}
 
 
 def decode_commands(payload: Any, *, field_name: str) -> tuple[CommandNode, ...]:
@@ -237,7 +245,10 @@ def _command_fields(payload: Any, fields_: frozenset[str], name: str) -> Mapping
 
 
 def _decode_command(payload: Any, field_name: str) -> CommandNode:
-    node = _command_fields(payload, _COMMAND_FIELDS, field_name)
+    expected = _COMMAND_FIELDS
+    if isinstance(payload, Mapping) and payload.get("type") == CommandType.INTERRUPT_EFFECT.value:
+        expected = _INTERRUPT_FIELDS
+    node = _command_fields(payload, expected, field_name)
     if not isinstance(node["cases"], list):
         raise ValueError(f"Compiled universe cache field '{field_name}.cases' must be a list")
     cases = []
@@ -246,6 +257,10 @@ def _decode_command(payload: Any, field_name: str) -> CommandNode:
         case = _command_fields(data, frozenset(("when", "commands")), case_field)
         cases.append((case["when"], decode_commands(case["commands"], field_name=f"{case_field}.commands")))
     operands: dict[str, Any] = {field: node[field] for field in _COMMAND_OPERANDS}
+    if node["type"] == CommandType.INTERRUPT_EFFECT.value:
+        if node["which"] not in ("oldest", "newest", "all") or node["if_absent"] not in ("ignore", "error"):
+            raise ValueError(f"Compiled universe cache field '{field_name}' has invalid interrupt_effect options")
+        operands.update(which=node["which"], if_absent=node["if_absent"])
     operands.update({field: decode_commands(node[field], field_name=f"{field_name}.{field}") for field in _COMMAND_BLOCKS})
     try:
         kind = CommandType(node["type"])

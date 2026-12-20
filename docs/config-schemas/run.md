@@ -53,6 +53,11 @@ and the maximum live transitions from the start. The bound is the episode stop
 multiplied by worlds and ticks per episode, limited by any live transition budget.
 Early endings can reduce the actual work.
 
+Once the trainer has accepted a save, read `Remaining training opportunity`.
+It starts from the saved clocks and replay occupancy, subtracts work already
+done and accounts for whole ticks, guaranteed stops, replay eligibility and
+update cadence. Review the limiting factors before interpreting a short run.
+
 Check which brain was selected, including any level replacement, and review
 the action, interaction and rule order. The trainer repeats that level's
 [static warnings and resource estimates](../compiler-diagnostics.md#inspect-a-successful-compilation).
@@ -60,13 +65,14 @@ They are available even on a cache hit or when the selected episode stop is zero
 
 ## Launch overrides
 
-`scripts/run_demo.py` takes two overrides, so a quick run on another seed or a
-shorter bound needs no pack copy. Neither edits the pack or its compiled artifact.
+`scripts/run_demo.py` accepts these launch settings without editing the pack
+or its compiled artifact.
 
 | Flag | Replaces | Scope |
 | --- | --- | --- |
 | `--run-seed S` | `run.identity.seed` | The run. Resume must select the same seed. |
 | `--episodes N` | the launch stop bound | One launch. Each resume states its own. |
+| `--max-world-steps B` | the live transition limit | One launch, counting retained work from the start of the run. |
 
 At startup the server checks the pack again and applies the requested overrides
 to those declarations. The trainer saves a verified copy in the run directory.
@@ -125,6 +131,49 @@ so is a resume that leaves `--run-seed` out: the launch command is repeated in
 full, as for the pack. Raise `--episodes` on resume to extend the run. Without
 `--episodes` a resume continues to the declared horizon.
 
+### What a save represents
+
+Use `--episodes 0` on a fresh run to inspect an initial policy. Its receipt
+says `inspection`, with zero learner updates. The checkpoint is available to
+[evaluation](evaluation.md). A positive live budget must fit a whole tick
+before any world takes a step. To continue, raise the cumulative limits on
+resume. Passing the same exhausted limit again leaves the save in place.
+
+For four worlds that each run 32 ticks, with flat replay minimum and batch
+size eight and training every four ticks, a one-episode launch gives
+
+| Budget | Stop reason | Ticks | Live transitions | Updates | Unused | Exit |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `no_fitting_tick` | 0 | 0 | 0 | 1 | 2 |
+| 5 | `budget_cut` | 1 | 4 | 0 | 1 | 0 |
+| 128 | `budget_reached` | 32 | 128 | 8 | 0 | 0 |
+
+Read `runner.result` after `DemoRunner.run()`. The demo and headless
+worker share its status and exit code. The worker writes `no_work.json`
+for the first case, `train_summary.json` for the next two and
+`inspection.json` for a zero-episode inspection. The database stores its
+latest recorded receipt under `system_state.training_receipt`. Keys starting
+with `townlet.launch:` preserve individual launch receipts. A read-only
+repeat can report new requested limits and zero work without changing the
+database. The worker also checks the original launch that published the save.
+
+* `starting` gives the accepted clocks at launch. `attempted` and `retained`
+  are increments since that point. `lifetime` equals starting plus retained.
+* `vector_ticks`, `eligible_transitions`, `completed_batch_episodes` and
+  `optimizer_updates` count different things. Predictor rows and minibatches
+  have separate counters. `replay_rows` is current occupancy after eviction.
+* A budget cut can retain useful replay while leaving unfinished worlds
+  without a score. `diagnosis` explains why the launch retained no updates.
+  A complete, uncut declared horizon with zero updates fails training.
+  `budget_cut_digest` is null before the first cut. Each cut extends the
+  digest with its batch episode and requested live transition budget.
+  An interrupted open batch leaves the digest unchanged.
+* To describe an earlier save after a later launch, read that checkpoint's
+  verified `training_evidence`. Its effective seed, limits, clocks,
+  cut and interruption counts belong to that publication. An intermediate
+  publication reports `boundary`. The latest database receipt describes
+  the latest launch and includes the exact published checkpoint reference.
+
 ### Which tools are told the seed
 
 One rule covers every tool that meets a run trained on an overridden seed.
@@ -155,7 +204,7 @@ Run seed 7, from the checkpoint; the pack declares 42. Level 'L0_0_minimal' is r
 The [evaluation report](evaluation.md#report-identity) records the training
 seed in `seeds.training` and includes it in `run_hash`. Use
 `evaluate_policy.py --seed` to choose the evaluation seed. In
-`policy-evaluation-v10`, `randomness` records which seed each simulation
+`policy-evaluation-v11`, `randomness` records which seed each simulation
 and dropout stream used.
 
 Evaluation and transfer therefore no longer compare a checkpoint with the
@@ -187,6 +236,12 @@ override.
 
 ## Checkpoints and recordings
 
+Native resume checks the [replay reward columns](learner.md#replay) and
+their ordered term identities against the selected reward program,
+including delivery. A changed calculation, missing evidence or stale
+layout fails before replay installation. Matching observation sizes or
+payment totals alone cannot make a save compatible.
+
 `checkpoint_interval` counts completed batch episodes. `output_subdir` names
 the folder for a new server launch without explicit output locations.
 
@@ -200,7 +255,7 @@ after writing the digest, resume removes that incomplete save before
 reusing its number. A direct retry must use the same episode boundary
 while the digest remains.
 
-Checkpoint format 38 saves at the initial boundary or after a completed
+Checkpoint format 39 saves at the initial boundary or after a completed
 batch episode. It preserves the live Python, Torch CPU and participating CUDA
 generator states alongside learner and replay state. On resume, each world
 starts the next episode from its recorded seed, ID and accepted sequence.
@@ -209,6 +264,42 @@ binding before installing the save. Invocation counts and delayed commands
 are local to the episode. A clean shutdown during an episode discards that
 open episode. Resume replays it from the accepted boundary. Use the matching
 software version to inspect earlier saves.
+
+### Diagnosing a failed decision
+
+Read the exception chain in the trainer's private console. Follow the
+expression stack to the YAML source, phase, failing operation and operands.
+Look for the run ID, experiment fingerprint, level, world, actor and
+decision tick. Batch and decision tick start at zero. The world's
+`episode` is its accepted sequence, starting at one. A sampled operand
+is the value used by that calculation. For an exhausted mask, inspect
+each disabled or blocked choice and the bound state of each reported
+predicate. A terminal world needs no next choice.
+
+For example, on a stream of 32 decisions per episode, a reward of
+`1.0 / (63.0 - position_in_stream)` fails at `position_in_stream=63.0`
+with `denominator=0.0`. The second episode reports `batch=1`,
+`episode=2` and `tick=30`. With a checkpoint every episode, `safe save`
+points to the publication after 32 transitions. Inspect its matching
+digest and the failed launch's receipt. The latter includes the 30
+additional completed decisions as attempted work. The incomplete batch
+contributes no episode score, replay in the save or public recording.
+If the diagnostic says `safe save=none`, no recovery point was published.
+
+Keep diagnostic traces private. They can include engine-only inputs and
+paths. Keep the original pack snapshot, metrics database, checkpoint root,
+recordings and digest together. Resuming the unchanged run from that save
+repeats the same fault. Use a new run directory for a corrected reward.
+Trying to install the original save under that changed identity fails
+before the trainer rewrites the saved run.
+
+An ordinary shutdown discards an open batch, including its provisional
+recording frames. For the same stream with updates every four ticks from
+tick four, stopping after decision 62 attempts 15 updates and retains eight.
+Resume starts at decision 33. A deliberate budget of 62 retains 15 updates
+and records the second world episode as a budget cut.
+
+### Recording settings
 
 Every envelope must declare `recording`. Use `recording: null` to turn
 recording off. A recording block turns it on and requires a selection rule.

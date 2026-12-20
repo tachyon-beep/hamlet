@@ -138,7 +138,7 @@ class AffordanceParamConfig(BaseModel):
         """Refuse declarations that no selected runtime path can execute."""
         reachable_stages = {
             "instant": {"on_start"},
-            "multi_tick": {"per_tick", "on_completion"},
+            "multi_tick": {"on_start", "per_tick", "on_completion"},
         }[self.interaction_type]
         unreachable_stages = sorted(stage for stage, commands in self.interactions.items() if commands and stage not in reachable_stages)
         if unreachable_stages:

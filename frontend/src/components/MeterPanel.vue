@@ -46,12 +46,12 @@
         </div>
       </template>
 
-      <!-- Age meter (progress toward the episode step cap) -->
+      <!-- Completed ticks and progress toward the episode step cap. -->
       <div class="meter" role="listitem" data-meter="age">
         <div class="meter-header">
-          <span class="meter-name">Age</span>
+          <span class="meter-name">Elapsed</span>
           <span class="meter-value" aria-live="polite" aria-atomic="true" role="status">
-            {{ (props.agentAge / 24).toFixed(1) }} days
+            {{ props.agentAge }} {{ props.agentAge === 1 ? 'tick' : 'ticks' }}
           </span>
         </div>
         <div v-if="props.lifetimeProgress !== null" class="meter-bar-container">
@@ -63,7 +63,7 @@
             aria-valuemax="100"
             :style="{
               width: (props.lifetimeProgress * 100) + '%',
-              background: getAgeColor(props.lifetimeProgress)
+              background: 'var(--color-info)'
             }"
           ></div>
         </div>
@@ -150,13 +150,6 @@ const rows = computed(() => {
   return out
 })
 
-// Get color for age (progress toward the episode step cap) bar
-function getAgeColor(progress) {
-  // Green -> Yellow -> Red as agent ages
-  if (progress < 0.5) return 'var(--color-success)' // young
-  if (progress < 0.75) return 'var(--color-warning)' // middle age
-  return 'var(--color-error)' // near the step cap
-}
 </script>
 
 <style scoped>

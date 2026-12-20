@@ -31,6 +31,7 @@ from townlet.vfs.vtc import (
 )
 from townlet.world.expression.checked import Expr
 from townlet.world.expression.context import InteractionSlots, VariableBounds
+from townlet.world.expression.domain import ExpressionDomainError
 from townlet.world.expression.evaluator import same_device
 
 
@@ -117,7 +118,11 @@ class VTCTransitionRunner:
         attempted: set[str] = set()
         for phase in phases:
             self.schedule.phase_graph.sort_key(phase)
-            state, written = self._commit_unit(phase, context, state)
+            try:
+                state, written = self._commit_unit(phase, context, state)
+            except ExpressionDomainError as error:
+                error.add_note(f"VFS phase={phase}")
+                raise
             attempted.update(written)
             state, clamped = self._run_bounds_clamps(phase, context, state)
             attempted.update(clamped)

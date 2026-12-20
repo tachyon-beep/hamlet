@@ -1,13 +1,19 @@
-# 0.2.1 uses the drive declaration for reward expressions.
+# Pay for the alert even on a final response.
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
     - id: alert_value
       kind: step
+      eligibility: live
+      weight: "1.0"
       when: "alerted > 0.0"
       value: "handled_amount / 100.0 - fatigue"
   shaping: []
 
 brain:
+  reward: reward
   description: Small Q-network
   encoder: {type: flat_mlp, hidden: [64], activation: relu, dropout: 0.0, layer_norm: false}
   memory: {type: none}

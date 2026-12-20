@@ -85,11 +85,15 @@ def test_pack_families_supply_only_levels_without_a_replacement(config_dir: Path
         (other_level / f"{family}.yaml").unlink()
     drive = other_level / "drive.yml"
     override_drive = yaml.safe_load((defaults / "drive.yml").read_text())
-    override_drive["drive"]["shaping"].append({"id": "override_only", "kind": "step", "when": "true", "value": "0.0"})
+    override_drive["drive"]["shaping"].append(
+        {"weight": "1.0", "eligibility": "continuing", "id": "override_only", "kind": "step", "when": "true", "value": "0.0"}
+    )
     drive.write_text(yaml.safe_dump(override_drive))
     pack_drive = defaults / "drive.yml"
     default_drive = yaml.safe_load(pack_drive.read_text())
-    default_drive["drive"]["shaping"].append({"id": "pack_only", "kind": "step", "when": "true", "value": "0.0"})
+    default_drive["drive"]["shaping"].append(
+        {"weight": "1.0", "eligibility": "continuing", "id": "pack_only", "kind": "step", "when": "true", "value": "0.0"}
+    )
     pack_drive.write_text(yaml.safe_dump(default_drive))
 
     compiled = compiler.compile(config_dir, use_cache=False)

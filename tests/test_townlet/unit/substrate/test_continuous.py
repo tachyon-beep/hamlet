@@ -52,7 +52,7 @@ class TestContinuousInitialization:
         substrate = make_cont1d()
         assert substrate.dimensions == 1
         assert substrate.position_dim == 1
-        assert substrate.position_dtype == torch.float32
+        assert substrate.position_dtype == torch.float64
         assert substrate.movement_delta == 0.5
         assert substrate.interaction_radius == 0.8
 
@@ -128,14 +128,14 @@ class TestContinuousPositionInitialization:
         substrate = make_cont1d()
         positions = substrate.initialize_positions(5, torch.device("cpu"), generator=torch.Generator())
         assert positions.shape == (5, 1)
-        assert positions.dtype == torch.float32
+        assert positions.dtype == torch.float64
 
     def test_initialize_positions_2d_shape(self):
         """2D positions have correct shape [num_agents, 2]."""
         substrate = make_cont2d()
         positions = substrate.initialize_positions(10, torch.device("cpu"), generator=torch.Generator())
         assert positions.shape == (10, 2)
-        assert positions.dtype == torch.float32
+        assert positions.dtype == torch.float64
 
     def test_initialize_positions_in_bounds(self):
         """Initialized positions are within bounds."""
@@ -328,7 +328,7 @@ class TestContinuousConfiguration:
 
         assert isinstance(substrate, Continuous1DSubstrate)
         assert substrate.position_dim == 1
-        assert substrate.position_dtype == torch.float32
+        assert substrate.position_dtype == torch.float64
 
     def test_config_2d(self):
         """2D continuous substrate basic properties."""
@@ -350,7 +350,7 @@ class TestContinuousConfiguration:
 
         assert isinstance(substrate, Continuous2DSubstrate)
         assert substrate.position_dim == 2
-        assert substrate.position_dtype == torch.float32
+        assert substrate.position_dtype == torch.float64
 
     def test_config_3d(self):
         """3D continuous substrate basic properties."""
@@ -366,7 +366,7 @@ class TestContinuousConfiguration:
 
         assert isinstance(substrate, Continuous3DSubstrate)
         assert substrate.position_dim == 3
-        assert substrate.position_dtype == torch.float32
+        assert substrate.position_dtype == torch.float64
 
 
 class TestDtypeIsolation:
@@ -394,7 +394,7 @@ class TestDtypeIsolation:
         cont_result = continuous.apply_movement(cont_positions, cont_deltas)
 
         # Verify continuous result is float32
-        assert cont_result.dtype == torch.float32
+        assert cont_result.dtype == torch.float64
 
         # Grid operations with long
         grid_positions = grid.initialize_positions(num_agents=5, device=torch.device("cpu"), generator=torch.Generator())
@@ -434,7 +434,7 @@ class TestDtypeIsolation:
         cont_result = continuous.apply_movement(cont_positions, cont_deltas)
 
         # Verify continuous result is still float32 (not contaminated by grid long)
-        assert cont_result.dtype == torch.float32
+        assert cont_result.dtype == torch.float64
 
     def test_mixed_substrate_environment_dtype_isolation(self):
         """Verify dtype isolation when grid and continuous substrates exist in same process."""
@@ -468,9 +468,9 @@ class TestDtypeIsolation:
         # Verify position_dtype is correct for each
         assert grid2d.position_dtype == torch.long
         assert grid3d.position_dtype == torch.long
-        assert continuous1d.position_dtype == torch.float32
-        assert continuous2d.position_dtype == torch.float32
-        assert continuous3d.position_dtype == torch.float32
+        assert continuous1d.position_dtype == torch.float64
+        assert continuous2d.position_dtype == torch.float64
+        assert continuous3d.position_dtype == torch.float64
 
         # Verify position initialization respects dtype
         grid2d_pos = grid2d.initialize_positions(num_agents=3, device=torch.device("cpu"), generator=torch.Generator())
@@ -481,9 +481,9 @@ class TestDtypeIsolation:
 
         assert grid2d_pos.dtype == torch.long
         assert grid3d_pos.dtype == torch.long
-        assert cont1d_pos.dtype == torch.float32
-        assert cont2d_pos.dtype == torch.float32
-        assert cont3d_pos.dtype == torch.float32
+        assert cont1d_pos.dtype == torch.float64
+        assert cont2d_pos.dtype == torch.float64
+        assert cont3d_pos.dtype == torch.float64
 
 
 class TestBounceExactPositions:

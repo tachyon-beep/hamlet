@@ -28,7 +28,6 @@ def completion(lane, batch, steps, horizon, entropy, reward, reason="cap"):
         outcome=EpisodeCompletion(
             agent_idx=lane,
             terminal="test_terminal" if reason == "authored_terminal" else None,
-            terminal_outcome="failure" if reason == "authored_terminal" else None,
             reason=reason,
             survival_time=steps,
             final_observation=torch.tensor([float(lane), float(batch)], dtype=torch.float64),
@@ -43,6 +42,7 @@ def completion(lane, batch, steps, horizon, entropy, reward, reason="cap"):
         reward_extrinsic=reward - 3.0,
         reward_intrinsic=1.0,
         reward_shaping=2.0,
+        reward_adjustment=0.0,
         reward_composition=0.0,
         policy_entropy=entropy,
         world_id=f"world-{lane}",

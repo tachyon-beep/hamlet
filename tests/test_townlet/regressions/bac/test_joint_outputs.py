@@ -263,14 +263,14 @@ def test_joint_owned_output_pipeline(tmp_path: Path, scenario: str) -> None:
         assert payload["native_completions"] == len(expected)
         for lane, (survival, reason) in enumerate(expected):
             owned = payload["lanes"][lane]
-            assert (owned["world_id"], owned["survival_time"], owned["completion_reason"]) == (WORLDS[lane], survival, reason)
+            assert (owned["world_id"], owned["live_transitions"], owned["completion_reason"]) == (WORLDS[lane], survival, reason)
             assert owned["native_completion"] is True
             totals = tuple(owned[f"{name}_reward"] for name in ("total", "extrinsic", "intrinsic", "shaping"))
             assert totals == pytest.approx(rewards[lane], rel=1e-5, abs=1e-6)
         sequences.append([lane["world_episode_seq"] for lane in payload["lanes"]])
         row = rows[episode]
         slot = payload["lanes"][0]
-        assert (row["survival_time"], row["completion_reason"]) == (slot["survival_time"], slot["completion_reason"])
+        assert (row["live_transitions"], row["completion_reason"]) == (slot["live_transitions"], slot["completion_reason"])
         assert (row["batch_episode_steps"], row["live_agent_transitions"]) == (vector_ticks[episode], sum(counts))
         assert [row[f"{name}_reward"] for name in ("total", "extrinsic", "intrinsic", "shaping")] == [
             slot[f"{name}_reward"] for name in ("total", "extrinsic", "intrinsic", "shaping")
@@ -317,15 +317,15 @@ def test_joint_owned_output_pipeline(tmp_path: Path, scenario: str) -> None:
         assert artifact["metadata"] == json.loads(row["metadata_json"])
         slot = sql[episode]["lanes"][0]
         metadata = artifact["metadata"]
-        assert (metadata["episode_id"], metadata["survival_steps"], metadata["completion_reason"]) == (
+        assert (metadata["episode_id"], metadata["live_transitions"], metadata["completion_reason"]) == (
             episode,
-            slot["survival_time"],
+            slot["live_transitions"],
             slot["completion_reason"],
         )
         for name in ("total", "extrinsic", "intrinsic", "shaping"):
             assert metadata[f"{name}_reward"] == row[f"{name}_reward"] == slot[f"{name}_reward"]
         frames = artifact["steps"]
-        assert [frame["step"] for frame in frames] == list(range(slot["survival_time"])) and row["frame_count"] == len(frames)
+        assert [frame["step"] for frame in frames] == list(range(slot["live_transitions"])) and row["frame_count"] == len(frames)
         assert [frame["done"] for frame in frames] == [False] * (len(frames) - 1) + [slot["completion_reason"] == AT]
         assert math.fsum(frame["reward"] for frame in frames) == pytest.approx(slot["total_reward"], rel=1e-5, abs=1e-6)
         # Export input: the replay reader serves the same verified episode.
@@ -345,7 +345,7 @@ def test_joint_owned_output_pipeline(tmp_path: Path, scenario: str) -> None:
     good = {"sql": sql[0], "tensorboard": tensorboard[0], "registry": registry_receipts[0]}
     for sink, name in (("sql", "SQL"), ("tensorboard", "TensorBoard"), ("registry", "registry")):
         damaged = json.loads(json.dumps(good[sink]))
-        damaged["lanes"][0]["survival_time"] += 1
+        damaged["lanes"][0]["live_transitions"] += 1
         with pytest.raises(ValueError, match=name):
             verify_owned_sink_reconciliation(batch, **{**good, sink: damaged})
     if index_rows:

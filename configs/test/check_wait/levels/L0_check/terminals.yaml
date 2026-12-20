@@ -1,5 +1,5 @@
 terminals:
+  stops: [impossible]
   conditions:
   - id: impossible
     when: fuel < 0.0
-    outcome: success

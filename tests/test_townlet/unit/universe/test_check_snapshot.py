@@ -27,6 +27,7 @@ def _refusal_universe(tmp_path, *, pause_attempts=3):
     duration: 20
     reapply_policy: stack
     observable: true
+    subject_disclosure: null
     on_spawn: []
     on_tick: []
     on_despawn: []

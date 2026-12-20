@@ -224,7 +224,7 @@ class EpisodeVideoRenderer:
             f"Stage: {metadata['curriculum_stage']}",
             "",
             f"Step: {step_data['step']}",
-            f"Survival: {metadata['survival_steps']}",
+            f"Live transitions: {metadata['live_transitions']}",
             "",
             f"Action: index {step_data['action']}",
             f"Reward: {step_data['reward']:.2f}",
@@ -233,10 +233,8 @@ class EpisodeVideoRenderer:
 
         # Add temporal mechanics if present
         if step_data.get("time_of_day") is not None:
-            hour = step_data["time_of_day"]
-            time_str = f"{hour:02d}:00"
             info_lines.append("")
-            info_lines.append(f"Time: {time_str}")
+            info_lines.append(f"Clock phase: {step_data['time_of_day']}")
 
         if step_data.get("interaction_progress") is not None:
             progress = step_data["interaction_progress"]

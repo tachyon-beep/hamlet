@@ -52,7 +52,15 @@ def _pack(tmp_path: Path, *, sleep_on_start: list[dict] | None = None, effect: d
                     "max_active_effects": {"global": 1, "agent": 1, "item": 1, "affordance": 1},
                     "traits": {},
                     "effect_definitions": [
-                        {"id": "probe", "scope": "agent", "duration": 3, "reapply_policy": "renew", "observable": False, **hooks}
+                        {
+                            "id": "probe",
+                            "scope": "agent",
+                            "duration": 3,
+                            "reapply_policy": "renew",
+                            "subject_disclosure": None,
+                            "observable": False,
+                            **hooks,
+                        }
                     ],
                 }
             },

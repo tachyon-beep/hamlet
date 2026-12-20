@@ -22,6 +22,7 @@ LEVEL_NAME = "L2_partial_observability"
 MAX_EPISODES = 24
 
 RECURRENT_SLOTS = {
+    "reward": "reward",
     "encoder": {
         "type": "token_set",
         "row_encoder": {"mode": "interaction_mlp", "hidden_width": 16},

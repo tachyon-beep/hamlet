@@ -34,6 +34,7 @@ def _make_catalog(effect_id: str = "shield") -> EffectCatalog:
         duration=5,
         reapply_policy="stack",
         observable=True,
+        subject_disclosure=None,
         on_spawn=[],
         on_tick=[],
         on_despawn=[],

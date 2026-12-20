@@ -402,6 +402,7 @@ def test_recursive_yaml_alias_is_a_structured_refusal(pack: Path) -> None:
     [
         "unknown",
         "wrong_semantic_type",
+        "scalar_clock",
         "noncyclical",
         "fractional",
         "boolean",
@@ -421,12 +422,15 @@ def test_clock_reference_refusals_have_the_authored_origin(pack: Path, failure: 
         level_doc["level"]["day_length"] = {"period_of": "missing_clock"}
     elif failure == "wrong_semantic_type":
         variable["semantic_type"] = "custom"
+    elif failure == "scalar_clock":
+        variable.update(type="scalar", initial_value=0.0)
     elif failure == "noncyclical":
+        variable.update(type="scalar", initial_value=0.0)
         variable["normalization"] = {"kind": "minmax", "min": 0.0, "max": 24.0, "clip": False}
     elif failure == "fractional":
         variable["normalization"]["period"] = 24.5
     elif failure == "boolean":
-        # A valid hidden boolean is not an ambient cyclical scalar clock.
+        # A valid hidden boolean is not an ambient cyclical integer clock.
         # Avoid failing the earlier registry-exposure contract instead.
         variable["type"] = "bool"
         variable["initial_value"] = False
@@ -445,8 +449,12 @@ def test_clock_reference_refusals_have_the_authored_origin(pack: Path, failure: 
     with pytest.raises(CompilationError) as caught:
         ParsedPack.from_experiment_dir(pack)
     message = str(caught.value)
+    if failure == "fractional":
+        # A fractional period is already invalid for the declared integer publication.
+        assert str(profile_path) in message and "positive int64 period" in message
+        return
     assert str(level_path) in message
-    if failure in {"wrong_semantic_type", "noncyclical", "fractional", "boolean", "boolean_period", "equal_literal", "unequal_literal"}:
+    if failure in {"wrong_semantic_type", "scalar_clock", "noncyclical", "boolean", "boolean_period", "equal_literal", "unequal_literal"}:
         assert str(profile_path) in message
 
 

@@ -10,6 +10,12 @@ eight repairs. The [first three](openspec/recovery/first-three-repairs.md)
 cover the declarations that run, the state a rule reads and the independence
 of random choices across worlds. They have been tested together locally.
 
+The [next three repairs](openspec/recovery/repairs-4-to-6.md) follow the
+action a worker actually takes, what its brain receives and what training
+retains. The report covers a Schoolyard shift and a stream of transactions.
+It also lists the [pack and save formats](openspec/recovery/repairs-4-to-6.md#format-changes)
+that changed after 0.2.1.
+
 See [what still blocks exit](openspec/recovery/recovery-exit.md#the-exit-decision).
 [Two workers in one world](openspec/recovery/README.md#first-milestone-after-recovery)
 is the first milestone after recovery.

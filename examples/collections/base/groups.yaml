@@ -32,6 +32,7 @@ effects:
     duration: 3
     reapply_policy: renew
     observable: true
+    subject_disclosure: null
     on_spawn: []
     on_tick:
     - {modify: energy, value: 'energy + 1.0'}

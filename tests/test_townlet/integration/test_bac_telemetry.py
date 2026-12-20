@@ -38,6 +38,7 @@ _DUELING = {
     "layer_norm": False,
 }
 _TOKEN = {
+    "reward": "reward",
     "encoder": {
         "type": "token_set",
         "row_encoder": {"mode": "interaction_mlp", "hidden_width": 8},

@@ -287,6 +287,7 @@ def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_ma
         affordance_name="REST",
         current_tick=0,
         agent_mask=mask,
+        start_mask=mask,
         completion_mask=not_complete,
     )
     first_tick = engine.vfs_registry.agent_state().clone()
@@ -297,6 +298,7 @@ def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_ma
         affordance_name="REST",
         current_tick=1,
         agent_mask=mask,
+        start_mask=not_complete,
         completion_mask=complete,
     )
     final_tick = engine.vfs_registry.agent_state()

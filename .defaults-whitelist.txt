@@ -33,7 +33,6 @@ src/townlet/effects/collections.py::::resolve_collection:DEF001
 # context without a registry uses the CPU.
 src/townlet/effects/compiler.py::CommandCompiler::_compile_command::expr:ASG002
 src/townlet/effects/context.py::ExecutionContext::set_path::write_value:ASG002
-src/townlet/effects/executor.py::CommandExecutor::_execute_spawn_effect::worlds:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_execute_sample::sample_count:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_execute_sample::result:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_run_branch::branch_context:ASG002
@@ -249,9 +248,10 @@ src/townlet/vfs/vtc.py::::lower_vtc_transition_rules::label:ASG002
 # Source locations and conversion of scalar or tensor noise arguments.
 src/townlet/world/expression/ast_nodes.py::ASTNode::::line:CALL003
 src/townlet/world/expression/ast_nodes.py::ASTNode::::column:CALL003
-# Synthetic function calls have no file. Checking binds the original
-# declaration to each authored call, even after formula substitution.
-src/townlet/world/expression/ast_nodes.py::FunctionCall::::origin:CALL003
+# Synthetic nodes have no file or authored spelling. Checking binds both
+# diagnostic fields to real expressions, including substituted arithmetic.
+src/townlet/world/expression/ast_nodes.py::ASTNode::::origin:CALL003
+src/townlet/world/expression/ast_nodes.py::ASTNode::::source_text:CALL003
 # Type checking derives the receiving width only for indexed functions.
 src/townlet/world/expression/ast_nodes.py::FunctionCall::::index_width:CALL003
 # A parsed expression starts unshared. Lowering derives extra incoming
@@ -271,6 +271,21 @@ src/townlet/population/vectorized.py::VectorizedPopulation::_validate_optimizer_
 src/townlet/training/checkpoint_utils.py::::_require_family_matches::description:ASG002
 src/townlet/training/checkpoint_utils.py::::verify_checkpoint_digest:DEF001
 src/townlet/training/checkpoint_utils.py::::safe_torch_load:DEF001
+# Standalone tensor buffers have no compiled reward program. A population
+# always binds one and refuses a missing layout or evidence on push/load.
+src/townlet/training/replay_buffer.py::ReplayBuffer::__init__:DEF001
+src/townlet/training/replay_buffer.py::ReplayBuffer::push_recorded:DEF001
+src/townlet/training/prioritized_replay_buffer.py::PrioritizedReplayBuffer::__init__:DEF001
+src/townlet/training/prioritized_replay_buffer.py::PrioritizedReplayBuffer::push_recorded:DEF001
+src/townlet/training/sequential_replay_buffer.py::SequentialReplayBuffer::__init__:DEF001
+src/townlet/training/sequential_replay_buffer.py::SequentialReplayBuffer::for_replay:DEF001
+src/townlet/training/sequential_replay_buffer.py::SequentialReplayBuffer::for_prioritized_replay:DEF001
+# Direct checkpoint consumers need materialised tensors. Only the runner
+# defers assembling the same physical ring until a save is published.
+src/townlet/population/vectorized.py::VectorizedPopulation::capture_native_checkpoint_data:DEF001
+# A standalone token schema uses the base spatial width. Compilation passes
+# the actual level rank, checked again against every persisted spatial row.
+src/townlet/universe/dto/token_spec.py::::build_token_type:DEF001
 src/townlet/training/replay_buffer.py::ReplayBuffer::stats::occupancy_ratio:ASG002
 src/townlet/training/sequential_replay_buffer.py::SequentialReplayBuffer::stats::occupancy_ratio:ASG002
 src/townlet/training/sequential_replay_buffer.py::SequentialReplayBuffer::sample_sequences::max_length:ASG002

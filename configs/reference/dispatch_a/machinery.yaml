@@ -1,4 +1,5 @@
 brain:
+  reward: reward
   description: Small feedforward policy for a single decision maker
   encoder: {type: flat_mlp, hidden: [16], activation: relu, dropout: 0.0, layer_norm: false}
   memory: {type: none}

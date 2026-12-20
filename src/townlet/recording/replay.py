@@ -98,7 +98,19 @@ class ReplayManager:
             raise ValueError("Recording size differs from its index")
         payload = require_recording_format(msgpack.unpackb(decoded, raw=False))
         metadata = payload.get("metadata")
-        if not isinstance(metadata, dict) or any(metadata.get(key) != recording[key] for key in ("terminal_id", "terminal_outcome")):
+        if not isinstance(metadata, dict) or any(
+            metadata.get(key) != recording[key]
+            for key in (
+                "terminal_id",
+                "completion_reason",
+                "total_reward",
+                "extrinsic_reward",
+                "intrinsic_reward",
+                "shaping_reward",
+                "adjustment_reward",
+                "composition_reward",
+            )
+        ):
             raise ValueError("Recording terminal identity differs from its index")
         return payload
 
@@ -130,7 +142,7 @@ class ReplayManager:
         self.current_step_index = 0
         logger.info(
             f"Loaded episode {episode_id}: {len(self.steps)} steps, "
-            f"survival={self.metadata['survival_steps']}, "
+            f"live transitions={self.metadata['live_transitions']}, "
             f"reward={self.metadata['total_reward']:.1f}"
         )
 

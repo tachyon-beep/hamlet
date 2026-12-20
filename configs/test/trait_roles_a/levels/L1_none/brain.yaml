@@ -1,4 +1,5 @@
 brain:
+  reward: reward
   description: A binding set encoder (interaction MLP under mean) with nothing per slot; the traits tell the twins apart
   encoder:
     item_join: coordinates

@@ -41,7 +41,8 @@ def main() -> int:
         max_environment_steps=a.max_world_steps,
     ) as runner:
         runner.run()
-        episodes_done = runner.current_episode
+        result = runner.result
+        episodes_done = result.lifetime.completed_batch_episodes
         run_id = runner.training_run.run_id
         identity = runner.level.run.identity
         folder = run_directory(runner.checkpoint_dir, run_id)
@@ -50,15 +51,21 @@ def main() -> int:
     if not checkpoints:
         raise RuntimeError("Training produced no checkpoint")
     ref, payload = load_checkpoint_publication(checkpoints[-1], source_run_id=run_id, requested_mode="inference")
-    training = evidence.training_view(a.out / "metrics.db", identity.worlds)
+    training = evidence.training_view(a.out / "metrics.db", identity.worlds, payload["training_evidence"])
     if not (
-        ref.next_episode == episodes_done == training["rows"]
+        result.status == training["status"]
+        and result.checkpoint is not None
+        and ref.sha256 == result.checkpoint["sha256"]
+        and ref.next_episode == episodes_done == training["rows"]
         and training["world_steps"] == payload["completed_live_agent_steps"]
         and training["optimizer_updates"] == payload["population_state"]["clock_ledger"]["optimizer_updates"]
         and training["checkpoint_frontier"] == {"sequence": ref.sequence, "next_episode": ref.next_episode}
     ):
         raise RuntimeError("Training counters, metrics database and final checkpoint disagree")
     summary = {
+        "schema": evidence.TRAINING_SUMMARY,
+        "checkpoint_training": payload["training_evidence"],
+        "receipt": result.to_dict(),
         "level": a.level,
         "seed": identity.seed,
         "training_world_ids": list(identity.world_roster.world_ids),
@@ -78,19 +85,21 @@ def main() -> int:
         "optimizer_updates": payload["population_state"]["clock_ledger"]["optimizer_updates"],
         "training_view": training,
         "world_steps": training["world_steps"],
-        "world_steps_per_second": training["world_steps"] / wall,
+        "world_steps_per_second": result.retained.eligible_transitions / wall,
     }
-    # On a graceful stop the runner discards the open batch and publishes its predecessor.
-    # Preserve that evidence without admitting the interrupted run into the comparison.
-    completed = training["status"] == "completed" and episodes_done > 0
-    receipt = a.out / ("train_summary.json" if completed else "interrupted.json")
+    evidence.check_receipt(summary, training)
+    if result.stop_reason == "inspection":
+        receipt = a.out / "inspection.json"
+    elif result.status == "completed":
+        receipt = a.out / "train_summary.json"
+    else:
+        receipt = a.out / f"{result.status}.json"
     staged = receipt.with_suffix(".tmp")
     staged.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
     staged.replace(receipt)
-    if not completed:
-        print(f"Training stopped without completing the study budget. See {receipt}", file=sys.stderr)
-        return 2
-    return 0
+    if result.exit_code:
+        print(f"Training stopped ({result.stop_reason}). See {receipt}", file=sys.stderr)
+    return result.exit_code
 
 
 if __name__ == "__main__":

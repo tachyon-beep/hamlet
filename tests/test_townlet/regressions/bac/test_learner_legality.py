@@ -27,6 +27,7 @@ from tests.test_townlet.helpers.config_builder import (
     use_fixed_survival_arena,
 )
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
+from tests.test_townlet.helpers.reward_ledger import synthetic_evidence
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     LEVEL_NAME,
     build_authored_parent,
@@ -294,6 +295,7 @@ def _episode(pop, rows, *, reward=1.0, terminal=False):
     obs[:, 0] = torch.arange(1, rows + 1)
     done = torch.zeros(rows, dtype=torch.bool)
     done[-1] = terminal
+    rewards = torch.full((rows,), reward)
     masks = torch.zeros(rows, pop.action_dim, dtype=torch.bool)
     masks[:, _id(pop, "WAIT")] = True
     masks[done] = False
@@ -301,7 +303,8 @@ def _episode(pop, rows, *, reward=1.0, terminal=False):
         dict(
             observations=obs,
             actions=torch.full((rows,), _id(pop, "WAIT"), dtype=torch.long),
-            rewards=torch.full((rows,), reward),
+            rewards=rewards,
+            reward_evidence=synthetic_evidence(pop._reward_layout, rewards),
             next_observations=obs + 0.25,
             dones=done,
         ),
@@ -450,7 +453,7 @@ def test_real_sequence_readiness_skips_legacy_episode_gate(tmp_path, monkeypatch
         sequence_objective=options.objective,
     )
     pop.replay_buffer = SequentialReplayBuffer.for_replay(
-        capacity, CPU, options=uniform, action_dim=pop.action_dim, legality_mode="captured"
+        capacity, CPU, options=uniform, action_dim=pop.action_dim, legality_mode="captured", reward_layout=pop._reward_layout
     )
     for _ in range(16):
         _store(pop, rows)
@@ -641,6 +644,8 @@ def _numerical_batch(pop, objective, poison, weights=(2.0, 0.5), reward=1.0):
         [[False, False, True], [True, False, False]] if objective == "anchor_transition" else [[True, True, True], [True, False, False]]
     )
     return ReplayBatch(
+        reward_layout=pool.reward_layout,
+        reward_evidence=pool.reward_evidence[selected].clone(),
         observations=obs,
         next_observations=nxt,
         actions=actions,
@@ -1106,10 +1111,17 @@ def test_flat_population_refuses_ordinary_beta_clock_rewind(tmp_path):
 def test_constructor_inspection_preserves_nullable_limits_and_owns_per_stream(tmp_path):
     pop = _make(tmp_path, per=True, limits=(None, None))
     assert pop.select_greedy_actions(pop.env).shape == (pop.num_agents,)
-    # Explicit unconstrained inspection adapter, never presented as constrained capture.
+    # Capture the current masks for this bound replay, without performing a training step.
     rewards = torch.ones(2)
-    pop.replay_buffer.push(pop.current_obs, torch.full((2,), _id(pop, "WAIT")), rewards, pop.current_obs, torch.zeros(2, dtype=torch.bool))
-    pop.replay_buffer.declare_unconstrained_action_dim(action_dim=pop.action_dim)
+    pop.replay_buffer.push_recorded(
+        pop.current_obs,
+        torch.full((2,), _id(pop, "WAIT")),
+        rewards,
+        pop.current_obs,
+        torch.zeros(2, dtype=torch.bool),
+        pop.env.get_action_masks(),
+        reward_evidence=synthetic_evidence(pop._reward_layout, rewards),
+    )
     before = copy.deepcopy(np.random.get_state())
     seeded = np.random.PCG64(pop.run_config.identity.seed).state
     assert pop.replay_buffer.serialize()["sampling_rng"]["state"] == seeded
@@ -1117,3 +1129,88 @@ def test_constructor_inspection_preserves_nullable_limits_and_owns_per_stream(tm
     _same(before, np.random.get_state())
     assert pop.replay_buffer.serialize()["sampling_rng"]["state"] != seeded
     assert batch.observations.shape[0] == 1 and pop.training_step_counter == pop.total_steps == 0
+
+
+@pytest.mark.parametrize("at", ["reset", "selection", "successor", "terminal"])
+def test_an_exhausted_live_mask_explains_only_the_affected_world(tmp_path, monkeypatch, at):
+    import traceback
+
+    from tests.test_townlet.helpers.transactions import transaction_pack
+    from townlet.demo.runner import DemoRunner
+    from townlet.environment.action_mask_builder import NoLegalActionError
+    from townlet.environment.vectorized_env import VectorizedHamletEnv
+    from townlet.vfs.random_draws import DrawStream
+
+    pack = transaction_pack(tmp_path / "pack", worlds=2)
+    world = pack / "world.yaml"
+    document = yaml.safe_load(world.read_text())
+    gate = "amount < 60.0" if at == "reset" else "amount < 75.0"
+    document["actions"]["custom_actions"][0]["when"] = gate
+    if at == "terminal":
+        document["terminals"] = {"conditions": [{"id": "high", "when": "amount >= 75.0"}], "stops": ["high"]}
+    world.write_text(yaml.safe_dump(document, sort_keys=False))
+    settings = pack / "levels/L0/level.yaml"
+    level = yaml.safe_load(settings.read_text())
+    level["level"]["enabled_actions"]["custom"] = ["ALERT"]
+    settings.write_text(yaml.safe_dump(level, sort_keys=False))
+
+    calls, draws, masks = [], [], []
+    select = world_selection_draws
+    uniform = DrawStream.uniform
+    build = VectorizedHamletEnv._build_action_masks
+
+    def count_selection(**options):
+        calls.append(options["decision_indices"].tolist())
+        return select(**options)
+
+    def sample(stream, *args):
+        draws.append(stream._site)
+        return uniform(stream, *args)
+
+    def inspect(env):
+        mask = build(env)
+        masks.append((env.global_tick, mask.tolist(), len(draws)))
+        return mask
+
+    monkeypatch.setattr("townlet.population.vectorized.world_selection_draws", count_selection)
+    monkeypatch.setattr(DrawStream, "uniform", sample)
+    monkeypatch.setattr(VectorizedHamletEnv, "_build_action_masks", inspect)
+    if at == "selection":
+
+        def exhaust(env):
+            mask = inspect(env)
+            mask[0] = False  # consumer receives an exhausted mask without mutating the claimed predecessor
+            return mask
+
+        monkeypatch.setattr(VectorizedHamletEnv, "get_action_masks", exhaust)
+    with DemoRunner(pack, tmp_path / "metrics.db", tmp_path / "checkpoints", max_episodes=1, max_environment_steps=2) as runner:
+        if at == "terminal":
+            runner.run()
+            assert masks[-1][1][0] == [False, False, False] and masks[-1][1][1][1]
+            assert runner.result.retained.eligible_transitions == 2 and len(calls) == 1
+            return
+        with pytest.raises(NoLegalActionError) as caught:
+            runner.run()
+    assert len(calls) == (1 if at == "successor" else 0)
+    assert masks[-1][2] == len(draws)
+    assert runner.result.replay_rows == 0 and runner.result.retained.eligible_transitions == 0
+    assert runner.population.replay_buffer.retained_transitions == 0
+    assert runner.population.current_obs.shape[-1] == runner.level.token_spec.total_dims
+    trace = "".join(traceback.format_exception(caught.value))
+    for part in (
+        "world=w0",
+        "actor=agent_0",
+        f"tick={int(at == 'successor')}",
+        f"phase={at}",
+        "mask=[False, False, False]",
+        "ALERT",
+        gate,
+        "amount=",
+        "world.yaml:",
+        "SILENT disabled",
+        "safe save=none",
+    ):
+        assert part in trace
+    if at != "reset":
+        assert masks[-1][1][1][1] and "world=w1" not in trace
+    assert "amount=" not in str(runner.result.to_dict())

@@ -33,6 +33,7 @@ def geometry_only_arena(**geometry) -> ArenaConfig:
     """An empty arena for tests of substrate geometry in isolation."""
     if "axes" in geometry:
         geometry.setdefault("blocked", [])
+        geometry.setdefault("structure_disclosure", "whole_region")
         geometry.setdefault("max_structure_regions", len(geometry["blocked"]))
     return ArenaConfig.model_validate(
         {

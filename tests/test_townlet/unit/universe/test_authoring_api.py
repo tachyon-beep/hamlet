@@ -200,7 +200,7 @@ def test_payload_schemas_never_add_a_second_wrapper_or_offer_compiler_products()
 @pytest.mark.parametrize(
     ("context", "owner", "expected", "excluded"),
     [
-        ("global_expression", None, {"tick": "float"}, {"energy", "item.condition", "agent_id"}),
+        ("global_expression", None, {"tick": "int"}, {"energy", "item.condition", "agent_id"}),
         ("agent_expression", None, {"energy": "float", "has_food": "bool"}, {"agent_id", "item.condition"}),
         ("terminal", None, {"energy": "float"}, {"intensity", "item.condition", "agent_id"}),
         ("rule", None, {"agent_id": "int"}, {"intensity", "item.freshness"}),
@@ -245,12 +245,12 @@ def test_symbol_completion_matches_actual_expression_acceptance(tmp_path, contex
             document["variables"]["declarations"].append(
                 {
                     "id": "copy_tick",
-                    "type": "scalar",
+                    "type": "int",
                     "lifetime": "episode",
                     "readable_by": ["engine"],
                     "writable_by": ["engine"],
                     "exposed_to": [],
-                    "initial_value": 0.0,
+                    "initial_value": 0,
                     "bounds": None,
                     "expression": symbol,
                 }
@@ -266,7 +266,7 @@ def test_symbol_completion_matches_actual_expression_acceptance(tmp_path, contex
         # An invalid expression under edit should not prevent name lookup.
         symbols = expression_symbols(pack, level=LEVEL, context=context, owner=owner)
         if symbol == valid:
-            assert symbols[symbol] == "float"
+            assert symbols[symbol] == ("int" if context == "global_expression" else "float")
             UniverseCompiler().compile(pack, use_cache=False)
         else:
             assert symbol not in symbols

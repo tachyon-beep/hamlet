@@ -1,8 +1,10 @@
-"""Required encoder, memory and Q-head declarations for a brain."""
+"""Required reward binding, encoder, memory and Q-head declarations for a brain."""
 
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from townlet.config.drive_config import TERM_ID_PATTERN
 
 Width = Annotated[int, Field(gt=0)]
 Activation = Literal["relu", "gelu", "swish", "tanh", "elu"]
@@ -121,6 +123,7 @@ class DuelingQHeadConfig(_BrainDeclaration):
 class BrainConfig(_BrainDeclaration):
     """The composed network. Training parameters belong to the learner."""
 
+    reward: str = Field(pattern=TERM_ID_PATTERN)
     description: str = Field(json_schema_extra={"identity": False})
     encoder: Annotated[FlatMLPConfig | TokenSetConfig, Field(discriminator="type")]
     memory: Annotated[NoMemoryConfig | LSTMConfig, Field(discriminator="type")]

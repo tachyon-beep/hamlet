@@ -317,17 +317,16 @@ def run_policy(world: World, policy: Policy | Explore, episodes: int, keep_rewar
                 for term, values in enumerate(terms):
                     row["terms"][term].append(values[lane])
                 if done[lane]:
-                    terminal_id, outcome = env.terminal_for_lane(lane)
-                    row["end"] = "terminal"
-                    row["terminal_id"] = terminal_id
-                    row["terminal_outcome"] = outcome
+                    row["end"] = "authored_terminal"
+                    row["terminal_id"] = env.terminal_for_lane(lane)
                     row["final"] = {name: round(after[name][lane], 6) for name in METERS}
             alive &= ~done
         final = {name: registry.get(name, reader="engine").tolist() for name in METERS}
         for lane in range(worlds):
             row = rows[lane]
             if "end" not in row:
-                row.update(end="cap", terminal_id=None, terminal_outcome=None, final={n: round(final[n][lane], 6) for n in METERS})
+                row.update(end="cap", terminal_id=None, final={n: round(final[n][lane], 6) for n in METERS})
+            row["events"] = list(env.events_for_lane(lane, steps=row["steps"]))
             rewards_row = row.pop("rewards")
             delivered_row = row.pop("delivered")
             term_rows = row.pop("terms")

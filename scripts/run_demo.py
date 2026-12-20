@@ -119,6 +119,9 @@ Note:
         help=f"Add a browser origin to the inference server's CORS allow-list (repeatable). "
         f"Always allowed: {', '.join(FRONTEND_DEV_ORIGINS)}.",
     )
+    parser.add_argument(
+        "--max-world-steps", type=int, help="Cumulative live transitions including the accepted save. Each vector tick must fit."
+    )
     parser.add_argument("--metrics-db", type=Path, help="Metrics database selecting the run within the checkpoint root")
     parser.add_argument(
         "--rewind-to-sequence",
@@ -139,6 +142,8 @@ Note:
     args = parser.parse_args()
     if args.episodes is not None and not 0 <= args.episodes <= MAX_RUN_COUNT:
         parser.error(f"--episodes must be non-negative and at most {MAX_RUN_COUNT}")
+    if args.max_world_steps is not None and not 0 < args.max_world_steps <= MAX_RUN_COUNT:
+        parser.error(f"--max-world-steps must be positive and at most {MAX_RUN_COUNT}")
     if args.run_seed is not None and not 0 <= args.run_seed <= MAX_RUN_SEED:
         parser.error(f"--run-seed must be non-negative and at most {MAX_RUN_SEED}")
     missing = [option.option_strings[0] for option in inputs if getattr(args, option.dest) is None]
@@ -219,6 +224,7 @@ def main():
             config_dir=resolved,
             # None when --episodes was not given: the run records that nothing was overridden.
             total_episodes=args.episodes,
+            max_environment_steps=args.max_world_steps,
             checkpoint_dir=args.checkpoint_dir,
             inference_port=args.inference_port,
             level_name=level_name,
@@ -262,8 +268,9 @@ def main():
     signal.signal(signal.SIGTERM, signal_handler)
 
     # Start the server (blocks until shutdown)
+    result = None
     try:
-        server.start()
+        result = server.start()
     except KeyboardInterrupt:
         # Already handled by signal handler
         pass
@@ -278,7 +285,7 @@ def main():
     logger.info("=" * 60)
     logger.info("All systems stopped. Goodbye!")
     logger.info("=" * 60)
-    sys.exit(0)
+    sys.exit(result.exit_code if result is not None else 0)
 
 
 if __name__ == "__main__":

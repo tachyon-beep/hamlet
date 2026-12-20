@@ -4,7 +4,7 @@ import copy
 import re
 from dataclasses import replace
 from pathlib import Path
-from shutil import copytree, ignore_patterns
+from shutil import copyfile, copytree, ignore_patterns
 
 import pytest
 import torch
@@ -66,6 +66,45 @@ def _change_yaml(path, edit):
     data = yaml.safe_load(path.read_text())
     edit(data)
     path.write_text(yaml.safe_dump(data))
+
+
+def test_item_programs_timing_progress_and_effect_disclosure_are_visible_with_matched_heads(tmp_path):
+    level = "L0_smoke"
+    donor = copytree("configs/test/items_smoke", tmp_path / "donor", ignore=ignore_patterns(".compiled"))
+    copyfile("configs/test/item_profile_rows/brain.yaml", donor / "brain.yaml")
+    measure = {
+        "source": {"variable": "energy", "stat": "final"},
+        "aggregate": {"over": "worlds", "by": "mean"},
+        "select": "true",
+        "perspective": "actor",
+        "better": "higher",
+        "empty": None,
+    }
+    (donor / "measures.yaml").write_text(yaml.safe_dump({"measures": {"reading": measure}}))
+    _change_yaml(donor / "levels" / level / "level.yaml", lambda d: d["level"].update(progress_measure="reading"))
+    source = _run(donor, tmp_path, level=level, ticks=4)
+    artifact = _artifact((source, Path(source.result.checkpoint["path"]), read_training_run(source.db_path).run_id))
+    recipient = copytree(donor, tmp_path / "recipient", ignore=ignore_patterns(".compiled"))
+
+    def change_items(doc):
+        apple, medicine, _ = doc["items"]["item_types"]
+        apple["programs"]["use"][0]["value"] = "energy + 0.5"
+        medicine["cooldown"] = 40
+
+    _change_yaml(recipient / "items.yaml", change_items)
+    _change_yaml(recipient / "levels" / level / "items.yaml", lambda d: d["items_appearance"]["items"][0]["schedule"].update(period=60))
+    _change_yaml(recipient / "effects.yaml", lambda d: d["effects"]["effect_definitions"][0].update(subject_disclosure="hidden"))
+    _change_yaml(recipient / "measures.yaml", lambda d: d["measures"]["reading"].update(better="lower"))
+    compiled = UniverseCompiler().compile(recipient, use_cache=False, write_cache=False)
+    stage = prepare_transfer(artifact, compiled, level, source.population.q_network, parameter_policy="strict_complete")
+    assert {head.disposition for head in stage.heads} == {"matched"}
+    assert {delta.field: (delta.before, delta.after) for delta in stage.meaning_changes} == {
+        "items.item_types.apple.programs.use.0.value": ("energy + 0.3", "energy + 0.5"),
+        "items.item_types.medkit.cooldown": (50, 40),
+        "items_appearance.items.0.schedule.period": (100, 60),
+        "effects.effect_definitions.0.subject_disclosure": ("visible", "hidden"),
+        "progress.reading.better": ("higher", "lower"),
+    }
 
 
 @pytest.mark.parametrize(("changed_field", "meaning"), [("action", "action"), ("reward", "reward"), ("transform", "reward")])
@@ -303,8 +342,8 @@ def test_transfer_refuses_donor_policy_inconsistent_with_compiled_identity(tmp_p
 
     original = VectorizedPopulation.capture_native_checkpoint_data
 
-    def inconsistent(population, *, mode):
-        capture = original(population, mode=mode)
+    def inconsistent(population, *, mode, defer_rows):
+        capture = original(population, mode=mode, defer_rows=defer_rows)
         capture["reward_transform"]["policy"] = CLIPPED.model_dump()
         return capture
 
@@ -322,8 +361,8 @@ def test_late_missing_parameters_report_target_retained_values(tmp_path, monkeyp
     missing = ("encoder.encoders.variable_element.2.bias", "q_head.3.bias")
     original = VectorizedPopulation.capture_native_checkpoint_data
 
-    def omit(population, *, mode):
-        capture = original(population, mode=mode)
+    def omit(population, *, mode, defer_rows):
+        capture = original(population, mode=mode, defer_rows=defer_rows)
         weights = capture["q_network"]
         for key in missing:
             assert key in weights
@@ -403,13 +442,22 @@ def test_selected_encoder_and_recurrent_family(donor, tmp_path, family, mode):
 
 
 def test_same_geometry_payload_vocabulary_change(donor, tmp_path, monkeypatch):
-    from townlet.universe.dto.token_spec import PAYLOAD_SCHEMAS
+    from types import MappingProxyType
+
+    from townlet.universe.dto import token_spec
+
+    original = token_spec.payload_schemas
+
+    def revised(rank):
+        schemas = original(rank)
+        features = schemas["effect"]
+        return MappingProxyType({**schemas, "effect": (*features[:-2], features[-1], features[-2])})
 
     # Compile and validate a source fixture with an equal-width revision of the engine schema.
     # Both universes pass the compiler's normal coherence checks under their respective vocabularies.
     with monkeypatch.context() as different_engine:
-        features = PAYLOAD_SCHEMAS["effect"]
-        different_engine.setitem(PAYLOAD_SCHEMAS, "effect", (*features[:-2], features[-1], features[-2]))
+        different_engine.setattr(token_spec, "payload_schemas", revised)
+        different_engine.setattr(token_spec, "PAYLOAD_SCHEMAS", revised(token_spec.BASE_POSITION_WIDTH))
         pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
         runner = _run(pack, tmp_path)
         (path,) = (tmp_path / "checkpoints").rglob("*.pt")
@@ -972,3 +1020,69 @@ def test_q_head_settings_gate_checkpoint_resume_and_partial_transfer(donor, tmp_
             assert_checkpoint_identity(checkpoint, receiver.compiled, LEVEL)
         with pytest.raises(TransferCompatibilityError, match="brain encoder, memory or head"):
             prepare_transfer(artifact, receiver.compiled, LEVEL, receiver.population.q_network, parameter_policy="partial")
+
+
+@pytest.mark.parametrize(
+    ("changed", "expected"),
+    [
+        ("same", {}),
+        ("scale", {"observations.agent.energy.normalization.max": (1.0, 2.0)}),
+        ("discount", {"learner.algorithm.gamma": (0.99, 0.0)}),
+        ("cap", {"timing.episode.time_limit": (100, 120)}),
+    ],
+)
+def test_prepared_transfer_compares_verified_meanings_before_installation(donor, tmp_path, changed, expected):
+    pack = copytree(PACK, tmp_path / "target", ignore=ignore_patterns(".compiled"))
+    if changed == "scale":
+        _change_yaml(pack / "groups.yaml", lambda d: agent_members(d)[0]["normalization"].update(max=2.0))
+    if changed == "discount":
+        _change_yaml(pack / "levels" / LEVEL / "learner.yaml", lambda d: d["learner"]["algorithm"].update(gamma=0.0))
+    if changed == "cap":
+        _change_yaml(pack / "levels" / LEVEL / "level.yaml", lambda d: d["level"]["episode"].update(time_limit=120))
+    recipient = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    source = _artifact(donor)
+    network = donor[0].population.q_network
+    before = copy.deepcopy(network.state_dict())
+    stage = prepare_transfer(source, recipient, LEVEL, network, parameter_policy="strict_complete")
+    assert {entry.field: (entry.before, entry.after) for entry in stage.meaning_changes} == expected
+    assert all(head.disposition == "matched" for head in stage.heads)
+    assert stage.parameters.is_clean and set(stage.parameters.loaded_parameters) == set(dict(network.named_parameters()))
+    assert all(torch.equal(network.state_dict()[k], value) for k, value in before.items())
+
+
+def test_changed_donor_interface_cannot_authorise_transfer(donor):
+    source = _artifact(donor)
+    latest = replace(source.identity, meanings=())
+    object.__setattr__(source, "identity", latest)
+    receiver = donor[0]
+    net = receiver.population.q_network
+    before = copy.deepcopy(net.state_dict())
+    with pytest.raises(ValueError, match="source interface"):
+        prepare_transfer(source, receiver.compiled, receiver.level_name, net, parameter_policy="strict_complete")
+    assert all(torch.equal(net.state_dict()[k], value) for k, value in before.items())
+
+
+def test_interaction_and_fifth_axis_movement_at_index_eight_never_match(tmp_path):
+    base = Path("configs/test/gridnd_4d_pack")
+    pack = copytree(base, tmp_path / "donor", ignore=ignore_patterns(".compiled"))
+    (pack / "brain.yaml").write_bytes((PACK / "brain.yaml").read_bytes())
+    runner = _run(pack, tmp_path, level="L0_test")
+    (path,) = (tmp_path / "checkpoints").rglob("*.pt")
+    source = _artifact((runner, path, read_training_run(runner.db_path).run_id))
+    target = copytree(pack, tmp_path / "recipient", ignore=ignore_patterns(".compiled"))
+    _change_yaml(target / "stratum.yaml", lambda d: d["stratum"]["substrate"]["gridnd"].update(rank=5))
+    _change_yaml(target / "levels/L0_test/arena.yaml", lambda d: d["arena"]["axes"].append({"size": 5, "boundary": "clamp"}))
+    _change_yaml(
+        target / "groups.yaml",
+        lambda d: next(m for m in agent_members(d) if m["id"] == "position").update(dims=5, initial_value=[0.0] * 5),
+    )
+    receiver = _run(target, tmp_path / "other", level="L0_test")
+    before = _snapshot(receiver.population)
+    for policy in ("strict_complete", "partial"):
+        with pytest.raises(TransferCompatibilityError, match="8=action_mismatch") as error:
+            transfer_artifact(receiver.population, source, parameter_policy=policy, state_policy="fresh_target")
+        entry = error.value.heads[8]
+        assert entry.source.action == "INTERACT" and entry.target.action == "DIM4_NEG"
+        assert "INTERACT" in str(error.value) and "DIM4_NEG" in str(error.value)
+        assert any(delta.field == "actions.8.name" for delta in error.value.meaning_changes)
+        assert receiver.population._same_replay_state(before, _snapshot(receiver.population))

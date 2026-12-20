@@ -244,6 +244,7 @@ def _effect(pack: Path) -> None:
         "duration": 3,
         "reapply_policy": "renew",
         "observable": False,
+        "subject_disclosure": None,
         "on_spawn": [],
         "on_tick": [{"modify": "energy", "value": "sum_over(energy, where: true, empty: 0.0)"}],
         "on_despawn": [],

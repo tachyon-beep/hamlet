@@ -227,7 +227,7 @@ _DUELING = {
     ],
 )
 def test_brain_slots_preserve_seeded_parameters_and_q_values(case, encoder, memory, head):
-    config = BrainConfig.model_validate(dict(description="Parity", encoder=encoder, memory=memory, head=head))
+    config = BrainConfig.model_validate(dict(reward="reward", description="Parity", encoder=encoder, memory=memory, head=head))
     spec = make_spec(variables=0, affordances=0, items=0)
     obs = (
         make_obs(spec, 4, present={("self", 0)}, seed=11)
@@ -255,7 +255,7 @@ def test_brain_slots_preserve_seeded_parameters_and_q_values(case, encoder, memo
 def test_declared_q_head_transforms_each_hidden_layer_in_forward(encoder, memory, layer_norm):
     """Probe the head through the whole network, isolating it with a constant first projection."""
     head = {"type": "q", "hidden": [2, 2], "activation": "tanh", "layer_norm": layer_norm, "dropout": 0.5}
-    config = BrainConfig.model_validate(dict(description="Head probe", encoder=encoder, memory=memory, head=head))
+    config = BrainConfig.model_validate(dict(reward="reward", description="Head probe", encoder=encoder, memory=memory, head=head))
     spec = make_spec(variables=0, affordances=0, items=0)
     obs = make_obs(spec, 8, present={("self", 0)}) if config.encoder.type == "token_set" else torch.ones(8, 3)
     with torch.random.fork_rng(devices=[]), torch.no_grad():

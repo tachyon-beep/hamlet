@@ -338,3 +338,98 @@ def test_stop_during_admission_publishes_only_one_initial_checkpoint(donor, tmp_
         published, source_run_id=read_training_run(runner.db_path).run_id, requested_mode="learned_fresh_episode"
     )
     assert initial["native_boundary"]["kind"] == "INITIAL"
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ("same", []),
+        ("scale", [{"field": "observations.agent.energy.normalization.max", "change": "changed", "before": 1.0, "after": 2.0}]),
+        ("discount", [{"field": "learner.algorithm.gamma", "change": "changed", "before": 0.99, "after": 0.0}]),
+    ],
+)
+def test_transfer_discloses_changes_and_starts_trainable_independent_history(donor, tmp_path, change, expected, caplog):
+    checkpoint, source = donor
+    before = checkpoint.read_bytes()
+    source_parameters = {name: tensor.detach().clone() for name, tensor in source.population.q_network.named_parameters()}
+    pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
+    if change == "scale":
+        path = pack / "groups.yaml"
+        data = yaml.safe_load(path.read_text())
+        data["groups"]["groups"][0]["members"][0]["normalization"]["max"] = 2.0
+        path.write_text(yaml.safe_dump(data))
+    if change == "discount":
+        path = pack / "levels" / LEVEL / "learner.yaml"
+        data = yaml.safe_load(path.read_text())
+        data["learner"]["algorithm"]["gamma"] = 0.0
+        path.write_text(yaml.safe_dump(data))
+    transfer = PolicyTransfer(checkpoint, source.db_path, PACK, LEVEL, "strict_complete", "fresh_target")
+
+    def run(name, n, install):
+        folder = tmp_path / name
+        with DemoRunner(
+            pack, folder / "metrics.db", folder / "models", level_name=LEVEL, max_episodes=n, transfer=transfer if install else None
+        ) as r:
+            r.run()
+        state = load_checkpoint_for_mode(
+            Path(r.result.checkpoint["path"]), source_run_id=r.training_run.run_id, requested_mode="learned_fresh_episode"
+        )
+        return state
+
+    caplog.set_level("INFO", logger="townlet.population.vectorized")
+    initial = run("split", 0, True)
+    (preview,) = [entry.getMessage() for entry in caplog.records if entry.getMessage().startswith("Transfer plan before installation: ")]
+    record = json.loads((tmp_path / "split" / "metrics.db.transfer.json").read_text())
+    assert record["schema"] == "policy-transfer-v2" and json.loads(preview.split(": ", 1)[1]) == record["report"]
+    report = record["report"]
+    assert report["meaning_changes"] == expected
+    assert set(report["parameters"]["loaded_parameters"]) == set(source_parameters)
+    clocks = initial["population_state"]["clock_ledger"]
+    assert clocks["optimizer_updates"] == clocks["vector_ticks"] == clocks["eligible_transitions"] == 0
+    for key in ("q_network", "target_network"):
+        assert all(torch.equal(initial["population_state"][key][name], tensor) for name, tensor in source_parameters.items())
+    resumed = run("split", 1, False)
+    direct = run("direct", 1, True)
+    assert resumed["population_state"]["clock_ledger"]["optimizer_updates"] > 0
+    assert all(not torch.equal(resumed["population_state"]["q_network"][name], tensor) for name, tensor in source_parameters.items())
+    for owner in ("native_boundary", "population_state", "curriculum_state", "vfs_persistent_state", "vfs_random_state"):
+        assert VectorizedPopulation._same_replay_state(resumed[owner], direct[owner]), owner
+    assert checkpoint.read_bytes() == before
+    assert all(torch.equal(source.population.q_network.state_dict()[name], tensor) for name, tensor in source_parameters.items())
+
+
+@pytest.mark.parametrize("defect", ["old", "mismatch", "wrong_destination", "absent"])
+def test_changed_transfer_receipt_is_refused_before_resume(donor, tmp_path, defect):
+    from townlet.config.world_roster import canonical_hash
+
+    checkpoint, source = donor
+    transfer = PolicyTransfer(checkpoint, source.db_path, PACK, LEVEL, "strict_complete", "fresh_target")
+    db, store = tmp_path / "metrics.db", tmp_path / "models"
+    with DemoRunner(PACK, db, store, level_name=LEVEL, transfer=transfer, max_episodes=0) as runner:
+        runner.run()
+    report = tmp_path / "metrics.db.transfer.json"
+    record = json.loads(report.read_bytes())
+    if defect == "old":
+        record["schema"] = "policy-transfer-v1"
+    elif defect == "mismatch":
+        record["report"]["source"]["meanings"] = []
+    elif defect == "wrong_destination":
+        record["report"]["target"]["meanings"] = []
+        record["report_hash"] = canonical_hash(record["report"])
+    report.write_text(json.dumps(record))
+    if defect == "absent":
+        report.rename(tmp_path / "mislaid.json")
+        # A standalone evaluation only needs the checkpoint publication and own experiment.
+        from townlet.demo.policy_evaluation import evaluate_policy
+
+        observation = evaluate_policy(config=PACK, level=LEVEL, checkpoint=Path(runner.result.checkpoint["path"]), episodes=1, overrides={})
+        assert observation["policy"]["checkpoint"]["transfer_report_digest"] == record["report_hash"]
+
+    def contents():
+        return {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file() and not path.name.endswith(".lock")}
+
+    before = contents()
+    with DemoRunner(PACK, db, store, level_name=LEVEL, max_episodes=1) as resumed:
+        with pytest.raises(ValueError, match="transfer report"):
+            resumed.run()
+    assert contents() == before

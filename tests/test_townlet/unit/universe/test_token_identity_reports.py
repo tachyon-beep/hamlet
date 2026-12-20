@@ -50,6 +50,7 @@ def _brain(*, row_encoder: str, aggregator: str, slot_identity: str = "none") ->
         pool = {"type": "attention", "num_heads": 2}
     return BrainConfig.model_validate(
         {
+            "reward": "reward",
             "description": "identity report fixture",
             "encoder": {
                 "type": "token_set",

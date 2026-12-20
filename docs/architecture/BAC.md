@@ -18,8 +18,10 @@ in an experiment without writing Python, and so a run's cognition is reproducibl
 afterwards. Users never write Python, so anything advanced a brain needs (filters, evolutionary
 operators) has to be a built-in, declared primitive.
 
-`README.md` is the status authority for what ships. Where this document and README disagree,
-README wins; where either disagrees with `src/townlet/`, the source wins.
+Use the [README](../../README.md) for release scope and the
+[owner rulings](OPEN_QUESTIONS.md) and [recovery decisions](../../openspec/recovery/README.md)
+for intent. Check the source and run a case to establish current behaviour.
+Investigate a discrepancy before changing the design.
 
 ---
 
@@ -32,7 +34,7 @@ README wins; where either disagrees with `src/townlet/`, the source wins.
 | Learner: DQN and Double DQN | Built (only algorithm family) | `config/learner_config.py:12-16, 206-212`, `training/dqn_learner.py` |
 | Replay: uniform, prioritized, sequential uniform, sequential prioritized | Built | `learner_config.py:135-184`; constructed by the population, `population/vectorized.py:455-470, 555-590` |
 | Epsilon-greedy behaviour with per-world counter-based draws | Built | `exploration/action_selection.py:17-24`, `population/vectorized.py:1847-1870` |
-| Curiosity (`rnd`, `adaptive_rnd`, `icm`, `count_based`, `none`), shared or per world | Built (declared in the drive) | `config/drive_config.py:115-152` |
+| Curiosity (`rnd`, `adaptive_rnd`, `icm`, `count_based`, `none`), shared or per world | Built (declared in the learner) | `config/intrinsic_config.py` |
 | RNG custody and bitwise-exact resume | Built; kept by q34 as revised 13 Dec | `exploration/rng_custody.py`, `training/native_rng.py`; see `RUNTIME.md` |
 | Owned lane outcomes, clock ledger, runner binding protocol | Built and adopted by the runner | `demo/runner.py:769, 1697-1701` |
 | End-of-horizon zero-update failure verdict | Built | `demo/runner.py:837-853`, `population/vectorized.py:873` |
@@ -81,12 +83,21 @@ only; see [declarations](../config-schemas/declarations.md)):
 
 | Family | Declares | Reference |
 | --- | --- | --- |
-| `brain` | the network: encoder, memory, head | [brain](../config-schemas/brain.md) |
+| `brain` | the selected reward and network slots for encoder, memory and head | [brain](../config-schemas/brain.md) |
 | `learner` | algorithm, optimizer and schedule, loss, replay, update cadence, behaviour (epsilon), curiosity, target reward transform | [learner](../config-schemas/learner.md) |
 | `run` | seed, number of worlds, declared episode horizon, output envelope | [run](../config-schemas/run.md) |
 | `evaluation`, `evaluation_worlds` | Protocol, named baselines and one held-out roster per experiment (q56) | [evaluation](../config-schemas/evaluation.md) |
 
-The level `drive` declares extrinsic and shaping terms. The `level` declaration
+Each level binds `brain.reward` to `drive.id`. The effective
+[reward program](../config-schemas/drive.md) owns ordinary and ending
+payments, weights, shaping, novelty eligibility and the final VFS expression
+over realised components. The learner supplies the curiosity provider and
+the discount for potentials. A learner transform affects the target only.
+Compilation and load check these inputs together. One transition retains
+each term’s fired flag, value, weight and original contribution, even
+when the weight was zero.
+
+The `level` declaration
 supplies the time limit, enabled affordances and actions, vision, clock and
 progress measure. The compiler registry
 (`universe/families.py`) holds each family's schema, scope and identity rules; discovery is by
@@ -241,9 +252,10 @@ population.commit_episode_outcomes(events)
 `reset` takes a world reservation and the IDs of retired worlds
 (`population/vectorized.py:1167`). Each completed lane yields one `LaneOutcome`
 (`training/episode.py:75`): the world ID and episode sequence, reward sums by component (total,
-extrinsic, intrinsic, shaping), policy entropy, and an explicit reason: `authored_terminal`, or a
-runner cut (`cap`, `budget`, `shutdown`). A cut is not a terminal: reaching the
-episode cap bootstraps from the stored successor. `ClockLedger` (`training/clock_ledger.py`)
+extrinsic, intrinsic, shaping, adjustment and rounding), policy entropy
+and an explicit reason. Only `authored_terminal` selects a terminal ID.
+A cap bootstraps from the stored successor and its legal mask. Budget
+and shutdown cuts exclude unfinished worlds from progress. `ClockLedger` (`training/clock_ledger.py`)
 counts vector ticks, eligible transitions, successful optimizer updates and completed batch
 episodes, each in its own unit.
 
@@ -283,10 +295,10 @@ never emit a transition.
   `source_snapshot`, and a curiosity update policy). `scripts/evaluate_policy.py` loads a
   checkpoint in `inference` mode, runs the network or a named baseline under the declared protocol
   and writes a JSON report with per-term reward breakdown. `evaluation_hash` is stamped on
-  reports and does not gate resume. In 0.2.1, `policy-evaluation-v9`
-  names the winning terminal and outcome for each world, with optional
-  [declared measures](../config-schemas/measures.md) per world and batch episode. Capped episodes count as zero
-  on the success curve ([episode results](../config-schemas/evaluation.md#episode-results)).
+  reports and does not gate resume. Each world reports matching events, selected stop,
+  duration, reason and the [declared measures](../config-schemas/measures.md).
+  Eligible sample counts and exclusions accompany each aggregate. A
+  world reaching the cap still supplies its own final values.
 - **Held-out evaluation (q56).** Every level shares the pack's `evaluation_worlds`.
   Each checkpoint or named baseline in `evaluation.baselines` starts fresh at episode
   sequence 1. Source checkpoint validation still uses the training roster.

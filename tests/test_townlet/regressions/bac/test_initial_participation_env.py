@@ -1160,7 +1160,6 @@ def reading_phase(compiled: Any, phase: str) -> ComponentPopulation:
         outcome=EpisodeCompletion(
             agent_idx=0,
             terminal=None,
-            terminal_outcome=None,
             reason="cap",
             survival_time=1,
             final_observation=observations[0].detach().cpu().clone(),
@@ -1172,7 +1171,8 @@ def reading_phase(compiled: Any, phase: str) -> ComponentPopulation:
         reward_extrinsic=extrinsic,
         reward_intrinsic=intrinsic,
         reward_shaping=shaping,
-        reward_composition=derive_composition(total, extrinsic, intrinsic, shaping),
+        reward_adjustment=0.0,
+        reward_composition=derive_composition(total, extrinsic, intrinsic, shaping, 0.0),
         policy_entropy=0.0,  # The real component control always chooses WAIT, not a Q policy.
         progress_measure="episode_length",
         progress_better="higher",

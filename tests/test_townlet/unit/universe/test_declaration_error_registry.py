@@ -119,12 +119,10 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         change_document(root / "variables.yaml", lambda doc: doc["variables"].update(traits={"vital": ["no_such_variable"]}))
     elif case == "absent_levels":
         shutil.rmtree(root / "levels")
-    elif case == "variable_budget":
-        monkeypatch.setattr(limits, "MAX_VARIABLES", 0)
-    elif case == "item_budget":
-        monkeypatch.setattr(limits, "MAX_ITEM_TYPES", 0)
+    elif case in {"variable_budget", "item_budget"}:
+        monkeypatch.setattr(limits, "MAX_INDEX_ENTRIES", 0)
     elif case == "grid_budget":
-        monkeypatch.setattr(limits, "MAX_GRID_CELLS", 0)
+        monkeypatch.setattr(limits, "MAX_GRID_AXIS", 0)
     elif case == "affordance_vocabulary":
         change_document(level / "affordances.yaml", lambda doc: doc["affordances"]["affordances"].pop())
     else:

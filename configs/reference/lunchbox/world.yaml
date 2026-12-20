@@ -22,12 +22,17 @@ actions:
   - {name: WAIT, description: Let one tick pass, when: "true", source_affordance: null, commands: [], writes: []}
 
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: replenished, kind: step, when: "true", value: "energy"}
+  - {id: replenished, kind: step, eligibility: continuing, weight: "1.0", when: "true", value: "energy"}
   shaping: []
 measures:
   final_energy:
     source: {variable: energy, stat: final}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: higher
     empty: null

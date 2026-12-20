@@ -6,14 +6,21 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from townlet.config.arena_config import GridArena
+from townlet.config.stratum_config import BASE_POSITION_WIDTH
 from townlet.config.variables_config import VariableBody
+from townlet.substrate.continuous_geometry import ContinuousGeometry
+from townlet.substrate.grid_geometry import DiscreteGridSubstrate
+from townlet.training.reward_evidence import RewardLayout
 from townlet.universe.compilers.observation import AliasedItemTypesReport, aliased_item_types, declared_traits
 from townlet.universe.dto.token_spec import token_identities
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationMessage
 from townlet.universe.families import WORLD_VARIABLES
 from townlet.vfs.collections import CollectionLayout
+from townlet.vfs.history import walk
 from townlet.vfs.limits import MAX_TENSOR_ELEMENTS
+from townlet.world.expression.ast_nodes import ASTNode, Constant, FunctionCall, Variable
 
 if TYPE_CHECKING:
     from townlet.universe.compiled import CompiledUniverse
@@ -79,7 +86,7 @@ def aliased_groups(universe: CompiledUniverse, level: CompiledUniverse.LevelMeta
     return aliased_item_types(groups, items.item_types, level.brain, identities)
 
 
-def _resource_estimate(level: CompiledUniverse.LevelMetadata) -> str:
+def _resource_estimate(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> str:
     """Count payloads, without assuming a particular device, memory allocator or training outcome."""
     spec = level.token_spec
     worlds = level.run.identity.worlds
@@ -93,12 +100,209 @@ def _resource_estimate(level: CompiledUniverse.LevelMetadata) -> str:
         f"{worlds * row_bytes} bytes per observation batch. At {capacity} {'transition' if capacity == 1 else 'transitions'}, "
         f"current and next observations alone use {capacity * 2 * row_bytes} bytes of replay payload."
     )
+    evidence = RewardLayout.compile(level.reward_program)
+    actions = level.runtime_action_space.actions
+    movements = sum(action.delta is not None for action in actions)
+    direction_bytes = level.substrate.position_dtype.itemsize
+    if level.substrate.position_dtype.is_floating_point:
+        direction_bytes = 4
+    text += (
+        f" Reward evidence for {len(evidence.term_ids)} terms adds {evidence.width * 4} bytes per transition, "
+        f"{capacity * evidence.width * 4} bytes at capacity, beyond the 4-byte delivered reward."
+        f" {len(actions)} actions including {movements} moves over {spec.position_rank} axes. "
+        f"Movement table uses {len(actions) * spec.position_rank * direction_bytes} bytes. "
+        f"Live masks use {worlds * len(actions)} bytes. "
+        f"Successor masks use {capacity * len(actions)} bytes at capacity. {census['effect']} effect slots per world."
+    )
+    history = universe.vfs_history_spec
+    if history:
+        text += (
+            f" History rings use {worlds} × {sum(history.values())} = {worlds * sum(history.values())} samples "
+            f"plus {worlds * len(history)} cursors. Deepest ring {max(history.values())}. A lag reads one sample per world."
+        )
+        profiles = universe.compiled_vfs_profiles
+        assert profiles is not None
+        for profile in (profiles.global_profile, profiles.agent_profile):
+            if profile is None:
+                continue
+            for variable in profile.variables:
+                if variable.ast is None:
+                    continue
+                for node in walk(variable.ast):
+                    if isinstance(node, FunctionCall) and node.function_name == "moving_average":
+                        window = node.arguments[1]
+                        assert isinstance(window, Constant) and type(window.value) is int
+                        text += (
+                            f" {variable.name} moving average reads {window.value} samples per world ({worlds * window.value} per batch)."
+                        )
     table = level.group_table
+    if table.rosters:
+        width = max(len(roster.members) for roster in table.rosters)
+        elements = worlds * table.arena_rows * width
+        text += (
+            f" Pooled item state uses {worlds} × {table.arena_rows} × {width} = {elements} elements "
+            f"({elements * 4} bytes for the widest profile across all live rows)."
+        )
     if table.collections:
-        layout = CollectionLayout(table.collections)
-        _, pairs, width = layout.shape(worlds=worlds, arena_capacity=table.arena_rows)
-        text += f" Collection storage uses {worlds} × {pairs} × {width} = {worlds * pairs * width} elements (limit {MAX_TENSOR_ELEMENTS})."
+        layout = CollectionLayout(
+            table.collections, capacities={group.name: group.capacity for group in table.of_kind("item")}, arena_capacity=table.arena_rows
+        )
+        _, pairs, width = layout.shape(worlds=worlds)
+        text += (
+            f" Collection storage uses {worlds} × {pairs} × {width} = {worlds * pairs * width} elements "
+            f"(limit {MAX_TENSOR_ELEMENTS}), {worlds * pairs * width * 8} tensor bytes including owner references. "
+            f"Largest collection has {max(c.capacity for c in table.collections)} slots."
+        )
     return text
+
+
+def _resource_warning(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> str | None:
+    """Highlight costly expansions. Crossing a warning threshold never changes admission."""
+    spec = level.token_spec
+    actions = len(level.runtime_action_space.actions)
+    worlds = level.run.identity.worlds
+    reasons = []
+    offers = spec.census["affordance"]
+    if offers > 100:
+        reasons.append(f"{offers} affordances across {worlds} worlds use {worlds * offers * spec.position_rank} position entries")
+    table = level.group_table
+    item_types = len(table.of_kind("item"))
+    variables = universe.declared_variables
+    profiles = variables.storage_profile_count
+    declarations = len(variables.declarations) + len(table.collections)
+    if declarations > 200:
+        reasons.append(f"{declarations} declarations including {len(table.collections)} collections")
+    if item_types > 200:
+        reasons.append(f"{item_types} item types share {table.arena_rows} pooled rows per world")
+    if profiles > 200:
+        reasons.append(f"{profiles} storage profiles in the VFS index")
+    if spec.position_rank > BASE_POSITION_WIDTH or actions > 300:
+        reasons.append(f"{spec.position_rank} axes and {actions} actions require {spec.position_rank * actions} movement entries")
+    if spec.census["effect"] > 64:
+        reasons.append(f"{worlds * spec.census['effect']} effect rows per batch")
+    if spec.census["structure"] > 64:
+        reasons.append(f"{worlds * spec.census['structure']} structure rows per batch")
+    if universe.vfs_history_spec and max(universe.vfs_history_spec.values()) > 256:
+        reasons.append(f"{worlds * sum(universe.vfs_history_spec.values())} history samples")
+    for collection in table.collections:
+        if collection.capacity > 256:
+            reasons.append(f"{collection.path} reserves {collection.capacity} slots per eligible owner")
+    row_bytes = 8 * spec.total_dims + 4 * RewardLayout.compile(level.reward_program).width + actions + 4
+    replay_bytes = row_bytes * level.learner.replay.capacity
+    if replay_bytes >= 2**30:
+        reasons.append(f"at least {replay_bytes} replay payload bytes at capacity")
+    if not reasons:
+        return None
+    return "Large configuration. " + ". ".join(reasons) + ". Check the resource estimate against the intended device before running."
+
+
+def _grid_travel_advice(level: CompiledUniverse.LevelMetadata) -> str | None:
+    """Flag possible traps without requiring an author to provide a way back."""
+    grid = level.substrate
+    if not isinstance(grid, DiscreteGridSubstrate):
+        return None
+    moves = [
+        a.delta
+        for a in level.runtime_action_space.actions
+        if a.delta is not None and a.enabled and grid.movement_is_possible(a.delta) and sum(step != 0 for step in a.delta) == 1
+    ]
+    has_walls = bool(grid.describe()["blocked"])
+    limited = []
+    for axis, (size, boundary) in enumerate(zip(grid.sizes, grid.boundaries, strict=True)):
+        if size == 1:
+            continue
+        steps = {delta[axis] for delta in moves if delta[axis]}
+        # Diagonal-only travel may fail to connect neighbouring cells. A one-way
+        # lap can return through a wrap seam unless a wall breaks the loop.
+        if not steps or (len(steps) == 1 and (boundary != "wrap" or has_walls)):
+            limited.append(axis)
+    if limited:
+        return (
+            f"Enabled movement on axes {limited} may leave destinations unreachable or prevent a return trip. "
+            "Check one-way routes, stationary choices and the actions available at each stop."
+        )
+    return None
+
+
+def _spatial_disclosures(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> Iterator[tuple[str, str]]:
+    """Identify independent policy channels, including indirect reads of private state."""
+    if level.arena is None:
+        return
+    prefix = f"levels/{level.level_name}/"
+    radius = level.settings.vision_range
+    arena = level.arena.arena
+    if isinstance(arena, GridArena) and arena.blocked and radius is not None and arena.structure_disclosure == "whole_region":
+        yield (
+            f"{prefix}arena:structure_disclosure",
+            "Whole-region structure rows preserve wall identity, including connections outside vision. "
+            "Choose local disclosure to group only visible wall cells.",
+        )
+    deployed = set(level.settings.enabled_affordances)
+    if not deployed:
+        return
+    legal = level.legality_program
+    actions = level.runtime_action_space.actions
+    enabled = {action.name for action in actions if action.enabled}
+    space = level.substrate
+    if isinstance(space, ContinuousGeometry) and radius is not None and "INTERACT" in enabled:
+        sight = radius * (max(hi - lo for lo, hi in space.bounds) / 2.0)
+        if space.interaction_radius > sight:
+            yield (
+                f"{prefix}level:vision_range",
+                f"INTERACT can reach {space.interaction_radius:g} units, beyond the visible radius of {sight:g}. "
+                "Its legal mask can disclose a target outside ordinary target rows.",
+            )
+    profiles = universe.compiled_vfs_profiles
+    assert profiles is not None
+    expressions = {
+        var.name: var.ast
+        for profile in (profiles.global_profile, profiles.agent_profile)
+        if profile is not None
+        for var in profile.variables
+        if var.ast is not None
+    }
+
+    def readers() -> Iterator[tuple[str, str, ASTNode]]:
+        for path, name, variable in _observation_sources(universe, level):
+            if "agent" in variable.exposed_to and name in expressions:
+                yield f"{path}.expression", f"Exposed reading {name}", expressions[name]
+        custom = {action.name: index for index, action in enumerate(universe.actions.actions.custom_actions)}
+        for slot, gate in legal.actions:
+            if gate is not False:
+                name = actions[slot].name
+                yield f"actions:custom_actions[{custom[name]}].when", f"Legal mask for {name}", gate.expression.ast
+        if "INTERACT" in enabled:
+            for name, gate in legal.affordances:
+                if gate is not False:
+                    index = gate.affordance_row
+                    yield f"{prefix}affordances:affordances[{index}].available_when", f"INTERACT mask at {name}", gate.expression.ast
+        if level.interactions.items is not None:
+            for index, selector in enumerate(level.interactions.items.actions):
+                if selector.name in enabled:
+                    yield f"items:actions[{index}].where", f"Legal mask for {selector.name}", selector.where.ast
+
+    spatial_functions = {"distance_to_affordance", "direction_to_affordance", "in_range"}
+    for path, channel, root in readers():
+        targets: set[str] = set()
+        pending = [root]
+        seen: set[str] = set()
+        while pending:
+            for node in walk(pending.pop()):
+                if isinstance(node, Variable) and node.name in expressions and node.name not in seen:
+                    seen.add(node.name)
+                    pending.append(expressions[node.name])
+                if isinstance(node, FunctionCall) and node.function_name in spatial_functions:
+                    target = node.arguments[0]
+                    if isinstance(target, Constant) and isinstance(target.value, str) and target.value in deployed:
+                        targets.add(target.value)
+        if targets:
+            detail = f"{channel} uses geometry for {', '.join(sorted(targets))}."
+            if radius is not None:
+                detail += " It can reveal positions beyond vision."
+            yield (
+                path,
+                f"{detail} Filtering this channel leaves the ordinary target rows under the level's vision rules.",
+            )
 
 
 def level_advisories(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> Iterator[CompilationMessage]:
@@ -115,6 +319,17 @@ def level_advisories(universe: CompiledUniverse, level: CompiledUniverse.LevelMe
 
     prefix = f"levels/{name}/"
     encoder = f"{prefix}brain:encoder"
+    if travel := _grid_travel_advice(level):
+        yield message(ErrorCode.GRID_TRAVEL, travel, f"{prefix}level:enabled_actions")
+    for key, explanation in _spatial_disclosures(universe, level):
+        yield message(ErrorCode.SPATIAL_DISCLOSURE, explanation, key)
+    if level.reward_program.potentials and not level.reward_program.identity_delivery:
+        yield message(
+            ErrorCode.POTENTIAL_DELIVERY,
+            f"drive.delivery {level.drive.delivery!r} transforms a reward with potential shaping. "
+            "This can change the optimal policy. Use 'combined' to preserve the additive guarantee.",
+            f"{prefix}drive:delivery",
+        )
     for note in level.token_advisories:
         yield message(ErrorCode.TOKEN_CENSUS, note, f"{encoder}.aggregator.type")
     for degradation in level.binding_degradations:
@@ -148,4 +363,6 @@ def level_advisories(universe: CompiledUniverse, level: CompiledUniverse.LevelMe
                 f"{report.text} See also {second} at {sources.lookup(keys[second])}.",
                 keys[first],
             )
-    yield message(ErrorCode.RESOURCE_ESTIMATE, _resource_estimate(level), f"{prefix}learner:replay.capacity")
+    yield message(ErrorCode.RESOURCE_ESTIMATE, _resource_estimate(universe, level), f"{prefix}learner:replay.capacity")
+    if cost := _resource_warning(universe, level):
+        yield message(ErrorCode.RESOURCE_WARNING, cost, f"{prefix}learner:replay.capacity")

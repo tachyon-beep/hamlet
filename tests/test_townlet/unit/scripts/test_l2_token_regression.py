@@ -15,7 +15,7 @@ import yaml
 
 from tests.test_townlet.helpers.reporting_run import REPORTING_ROSTER, publish_reporting_boundary
 from tests.test_townlet.helpers.run_declaration import declare_training_run
-from tests.test_townlet.unit.scripts.test_l2_baseline import _write_survival_event
+from tests.test_townlet.unit.scripts.test_l2_baseline import _write_duration_event
 from townlet.demo.run_identity import training_event_directory
 
 _SCRIPT = Path(__file__).parents[4] / "scripts" / "l2_token_regression.py"
@@ -49,6 +49,7 @@ def _write_brain_template(path: Path, *, architecture: str, aggregator: str) -> 
     memory = "{type: lstm, hidden_size: 16, num_layers: 1, dropout: 0.0}" if architecture == "recurrent" else "{type: none}"
     path.write_text(
         "brain:\n"
+        "  reward: reward\n"
         "  description: test template\n"
         "  encoder:\n"
         "    type: token_set\n"
@@ -152,9 +153,9 @@ def _write_cell_result(
     )
     realized = {42: 3_322_056, 43: 3_112_832, 44: 3_314_536, 45: 2_278_640, 46: 2_286_816}[seed] - budget_shortfall
     (run_dir / "transitions.csv").write_text(f"episode,completed_live_agent_steps\n0,{realized // 2}\n1,{realized}\n")
-    total_survival_steps = round(mean * 800)
-    base, remainder = divmod(total_survival_steps, 800)
-    survival_steps = [base + (1 if index < remainder else 0) for index in range(800)]
+    total_live_transitions = round(mean * 800)
+    base, remainder = divmod(total_live_transitions, 800)
+    live_transitions = [base + (1 if index < remainder else 0) for index in range(800)]
     (run_dir / "greedy_eval.json").write_text(
         json.dumps(
             {
@@ -163,9 +164,9 @@ def _write_cell_result(
                 "eval_episodes": 100,
                 "num_agents": 8,
                 "episode_cap": 1000,
-                "mean_survival": mean,
+                "mean_live_transitions": mean,
                 "episodes": [
-                    {"episode": episode, "survival_steps": survival_steps[episode * 8 : (episode + 1) * 8]} for episode in range(100)
+                    {"episode": episode, "live_transitions": live_transitions[episode * 8 : (episode + 1) * 8]} for episode in range(100)
                 ],
             }
         )
@@ -191,7 +192,7 @@ class TestSummary:
         assert summary["all_cells_passed"] is True
         assert len(summary["cells"]) == 4
         for cell in summary["cells"]:
-            assert cell["greedy_mean_survival"] == regression.BASELINE_SEED_MEANS[45]
+            assert cell["greedy_mean_live_transitions"] == regression.BASELINE_SEED_MEANS[45]
             assert cell["budget_exact"] is True
             assert cell["budget_compliant"] is True
             assert cell["passed"] is True
@@ -649,20 +650,20 @@ def _write_run_database(run_dir: Path, rows: list[tuple[int, int, int, int, floa
     run_dir.mkdir(parents=True, exist_ok=True)
     selected = declare_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
     with DemoDatabase(run_dir / "demo.db") as database:
-        for episode, survival, batch, live, epsilon, weight in rows:
+        for episode, duration, batch, live, epsilon, weight in rows:
             database.insert_episode(
                 episode_id=episode,
                 timestamp=1.0,
-                survival_time=survival,
+                live_transitions=duration,
                 batch_episode_steps=batch,
                 live_agent_transitions=live,
                 terminal_id="test_terminal",
-                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 total_reward=0.0,
                 extrinsic_reward=0.0,
                 intrinsic_reward=0.0,
                 shaping_reward=0.0,
+                adjustment_reward=0.0,
                 composition_reward=0.0,
                 intrinsic_weight=weight,
                 curriculum_stage=0,
@@ -671,10 +672,10 @@ def _write_run_database(run_dir: Path, rows: list[tuple[int, int, int, int, floa
             )
     writer = SummaryWriter(str(training_event_directory(run_dir / "demo.db", run_id=selected.run_id)), filename_suffix=".seg00000")
     try:
-        for episode, survival, batch, live, _, _ in rows:
-            assert survival + batch == live
-            _write_survival_event(writer, "agent_0/Episode/Survival_Time", survival, episode)
-            _write_survival_event(writer, "agent_1/Episode/Survival_Time", batch, episode)
+        for episode, duration, batch, live, _, _ in rows:
+            assert duration + batch == live
+            _write_duration_event(writer, "agent_0/Episode/Live_Transitions", duration, episode)
+            _write_duration_event(writer, "agent_1/Episode/Live_Transitions", batch, episode)
     finally:
         writer.close()
 
@@ -696,7 +697,7 @@ class TestTrainingCurves:
         regression.write_training_curves(run_dir)
 
         assert (run_dir / "curves.csv").read_text() == (
-            "episode,survival_steps_agent0,batch_episode_steps,live_agent_transitions,total_live_agent_transitions_cumulative,epsilon,intrinsic_weight\n"
+            "episode,live_transitions_agent0,batch_episode_steps,live_agent_transitions,total_live_agent_transitions_cumulative,epsilon,intrinsic_weight\n"
             "0,2,5,7,7,1.000000,0.100000\n"
             "1,2,4,6,13,0.990000,0.100000\n"
             "2,2,5,7,20,0.980000,0.100000\n"
@@ -737,7 +738,7 @@ class TestEpisodeAccountingCurves:
         from tests.test_townlet.unit.scripts.test_l2_baseline import _write_accounting_run
 
         run_dir = tmp_path / "run"
-        _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
+        _write_accounting_run(run_dir, duplicate=False, wrong_duration=False, old_columns=False)
         checkpoint_path = publish_reporting_boundary(run_dir, ((2, 5), (2, 5)))
         if field in {"episode", "completed"}:
             from townlet.training.checkpoint_utils import persist_checkpoint_digest
@@ -761,42 +762,44 @@ class TestEpisodeAccountingCurves:
         from tests.test_townlet.unit.scripts.test_l2_baseline import _write_accounting_run
 
         run_dir = tmp_path / "run"
-        _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
+        _write_accounting_run(run_dir, duplicate=False, wrong_duration=False, old_columns=False)
         publish_reporting_boundary(run_dir, ((2, 5),))
         publish_reporting_boundary(run_dir, ((2, 5), (2, 5)))
         (run_dir / "meta.json").write_text(json.dumps({"realized_live_agent_steps": 14}))
         regression.write_training_curves(run_dir)
         with (run_dir / "curves.csv").open() as stream:
             rows = list(csv.DictReader(stream))
-        assert [row["survival_steps_agent0"] for row in rows] == ["2", "2"]
+        assert [row["live_transitions_agent0"] for row in rows] == ["2", "2"]
         assert [row["batch_episode_steps"] for row in rows] == ["5", "5"]
         assert [row["live_agent_transitions"] for row in rows] == ["7", "7"]
         assert [row["total_live_agent_transitions_cumulative"] for row in rows] == ["7", "14"]
         assert regression.read_transition_artifact(run_dir) == [(1, 7), (2, 14)]
 
-    @pytest.mark.parametrize("survival", [16_777_217, 2**53 + 1])
-    def test_curves_preserve_exact_survival_counts(self, regression, tmp_path, survival):
+    @pytest.mark.parametrize("duration", [16_777_217, 2**53 + 1])
+    def test_curves_preserve_exact_duration_counts(self, regression, tmp_path, duration):
         import torch
 
         from townlet.training.checkpoint_utils import persist_checkpoint_digest
 
         run_dir = tmp_path / "run"
-        batch = survival + 2
-        live = survival + batch
-        _write_run_database(run_dir, [(0, survival, batch, live, 1.0, 0.0)])
+        batch = duration + 2
+        live = duration + batch
+        _write_run_database(run_dir, [(0, duration, batch, live, 1.0, 0.0)])
         path = publish_reporting_boundary(run_dir, ((2, 5),))
         # Supply a verified large counter without simulating millions of actions.
         payload = torch.load(path, weights_only=False)
         payload["completed_live_agent_steps"] = live
-        payload["population_state"]["clock_ledger"]["eligible_transitions"] = live
+        evidence = payload["training_evidence"]
+        for counters in (payload["population_state"]["clock_ledger"], evidence["lifetime"], evidence["attempted"], evidence["retained"]):
+            counters.update(eligible_transitions=live, vector_ticks=batch)
         torch.save(payload, path)
         persist_checkpoint_digest(path)
         (run_dir / "meta.json").write_text(json.dumps({"realized_live_agent_steps": live}))
         regression.write_training_curves(run_dir)
         with (run_dir / "curves.csv").open() as stream:
             row = next(csv.DictReader(stream))
-        assert (row["survival_steps_agent0"], row["batch_episode_steps"], row["live_agent_transitions"]) == tuple(
-            map(str, (survival, batch, live))
+        assert (row["live_transitions_agent0"], row["batch_episode_steps"], row["live_agent_transitions"]) == tuple(
+            map(str, (duration, batch, live))
         )
         assert regression.read_transition_artifact(run_dir) == [(1, live)]
 
@@ -804,7 +807,7 @@ class TestEpisodeAccountingCurves:
         from tests.test_townlet.unit.scripts.test_l2_baseline import _write_accounting_run
 
         run_dir = tmp_path / "run"
-        _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
+        _write_accounting_run(run_dir, duplicate=False, wrong_duration=False, old_columns=False)
         publish_reporting_boundary(run_dir, ((2, 5),))
         publish_reporting_boundary(run_dir, ((2, 5), (2, 5)))
         # Another final save at the same boundary contributes no additional transitions.
@@ -813,7 +816,7 @@ class TestEpisodeAccountingCurves:
         regression.write_training_curves(run_dir)
         assert regression.read_transition_artifact(run_dir) == [(1, 7), (2, 14)]
 
-    @pytest.mark.parametrize("control", ["duplicate", "wrong_survival", "old_columns", "checkpoint_disagreement"])
+    @pytest.mark.parametrize("control", ["duplicate", "wrong_duration", "old_columns", "checkpoint_disagreement"])
     def test_inconsistent_or_incompatible_input_refuses_preserving_artifacts(self, regression, tmp_path, control):
         import sqlite3
 
@@ -821,7 +824,7 @@ class TestEpisodeAccountingCurves:
 
         run_dir = tmp_path / "run"
         _write_accounting_run(
-            run_dir, duplicate=control == "duplicate", wrong_survival=control == "wrong_survival", old_columns=control == "old_columns"
+            run_dir, duplicate=control == "duplicate", wrong_duration=control == "wrong_duration", old_columns=control == "old_columns"
         )
         completed = 15 if control == "checkpoint_disagreement" else 14
         publish_reporting_boundary(run_dir, ((2, 5), (3 if control == "checkpoint_disagreement" else 2, 5)))

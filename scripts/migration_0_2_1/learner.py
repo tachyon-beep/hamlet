@@ -128,6 +128,8 @@ def _migrate_pack(pack: Path) -> None:
             duration = {
                 "source": {"episode": "live_transitions", "stat": "final"},
                 "aggregate": {"over": "worlds", "by": "mean"},
+                "select": "true",
+                "perspective": "actor",
                 "better": "higher",
                 "empty": None,
             }

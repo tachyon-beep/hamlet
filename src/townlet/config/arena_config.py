@@ -1,7 +1,8 @@
 """Level declarations for spatial extent, structure, affordance placement and spawn."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from itertools import product
+from math import prod
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -20,8 +21,22 @@ from pydantic import (
 Boundary = Literal["clamp", "wrap", "bounce", "sticky"]
 GridCell = tuple[int, ...]
 GridRegion = tuple[GridCell, ...]
+# A planning crossover, never a limit on admissible geometry.
+DENSE_GRID_CELLS = 256
+SPARSE_GRID_DOMAIN = "townlet.env.sparse-grid-placement.v2"
 GridBox = tuple[GridCell, GridCell]
 StrictCell = tuple[StrictInt, ...]
+
+
+def wall_neighbors(cell: GridCell, sizes: tuple[int, ...], boundaries: tuple[Boundary, ...]) -> Iterator[GridCell]:
+    """Orthogonal neighbours, joining opposite faces only on wrapped axes."""
+    for axis, (size, boundary) in enumerate(zip(sizes, boundaries, strict=True)):
+        for step in (-1, 1):
+            coordinate = cell[axis] + step
+            if boundary == "wrap":
+                coordinate %= size
+            if 0 <= coordinate < size and coordinate != cell[axis]:
+                yield cell[:axis] + (coordinate,) + cell[axis + 1 :]
 
 
 def blocked_regions(cells: tuple[GridCell, ...], sizes: tuple[int, ...], boundaries: tuple[Boundary, ...]) -> tuple[GridRegion, ...]:
@@ -41,15 +56,10 @@ def blocked_regions(cells: tuple[GridCell, ...], sizes: tuple[int, ...], boundar
         while frontier:
             cell = frontier.pop()
             members.append(cell)
-            for axis, (size, boundary) in enumerate(zip(sizes, boundaries, strict=True)):
-                for step in (-1, 1):
-                    coordinate = cell[axis] + step
-                    if boundary == "wrap":
-                        coordinate %= size
-                    neighbor = cell[:axis] + (coordinate,) + cell[axis + 1 :]
-                    if neighbor in remaining:
-                        remaining.remove(neighbor)
-                        frontier.append(neighbor)
+            for neighbor in wall_neighbors(cell, sizes, boundaries):
+                if neighbor in remaining:
+                    remaining.remove(neighbor)
+                    frontier.append(neighbor)
         regions.append(tuple(sorted(members)))
     return tuple(regions)
 
@@ -100,6 +110,14 @@ class RandomSpawn(RandomPlacement):
 
 
 ArenaSpawn = Annotated[RandomSpawn | FixedPlacement, Field(discriminator="type")]
+
+
+def in_box(cell: GridCell, box: GridBox) -> bool:
+    return all(lo <= value <= hi for lo, value, hi in zip(box[0], cell, box[1], strict=True))
+
+
+def box_size(box: GridBox) -> int:
+    return prod(hi - lo + 1 for lo, hi in zip(*box, strict=True))
 
 
 class BoxZone(BaseModel):
@@ -174,6 +192,7 @@ class _ArenaLayout(BaseModel):
 
 
 class _GridLayout(_ArenaLayout):
+    structure_disclosure: Literal["local", "whole_region"]
     max_structure_regions: StrictInt = Field(ge=0)
 
 
@@ -194,26 +213,75 @@ class GridArena(_GridLayout):
     def blocked_regions(self) -> tuple[GridRegion, ...]:
         return blocked_regions(self.blocked, self.sizes, tuple(axis.boundary for axis in self.axes))
 
-    def zone_cells(self, name: str | None) -> frozenset[GridCell]:
-        """Free cells in a validated zone, or in the whole grid."""
+    @property
+    def sparse_placement(self) -> bool:
+        if prod(self.sizes) <= DENSE_GRID_CELLS:
+            return False
+        if any(isinstance(entry, RandomPlacement) for entry in self.placement.affordances.values()):
+            return True
+        return isinstance(self.spawn, RandomSpawn) and (
+            self.spawn.zone is not None or bool(self.blocked) or self.spawn.avoid_affordances or max(self.sizes) > 2**24
+        )
+
+    def zone(self, name: str | None) -> BoxZone | CellZone:
+        """The whole arena is an implicit inclusive box."""
         if name is None:
-            cells = product(*(range(size) for size in self.sizes))
-        else:
-            zone = self.zones[name]
-            if isinstance(zone, CellZone):
-                return frozenset(zone.cells).difference(self.blocked)
-            low, high = zone.box
-            cells = product(*(range(lo, hi + 1) for lo, hi in zip(low, high, strict=True)))
+            return BoxZone(box=((0,) * len(self.axes), tuple(size - 1 for size in self.sizes)))
+        return self.zones[name]
+
+    def zone_capacity(self, name: str | None, fixed: set[GridCell]) -> int:
+        """Count free cells before deciding whether they ever need enumerating."""
+        zone = self.zone(name)
+        excluded = fixed.union(self.blocked)
+        if isinstance(zone, CellZone):
+            return len(zone.cells) - sum(cell in excluded for cell in zone.cells)
+        return box_size(zone.box) - sum(in_box(cell, zone.box) for cell in excluded)
+
+    def zone_cells(self, name: str | None) -> frozenset[GridCell]:
+        """Enumerate an explicit set or a box already known to be small."""
+        zone = self.zone(name)
+        if isinstance(zone, CellZone):
+            return frozenset(zone.cells).difference(self.blocked)
+        cells = product(*(range(lo, hi + 1) for lo, hi in zip(*zone.box, strict=True)))
         return frozenset(cells).difference(self.blocked)
 
     def lower_zones(self) -> GridArena:
-        """Erase the authored spelling once limits and geometry are checked."""
-        zones = {name: CellZone(cells=tuple(self.zone_cells(name))) for name in self.zones}
+        """Keep compact rectangles symbolic. Canonicalise equivalent maps and boxes."""
+        zones: dict[str, BoxZone | CellZone] = {}
+        for name, zone in self.zones.items():
+            # Small explicit sets preserve the dense sampler's canonical cell order.
+            if self.zone_capacity(name, set()) <= DENSE_GRID_CELLS:
+                zones[name] = CellZone(cells=tuple(self.zone_cells(name)))
+            elif isinstance(zone, BoxZone):
+                zones[name] = zone
+            else:
+                cells = self.zone_cells(name)
+                axes = tuple(zip(*cells, strict=True))
+                box = tuple(map(min, axes)), tuple(map(max, axes))
+                if len(cells) + sum(in_box(cell, box) for cell in self.blocked) == box_size(box):
+                    zones[name] = BoxZone(box=box)
+                else:
+                    zones[name] = CellZone(cells=tuple(cells))
         return self.model_copy(update={"zones": zones})
 
 
+def _continuous_endpoint(value: Any) -> Any:
+    # Check integer literals before validation can round one onto the other endpoint.
+    if isinstance(value, int):
+        try:
+            if float(value) == value:
+                return value
+        except OverflowError:
+            pass
+        raise ValueError(f"Continuous endpoint {value} cannot be stored exactly in float64 for movement and reach.")
+    return value
+
+
+ContinuousEndpoint = Annotated[float, BeforeValidator(_continuous_endpoint)]
+
+
 class ContinuousArena(_ArenaLayout):
-    bounds: list[tuple[float, float]]
+    bounds: list[tuple[ContinuousEndpoint, ContinuousEndpoint]]
     boundary: Boundary
     zones: dict[str, BoxZone]
 
@@ -250,6 +318,7 @@ class ArenaConfig(BaseModel):
         layout = _GridMapArena.model_validate(arena)
         return GridArena(
             **layout.map.lower(layout.boundary),
+            structure_disclosure=layout.structure_disclosure,
             max_structure_regions=layout.max_structure_regions,
             placement=layout.placement,
             spawn=layout.spawn,

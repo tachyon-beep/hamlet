@@ -46,6 +46,8 @@ CAPTURED_KEYS = OLD_KEYS | {
     "legality_recorded",
 }
 NEW_KEYS = {
+    "reward_evidence",
+    "reward_layout",
     "unit_ids",
     "next_unit_id",
     "sampling_mode",

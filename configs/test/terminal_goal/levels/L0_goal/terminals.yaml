@@ -1,8 +1,7 @@
 terminals:
+  stops: [goal, out_of_fuel]
   conditions:
   - id: goal
     when: progress >= 3.0
-    outcome: success
   - id: out_of_fuel
     when: fuel <= 0.0
-    outcome: failure

@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests.test_townlet.helpers.recorded_facts import step_facts
 from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid
 from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
@@ -44,7 +45,7 @@ class TestVideoRenderer:
         }
         metadata = {
             "episode_id": 100,
-            "survival_steps": 50,
+            "live_transitions": 50,
             "total_reward": 50.0,
             "curriculum_stage": 2,
             "substrate": make_recording_grid([8, 8]),
@@ -78,7 +79,7 @@ class TestVideoRenderer:
 
         metadata = {
             "episode_id": 200,
-            "survival_steps": 30,
+            "live_transitions": 30,
             "total_reward": 30.0,
             "curriculum_stage": 1,
             "substrate": make_recording_grid([8, 8]),
@@ -112,7 +113,7 @@ class TestVideoRenderer:
 
         metadata = {
             "episode_id": 300,
-            "survival_steps": 40,
+            "live_transitions": 40,
             "total_reward": 40.0,
             "curriculum_stage": 3,
             "substrate": make_recording_grid([8, 8]),
@@ -147,7 +148,7 @@ class TestVideoRenderer:
 
             metadata = {
                 "episode_id": 400,
-                "survival_steps": 10,
+                "live_transitions": 10,
                 "total_reward": 10.0,
                 "curriculum_stage": 1,
                 "substrate": make_recording_grid([8, 8]),
@@ -203,8 +204,12 @@ class TestVideoExport:
             db = DemoDatabase(db_path)
 
             metadata = EpisodeMetadata(
+                world_id="w0",
+                world_episode_seq=1,
+                measurements=None,
+                adjustment_reward=0.0,
                 episode_id=500,
-                survival_steps=10,
+                live_transitions=10,
                 total_reward=10.0,
                 extrinsic_reward=10.0,
                 intrinsic_reward=0.0,
@@ -219,7 +224,6 @@ class TestVideoExport:
                 affordance_visits={"Bed": 2},
                 custom_action_uses={},
                 terminal_id="test_terminal",
-                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
                 composition_reward=0.0,
@@ -227,6 +231,8 @@ class TestVideoExport:
 
             steps = [
                 RecordedStep(
+                    **step_facts(i, i == 9, 1.0, width=6),
+                    action_masks=(True,) * 6,
                     step=i,
                     position=(3 + i % 2, 4),
                     state=(0.8, 0.7, 0.6, 0.5, 0.9, 0.8, 0.7, 0.6),
@@ -245,7 +251,7 @@ class TestVideoExport:
             # Serialize and write
             metadata = replace(
                 metadata,
-                survival_steps=len(steps),
+                live_transitions=len(steps),
                 total_reward=sum(step.reward for step in steps),
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
@@ -405,12 +411,12 @@ def test_real_two_recording_batch_closes_query_and_each_loaded_reader_before_nex
     for step, metadata, affordances in rendered:
         assert metadata["completion_reason"] == "authored_terminal"
         assert metadata["total_reward"] == 1.0
-        assert metadata["shaping_reward"] == 0.2
+        assert metadata["shaping_reward"] == 0.125
         assert affordances == {"Bed": [2, 3]}
         assert step["reward"] == (1.0 if step["step"] == 0 else 0.0)
         assert step["extrinsic_reward"] == (0.5 if step["step"] == 0 else 0.0)
-        assert step["intrinsic_reward"] == (0.3 if step["step"] == 0 else 0.0)
-        assert step["shaping_reward"] == (0.2 if step["step"] == 0 else 0.0)
+        assert step["intrinsic_reward"] == (0.375 if step["step"] == 0 else 0.0)
+        assert step["shaping_reward"] == (0.125 if step["step"] == 0 else 0.0)
     assert not any(Path(str(database_path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
 
 
@@ -616,7 +622,7 @@ def test_meter_bars_span_each_variables_declared_bounds(monkeypatch):
     }
     metadata = {
         "episode_id": 1,
-        "survival_steps": 1,
+        "live_transitions": 1,
         "total_reward": 1.0,
         "curriculum_stage": 0,
         "substrate": make_recording_grid([8, 8]),

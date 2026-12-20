@@ -16,24 +16,24 @@ from functools import wraps
 from pathlib import Path
 from typing import Any, Concatenate, cast, get_args
 
-from townlet.config.terminals_config import TerminalOutcome
 from townlet.environment.reward_ledger import require_composition
 from townlet.population.runtime_registry import OwnedSinkBatch, TrainingStatus
 from townlet.recording.codec import RecordingCodec
 from townlet.recording.data_structures import EpisodeMetadata, UnsupportedRecordingFormatError
 from townlet.recording.receipts import RecordingPublicationError
-from townlet.training.episode import CompletionReason, require_terminal_ending
+from townlet.training.accounting import TrainingResult
+from townlet.training.episode import NativeCompletionReason, require_terminal_ending
 from townlet.training.load_modes import recording_root_locator
 
 # v10: the position_heatmap table is deleted. v9: the legacy episode_recordings table is deleted.
-DEMO_SCHEMA_VERSION = 10
+DEMO_SCHEMA_VERSION = 11
 CHECKPOINT_FRONTIER_KEY = "checkpoint_frontier"
 RUN_SINK_ENVELOPE_KEY = "run_sink_envelope"
 DEMO_FAMILY_SUFFIXES = ("", "-wal", "-shm", "-journal")
 OWNED_BATCH_PREFIX = "townlet.owned-batch:"
 RECORDING_BINDING_PREFIX = "townlet.recording-index:"
-# v8: the always-zero generation column and the legacy reserved run are deleted. v7: indexed terminal identity.
-RECORDING_INDEX_VERSION = 8
+# v9 records the selected stop without a verdict, and separates delivery adjustment from rounding.
+RECORDING_INDEX_VERSION = 9
 RECORDING_BINDING_KEY = f"townlet.recording-index:v{RECORDING_INDEX_VERSION}"
 RECORDING_BINDING_TAG = f"townlet-recording-index:v{RECORDING_INDEX_VERSION}"
 RECORDING_INDEX_DDL = {
@@ -46,9 +46,9 @@ RECORDING_INDEX_DDL = {
         "CREATE TABLE recordings (index_id INTEGER PRIMARY KEY, run_id TEXT NOT NULL, episode_id INTEGER NOT NULL, "
         "lane INTEGER NOT NULL CHECK(lane>=0), sequence INTEGER NOT NULL, "
         "file_path TEXT NOT NULL, file_sha256 TEXT NOT NULL, codec TEXT NOT NULL CHECK(codec IN('lz4','none')), "
-        "frame_count INTEGER NOT NULL, completion_reason TEXT NOT NULL, terminal_id TEXT, terminal_outcome TEXT, "
+        "frame_count INTEGER NOT NULL, completion_reason TEXT NOT NULL, terminal_id TEXT, "
         "total_reward REAL NOT NULL, extrinsic_reward REAL NOT NULL, "
-        "intrinsic_reward REAL NOT NULL, shaping_reward REAL NOT NULL, composition_reward REAL NOT NULL, "
+        "intrinsic_reward REAL NOT NULL, shaping_reward REAL NOT NULL, adjustment_reward REAL NOT NULL, composition_reward REAL NOT NULL, "
         "final_done INTEGER NOT NULL CHECK(final_done IN(0,1)), "
         "recording_reason TEXT NOT NULL, file_size_bytes INTEGER NOT NULL, compressed_size_bytes INTEGER NOT NULL, "
         "metadata_json TEXT NOT NULL, UNIQUE(run_id,episode_id,lane))"
@@ -229,20 +229,25 @@ def _validate_recording_row(row, *, require_current_metadata: bool):
             raise ValueError("Recording metadata must be an object")
         if require_current_metadata and set(metadata) != {field.name for field in fields(EpisodeMetadata)}:
             raise ValueError("Recording metadata must retain the exact episode schema")
-        if metadata["episode_id"] != row["episode_id"] or metadata["survival_steps"] != row["frame_count"]:
+        if metadata["episode_id"] != row["episode_id"] or metadata["live_transitions"] != row["frame_count"]:
             raise ValueError("Recording metadata identity/count differs from its index")
-        if metadata["completion_reason"] != row["completion_reason"] or row["completion_reason"] not in get_args(CompletionReason):
+        if metadata["completion_reason"] != row["completion_reason"] or row["completion_reason"] not in get_args(NativeCompletionReason):
             raise ValueError("Recording index has an invalid ending")
-        require_terminal_ending(row["completion_reason"], row["terminal_id"], row["terminal_outcome"])
-        if require_current_metadata and any(metadata[key] != row[key] for key in ("terminal_id", "terminal_outcome")):
+        require_terminal_ending(row["completion_reason"], row["terminal_id"])
+        if require_current_metadata and metadata["terminal_id"] != row["terminal_id"]:
             raise ValueError("Recording terminal identity differs from its index")
         if row["final_done"] != int(row["terminal_id"] is not None):
             raise ValueError("Recording index has an inconsistent final done flag")
-        for key in ("total_reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward", "composition_reward"):
+        for key in ("total_reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward", "adjustment_reward", "composition_reward"):
             if metadata[key] != row[key]:
                 raise ValueError("Recording metadata reward differs from its index")
         require_composition(
-            row["total_reward"], row["extrinsic_reward"], row["intrinsic_reward"], row["shaping_reward"], row["composition_reward"]
+            row["total_reward"],
+            row["extrinsic_reward"],
+            row["intrinsic_reward"],
+            row["shaping_reward"],
+            row["adjustment_reward"],
+            row["composition_reward"],
         )
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError("Malformed immutable recording metadata") from error
@@ -254,16 +259,16 @@ DEMO_TABLE_COLUMNS = {
     "episodes": (
         ("episode_id", "INTEGER PRIMARY KEY"),
         ("timestamp", "REAL NOT NULL"),
-        ("survival_time", "INTEGER NOT NULL"),
+        ("live_transitions", "INTEGER NOT NULL"),
         ("batch_episode_steps", "INTEGER NOT NULL"),
         ("live_agent_transitions", "INTEGER NOT NULL"),
         ("completion_reason", "TEXT NOT NULL"),
         ("terminal_id", "TEXT"),
-        ("terminal_outcome", "TEXT"),
         ("total_reward", "REAL NOT NULL"),
         ("extrinsic_reward", "REAL NOT NULL"),
         ("intrinsic_reward", "REAL NOT NULL"),
         ("shaping_reward", "REAL NOT NULL"),
+        ("adjustment_reward", "REAL NOT NULL"),
         ("composition_reward", "REAL NOT NULL"),
         ("intrinsic_weight", "REAL NOT NULL"),
         ("curriculum_stage", "INTEGER NOT NULL"),
@@ -289,16 +294,16 @@ DEMO_SCHEMA_DDL = """
             CREATE TABLE episodes (
                 episode_id INTEGER PRIMARY KEY,
                 timestamp REAL NOT NULL,
-                survival_time INTEGER NOT NULL,
+                live_transitions INTEGER NOT NULL,
                 batch_episode_steps INTEGER NOT NULL,
                 live_agent_transitions INTEGER NOT NULL,
                 completion_reason TEXT NOT NULL,
                 terminal_id TEXT,
-                terminal_outcome TEXT,
                 total_reward REAL NOT NULL,
                 extrinsic_reward REAL NOT NULL,
                 intrinsic_reward REAL NOT NULL,
                 shaping_reward REAL NOT NULL,
+                adjustment_reward REAL NOT NULL,
                 composition_reward REAL NOT NULL,
                 intrinsic_weight REAL NOT NULL,
                 curriculum_stage INTEGER NOT NULL,
@@ -477,7 +482,7 @@ class TrainingDatabaseInspection:
 
 
 def require_episode_completion_reason(reason: object) -> None:
-    if type(reason) is not str or reason not in get_args(CompletionReason):
+    if type(reason) is not str or reason not in get_args(NativeCompletionReason):
         raise ValueError(f"Unsupported episode completion reason {reason!r}")
 
 
@@ -837,6 +842,7 @@ class DemoDatabase:
             _regular_family(self.db_path)
         self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._confirmed_training_status: TrainingStatus | None = None
+        self._training_receipt: Callable[[str], TrainingResult] | None = None
         try:
             if inspection is None:
                 fresh = _demo_schema_is_empty(self.conn)
@@ -948,16 +954,16 @@ class DemoDatabase:
         self,
         episode_id: int,
         timestamp: float,
-        survival_time: int,
+        live_transitions: int,
         batch_episode_steps: int,
         live_agent_transitions: int,
-        completion_reason: CompletionReason,
+        completion_reason: NativeCompletionReason,
         terminal_id: str | None,
-        terminal_outcome: TerminalOutcome | None,
         total_reward: float,
         extrinsic_reward: float,
         intrinsic_reward: float,
         shaping_reward: float,
+        adjustment_reward: float,
         composition_reward: float,
         intrinsic_weight: float,
         curriculum_stage: int,
@@ -969,7 +975,7 @@ class DemoDatabase:
         Args:
             episode_id: Episode number
             timestamp: Unix timestamp
-            survival_time: Eligible slot-zero transitions
+            live_transitions: Eligible slot-zero transitions
             batch_episode_steps: Vector ticks in this batch
             live_agent_transitions: Eligible transitions across all lanes
             completion_reason: Frozen slot-zero completion reason
@@ -977,7 +983,8 @@ class DemoDatabase:
             extrinsic_reward: Environment reward
             intrinsic_reward: Effective canonical DAC contributor
             shaping_reward: Canonical DAC shaping contributor
-            composition_reward: What DAC normalize and clip changed
+            adjustment_reward: Authored delivery change
+            composition_reward: Reward rounding
             intrinsic_weight: Current intrinsic weight
             curriculum_stage: Curriculum stage the episode was played at
             epsilon: Current exploration epsilon
@@ -988,31 +995,31 @@ class DemoDatabase:
         """
         self._ensure_open()
         require_episode_completion_reason(completion_reason)
-        require_terminal_ending(completion_reason, terminal_id, terminal_outcome)
-        require_composition(total_reward, extrinsic_reward, intrinsic_reward, shaping_reward, composition_reward)
+        require_terminal_ending(completion_reason, terminal_id)
+        require_composition(total_reward, extrinsic_reward, intrinsic_reward, shaping_reward, adjustment_reward, composition_reward)
         assert self._episode_conn is not None
         with self._episode_conn:
             self._episode_conn.execute(
                 """INSERT OR REPLACE INTO episodes
-                   (episode_id, timestamp, survival_time, batch_episode_steps, live_agent_transitions,
-                    completion_reason, terminal_id, terminal_outcome,
+                   (episode_id, timestamp, live_transitions, batch_episode_steps, live_agent_transitions,
+                    completion_reason, terminal_id,
                     total_reward, extrinsic_reward,
-                    intrinsic_reward, shaping_reward, composition_reward, intrinsic_weight, curriculum_stage, epsilon,
+                    intrinsic_reward, shaping_reward, adjustment_reward, composition_reward, intrinsic_weight, curriculum_stage, epsilon,
                     observation_schema_hash)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     episode_id,
                     timestamp,
-                    survival_time,
+                    live_transitions,
                     batch_episode_steps,
                     live_agent_transitions,
                     completion_reason,
                     terminal_id,
-                    terminal_outcome,
                     total_reward,
                     extrinsic_reward,
                     intrinsic_reward,
                     shaping_reward,
+                    adjustment_reward,
                     composition_reward,
                     intrinsic_weight,
                     curriculum_stage,
@@ -1265,11 +1272,11 @@ class DemoDatabase:
             "compressed_size_bytes": compressed_size,
             "completion_reason": metadata.completion_reason,
             "terminal_id": metadata.terminal_id,
-            "terminal_outcome": metadata.terminal_outcome,
             "total_reward": metadata.total_reward,
             "extrinsic_reward": metadata.extrinsic_reward,
             "intrinsic_reward": metadata.intrinsic_reward,
             "shaping_reward": metadata.shaping_reward,
+            "adjustment_reward": metadata.adjustment_reward,
             "composition_reward": metadata.composition_reward,
             "final_done": int(final_done),
             "metadata_json": json.dumps(asdict(metadata), sort_keys=True, separators=(",", ":"), allow_nan=False),
@@ -1352,9 +1359,13 @@ class DemoDatabase:
         """The terminal value confirmed by this connection's close publisher."""
         return self._confirmed_training_status
 
+    def stage_training_receipt(self, receipt: Callable[[str], TrainingResult]) -> None:
+        """Resolve the receipt under the final status, including any data-owner close failure."""
+        self._training_receipt = receipt
+
     def close_training(self, *, status: str) -> None:
         """Publish the terminal outcome through the owner of the SQLite close checks."""
-        if type(status) is not str or status not in ("completed", "interrupted", "failed"):
+        if type(status) is not str or status not in get_args(TrainingStatus):
             raise ValueError("Training close requires a terminal training status")
         self._close(training_status=cast(TrainingStatus, status))
 
@@ -1406,6 +1417,14 @@ class DemoDatabase:
             connection.execute("BEGIN IMMEDIATE")
             self._assert_metrics_identity()
             prior = connection.execute(status_query).fetchone()
+            if self._training_receipt is not None:
+                result = self._training_receipt(status)
+                if result.status != status:
+                    raise RuntimeError("Training receipt disagrees with terminal status")
+                encoded = json.dumps(result.to_dict(), allow_nan=False, sort_keys=True)
+                # One row per admitted launch. Never rewrite an earlier attempt to describe a later save.
+                connection.execute("INSERT INTO system_state(key,value) VALUES(?,?)", (f"townlet.launch:{uuid.uuid4().hex}", encoded))
+                self._write_system_state(connection, "training_receipt", encoded)
             self._write_system_state(connection, "training_status", status)
             if connection.execute(status_query).fetchone() != (status,):
                 raise RuntimeError("Terminal training status did not match the written value")

@@ -28,6 +28,8 @@ class ActionExecutor:
         # `completed()` read them.
         self.interacted_slot = torch.full((env.num_agents,), -1, dtype=torch.long, device=env.device)
         self.completed_slot = torch.full((env.num_agents,), -1, dtype=torch.long, device=env.device)
+        self.interrupted_slot = torch.full_like(self.interacted_slot, -1)
+        self.elapsed_ticks = torch.zeros_like(self.interacted_slot)
         # This step's action per world where it acted (chosen, live on entry and legal at
         # entry), or -1. The expression function `acted()` reads it.
         self.acted_action = torch.full((env.num_agents,), -1, dtype=torch.long, device=env.device)
@@ -39,6 +41,8 @@ class ActionExecutor:
         """No interaction, and no action, at the episode's first instant."""
         self.interacted_slot = torch.full_like(self.interacted_slot, -1)
         self.completed_slot = torch.full_like(self.completed_slot, -1)
+        self.interrupted_slot = torch.full_like(self.interacted_slot, -1)
+        self.elapsed_ticks = torch.zeros_like(self.interacted_slot)
         self.acted_action = torch.full_like(self.acted_action, -1)
         self.moved = torch.zeros_like(self.moved)
 
@@ -159,9 +163,9 @@ class ActionExecutor:
                     successful_interactions = env._handle_interactions(interact_mask)
                 else:
                     successful_interactions = self._resolve_interactions(interact_mask, availability)
-                progress_advanced = env.enable_temporal_mechanics and env.vtc_interaction_progress_program.has_multi_tick_affordances()
+                progress_advanced = env.vtc_interaction_progress_program.has_multi_tick_affordances()
 
-        if env.enable_temporal_mechanics and env.vtc_interaction_progress_program.has_multi_tick_affordances() and not progress_advanced:
+        if env.vtc_interaction_progress_program.has_multi_tick_affordances() and not progress_advanced:
             self._advance_vtc_interaction_progress({})
 
         return successful_interactions
@@ -177,13 +181,12 @@ class ActionExecutor:
     def _resolve_interactions(self, interact_mask: torch.Tensor, availability: Mapping[str, torch.Tensor] | None) -> dict:
         """Handle INTERACT actions with multi-tick accumulation."""
         env = self._env
-        if not env.enable_temporal_mechanics or not env.vtc_interaction_progress_program.has_multi_tick_affordances():
+        if not env.vtc_interaction_progress_program.has_multi_tick_affordances():
             return self._resolve_instant(interact_mask, availability)
 
         successful_interactions: dict[int, str] = {}
         multi_tick_interactions: dict[int, str] = {}
-        interaction_agents_by_affordance: dict[str, list[int]] = {}
-        multi_tick_slots: list[tuple[torch.Tensor, int]] = []
+        multi_tick_slots: list[tuple[str, torch.Tensor, int]] = []
 
         layout = env.affordance_layout
         for affordance_name, affordance_pos in layout.items():
@@ -216,40 +219,30 @@ class ActionExecutor:
                 # The interaction's list has run and committed: count it.
                 self.interacted_slot.masked_fill_(at_affordance, slot)
                 self.completed_slot.masked_fill_(at_affordance, slot)
+                self.elapsed_ticks.masked_fill_(at_affordance, 1)
                 continue
-            multi_tick_slots.append((at_affordance, slot))
-
-            agent_indices = torch.where(at_affordance)[0]
-
-            for agent_idx in agent_indices:
-                agent_idx_int = int(agent_idx.item())
-                successful_interactions[agent_idx_int] = affordance_name
-                multi_tick_interactions[agent_idx_int] = affordance_name
-                interaction_agents_by_affordance.setdefault(affordance_name, []).append(agent_idx_int)
+            multi_tick_slots.append((affordance_name, at_affordance, slot))
+            for index in at_affordance.nonzero().flatten().tolist():
+                successful_interactions[index] = affordance_name
+                multi_tick_interactions[index] = affordance_name
 
         progress_result = self._advance_vtc_interaction_progress(multi_tick_interactions)
 
-        for affordance_name, grouped_agent_indices in interaction_agents_by_affordance.items():
-            agent_mask = torch.zeros(env.num_agents, dtype=torch.bool, device=env.device)
-            agent_mask[torch.tensor(grouped_agent_indices, device=env.device, dtype=torch.long)] = True
-
-            for ticks_done in torch.unique(progress_result.ticks_done[agent_mask]):
-                if int(ticks_done.item()) <= 0:
-                    continue
-                tick_mask = agent_mask & (progress_result.ticks_done == ticks_done)
-                completion_mask = tick_mask & progress_result.completion_mask
-                env.affordance_engine.apply_vtc_multi_tick_effects(
-                    affordance_name=affordance_name,
-                    current_tick=env.global_tick,
-                    agent_mask=tick_mask,
-                    completion_mask=completion_mask,
-                )
+        for name, agent_mask, _ in multi_tick_slots:
+            env.affordance_engine.apply_vtc_multi_tick_effects(
+                affordance_name=name,
+                current_tick=env.global_tick,
+                agent_mask=agent_mask,
+                start_mask=agent_mask & (progress_result.ticks_done == 1),
+                completion_mask=agent_mask & progress_result.completion_mask,
+            )
 
         # Every multi-tick list has run and committed: count the interactions, and a completion
         # as the final tick of this step's own interaction.
-        for at_affordance, slot in multi_tick_slots:
+        for _, at_affordance, slot in multi_tick_slots:
             self.interacted_slot.masked_fill_(at_affordance, slot)
         self.completed_slot = torch.where(progress_result.completion_mask, self.interacted_slot, self.completed_slot)
+        self.elapsed_ticks = torch.where(progress_result.ticks_done > 0, progress_result.ticks_done, self.elapsed_ticks)
 
         return successful_interactions
 
@@ -307,5 +300,6 @@ class ActionExecutor:
             # The interaction's list has run and committed: count it.
             self.interacted_slot.masked_fill_(at_affordance, slot)
             self.completed_slot.masked_fill_(at_affordance, slot)
+            self.elapsed_ticks.masked_fill_(at_affordance, 1)
 
         return successful_interactions

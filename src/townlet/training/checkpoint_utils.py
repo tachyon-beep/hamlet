@@ -35,6 +35,7 @@ from townlet.device import process_device
 from townlet.effects.streams import COMMAND_DRAW_DOMAIN
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.identity import identity
+from townlet.training.accounting import validate_training_evidence
 from townlet.training.load_modes import (
     CHECKPOINT_GLOBS,
     CHECKPOINT_STAGING_PREFIX,
@@ -88,7 +89,8 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 36: the 0.2.1 schema migration changes the level, Q head and token identities together.
 # 37: groups in place of the former environment family.
 # 38: command draws are scoped by event. The accepted VFS context restores their episode binding.
-CHECKPOINT_FORMAT_VERSION = 38
+# 39: bind training work, launch limits and interruptions to the saved clocks and replay.
+CHECKPOINT_FORMAT_VERSION = 39
 
 
 class _NonFailureHorizonVerdict(TypedDict):
@@ -122,6 +124,8 @@ _DEMO_RUNTIME_KEYS = frozenset(
         "epsilon",
         "completed_live_agent_steps",
         "declared_horizon_verdict",
+        "training_evidence",
+        "transfer_report_digest",
         "run_identity",
         "sink_envelope",
         "level_name",
@@ -251,6 +255,8 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
 
     _validate_command_domain(checkpoint)
     check_run_id(checkpoint["run_id"])
+    if checkpoint["transfer_report_digest"] is not None:
+        digest_identity(checkpoint["transfer_report_digest"], "transfer report digest")
     if type(checkpoint["run_identity"]) is not dict:
         raise ValueError("checkpoint run_identity must be a serialized record")
     run_identity = RunIdentityConfig.model_validate(checkpoint["run_identity"], strict=True)
@@ -440,7 +446,7 @@ def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUnive
     checkpoint["command_draw_domain"] = COMMAND_DRAW_DOMAIN
     # The two TokenSpec hashes ARE the observation identity since the unit-3 cut.
     # `token_type_schema_hash` is the token-net transfer contract (payload-schema
-    # contents, MAX_POSITION_RANK, VALUE_BLOCK_WIDTH via the feature names);
+    # contents, spatial coordinate width, VALUE_BLOCK_WIDTH via the feature names);
     # `layout_hash` is the flat-net contract (capacities, slot bindings, total_dims).
     checkpoint["token_type_schema_hash"] = level.token_type_schema_hash
     checkpoint["layout_hash"] = level.layout_hash
@@ -472,7 +478,7 @@ def _short(value: object) -> str:
 def assert_checkpoint_token_type_schema_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> None:
     """The TOKEN-NET checkpoint gate (token-obs spec §4): compare the TokenSpec
     type-schema hash — payload-schema CONTENTS (closed-vocabulary members,
-    MAX_POSITION_RANK, VALUE_BLOCK_WIDTH, spelled out through the feature names) —
+    spatial coordinate width, VALUE_BLOCK_WIDTH, spelled out through the feature names) —
     so an engine vocabulary bump produces this banner, not a shape error deep in
     ``load_state_dict``. Deliberately NOT the layout hash: capacities and slot
     bindings are entity variation, which a token net absorbs by design.
@@ -488,7 +494,7 @@ def assert_checkpoint_token_type_schema_hash(checkpoint: Mapping[str, Any], univ
             f"Checkpoint token_type_schema_hash mismatch: checkpoint={str(checkpoint_hash)[:16]}..., "
             f"current={level.token_type_schema_hash[:16]}... "
             "The engine's token payload schemas have changed since the checkpoint was created "
-            "(a closed-vocabulary member, MAX_POSITION_RANK, or VALUE_BLOCK_WIDTH moved). "
+            "(a closed-vocabulary member, spatial coordinate width, or VALUE_BLOCK_WIDTH moved). "
             "Per-type encoder weights are not exchangeable across this boundary; retrain."
         )
 
@@ -1308,6 +1314,7 @@ def _validate_source(checkpoint: Any, *, run_id: str) -> CheckpointBoundary:
             if type(checkpoint[name]) is not type(child_identity[name]) or checkpoint[name] != child_identity[name]:
                 raise ValueError(f"checkpoint {name} disagrees with population identity")
         _validate_native_replay_header(pop)
+        validate_training_evidence(checkpoint)
     except (KeyError, TypeError, IndexError) as exc:
         raise ValueError("malformed checkpoint native child") from exc
     return CheckpointBoundary.validate(checkpoint)

@@ -18,6 +18,16 @@ function mountPanel(presentation = null, meters = agentMeters) {
 }
 
 describe('MeterPanel', () => {
+  it('reports elapsed ticks without inventing a calendar or replay cap', async () => {
+    const wrapper = mountPanel()
+    const row = wrapper.get('[data-meter="age"]')
+    expect(row.text()).toContain('48 ticks')
+    expect(row.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('25')
+    await wrapper.setProps({ agentAge: 1, lifetimeProgress: null })
+    expect(row.get('.meter-value').text()).toBe('1 tick')
+    expect(row.find('[role="progressbar"]').exists()).toBe(false)
+  })
+
   it('renders meters as one flat list in compiled order, not object-key order', () => {
     const wrapper = mountPanel()
     const rows = wrapper.findAll('[data-meter]')

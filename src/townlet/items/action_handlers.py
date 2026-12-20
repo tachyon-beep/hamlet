@@ -197,9 +197,9 @@ class ItemActionHandler:
         layout = None
         if plan.positions:
             assert indices is not None
-            positions = self.agent_positions().index_select(0, indices).float()
+            positions = self.agent_positions().index_select(0, indices)
             current = self.affordance_layout()
-            layout = AffordanceLayout(current.positions.index_select(0, indices).float(), current.slots)
+            layout = AffordanceLayout(current.positions.index_select(0, indices), current.slots)
         values = {}
         for symbol in plan.world:
             assert indices is not None

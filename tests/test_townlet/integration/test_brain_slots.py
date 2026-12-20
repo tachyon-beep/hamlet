@@ -39,6 +39,7 @@ def _pack(root, *, encoder, memory, head, sequential, slot_identity="none", aggr
     for offset, meter in enumerate(("health", "satiation", "hygiene", "mood", "social"), start=1):
         edit_meter_variable(pack, meter, initial_value=1.0 - 0.01 * offset)
     brain = {
+        "reward": "reward",
         "description": "Slot composition",
         "encoder": (
             {"type": "flat_mlp", "hidden": [8, 4], "activation": "relu", "dropout": 0.0, "layer_norm": False}

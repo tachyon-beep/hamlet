@@ -70,6 +70,7 @@ def _effect(scope: str, on_tick: list[dict]) -> dict:
         "duration": 3,
         "reapply_policy": "renew",
         "observable": False,
+        "subject_disclosure": None,
         "on_spawn": [],
         "on_tick": on_tick,
         "on_despawn": [],

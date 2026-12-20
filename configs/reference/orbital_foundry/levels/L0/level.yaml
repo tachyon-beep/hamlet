@@ -15,6 +15,7 @@ run:
 arena:
   axes: [{size: 2, boundary: clamp}, {size: 1, boundary: clamp}]
   blocked: []
+  structure_disclosure: whole_region
   max_structure_regions: 0
   zones: {}
   placement:

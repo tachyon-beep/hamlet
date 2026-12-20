@@ -112,16 +112,15 @@ def test_lockstep_diagnostics_name_both_relocated_declarations(
 @pytest.mark.parametrize(
     ("limit_name", "family", "code"),
     [
-        ("MAX_AFFORDANCES", "groups", ErrorCode.CONFIG_LIMIT_EXCEEDED),
-        ("MAX_VARIABLES", "groups", ErrorCode.CONFIG_LIMIT_EXCEEDED),
-        ("MAX_ACTIONS", "actions", ErrorCode.CONFIG_LIMIT_EXCEEDED),
-        ("MAX_GRID_CELLS", f"levels/{LEVEL}/arena", ErrorCode.GRID_SIZE_LIMIT_EXCEEDED),
-        ("MAX_ITEM_TYPES", "items", ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED),
+        ("MAX_INDEX_ENTRIES", "groups", ErrorCode.CONFIG_LIMIT_EXCEEDED),
+        ("MAX_TENSOR_ELEMENTS", "stratum", ErrorCode.CONFIG_LIMIT_EXCEEDED),
+        ("MAX_GRID_AXIS", f"levels/{LEVEL}/arena", ErrorCode.GRID_SIZE_LIMIT_EXCEEDED),
+        ("MAX_INDEX_ENTRIES", "items", ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED),
     ],
 )
 def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypatch, limit_name: str, family: str, code: ErrorCode) -> None:
     raw = ParsedPack.from_experiment_dir(PACK)
-    if limit_name == "MAX_ITEM_TYPES":
+    if code == ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED:
         groups = raw.groups.model_dump(exclude_unset=True)
         groups["groups"].append(group("tool", "item", []))
         raw = replace(
@@ -156,7 +155,7 @@ def test_drive_term_refusal_uses_relocated_entry_origin(tmp_path: Path) -> None:
     source_map = SourceMap()
     source_map.record(f"levels/{LEVEL}/drive:extrinsic[0].value", origin, 29)
     # The pack's terminals: it ends a world at its energy and health low bounds.
-    terminals = CompiledTerminals((lethal_terminal("energy"), lethal_terminal("health")))
+    terminals = CompiledTerminals((lethal_terminal("energy"), lethal_terminal("health")), (0, 1))
 
     with pytest.raises(CompilationError) as caught:
         lower_rewards(raw, LEVEL, terminals, source_map=source_map)
@@ -248,7 +247,7 @@ def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: 
     if failure == "limit":
         family = "groups"
         code = ErrorCode.CONFIG_LIMIT_EXCEEDED
-        monkeypatch.setattr(limits, "MAX_VARIABLES", 0)
+        monkeypatch.setattr(limits, "MAX_INDEX_ENTRIES", 0)
     elif failure == "affordance_meter":
         family = "affordances"
         code = ErrorCode.EFFECT_COMPILE
@@ -348,7 +347,7 @@ def test_variable_limit_can_be_crossed_in_a_world_fragment(tmp_path, monkeypatch
     pack = shutil.copytree(PACK, tmp_path / "pack")
     raw = ParsedPack.from_experiment_dir(pack)
     count = len(raw.variables.declarations)
-    monkeypatch.setattr(limits, "MAX_VARIABLES", count)
+    monkeypatch.setattr(limits, "MAX_INDEX_ENTRIES", count)
     path = pack / "world.yml"
     row = {
         "id": "extra",
@@ -364,6 +363,13 @@ def test_variable_limit_can_be_crossed_in_a_world_fragment(tmp_path, monkeypatch
     path.write_text(yaml.safe_dump({"variables": {"traits": {}, "declarations": [row]}}, sort_keys=False))
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(pack, use_cache=False)
-    (issue,) = caught.value.issues
-    assert issue.code == ErrorCode.CONFIG_LIMIT_EXCEEDED
-    assert issue.location.startswith(f"{path}:")
+    # The same small test budget also overflows the independent affordance index.
+    assert len(caught.value.issues) == 2
+    offer, state = caught.value.issues
+    assert offer.code == state.code == ErrorCode.CONFIG_LIMIT_EXCEEDED
+    assert "Affordance name index" in offer.message and "VFS declaration index" in state.message
+    name = raw.groups.affordances[count].name
+    groups = pack / "groups.yaml"
+    line = next(i for i, text in enumerate(groups.read_text().splitlines(), 1) if f"name: {name}" in text)
+    assert offer.location == f"{groups}:{line}"
+    assert state.location.startswith(f"{path}:")

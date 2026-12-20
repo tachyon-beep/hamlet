@@ -148,13 +148,22 @@ def execution_summary(compiled: CompiledUniverse, name: str) -> dict[str, Any]:
             "resume_hash": compiled.resume_hash_for_level(name),
             "origins": origins,
         },
+        "clock": {"tick_dtype": "int64", "day_length": settings.day_length},
         "actions": _actions(compiled, level, sources),
         "enabled_actions_origin": _origin(sources, f"{prefix}level:enabled_actions.custom"),
         "phase_order": list(level.transition_schedule.phase_graph.ordered_phases),
         "sampled_variables": list(_sampled_variables(compiled)),
         "rule_writes": list(_rule_writes(level, sources)),
         "affordance_order": [
-            {"name": entry.name, "deployed": entry.name in deployed, "origin": _origin(sources, f"{prefix}affordances:affordances[{i}]")}
+            {
+                "name": entry.name,
+                "deployed": entry.name in deployed,
+                "interaction_type": entry.interaction_type,
+                "duration_ticks": entry.duration_ticks,
+                "available_when": entry.available_when,
+                "requires": entry.requires,
+                "origin": _origin(sources, f"{prefix}affordances:affordances[{i}]"),
+            }
             for i, entry in enumerate(level.affordances.affordances)
         ],
     }
@@ -194,6 +203,9 @@ def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
     )
     yield f"  Run {run['hash'][:16]}, resume {run['resume_hash'][:16]}"
     yield "  " + ", ".join(f"{name} at {_location(origin)}" for name, origin in run["origins"].items())
+    clock = summary["clock"]
+    period = clock["day_length"]
+    yield f"Decision clock uses {clock['tick_dtype']} ticks, " + ("no calendar" if period is None else f"{_count(period, 'tick')} per day")
     yield f"Action slots (selection at {_location(summary['enabled_actions_origin'])})"
     for action in summary["actions"]:
         name = action["name"]
@@ -213,7 +225,13 @@ def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
     if summary["affordance_order"]:
         yield "Interaction order"
         for entry in summary["affordance_order"]:
-            yield f"  {entry['name']}{'' if entry['deployed'] else ' (undeployed)'} at {_location(entry['origin'])}"
+            duration = entry["interaction_type"]
+            if entry["duration_ticks"] is not None:
+                duration += f" over {_count(entry['duration_ticks'], 'tick')}"
+            yield (
+                f"  {entry['name']}{'' if entry['deployed'] else ' (undeployed)'} at {_location(entry['origin'])} "
+                f"({duration}, available_when {entry['available_when']}, requires {entry['requires']})"
+            )
     if summary["sampled_variables"]:
         yield "Named samples reused by readers"
         for sample in summary["sampled_variables"]:

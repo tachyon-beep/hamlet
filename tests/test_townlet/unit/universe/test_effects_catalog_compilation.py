@@ -49,6 +49,7 @@ def test_compiler_compiles_effects_catalog_per_level(tmp_path: Path):
                 "duration": 1,
                 "reapply_policy": "stack",
                 "observable": True,
+                "subject_disclosure": None,
                 "on_spawn": [{"modify": "energy", "value": "energy + 0.2"}],
                 "on_tick": [],
                 "on_despawn": [],

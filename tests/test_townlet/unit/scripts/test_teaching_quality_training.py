@@ -120,7 +120,7 @@ def complete_long_report(monkeypatch):
         worlds = []
         measures = []
         for episode in range(1, episodes + 1):
-            measures.append({"episode": episode, "measures": {"episode_length": {"value": 3, "samples": 2}}})
+            measures.append({"episode": episode, "measures": {"episode_length": {"value": 3, "samples": 2, "excluded": 0}}})
             for world in ("eval0", "eval1"):
                 key = {"episode": episode, "world_id": world}
                 for before, interaction in [(0.125, "SLEEP"), (0.865, "SLEEP"), (0.99, None)]:
@@ -129,13 +129,22 @@ def complete_long_report(monkeypatch):
                     {
                         **key,
                         "world_episode_seq": episode,
-                        "survival_steps": 3,
+                        "live_transitions": 3,
                         "measures": {"episode_length": 3},
                         "action_counts": {"INTERACT": 2, "WAIT": 1},
-                        "end_reason": "done",
-                        "terminal_outcome": "failure",
+                        "completion_reason": "authored_terminal",
+                        "events": [
+                            {
+                                "world_id": world,
+                                "world_episode_seq": episode,
+                                "actor": 0,
+                                "decision_tick": 2,
+                                "tick": 3,
+                                "matched": ["health_lethal_min"],
+                                "terminal_id": "health_lethal_min",
+                            }
+                        ],
                         "terminal_id": "health_lethal_min",
-                        "success": 0,
                         "metric_reward": 0.0,
                         "reward_components": {"extrinsic": 0.0},
                         "total_reward": 0.0,
@@ -148,6 +157,7 @@ def complete_long_report(monkeypatch):
             "reward_metric": "extrinsic",
             "episode_cap": 1000,
             "reward_identity": "rewards",
+            "view_identity": "view1",
             "curiosity": {},
             "epsilon": 0.01,
             "overrides": {},
@@ -163,9 +173,7 @@ def complete_long_report(monkeypatch):
             "behaviour": observer.capture.result(worlds),
             "summary": {
                 "samples": len(worlds),
-                "success_rate": 0.0,
-                "failure_rate": 1.0,
-                "mean_survival_steps": 3,
+                "mean_live_transitions": 3,
                 "mean_metric_reward": 0.0,
                 "mean_total_reward": 0.0,
             },
@@ -210,16 +218,18 @@ def test_long_reports_refuse_wrong_source_incomplete_cohorts_and_inconsistent_ob
     target = tmp_path / "eval_long_declared.json"
     target.write_text(json.dumps(report))
     with pytest.raises(ValueError):
-        train_report.load_long(target, "declared", 2, short)
+        train_report.load_long(target, "declared", 2, short, {"declared": "view1", "greedy": "view2"})
 
 
 def test_greedy_resume_reads_embedded_time_and_exports_every_action_and_energy(tmp_path, complete_long_report):
     short, report = complete_long_report
-    report.update(epsilon=0.0, overrides={"epsilon": 0.0})
+    report.update(epsilon=0.0, overrides={"epsilon": 0.0}, view_identity="view2")
     report["evaluation_identity"] = train_report.evaluation_identity(report)
     target = tmp_path / "eval_long_greedy.json"
     target.write_text(json.dumps(report))
-    rows, elapsed, execution = train_report.load_long(target, "greedy", 2, short)
+    rows, elapsed, execution = train_report.load_long(target, "greedy", 2, short, {"declared": "view1", "greedy": "view2"})
+    with pytest.raises(ValueError):
+        train_report.load_long(target, "greedy", 2, short, {"declared": "view1", "greedy": "wrong"})
     assert len(rows) == 4 and elapsed == 1.25 and execution["device"] == "cpu"
     run = {"seed": 42, "arm": "control", "rows": {tag: rows for tag in train_experiment.LONG_EVALS}}
     table = list(csv.DictReader(io.StringIO(train_report.heldout_csv([run, {**run, "arm": "treatment"}]))))

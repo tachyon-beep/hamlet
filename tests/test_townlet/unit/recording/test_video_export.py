@@ -784,7 +784,9 @@ def test_real_format_four_row_refuses_with_version_diagnostic(tmp_path, caplog, 
         )
         conn.commit()
 
-    message = "Unsupported recording format version 4; expected 7"
+    from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
+
+    message = f"Unsupported recording format version 4; expected {RECORDING_FORMAT_VERSION}"
     replay = ReplayManager(metrics, tmp_path, run_id=run_id, lane=0)
     output = tmp_path / "video.mp4"
     if reader == "list":

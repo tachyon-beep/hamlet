@@ -4,8 +4,11 @@
 
 Start with the [eight repairs](recovery-exit.md#repair-order) and
 [what would let us exit](recovery-exit.md#the-exit-decision).
-The [first three repairs](first-three-repairs.md) have passed local
-integration checks. The gap analyses below describe the original baseline.
+The [first three repairs](first-three-repairs.md) passed local integration
+checks and are on `land/recovery-1-3`. The [next three repairs](repairs-4-to-6.md)
+connect the worker's actual choice, payment and learning record. See
+[what remains before exit](recovery-exit.md#7-restore-lost-training-controls).
+The gap analyses below describe the original baseline.
 The [scope review](recovery-scope.md) connects each of the 60 capabilities
 to current repairs, recovered losses or further development.
 

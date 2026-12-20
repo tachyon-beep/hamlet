@@ -31,7 +31,7 @@ from townlet.config.items_config import (
 )
 from townlet.config.world_roster import canonical_bytes
 from townlet.effects.programs import ItemCatalogProgram
-from townlet.items.instance import ItemInstance, SpatialParent
+from townlet.items.instance import ItemInstance, SpatialParent, SpawnPosition
 from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 from townlet.vfs.collections import CollectionStore
 from townlet.vfs.namespace import SPAWN_PREDICATE, Namespace, bind_reads
@@ -197,8 +197,6 @@ class ItemManager:
         self._rule_keys: dict[int, str] = {}
         # Each scripted rule's events in tick order (stable: authored order within a tick).
         self._scripts: dict[str, list[ScriptedSpawnEvent]] = {}
-        # Enumerated grid cells, built on first use by `grid` placement.
-        self._cells: list[tuple[int, ...]] | None = None
 
     def _world_generators(self, context: VFSWorldContext) -> list[torch.Generator]:
         """Bind independent item streams to the episode identities in current lane order."""
@@ -338,17 +336,6 @@ class ItemManager:
             return tuple(float(x) for x in values)
         return tuple(int(round(float(x))) for x in values)
 
-    def _grid_cells(self) -> list[tuple[int, ...]]:
-        """Every cell of a discrete grid substrate, in the substrate's enumeration order.
-
-        `grid` placement is refused at compile on any other substrate.
-        """
-        if self._cells is None:
-            if not isinstance(self.substrate, DiscreteGridSubstrate):
-                raise RuntimeError("grid item placement needs a discrete grid substrate; the compiler refuses it here")
-            self._cells = [tuple(int(c) for c in cell) for cell in self.substrate.free_cells()]
-        return self._cells
-
     def _position_occupied(self, world: int, position: tuple[int, ...] | tuple[float, ...]) -> bool:
         """Check whether a position is occupied by an active item of `world` (O(1) lookup)."""
         return bool(self.world_state(world).position_index.get(position))
@@ -390,12 +377,15 @@ class ItemManager:
             dtype = self.substrate.position_dtype
             base = torch.tensor([list(self._position_key(origin))], dtype=dtype, device=self.device).reshape(1, dim)
             occupied = self.world_state(world).position_index
+            generator = self.world_rngs[world]
+            before = generator.get_state()
             for _ in range(retries):
                 # A unit step per axis, through the substrate's own boundary rule.
-                step = torch.randint(-1, 2, (1, dim), device=self.device, generator=self.world_rngs[world]).to(dtype=dtype)
+                step = torch.randint(-1, 2, (1, dim), device=self.device, generator=generator).to(dtype=dtype)
                 candidate = self._position_key(self.substrate.apply_movement(base.clone(), step)[0])
                 if not occupied.get(candidate):
                     return candidate
+            generator.set_state(before)
             raise RuntimeError("Failed to find free position for random spawn_item after retries")
 
         raise RuntimeError(f"Unsupported spawn strategy '{strategy}'")
@@ -426,7 +416,7 @@ class ItemManager:
         self,
         world: int,
         item_type: str,
-        position: Iterable[Any] | torch.Tensor,
+        position: Iterable[Any] | torch.Tensor | SpawnPosition,
         current_tick: int,
         initial_state: dict[str, float] | None = None,
     ) -> ItemInstance | None:
@@ -466,6 +456,10 @@ class ItemManager:
         # Allocate an arena row of this world
         if not state.free_rows:
             return None  # No VFS slots available
+        if isinstance(position, SpawnPosition):
+            coordinates = self.find_spawn_location(world, position.strategy, position.origin, position.explicit)
+        else:
+            coordinates = self._position_key(position)
         # Row selection depends only on available membership. set.pop() keeps
         # a hidden cursor which a refused effect cascade cannot restore.
         vfs_index = min(state.free_rows)
@@ -487,7 +481,7 @@ class ItemManager:
         instance = ItemInstance(
             item_type=item_type,
             instance_id=state.next_instance_ordinal * self.num_worlds + world,
-            position=self._position_key(position),
+            position=coordinates,
             vfs_index=vfs_index,
             item_profile=item_def.item_profile,  # Assign VFS profile from item type
             name=item_def.name,
@@ -753,11 +747,15 @@ class ItemManager:
             return positions
 
         if isinstance(placement, GridItemPlacement):
-            for cell in self._grid_cells():
-                if len(positions) >= count:
-                    break
-                if placement.matches_grid_spacing(cell) and not self._position_occupied(world, cell):
+            if not isinstance(self.substrate, DiscreteGridSubstrate):
+                raise RuntimeError("Grid item placement requires a discrete grid substrate")
+            if count <= 0:
+                return positions
+            for cell in self.substrate.lattice(placement.grid_spacing):
+                if not self._position_occupied(world, cell):
                     positions.append(cell)
+                    if len(positions) == count:
+                        break
             return positions
 
         raise RuntimeError(f"Unknown item placement mode {mode!r}")

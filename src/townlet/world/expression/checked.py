@@ -407,9 +407,10 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
 
     def locate(node: ASTNode) -> ASTNode:
         if isinstance(node, FunctionCall):
-            return rewrite(node, locate, origin=origin, index_width=checker.index_widths.get(id(node)))
+            return rewrite(node, locate, origin=origin, source_text=text, index_width=checker.index_widths.get(id(node)))
+        if node is ast or isinstance(node, (UnaryOp, BinaryOp)):
+            return rewrite(node, locate, origin=origin, source_text=text)
         return rewrite(node, locate)
 
-    if calls:
-        ast = locate(ast)
+    ast = locate(ast)
     return Expr(ast, result, rows, frozenset(symbols[path] for path in paths), context, origin)

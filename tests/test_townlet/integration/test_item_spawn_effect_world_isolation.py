@@ -35,6 +35,7 @@ def universe(tmp_path_factory):
             "duration": 5,
             "reapply_policy": "renew",
             "observable": True,
+            "subject_disclosure": None,
             "on_spawn": [],
             "on_tick": [{"modify": "health", "value": "health - 0.01"}],
             "on_despawn": [],

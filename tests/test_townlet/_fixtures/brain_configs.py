@@ -25,6 +25,7 @@ def minimal_brain_config(tmp_path):
     brain_yaml = tmp_path / "brain.yaml"
     brain_yaml.write_text("""
 brain:
+  reward: reward
   description: "Minimal brain config for testing"
 
   encoder:
@@ -60,6 +61,7 @@ def recurrent_brain_config(tmp_path):
     brain_yaml = tmp_path / "brain.yaml"
     brain_yaml.write_text("""
 brain:
+  reward: reward
   description: "Recurrent brain config for POMDP tests"
 
   encoder:
@@ -93,6 +95,7 @@ brain:
 def flat_brain(*, hidden, activation, dropout, layer_norm, head=None):
     return BrainConfig.model_validate(
         {
+            "reward": "reward",
             "description": "Flat Q-network fixture",
             "encoder": {"type": "flat_mlp", "hidden": hidden, "activation": activation, "dropout": dropout, "layer_norm": layer_norm},
             "memory": {"type": "none"},
@@ -104,6 +107,7 @@ def flat_brain(*, hidden, activation, dropout, layer_norm, head=None):
 def token_brain(*, embed_dim, head_width, aggregator, memory=None, row_encoder=None, slot_identity="none"):
     return BrainConfig.model_validate(
         {
+            "reward": "reward",
             "description": "Token Q-network fixture",
             "encoder": {
                 "type": "token_set",

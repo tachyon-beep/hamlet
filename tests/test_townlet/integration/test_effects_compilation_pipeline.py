@@ -30,6 +30,7 @@ class TestEffectsCompilationPipeline:
                     "duration": 1,
                     "reapply_policy": "stack",
                     "observable": True,
+                    "subject_disclosure": None,
                     "on_spawn": [
                         {
                             "modify": "health",
@@ -92,6 +93,7 @@ class TestEffectsCompilationPipeline:
                     "duration": 1,
                     "reapply_policy": "stack",
                     "observable": True,
+                    "subject_disclosure": None,
                     "on_spawn": [
                         {
                             "modify": "health",

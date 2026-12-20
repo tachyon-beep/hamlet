@@ -110,7 +110,7 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
         family_values={
             **level.family_values,
             "terminals": TerminalsConfig(
-                terminals=TerminalConditionsConfig(conditions=[TerminalConfig(id="goal", when=predicate, outcome="success")])
+                terminals=TerminalConditionsConfig(conditions=[TerminalConfig(id="goal", when=predicate)], stops=["goal"])
             ),
         },
     )
@@ -174,3 +174,23 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
         if batch.is_floating_point():
             keep = ~batch.isnan()
             assert torch.equal(batch[keep].view(torch.uint8), alone[keep].view(torch.uint8))
+
+
+@pytest.mark.parametrize("stops", [[], ["fact"]])
+def test_named_fact_can_be_reported_without_a_verdict(stops):
+    declaration = TerminalConditionsConfig(conditions=[TerminalConfig(id="fact", when="true")], stops=stops)
+    assert declaration.model_dump() == {"conditions": [{"id": "fact", "when": "true"}], "stops": stops}
+
+
+@pytest.mark.parametrize(
+    ("body", "reason"),
+    [
+        ({"conditions": [], "stops": ["missing"]}, "Unknown event ID"),
+        ({"conditions": [{"id": "x", "when": "true"}], "stops": ["x", "x"]}, "Duplicate event ID"),
+        ({"conditions": [{"id": "x", "when": "true", "outcome": "success"}], "stops": ["x"]}, "Retired terminal"),
+        ({"conditions": [{"id": "x", "when": "true"}]}, "stops"),
+    ],
+)
+def test_bad_stop_references_and_retired_verdicts_are_rejected(body, reason):
+    with pytest.raises(ValueError, match=reason):
+        TerminalConditionsConfig.model_validate(body)

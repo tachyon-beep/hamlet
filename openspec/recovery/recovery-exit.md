@@ -63,9 +63,9 @@ with each repair. The detailed sections below link back to the evidence.
 ### Working on the first three repairs in parallel
 
 The [integration review](first-three-repairs.md) covers the three changes
-tested together in the main checkout. These results apply to the local
-changes on top of 0.2.1. [Space, time and object selection](#4-preserve-space-time-and-the-chosen-object)
-come next.
+tested together in the main checkout. The repairs are on
+[`land/recovery-1-3` at `39d876df33f`](https://github.com/tachyon-beep/hamlet/commit/39d876df33f6ea42cbe0ab31a8fe0587fac6826e).
+The 0.2.1 gap analyses remain the original comparison.
 
 | Proposal | Responsibility | Work |
 | --- | --- | --- |
@@ -77,6 +77,48 @@ The [combined test](../../tests/test_townlet/integration/test_ordered_sampling.p
 renames a fragment and compares fresh, cached and reloaded experiments in
 spatial and aspatial worlds. The diagnostic follows the file. Draws, saved
 readings, effective identities and action effects stay the same.
+
+### Working on repairs 4 to 6 in parallel
+
+**Implemented together in the main checkout on top of `39d876df33f`.**
+The [integration review](repairs-4-to-6.md) follows a worker who earns 10
+in the world, receives 2 as reward and still misses a savings target. It
+also covers the bank's interrupted run and the [format changes](repairs-4-to-6.md#format-changes).
+
+| Proposal | Owns | Supplies to the others |
+| --- | --- | --- |
+| [4 · World interactions](../changes/preserve-world-interactions/proposal.md) · [tasks](../changes/preserve-world-interactions/tasks.md) | Space, clocks, placement, interaction resolution, object lifetimes, storage and observation layouts | Entry tick, permitted view, legal mask, attempted action, actual subject, progress and successor facts |
+| [5 · Events, rewards and measures](../changes/separate-events-rewards-and-measures/proposal.md) · [tasks](../changes/separate-events-rewards-and-measures/tasks.md) | Event and stop resolution, BAC delivery, term evidence in replay, sample eligibility and outcome fields | All matching facts, selected stop, learner bootstrap eligibility, payment breakdown and measure samples |
+| [6 · Training and comparisons](../changes/explain-training-and-comparisons/proposal.md) · [tasks](../changes/explain-training-and-comparisons/tasks.md) | Launch and stop reporting, safe saves, error diagnostics, comparison and transfer | Exact retained work, failure context, identities, paired inputs and changes in meaning |
+
+Use world ID, actor, episode sequence and decision tick to match records.
+The entry mask identifies choices at selection. The successor mask
+governs the next decision and any learning target that uses it.
+
+**Repeat these checks on the recovery candidate.**
+
+1. In a [Schoolyard](examples/schoolyard/README.md) variant, put Job and
+   Bed together and work a three-tick shift without a calendar. Interrupt,
+   refund once and restart. Award 10 in wages and 2 in external reward on
+   completion. Add the actual novelty reading and cap delivery at 2. Match
+   the resolved job and final tick to the state change, reward breakdown,
+   replay sample, reloaded save and measured outcome. Use the separate
+   [first-visit control](../../tests/test_townlet/regressions/test_dac_reward_defects.py)
+   for an exact novelty of 1. Repeat visits can earn a different bonus.
+2. Use [transaction alerts](examples/transaction-alerts/README.md) with
+   separate exact and coarse publications. Verify both checkpoints and
+   pair the same seeded inputs. Change a physical rule and require the
+   paired claim to fail. In separate copies, compare shutdown at 62,
+   a budget of 62 and a fault at 63 against uninterrupted training.
+3. Repeat across fresh compilation, cache and reload. Reorder two
+   independent worlds. Check the unchanged world’s simulation and draws
+   at fixed weights. Run the [local and CUDA checks](../../CONTRIBUTING.md#the-local-gate)
+   together on one revision and identify any unverified path.
+
+[Training controls](#7-restore-lost-training-controls) and
+[watching real training](#8-let-a-spectator-see-what-happened) remain
+separate exit obligations. The [sparse membership follow-up](first-three-repairs.md#an-editable-set-of-sparse-codes)
+also remains open.
 
 ### 1. Run the declarations the author meant
 

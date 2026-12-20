@@ -30,7 +30,7 @@ def test_variable_registry_initializes_tensor_defaults():
     assert torch.allclose(tensor, torch.ones((4, 2, 3)))
 
 
-def test_variable_registry_tensor_guardrail():
+def test_variable_registry_tensor_guardrail(monkeypatch):
     var_def = VariableDef(
         computed=False,
         bounds=None,
@@ -45,6 +45,15 @@ def test_variable_registry_tensor_guardrail():
         default=None,
     )
 
+    # Float variables share a backing slab. A rejected shape must never
+    # allocate that slab first and only then fail during initialisation.
+    zeros = torch.zeros
+
+    def checked_zeros(size, *args, **kwargs):
+        assert size != (1, 1024 * 1024)
+        return zeros(size, *args, **kwargs)
+
+    monkeypatch.setattr(torch, "zeros", checked_zeros)
     try:
         VariableRegistry(
             variables=[var_def],

@@ -136,14 +136,14 @@ def declare_terminal(pack, predicate, reward):
         pack,
         f"levels/{LEVEL}/terminals.yaml",
         "terminals",
-        lambda body: body["conditions"].append({"id": "probe", "when": predicate, "outcome": "success"}),
+        lambda body: (body["conditions"].append({"id": "probe", "when": predicate}), body["stops"].append("probe")),
     )
     edit(
         pack,
         f"levels/{LEVEL}/drive.yaml",
         "drive",
         lambda body: body["extrinsic"].append(
-            {"id": "probe_reward", "kind": "terminal", "terminal": "probe", "when": "true", "value": reward}
+            {"weight": "1.0", "id": "probe_reward", "kind": "terminal", "terminal": "probe", "when": "true", "value": reward}
         ),
     )
 
@@ -342,6 +342,7 @@ def test_world_zero_differential(tmp_path, monkeypatch, site, worlds, form):
                     "duration": 3,
                     "reapply_policy": "renew",
                     "observable": True,
+                    "subject_disclosure": None,
                     "on_tick": [{"modify": "sink", "value": expression}],
                     "on_spawn": [],
                     "on_despawn": [],

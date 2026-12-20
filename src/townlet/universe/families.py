@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_config import AffordancesConfig
-from townlet.config.arena_config import ArenaConfig, GridArena
+from townlet.config.arena_config import SPARSE_GRID_DOMAIN, ArenaConfig, GridArena
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
@@ -252,10 +252,10 @@ class Family[M: BaseModel]:
             scoped = f"levels/{ctx.level_name}/{scoped}"
         operands = {key: expr for key, expr in chain(ctx.shared.items(), ctx.level.items()) if key.startswith(scoped)}
         projected: object = value
-        if self.dto_wrapper:
-            projected = getattr(value, self.key)
-        elif self.project_identity is not None:
+        if self.project_identity is not None:
             projected = self.project_identity(value, ctx)
+        elif self.dto_wrapper:
+            projected = getattr(value, self.key)
         if projected is None:
             return None
         if isinstance(projected, ResolvedValue):
@@ -566,7 +566,17 @@ FAMILIES: tuple[Family[Any], ...] = (
     Family("terminals", TerminalsConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True),
     Family("drive", DriveConfig, Scope.LEVEL_WITH_PACK_DEFAULT, True, SINGLETON, Role.GATES_RESUME),
     Family(
-        "arena", ArenaConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True, verify_on_export=True
+        "arena",
+        ArenaConfig,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
+        False,
+        SINGLETON,
+        Role.GATES_RESUME,
+        dto_wrapper=True,
+        verify_on_export=True,
+        project_identity=lambda value, _: (
+            (SPARSE_GRID_DOMAIN, value.arena) if isinstance(value.arena, GridArena) and value.arena.sparse_placement else value.arena
+        ),
     ),
     Family("learner", LearnerConfig, Scope.LEVEL_WITH_PACK_DEFAULT, True, SINGLETON, Role.GATES_RESUME, verify_on_export=True),
     Family(

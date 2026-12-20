@@ -137,6 +137,29 @@ def test_a_true_requirement_resolves_the_first_affordance(tmp_path: Path) -> Non
     assert _resolved(env) == ["PREMIUM", "PREMIUM"]
 
 
+@pytest.mark.parametrize("first,second,expected", [("true", "true", "PREMIUM"), ("false", "true", "BASIC"), ("false", "false", None)])
+def test_record_identifies_the_actual_offer(tmp_path: Path, first: str, second: str, expected: str | None) -> None:
+    from townlet.environment.interaction import interaction_record
+
+    pack = _copy(tmp_path, COLOCATED, "record")
+    _premium_requires(pack, first)
+    _affordance(pack, "BASIC", lambda a: a.update(requires=second))
+    env, step = start_named_action_episode(_compile(pack), level=LEVEL, worlds=("a", "b"))
+    result = step("INTERACT")
+    facts = result.info["interaction"]
+    assert facts["entry_tick"] == 0
+    assert facts["world_ids"] == ("a", "b")
+    assert facts["attempted_action"].tolist() == [env.action_ids["INTERACT"]] * 2
+    for lane in (0, 1):
+        assert interaction_record(facts, lane) == {
+            "resolved": expected,
+            "completed": expected is not None,
+            "elapsed_ticks": int(expected is not None),
+            "interrupted": None,
+        }
+        assert result.info["successful_interactions"].get(lane) == expected
+
+
 def test_a_failing_requirement_lets_the_next_colocated_affordance_resolve(tmp_path: Path) -> None:
     pack = _copy(tmp_path, COLOCATED, "fallthrough")
     _premium_requires(pack, "money >= 0.75")
@@ -456,7 +479,7 @@ def test_acted_choosing_the_acting_agent_or_null_into_a_reference_runs(tmp_path:
 
 @pytest.mark.parametrize("phase", ["before_movement", "after_movement"])
 @pytest.mark.parametrize("where", ["expression", "condition"])
-@pytest.mark.parametrize("function", ["interacted", "completed", "interaction_progress"])
+@pytest.mark.parametrize("function", ["interacted", "completed", "interrupted", "interaction_progress"])
 def test_an_interaction_read_before_interactions_resolve_refuses(tmp_path: Path, phase: str, where: str, function: str) -> None:
     pack = _copy(tmp_path, COLOCATED, "early")
     _declare(pack, _variable("action_count", "agent"))

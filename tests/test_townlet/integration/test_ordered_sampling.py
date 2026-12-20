@@ -8,9 +8,12 @@ import yaml
 
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode, walk_to_affordances
 from tests.test_townlet.helpers.offer_pack import OFFER_LEVEL, offer_pack
+from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
 from townlet.config.resolved_launch import resolve_launch
+from townlet.environment.interaction import interaction_record
 from townlet.universe.authoring import compile_result
 from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.inspection import execution_summary
 from townlet.vfs.random_draws import DrawStream
 
@@ -112,7 +115,9 @@ def _play(product: CompiledUniverse, job: Path, worlds: tuple[str, str], monkeyp
         for i, world in enumerate(worlds):
             counts = env.command_streams.cursors[i].counts
             assert list(counts.values()) == [1]
-            lanes[world] = (dict(counts), rate[i].item(), bonus[i].item(), initial[i].tolist(), result.observations[i].tolist())
+            record = interaction_record(result.info["interaction"], i)
+            assert record == {"resolved": "Job", "completed": True, "interrupted": None, "elapsed_ticks": 1}
+            lanes[world] = (dict(counts), rate[i].item(), bonus[i].item(), initial[i].tolist(), result.observations[i].tolist(), record)
         return (
             product.family_hashes,
             level.family_hashes,
@@ -159,3 +164,81 @@ def test_rename_preserves_draw_sites_live_formulas_and_the_observed_step(tmp_pat
     new_hash, after = run_products()
     assert old_hash != new_hash
     assert after == before
+
+
+@pytest.mark.parametrize(
+    "reverse, job_ok, bed_ok, subject, payout",
+    [
+        (False, "true", "true", "Job", 10.0),
+        (True, "true", "true", "Bed", 3.0),
+        (False, "false", "true", "Bed", 3.0),
+        (False, "false", "false", None, 0.0),
+    ],
+)
+def test_compiled_priority_controls_payment_and_authorised_record(tmp_path, reverse, job_ok, bed_ok, subject, payout):
+    pack = offer_pack(tmp_path, spatial=False)
+    path = pack / "levels" / OFFER_LEVEL / "affordances.yaml"
+    with edit(path) as doc:
+        job, bed = doc["affordances"]["affordances"]
+        job["requires"], bed["requires"] = job_ok, bed_ok
+        bed["interactions"]["on_start"] = [{"modify": "money", "value": "money + 3.0"}]
+        if reverse:
+            doc["affordances"]["affordances"].reverse()
+    with edit(path.parent / "drive.yaml") as doc:
+        doc["drive"]["extrinsic"][0]["value"] = 'where(completed("Job"), 10.0, where(completed("Bed"), 3.0, 0.0))'
+
+    for declaration in (path, path.with_name("offers.yml")):
+        if declaration != path:
+            path.rename(declaration)
+        fresh = UniverseCompiler().compile(pack, use_cache=False)
+        product = CompiledUniverse.from_dict(fresh.to_dict())
+        inspect = execution_summary(product, OFFER_LEVEL)
+        assert [row["name"] for row in inspect["affordance_order"]] == (["Bed", "Job"] if reverse else ["Job", "Bed"])
+        env = create_world_environment(product, level=OFFER_LEVEL, worlds=("active", "other"), device="cpu")
+        _, step = start_manual_episode(env)
+        assert env.positions.shape == (2, 0)
+        interact = env.action_ids["INTERACT"]
+        assert env.get_action_masks()[:, interact].all()
+        result = step(torch.tensor([interact, env.action_ids["WAIT"]]))
+        batch = result.info["interaction"]
+        assert batch["entry_tick"] == 0 and batch["actor"] == 0
+        assert batch["attempted_action"].tolist() == [interact, env.action_ids["WAIT"]]
+        assert interaction_record(batch, 0) == {
+            "resolved": subject,
+            "completed": subject is not None,
+            "elapsed_ticks": int(subject is not None),
+            "interrupted": None,
+        }
+        assert interaction_record(batch, 1) == {"resolved": None, "completed": False, "elapsed_ticks": 0, "interrupted": None}
+        assert env.vfs_registry.get("money", reader="engine").tolist() == [payout, 0.0]
+        assert result.info["reward_components"]["extrinsic"].tolist() == [payout, 0.0]
+        assert result.info["successful_interactions"] == ({0: subject} if subject else {})
+
+
+def test_interrupted_slot_keeps_its_identity_when_another_offer_takes_over(tmp_path):
+    pack = offer_pack(tmp_path, spatial=False)
+    path = pack / "levels" / OFFER_LEVEL / "affordances.yaml"
+    with edit(path) as doc:
+        job, bed = doc["affordances"]["affordances"]
+        job.update(interaction_type="multi_tick", duration_ticks=2, requires="tick != 1")
+        job["interactions"]["on_completion"] = [{"modify": "money", "value": "money + 1.0"}]
+        bed["interactions"]["on_start"] = [{"modify": "money", "value": "money + 3.0"}]
+    with edit(path.parent / "drive.yaml") as doc:
+        doc["drive"]["extrinsic"][0]["value"] = 'where(interrupted("Job") and completed("Bed"), 5.0, 0.0)'
+    product = UniverseCompiler().compile(pack, use_cache=False)
+    env = create_world_environment(product, level=OFFER_LEVEL, worlds=("worker",), device="cpu")
+    _, step = start_manual_episode(env)
+    history = []
+    for tick, balance in enumerate((10, 13, 23, 24)):
+        result = step(torch.tensor([env.action_ids["INTERACT"]]))
+        history.append(result.info["interaction"])
+        assert history[-1]["entry_tick"] == tick
+        assert env.vfs_registry.get("money", reader="engine").item() == balance
+        assert result.info["reward_components"]["extrinsic"].item() == (5.0 if tick == 1 else 0.0)
+    # Materialise past decisions after the new job finishes. No lookup of today's offer is needed.
+    assert [interaction_record(entry, 0) for entry in history] == [
+        {"resolved": "Job", "completed": False, "elapsed_ticks": 1, "interrupted": None},
+        {"resolved": "Bed", "completed": True, "elapsed_ticks": 1, "interrupted": "Job"},
+        {"resolved": "Job", "completed": False, "elapsed_ticks": 1, "interrupted": None},
+        {"resolved": "Job", "completed": True, "elapsed_ticks": 2, "interrupted": None},
+    ]

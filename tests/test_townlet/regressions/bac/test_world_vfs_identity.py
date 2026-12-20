@@ -221,7 +221,7 @@ class LocalProducerOwners:
         self.activation, self.participation = None, None
         self.rewards = {
             name: torch.zeros(self.env.num_agents, device=self.env.device, dtype=torch.float64)
-            for name in ("total", "extrinsic", "intrinsic", "shaping")
+            for name in ("total", "extrinsic", "intrinsic", "shaping", "adjustment")
         }
         self.intent = self.parent.issue(
             kind="initial_participation_intent",
@@ -358,7 +358,7 @@ class LocalProducerOwners:
             self.current_masks, self.completed = info["successor_action_masks"].detach().clone(), dones.detach().clone()
             self.counts = counts
             self.rewards["total"] += reward
-            for name in ("extrinsic", "intrinsic", "shaping"):
+            for name in ("extrinsic", "intrinsic", "shaping", "adjustment"):
                 self.rewards[name] += components[name]
             self.registry[id(handle)]["stage"], self.pending = "completed", None
             info["component_selection_epsilons"] = self.current_epsilons
@@ -794,7 +794,6 @@ def completed_snapshot(owners, accepted):
             outcome=EpisodeCompletion(
                 agent_idx=row,
                 terminal=None,
-                terminal_outcome=None,
                 reason="cap",
                 survival_time=int(owners.counts[row]),
                 final_observation=owners.current_obs[row].detach().cpu().clone(),
@@ -806,8 +805,9 @@ def completed_snapshot(owners, accepted):
             reward_extrinsic=float(owners.rewards["extrinsic"][row]),
             reward_intrinsic=float(owners.rewards["intrinsic"][row]),
             reward_shaping=float(owners.rewards["shaping"][row]),
+            reward_adjustment=float(owners.rewards["adjustment"][row]),
             reward_composition=derive_composition(
-                *(float(owners.rewards[name][row]) for name in ("total", "extrinsic", "intrinsic", "shaping"))
+                *(float(owners.rewards[name][row]) for name in ("total", "extrinsic", "intrinsic", "shaping", "adjustment"))
             ),
             policy_entropy=0.0,
             progress_measure="episode_length",

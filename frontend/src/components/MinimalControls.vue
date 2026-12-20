@@ -88,18 +88,14 @@ function toggleAutoCheckpoint() {
 <style scoped>
 /* Ultra-minimal design for top-right corner */
 .minimal-controls {
-  position: absolute;
-  top: var(--spacing-md);
-  right: var(--spacing-md);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-md);
   background: var(--color-bg-secondary);
   padding: var(--spacing-sm) var(--spacing-md);
   border-radius: var(--border-radius-md);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  z-index: 100;
-  backdrop-filter: blur(8px);
 }
 
 @media (min-width: 768px) {

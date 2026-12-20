@@ -7,8 +7,8 @@ connects over WebSocket to a Townlet inference server and shows:
   view for levels without positions;
 - the agent's meters, rendered from the metadata the server sends for the compiled universe
   (bounds, lethal limits, cascades) rather than from meter names;
-- per-step and projected reward, time of day on temporal levels, and interaction progress;
-- action and affordance usage, critical events and per-episode death certificates.
+- the realised reward, selected evaluation metric, elapsed ticks and interaction progress. On levels with a clock, the decision uses the declared day length. A 24-tick day shows hours. Other periods show the phase within the cycle.
+- action and affordance usage, critical events and recent episode summaries with authored measures.
 
 ## Prerequisites
 
@@ -27,7 +27,7 @@ npm run dev
 ```
 
 The dev server listens on port 5173 on loopback only (`vite.config.js`), like the backend it
-talks to, so open <http://127.0.0.1:5173>. It connects to the host that served the page.
+talks to, so open <http://127.0.0.1:5173>. Select **Connect** to watch the checkpoint play. The page uses the same host for the viewer and inference.
 
 ## Connecting to the backend
 
@@ -79,3 +79,19 @@ returns to live inference. Any backend above serves the recordings of a run trai
 | `npm run test:watch` | Run Vitest in watch mode |
 
 There is no lint script.
+
+## Read an episode
+
+The viewer requires schema `5.0.0`. A frame shows the delivered amount and
+running total. The step ledger separates ordinary payment, curiosity,
+shaping, the authored adjustment and rounding. Bars compare signed
+magnitudes about zero within that ledger. Expand **Reward inputs** to
+see which terms fired, the ledger each pays and the values and weights
+they used. Novelty shows the provider reading, its base weight and runtime
+scale, and the weight from the expression.
+
+**Recent episodes** lists the newest ending first, including caps. Read
+the declared perspective, direction, value and counts for each measure.
+A neutral reading appears as unranked. A null aggregate appears as
+**No sample**. The episode's ledger and events expand independently.
+During replay the recorded result appears on its final frame.

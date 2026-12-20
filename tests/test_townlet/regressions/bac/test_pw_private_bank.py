@@ -198,7 +198,6 @@ def _outcomes(accepted: Any, ids: tuple[str, ...], steps: int) -> tuple[LaneOutc
             outcome=EpisodeCompletion(
                 agent_idx=accepted.world_ids.index(world_id),
                 terminal=None,
-                terminal_outcome=None,
                 reason="cap",
                 survival_time=steps,
                 final_observation=torch.ones(3),
@@ -213,6 +212,7 @@ def _outcomes(accepted: Any, ids: tuple[str, ...], steps: int) -> tuple[LaneOutc
             reward_extrinsic=0.5,
             reward_intrinsic=0.5,
             reward_shaping=0.0,
+            reward_adjustment=0.0,
             reward_composition=0.0,
             policy_entropy=0.2,
             world_id=world_id,

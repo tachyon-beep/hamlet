@@ -92,6 +92,7 @@ def _effect(on_tick: list[dict], *, scope: str = "agent") -> dict:
         "duration": 5,
         "reapply_policy": "renew",
         "observable": False,
+        "subject_disclosure": None,
         "on_spawn": [],
         "on_tick": on_tick,
         "on_despawn": [],

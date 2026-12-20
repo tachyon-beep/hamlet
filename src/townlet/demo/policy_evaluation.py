@@ -5,8 +5,8 @@ The pack is resolved by canonical discovery and the view by the compiled
 evaluation declaration plus named overrides, through the same serving owner
 the live viewer uses. Each episode is one population reset (recurrent memory fresh once per
 episode), then one decision per tick until every world's episode has ended or the declared
-cap is reached. Under S1 every world is an independent sample, so survival, reward
-components and terminal outcomes are reported per world and summarized over all of them. Each
+cap is reached. Under S1 every world is an independent sample, so elapsed transitions, reward
+components and closure reasons are reported per world and summarized over all of them. Each
 world's reward is also broken down by drive term id (``reward_terms``): every extrinsic and
 shaping term (potential terms included) from the same per-step term contributions the
 reward program delivered, plus the weighted intrinsic term.
@@ -31,22 +31,22 @@ import torch
 
 from townlet.config.evaluation_config import Baseline
 from townlet.config.resolved_launch import resolve_launch
-from townlet.config.terminals_config import TerminalOutcome
 from townlet.config.world_roster import canonical_hash
 from townlet.demo.evaluation_view import policy_randomness, preserve_evaluation_rng
 from townlet.demo.live_inference import LiveInferenceServer
+from townlet.demo.trial_inputs import InputSite, capture_inputs, comparison_contract, input_sites
 from townlet.determinism import seed_all
 from townlet.environment.reward_ledger import accumulate, derive_composition
 from townlet.environment.viewer_world import ViewerWorld
 from townlet.exploration.action_selection import epsilon_greedy_action_selection_eligible, world_selection_draws
 from townlet.measures import EpisodeMeasures, WorldEnding, measure_episode
 from townlet.training.checkpoint_utils import follow_checkpoint_seed, load_checkpoint_publication
-from townlet.training.episode import completion_success
 from townlet.training.reward_identity import learner_reward_parameters
+from townlet.training.transfer import parameter_digest
 from townlet.universe.dto.token_spec import degraded_lines
 
-# v10 identifies command, exploration and policy draws and their effective seeds.
-EVALUATION_SCHEMA = "policy-evaluation-v10"
+# v11 adds verified training evidence, event-based measures and the checked held-out inputs.
+EVALUATION_SCHEMA = "policy-evaluation-v11"
 QUALIFICATION = "Held-out measurement of one policy under one declared view. Learning quality requires comparison."
 
 
@@ -82,7 +82,7 @@ class StepObserver(Protocol):
 
 
 def _run_episode(
-    server: LiveInferenceServer, baseline: Baseline | None, observer: StepObserver | None
+    server: LiveInferenceServer, baseline: Baseline | None, observer: StepObserver | None, inputs: list[InputSite]
 ) -> tuple[list[dict[str, Any]], EpisodeMeasures | None]:
     """One evaluation episode; one record per world."""
     start = server._begin_served_episode()
@@ -93,15 +93,17 @@ def _run_episode(
     program = level.reward_program
     worlds = env.num_agents
     alive = torch.ones(worlds, dtype=torch.bool)
-    survival = torch.zeros(worlds, dtype=torch.long)
-    terminals: list[tuple[str | None, TerminalOutcome | None]] = [(None, None)] * worlds
+    durations = torch.zeros(worlds, dtype=torch.long)
+    input_digests: list[list[dict[str, Any]]] = [[] for _ in range(worlds)]
+    terminals: list[str | None] = [None] * worlds
     action_counts: list[Counter[str]] = [Counter() for _ in range(worlds)]
     names = env.get_action_names()
     reward_rows: list[list[float]] = [[] for _ in range(worlds)]
     component_rows: list[dict[str, list[float]]] = [defaultdict(list) for _ in range(worlds)]
     term_rows: list[list[list[float]]] = [[[] for _ in program.terms] for _ in range(worlds)]
     try:
-        while alive.any() and int(survival.max()) < server.evaluation_view.episode_cap:
+        while alive.any() and int(durations.max()) < server.evaluation_view.episode_cap:
+            capture_inputs(env, inputs, input_digests, alive)
             if observer is not None:
                 variable = env.vfs_registry.get(observer.variable, reader="engine")
                 if variable.shape != (worlds,):
@@ -116,7 +118,7 @@ def _run_episode(
                 server.population.current_obs, rewards, dones, info = env.step_viewer_episode(actions)
             chosen = actions.tolist()
             entries = alive.nonzero().flatten().tolist()
-            survival += alive.long()
+            durations += alive.long()
             delivered = rewards.tolist()
             for lane in entries:
                 action_counts[lane][names[chosen[lane]]] += 1
@@ -145,7 +147,7 @@ def _run_episode(
                 terminals[lane] = env.terminal_for_lane(lane)
             alive &= ~done
         endings = tuple(
-            WorldEnding(world_id, "cap" if alive[index] else "authored_terminal", *terminals[index], int(survival[index]))
+            WorldEnding(world_id, "cap" if alive[index] else "authored_terminal", terminals[index], int(durations[index]))
             for index, world_id in enumerate(env.world_ids)
         )
         measurements = measure_episode(level, env, endings)
@@ -154,10 +156,11 @@ def _run_episode(
     metric = server.evaluation_view.reward_metric
     records = []
     for index, ending in enumerate(endings):
-        success = completion_success(ending.reason, ending.terminal_id, ending.terminal_outcome)
         total = accumulate(reward_rows[index])
         components = {name: accumulate(values) for name, values in component_rows[index].items()}
-        components["composition"] = derive_composition(total, components["extrinsic"], components["intrinsic"], components["shaping"])
+        components["composition"] = derive_composition(
+            total, components["extrinsic"], components["intrinsic"], components["shaping"], components["adjustment"]
+        )
         terms: dict[str, Any] = {"extrinsic": {}, "shaping": {}}
         for declared, values in zip(program.terms, term_rows[index], strict=True):
             terms[declared.ledger][declared.id] = accumulate(values)
@@ -167,12 +170,12 @@ def _run_episode(
                 "episode": start["episode"],
                 "world_id": ending.world_id,
                 "world_episode_seq": start["world_episode_seqs"][index],
-                "survival_steps": int(survival[index]),
+                "live_transitions": int(durations[index]),
                 "action_counts": dict(action_counts[index]),
-                "end_reason": "max_steps" if ending.reason == "cap" else "done",
+                "input_digests": input_digests[index],
+                "completion_reason": ending.reason,
                 "terminal_id": ending.terminal_id,
-                "terminal_outcome": ending.terminal_outcome,
-                "success": success,
+                "events": list(env.events_for_lane(index, steps=ending.live_transitions)),
                 "total_reward": total,
                 "reward_components": components,
                 "reward_terms": terms,
@@ -231,16 +234,19 @@ def evaluate_policy(
         server._install_checkpoint(ref, checkpoint=payload, held_out=True)
         view = server.evaluation_view
         curiosity = server._require_serving_curiosity().describe()
+        inputs, unverified = input_sites(compiled, selected)
+        contract = comparison_contract(compiled, selected, inputs, unverified)
+        contract["vfs_domain"] = payload["vfs_random_state"]["domain"]
         results = []
         episode_measures = []
         for _ in range(episodes):
-            worlds, measurements = _run_episode(server, policy, observer)
+            worlds, measurements = _run_episode(server, policy, observer, inputs)
             results.extend(worlds)
             if measurements is not None:
                 episode_measures.append({"episode": worlds[0]["episode"], "measures": measurements.aggregates()})
     finally:
         asyncio.run(server.shutdown())
-    survival = [record["survival_steps"] for record in results]
+    durations = [record["live_transitions"] for record in results]
     if policy is None:
         choice = None
         mode = view.policy_mode
@@ -269,6 +275,9 @@ def evaluate_policy(
     )
     report: dict[str, Any] = {
         "schema": EVALUATION_SCHEMA,
+        "training": payload["training_evidence"],
+        "comparison_contract": contract,
+        "view_identity": view.evaluation_identity,
         "randomness": randomness,
         "qualification": QUALIFICATION,
         "evaluation_hash": view.evaluation_hash,
@@ -280,6 +289,7 @@ def evaluate_policy(
         "degraded": list(degraded_lines(selected.binding_degradations)) if policy is None else [],
         "policy": {
             "identity": view.policy_identity if policy is None else canonical_hash(choice),
+            "parameter_digest": parameter_digest(payload["population_state"]["q_network"]) if policy is None else None,
             "baseline": choice,
             "encoder": selected.brain.encoder.type if policy is None else None,
             "memory": selected.brain.memory.type if policy is None else None,
@@ -291,6 +301,7 @@ def evaluate_policy(
                 "sequence": server.checkpoint_sequence,
                 "next_episode": server.current_checkpoint_episode,
                 "training_epsilon": server.current_epsilon,
+                "transfer_report_digest": payload["transfer_report_digest"],
             },
         },
         "run": {
@@ -311,9 +322,7 @@ def evaluate_policy(
         "worlds": results,
         "summary": {
             "samples": len(results),
-            "success_rate": sum(record["success"] for record in results) / len(results),
-            "failure_rate": sum(record["terminal_outcome"] == "failure" for record in results) / len(results),
-            "mean_survival_steps": sum(survival) / len(survival),
+            "mean_live_transitions": sum(durations) / len(durations),
             "mean_metric_reward": accumulate(record["metric_reward"] for record in results) / len(results),
             "mean_total_reward": accumulate(record["total_reward"] for record in results) / len(results),
         },

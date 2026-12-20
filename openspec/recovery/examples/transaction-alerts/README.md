@@ -4,7 +4,7 @@ One agent sees a stream of synthetic bank transactions. It can raise an
 alert or stay silent. Frequent alerts make the next interruption more
 costly. There is no map, opponent, winner, leaderboard or declared ending.
 
-This is an illustrative experiment for Hamlet 0.2.1. It uses invented
+This is an illustrative experiment using the current declaration schema. It uses invented
 amounts. It reads no bank records and sends no notifications.
 
 ## Try it
@@ -57,120 +57,78 @@ Compare [large transactions with alerts on large transactions](../../execution-g
 Both counts work in VFS. Using either count to schedule a gradual reward
 change and rescore past experience remains a [design target](../../execution-review.md#a-reward-change-without-an-episode-ending).
 
-## Try a stopping rule
+## Record response 500 and choose when to stop
 
-For a sample of 500 responses, change `level.episode.time_limit` to
-500 in a copy. That is a cutoff. For an authored ending, use a fresh
-copy and make these edits.
-
-1. Set the time limit to 600 so the experiment has room to keep going.
-2. Add this entry to the agent's `members` in `world.yaml`.
+The supplied pack runs 32 responses to a `cap` with no named ending and
+no score. For a longer experiment, change `level.episode.time_limit` to
+600 in a copy. Add this entry to `variables.declarations` in `world.yaml`.
+Each transaction uses one tick, so the successor tick counts responses.
 
 ```yaml
 - id: turns
-  type: scalar
+  type: int
   lifetime: episode
-  expression: null
-  initial_value: 0.0
-  bounds: [0.0, 600.0]
-  readable_by: [engine]
-  writable_by: [engine]
-  exposed_to: []
-```
-
-3. Add this entry to the `writes` of `next_transaction`. Each response
-   advances the counter once.
-
-```yaml
-- {variable_id: turns, expression: "1.0", composition: additive_delta,
-   condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
-```
-
-4. Add a top-level declaration in `world.yaml`. The release requires
-   the `outcome` label. Here it says only that the chosen condition fired.
-
-```yaml
-terminals:
-  conditions:
-    - {id: finished, when: "turns >= 500.0 and fatigue <= 0.0", outcome: success}
-```
-
-5. Add this second entry to `drive.extrinsic` in `learning.yaml`. The
-   release skips ordinary step payments at a terminal, so repeat the
-   alert calculation to keep the last payment consistent.
-
-```yaml
-- id: final_pay
-  kind: terminal
-  terminal: finished
-  when: "alerted > 0.0"
-  value: "handled_amount / 100.0 - fatigue"
-```
-
-For a fixed ending, change the predicate to `turns >= 500.0`. To sample
-either version, point `pack` at the edited copy, validate again and
-increase `--ticks` to 600. A sampled policy may never clear fatigue
-before the limit. In the [controlled comparison](../../uac-gap-analysis.md#who-decides-when-to-stop)
-only transactions 498–500 raised alerts.
-
-## Use one condition for stopping and reward
-
-Start from the dynamic ending above. To pay a bonus when `finished`
-ends the episode, add this entry to `drive.extrinsic` beside `final_pay`.
-It uses the selected ending directly. Change the ending condition in one
-place and the bonus follows it.
-
-```yaml
-- {id: quiet_bonus, kind: terminal, terminal: finished, when: "true", value: "1.0"}
-```
-
-To reuse the condition even while play continues, give it a name.
-Move the expression from the terminal into a new agent member in
-`world.yaml` and set the terminal's `when` to `"ready"`.
-
-```yaml
-- id: ready
-  type: bool
-  lifetime: episode
-  expression: "turns >= 500.0 and fatigue <= 0.0"
-  initial_value: false
+  expression: tick
+  initial_value: 0
   bounds: null
   readable_by: [engine]
   writable_by: [engine]
   exposed_to: []
 ```
 
-Now change only the terminal's `when` to `"turns >= 505.0"` and replace
-the bonus with this step term. Leave the `ready` member as it is.
+Add the following top-level declaration in the same file.
 
 ```yaml
-- {id: quiet_bonus, kind: step, when: "ready", value: "1.0"}
+terminals:
+  conditions:
+    - {id: five_hundred, when: "turns == 500"}
+    - {id: rested, when: "turns >= 500 and fatigue <= 0.0"}
+  stops: [rested]
 ```
 
-That pays for each eligible step while ready. To pay only when readiness
-begins, copy the `ready` member, name the copy `became_ready`, set its
-expression to `"rising_edge(ready)"` and use `when: "became_ready"` in
-the step term. If readiness lapses and returns, the bonus can fire again.
-Compare [the payments on turns 503 and 504](../../uac-gap-analysis.md#one-condition-for-reward-and-stopping).
+Raise alerts only on responses 498–500. Response 500 records
+`five_hundred` with fatigue 0.75. Three silent responses bring fatigue
+to zero, so `rested` ends the episode on response 503. Change only
+`stops` to `[five_hundred]` to end on 500. Both runs pay the same amount
+for the alert at 500 because `alert_value` declares `eligibility: live`.
+Use `stops: []` to keep both records and continue to the time limit.
 
-## Save the answer at a chosen point
+## Read one fact in several ways
 
-Keep `ready` as the [named rule](../../design-review.md#reuse-a-named-predicate-or-save-its-answer).
-To remember what it said earlier, copy its declaration in `members`,
-change the copy's ID to `saved_ready` and set `expression: null` on
-the copy. Keep its initial value `false`. Add this entry to the
-`writes` of `next_transaction`.
+To add a bonus for the selected ending, leave `stops: [rested]` and
+append the following entry to `drive.extrinsic` in `learning.yaml`.
 
 ```yaml
-- {variable_id: saved_ready, expression: "ready", composition: overwrite,
+- {id: quiet_bonus, kind: terminal, terminal: rested, when: "true", value: "1.0", weight: "1.0"}
+```
+
+For a bonus independent of the stopping rule, replace that entry with
+this one. It pays when the condition becomes true, including on the
+stopping transition. It can pay again if the condition lapses and returns.
+
+```yaml
+- {id: quiet_bonus, kind: step, eligibility: live, when: "rose.rested", value: "1.0", weight: "1.0"}
+```
+
+With `stops: []` and more silent responses, `rose.rested` pays once
+at 503. Changing `when` to `"event.rested"` pays on 503 and 504.
+A [measure](../../../../docs/config-schemas/measures.md) can read the same
+fact or select only worlds ending at `selected.rested` when it is a stop.
+
+## Remember an earlier reading
+
+To store the [answer at an earlier phase](../../design-review.md#reuse-a-named-predicate-or-save-its-answer),
+declare an agent Boolean `saved_ready` with `initial_value: false`,
+`expression: null`, episode lifetime and the same bounds and access as
+`turns`. Add this write to `next_transaction`.
+
+```yaml
+- {variable_id: saved_ready, expression: "turns >= 500 and fatigue <= 0.0", composition: overwrite,
    condition: null, clamp: null, phase: null, priority: null, telemetry_label: null}
 ```
 
-This samples the condition **before** the counter increment in the
-same phase. To sample it afterward, move only the `turns` increment
-into a separate rule at `after_tick`, which runs before `after_effects`.
-See [why the timing matters](../../uac-gap-analysis.md#the-rule-and-its-saved-answer).
+This uses the current phase's entry readings. The terminal phase reads
+`turns` after its successor expression has committed. See
+[why timing matters](../../uac-gap-analysis.md#the-rule-and-its-saved-answer).
 
-See the [design comparison](../../uac-examples.md) and
-[training observations](../../uac-gap-analysis.md#a-stream-with-no-verdict).
-The numbers are uncalibrated. No behaviour is built into Hamlet for banking.
+The amounts and penalties are uncalibrated. All banking rules live in this pack.

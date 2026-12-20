@@ -357,7 +357,7 @@ class _Run:
         self.episode_horizon = self.control_horizon
         self.reward_totals = {
             name: torch.zeros(self.env.num_agents, device=self.env.device, dtype=torch.float64)
-            for name in ("total", "extrinsic", "intrinsic", "shaping")
+            for name in ("total", "extrinsic", "intrinsic", "shaping", "adjustment")
         }
         intent = self.receipt(
             "initial_participation_intent",
@@ -533,7 +533,7 @@ class _Run:
             self._reading = self.current_obs.clone()
             self._counts = expected_counts.clone()
             self.reward_totals["total"] += rewards
-            for name in ("extrinsic", "intrinsic", "shaping"):
+            for name in ("extrinsic", "intrinsic", "shaping", "adjustment"):
                 self.reward_totals[name] += components[name]
             self.step_registry[id(prepared)]["stage"] = "completed"
             self.pending_step = None
@@ -567,7 +567,6 @@ class _Run:
                 outcome=EpisodeCompletion(
                     agent_idx=row,
                     terminal=None,
-                    terminal_outcome=None,
                     reason="cap",
                     survival_time=int(self._counts[row]),
                     final_observation=self.current_obs[row].detach().cpu().clone(),
@@ -579,8 +578,9 @@ class _Run:
                 reward_extrinsic=float(self.reward_totals["extrinsic"][row]),
                 reward_intrinsic=float(self.reward_totals["intrinsic"][row]),
                 reward_shaping=float(self.reward_totals["shaping"][row]),
+                reward_adjustment=float(self.reward_totals["adjustment"][row]),
                 reward_composition=derive_composition(
-                    *(float(self.reward_totals[name][row]) for name in ("total", "extrinsic", "intrinsic", "shaping"))
+                    *(float(self.reward_totals[name][row]) for name in ("total", "extrinsic", "intrinsic", "shaping", "adjustment"))
                 ),
                 policy_entropy=0.0,
                 progress_measure="episode_length",

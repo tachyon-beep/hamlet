@@ -287,6 +287,7 @@ class TestCompactSequentialReplayCheckpointABI:
             "episodes",
             "action_dim",
             "legality_mode",
+            "reward_layout",
             "replay_options",
             "next_episode_id",
             "next_transition_id",

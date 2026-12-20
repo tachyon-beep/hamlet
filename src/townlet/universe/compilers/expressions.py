@@ -8,6 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from townlet.config.effects_config import CommandConfig, EffectScope
+from townlet.config.measures_config import FinalExpression
 from townlet.config.rules_config import effective_rule_sources
 from townlet.config.terminals_config import TerminalConfig
 from townlet.effects.compiler import CommandListChecker, spawn_target_literal_refusal
@@ -21,6 +22,7 @@ from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap
 from townlet.universe.stages import CompilationStage
+from townlet.universe.validation.semantics import validate_resolved_training
 from townlet.vfs.namespace import (
     ACTION_PREDICATE,
     AFFORDANCE_PIPELINE,
@@ -390,8 +392,10 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
             if not requires_rule_gate:
                 conditional.add(f"{key}.condition")
         conditions: Sequence[TerminalConfig] = ()
+        stops: Sequence[str] = ()
         if level.terminals is not None:
             conditions = level.terminals.terminals.conditions
+            stops = level.terminals.terminals.stops
         prefix = f"levels/{name}/"
         for index, affordance in enumerate(level.affordances.affordances):
             for field in ("available_when", "requires"):
@@ -408,6 +412,24 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
         for index, terminal in enumerate(conditions):
             key = f"{prefix}terminals:conditions[{index}]"
             bind(checked, terminal.when, f"{key}.when", TERMINAL_PREDICATE, level_ns, ErrorCode.TERMINAL_PREDICATE, "bool", None)
+        if level.measures is not None:
+            bindings = {f"{kind}.{fact.id}": "bool" for fact in conditions for kind in ("event", "rose")}
+            bindings.update({f"selected.{identifier}": "bool" for identifier in stops})
+            context = replace(TERMINAL_PREDICATE, label="a final measure", locals=bindings)
+            for measure_name, measure in level.measures.measures.items():
+                key = f"{prefix}measures:{measure_name}"
+                bind(checked, measure.select, f"{key}.select", context, level_ns, ErrorCode.UAC_RES_MEASURE, "bool", None)
+                if isinstance(measure.source, FinalExpression):
+                    bind(
+                        checked,
+                        measure.source.expression,
+                        f"{key}.source.expression",
+                        context,
+                        level_ns,
+                        ErrorCode.UAC_RES_MEASURE,
+                        "numeric",
+                        None,
+                    )
         placement = level.items_appearance
         if placement is not None:
             # The spawn runtime binds no item and does not serve item-profile state.
@@ -444,6 +466,8 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
                 errors.add(f"{expr.origin.pointer}: {exc}", code=ErrorCode.EXPRESSION_INDEX_RANGE, location=expr.origin.location)
 
     pack_operands = _pack_operands(levels)
+    errors.check_and_raise()
+    validate_resolved_training(raw, levels, errors)
     errors.check_and_raise()
     return CheckedExpressions(
         MappingProxyType(sites), MappingProxyType(levels), MappingProxyType(command_trees), MappingProxyType(pack_operands)

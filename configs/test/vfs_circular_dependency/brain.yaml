@@ -1,4 +1,5 @@
 brain:
+  reward: reward
   description: Brain config for vfs_circular_dependency (migrated from agent.yaml)
   encoder:
     type: flat_mlp

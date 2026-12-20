@@ -23,6 +23,7 @@ from typing import Literal
 
 import torch
 
+from tests.test_townlet.helpers.recorded_facts import step_facts
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.effects.streams import CommandStreams
 from townlet.environment.vectorized_env import VectorizedHamletEnv
@@ -285,15 +286,19 @@ def make_recording_grid(sizes: list[int], *, diagonals: bool = True) -> GridDesc
 
 def make_test_episode_metadata(
     episode_id: int = 100,
-    survival_steps: int = 10,
+    live_transitions: int = 10,
     total_reward: float = 10.0,
     curriculum_stage: int = 1,
 ) -> EpisodeMetadata:
     """Create a deterministic EpisodeMetadata payload."""
 
     return EpisodeMetadata(
+        world_id="w0",
+        world_episode_seq=1,
+        measurements=None,
+        adjustment_reward=0.0,
         episode_id=episode_id,
-        survival_steps=survival_steps,
+        live_transitions=live_transitions,
         total_reward=total_reward,
         extrinsic_reward=total_reward,
         intrinsic_reward=0.0,
@@ -308,7 +313,6 @@ def make_test_episode_metadata(
         affordance_visits={"Bed": 1},
         custom_action_uses={},
         terminal_id="test_terminal",
-        terminal_outcome="failure",
         completion_reason="authored_terminal",
         shaping_reward=0.0,
         composition_reward=0.0,
@@ -329,6 +333,8 @@ def make_test_recorded_step(
         meters = make_test_meters()
 
     return RecordedStep(
+        **step_facts(step, done, reward, width=6),
+        action_masks=(True,) * 6,
         step=step,
         position=position,
         state=meters,
@@ -347,19 +353,26 @@ def make_test_recording_payload(*, episode_id: int, completion_reason: str, subs
     """Build an independent current-format ledger with an earlier reward and zero last row."""
     steps = [
         {
+            **step_facts(
+                index,
+                index == 1 and completion_reason == "authored_terminal",
+                1.0 if index == 0 else 0.0,
+                intrinsic=0.375 if index == 0 else 0.0,
+                shaping=0.125 if index == 0 else 0.0,
+            ),
             "step": index,
             "position": [3, 4],
             "state": list(make_test_meters()),
             "action": 0,
             "reward": 1.0 if index == 0 else 0.0,
             "extrinsic_reward": 0.5 if index == 0 else 0.0,
-            "intrinsic_reward": 0.3 if index == 0 else 0.0,
-            "shaping_reward": 0.2 if index == 0 else 0.0,
+            "intrinsic_reward": 0.375 if index == 0 else 0.0,
+            "shaping_reward": 0.125 if index == 0 else 0.0,
             "composition_reward": 0.0,
             "done": index == 1 and completion_reason == "authored_terminal",
             "q_values": None,
             "epsilon": 0.5,
-            "action_masks": None,
+            "action_masks": [True] * 6,
             "time_of_day": None,
             "interaction_progress": None,
         }
@@ -367,7 +380,11 @@ def make_test_recording_payload(*, episode_id: int, completion_reason: str, subs
     ]
     metadata = {
         "episode_id": episode_id,
-        "survival_steps": len(steps),
+        "world_id": "w0",
+        "world_episode_seq": 1,
+        "measurements": None,
+        "adjustment_reward": 0.0,
+        "live_transitions": len(steps),
         "total_reward": sum(row["reward"] for row in steps),
         "extrinsic_reward": sum(row["extrinsic_reward"] for row in steps),
         "intrinsic_reward": sum(row["intrinsic_reward"] for row in steps),
@@ -375,7 +392,6 @@ def make_test_recording_payload(*, episode_id: int, completion_reason: str, subs
         "composition_reward": 0.0,
         "completion_reason": completion_reason,
         "terminal_id": "test_terminal" if completion_reason == "authored_terminal" else None,
-        "terminal_outcome": "failure" if completion_reason == "authored_terminal" else None,
         "curriculum_stage": 1,
         "epsilon": 0.5,
         "intrinsic_weight": 0.1,

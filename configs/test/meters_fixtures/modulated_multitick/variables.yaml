@@ -5,11 +5,11 @@ variables:
   - id: day_phase
     readable_by: [engine, agent]
     writable_by: [engine]
-    type: scalar
+    type: int
     lifetime: episode
     semantic_type: temporal
     exposed_to: [agent]
     expression: tick
     normalization: {kind: cyclical_sin_cos, period: 24}
-    initial_value: 0.0
+    initial_value: 0
     bounds: null

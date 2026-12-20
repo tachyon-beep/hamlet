@@ -38,6 +38,7 @@ from townlet.world.expression.functions import (
     checked_int_arithmetic,
     checked_int_negation,
     checked_int_power,
+    integer_remainder_float,
     require_context,
     rowwise_power,
 )
@@ -60,6 +61,36 @@ _BINARY = {
 }
 
 _CHECKED_INT = frozenset({OperatorType.ADD, OperatorType.SUB, OperatorType.MUL})
+
+
+def _compare_mixed(op: OperatorType, left: torch.Tensor, right: torch.Tensor) -> torch.Tensor:
+    """Compare an exact integer to a stored float without rounding away adjacent ticks."""
+    reverse = left.is_floating_point()
+    if reverse:
+        integer, real = right, left
+    else:
+        integer, real = left, right
+    too_high = real >= float(1 << 63)
+    too_low = real < float(-(1 << 63))
+    fits = ~(too_high | too_low)
+    whole = torch.where(fits, real, 0.0).long()
+    integral = real == real.trunc()
+    equal = fits & (integer == whole) & integral
+    if op == OperatorType.EQ:
+        return equal
+    if op == OperatorType.NEQ:
+        return ~equal
+    less = too_high | (fits & ((integer < whole) | ((integer == whole) & ~integral & (real > 0))))
+    if reverse:
+        less = ~less & ~equal
+    if op == OperatorType.LT:
+        return less
+    if op == OperatorType.LTE:
+        return less | equal
+    if op == OperatorType.GT:
+        return ~less & ~equal
+    assert op == OperatorType.GTE
+    return ~less
 
 
 def _logical_poison(lhs: Typed, rhs: Typed, *, decided_by: bool) -> torch.Tensor | None:
@@ -245,7 +276,11 @@ class Evaluator(ASTVisitor):
                 invalid = right == 0
                 poison = union_poison((poison, invalid))
                 right = torch.where(invalid, 1, right)
-            if node.op == OperatorType.POW and kind == "float":
+            if kind == "bool" and (lhs.kind, rhs.kind) in (("int", "float"), ("float", "int")):
+                value = _compare_mixed(node.op, lhs.value, right)
+            elif node.op == OperatorType.MOD and (lhs.kind, rhs.kind) == ("int", "float"):
+                value = integer_remainder_float(lhs.value, right).float()
+            elif node.op == OperatorType.POW and kind == "float":
                 # torch.pow's value depends on the batch on CPU; rowwise_power is row-pure (S1).
                 value = rowwise_power(lhs.value, right)
             elif node.op == OperatorType.POW:
@@ -267,9 +302,9 @@ class Evaluator(ASTVisitor):
                 # operand's mark propagates.
                 poison = _logical_poison(lhs, rhs, decided_by=node.op == OperatorType.OR)
         trace = None
-        if lhs.trace is not None or rhs.trace is not None:
+        if poison is not None:
             # A deciding Boolean operand can remove the other operand's mark.
-            trace = IndexTrace(node.op.value, operand_traces((lhs, rhs)), poison)
+            trace = IndexTrace(node, operand_traces((lhs, rhs)), poison, operands=(lhs, rhs))
         return Typed(value, kind, 0, poison, trace)
 
     def visit_unary_op(self, node: UnaryOp) -> Typed:
@@ -284,7 +319,8 @@ class Evaluator(ASTVisitor):
             return Typed(-operand.value, kind, 0, operand.poison, operand.trace)
         # Only int64's minimum has no negation in range: it marks its row.
         value, invalid = checked_int_negation(operand.value)
-        return Typed(value, kind, 0, union_poison((operand.poison, invalid)), operand.trace)
+        poison = union_poison((operand.poison, invalid))
+        return Typed(value, kind, 0, poison, IndexTrace(node, operand_traces((operand,)), poison, operands=(operand,)))
 
     def visit_function_call(self, node: FunctionCall) -> Typed:
         operands = [self._evaluate(arg) for arg in node.arguments]
@@ -302,11 +338,12 @@ class Evaluator(ASTVisitor):
         else:
             result, poison = value, union_poison(arg.poison for arg in operands)
             traces, index = operand_traces(operands), None
+        # Keep only live references until this consumer checks validity. No copies or device reads.
+        poison = union_poison((poison, nonfinite_rows(result, rank)))
         trace = None
-        if traces or index is not None:
-            trace = IndexTrace(node, traces, poison, indexed_read=index)
-        # As for an operator: a function's float result that is not finite marks its row.
-        return Typed(result, kind, rank, union_poison((poison, nonfinite_rows(result, rank))), trace)
+        if poison is not None:
+            trace = IndexTrace(node, traces, poison, indexed_read=index, operands=tuple(operands))
+        return Typed(result, kind, rank, poison, trace)
 
     def visit_if_then_else(self, node: IfThenElse) -> Typed:
         condition, yes, no = (self._evaluate(child) for child in (node.condition, node.true_branch, node.false_branch))

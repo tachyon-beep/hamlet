@@ -43,6 +43,7 @@ from townlet.universe.token_hashes import (
     compute_token_type_schema_hash,
 )
 from townlet.vfs.history import collect_history_requirements
+from townlet.vfs.limits import check_history_storage
 from townlet.vfs.namespace import expression_sources
 from townlet.vfs.profiles import CircularDependencyError, VariableExpressionError
 from townlet.vfs.schema import VariableScope
@@ -82,7 +83,7 @@ from .validation.semantics import grid_zone_error, validate_level_actions, valid
 
 logger = logging.getLogger(__name__)
 
-COMPILER_VERSION = "0.2.0"
+COMPILER_VERSION = "0.3.0"
 
 
 def _write_ref_location(ref: tuple[str, str | int, int], raw: ParsedPack, level_name: str) -> str:
@@ -415,6 +416,18 @@ class UniverseCompiler:
         # compile above has already refused any temporal call the runtime cannot serve.
         vfs_history_spec = collect_history_requirements(compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile)
 
+        errors = CompilationErrorCollector(stage=CompilationStage.SHARED.label)
+        for name, level in raw.levels.items():
+            for key, depth in vfs_history_spec.items():
+                try:
+                    check_history_storage(key, level.run.identity.worlds, depth)
+                except ValueError as exc:
+                    errors.add(
+                        f"Level {name!r}: {exc}",
+                        code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
+                        location=locate(raw.source_map, f"levels/{name}/run:identity.worlds"),
+                    )
+        errors.check_and_raise()
         return SharedCompilerArtifacts(
             compiled_vfs_profiles=compiled_vfs_profiles,
             effect_metadata=self._effects_compiler.effect_metadata(raw.effects),
@@ -548,6 +561,7 @@ class UniverseCompiler:
             vfs_variables,
             # The level's effective brain determines whether the token identity check applies.
             brain,
+            arena=level.arena,
             traits=declared_traits(raw.variables, raw.effects, level.affordances, raw.groups),
             enabled_affordances=level.settings.enabled_affordances,
             partial_vision=level.settings.active_vision == "partial",

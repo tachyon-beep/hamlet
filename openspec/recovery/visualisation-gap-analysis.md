@@ -4,6 +4,12 @@
 · [Design review](visualisation-review.md) · [Audience effects](visualisation-audience-matrix.md)
 · [All findings](GAP_ANALYSIS.md)
 
+These findings describe the release. Source line links open that revision.
+The [integrated repairs](repairs-4-to-6.md) now show the selected and
+delivered payments separately and replace the death certificate with
+the recorded ending and authored measures. The [spectator work](recovery-exit.md#8-let-a-spectator-see-what-happened)
+remains open.
+
 **The bank agent had one legal action. The viewer marked it unavailable.**
 The agent alerted on 60. The browser showed 40, labelled ALERT
 unavailable and highlighted SILENT at 100%. Both live inference and
@@ -37,7 +43,7 @@ In [world.yaml](examples/transaction-alerts/world.yaml), set
 `ALERT.when` to `amount >= 50.0`, `SILENT.when` to `amount < 50.0`
 and the next amount to `100.0 - amount`. Keep the initial 60.
 Use four turns, one world, seed 42, a checkpoint every episode and
-[periodic recording](../../src/townlet/config/run_config.py#L32-L60)
+[periodic recording](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/config/run_config.py#L32-L60)
 of lane 0 every episode. I used a two-episode budget, stopped after
 one, and set replay minimum, batch size and training frequency to four.
 
@@ -58,12 +64,12 @@ showed all four ALERTs as legal. The alternating case also failed with the origi
 learning update. A world where eligibility never
 changes can pass a superficial check.
 
-**Where the readings diverge.** The [selector](../../src/townlet/population/vectorized.py#L2206-L2219)
-uses the entry mask and [retains the scores](../../src/townlet/population/vectorized.py#L2383-L2389).
-The [recorder](../../src/townlet/demo/runner.py#L1997-L2028) asks
-the environment for a mask after the step. [Live inference](../../src/townlet/demo/live_inference.py#L925-L944)
-also steps before [reading the mask](../../src/townlet/demo/live_inference.py#L1055-L1093).
-[Replay](../../src/townlet/demo/live_inference.py#L1389-L1414) uses the
+**Where the readings diverge.** The [selector](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/population/vectorized.py#L2206-L2219)
+uses the entry mask and [retains the scores](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/population/vectorized.py#L2383-L2389).
+The [recorder](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/runner.py#L1997-L2028) asks
+the environment for a mask after the step. [Live inference](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L925-L944)
+also steps before [reading the mask](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L1055-L1093).
+[Replay](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L1389-L1414) uses the
 stored mask. The same ordering existed at
 `a800da6a:src/townlet/demo/live_inference.py:710–745,801–805`.
 
@@ -80,10 +86,10 @@ Repeat the alternating run. Add one term to `drive.shaping` in
 - {id: pace, kind: step, when: "true", value: "1.0"}
 ```
 
-The first alert earns 0.60 − 0.25 plus 1.00. The [live server](../../src/townlet/demo/live_inference.py#L958-L989)
+The first alert earns 0.60 − 0.25 plus 1.00. The [live server](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L958-L989)
 labels the selected measure and the delivered total separately.
-[The browser](../../frontend/src/stores/simulation.js#L376-L413)
-keeps the selected number. The [reward bar](../../frontend/src/components/ProjectedRewardBar.vue#L58-L99)
+[The browser](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/stores/simulation.js#L376-L413)
+keeps the selected number. The [reward bar](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/components/ProjectedRewardBar.vue#L58-L99)
 assumes a 0–1 scale and chooses a verdict.
 
 | Path | Selected value on first step | Total delivered on first step | Browser | Selected sum after four | Total paid |
@@ -100,7 +106,7 @@ two legal scores of 0.500001 and 0.5 with exploration off. The result
 was 100% Very confident. Scores of 100 and −100 gave the same reading.
 For three legal scores of 1, 2 and 3 the bars read 0%, 50% and 100%.
 With no scores the label became 0% Very uncertain.
-[The calculation](../../frontend/src/components/AgentBehaviorPanel.vue#L307-L381)
+[The calculation](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/components/AgentBehaviorPanel.vue#L307-L381)
 rescales the extremes and discounts the resulting spread by exploration.
 It cannot establish the likelihood of a choice or a model’s confidence.
 
@@ -116,16 +122,16 @@ was directed to test reporting. It makes no claim about learned play.
   reported `saved_up`, `success` and reward 1.
 - The browser displayed **Death Certificates**, a trophy for episode
   1 and 8 steps. Episode Info simultaneously displayed episode 2.
-  The [store](../../frontend/src/stores/simulation.js#L415-L488)
-  creates a certificate on every ending. The [award](../../frontend/src/components/DeathCertificates.vue#L103-L129)
-  favours duration. [Episode Info](../../frontend/src/components/StatsPanel.vue#L142-L145)
+  The [store](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/stores/simulation.js#L415-L488)
+  creates a certificate on every ending. The [award](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/components/DeathCertificates.vue#L103-L129)
+  favours duration. [Episode Info](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/components/StatsPanel.vue#L142-L145)
   increments the already numbered live episode.
 
 **What was lost.** The old meter panel named possible dependencies
 (`07b865072b9:src/townlet/demo/presentation.py:34–57`).
 The earlier tests included a link from vigor to Coins
 (`07b865072b9:frontend/src/components/MeterPanel.test.js:77–81`). The move to
-bounded variables removed those hints. The [current roster](../../src/townlet/demo/presentation.py#L54-L64)
+bounded variables removed those hints. The [current roster](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/presentation.py#L54-L64)
 leaves the explanation open. Recover the ability to find dependencies
 and separately show [what actually fired](visualisation-review.md#what-changed-this-value).
 
@@ -133,7 +139,7 @@ and separately show [what actually fired](visualisation-review.md#what-changed-t
 
 - **Repeated actions.** In the bank pack make SILENT unavailable with
   `amount < 0.0`. Four consecutive ALERTs produced only “Step 1 ALERT”.
-  [Recent Actions](../../frontend/src/components/AspatialView.vue#L114-L136)
+  [Recent Actions](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/components/AspatialView.vue#L114-L136)
   watches changes in action ID. In the alternating case, entering replay
   appended step 0 to the same list as live steps 1–4. The previous
   certificate also remained. Separate sources, track decision identity
@@ -141,13 +147,13 @@ and separately show [what actually fired](visualisation-review.md#what-changed-t
 - **Availability.** In [the aspatial pack](../../configs/aspatial_test/)
   make Bed available only at `money > 0.0`. With zero money, after WAIT
   the INTERACT mask was false. The card still said Ready, just as in
-  the control where INTERACT was legal. [The card](../../frontend/src/components/AspatialView.vue#L30-L42)
+  the control where INTERACT was legal. [The card](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/components/AspatialView.vue#L30-L42)
   renders a layout entry. Preserve availability and the resolved target.
 - **Alerts.** With `critical_above` set to 0.4, send fatigue readings
   0.50, 0.25, 0.50. At 200 ms spacing the mounted app reported one
   critical meter. At three seconds it reported two. Even three identical
-  0.50 readings gave the same difference. A [five-second suppression](../../frontend/src/App.vue#L231-L268)
-  changes the number of entries [counted as meters](../../frontend/src/components/CriticalEventLog.vue#L82-L115).
+  0.50 readings gave the same difference. A [five-second suppression](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/App.vue#L231-L268)
+  changes the number of entries [counted as meters](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/components/CriticalEventLog.vue#L82-L115).
   Clearing the log produced “All meters healthy” while fatigue was 0.50.
 
 ## What live means
@@ -168,22 +174,22 @@ drops for slow spectators
 (`a800da6a:internal/docs/archive-2025/tasks/TASK-007-LIVE-TRAINING-VISUALIZATION.md:15–30,451–460`).
 A continuing world needs delivery before its first ending.
 
-**Today.** The [viewer process](../../src/townlet/demo/inference_worker.py#L1-L8)
+**Today.** The [viewer process](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/inference_worker.py#L1-L8)
 protects training state and plays a separate policy. The alternating bank
 recording was episode 0. The fresh game from the save was episode 1
 on world sequence 2. With an empty checkpoint directory, the server
 reported checkpoint `None` and still played four decisions with a
 fresh policy. Expose the distinction even when both games look alike.
 
-The [live step command](../../src/townlet/demo/live_inference.py#L724-L745)
+The [live step command](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L724-L745)
 ran an entire four-turn episode. Pausing on turn one of the next
-[episode](../../src/townlet/demo/live_inference.py#L823-L855) still emitted
+[episode](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L823-L855) still emitted
 turns two to four. In replay, load, step, seek to 3 and reset delivered
 frames 0, 1, 3, 0. The first response is numbered 1 in live play and
 0 in the recording. A replay frame index needs a separate world tick.
 
-**A continuing-world cost.** The [live path](../../src/townlet/demo/live_inference.py#L958-L970)
-and [replay path](../../src/townlet/recording/replay.py#L301-L304)
+**A continuing-world cost.** The [live path](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L958-L970)
+and [replay path](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/recording/replay.py#L301-L304)
 sum payment history through the current frame. Reading T successive
 prefixes visits T × (T + 1) / 2 contributions per channel. Preserve
 the accumulation order, support seeks and bound repeated work.
@@ -193,35 +199,35 @@ the accumulation order, support seeks and bound repeated work.
 Using the server’s WebSocket endpoint in process, I tested two bank
 worlds and recorded lane 1. A loaded its first episode. Both A and B
 received frame 0. B sought to frame 3. Both jumped to 3. C joined.
-The [handshake](../../src/townlet/demo/live_inference.py#L660-L682)
+The [handshake](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L660-L682)
 identified replay mode and a checkpoint, with no current recording,
 lane or frame. A reset playback. All three received frame 0 labelled
 `agent_0`, with no world on that frame. C could not identify `w1`.
 
-The [selection](../../src/townlet/demo/live_inference.py#L1271-L1304)
-and [cursor](../../src/townlet/demo/live_inference.py#L1322-L1345)
+The [selection](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L1271-L1304)
+and [cursor](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L1322-L1345)
 belong to one server. Give late joiners the active source and position.
 The browser and backend must agree on protocol version. The
 [guide](../../docs/manual/REPLAY_USAGE.md#state-updates) describes
-2.0.0, while the [frames](../../src/townlet/demo/live_inference.py#L56-L56)
+2.0.0, while the [frames](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L56-L56)
 used 4.0.0.
 
 ## What the recorder keeps
 
 **What worked.** Recordings identify the run, lane and episode.
-[Replay](../../src/townlet/recording/replay.py#L31-L115) checks the
-indexed file and the [server](../../src/townlet/demo/live_inference.py#L1234-L1274)
+[Replay](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/recording/replay.py#L31-L115) checks the
+indexed file and the [server](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L1234-L1274)
 checks the substrate before playing. A video export exists for
-rank-two grids. Its [colour table](../../src/townlet/recording/video_renderer.py#L21-L31)
+rank-two grids. Its [colour table](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/recording/video_renderer.py#L21-L31)
 still recognises names such as Bed and Job. Preserve the live app’s
-[authored presentation](../../frontend/src/components/MeterPanel.test.js#L20-L75)
+[authored presentation](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/components/MeterPanel.test.js#L20-L75)
 in exports too.
 
 **What reached the browser.** For the first alert the live frame carried
 `amount` and `fatigue`. The recording retained `handled_amount` and
 `alerted` too. Both engine-only values appeared in the replay message.
-[Live readings](../../src/townlet/demo/live_inference.py#L319-L324)
-follow the bar roster. [Replay](../../src/townlet/demo/live_inference.py#L1389-L1400)
+[Live readings](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L319-L324)
+follow the bar roster. [Replay](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L1389-L1400)
 sends the stored state. This checks the payload. It does not establish
 that the browser drew the extra readings or that a policy saw them.
 A [restricted standalone replay](visualisation-review.md#share-the-view-you-intended)
@@ -241,23 +247,23 @@ picked none. Compare `34738e9a340^:src/townlet/recording/criteria.py:55–100,21
 and `34738e9a340^:src/townlet/recording/recorder.py:493–502`.
 The cleanup in `34738e9a340` removed an unwired route.
 
-Today [one lane and an interval](../../src/townlet/config/run_config.py#L32-L60)
+Today [one lane and an interval](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/config/run_config.py#L32-L60)
 can be declared. Across five four-turn episodes at interval four we
-counted 20 captures and five selection checks. The [writer](../../src/townlet/recording/recorder.py#L338-L376)
+counted 20 captures and five selection checks. The [writer](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/recording/recorder.py#L338-L376)
 published episodes 0 and 4, eight frames. Investigate avoiding known
 unnecessary work before adapting it to expensive image streams.
 
 ## Teaching and authoring
 
-A [manual test session](../../tests/test_townlet/helpers/manual_episode.py#L42-L84)
+A [manual test session](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/tests/test_townlet/helpers/manual_episode.py#L42-L84)
 can step legal actions with normal world effects. The [browser](../../frontend/src/App.vue)
-and [commands](../../src/townlet/demo/live_inference.py#L703-L792)
+and [commands](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L703-L792)
 control viewing. They offer no separate way to take the worker’s role
 and produce a teaching example. A spectator recording can omit the
 inputs or proposals needed to [train a student](visualisation-review.md#show-a-student-how-to-do-a-shift).
 General human play remains deferred by decision 2.
 
-[Q52](../../docs/architecture/COMPILER.md#L643-L662) and the earlier
+[Q52](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/docs/architecture/COMPILER.md#L643-L662) and the earlier
 workbench entry (`a800da6a:internal/docs/product/roadmap.md:110–113`)
 describe more than a viewer. The [compiler queries](compiler-gap-analysis.md#what-the-editor-can-explain)
 can find names and errors. The web app lacks the authoring workflow
@@ -269,9 +275,9 @@ of those actions.
 
 I started the live server in process on copies of three test packs
 with fresh policies and the declared rosters. After one move the engine
-had a valid position in each. The [frame builder](../../src/townlet/demo/live_inference.py#L1134-L1184)
+had a valid position in each. The [frame builder](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/live_inference.py#L1134-L1184)
 placed agent coordinates only in the rank-two grid. In all three cases
-the built browser showed [“No grid view for this substrate.”](../../frontend/src/components/Grid.vue#L101-L104)
+the built browser showed [“No grid view for this substrate.”](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/frontend/src/components/Grid.vue#L101-L104)
 
 | Pack | Geometry | What survived in the message |
 | --- | --- | --- |
@@ -312,8 +318,8 @@ worker never moved. I repeated with one blocked cell at (3, 2).
 Both boards produced this table. The wall added a structure token,
 changing the compact observation width from 30 to 40. The agreement here
 covers the displayed readings. The expressions implement a
-half-plane test for two named targets. [Ordinary visibility](../../src/townlet/substrate/base.py#L423-L443)
-uses distance. The [publisher](../../src/townlet/environment/token_publishers.py#L458-L487)
+half-plane test for two named targets. [Ordinary visibility](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/substrate/base.py#L423-L443)
+uses distance. The [publisher](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/environment/token_publishers.py#L458-L487)
 still supplied both targets. Blocking movement alone makes no promise
 about line of sight. A successful test of direction leaves several
 [design requirements](visualisation-review.md#give-an-agent-eyes) open.
@@ -328,7 +334,7 @@ about line of sight. A successful test of direction leaves several
   for a crowd or a scene of changing objects. Look for the smallest
   reusable spatial query and projection that serve a fixed and a moving
   observer. Check the cost with both structured readings and images.
-- **Images.** The [token layout](../../src/townlet/universe/dto/token_spec.py#L938-L968)
+- **Images.** The [token layout](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/universe/dto/token_spec.py#L938-L968)
   carries structured values. Screen rendering and video export cannot
   supply a declared camera image as input to a learning model.
 
@@ -353,8 +359,8 @@ a heat map and a novelty overlay without corresponding senders in
 the active runtime. The later removal in `2002cf30406` left the
 general design open. The old interaction diagram also assumed four
 specific targets (`2002cf30406^:frontend/src/components/AffordanceGraph.vue:80–88`).
-The [runner](../../src/townlet/demo/runner.py#L1922-L1935) counts
-successive interactions per lane. [Storage](../../src/townlet/demo/runner.py#L2153-L2158)
+The [runner](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/runner.py#L1922-L1935) counts
+successive interactions per lane. [Storage](https://github.com/tachyon-beep/hamlet/blob/9febd1e72c823f3d0002718a100244326e6b8ccb/src/townlet/demo/runner.py#L2153-L2158)
 takes the transitions of lane zero even when a different lane is recorded.
 Preserve the source world and counted event when [showing a pattern](visualisation-review.md#what-does-a-heat-map-count).
 

@@ -149,12 +149,17 @@ class DelayedCommands:
             # job can still replace a sibling's effect before its turn.
             if not ctx.row_is_live(item.world):
                 continue
+            # Commands scheduled with live subjects keep their generations even
+            # when the scheduler has already handed the batch to the dispatcher.
+            bindings = item.context_overrides.get("item_bindings")
+            if bindings and ctx.item_bindings() != bindings:
+                continue
             if item.effect_instance is not None:
                 assert effect_manager is not None and ctx.effect is not None
                 if not effect_manager.is_active(ctx.effect, index=None):
                     continue
             # A previous job can remove the owner of a delay that addressed
             # a different, still-live item inside a collection loop.
-            if ctx.self_item_is_live():
+            if ctx.all_items_are_live():
                 self.command_executor.execute_commands(item.commands, ctx)
             queue.extend((extra, bind(extra)) for extra in self.scheduler.drain_due())

@@ -1,7 +1,12 @@
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
   - id: alive
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '(-0.01)'
   shaping: []

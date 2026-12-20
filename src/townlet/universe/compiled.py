@@ -58,7 +58,6 @@ from townlet.universe.dto import (
 from townlet.universe.dto.group_table import GroupTable, derive_group_table
 from townlet.universe.dto.token_spec import (
     EFFECT_SCOPE_VOCABULARY,
-    MAX_POSITION_RANK,
     TOKEN_TRANSPORT_VERSION,
     TOKEN_TYPE_ROSTER,
     BindingDegradation,
@@ -272,7 +271,8 @@ from townlet.world.expression.checked import Expr, Origin
 # 1.96 binds named object programs, collection member paths, slots and owner contexts.
 # 1.97 preserves source and ordering evidence and binds the corrected VFS
 # read timing and independent command draws. Rebuild older plans from source.
-COMPILED_SCHEMA_VERSION = "1.97"
+# 1.98 binds world interaction layouts, event order, reward delivery and checked measurement expressions.
+COMPILED_SCHEMA_VERSION = "1.98"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -575,7 +575,7 @@ class CompiledUniverse:
                 if not family.verify_on_export:
                     continue
                 field = family.hash_field(True)
-                digest = family.hash(level.family_values[family.key], HashContext({}, {}, name, None), level=True)
+                digest = family.hash(level.family_values[family.key], HashContext({}, level.level_expressions, name, None), level=True)
                 expected[field] = digest
                 if family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
                     pack_field = family.hash_field(False)
@@ -950,6 +950,7 @@ class CompiledUniverse:
                     effect_metadata,
                     vfs_variables,
                     declarations.brain_for_level(level),
+                    arena=level.arena,
                     traits=declared_traits(declarations.variables, declarations.effects, level.affordances, declarations.groups),
                     enabled_affordances=level.settings.enabled_affordances,
                     partial_vision=level.settings.active_vision == "partial",
@@ -1210,7 +1211,7 @@ def _validate_compiled_schema_version(payload: Mapping[str, Any], *, source: str
         raise ValueError(
             f"Compiled universe schema mismatch for {source}: "
             f"found '{schema_version}', expected '{COMPILED_SCHEMA_VERSION}'. "
-            "Check explicit fragment order, integer run settings and the new expression and sampling contracts. "
+            "Check world layouts, event stops, brain reward bindings, measure selection and explicit payment rules. "
             "For packs predating 0.2.1 also migrate level.yaml, Q head settings and structure and item tokens. "
             "Recompile the config pack with `python -m townlet.universe compile <config_dir>`."
         )
@@ -1345,7 +1346,7 @@ def _runtime_action_space_from_plain(payload: Mapping[str, Any], field_name: str
 def _serialize_token_spec(spec: TokenSpec) -> dict[str, Any]:
     """Serialize a TokenSpec to a msgpack-safe dict.
 
-    `payload_features` are serialized even though they are engine constants: the artifact
+    `payload_features` are serialized with their derived coordinate widths: the artifact
     is self-describing (token-obs spec §2), and `TokenTypeSchema.__post_init__` compares
     them against the running engine's schema on load — a cache whose payload schema
     disagrees with the engine refuses loudly instead of deserializing a lie.
@@ -1395,8 +1396,8 @@ def _token_spec_from_plain(payload: Mapping[str, Any] | None) -> TokenSpec:
     position_rank = payload["position_rank"]
     if isinstance(position_rank, bool) or not isinstance(position_rank, int):
         raise ValueError(f"Compiled universe cache token_spec.position_rank must be an integer, got {position_rank!r}")
-    if not 0 <= position_rank <= MAX_POSITION_RANK:
-        raise ValueError(f"Compiled universe cache token_spec.position_rank must be within [0, {MAX_POSITION_RANK}], got {position_rank}")
+    if position_rank < 0:
+        raise ValueError(f"Compiled universe cache token_spec.position_rank must be nonnegative, got {position_rank}")
     transport_version = payload["transport_version"]
     if transport_version != TOKEN_TRANSPORT_VERSION:
         raise ValueError(
@@ -1560,6 +1561,7 @@ def _serialize_effect_catalog(catalog: EffectCatalog, commands: Mapping[str, tup
                 "duration": effect.duration,
                 "reapply_policy": effect.reapply_policy,
                 "observable": effect.observable,
+                "subject_disclosure": effect.subject_disclosure,
                 **{hook: encode_commands(commands[effect_key(position, hook)]) for hook in EFFECT_HOOKS},
             }
             for position, (effect_id, effect) in enumerate(catalog.effects.items())

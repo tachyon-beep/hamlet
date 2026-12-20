@@ -36,6 +36,7 @@ def _global(effect_id: str, bar: str, *, on_interrupt: list[CommandNode]) -> Com
         duration=50,
         reapply_policy="replace",
         observable=False,
+        subject_disclosure=None,
         on_spawn=[_delayed_set(bar)],
         on_tick=[],
         on_despawn=[],

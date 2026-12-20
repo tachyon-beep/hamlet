@@ -9,7 +9,7 @@ from tests.test_townlet.helpers.item_catalog import COLLECTION_WORLDS, collectio
 from townlet.effects.admission import _ItemSpawnState
 from townlet.items.instance import ItemInstance
 from townlet.items.manager import ItemManager
-from townlet.vfs.collections import MAX_COLLECTION_SIZE, CollectionSpec
+from townlet.vfs.collections import CollectionSpec
 
 
 def test_collection_paths_depend_on_owner_kind_and_keep_the_group_binding() -> None:
@@ -251,7 +251,47 @@ def test_snapshot_checks_dynamic_owner_identity_and_missing_owner_before_copying
     assert lists.items(1, "item.contents", owner=new_binder) == (ticket,)
 
 
-@pytest.mark.parametrize("capacity", [0, MAX_COLLECTION_SIZE + 1])
-def test_storage_refuses_a_collection_larger_than_the_iteration_limit_or_empty(capacity: int) -> None:
+@pytest.mark.parametrize("capacity", [0, -1, True])
+def test_storage_refuses_a_nonpositive_or_noninteger_capacity(capacity: int) -> None:
     with pytest.raises(ValueError, match="Invalid collection binding"):
         _manager(specs=(replace(SPECS[0], capacity=capacity),), projection=None)
+
+
+@pytest.mark.parametrize("capacity", [256, 257, 1024])
+def test_last_declared_slot_is_available_in_one_world_only(capacity: int) -> None:
+    manager = _manager(specs=(replace(SPECS[0], capacity=capacity),), projection=None)
+    member = _spawn(manager)
+    assert manager.collections.add(1, "tickets", member, slot=capacity - 1, owner=None)
+    assert manager.collections.occupied("tickets", capacity - 1, owner_group=None).tolist() == [False, True]
+    assert manager.collections.items(0, "tickets", owner=None) == ()
+    assert manager.collections.items(1, "tickets", owner=None) == (member,)
+    assert manager.collections.remove_at(1, "tickets", capacity - 1, owner=None) is member
+
+
+def test_compact_owner_projection_is_rebuilt_after_restore_and_owner_reuse() -> None:
+    # Two wide lists share blocks only among eligible owners. Pooled arena
+    # order differs from block order, and one lane initially has no owners.
+    spec = replace(SPECS[5], capacity=257)
+    manager = _manager(specs=(spec, SPECS[7]), projection=None)
+    lists = manager.collections
+    target = _spawn(manager)
+    owner = _spawn(manager, "binder")
+    other = _spawn(manager, "binder")
+    assert lists.add(1, "item.contents", target, slot=256, owner=other)
+    assert lists.counts("item.contents", None, owner_group="binder").tolist() == [[0] * 8, [0, 0, 1, 0, 0, 0, 0, 0]]
+    saved = lists.snapshot()
+    assert lists.remove(1, "item.contents", target, owner=other)
+    lists.restore(saved)
+    assert lists.get(1, "item.contents", 256, owner=other) is target
+    manager.despawn_item(owner.instance_id, current_tick=1)
+    box = _spawn(manager, "box")
+    assert box.vfs_index == owner.vfs_index
+    newcomer = _spawn(manager, "binder")
+    assert lists.add(1, "item.contents", target, slot=0, owner=newcomer)
+    expected = [[0] * 8, [0, 0, 1, 1, 0, 0, 0, 0]]
+    assert lists.counts("item.contents", None, owner_group="binder").tolist() == expected
+    assert lists.occupied("item.contents", 0, owner_group="binder").nonzero().tolist() == [[1, 3]]
+    assert lists.capacities("item.contents", owner_group="box").nonzero().tolist() == [[1, 1]]
+    with pytest.raises(ValueError, match="owner"):
+        lists.restore(saved)
+    assert lists.counts("item.contents", None, owner_group="binder").tolist() == expected

@@ -1,7 +1,9 @@
-# Held-out learning check for 0.2.1
+# Held-out learning check
 
-This protocol fixes the questions, budgets and comparisons before the release run.
-It reports the evidence for the step B decision. The release owner makes that decision.
+This protocol retains the questions and budgets from the
+[0.2.1 study](../../docs/experiments/learning-0.2.1.md). Current runs use
+the checkpoint and measure formats of this checkout. The published results
+describe the original experiment.
 
 ## Questions
 
@@ -18,9 +20,8 @@ between studies cannot isolate a cause.
 
 ## Training
 
-Start from a clean checkout of the frozen release. Use the same Python environment
-for the orchestrator and workers. The orchestrator uses PyYAML and each worker imports
-Townlet from the checkout's `src` directory.
+Start from a clean checkout. Use the same Python environment for the orchestrator
+and workers. Both import Townlet from the checkout's `src` directory.
 
 ```sh
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 CUDA_VISIBLE_DEVICES='' \
@@ -97,9 +98,10 @@ Rewards may differ when settings differ. Action counts cannot establish order.
   worlds. Check both samples and their aggregate, then average the ten episode
   scores per training seed. A time cap contributes a full sample.
 - **Extrinsic return** uses the evaluator's mean declared metric reward.
-  Success, failure and cap rates each divide by all world episodes. A cap
-  contributes to neither terminal numerator. The WAIT share divides the number
-  of WAIT actions by live decisions.
+- **Endings** count authored stops and time caps separately, each divided by
+  all world episodes. A selected stop takes priority on the final allowed tick.
+  Every named match remains in the world event history. The WAIT share divides
+  WAIT actions by live decisions.
 - **Low-energy exposure** divides live decisions with pre-action energy
   below 0.2 by all live decisions within one checkpoint. A read-only observer
   records energy, action legality and successful SLEEP interactions per world
@@ -146,7 +148,7 @@ They quantify seed variation conditional on this fixed cohort.
 - Each `<arm>/seed<N>/` contains the pack copy, training logs, `train/metrics.db`,
   checkpoint and digest, `train/train_summary.json` and three `eval_*.json`
   reports. The reports retain the native evaluation fields plus `behaviour`.
-- `results.json` uses `learning-check-v3` and includes per-seed values, matched
+- `results.json` uses `learning-check-v4` and includes per-seed values, matched
   differences, versions, identities, checkpoint digests and timings. Each timing
   identifies its original worker's device, visible GPUs, versions and job limit.
   The current invocation's job limit is reported separately. `results.md`
@@ -156,7 +158,12 @@ They quantify seed variation conditional on this fixed cohort.
 Run the same command again to resume. Completed training and evaluations are
 reused after matching their evidence. Before filling a missing policy, verify the
 checkpoint and digest against the receipt and reread the committed database.
-Reconcile the batch clocks, world counts, outcomes, rewards and diagnostics
+The `training-summary-v2` worker record includes the launch receipt, the
+saved training evidence and the database's recorded launch. A repeat at an
+already reached limit records zero new work at exactly the same save. The
+database retains the launch that earned those totals. Inspection and requests
+too short for a first tick produce no study completion record.
+Reconcile the batch clocks, world counts, events, rewards and diagnostics
 against the detailed rows before publishing. An interrupted worker preserves its
 last verified checkpoint and writes `interrupted.json` on graceful shutdown.
 A hard kill can leave fewer files. Without the completion receipt the next run

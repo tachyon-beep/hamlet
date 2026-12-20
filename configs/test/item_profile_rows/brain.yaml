@@ -1,4 +1,5 @@
 brain:
+  reward: reward
   description: A binding set encoder with a learned embedding per declared thing
   encoder:
     item_join: coordinates

@@ -63,6 +63,14 @@ name. An affordance's `available_when` may draw, because it reads what that affo
 read. Either way the mask and the step read the same value: draws are keyed by tick, and legality is
 evaluated before the tick advances.
 
+For `INTERACT`, the mask checks reach and availability at entry. A
+legal attempt can still fail every `requires` check. Use `acted("INTERACT")`
+in a rule that charges for the attempt. Use `interacted("WORK")` after
+resolution to charge only when WORK ran, or `completed("WORK")` to
+pay once at completion. If a different offer wins while WORK was
+unfinished, `interrupted("WORK")` identifies the abandoned job. See
+[interaction selection](affordances.md#interaction-selection).
+
 The compiler refuses a level with no potentially legal action, such as an
 aspatial level whose only enabled actions have `when: "false"`. A live world
 that runs out of legal actions raises `NoLegalActionError`. The compiler's
@@ -217,8 +225,10 @@ hashes, and token transfer applies its own compatibility rules.
 ## Validation
 
 Duplicate names fail when the level is parsed. The compiler checks each entry against
-the level's substrate, custom actions and available item actions before checking grid
-reachability. An unknown name produces `ENABLED_ACTIONS_INVALID` at the entry's source line.
+the level's substrate, custom actions and available item actions. An unknown name produces
+`ENABLED_ACTIONS_INVALID` at the entry's source line. A level may restrict travel
+to one direction or leave a worker stationary. See [grid travel](declarations.md#grid-travel)
+for the distinction between a route warning and a lack of legal choices.
 
 ## Best Practices
 

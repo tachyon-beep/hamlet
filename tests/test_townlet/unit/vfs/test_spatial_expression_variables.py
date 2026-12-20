@@ -20,6 +20,7 @@ import yaml
 from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.group_declarations import append_members
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode, walk_to_affordances
+from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
 from townlet.determinism import seed_all
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -175,6 +176,35 @@ def test_moving_the_agent_changes_the_observed_distance(spatial_universe) -> Non
         assert torch.allclose(rows[:, slots.index("food_dist"), value_lane], expected / 16.0), step
         moved = moved or not torch.equal(before, env.positions)
     assert moved
+
+
+@pytest.mark.parametrize(
+    ("target", "edge", "walk", "straight"),
+    [([3, 4], "clamp", 7, 5), ([7, 4], "wrap", 7, 5), ([0, 0], "wrap", 0, 0), ([1, 4], "clamp", 5, 4.123105525970459)],
+)
+def test_several_metrics_share_strata_displacement_without_changing_reach(tmp_path, target, edge, walk, straight):
+    declarations = [
+        _decl("walking", expression='distance_to_affordance("SLEEP", "manhattan")'),
+        _decl("line", expression='distance_to_affordance("SLEEP", "euclidean")'),
+        _decl("close_enough", type_="bool", expression='distance_to_affordance("SLEEP", "euclidean") <= 4.123105525970459'),
+        _decl("nearby", type_="bool", expression='in_range("SLEEP", 4.123105525970459)'),
+    ]
+    pack = _pack(tmp_path, declarations)
+    with edit(pack / "levels" / LEVEL / "arena.yaml") as doc:
+        arena = doc["arena"]
+        arena["axes"] = [{"size": 10, "boundary": edge}, {"size": 10, "boundary": "clamp"}]
+        arena["spawn"] = {"type": "fixed", "at": [0, 0]}
+        arena["placement"]["affordances"]["SLEEP"] = {"type": "fixed", "at": target}
+    env, _, step = _episode(_compile(pack))
+    for _ in range(2):
+        assert _reg(env, "walking").tolist() == [walk] * N
+        assert _reg(env, "line").tolist() == [straight] * N
+        assert _reg(env, "close_enough").tolist() == [straight <= 4.123105525970459] * N
+        assert _reg(env, "nearby").tolist() == [walk <= 4.123105525970459] * N
+        assert env.substrate.is_on_position(env.positions, env.affordance_layout["SLEEP"]).tolist() == [walk == 0] * N
+        step(torch.full((N,), env.action_ids["RIGHT"]))
+        assert _reg(env, "walking").tolist() != [walk] * N
+        step(torch.full((N,), env.action_ids["LEFT"]))
 
 
 # --- vector variables are consumed by vector functions ---------------------------------------

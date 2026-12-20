@@ -57,6 +57,9 @@ class ASTNode:
     line: int | None = field(default=None, metadata={"identity": False})
     column: int | None = field(default=None, metadata={"identity": False})
     type_annotation: str | None = None
+    # A checked operation can move into a different expression during lowering.
+    origin: Origin | None = field(default=None, kw_only=True, compare=False, repr=False, metadata={"identity": False, "runtime": True})
+    source_text: str | None = field(default=None, compare=False, repr=False, metadata={"identity": False, "runtime": True})
     # Extra incoming edges to a shared pure calculation in one lowered consumer.
     # Never persisted or accepted from an artifact. Rebuilt after checking the source.
     reuse_count: int = field(default=0, compare=False, repr=False, metadata={"identity": False, "runtime": True})
@@ -130,13 +133,9 @@ class Constant(ASTNode):
 
 @dataclass(frozen=True)
 class WindowBound(Constant):
-    """A decimal window bound whose literal partner is an integral number of ticks away.
+    """An authored decimal bound, preserved as an exact rational on the wire."""
 
-    Keep the exact span with the authored pair before inlining or float32 storage.
-    A pair of float literals can span more ticks than MessagePack's integer range.
-    """
-
-    span_ticks: str
+    exact: str
 
 
 @dataclass(frozen=True)
@@ -230,8 +229,6 @@ class FunctionCall(ASTNode):
 
     function_name: str
     arguments: tuple[ASTNode, ...]
-    # A checked call can move into a different expression during lowering.
-    origin: Origin | None = field(default=None, kw_only=True, compare=False, repr=False, metadata={"identity": False, "runtime": True})
     # The type checker proves the recipient's width before named formulas
     # have been resolved. Keep that fact for the constant-index proof.
     index_width: int | None = field(default=None, kw_only=True, compare=False, repr=False, metadata={"identity": False, "runtime": True})

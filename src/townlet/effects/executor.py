@@ -10,6 +10,7 @@ from typing import Any
 import torch
 
 from townlet.config.effects_config import EffectScope
+from townlet.effects.admission import EffectAdmissionError
 from townlet.effects.catalog import DurationProgram
 from townlet.effects.collections import COLLECTION_RESOLVERS
 from townlet.effects.context import DepartedCollectionOwnerError, ExecutionContext
@@ -156,14 +157,14 @@ class CommandExecutor:
             self._execute_modify(command, context)
         elif command.type == CommandType.LET:
             self._execute_let(command, context)
-        elif command.type == CommandType.SPAWN_EFFECT:
+        elif command.type in (CommandType.SPAWN_EFFECT, CommandType.INTERRUPT_EFFECT):
             if command.target_ast is not None:
                 from townlet.effects.admission import permission_denial_rng
 
                 with permission_denial_rng(context):
-                    self._execute_spawn_effect(command, context)
+                    self._execute_effect_command(command, context)
             else:
-                self._execute_spawn_effect(command, context)
+                self._execute_effect_command(command, context)
         elif command.type == CommandType.SPAWN_ITEM:
             self._execute_spawn_item(command, context)
         elif command.type in OBJECT_WRITES:
@@ -280,21 +281,14 @@ class CommandExecutor:
         # Set path to result
         context.set_path(command.path, result)
 
-    def _execute_spawn_effect(self, command: CommandNode, context: ExecutionContext) -> None:
-        """Execute spawn_effect command.
-
-        Args:
-            command: Spawn effect command node
-            context: Execution context
-
-        Raises:
-            ValueError: If effect_manager not available or cascade depth exceeded
-        """
+    def _execute_effect_command(self, command: CommandNode, context: ExecutionContext) -> None:
+        """Resolve spawn and interruption targets with the same binding and world checks."""
+        operation = command.type.value
         if context.effect_manager is None:
-            raise ValueError("effect_manager not set in context - cannot spawn effects")
-
-        # Check cascade depth limit
+            raise ValueError(f"effect_manager not set for {operation}")
         if context.spawn_depth >= MAX_CASCADE_DEPTH:
+            if command.type == CommandType.INTERRUPT_EFFECT:
+                raise RuntimeError(f"Effect cascade depth limit exceeded in world {context.world_row()} during {operation}")
             raise RuntimeError(_cascade_depth_message(context, command.effect_id))
 
         # Resolve target index (evaluate expression if needed)
@@ -302,9 +296,9 @@ class CommandExecutor:
         if target_value is None and command.target_ast is not None:
             eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=command.draw_sites.get("target"))
             evaluator = _evaluator(context, eval_ctx)
-            evaluated = _row_operand(evaluator, command.target_ast, context, "spawn_effect target")
+            evaluated = _row_operand(evaluator, command.target_ast, context, f"{operation} target")
             if evaluated.numel() != 1:
-                raise ValueError("spawn_effect target expression must resolve to a scalar index")
+                raise ValueError(f"{operation} target expression must resolve to a scalar index")
             target_value = int(evaluated.item())
 
         if target_value == "self":
@@ -322,47 +316,48 @@ class CommandExecutor:
         else:
             raise ValueError(f"Invalid target: {target_value}")
 
-        # Spawn effect via EffectManager using the catalog definition's authoritative scope.
         if command.effect_id is None:
-            raise ValueError("spawn_effect command requires 'effect_id'")
-
+            raise ValueError(f"{operation} command requires 'effect_id'")
         definition = context.effect_manager.catalog.get(command.effect_id)
-        if command.intensity is None:
-            raise ValueError("spawn_effect command requires intensity")
-
-        # Every effect lives in one world (S1). An agent- or item-scoped effect lives in
-        # its entity's world, which must be the spawning world; a global- or
-        # affordance-scoped one lives in the spawning world. Under a per-agent condition
-        # the spawn is that world's decision.
         scope = EffectScope(definition.scope)
         world = context.world_row()
         if scope is EffectScope.AGENT or (scope is EffectScope.ITEM and context.vfs_registry is not None):
             from townlet.effects.manager import EffectManager
 
             entity_world = EffectManager.effect_world(scope, target_idx, world=None, vfs_registry=context.vfs_registry)
-            context.require_same_world(f"spawn_effect '{command.effect_id}' target {scope.value} {target_idx}", entity_world)
-            worlds = [w for w in (entity_world,) if context.row_is_live(w)]
-        else:
-            worlds = [world] if context.row_is_live(world) else []
-
-        for world in worlds:
-            if scope is EffectScope.ITEM and context.vfs_registry is not None:
-                if context.vfs_registry.get_item_profile_for_index(target_idx) is None:
-                    raise ValueError(f"spawn_effect {command.effect_id!r} requires a live item at row {target_idx} in world {world}")
-            context.effect_manager.spawn_effect(
-                effect_id=command.effect_id,
-                target_entity_id=target_idx,
-                intensity=command.intensity,
-                # Actions and due work can spawn before the manager advances to this tick.
-                current_step=context.current_tick,
-                vfs_registry=context.vfs_registry,
-                spawn_depth=context.spawn_depth,  # manager increments for the spawned effect's on_spawn
-                agent_positions=context.agent_positions,
-                item_manager=context.item_manager,
-                affordance_layout=context.affordance_layout,
-                substrate=context.substrate,
-                world=world,
+            context.require_same_world(f"{operation} '{command.effect_id}' target {scope.value} {target_idx}", entity_world)
+            world = entity_world
+        if not context.row_is_live(world):
+            return
+        if scope is EffectScope.ITEM and context.vfs_registry is not None:
+            if context.vfs_registry.get_item_profile_for_index(target_idx) is None:
+                raise ValueError(f"{operation} {command.effect_id!r} requires a live item at row {target_idx} in world {world}")
+        if command.type == CommandType.INTERRUPT_EFFECT:
+            assert command.which is not None and command.if_absent is not None
+            context.effect_manager.interrupt_effect(
+                command.effect_id,
+                target_idx,
+                context=context,
+                which=command.which,
+                if_absent=command.if_absent,
             )
+            return
+        if command.intensity is None:
+            raise ValueError("spawn_effect command requires intensity")
+        context.effect_manager.spawn_effect(
+            effect_id=command.effect_id,
+            target_entity_id=target_idx,
+            intensity=command.intensity,
+            # Actions and due work can spawn before the manager advances to this tick.
+            current_step=context.current_tick,
+            vfs_registry=context.vfs_registry,
+            spawn_depth=context.spawn_depth,
+            agent_positions=context.agent_positions,
+            item_manager=context.item_manager,
+            affordance_layout=context.affordance_layout,
+            substrate=context.substrate,
+            world=world,
+        )
 
     def _execute_object_write(self, command: CommandNode, context: ExecutionContext) -> None:
         """Each primitive changes one reference, spatial placement, or object lifetime."""
@@ -396,7 +391,7 @@ class CommandExecutor:
             else:
                 changed = manager.collections.remove(world, path, item, owner=owner)
             if not changed:
-                raise ValueError(
+                raise EffectAdmissionError(
                     f"World {world}: cannot {command.type.value} {item.item_type!r} instance {item.instance_id} "
                     f"at {command.collection!r}. Check membership and available slots in the action predicate or an if."
                 )
@@ -430,6 +425,8 @@ class CommandExecutor:
         Raises:
             ValueError: If item_manager not available or invalid position
         """
+        from townlet.items.instance import SpawnPosition
+
         if context.item_manager is None:
             raise ValueError("item_manager not set in context - cannot spawn items")
 
@@ -447,13 +444,7 @@ class CommandExecutor:
                     return
                 if not context.self_item_is_live() and command.position in ("self", "random"):
                     return
-                strategy, origin, explicit_coords = self._position_source(command, context)
-                position = context.item_manager.find_spawn_location(
-                    target_world,
-                    strategy=strategy,
-                    origin=origin,
-                    explicit=explicit_coords,
-                )
+                position = SpawnPosition(*self._position_source(command, context))
                 created = context.item_manager.spawn_item(
                     target_world,
                     item_type=item_type,
@@ -616,7 +607,7 @@ class CommandExecutor:
 
     def _for_each_contexts(self, command: CommandNode, context: ExecutionContext) -> list[ExecutionContext]:
         """Resolve the complete target set without mutating any target."""
-        from townlet.effects.collections import MAX_COLLECTION_SIZE, resolve_collection
+        from townlet.effects.collections import resolve_collection
 
         # Resolve collection to list of indices (resolver or expression)
         indices = []
@@ -630,7 +621,6 @@ class CommandExecutor:
             indices = resolve_collection(
                 collection_type=collection_type,
                 context=context,
-                max_count=MAX_COLLECTION_SIZE,
             )
         elif command.collection_ast is not None:
             eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=command.draw_sites.get("collection"))
@@ -645,9 +635,6 @@ class CommandExecutor:
                 indices = [int(value)]
         else:
             raise ValueError("for_each command missing collection field (resolver or expression required)")
-
-        if len(indices) > MAX_COLLECTION_SIZE:
-            raise RuntimeError(f"for_each collection size {len(indices)} exceeds cap {MAX_COLLECTION_SIZE}")
 
         contexts: list[ExecutionContext] = []
         for idx in indices:
@@ -697,8 +684,8 @@ class CommandExecutor:
 
     def _execute_delay(self, command: CommandNode, context: ExecutionContext) -> None:
         """Enqueue delayed commands via scheduler (if available)."""
-        # A previous collection iteration may already have removed the owner.
-        if not context.self_item_is_live():
+        # A previous iteration may have removed a bound owner or enclosing item.
+        if not context.all_items_are_live():
             return
         if context.effect is not None:
             # A final hook cannot outlive its owner. A running command list
@@ -732,6 +719,7 @@ class CommandExecutor:
             "self_is_item": context.self_is_item,
             "target_is_item": context.target_is_item,
             "enclosing_item_row": context.enclosing_item_row,
+            "item_bindings": context.item_bindings(),
             "spawn_depth": context.spawn_depth,
             "effect": context.effect,
             # A delayed block runs under the mask that was live when it was scheduled,
@@ -865,8 +853,8 @@ class CommandExecutor:
             frame,
             reads,
             device,
-            None if positions is None else positions[selection].to(dtype=torch.float32, device=device),
-            None if layout is None else AffordanceLayout(layout.positions[selection].to(dtype=torch.float32, device=device), layout.slots),
+            None if positions is None else positions[selection].to(device=device),
+            None if layout is None else AffordanceLayout(layout.positions[selection].to(device=device), layout.slots),
             None,
             CommandExecutor._random_stream(context, device, draw_site),
             None,

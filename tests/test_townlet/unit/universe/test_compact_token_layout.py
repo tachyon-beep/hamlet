@@ -20,8 +20,8 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto import token_spec as token_spec_module
 from townlet.universe.dto.token_spec import (
     AFFORDANCE_SIGNATURE_WIDTH,
+    BASE_POSITION_WIDTH,
     EFFECT_STATIC_FEATURES,
-    MAX_POSITION_RANK,
     PAYLOAD_SCHEMAS,
     TOKEN_TYPE_FILLER_KIND,
     EffectDeclaration,
@@ -347,7 +347,7 @@ def test_compact_l1_rows_exclude_descriptors_and_fixed_rank_padding(l1_token_spe
     serialized_features = {feature for features in dynamic_features_by_type.values() for feature in features}
     assert "position_rank" not in serialized_features
     assert "value_width_used" not in serialized_features
-    assert not any(f"position_{index}" in serialized_features for index in range(2, MAX_POSITION_RANK))
+    assert not any(f"position_{index}" in serialized_features for index in range(2, BASE_POSITION_WIDTH))
     assert not serialized_features.intersection(
         {
             "initial",
@@ -392,7 +392,7 @@ def test_ranked_variable_coordinates_are_static_context_not_replay_lanes() -> No
         position_start = 1 + PAYLOAD_SCHEMAS["variable_element"].index("position_0")
         expected_coordinates = torch.tensor(element_coordinate_block((4, 3), element_index), dtype=torch.float32)
         assert torch.equal(
-            expanded_rows[0, binding.slot_index, position_start : position_start + MAX_POSITION_RANK + 1],
+            expanded_rows[0, binding.slot_index, position_start : position_start + BASE_POSITION_WIDTH + 1],
             expected_coordinates,
         )
 
@@ -407,7 +407,7 @@ def test_static_context_and_dynamic_state_assemble_the_fixed_input_exactly() -> 
     signature = tuple((index + 1) / (AFFORDANCE_SIGNATURE_WIDTH + 1) for index in range(AFFORDANCE_SIGNATURE_WIDTH))
     fixed_payload = _fixed_payload(
         "affordance",
-        dict(zip(static_feature_names, signature, strict=True)) | {"position_rank": 2 / MAX_POSITION_RANK},
+        dict(zip(static_feature_names, signature, strict=True)) | {"position_rank": 2 / BASE_POSITION_WIDTH},
     )
     spec = _token_spec(
         position_rank=2,
@@ -448,7 +448,7 @@ def test_presence_gates_compiled_static_context() -> None:
     )
     fixed_payload = _fixed_payload(
         "affordance",
-        dict(zip(static_feature_names, signature, strict=True)) | {"position_rank": 2 / MAX_POSITION_RANK},
+        dict(zip(static_feature_names, signature, strict=True)) | {"position_rank": 2 / BASE_POSITION_WIDTH},
     )
     spec = _token_spec(
         position_rank=2,

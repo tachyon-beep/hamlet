@@ -21,12 +21,12 @@ from townlet.training.checkpoint_utils import load_checkpoint_for_mode
 from townlet.training.load_modes import publications, run_directory
 from townlet.training.tensorboard_segments import event_segment
 
-_SURVIVAL_SUFFIX = "/Episode/Survival_Time"
-_SLOT_ZERO = f"agent_0{_SURVIVAL_SUFFIX}"
+_DURATION_SUFFIX = "/Episode/Live_Transitions"
+_SLOT_ZERO = f"agent_0{_DURATION_SUFFIX}"
 _INT64_TENSOR_FIELDS = {"dtype", "tensor_shape", "int64_val"}
 
 
-def _read_lane_survival(event_dir: Path, episodes: set[int]) -> dict[str, dict[int, int]]:
+def _read_lane_durations(event_dir: Path, episodes: set[int]) -> dict[str, dict[int, int]]:
     lane_values: dict[str, dict[int, int]] = {}
     # Read every original value. TensorBoard's chart accumulator can resample,
     # purge old steps, and retain only the first metadata attached to a tag.
@@ -35,41 +35,41 @@ def _read_lane_survival(event_dir: Path, episodes: set[int]) -> dict[str, dict[i
         for record in RawEventFileLoader(str(path)).Load():
             event = Event.FromString(record)
             for sample in event.summary.value:
-                if not sample.tag.endswith(_SURVIVAL_SUFFIX):
+                if not sample.tag.endswith(_DURATION_SUFFIX):
                     continue
                 key = f"{sample.tag}/{event.step}"
                 if not sample.HasField("tensor") or sample.metadata.plugin_data.plugin_name != SCALAR_PLUGIN_NAME:
-                    raise ValueError(f"Lane survival requires a canonical scalar-plugin tensor: {key}")
+                    raise ValueError(f"Lane duration requires a canonical scalar-plugin tensor: {key}")
                 tensor = sample.tensor
                 if tensor.tensor_shape.unknown_rank or tensor.tensor_shape.dim:
-                    raise ValueError(f"Lane survival requires a rank-zero tensor: {key}")
+                    raise ValueError(f"Lane duration requires a rank-zero tensor: {key}")
                 fields = {field.name for field, _ in tensor.ListFields()}
                 if tensor.dtype != DT_INT64 or len(tensor.int64_val) != 1 or fields - _INT64_TENSOR_FIELDS:
-                    raise ValueError(f"Lane survival requires a scalar int64 payload: {key}")
+                    raise ValueError(f"Lane duration requires a scalar int64 payload: {key}")
                 count = tensor.int64_val[0]
                 if count <= 0:
-                    raise ValueError(f"Lane survival must be a positive integer: {key}")
+                    raise ValueError(f"Lane duration must be a positive integer: {key}")
                 if sample.tag not in lane_values:
                     lane_values[sample.tag] = {}
                 readings = lane_values[sample.tag]
                 if event.step in readings:
-                    raise ValueError(f"Duplicate lane survival event: {key}")
+                    raise ValueError(f"Duplicate lane duration event: {key}")
                 readings[event.step] = count
 
     if not (lane_values or episodes):
         return lane_values
     if _SLOT_ZERO not in lane_values:
-        raise ValueError("Episode accounting requires explicit slot-zero survival events")
+        raise ValueError("Episode accounting requires explicit slot-zero duration events")
     for tag, readings in lane_values.items():
         if readings.keys() != episodes:
-            raise ValueError(f"Missing or extra lane survival episodes: {tag}")
+            raise ValueError(f"Missing or extra lane duration episodes: {tag}")
     return lane_values
 
 
 @dataclass(frozen=True)
 class EpisodeAccounting:
     episode_id: int
-    survival_steps_agent0: int
+    live_transitions_agent0: int
     batch_episode_steps: int
     live_agent_transitions: int
     epsilon: float
@@ -83,7 +83,7 @@ def _file_signature(path: Path) -> tuple[int, ...]:
 
 def _event_family(folder: Path) -> tuple[tuple[object, ...], ...]:
     if folder.resolve() != folder or not folder.is_dir():
-        raise ValueError("Episode accounting requires a canonical TensorBoard survival events directory")
+        raise ValueError("Episode accounting requires a canonical TensorBoard duration events directory")
     records = []
     for path in [folder, *sorted(folder.glob("events.out.tfevents.*"))]:
         signature = _file_signature(path)
@@ -95,29 +95,29 @@ def _event_family(folder: Path) -> tuple[tuple[object, ...], ...]:
 
 def _read_episode_rows(connection: sqlite3.Connection, event_dir: Path) -> list[EpisodeAccounting]:
     values = connection.execute(
-        "SELECT episode_id, survival_time, batch_episode_steps, live_agent_transitions, epsilon, intrinsic_weight, completion_reason "
+        "SELECT episode_id, live_transitions, batch_episode_steps, live_agent_transitions, epsilon, intrinsic_weight, completion_reason "
         "FROM episodes ORDER BY episode_id"
     )
     rows = []
     seen = set()
-    for episode, survival, batch, live, epsilon, weight, reason in values:
+    for episode, duration, batch, live, epsilon, weight, reason in values:
         require_episode_completion_reason(reason)
-        if any(type(value) is not int or value < 0 for value in (episode, survival, batch, live)):
+        if any(type(value) is not int or value < 0 for value in (episode, duration, batch, live)):
             raise ValueError("Episode accounting units must be nonnegative integers")
-        if episode in seen or not 0 < survival <= batch <= live:
+        if episode in seen or not 0 < duration <= batch <= live:
             raise ValueError("Episode accounting has duplicate episodes or inconsistent lane/batch/live units")
         if any(type(value) not in (int, float) or not math.isfinite(value) for value in (epsilon, weight)):
             raise ValueError("Episode exploration context must be finite")
         seen.add(episode)
-        rows.append(EpisodeAccounting(episode, survival, batch, live, float(epsilon), float(weight)))
+        rows.append(EpisodeAccounting(episode, duration, batch, live, float(epsilon), float(weight)))
     require_owned_completion_reasons(connection, next_episode=None)
-    lane_values = _read_lane_survival(event_dir, seen)
+    lane_values = _read_lane_durations(event_dir, seen)
     for row in rows:
-        survival_values = [readings[row.episode_id] for readings in lane_values.values()]
+        duration_values = [readings[row.episode_id] for readings in lane_values.values()]
         if (
-            lane_values[_SLOT_ZERO][row.episode_id] != row.survival_steps_agent0
-            or sum(survival_values) != row.live_agent_transitions
-            or max(survival_values) != row.batch_episode_steps
+            lane_values[_SLOT_ZERO][row.episode_id] != row.live_transitions_agent0
+            or sum(duration_values) != row.live_agent_transitions
+            or max(duration_values) != row.batch_episode_steps
         ):
             raise ValueError(f"Database/TensorBoard episode accounting disagreement: {row.episode_id}")
     return rows

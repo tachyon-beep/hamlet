@@ -31,7 +31,8 @@ import math
 import operator
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from functools import reduce
+from fractions import Fraction
+from functools import lru_cache, reduce
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import torch
@@ -312,7 +313,8 @@ def _affordance_reference(*, positional: bool, measurement: bool) -> LiteralRule
                     f"Declared affordances: {sorted(facts.affordances)}.",
                 )
             ]
-        if not measurement or len(args) == 2:
+        metric = len(args) > 1 and isinstance(args[1], Constant) and isinstance(args[1].value, str)
+        if not measurement or len(args) == (3 if metric else 2):
             return []
         remedy = "Deploy it in every level"
         if len(facts.deployed) == 1:
@@ -322,7 +324,7 @@ def _affordance_reference(*, positional: bool, measurement: bool) -> LiteralRule
                 "EXPRESSION-AFFORDANCE-UNDEPLOYED",
                 f"calls {name}({target.value!r}), but level '{level}' does not deploy '{target.value}' "
                 f"(level.enabled_affordances), so it has no position there and the call has no value. "
-                f"{remedy} or supply a fallback as the second argument.",
+                f"{remedy} or supply a fallback as the {'third' if metric else 'second'} argument.",
             )
             for level, deployed in sorted(facts.deployed.items())
             if target.value not in deployed
@@ -334,6 +336,15 @@ def _affordance_reference(*, positional: bool, measurement: bool) -> LiteralRule
 _measured_affordance = _affordance_reference(positional=True, measurement=True)
 _in_range_affordance = _affordance_reference(positional=True, measurement=False)
 _interacted_affordance = _affordance_reference(positional=False, measurement=False)
+
+
+def _affordance_metric(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    if len(args) > 1 and isinstance(args[1], Constant) and isinstance(args[1].value, str):
+        if args[1].value not in {"manhattan", "euclidean", "chebyshev"}:
+            return [(None, f"Function '{name}' metric must be 'manhattan', 'euclidean' or 'chebyshev'.")]
+    return []
 
 
 def _read_spelling(node: ASTNode) -> str | None:
@@ -424,15 +435,13 @@ def _history_window(label: str) -> LiteralRule:
     def check(
         name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
     ) -> list[tuple[str | None, str]]:
-        from townlet.world.expression.history import MAX_WINDOW_SIZE
-
         if len(args) >= 2:
             argument = args[1]
             if not isinstance(argument, Constant) or type(argument.value) is not int:
                 return [(None, f"Function '{name}' takes its {label} as an integer literal; got a computed value")]
             value = argument.value
-            if not 1 <= value <= MAX_WINDOW_SIZE:
-                return [(None, f"Function '{name}' {label} must be in 1..{MAX_WINDOW_SIZE}; got {value}")]
+            if value < 1:
+                return [(None, f"Function '{name}' {label} must be positive; got {value}")]
         return []
 
     return check
@@ -493,16 +502,20 @@ def _reject_metric(name: str, args: list[str], index: int) -> None:
 
 
 def _ensure_measurement_args(name: str, args: list[str], *, vector: bool) -> None:
-    _reject_metric(name, args, 1)
-    _ensure_arg_count(name, args, 1, 2)
+    if vector:
+        _reject_metric(name, args, 1)
+    _ensure_arg_count(name, args, 1, 2 if vector else 3)
     _ensure_string_arg(name, args[0], 1)
     if len(args) == 1:
         return
     if vector:
         if args[1] not in VectorTypes:
             raise ValueError(f"Function '{name}' fallback must be a vector of the substrate's position width, got {args[1]}")
-    elif args[1] not in Numeric:
-        raise ValueError(f"Function '{name}' fallback must be a numeric scalar, got {args[1]}")
+    else:
+        if len(args) == 3:
+            _ensure_string_arg(name, args[1], 2)
+        if args[-1] not in Numeric and not (len(args) == 2 and args[1] == "str"):
+            raise ValueError(f"Function '{name}' fallback must be a numeric scalar, got {args[-1]}")
 
 
 def _ensure_int(name: str, arg: str) -> None:
@@ -739,22 +752,26 @@ def require_context(spec: FunctionSpec, context: ExecutionContext) -> None:
 class _Spatial:
     """A position-reading call's inputs, present by ``require_context``."""
 
-    agent_positions: torch.Tensor
-    target: torch.Tensor
+    displacement: torch.Tensor
     substrate: SpatialSubstrate
 
 
 def _spatial(operands: list[Typed], context: ExecutionContext) -> _Spatial | None:
     positions, layout, substrate = context.agent_positions, context.affordance_layout, context.substrate
     assert positions is not None and layout is not None and substrate is not None, "require_context runs first"
-    target = layout.get(_string_arg(operands[0].value))
-    return None if target is None else _Spatial(positions, target, substrate)
+    name = _string_arg(operands[0].value)
+    if name not in context.displacements:
+        target = layout.get(name)
+        if target is None:
+            return None
+        context.displacements[name] = substrate.displacement(positions, target)
+    return _Spatial(context.displacements[name], substrate)
 
 
 def _missing_position(function: str, operands: list[Typed]) -> KernelResult:
     """Deployment is level-wide. Only an undeployed target selects the already evaluated fallback."""
-    if len(operands) == 2:
-        fallback = operands[1]
+    if len(operands) >= 2 and isinstance(operands[-1].value, torch.Tensor):
+        fallback = operands[-1]
         return KernelResult(cast(torch.Tensor, fallback.value).to(dtype=torch.float32), fallback.poison, operand_traces((fallback,)))
     raise RuntimeError(
         f"Engine defect: '{function}' names affordance '{operands[0].value}', which is not in the level's affordance layout "
@@ -1380,38 +1397,94 @@ def _clock_before(left: tuple[torch.Tensor, torch.Tensor | None], right: tuple[t
     return before | ((first == second) & (first_offset < second_offset))
 
 
+@lru_cache
+def _literal_window(start: str | int, end: str | int, period: int) -> tuple[int, int, bool]:
+    """Compile decimal endpoints to the first included tick and the number of open ticks."""
+    lower = Fraction(start) % period
+    length = (Fraction(end) - lower) % period
+    first = math.ceil(lower)
+    if not length:
+        return first, period, True
+    return first, math.ceil(lower + length) - first, False
+
+
+@lru_cache
+def _literal_point(exact: str, period: int) -> tuple[int, float]:
+    """Reduce before rounding, including the offset of a literal near an integer."""
+    value = Fraction(exact)
+    whole = math.floor(value + Fraction(1, 2))
+    return whole % period, float(value - whole)
+
+
+def _window_point(value: torch.Tensor, node: ASTNode, period: int) -> tuple[torch.Tensor, torch.Tensor | None]:
+    if isinstance(node, WindowBound):
+        whole, offset = _literal_point(node.exact, period)
+        return torch.full_like(value, whole, dtype=torch.long), torch.full_like(value, offset, dtype=torch.float64)
+    return _clock_point(value, period)
+
+
+def _exact_endpoint(node: ASTNode) -> str | int | None:
+    if isinstance(node, WindowBound):
+        return node.exact
+    value = number_literal(node)
+    return value if type(value) is int else None
+
+
 def _eval_time_in_window(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     period = context.day_length
     assert period is not None  # require_context checks the resolved period before evaluation.
     time, start_raw, end_raw = (cast(torch.Tensor, operand.value) for operand in operands)
-    # An authored decimal pair such as 0.1 and 24.1 spans a full 24-tick
-    # day. Computed bounds use their actual stored values, even after inlining.
-    for bound in arg_nodes[1:]:
-        if isinstance(bound, WindowBound) and int(bound.span_ticks) % period == 0:
+    left, right = _exact_endpoint(arg_nodes[1]), _exact_endpoint(arg_nodes[2])
+    if left is not None and right is not None:
+        first, count, full = _literal_window(left, right, period)
+        if full:
             return torch.ones_like(time, dtype=torch.bool)
-    hour, start, end = (_clock_point(arg, period) for arg in (time, start_raw, end_raw))
+        if not time.is_floating_point():
+            # Reduce before shifting so neither a negative input nor a long day
+            # overflows int64. Both endpoints remain exact decimal rationals.
+            return torch.remainder(torch.remainder(time, period) - first, period) < count
+    hour = _clock_point(time, period)
+    start = _window_point(start_raw, arg_nodes[1], period)
+    end = _window_point(end_raw, arg_nodes[2], period)
     after_start = ~_clock_before(hour, start)
     before_end = _clock_before(hour, end)
     # Equal endpoints use the wrapping case, which covers the whole day.
     return torch.where(_clock_before(start, end), after_start & before_end, after_start | before_end)
 
 
+def integer_remainder_float(value: torch.Tensor, divisor: torch.Tensor) -> torch.Tensor:
+    """Reduce both exact parts of a signed integer before producing a fractional result."""
+    # The low bits would be lost by converting a value beyond 2**53 to
+    # binary64 before reduction. Both parts are exactly representable.
+    low = value % (1 << 32)
+    high = (value - low).double()
+    modulus = divisor.double()
+    return torch.remainder(torch.fmod(high, modulus) + torch.fmod(low.double(), modulus), modulus)
+
+
 def _phase_radians(value: torch.Tensor, period: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-    period = period.to(device=value.device, dtype=torch.float32)
     invalid = period <= 0
-    return value.to(dtype=torch.float32) * (2.0 * math.pi) / torch.where(invalid, 1.0, period), invalid
+    divisor = torch.where(invalid, 1, period)
+    if not value.is_floating_point() and not divisor.is_floating_point():
+        reduced = torch.remainder(value, divisor).double()
+    elif not value.is_floating_point():
+        reduced = integer_remainder_float(value, divisor)
+    else:
+        divisor = divisor.double()
+        reduced = torch.remainder(value.double(), divisor)
+    return reduced * math.tau / divisor, invalid
 
 
 def _eval_phase_sin(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     args: list[Any] = [operand.value for operand in operands]
     radians, invalid = _phase_radians(args[0], args[1])
-    return _domain(torch.sin(radians), operands, invalid)
+    return _domain(torch.sin(radians).float(), operands, invalid)
 
 
 def _eval_phase_cos(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     args: list[Any] = [operand.value for operand in operands]
     radians, invalid = _phase_radians(args[0], args[1])
-    return _domain(torch.cos(radians), operands, invalid)
+    return _domain(torch.cos(radians).float(), operands, invalid)
 
 
 def _eval_lag(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1431,14 +1504,9 @@ def _eval_delta(operands: list[Typed], context: ExecutionContext, arg_nodes: tup
 
 def _eval_moving_average(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     args: list[Any] = [operand.value for operand in operands]
-    current = cast(torch.Tensor, args[0]).to(dtype=torch.float32)
+    current = cast(torch.Tensor, args[0])
     key = _history_key("moving_average", arg_nodes)
-    window = _scalar_int(args[1], "moving_average")
-    history = _get_history(context)
-    total = current
-    for offset in range(1, window):
-        total = total + history.lag(key, offset).to(torch.float32)
-    return total / float(window)
+    return _get_history(context).moving_average(key, current, _scalar_int(args[1], "moving_average"))
 
 
 def _eval_ema(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1450,7 +1518,14 @@ def _eval_rate_of_change(operands: list[Typed], context: ExecutionContext, arg_n
     args: list[Any] = [operand.value for operand in operands]
     window = _scalar_int(args[1], "rate_of_change")
     lagged = _get_history(context).lag(_history_key("rate_of_change", arg_nodes), window)
-    return (cast(torch.Tensor, args[0]).to(torch.float32) - lagged.to(torch.float32)) / float(window)
+    current = cast(torch.Tensor, args[0])
+    difference = current.double() - lagged.double()
+    if not current.is_floating_point():
+        # Subtract before conversion when a large common part cancels. Opposite
+        # signs can overflow int64 and lose no leading bits to cancellation.
+        same_sign = (current < 0) == (lagged < 0)
+        difference = torch.where(same_sign, (current - lagged).double(), difference)
+    return (difference / window).float()
 
 
 def _eval_rising_edge(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1499,7 +1574,9 @@ def _eval_distance_to_affordance(operands: list[Typed], context: ExecutionContex
     if spatial is None:
         return _missing_position("distance_to_affordance", operands)
     # Grid Manhattan and Chebyshev distances can be integral. Both branches return float32.
-    distance = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
+    distance = spatial.substrate.measure_displacement(
+        spatial.displacement, operands[1].value if len(operands) > 1 and isinstance(operands[1].value, str) else None
+    )
     return KernelResult(distance.to(dtype=torch.float32), None)
 
 
@@ -1511,7 +1588,7 @@ def _eval_in_range(operands: list[Typed], context: ExecutionContext, arg_nodes: 
         # The compiler admits only declared names, so this level does not deploy it: nothing is in range.
         undeployed = torch.zeros(context.frame.shape, dtype=torch.bool, device=context.device)
         return _domain(undeployed, operands, invalid)
-    distance = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
+    distance = spatial.substrate.measure_displacement(spatial.displacement, None)
     return _domain(distance <= torch.where(invalid, 0.0, radius), operands, invalid)
 
 
@@ -1522,9 +1599,9 @@ def _eval_direction_to_affordance(operands: list[Typed], context: ExecutionConte
     spatial = _spatial(operands, context)
     if spatial is None:
         return _missing_position("direction_to_affordance", operands)
-    vector = spatial.substrate.displacement(spatial.agent_positions, spatial.target)
-    norm = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target).unsqueeze(-1)
-    return KernelResult(torch.where(norm > 0, vector / norm, torch.zeros_like(vector)), None)
+    vector = spatial.displacement
+    norm = spatial.substrate.measure_displacement(vector, None).unsqueeze(-1)
+    return KernelResult(torch.where(norm > 0, vector / norm, torch.zeros_like(vector)).float(), None)
 
 
 def _interactions(context: ExecutionContext) -> InteractionSlots:
@@ -1546,6 +1623,10 @@ def _eval_completed(operands: list[Typed], context: ExecutionContext, arg_nodes:
 
 def _eval_interacted(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     return _slot_hits(context, _interactions(context).interacted, _string_arg(operands[0].value))
+
+
+def _eval_interrupted(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return _slot_hits(context, _interactions(context).interrupted, _string_arg(operands[0].value))
 
 
 def _eval_interaction_progress(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -2445,7 +2526,7 @@ _register(
         name="lag",
         signature="lag(x, n)",
         summary=(
-            "The value `x` held `n` ticks ago (`n` a literal, 1 to 256); before `n` ticks of the episode exist, "
+            "The value `x` held `n` ticks ago (`n` a positive integer literal); before `n` ticks of the episode exist, "
             "the value `x` held when the episode began."
         ),
         returns=NUMERIC_RETURNS,
@@ -2485,7 +2566,7 @@ _register(
     FunctionSpec(
         name="moving_average",
         signature="moving_average(x, window)",
-        summary="Mean of `x, lag(x, 1), …, lag(x, window - 1)` (`window` a literal, 1 to 256).",
+        summary="Mean of `x, lag(x, 1), …, lag(x, window - 1)` (`window` a positive integer literal).",
         returns="float",
         family=FAMILY_TEMPORAL,
         requires=(REQUIRES_HISTORY,),
@@ -2527,7 +2608,7 @@ _register(
     FunctionSpec(
         name="rate_of_change",
         signature="rate_of_change(x, window)",
-        summary="`(x - lag(x, window)) / window` (`window` a literal, 1 to 256).",
+        summary="`(x - lag(x, window)) / window` (`window` a positive integer literal).",
         returns="float",
         family=FAMILY_TEMPORAL,
         requires=(REQUIRES_HISTORY,),
@@ -2760,10 +2841,11 @@ _register(_collection_spec("placed", "placed(item)", "Whether the bound item sta
 _register(
     FunctionSpec(
         name="distance_to_affordance",
-        signature='distance_to_affordance("NAME"[, fallback])',
+        signature='distance_to_affordance("NAME"[, "metric"][, fallback])',
         summary=(
-            "Each agent's distance to the named affordance, measured with the substrate's declared distance metric "
-            "and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). "
+            "Distance in world units along the shortest displacement around each `wrap` axis. "
+            "The metric is the stratum's unless the reading specifies `manhattan`, `euclidean` or `chebyshev`. "
+            "Selecting a metric leaves reach and visibility unchanged. "
             "An undeployed affordance requires a numeric scalar fallback."
         ),
         returns="float",
@@ -2771,11 +2853,11 @@ _register(
         requires=(REQUIRES_POSITIONS,),
         shape=SHAPE_AGENT_ROWS,
         min_args=1,
-        max_args=2,
+        max_args=3,
         return_type=_return_float,
         validate_args=lambda args: _ensure_measurement_args("distance_to_affordance", args, vector=False),
         eval_fn=_eval_distance_to_affordance,
-        literal_rules=(_measured_affordance,),
+        literal_rules=(_measured_affordance, _affordance_metric),
     )
 )
 _register(
@@ -2870,6 +2952,29 @@ _register(
             lambda: _ensure_string_arg("interacted", args[0], 1),
         ),
         eval_fn=_eval_interacted,
+        literal_rules=(_interacted_affordance,),
+    )
+)
+_register(
+    FunctionSpec(
+        name="interrupted",
+        signature='interrupted("NAME")',
+        summary=(
+            "True when unfinished work at this affordance ended without completion on this step. "
+            "The same step can start another offer. False at reset or without an unfinished commitment."
+        ),
+        returns="bool",
+        family=FAMILY_AFFORDANCE,
+        requires=(REQUIRES_INTERACTIONS,),
+        shape=SHAPE_AGENT_ROWS,
+        min_args=1,
+        max_args=1,
+        return_type=_return_bool,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("interrupted", args, 1, 1),
+            lambda: _ensure_string_arg("interrupted", args[0], 1),
+        ),
+        eval_fn=_eval_interrupted,
         literal_rules=(_interacted_affordance,),
     )
 )

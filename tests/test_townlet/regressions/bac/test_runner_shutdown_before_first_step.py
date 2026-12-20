@@ -68,7 +68,7 @@ def _run(root, pack, monkeypatch, *, stop_at=None):
     assert runner.db.db_path == root / "metrics.db"
     with closing(DemoDatabase(root / "metrics.db")) as db:
         rows = [
-            (row["episode_id"], row["survival_time"], row["total_reward"], row["completion_reason"])
+            (row["episode_id"], row["live_transitions"], row["total_reward"], row["completion_reason"])
             for row in sorted(latest_episodes(db, limit=100), key=lambda row: row["episode_id"])
         ]
         status = db.get_system_state("training_status")

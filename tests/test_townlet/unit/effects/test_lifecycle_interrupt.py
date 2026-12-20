@@ -26,6 +26,7 @@ def test_on_interrupt_executes_when_replaced():
                 duration=10,
                 reapply_policy="replace",  # Reapplying replaces old effect
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],
@@ -89,6 +90,7 @@ def test_on_interrupt_executes_on_merge():
                 duration=10,
                 reapply_policy="merge",
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],
@@ -148,6 +150,7 @@ def test_on_interrupt_not_called_for_renew():
                 duration=10,
                 reapply_policy="renew",  # Renew doesn't interrupt
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],
@@ -208,6 +211,7 @@ def test_on_interrupt_skips_on_despawn():
                 duration=10,
                 reapply_policy="replace",
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[
@@ -286,6 +290,7 @@ def test_interrupt_reason_set_in_context():
                 duration=10,
                 reapply_policy="replace",
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],
@@ -345,6 +350,7 @@ def test_on_interrupt_with_multiple_commands():
                 duration=10,
                 reapply_policy="replace",
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],

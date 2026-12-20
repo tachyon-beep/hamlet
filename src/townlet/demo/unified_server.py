@@ -35,6 +35,7 @@ from townlet.demo.policy_transfer import PolicyTransfer
 from townlet.demo.run_identity import read_training_run, training_event_directory
 from townlet.demo.runner import DemoRunner
 from townlet.demo.viewer_access import LOOPBACK_HOST
+from townlet.training.accounting import TrainingResult
 from townlet.universe.declarations import DeclarationStore, config_documents
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ class UnifiedServer:
         level_name: str = "L1_full_observability",
         *,
         metrics_db: Path | None = None,
+        max_environment_steps: int | None = None,
         rewind_to_sequence: int | None = None,
         transfer: PolicyTransfer | None = None,
         inference_host: str = LOOPBACK_HOST,
@@ -87,6 +89,9 @@ class UnifiedServer:
             resolved = resolve_launch(Path(config_dir), level_name=level_name)
         if total_episodes is not None and (type(total_episodes) is not int or not 0 <= total_episodes <= MAX_RUN_COUNT):
             raise ValueError(f"total_episodes must be a non-negative integer or None (at most {MAX_RUN_COUNT})")
+        if max_environment_steps is not None and (type(max_environment_steps) is not int or not 0 < max_environment_steps <= MAX_RUN_COUNT):
+            raise ValueError(f"max_environment_steps must be a positive integer or None (at most {MAX_RUN_COUNT})")
+        self.max_environment_steps = max_environment_steps
         self.launch_request = MappingProxyType({"total_episodes": total_episodes})
         self.run_seed: int | None = None
         self._install_resolved_launch(resolved)
@@ -175,7 +180,7 @@ class UnifiedServer:
             candidate.rename(snapshot)
         return snapshot
 
-    def start(self) -> None:
+    def start(self) -> TrainingResult | None:
         """
         Start all components and block until shutdown.
 
@@ -200,7 +205,7 @@ class UnifiedServer:
             if self.metrics_db is None:
                 self.metrics_db = self.checkpoint_dir.parent / "metrics.db"
             if self.shutdown_requested:
-                return
+                return None
 
             # Phase 2: Start training thread
             logger.info("[Training] Starting background training...")
@@ -243,6 +248,7 @@ class UnifiedServer:
         if self._training_error is not None:
             raise RuntimeError("Training failed during the demo") from self._training_error
         logger.info("UnifiedServer.start() exiting")
+        return self.runner.result if self.training_completed_normally else None
 
     def _load_run_config(self) -> RunConfig:
         """Read the selected run declaration from the admitted pack."""
@@ -398,6 +404,7 @@ class UnifiedServer:
                 db_path=self.metrics_db,
                 checkpoint_dir=str(self.checkpoint_dir),
                 max_episodes=self.launch_request["total_episodes"],
+                max_environment_steps=self.max_environment_steps,
                 rewind_to_sequence=self.rewind_to_sequence,
                 transfer=self.transfer,
             ) as runner:
@@ -412,7 +419,7 @@ class UnifiedServer:
                     return
                 logger.info("[Training] Preparing training run...")
                 runner.run()
-            logger.info("[Training] Training loop completed normally")
+            logger.info("[Training] Training thread finished")
 
             # Mark as normal completion
             self.training_completed_normally = True

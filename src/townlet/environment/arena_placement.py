@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import replace
+from random import Random
 
 import torch
 
-from townlet.config.arena_config import ContinuousArena, FixedPlacement, GridArena, GridCell, RandomSpawn
+from townlet.config.arena_config import SPARSE_GRID_DOMAIN, ContinuousArena, FixedPlacement, GridArena, GridCell, RandomSpawn
+from townlet.substrate.grid_sampling import draw_ordered, placement_regions
 from townlet.vfs.random_draws import VFSWorldContext, counter_uniforms
 
 _EPISODE_DOMAIN = "townlet.env.episode-placement.v1"
@@ -79,6 +82,52 @@ def _spawn_without_reservation(arena: GridArena, zone: str | None, uniforms: tor
     return sizes.new_tensor(cells)[(uniforms[:, 0].double() * len(cells)).to(torch.long)]
 
 
+def _order(seed: int, world: str, site: str, sequence: int) -> Random:
+    # Variable length integer draws cannot advance another draw site or world.
+    return Random(json.dumps([SPARSE_GRID_DOMAIN, seed, world, site, sequence], separators=(",", ":")))
+
+
+def _draw_sparse(
+    arena: GridArena,
+    context: VFSWorldContext,
+    zones: list[str | None],
+    fixed_cells: tuple[GridCell, ...],
+    device: torch.device,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    spawn = arena.spawn
+    lifetime = arena.placement.resample == "never"
+    avoid = isinstance(spawn, RandomSpawn) and spawn.avoid_affordances
+    together = avoid and not lifetime
+    shared = list(zones)
+    if isinstance(spawn, RandomSpawn) and together:
+        shared.append(spawn.zone)
+    if isinstance(spawn, RandomSpawn) and not together:
+        spawn_regions = placement_regions(arena, [spawn.zone])
+    else:
+        spawn_regions = ()
+    regions = placement_regions(arena, shared)
+    fixed = set(fixed_cells)
+    layouts, starts = [], []
+    for world, episode in zip(context.world_ids, context.world_episode_seqs, strict=True):
+        if lifetime:
+            order = _order(context.training_seed, world, "world", 0)
+        else:
+            order = _order(context.training_seed, world, "episode", episode)
+        choices = draw_ordered(regions, shared, fixed, order)
+        if together:
+            starts.append(choices.pop())
+        elif isinstance(spawn, RandomSpawn):
+            reserved: set[GridCell] = set()
+            if avoid:
+                reserved.update(fixed, choices)
+            starts.extend(draw_ordered(spawn_regions, [spawn.zone], reserved, _order(context.training_seed, world, "spawn", episode)))
+        else:
+            starts.append(tuple(int(c) for c in spawn.at))
+        layouts.append(choices)
+    positions = torch.tensor(layouts, dtype=torch.long, device=device).reshape(len(layouts), len(zones), len(arena.axes))
+    return positions, torch.tensor(starts, dtype=torch.long, device=device)
+
+
 def draw_grid_positions(
     arena: GridArena,
     context: VFSWorldContext,
@@ -87,11 +136,21 @@ def draw_grid_positions(
     fixed_cells: tuple[GridCell, ...],
     device: torch.device,
 ) -> tuple[torch.Tensor, torch.Tensor]:
+    if arena.sparse_placement:
+        return _draw_sparse(arena, context, zones, fixed_cells, device)
     axes = arena.sizes
     rank, capacity = len(axes), math.prod(axes)
     sizes = torch.tensor(axes, device=device)
-    strides = torch.tensor([math.prod(axes[i + 1 :]) for i in range(rank)], device=device)
     spawn = arena.spawn
+    if not zones and (isinstance(spawn, FixedPlacement) or not (spawn.avoid_affordances and fixed_cells)):
+        worlds = len(context.world_ids)
+        if isinstance(spawn, FixedPlacement):
+            positions = sizes.new_tensor(spawn.at).expand(worlds, -1)
+        else:
+            uniforms = _uniforms(context, draws=rank, device=device, world_lifetime=False, counter=0)
+            positions = _spawn_without_reservation(arena, spawn.zone, uniforms, sizes)
+        return sizes.new_empty((worlds, 0, rank)), positions.contiguous()
+    strides = torch.tensor([math.prod(axes[i + 1 :]) for i in range(rank)], device=device)
     avoid = isinstance(spawn, RandomSpawn) and spawn.avoid_affordances and bool(zones or fixed_cells)
     lifetime = arena.placement.resample == "never" and bool(zones)
     share_ranking = avoid and not lifetime
@@ -148,9 +207,9 @@ def draw_continuous_positions(
         layout = _uniforms(context, draws=count * rank, device=device, world_lifetime=True, counter=0).reshape(worlds, count, rank)
     else:
         layout = episode[:, :count]
-    positions = (low + layout.double() * (high - low)).to(torch.float32)
+    positions = low + layout.double() * (high - low)
     if isinstance(spawn, FixedPlacement):
-        spawn_positions = torch.tensor(spawn.at, device=device, dtype=torch.float32).expand(worlds, -1)
+        spawn_positions = torch.tensor(spawn.at, device=device, dtype=torch.float64).expand(worlds, -1)
     else:
-        spawn_positions = (low + episode[:, -1].double() * (high - low)).to(torch.float32)
+        spawn_positions = low + episode[:, -1].double() * (high - low)
     return positions, spawn_positions.contiguous()

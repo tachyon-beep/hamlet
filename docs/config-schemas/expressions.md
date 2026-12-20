@@ -12,7 +12,7 @@
 
 ## Overview
 
-In declaration schema 5, place world variables in `variables.declarations`.
+Place world variables in `variables.declarations`.
 Place agent, item and affordance members in their [groups](groups.md). The
 container supplies their scope. In expressions, continue to use bare variable
 ids and `item.<name>` for the item in context.
@@ -405,6 +405,7 @@ effects:
       duration: 10
       reapply_policy: renew
       observable: true
+      subject_disclosure: null
       on_spawn: []
       on_tick:
         - if: "health < 0.5"
@@ -646,7 +647,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-78 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+79 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis. For example, `one_hot(2, 3)` is `[3]` and
 `one_hot(slot, 3)` is `[batch, 3]`. The **Needs** column lists the context each call needs.
@@ -760,18 +761,18 @@ Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner
 
 ### Temporal
 
-History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`, `falling_edge`) run only in global and agent variable expressions. Their first argument names a variable (a meter is one) or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per tick, which is episode-scoped and seeded with the value the argument held when the episode began. See [variables.md](variables.md#history-operators). `time_in_window(time, start, end)` uses the running level's resolved `day_length`. Every level using the expression must have an active clock.
+History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`, `falling_edge`) run only in global and agent variable expressions. Their first argument names a variable (a meter is one) or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per tick, which is episode-scoped and seeded with the value the argument held when the episode began. See [variables.md](variables.md#history-operators). `time_in_window(time, start, end)` uses the running level's resolved `day_length`. Every level using the expression must have an active clock. Use the signed 64-bit engine `tick` or an integer variable to keep adjacent ticks distinct. The window includes its start and excludes its end. A wrap can cross midnight.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `delta(x)` | int when every argument is int, else float | `x - lag(x, 1)`. | temporal history on the context |
 | `ema(x, alpha)` | float | `alpha · x + (1 − alpha) · ema` of the previous tick, `alpha` a literal in `(0, 1]`; the episode-start value seeds it. | temporal history on the context |
 | `falling_edge(flag)` | bool | `not flag and lag(flag, 1)`: true on the tick `flag` turns from true to false. | temporal history on the context |
-| `lag(x, n)` | int when every argument is int, else float | The value `x` held `n` ticks ago (`n` a literal, 1 to 256); before `n` ticks of the episode exist, the value `x` held when the episode began. | temporal history on the context |
-| `moving_average(x, window)` | float | Mean of `x, lag(x, 1), …, lag(x, window - 1)` (`window` a literal, 1 to 256). | temporal history on the context |
+| `lag(x, n)` | int when every argument is int, else float | The value `x` held `n` ticks ago (`n` a positive integer literal); before `n` ticks of the episode exist, the value `x` held when the episode began. | temporal history on the context |
+| `moving_average(x, window)` | float | Mean of `x, lag(x, 1), …, lag(x, window - 1)` (`window` a positive integer literal). | temporal history on the context |
 | `phase_cos(time, period)` | float | `cos(2π · time / period)`. | — |
 | `phase_sin(time, period)` | float | `sin(2π · time / period)`. | — |
-| `rate_of_change(x, window)` | float | `(x - lag(x, window)) / window` (`window` a literal, 1 to 256). | temporal history on the context |
+| `rate_of_change(x, window)` | float | `(x - lag(x, window)) / window` (`window` a positive integer literal). | temporal history on the context |
 | `rising_edge(flag)` | bool | `flag and not lag(flag, 1)`: true on the tick `flag` turns from false to true. | temporal history on the context |
 | `time_in_window(time, start, end)` | bool | True when the time is in `[start, end)` on the level's clock. The window can wrap across midnight. Equal endpoints modulo the day length cover the whole day. Decimal literals a whole number of days apart also cover the day. Computed bounds use their stored values. | the level's resolved day_length |
 
@@ -789,7 +790,9 @@ Vector inputs can be variables or expressions. Both points in a distance calcula
 
 ### Affordance
 
-`distance_to_affordance`, `direction_to_affordance` and `in_range` return one value per agent. They use the substrate's declared distance metric and boundary, taking the shortest path around a `wrap` axis and measuring in world units on a continuous substrate. A metric argument fails at compile time. Each agent reads its own world's layout from the first observation at `reset()`. Effect ticks read positions after movement.
+`distance_to_affordance`, `direction_to_affordance` and `in_range` return one value per agent. They use the substrate's declared distance metric and boundary, taking the shortest path around a `wrap` axis and measuring in world units on a continuous substrate. Each agent reads its own world's layout from the first observation at `reset()`. Effect ticks read positions after movement.
+
+**Two distance readings.** Pass a literal `"manhattan"`, `"euclidean"` or `"chebyshev"` to `distance_to_affordance` to select the metric for one reading. For displacement (3, 4), `distance_to_affordance("SLEEP", "manhattan")` reads 7 and `distance_to_affordance("SLEEP", "euclidean")` reads 5. Both measure the same boundary-adjusted displacement directly. `in_range`, direction, reach and visibility keep the metric declared by the substrate. When a target can be undeployed, supply a fallback after the metric, as in `distance_to_affordance("EAT", "euclidean", -1.0)`.
 
 Use these functions in agent variables, agent reductions in global variables, drive terms, effect durations and hooks, item action `where` predicates, item and custom action commands, and an affordance's commands, `available_when` and `requires`. Transition writes and rules, custom action `when` conditions, terminals and spawn predicates have no direct access to positions. Where their scope permits, read a stored agent expression variable by name.
 
@@ -797,7 +800,7 @@ Use these functions in agent variables, agent reductions in global variables, dr
 
 Without a fallback, the compiler reports every level missing the position at the authored expression. It checks shared variables, effects, item commands and custom action commands against every level, even if a level cannot run the command. It checks a level's own expressions against that level. An outer `if` or `where` cannot supply a missing position. The fallback is checked and evaluated even when the target exists, so draws still run. Only a selected fallback propagates its domain errors. An unknown name or an aspatial substrate always fails a geometry read at compile time.
 
-`completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. `interaction_progress` reads the [unfinished fraction](variables.md#observe-an-unfinished-interaction) for the selected slot. All three work in an agent expression, a transition rule and a drive term (not a potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at `resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an earlier phase they are unavailable, so the rule refuses at compile, naming the first phase where they can be read. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false there. Use a literal name declared by the pack. When a level omits the affordance, both interaction predicates read false and progress reads zero. The three interaction functions also work on an aspatial substrate.
+`completed` and `interacted` identify this step's resolved offer, one per world. `interrupted` identifies the unfinished offer that lost progress, even if a different offer ran this step. All three read false at reset. `interaction_progress` reads the [unfinished fraction](variables.md#observe-an-unfinished-interaction) for the selected slot. All four work in an agent expression, a transition rule and a drive term (not a potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at `resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an earlier phase they are unavailable, so the rule refuses at compile, naming the first phase where they can be read. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false there. Use a literal name declared by the pack. When a level omits the affordance, the interaction predicates read false and progress reads zero. These functions also work on an aspatial substrate.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -805,10 +808,11 @@ Without a fallback, the compiler reports every level missing the position at the
 | `acted_movement()` | bool | True in a world that acted with one of the substrate's movement actions this step (as `acted`: chosen, live on entry and legal at entry), even where the move changed nothing. False at reset, and on a substrate with no movement. | this step's actions on the context |
 | `completed("NAME")` | bool | True in a world whose interaction with the named affordance completed this step: an instant success, or the final tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
 | `direction_to_affordance("NAME"[, fallback])` | vecNf of the substrate's position width | Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by `distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. An undeployed affordance requires a fallback vector of the substrate's position width. | agent and affordance positions on the context |
-| `distance_to_affordance("NAME"[, fallback])` | float | Each agent's distance to the named affordance, measured with the substrate's declared distance metric and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). An undeployed affordance requires a numeric scalar fallback. | agent and affordance positions on the context |
+| `distance_to_affordance("NAME"[, "metric"][, fallback])` | float | Distance in world units along the shortest displacement around each `wrap` axis. The metric is the stratum's unless the reading specifies `manhattan`, `euclidean` or `chebyshev`. Selecting a metric leaves reach and visibility unchanged. An undeployed affordance requires a numeric scalar fallback. | agent and affordance positions on the context |
 | `in_range("NAME", radius)` | bool | True for each agent whose `distance_to_affordance(NAME)` is at most `radius`; false in a level that does not deploy the affordance. | agent and affordance positions on the context |
 | `interacted("NAME")` | bool | True in a world that interacted successfully with the named affordance this step: an instant success or any tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
 | `interaction_progress("NAME")` | float | Fraction of an unfinished interaction with this affordance after the current step. A three-tick interaction reads 1/3, 2/3, then zero on completion. Also zero at reset, after interruption, on instant actions and when undeployed. Use completed() for the final tick. | this step's interactions on the context |
+| `interrupted("NAME")` | bool | True when unfinished work at this affordance ended without completion on this step. The same step can start another offer. False at reset or without an unfinished commitment. | this step's interactions on the context |
 <!-- END GENERATED: expression-functions -->
 
 ## Type System
@@ -1192,7 +1196,7 @@ Expressions require a schema defining available variables and their types:
 schema = {
     "energy": "float",
     "health": "float",
-    "tick": "float",
+    "tick": "int",
     "is_night": "bool",
 }
 ```

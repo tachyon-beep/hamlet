@@ -84,6 +84,10 @@ def test_cache_rechecks_source_and_stamp(pack):
         ("over: worlds, ", ""),
         ("over: worlds", "over: episodes"),
         ("by: mean", "by: max"),
+        ('select: "true"', ""),
+        ('select: "true"', 'select: "fuel + 1.0"'),
+        ("perspective: actor", ""),
+        ("perspective: actor", "perspective: ''"),
         ("empty: null", ""),
         ("empty: null", "empty: .inf"),
         ("empty: null", "empty: .nan"),
@@ -125,11 +129,9 @@ def test_a_mistyped_stat_has_one_error_on_the_authored_key(pack):
     assert "source.stat" in error.value.issues[0].message
 
 
-def test_outcome_source_requires_a_matching_declared_terminal(pack):
-    path = pack / "levels" / LEVEL / "terminals.yaml"
-    path.write_text(path.read_text().replace("outcome: success", "outcome: failure"))
+def test_binary_outcome_source_is_rejected(pack):
     (pack / "scores.yaml").write_text(EXAMPLE.read_text().replace("terminal: goal", "outcome: success"))
-    with pytest.raises(CompilationError, match=r"scores.yaml:3.+success"):
+    with pytest.raises(CompilationError, match=r"scores.yaml:3.+Retired outcome"):
         compile_pack(pack)
 
 
@@ -137,7 +139,7 @@ def test_every_level_must_supply_the_selected_terminal(pack):
     copy(EXAMPLE, pack)
     duplicate = copytree(pack / "levels" / LEVEL, pack / "levels" / "other")
     path = duplicate / "terminals.yaml"
-    path.write_text(path.read_text().replace("id: goal", "id: victory"))
+    path.write_text(path.read_text().replace("goal", "victory"))
     drive = duplicate / "drive.yaml"
     drive.write_text(drive.read_text().replace("goal", "victory"))
     with pytest.raises(CompilationError, match=r"other.+goal"):
@@ -199,7 +201,7 @@ def test_measurement_refuses_a_damaged_final_scalar(pack, monkeypatch, corrupt):
     step("WAIT")
     monkeypatch.setitem(env.vfs_registry._storage, "fuel", corrupt)
     with pytest.raises(ValueError, match="fuel_left"):
-        measure_episode(compiled.get_level(LEVEL), env, (WorldEnding("test", "cap", None, None, 1),))
+        measure_episode(compiled.get_level(LEVEL), env, (WorldEnding("test", "cap", None, 1),))
 
 
 def test_measurement_refuses_a_different_declaration_under_the_same_stamp(pack):
@@ -210,7 +212,7 @@ def test_measurement_refuses_a_different_declaration_under_the_same_stamp(pack):
     level = compiled.get_level(LEVEL)
     del level.measures.measures["goal_rate"]
     with pytest.raises(ValueError, match="measures_hash"):
-        measure_episode(level, env, (WorldEnding("test", "cap", None, None, 1),))
+        measure_episode(level, env, (WorldEnding("test", "cap", None, 1),))
 
 
 @pytest.mark.parametrize("worlds", [("b", "a"), ("a",)])
@@ -219,7 +221,7 @@ def test_scores_require_the_original_world_order_and_membership(pack, worlds):
     compiled = compile_pack(pack)
     env, step = start_named_action_episode(compiled, level=LEVEL, worlds=("a", "b"))
     step("WAIT")
-    endings = tuple(WorldEnding(name, "cap", None, None, 1) for name in worlds)
+    endings = tuple(WorldEnding(name, "cap", None, 1) for name in worlds)
     with pytest.raises(ValueError, match="world order"):
         measure_episode(compiled.get_level(LEVEL), env, endings)
 
@@ -254,3 +256,51 @@ def test_check_scores_only_complete_sampled_episodes(pack, capsys):
     assert main([*check, "5"]) == 0
     report = capsys.readouterr().out
     assert "goal_rate=" in report and "fuel_left=" in report
+
+
+def test_neutral_readings_and_independent_perspectives_require_direction_only_for_progress(pack):
+    path = pack / "measures.yaml"
+    path.write_text("""measures:
+  health:
+    source: {variable: fuel, stat: final}
+    select: "true"
+    perspective: observer
+    aggregate: {over: worlds, by: mean}
+    empty: null
+    better: null
+  earned:
+    source: {expression: "if selected.goal then 1 else 0", stat: final}
+    select: "true"
+    perspective: worker
+    aggregate: {over: worlds, by: mean}
+    empty: null
+    better: higher
+  cost:
+    source: {expression: "if selected.goal then -1 else 0", stat: final}
+    select: "true"
+    perspective: employer
+    aggregate: {over: worlds, by: mean}
+    empty: null
+    better: higher
+""")
+    level_path = pack / "levels" / LEVEL / "level.yaml"
+    settings = yaml.safe_load(level_path.read_text())
+    settings["level"]["progress_measure"] = "health"
+    level_path.write_text(yaml.safe_dump(settings))
+    with pytest.raises(CompilationError, match="health.+direction"):
+        compile_pack(pack)
+    settings["level"]["progress_measure"] = "earned"
+    level_path.write_text(yaml.safe_dump(settings))
+    compiled = compile_pack(pack)
+    level = CompiledUniverse.from_dict(compiled.to_dict()).get_level(LEVEL)
+    env, step = start_named_action_episode(compiled, level=LEVEL, worlds=("worker",))
+    for _ in range(3):
+        result = step("ADVANCE")
+    assert result.dones.item() and result.rewards.item() == 1.25
+    reading = measure_episode(level, env, [WorldEnding("worker", "authored_terminal", "goal", 3)])
+    assert {row.name: (row.declaration.perspective, row.value, row.declaration.better) for row in reading.readings} == {
+        "health": ("observer", 1.0, None),
+        "earned": ("worker", 1.0, "higher"),
+        "cost": ("employer", -1.0, "higher"),
+    }
+    assert level.progress_declaration == level.measures.measures["earned"]

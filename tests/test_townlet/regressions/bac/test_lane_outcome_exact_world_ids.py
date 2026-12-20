@@ -45,7 +45,6 @@ def _outcome(world_id: Any) -> LaneOutcome:
         outcome=EpisodeCompletion(
             agent_idx=0,
             terminal=None,
-            terminal_outcome=None,
             reason="cap",
             survival_time=1,
             final_observation=torch.tensor([[1.0, -2.0]], dtype=torch.float32, device="cpu"),
@@ -57,6 +56,7 @@ def _outcome(world_id: Any) -> LaneOutcome:
         reward_extrinsic=1.0,
         reward_intrinsic=0.25,
         reward_shaping=0.25,
+        reward_adjustment=0.0,
         reward_composition=0.0,
         policy_entropy=0.5,
         progress_measure="episode_length",

@@ -8,6 +8,7 @@ effects:
       duration: 10
       reapply_policy: stack
       observable: true
+      subject_disclosure: null
       on_spawn:
         - modify: is_digesting
           value: "true"

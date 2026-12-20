@@ -58,6 +58,7 @@ def _pack(root: Path, mode: str) -> Path:
     if mode == "recurrent-per":
         brain.update(
             {
+                "reward": "reward",
                 "encoder": {
                     "type": "token_set",
                     "row_encoder": {"mode": "interaction_mlp", "hidden_width": 16},
@@ -180,7 +181,14 @@ def test_viewer_episodes_reproduce_the_layouts_and_spawns_training_produces(tmp_
         assert _same(served[-1], expected["layout"]), "the viewer serves the map training draws for each world episode"
         assert torch.equal(env.positions, expected["positions"]), "each world spawns where training spawns it in that episode"
         message = server._state_update_message(
-            0.0, env.action_ids["WAIT"], torch.zeros(env.action_dim), 0.0, terminal_id=None, terminal_outcome=None
+            0.0,
+            env.action_ids["WAIT"],
+            torch.zeros(env.action_dim),
+            0.0,
+            terminal_id=None,
+            completion_reason=None,
+            action_masks=env.get_action_masks()[0].tolist(),
+            entry_hour=None,
         )
         shown = {aff["type"]: [aff["x"], aff["y"]] for aff in message["grid"]["affordances"]}
         assert not torch.equal(expected["layout"][0], expected["layout"][1])

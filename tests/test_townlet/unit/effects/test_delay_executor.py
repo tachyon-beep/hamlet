@@ -113,6 +113,7 @@ def test_delay_cancelled_on_effect_despawn():
         duration=1,
         reapply_policy="stack",
         observable=False,
+        subject_disclosure=None,
         on_spawn=[],
         on_tick=[compiled_delay],
         on_despawn=[],

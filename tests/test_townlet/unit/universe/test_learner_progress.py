@@ -32,6 +32,8 @@ def _compile(pack):
 def _scores(pack):
     scores = {
         name: {
+            "select": "true",
+            "perspective": "actor",
             "source": source,
             "aggregate": {"over": "worlds", "by": "mean"},
             "better": "higher",

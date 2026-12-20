@@ -18,7 +18,7 @@ from townlet.training.sequential_replay_buffer import SEQUENTIAL_REPLAY_BUFFER_F
 
 DEVICE = torch.device("cpu")
 OLD_KEYS = {"replay_kind", "format_version", "capacity", "num_transitions", "episodes"}
-CURRENT_KEYS = OLD_KEYS | {"action_dim", "legality_mode", "replay_options", "next_episode_id", "next_transition_id"}
+CURRENT_KEYS = OLD_KEYS | {"reward_layout", "action_dim", "legality_mode", "replay_options", "next_episode_id", "next_transition_id"}
 
 
 def api(owner, name):

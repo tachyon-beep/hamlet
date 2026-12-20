@@ -258,6 +258,7 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
         level / "arena.yaml",
         {
             "arena": {
+                "structure_disclosure": "whole_region",
                 "max_structure_regions": 0,
                 "blocked": [],
                 "axes": [{"size": 5, "boundary": "clamp"}, {"size": 5, "boundary": "clamp"}],
@@ -285,14 +286,17 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
             }
         },
     )
-    dump(level / "terminals.yaml", {"terminals": {"conditions": [{"id": "ended_lane", "when": "ended", "outcome": "failure"}]}})
+    dump(level / "terminals.yaml", {"terminals": {"stops": ["ended_lane"], "conditions": [{"id": "ended_lane", "when": "ended"}]}})
     dump(
         level / "drive.yaml",
         {
             "drive": {
+                "id": "reward",
+                "novelty": "continuing",
+                "delivery": "combined",
                 "extrinsic": [
-                    {"id": "alive", "kind": "step", "when": "true", "value": "0.01 * energy"},
-                    {"id": "ended_pay", "kind": "terminal", "terminal": "ended_lane", "when": "true", "value": "0.0"},
+                    {"weight": "1.0", "eligibility": "continuing", "id": "alive", "kind": "step", "when": "true", "value": "0.01 * energy"},
+                    {"weight": "1.0", "id": "ended_pay", "kind": "terminal", "terminal": "ended_lane", "when": "true", "value": "0.0"},
                 ],
                 "shaping": [],
             }

@@ -19,6 +19,12 @@ substrate's `visible()` method for every observation tick.
 Every spatial substrate combines per-axis deltas with its declared distance metric. `wrap`
 uses the toroidal shortest path on that axis; clamp, bounce and sticky use ordinary in-bounds deltas.
 
+Grid masks and wall capacity checks compare integer cell distances before
+normalising positions. On an axis of length 100, a range of `0.14` gives
+a radius of seven. With a Euclidean radius of 4,096 the offset (4096, 0)
+is visible and (4096, 1) is outside. A compact float32 position can still
+round two adjacent cells to the same reading on a very long axis.
+
 ## Configuration
 
 Every substrate supports both vision modes. Aspatial worlds have no spatial
@@ -50,6 +56,21 @@ At runtime:
 - `egocentric_delta()` supplies bounded entity-minus-observer offsets using the same per-axis
   denominator as normalized absolute positions.
 - The observer's `self` token remains present. Aspatial substrates expose no positional lanes.
+
+## Check what each channel reveals
+
+Every grid declares `structure_disclosure` and `max_structure_regions`.
+Choose `local` to show only how visible walls connect within the radius.
+Choose `whole_region` to identify visible pieces of the same wall even when
+the connection is out of range. The [wall example](../architecture/STRATA.md#74-walls-and-the-structure-token)
+shows how to size the local report.
+
+A wall blocks movement and allows sight past it. An exposed distance
+reading can locate an out-of-range target. A facing filter on a derived
+reading can suppress that reading while the ordinary target row remains
+visible. A condition on a legal action can also disclose information.
+Review the [spatial disclosure warning](../compiler-diagnostics.md#spatial-disclosure)
+in inspection and training preflight.
 
 ## Network choice
 

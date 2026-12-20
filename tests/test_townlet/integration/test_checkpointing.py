@@ -169,6 +169,7 @@ def test_current_checkpoint_closes_pending_lanes_once_and_resumes_fresh_episode(
             "format_version",
             "capacity",
             "num_transitions",
+            "reward_layout",
             "action_dim",
             "legality_mode",
             "replay_options",
@@ -193,6 +194,7 @@ def test_current_checkpoint_closes_pending_lanes_once_and_resumes_fresh_episode(
                 "observations",
                 "actions",
                 "rewards",
+                "reward_evidence",
                 "dones",
                 "next_observations",
                 "next_action_masks",
@@ -680,7 +682,7 @@ class TestVariableMeterCheckpoints:
 
         # A meter is pack-wide (its variable declaration) and its dynamics are rules, which no token
         # encodes; the level changes what an observed affordance is: SLEEP now takes three ticks.
-        # A multi-tick interaction needs the level's temporal mechanics, so the pack gains a clock.
+        # Exercise the selected level's clock identity alongside its longer interaction.
         variables_path = pack / "variables.yaml"
         variables = yaml.safe_load(variables_path.read_text())
         variables["variables"]["declarations"].append(
@@ -688,13 +690,13 @@ class TestVariableMeterCheckpoints:
                 "id": "day_phase",
                 "readable_by": ["engine", "agent"],
                 "writable_by": ["engine"],
-                "type": "scalar",
+                "type": "int",
                 "lifetime": "episode",
                 "semantic_type": "temporal",
                 "exposed_to": ["agent"],
                 "expression": "tick",
                 "normalization": {"kind": "cyclical_sin_cos", "period": 24},
-                "initial_value": 0.0,
+                "initial_value": 0,
                 "bounds": None,
             }
         )

@@ -23,6 +23,7 @@ def test_poison_spawns_nausea_cascade():
                 duration=10,
                 reapply_policy="stack",
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[
                     CommandNode(
@@ -41,6 +42,7 @@ def test_poison_spawns_nausea_cascade():
                 duration=5,
                 reapply_policy="stack",
                 observable=True,
+                subject_disclosure=None,
                 on_spawn=[],
                 on_tick=[],
                 on_despawn=[],

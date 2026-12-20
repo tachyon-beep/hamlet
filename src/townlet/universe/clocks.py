@@ -45,7 +45,10 @@ class ClockPeriods:
                 raise ValueError(message)
             day_length = self.periods[target]
             if day_length is None:
-                raise ValueError(f"Clock period must be a finite positive integer; target declared at {self.global_locations[target]}")
+                raise ValueError(
+                    "Clock period must be a finite positive integer. Declare the clock with type: int and an integer initial value. "
+                    f"Target declared at {self.global_locations[target]}"
+                )
         elif day_length is not None and self.periods:
             targets = ", ".join(self.global_locations[target] for target in self.periods)
             raise ValueError(
@@ -89,7 +92,7 @@ def collect_clock_periods(
         # The normalized float can hide a boolean or string in the source transport.
         period = raw_variable["normalization"]["period"]
         if (
-            variable.type == "scalar"
+            variable.type == "int"
             and isinstance(period, (int, float))
             and not isinstance(period, bool)
             and math.isfinite(period)

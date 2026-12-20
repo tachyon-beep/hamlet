@@ -174,6 +174,7 @@ def _effect(effect_id: str, *, observable: bool = True) -> dict[str, Any]:
         "duration": 20,
         "reapply_policy": "renew",
         "observable": observable,
+        "subject_disclosure": None,
         "on_spawn": [],
         "on_tick": [{"modify": "energy", "value": "energy + (0.05 * intensity)"}],
         "on_despawn": [],

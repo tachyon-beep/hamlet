@@ -11,12 +11,10 @@ CONTINUOUSND_MIN_RANK = 4
 CONTINUOUS_MAX_RANK = 3
 
 FLOAT32_MAX: Final[float] = float(np.finfo(np.float32).max)
-"""The largest magnitude a float32 position can hold; continuous bounds and spans stay within it."""
+"""The largest magnitude a float32 VFS reading can hold."""
 
-MAX_POSITION_RANK: Final[int] = 8
-"""The widest position a token carries (`universe/dto/token_spec.py` pads every position to
-it, and the transfer contract `token_type_schema_hash` covers that width). A substrate's rank
-cannot exceed it, so it is also the upper rank bound of `gridnd` and `continuousnd`."""
+BASE_POSITION_WIDTH: Final[int] = 8
+"""Minimum coordinate width shared by ordinary networks. Wider worlds compile wider schemas."""
 
 
 class GridConfig(BaseModel):
@@ -32,7 +30,7 @@ class GridConfig(BaseModel):
 class GridNDConfig(BaseModel):
     """N-dimensional grid substrate configuration (4D+ discrete grids)."""
 
-    rank: int = Field(ge=GRIDND_MIN_RANK, le=MAX_POSITION_RANK)
+    rank: int = Field(ge=GRIDND_MIN_RANK)
     distance_metric: Literal["manhattan", "euclidean", "chebyshev"] = Field(..., description="Distance calculation method")
     topology: Literal["hypercube"] = Field(..., description="Grid topology (explicit to avoid hidden defaults)")
 
@@ -49,21 +47,19 @@ class ActionDiscretizationConfig(BaseModel):
     num_directions: int = Field(
         ...,
         ge=8,
-        le=32,
-        description="Number of discrete directions (e.g., 8 for 45° steps, up to 32)",
+        description="Number of discrete directions (e.g., 8 for 45° steps)",
     )
     num_magnitudes: int = Field(
         ...,
         ge=3,
-        le=7,
         description="Number of magnitude bins (>=3). Magnitudes span [0.0, 1.0] inclusively.",
     )
 
     model_config = ConfigDict(extra="forbid")
 
 
-def validate_float32_geometry(bounds: list[tuple[float, float]], movement_delta: float, interaction_radius: float) -> None:
-    """Check coordinates and scalar distances in the runtime position dtype."""
+def validate_continuous_geometry(bounds: list[tuple[float, float]], movement_delta: float, interaction_radius: float) -> None:
+    """Keep displacement representable in VFS after subtracting the binary64 origin."""
     for i, (low, high) in enumerate(bounds):
         if not (math.isfinite(low) and math.isfinite(high)):
             raise ValueError(f"bounds[{i}] invalid: both bounds must be finite numbers, got [{low}, {high}]")
@@ -71,14 +67,27 @@ def validate_float32_geometry(bounds: list[tuple[float, float]], movement_delta:
             raise ValueError(f"bounds[{i}] invalid: min ({low}) must be < max ({high})")
         span = high - low
         if max(abs(low), abs(high), span) > FLOAT32_MAX:
-            raise ValueError(f"bounds[{i}] invalid: positions are float32, so each bound and the span must be at most {FLOAT32_MAX:.4g}")
-        if np.float32(low) == np.float32(high) or np.float32(span) == 0:
-            raise ValueError(f"bounds[{i}] must span distinct float32 positions with positive representable extent")
+            raise ValueError(f"bounds[{i}] invalid: float32 VFS coordinates and spans must be at most {FLOAT32_MAX:.4g}")
+        if np.float32(span) == 0:
+            raise ValueError(f"bounds[{i}] has no positive float32 displacement for VFS")
+        # An interval may have distinct endpoints while movement or reach
+        # rounds to a different distance even at VFS precision at both ends.
+        for operation, distance in (("movement_delta", movement_delta), ("interaction_radius", interaction_radius)):
+            recovered = ((low + distance) - low, high - (high - distance))
+            if (
+                not low <= 0 <= high
+                and distance <= span
+                and not any(math.isclose(step, distance, rel_tol=float(np.finfo(np.float32).eps)) for step in recovered)
+            ):
+                raise ValueError(
+                    f"bounds[{i}] [{low}, {high}] cannot distinguish {operation}={distance} in float64 coordinates. "
+                    "Move the origin closer to zero or increase that distance."
+                )
     validate_float32_movement(movement_delta, interaction_radius)
 
 
 def validate_float32_movement(movement_delta: float, interaction_radius: float) -> None:
-    """Check scalar distances in the runtime position dtype."""
+    """Check distances at the precision of VFS scalar readings."""
     for name, scalar in (("movement_delta", movement_delta), ("interaction_radius", interaction_radius)):
         if not math.isfinite(scalar):
             raise ValueError(f"{name} must be a finite number, got {scalar}")
@@ -87,9 +96,9 @@ def validate_float32_movement(movement_delta: float, interaction_radius: float) 
 
 
 class ContinuousConfig(BaseModel):
-    """Continuous substrate configuration (1 to MAX_POSITION_RANK dimensions)."""
+    """Continuous geometry. The selected substrate family determines the minimum rank."""
 
-    dimensions: int = Field(..., ge=1, le=MAX_POSITION_RANK, description="Number of continuous dimensions")
+    dimensions: int = Field(..., ge=1, description="Number of continuous dimensions")
     movement_delta: float = Field(..., gt=0, description="Discrete movement step for navigation")
     interaction_radius: float = Field(..., gt=0, description="Distance threshold for affordance interaction")
     distance_metric: Literal["euclidean", "manhattan", "chebyshev"] = Field(..., description="Distance calculation method")
@@ -145,7 +154,7 @@ class SubstrateConfig(BaseModel):
             )
         if self.type == "continuousnd" and self.continuous is not None and self.continuous.dimensions < CONTINUOUSND_MIN_RANK:
             raise ValueError(
-                f"type='continuousnd' serves {CONTINUOUSND_MIN_RANK} to {MAX_POSITION_RANK} dimensions, got "
+                f"type='continuousnd' serves {CONTINUOUSND_MIN_RANK} or more dimensions, got "
                 f"continuous.dimensions={self.continuous.dimensions}. Use type: continuous for 1 to {CONTINUOUS_MAX_RANK}."
             )
 

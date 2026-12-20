@@ -10,15 +10,17 @@ current. **A44 update, 19 December 2026.** The pack anatomy, variable groups and
 item model below describe schema 5. Older file and line references refer to the
 historical revisions above.
 
-UAC is the world-rules pillar: what exists in a world, how it changes each tick, how an episode
-ends and what is paid. It is one of the five high-level designs (VFS, BAC, UAC, Strata and the
-compiler). Everything else in the repository is the kit that runs, trains, records and compares
+UAC defines what exists in the world, how it changes, which events
+occur and which events stop an episode. BAC binds the VFS reward program
+to the brain. Authors choose what to measure. The five design subsystems
+are VFS, BAC, UAC, Strata and the compiler. Everything else in the repository is the kit that runs, trains, records and compares
 the experiments these declarations describe.
 
 This document says what UAC is for, what is built, what parses but does nothing, and what is
 still target design. It routes to the schema pages in `docs/config-schemas/` for field-level
-detail and does not restate them. Where this document and the source disagree, the source wins.
-`README.md` is the status authority for what ships, and this document follows its statuses.
+detail. Use the [README](../../README.md) for release scope and the
+[owner rulings](OPEN_QUESTIONS.md) and [walkthrough](../../openspec/recovery/uac-review.md)
+for intent. Verify current behaviour in the implementation and investigate any discrepancy.
 
 Related documents: `VFS.md` (the type system and runtime UAC compiles to), `STRATA.md` (space),
 `BAC.md` (brain and learner), `COMPILER.md` (how a pack becomes an artifact), `AGENTS.md` (the
@@ -38,8 +40,8 @@ tiers), `RUNTIME.md` (environment, effects and items at run time, custody) and
 | One checked expression language, with run-time domain errors | Built | #91; `world/expression/checked.py:135` (`check_expr`), `world/expression/domain.py:9` (`ExpressionDomainError`) |
 | Custom actions with writes; `when` and `available_when` legality | Built | #80; `universe/compilers/legality.py:104` |
 | `rules`: per-tick condition-gated writes at named phases | Built; shipped packs use it since #121 | #91; `families.py` (`rules` entry); `vfs/transition_graph.py:25-39`; `vfs/transition_schedule.py:283-285`. *Landed since (#121, 00f971ec):* 69 `rules:` declarations under `configs/`, including `configs/default_curriculum/rules.yaml` |
-| Terminals as the only fact about how an episode ends | Built | `universe/compilers/terminals.py:131` (`lower_terminals`); env step `environment/vectorized_env.py:1532-1536` |
-| Drive (DAC): reward as `step`/`terminal`/`potential` terms plus weighted curiosity | Built | #81; `universe/compilers/rewards.py:549` (`lower_rewards`) |
+| Named successor facts and an ordered subset of stops | Built | `universe/compilers/terminals.py:131` (`lower_terminals`); env step `environment/vectorized_env.py:1532-1536` |
+| BAC reward bound to state, events, weighted terms and novelty | Built | #81; `universe/compilers/rewards.py:549` (`lower_rewards`) |
 | Affordances: multi-tick, `available_when`, `requires`, interaction pipelines | Built, with embodied limits (§8) | `config/affordances_v2_config.py:72-200`. *Landed since (#121, 00f971ec):* `costs`, `costs_per_tick` and `opening_hours` are refused, each naming the expression to write instead (`config/affordances_v2_config.py:35-39, 98-106`) |
 | Effects with lifecycle hooks | Built with the limits in §5 | [Effects](../config-schemas/effects.md) |
 | Item groups, creation, collection operations, placement, selection and removal | Built in A44 | [Items](../config-schemas/items.md), §6 |
@@ -59,27 +61,25 @@ tiers), `RUNTIME.md` (environment, effects and items at run time, custody) and
 
 A Townlet pack is a set of YAML declarations. UAC owns the ones that state the world's physics:
 its state (variables), its dynamics (meters, cascades, rules, effects), the things in it
-(affordances, items), the actions and when they are legal, how an episode ends (terminals) and
-what the experiment measures (drive). In the three settings tiers John set out (a **define** for
+(affordances, items), the actions and when they are legal, which facts it reports and which end an episode (`terminals`). In the three settings tiers John set out (a **define** for
 the physics of the world, **operator config** for "stuff you probably shouldn't change but might
 anyway", and **user-level settings**), UAC is the define tier. `EXPERIMENTS.md` owns the full tier
 design; `COMPILER.md` §11 maps today's families onto the tiers as a proposal.
 
-> **Open question for John:** Is the drive (what the experiment measures) and the terminal list
-> (what it calls done) part of the define tier, or part of the experiment that sits on top of a
-> world? Today both are level-scope declarations in the same pack, hashed as resume gates like the
-> physics (`universe/families.py`, `drive` and `terminals` entries), so the code does not
-> distinguish them.
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q16):** Drive and terminals are define tier; measures are user settings. With q15 and q55, the drive's term list is define and its weights are user-tier fields that a CAC step may drift.
+The [walkthrough decisions](../../openspec/recovery/uac-review.md#decisions-from-the-walkthrough)
+separate world facts and stopping from payment and measurement. The selected
+brain binds a drive. Measures express the author's questions. The fact and
+stop declarations, drive program and learner settings all gate exact resume.
+Reporting measures may change independently. A selected progress measure
+also identifies a learning input.
 
 ### 1.2 Where UAC sits among the pillars
 
 | Pillar | Question it answers | Authored in | Document |
 | --- | --- | --- | --- |
 | Strata | Where can things be? Substrate family, rank, metric, movement; each level's arena | `stratum`, `arena` | `STRATA.md` |
-| UAC | What exists and how does it change? Variables, meters, rules, affordances, effects, items, actions, terminals, drive | every other world family (§3) | this document |
-| BAC | How does an agent decide and learn? Encoder, memory and head (`brain:`); algorithm, optimizer, loss, replay, cadence and exploration (`learner:`) | `brain`, `learner` | `BAC.md` |
+| UAC | What exists and how does it change? Variables, meters, rules, affordances, effects, items, actions, facts and stops | every other world family (§3) | this document |
+| BAC | How does an agent decide and learn? Encoder, memory and head (`brain:`); algorithm, optimizer, loss, replay, cadence and exploration (`learner:`) | `brain`, `drive`, `learner` | `BAC.md` |
 | VFS | The typed state, observation and transition ABI that UAC compiles to | (no family of its own) | `VFS.md` |
 | Compiler | Turns the pack into one frozen, hash-stamped `CompiledUniverse` | (no family) | `COMPILER.md` |
 
@@ -93,15 +93,15 @@ type system and runtime.
 
 The engine has no notion of survival, death, health or money. Survival is the content of the
 demonstration pack `configs/default_curriculum`, written through the same door as any other pack
-(README; `docs/vision.md`, "The judge of success"). On a zero-dimensional stratum with one meter
-called `zyjkl`, an experiment is only two declarations: what it measures (`measures`) and what
-it calls done (the `terminals`, plus the level's step cap as a truncation).
+(README; `docs/vision.md`, "The judge of success"). [Transaction alerts](../../openspec/recovery/examples/transaction-alerts/)
+uses an aspatial stream with payments, no events, no authored ending and
+no measures. The time limit cuts the stream after 32 decisions.
 
-The level selects a [progress measure](../config-schemas/measures.md#measure-progress)
-or explicit `null`. Adaptive RND requires that selection and uses an absolute target
-and a window in the measure's units. A run can still select live transitions as its
-measure. A lethal bound is an authored failure terminal. The curriculum, evaluator
-and TensorBoard report [authored outcomes](../config-schemas/evaluation.md#episode-results).
+A level selects a directed [progress measure](../config-schemas/measures.md#measure-progress)
+or explicit `null`. Adaptive RND consumes only selected readings. A
+descriptive measure may have no direction. The curriculum, evaluator and
+TensorBoard report the [declared results](../config-schemas/evaluation.md#episode-results)
+alongside the duration and actual closure reason.
 
 ### 1.4 Agents, affordances and items as variable groups
 
@@ -136,7 +136,7 @@ How the example maps onto today's surfaces:
 | "a job" | An affordance whose `on_start` interaction writes `money`, with its price on `tiredness` as a `requires` conjunct and a leading command (since #121) | A spatial level must also place it in the arena |
 | "a bed" | An affordance that writes `tiredness` down | An `available_when` conjunct such as `time_in_window(tick, 9, 17)` uses the level's `day_length` (q32). |
 | what they are measuring | `measures` | The level can select a progress measure (§1.3) |
-| what "done" means | `terminals` (for example `health <= 0.0` as failure) | None |
+| what "done" means | `terminals` (for example `health <= 0.0` as a named stop) | None |
 
 The [declaration reference](../config-schemas/declarations.md) lists the required
 families. [VFS §0](VFS.md#0-what-vfs-is) shows the agent group's three members.
@@ -237,7 +237,7 @@ variable whose `writable_by` lacks `engine` is refused at compile, `UAC_STATIC_W
 A meter is an ordinary `agent`-scope stored `scalar` with declared `bounds`, read and written
 everywhere by its bare id. *Landed since (#121):* that is now all a meter is. The `bars` family is
 deleted and refused (`universe/declarations.py:23-29`, 00f971ec); depletion, recovery and
-cascades are authored `rules` writes, and a lethal bound is an authored failure terminal. The rest
+cascades are authored `rules` writes, and a lethal bound is an authored stop. The rest
 of this section describes 07b865072, where `bars` still added what made a variable a meter:
 passive, movement and interaction depletion, natural recovery, cascades to other meters, and
 which of its declared bounds is lethal. `resolve_meters` (`config/bars_v2_config.py`) joins the two; a `bars` entry
@@ -341,36 +341,38 @@ yield is declared. Each group repeats the same roster and supplies its scalar in
 The [current DTO](../../src/townlet/config/affordances_config.py) and
 [author guide](../config-schemas/affordances.md) describe the level declaration.
 
-### 4.7 Terminals: the only ending fact
+### 4.7 Facts and stopping
 
-An episode ends only when a terminal fires. A `terminals` declaration lists conditions, each an
-`id`, a boolean `when` and an `outcome` of `success` or `failure`. Lethal flags in `bars` lower to
-failure terminals named `<meter>_lethal_min`/`<meter>_lethal_max`, checked before the authored
-list (`universe/compilers/terminals.py:123-139`). *Landed since (#121):* `bars` is deleted, so
-every terminal is authored; the demonstration pack writes its lethal bounds as
-`energy_lethal_min` and `health_lethal_min` (`configs/default_curriculum/terminals.yaml`). Terminals run after every transition phase and
-expression evaluation, before rewards and observations (`environment/vectorized_env.py:1532-1536`).
-When several hold, all are reported and the first is recorded and paid. The level's step cap
-is a truncation, not a terminal: the learner bootstraps through it. Every authored terminal must
-be paid by at least one `kind: terminal` drive term (`value: '0.0'` to pay nothing). Reference:
-`docs/config-schemas/terminals.md`.
+[Events and stops](../config-schemas/terminals.md) share the successor
+after committed writes and profile evaluation. The compiler checks all
+named `conditions` and binds their IDs to the ordered `stops` list.
+The world evaluates each predicate once and retains all matches. The
+first matching stop wins even on the final allowed tick. Both lists may
+be empty. A report-only fact can remain true over many responses.
 
-Only test packs declare terminals (`configs/test/terminal_goal`, `check_wait`, `drive_recipes`,
-`meters_fixtures`). The demonstration levels end at a lethal meter bound or the step cap.
-*Landed since (#121):* the demonstration levels end on their authored terminals or the step cap.
+The step receipt includes world, episode sequence, local actor, decision
+tick, successor tick, matches and the selected stop. Reuse `event.id`,
+`rose.id` or `selected.id` in a drive or a final measure. For randomness,
+sample into a variable at the intended phase and share that reading.
 
-### 4.8 Drive (DAC) is a UAC surface
+An authored stop sets `done` and prevents bootstrapping. A time cap
+preserves the real successor observation and legal mask. External cuts
+and failed work cannot supply an outcome sample. Neither the selection
+of a stop nor a long duration implies a judgement.
 
-A level combines ordered `extrinsic` and `shaping` term lists from its `drive` with a
-curiosity term from `learner.intrinsic`. A term is a `when` gate and a `value` expression with a `kind`: `step` pays on
-every live transition no terminal ended; `terminal` pays on the transition its named terminal
-wins; `potential` (shaping only) pays `γ·Φ(s′) − Φ(s)`, with `Φ(s′) = 0` on any ending, and γ
-bound from the level's `learner.algorithm.gamma`. The intrinsic term is the curiosity provider's
-novelty times the runtime scale, `base_weight` and an authored `weight` expression. The compiler checks each term
-at its line and lowers the drive to the level's `reward_program`
-(`universe/compilers/rewards.py:549`); the runtime evaluates it once per step. Delivered reward
-is `extrinsic + intrinsic + shaping`, each logged. Reference: `docs/config-schemas/drive.md`;
-old reward strategies map to recipes in `docs/concepts-index.md`.
+### 4.8 Payment at the brain boundary
+
+[BAC](BAC.md) binds `brain.reward` to the effective `drive.id` at compile
+time and checks the program again on reload. UAC supplies committed state
+and facts. Ordinary terms and novelty independently choose every live
+transition or continuing play. A terminal term requires its named stop
+to win. A stop requires no payment. Potential terms use the learner's
+discount and zero the successor potential only on an authored terminal.
+
+The [drive](../config-schemas/drive.md) delivers a VFS expression over
+the realised extrinsic, intrinsic and shaping components and their
+combined subtotal. Adjustment, composition rounding and the learner's
+target transformation remain separate.
 
 A drive pays the agent. A filtered reduction such as
 `mean_over(health, where: alive, empty: 0.0)` calculates one value within a world.
@@ -386,15 +388,18 @@ experiment can measure a variable across worlds outside the simulation
 
 An effect is a timed behaviour attached to a scope entity. The pack-scope `effects` catalog
 declares each effect's `id`, `scope` (`global`, `agent`, `item` or `affordance`), `duration`,
-`reapply_policy` (`stack`, `renew`, `merge`, `replace`), `observable`, and four command pipelines:
-`on_spawn`, `on_tick`, `on_despawn` (natural expiry) and `on_interrupt` (a `replace` or `merge`
-reapplication). A required `max_active_effects` gives the per-scope budget of concurrent
+`reapply_policy` (`stack`, `renew`, `merge`, `replace`), `observable`,
+[`subject_disclosure`](../config-schemas/effects.md#subject_disclosure-required)
+and four command pipelines. These are `on_spawn`, `on_tick`, `on_despawn`
+(natural expiry) and `on_interrupt` (replacement, merging or explicit
+interruption). A required `max_active_effects` gives the per-scope budget of concurrent
 instances one scope entity may carry; it is required when any effect is declared and refused
 when none is (`config/effects_config.py:302-362`). *Landed since (#125):* it is capped at 64 per
 scope, `CONFIG_LIMIT_EXCEEDED` (`universe/validation/limits.py:27, 74-79`, 00f971ec).
 
 The command language (one kind per node, every field of that kind authored) is shared with
 affordance interactions and item hooks. It includes `modify`/`value`, `spawn_effect`,
+[`interrupt_effect`](../config-schemas/effects.md#interrupt_effect-command),
 `spawn_item`, `remove_item`,
 `if`/`then`/`else`, `switch`/`cases`/`default`, `for_each`/`do`, `parallel`, `delay`/`do` and
 `sample` (`config/effects_config.py:95-160`). Commands are checked as expressions at compile
@@ -414,6 +419,10 @@ In 0.2.1, [effect duration](../config-schemas/effects.md#duration) accepts a pos
 integer tick count or an expression. An admitted spawn evaluates the expression once in
 the target's world, using the incoming intensity, before any hook runs. A renewal samples
 again and resets both total and remaining ticks. A merge keeps the running timer.
+Explicit interruption selects the oldest, newest or all matching instances
+on a single subject. It releases the selection before running hooks in creation
+order. Independently scheduled work has its own lifetime. A live item binding
+includes the generation, even after the queue has released a batch for execution.
 When a catalog contains an expression, each compact effect row carries the instance's
 encoded total. The layout hash includes this extra field. The network reads the same
 duration feature as for a literal, and catalogs of literals retain their compact layout.
@@ -561,7 +570,7 @@ removed in #121 or the 0.2.1 integration. Each row records its replacement.
 | ~~`costs_per_tick` keys are not checked at the semantic stage~~ | only `costs` is checked at `semantics.py:840`; the token-spec builder appears to refuse an unknown meter later (`universe/dto/token_spec.py:1529-1531`) *(inferred, not run)* | *Landed since (#121):* `costs_per_tick` is deleted; a command's target is checked like any write |
 | ~~Opening hours assume a 24-tick day~~ | hours are `0..23`/`1..28` (`config/affordances_v2_config.py:40-41`); refused unless the day period is 24 (`universe/validation/semantics.py:472-505`); 24 hour lanes in the token (`universe/dto/token_spec.py:393`) | *Landed since (#121):* `opening_hours` and the hour lanes are deleted; hours are an `available_when` conjunct over a clock variable |
 | ~~`time_in_window` assumes 24 ticks~~ | [Clock declarations](../config-schemas/declarations.md#level-settings) | The active level supplies the period in 0.2.1 (q32). |
-| Multi-tick interactions need the day clock (triage of the Gemini review, 11 Dec 2026) | `universe/validation/semantics.py:695-719` refuses any `interaction_type: multi_tick` affordance (`MULTI_TICK_REQUIRES_TEMPORAL`) unless `stratum.temporal_support: enabled` and `active_temporal: true`; `environment/action_executor.py:213` falls back to instant resolution otherwise | A bed that takes three ticks needs a 24-tick day switched on, though progress only needs the tick count. Still true at 00f971ec (`universe/validation/semantics.py:611-634`) |
+| ~~Multi-tick interactions need the day clock~~ | [Elapsed interactions](../config-schemas/affordances.md#restarting-a-three-tick-interaction) | Consecutive successful attempts advance elapsed work. Only calendar operations need a day length. |
 | ~~Cascades fire only below a threshold capped at 1~~ (triage of the Gemini review, 11 Dec 2026) | `config/bars_v2_config.py:131` (`threshold` in `[0, 1]`); lowered as `source < threshold` on the raw value (`vfs/vtc.py:2908`) | "Too tired hurts health" (above a threshold) and any meter with bounds beyond `[0, 1]` cannot be written as a cascade; a rule can. *Landed since (#121):* every cascade is a rule |
 | Access actors are only `engine` and `agent` | `vfs/registry.py:1080-1083` | No role-based visibility |
 | ~~Hidden defaults on affordances~~ | `costs` and `costs_per_tick` use `default_factory=dict` (`config/affordances_v2_config.py:96-103`); `opening_hours.schedule` uses `default_factory=list` (line 58); the file is blanket-waived in `.defaults-whitelist.txt:134` | Omitting a cost silently means "no cost", against the no-defaults rule. *Landed since (#121):* the fields are gone. The file is still blanket-waived (`.defaults-whitelist.txt:133`, 00f971ec) |

@@ -1,5 +1,6 @@
 ---
 brain:
+  reward: reward
   description: L2 token-set regression cell, feedforward with mean aggregation
   encoder:
     item_join: coordinates

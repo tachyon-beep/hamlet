@@ -30,6 +30,7 @@ EFFECT = {
     "duration": 3,
     "reapply_policy": "renew",
     "observable": True,
+    "subject_disclosure": None,
     "on_spawn": [],
     "on_tick": [],
     "on_despawn": [],

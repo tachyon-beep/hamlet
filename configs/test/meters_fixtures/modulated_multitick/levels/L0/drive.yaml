@@ -1,6 +1,9 @@
 # Meters fixture: REST is a three-tick interaction with a per-tick cost and per-tick and completion effects, scaled by a mood modulation (threshold 0.5); JOY refills mood and money so REST runs on both sides of the threshold.
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: alive, kind: step, when: 'true', value: energy}
-  - {id: energy_lethal_min_pay, kind: terminal, terminal: energy_lethal_min, when: "true", value: "0.0"}
+  - {id: alive, kind: step, eligibility: continuing, weight: "1.0", when: 'true', value: energy}
+  - {id: energy_lethal_min_pay, kind: terminal, weight: "1.0", terminal: energy_lethal_min, when: "true", value: "0.0"}
   shaping: []

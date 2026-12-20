@@ -289,6 +289,13 @@ class NormalizationSpec(BaseModel):
                 return as_float
         return period
 
+    def integer_period(self) -> int:
+        """Period needed for exact int64 reduction before a cyclical publication."""
+        period = self.period
+        if self.kind != "cyclical_sin_cos" or period is None or not 0 < period < 1 << 63 or int(period) != period:
+            raise ValueError("An exposed int requires cyclical_sin_cos with a positive int64 period")
+        return int(period)
+
     @model_validator(mode="after")
     def validate_normalization_params(self) -> NormalizationSpec:
         """Validate that each kind carries its own parameters, and only those."""
@@ -601,8 +608,12 @@ class VariableDef(BaseModel):
             return self
         if not is_int64_literal(self.default):
             raise ValueError(f"Variable '{self.id}' requires an int64 integer literal as its default")
-        if self.scope == VariableScope.ITEM or self.exposed_to or self.normalization is not None:
-            raise ValueError(f"Variable '{self.id}' requires int64 storage. The item arena and direct observations use float32.")
+        if self.scope == VariableScope.ITEM:
+            raise ValueError(f"Variable '{self.id}' requires int64 storage. The item arena uses float32.")
+        if self.exposed_to or self.normalization is not None:
+            if not self.exposed_to or self.normalization is None or self.scope not in (VariableScope.AGENT, VariableScope.GLOBAL):
+                raise ValueError(f"Variable '{self.id}' requires a global or agent int64 cyclical publication.")
+            self.normalization.integer_period()
         if any(field is not None for field in (self.dims, self.shape, self.initial_value_mode, self.initial_value_params)):
             raise ValueError(f"Variable '{self.id}' stores one int64. It takes no dims, shape or initializer mode or parameters.")
         return self

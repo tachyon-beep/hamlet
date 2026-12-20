@@ -41,12 +41,13 @@ def test_canonical_components_survival_and_reason_are_persisted_as_real_events(t
     agents = [
         {
             "agent_id": "lane-0",
-            "survival_time": 2,
+            "live_transitions": 2,
             "completion_reason": "authored_terminal",
             "total_reward": 5.0,
             "extrinsic_reward": 2.0,
             "intrinsic_reward": 1.0,
             "shaping_reward": 2.0,
+            "adjustment_reward": 0.0,
             "composition_reward": 0.0,
             "curriculum_stage": 0,
             "epsilon": 0.0,
@@ -54,12 +55,13 @@ def test_canonical_components_survival_and_reason_are_persisted_as_real_events(t
         },
         {
             "agent_id": "lane-1",
-            "survival_time": 5,
+            "live_transitions": 5,
             "completion_reason": "budget",
             "total_reward": 0.0,
             "extrinsic_reward": 0.0,
             "intrinsic_reward": 0.0,
             "shaping_reward": 0.0,
+            "adjustment_reward": 0.0,
             "composition_reward": 0.0,
             "curriculum_stage": 0,
             "epsilon": 0.0,
@@ -72,13 +74,13 @@ def test_canonical_components_survival_and_reason_are_persisted_as_real_events(t
     for data in agents:
         prefix = data["agent_id"]
         for suffix, field in (
-            ("Survival_Time", "survival_time"),
+            ("Live_Transitions", "live_transitions"),
             ("Total_Reward", "total_reward"),
             ("Extrinsic_Reward", "extrinsic_reward"),
             ("Intrinsic_Reward", "intrinsic_reward"),
             ("Shaping_Reward", "shaping_reward"),
         ):
-            dtype = DT_INT64 if field == "survival_time" else DT_DOUBLE
+            dtype = DT_INT64 if field == "live_transitions" else DT_DOUBLE
             [(step, value)] = _chart_readings(events, f"{prefix}/Episode/{suffix}", dtype=dtype)
             assert step == 10
             assert value == (data[field] if dtype == DT_INT64 else pytest.approx(data[field]))
@@ -93,12 +95,13 @@ def test_bad_later_episode_row_writes_no_scalar_or_reason_events(tmp_path: Path)
     directory = tmp_path / "events"
     good = {
         "agent_id": "lane-0",
-        "survival_time": 2,
+        "live_transitions": 2,
         "completion_reason": "cap",
         "total_reward": 1.0,
         "extrinsic_reward": 0.5,
         "intrinsic_reward": 0.5,
         "shaping_reward": 0.0,
+        "adjustment_reward": 0.0,
         "composition_reward": 0.0,
         "curriculum_stage": 0,
         "epsilon": 0.0,
@@ -150,11 +153,12 @@ class TestTensorBoardLoggerBasic:
         # Log some data
         logger.log_episode(
             episode=1,
-            survival_time=100,
+            live_transitions=100,
             total_reward=50.0,
             extrinsic_reward=50.0,
             intrinsic_reward=0.0,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             curriculum_stage=1,
             epsilon=0.0,
@@ -171,11 +175,12 @@ class TestTensorBoardLoggerBasic:
 
         logger.log_episode(
             episode=1,
-            survival_time=100,
+            live_transitions=100,
             total_reward=50.0,
             extrinsic_reward=50.0,
             intrinsic_reward=0.0,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             curriculum_stage=1,
             epsilon=0.0,
@@ -206,11 +211,12 @@ class TestContextManager:
         with TensorBoardLogger(segment=0, log_dir=log_dir, flush_every=10) as logger:
             logger.log_episode(
                 episode=1,
-                survival_time=100,
+                live_transitions=100,
                 total_reward=50.0,
                 extrinsic_reward=50.0,
                 intrinsic_reward=0.0,
                 shaping_reward=0.0,
+                adjustment_reward=0.0,
                 composition_reward=0.0,
                 curriculum_stage=1,
                 epsilon=0.0,
@@ -229,11 +235,12 @@ class TestContextManager:
             with TensorBoardLogger(segment=0, log_dir=log_dir, flush_every=10) as logger:
                 logger.log_episode(
                     episode=1,
-                    survival_time=100,
+                    live_transitions=100,
                     total_reward=50.0,
                     extrinsic_reward=50.0,
                     intrinsic_reward=0.0,
                     shaping_reward=0.0,
+                    adjustment_reward=0.0,
                     composition_reward=0.0,
                     curriculum_stage=1,
                     epsilon=0.0,
@@ -256,7 +263,7 @@ class TestEpisodeLogging:
 
         logger.log_episode(
             episode=10,
-            survival_time=150,
+            live_transitions=150,
             total_reward=75.5,
             extrinsic_reward=50.0,
             intrinsic_reward=25.5,
@@ -264,6 +271,7 @@ class TestEpisodeLogging:
             epsilon=0.5,
             intrinsic_weight=0.8,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             agent_id="agent_0",
         )
@@ -279,12 +287,13 @@ class TestEpisodeLogging:
         # Log episode with non-zero total_reward
         logger.log_episode(
             episode=10,
-            survival_time=150,
+            live_transitions=150,
             total_reward=100.0,
             extrinsic_reward=60.0,
             intrinsic_reward=40.0,
             curriculum_stage=2,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             epsilon=0.0,
             intrinsic_weight=0.0,
@@ -303,11 +312,12 @@ class TestEpisodeLogging:
         # Log episode with zero total_reward
         logger.log_episode(
             episode=10,
-            survival_time=5,
+            live_transitions=5,
             total_reward=0.0,
             extrinsic_reward=0.0,
             intrinsic_reward=0.0,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             curriculum_stage=1,
             epsilon=0.0,
@@ -333,11 +343,12 @@ class TestEpisodeLogging:
         # Log 2 episodes - should not flush
         logger.log_episode(
             episode=1,
-            survival_time=100,
+            live_transitions=100,
             total_reward=50.0,
             extrinsic_reward=50.0,
             intrinsic_reward=0.0,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             curriculum_stage=1,
             epsilon=0.0,
@@ -346,11 +357,12 @@ class TestEpisodeLogging:
         )
         logger.log_episode(
             episode=2,
-            survival_time=100,
+            live_transitions=100,
             total_reward=50.0,
             extrinsic_reward=50.0,
             intrinsic_reward=0.0,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             curriculum_stage=1,
             epsilon=0.0,
@@ -364,11 +376,12 @@ class TestEpisodeLogging:
         # Log 3rd episode - should trigger flush
         logger.log_episode(
             episode=3,
-            survival_time=100,
+            live_transitions=100,
             total_reward=50.0,
             extrinsic_reward=50.0,
             intrinsic_reward=0.0,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             curriculum_stage=1,
             epsilon=0.0,
@@ -388,12 +401,13 @@ class TestEpisodeLogging:
 
         logger.log_episode(
             episode=10,
-            survival_time=150,
+            live_transitions=150,
             total_reward=75.5,
             agent_id="agent_42",
             extrinsic_reward=75.5,
             intrinsic_reward=0.0,
             shaping_reward=0.0,
+            adjustment_reward=0.0,
             composition_reward=0.0,
             curriculum_stage=1,
             epsilon=0.0,
@@ -412,11 +426,12 @@ class TestEpisodeLogging:
         agents_data = [
             {
                 "agent_id": "agent_0",
-                "survival_time": 100,
+                "live_transitions": 100,
                 "total_reward": 50.0,
                 "extrinsic_reward": 30.0,
                 "intrinsic_reward": 20.0,
                 "shaping_reward": 0.0,
+                "adjustment_reward": 0.0,
                 "composition_reward": 0.0,
                 "completion_reason": "cap",
                 "curriculum_stage": 2,
@@ -425,11 +440,12 @@ class TestEpisodeLogging:
             },
             {
                 "agent_id": "agent_1",
-                "survival_time": 150,
+                "live_transitions": 150,
                 "total_reward": 75.0,
                 "extrinsic_reward": 45.0,
                 "intrinsic_reward": 30.0,
                 "shaping_reward": 0.0,
+                "adjustment_reward": 0.0,
                 "composition_reward": 0.0,
                 "completion_reason": "cap",
                 "curriculum_stage": 3,
@@ -438,11 +454,12 @@ class TestEpisodeLogging:
             },
             {
                 "agent_id": "agent_2",
-                "survival_time": 80,
+                "live_transitions": 80,
                 "total_reward": 40.0,
                 "extrinsic_reward": 25.0,
                 "intrinsic_reward": 15.0,
                 "shaping_reward": 0.0,
+                "adjustment_reward": 0.0,
                 "composition_reward": 0.0,
                 "completion_reason": "authored_terminal",
                 "curriculum_stage": 1,
@@ -463,7 +480,7 @@ class TestEpisodeLogging:
         """Canonical multi-agent episodes reject absent lifecycle and reward fields."""
         with TensorBoardLogger(tmp_path / "logs", segment=0, flush_every=10) as logger:
             with pytest.raises(ValueError, match="total_reward"):
-                logger.log_multi_agent_episode(50, [{"agent_id": "agent_0", "survival_time": 100}])
+                logger.log_multi_agent_episode(50, [{"agent_id": "agent_0", "live_transitions": 100}])
             assert logger.episodes_logged == 0
 
 

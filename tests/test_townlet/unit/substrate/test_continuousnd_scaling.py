@@ -149,13 +149,17 @@ def test_continuousnd_batch_movement_7d():
     assert torch.allclose(new_positions[4], torch.tensor([9.0] * 7))  # Moved back from boundary
 
 
-def test_continuousnd_exceeds_max_dimensions():
-    """Test that >100D raises error."""
-    with pytest.raises(ValueError, match="dimension count.*exceeds limit"):
-        ContinuousNDSubstrate(
+def test_continuousnd_moves_above_the_old_hundred_axis_ceiling():
+    with pytest.warns(UserWarning, match="101 dimensions"):
+        substrate = ContinuousNDSubstrate(
             bounds=[(0.0, 1.0)] * 101,
             boundary="clamp",
             movement_delta=0.01,
             interaction_radius=0.1,
             distance_metric="euclidean",
         )
+    origin = torch.zeros((1, 101))
+    action = torch.zeros_like(origin)
+    action[:, -1] = 1.0
+    moved = substrate.apply_movement(origin, action)
+    torch.testing.assert_close(moved, 0.01 * action)

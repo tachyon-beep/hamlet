@@ -72,7 +72,7 @@ class TestAgentRuntimeRegistrySnapshots:
 
         assert snapshot == {
             "agent_id": "agent_7",
-            "survival_time": 12,
+            "live_transitions": 12,
             "curriculum_stage": 4,
             "epsilon": pytest.approx(0.1),
             "intrinsic_weight": pytest.approx(0.33),

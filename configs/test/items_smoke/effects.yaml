@@ -10,6 +10,7 @@ effects:
       duration: 10
       reapply_policy: renew
       observable: true
+      subject_disclosure: visible
 
       on_spawn: []
 
@@ -26,6 +27,7 @@ effects:
       duration: 5
       reapply_policy: stack
       observable: true
+      subject_disclosure: visible
 
       on_spawn:
         - modify: item.condition
@@ -42,6 +44,7 @@ effects:
       duration: 1
       reapply_policy: replace
       observable: true
+      subject_disclosure: visible
 
       on_spawn:
         - modify: item.condition
@@ -58,6 +61,7 @@ effects:
       duration: 15
       reapply_policy: renew
       observable: true
+      subject_disclosure: visible
 
       on_spawn: []
 

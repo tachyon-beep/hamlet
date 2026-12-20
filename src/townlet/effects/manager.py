@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import torch
 
@@ -17,7 +18,7 @@ if TYPE_CHECKING:
     from townlet.vfs.random_draws import VFSWorldContext
 
 from townlet.config.effects_config import EffectScope
-from townlet.effects.admission import EffectAdmissionSnapshot
+from townlet.effects.admission import EffectAdmissionError, EffectAdmissionSnapshot
 from townlet.effects.collections import COLLECTION_RESOLVERS
 from townlet.effects.scheduler import EffectInstanceId, Scheduler
 from townlet.effects.schema import CommandNode, CommandType
@@ -61,6 +62,7 @@ class ActiveEffect:
     effect_id: str  # Reference to catalog definition
     instance_id: EffectInstanceId
     target_entity_id: int  # What it's attached to (agent/item/affordance index)
+    item_instance_id: int | None  # A live item's generation. A raw engine row has no generation.
     scope: EffectScope  # Where it lives (global/agent/item/affordance)
     # The one world it lives in (S1: the batch is independent single-agent worlds). It
     # reads and writes only this world; see EffectManager.spawn_effect for the rule.
@@ -160,6 +162,7 @@ class EffectManager:
         self.scheduler = scheduler
         self.current_step = 0  # Track environment step
         self._admission_transaction_active = False
+        self._interrupting: set[EffectInstanceId] = set()
         # The effects whose on_spawn is running, outermost first: a cascade that reaches the
         # depth limit is reported by the chain that reached it.
         self._spawn_chain: list[str] = []
@@ -243,6 +246,22 @@ class EffectManager:
             pipelines.append(effect_def.on_interrupt)
             if effect_def.reapply_policy == "replace":
                 pipelines.append(effect_def.on_spawn)
+        with self._admission(pipelines, vfs_registry, item_manager):
+            return self._spawn_effect(
+                effect_id,
+                target_entity_id,
+                world,
+                intensity,
+                current_step,
+                vfs_registry,
+                spawn_depth,
+                item_manager,
+                _Spatial(agent_positions, affordance_layout, substrate),
+            )
+
+    @contextmanager
+    def _admission(self, pipelines: Sequence[Sequence[CommandNode]], vfs_registry: Any | None, item_manager: Any | None) -> Iterator[None]:
+        """Stage at most one rollback snapshot per cascade when preflight alone cannot decide it."""
         owns_transaction = (
             not self._admission_transaction_active
             and self.command_executor is not None
@@ -263,18 +282,8 @@ class EffectManager:
             )
             self._admission_transaction_active = True
         try:
-            return self._spawn_effect(
-                effect_id,
-                target_entity_id,
-                world,
-                intensity,
-                current_step,
-                vfs_registry,
-                spawn_depth,
-                item_manager,
-                _Spatial(agent_positions, affordance_layout, substrate),
-            )
-        except PermissionError:
+            yield
+        except PermissionError, EffectAdmissionError:
             if snapshot is not None:
                 snapshot.restore()
             raise
@@ -290,7 +299,7 @@ class EffectManager:
         can bind a fresh instance. Delayed blocks have their own execution time.
         """
         for command in commands:
-            if command.type == CommandType.SPAWN_EFFECT:
+            if command.type in (CommandType.SPAWN_EFFECT, CommandType.INTERRUPT_EFFECT, CommandType.INSERT, CommandType.DISCARD):
                 return True
             if command.type == CommandType.SPAWN_ITEM and command.body:
                 return True
@@ -315,11 +324,20 @@ class EffectManager:
             entity_world = int(target_entity_id)
         elif scope is EffectScope.ITEM:
             if vfs_registry is None:
+                if target_entity_id < 0:
+                    raise EffectAdmissionError(f"Item row {target_entity_id} is outside the arena")
                 if world is None:
                     raise ValueError("An item-scoped effect needs the VFS registry (or world=) to find its item's world")
                 return int(world)
             entity_world = vfs_registry.item_world(int(target_entity_id))
         else:
+            if scope is EffectScope.AFFORDANCE:
+                if target_entity_id < 0:
+                    raise EffectAdmissionError(f"Affordance row {target_entity_id} is outside the world's roster")
+                if vfs_registry is not None and target_entity_id >= vfs_registry.num_affordances:
+                    raise EffectAdmissionError(
+                        f"Affordance row {target_entity_id} is outside the declared roster [0, {vfs_registry.num_affordances})"
+                    )
             if world is None:
                 raise ValueError(
                     f"A {scope.value}-scoped effect lives in the world whose event spawned it; spawn it with world= "
@@ -361,6 +379,84 @@ class EffectManager:
             return self.item_effects
         return self.affordance_effects
 
+    @staticmethod
+    def _item_generation(scope: EffectScope, target: int, world: int, manager: Any | None) -> int | None:
+        if scope == EffectScope.ITEM:
+            from townlet.items.manager import ItemManager
+
+            if isinstance(manager, ItemManager):
+                item = manager.item_at_row(target)
+                if item is None or manager.world_of(item) != world:
+                    raise ValueError(f"Expected a live item at row {target} in world {world}")
+                return item.instance_id
+        return None
+
+    def interrupt_effect(
+        self,
+        effect_id: str,
+        target: int,
+        *,
+        context: ExecutionContext,
+        which: Literal["oldest", "newest", "all"],
+        if_absent: Literal["ignore", "error"],
+    ) -> None:
+        """Select once in creation order. Retire every selected instance before calling its hooks."""
+        definition = self.catalog.effects[effect_id]
+        scope = EffectScope(definition.scope)
+        world = self.effect_world(scope, target, world=context.world_row(), vfs_registry=context.vfs_registry)
+        self._check_world(world)
+        key = self._scope_key(scope, target, world)
+        generation = self._item_generation(scope, target, world, context.item_manager)
+        occupants = self._store(scope).get(key)
+        selected = []
+        if occupants:
+            selected = [
+                effect
+                for effect in occupants
+                if effect.effect_id == effect_id
+                and effect.item_instance_id == generation
+                and effect.duration_remaining > 0
+                and effect.instance_id not in self._interrupting
+            ]
+        if not selected:
+            if if_absent == "error":
+                raise EffectAdmissionError(f"interrupt_effect {effect_id!r} found no live instance on {scope.value} {key} in world {world}")
+            return
+        if which == "oldest":
+            selected = selected[:1]
+        elif which == "newest":
+            selected = selected[-1:]
+
+        hooks = definition.on_interrupt
+        contexts = []
+        if hooks:
+            if self.command_executor is None:
+                raise RuntimeError("interrupt_effect requires a command executor for on_interrupt")
+            spatial = _Spatial(context.agent_positions, context.affordance_layout, context.substrate)
+            for effect in selected:
+                hook = self._lifecycle_context(
+                    effect,
+                    vfs_registry=context.vfs_registry,
+                    item_manager=context.item_manager,
+                    spawn_depth=context.spawn_depth + 1,
+                    current_tick=context.current_tick,
+                    spatial=spatial,
+                    interrupt_reason="interrupt_effect",
+                    effect_ending=True,
+                    write_mask=context.write_mask,
+                )
+                self.command_executor.preflight_commands(hooks, hook)
+                contexts.append(hook)
+        with self._admission((hooks,), context.vfs_registry, context.item_manager):
+            assert occupants is not None
+            instances = frozenset(effect.instance_id for effect in selected)
+            occupants[:] = [effect for effect in occupants if effect.instance_id not in instances]
+            self.scheduler.cancel_effect_instances(instances)
+            for hook in contexts:
+                assert self.command_executor is not None
+                if hook.bound_item_is_live():
+                    self.command_executor.execute_commands(hooks, hook)
+
     def _spawn_effect(
         self,
         effect_id: str,
@@ -379,9 +475,12 @@ class EffectManager:
         intensity = require_float32(intensity, field=f"effect {effect_id!r} intensity")
         effect_index = self.catalog.get_effect_index(effect_id)
         observable = effect_def.observable
+        item_instance_id = self._item_generation(scope, target_entity_id, world, item_manager)
 
         # Check for existing effect on same target (in the same world)
         existing = self._find_existing(effect_id, self._scope_key(scope, target_entity_id, world), scope)
+        if existing is not None and existing.item_instance_id != item_instance_id:
+            raise ValueError(f"Effect {effect_id!r} cannot transfer to a replacement at item row {target_entity_id}")
 
         merging = existing is not None and effect_def.reapply_policy == "merge"
         renewing = existing is not None and effect_def.reapply_policy == "renew"
@@ -445,6 +544,7 @@ class EffectManager:
                 effect_id=effect_id,
                 instance_id=(self.world_ids[world], self.next_instance_ids[world]),
                 target_entity_id=target_entity_id,
+                item_instance_id=item_instance_id,
                 scope=scope,
                 world=world,
                 intensity=intensity,
@@ -464,7 +564,12 @@ class EffectManager:
             self._cancel_scheduled_for_effect(existing)
 
         if interrupt_context is not None and self.command_executor is not None:
-            self.command_executor.execute_commands(effect_def.on_interrupt, interrupt_context)
+            assert existing is not None
+            self._interrupting.add(existing.instance_id)
+            try:
+                self.command_executor.execute_commands(effect_def.on_interrupt, interrupt_context)
+            finally:
+                self._interrupting.discard(existing.instance_id)
             if not interrupt_context.bound_item_is_live():
                 return None
         if merging:

@@ -20,9 +20,13 @@ build spec. Rulings made after it was written supersede it where they differ (de
   when none), replacing §3.1's per-entity list.
 - **Item join, §2.4 (q53a, built in 0.2.1).** Use `item_slot` on an item token to match
   `owner_slot` on that item's state rows. The item's `owner_slot` describes its holder.
+- **Effect association (token 2.2).** An effect can publish an authorised
+  [subject coordinate](../config-schemas/effects.md#subject_disclosure-required)
+  for a visible item or affordance. Each world has its own association.
 - **Structure (q30, built in 0.2.1).** The per-cell examples below predate
   [blocked regions](../architecture/STRATA.md#74-walls-and-the-structure-token). A learned
-  region identity is keyed by the complete set of cells.
+  whole-region identity is keyed by the complete set of cells. With
+  `structure_disclosure: local`, learned keys identify the order of visible fragments.
 
 Pin: `/home/john/hamlet/.claude/worktrees/id-design` at `edae10bd2d3`. v1 and v2 are unchanged
 and are cited here only for evidence tables. The dated updates take precedence.

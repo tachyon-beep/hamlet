@@ -118,6 +118,7 @@ def _effect(effect_id: str, on_spawn: list[dict[str, Any]], on_tick: list[dict[s
         "duration": 10,
         "reapply_policy": "renew",
         "observable": False,
+        "subject_disclosure": None,
         "on_spawn": on_spawn,
         "on_tick": on_tick,
         "on_despawn": [],
@@ -197,7 +198,7 @@ def _pack(root: Path, function: str) -> Path:
         # The pack's terminal terms stay: each authored terminal (the meters' lethal ones) is paid.
         lambda p: p["drive"].update(
             extrinsic=[
-                {"id": "distance", "kind": "step", "when": "true", "value": value},
+                {"weight": "1.0", "eligibility": "continuing", "id": "distance", "kind": "step", "when": "true", "value": value},
                 *(term for term in p["drive"]["extrinsic"] if term["kind"] == "terminal"),
             ],
             shaping=[{"id": "potential", "kind": "potential", "value": value}],

@@ -1,5 +1,5 @@
 terminals:
+  stops: [rich]
   conditions:
   - id: rich
     when: money >= 16.0
-    outcome: success

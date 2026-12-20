@@ -33,13 +33,14 @@ import math
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from dataclasses import field as dataclass_field
+from functools import lru_cache
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, Literal, get_args
 
 from townlet.config.affordances_config import AffordanceParamConfig
 from townlet.config.effects_config import EffectScope, ReapplyPolicy
 from townlet.config.interaction_type import InteractionType
-from townlet.config.stratum_config import MAX_POSITION_RANK
+from townlet.config.stratum_config import BASE_POSITION_WIDTH
 from townlet.numeric import require_float32
 from townlet.universe.dto.group_table import GROUP_KINDS, GroupTable
 from townlet.universe.error_codes import ErrorCode
@@ -106,14 +107,12 @@ class TokenSpecRefusalError(ValueError):
 
 
 _EFFECTS_SUBJECT: Final = TokenSubject("effects", None, None)
-_STRATUM_SUBJECT: Final = TokenSubject("stratum", None, None)
 
 
 # --------------------------------------------------------------------------- engine constants
 
-#: Position payloads pad to MAX_POSITION_RANK, with a rank feature (spec §1). It is defined once,
-#: in the stratum DTO (`config/stratum_config.py`), whose `gridnd`/`continuousnd` rank bound it
-#: is, so a substrate of a larger rank refuses at parse; raising it breaks checkpoints.
+#: Spatial payloads pad to BASE_POSITION_WIDTH or the level's rank, whichever
+#: is greater. Variable element coordinates describe an independent VFS shape.
 
 #: Value sub-block width. Scalar kinds use lane 0; ``cyclical_sin_cos`` lands sin/cos in lanes
 #: 0–1 of ONE token (spec §1 width rule). A width-used feature accompanies the lanes.
@@ -149,8 +148,8 @@ TOKEN_TYPE_FILLER_KIND: Final[Mapping[str, FillerKind]] = {
     "structure": "static",
 }
 
-# 2.1 gives each wall region visible geometry and each item its own join key.
-ENCODING_VERSION: Final[str] = "token-2.1"
+# 2.2 binds effect subjects per world and permits position blocks wider than eight axes.
+ENCODING_VERSION: Final[str] = "token-2.2"
 TOKEN_TRANSPORT_VERSION: Final[str] = "compact-1"
 
 # --------------------------------------------------------------------------- vocabularies (read, not written)
@@ -307,9 +306,9 @@ def _check_normalization_float32(subject: TokenSubject, spec: NormalizationSpec)
         require_float32(spec.threshold, field=f"{subject.display} binary threshold")
 
 
-def position_features(prefix: str, *, with_rank: bool) -> tuple[str, ...]:
-    """Position block feature names: MAX_POSITION_RANK coordinates (+ rank feature)."""
-    names = tuple(f"{prefix}_{i}" for i in range(MAX_POSITION_RANK))
+def position_features(prefix: str, *, with_rank: bool, width: int) -> tuple[str, ...]:
+    """Name the declared coordinate lanes and optional rank feature."""
+    names = tuple(f"{prefix}_{i}" for i in range(width))
     if with_rank:
         return names + (f"{prefix}_rank",)
     return names
@@ -317,14 +316,14 @@ def position_features(prefix: str, *, with_rank: bool) -> tuple[str, ...]:
 
 def element_coordinate_block(shape: tuple[int, ...], element_index: int) -> tuple[float, ...]:
     """Return one variable element's padded row-major coordinates and normalized rank."""
-    if len(shape) > MAX_POSITION_RANK:
-        raise ValueError(f"Variable element rank {len(shape)} exceeds MAX_POSITION_RANK={MAX_POSITION_RANK}")
+    if len(shape) > BASE_POSITION_WIDTH:
+        raise ValueError(f"Variable element rank {len(shape)} exceeds BASE_POSITION_WIDTH={BASE_POSITION_WIDTH}")
     element_count = 1
     if shape:
         element_count = math.prod(shape)
     if isinstance(element_index, bool) or not isinstance(element_index, int) or not 0 <= element_index < element_count:
         raise ValueError(f"element_index must be an integer within [0, {element_count}), got {element_index!r}")
-    coords = [0.0] * MAX_POSITION_RANK
+    coords = [0.0] * BASE_POSITION_WIDTH
     if shape:
         stride = element_count
         for axis, dim in enumerate(shape):
@@ -333,7 +332,7 @@ def element_coordinate_block(shape: tuple[int, ...], element_index: int) -> tupl
             stride //= dim
             axis_index = (element_index // stride) % dim
             coords[axis] = axis_index / max(dim - 1, 1)
-    return _float32_tuple((*coords, len(shape) / MAX_POSITION_RANK), field="variable element coordinate block")
+    return _float32_tuple((*coords, len(shape) / BASE_POSITION_WIDTH), field="variable element coordinate block")
 
 
 VALUE_BLOCK_FEATURES: Final[tuple[str, ...]] = tuple(f"value_{i}" for i in range(VALUE_BLOCK_WIDTH)) + ("value_width_used",)
@@ -346,33 +345,40 @@ AFFORDANCE_DURATION_FEATURES: Final[tuple[str, ...]] = ("duration_applicable", "
 #: positions and visibility are dynamic and excluded.
 AFFORDANCE_SIGNATURE_WIDTH: Final[int] = len(INTERACTION_TYPE_VOCABULARY) + len(AFFORDANCE_DURATION_FEATURES)
 
-#: Per-type payload schema: feature names in order. Presence is NOT a payload feature — it
-#: leads every serialized row (spec §1 "presence is explicit"). Width is fixed per type across
-#: all universes (spec §1 first invariant); entity variation goes into token count.
-PAYLOAD_SCHEMAS: Final[Mapping[str, tuple[str, ...]]] = {
-    "self": position_features("position", with_rank=True) + position_features("velocity", with_rank=False),
-    "affordance": (
-        tuple(f"interaction_type_{t}" for t in INTERACTION_TYPE_VOCABULARY)
-        + AFFORDANCE_DURATION_FEATURES
-        + position_features("position", with_rank=True)
-        + position_features("egocentric", with_rank=False)
-    ),
-    "agent": position_features("position", with_rank=True) + position_features("egocentric", with_rank=False),
-    "item": (
-        position_features("position", with_rank=True)
-        + position_features("egocentric", with_rank=False)
-        + ("carried", "item_slot", "owner_slot", "owner_slot_applicable")
-    ),
-    "effect": EFFECT_STATIC_FEATURES + ("remaining_fraction", "live_intensity", "owner_slot", "owner_slot_applicable"),
-    "variable_element": position_features("position", with_rank=True) + VALUE_BLOCK_FEATURES + DESCRIPTOR_BLOCK_FEATURES,
-    "structure": (
-        position_features("position", with_rank=True)
-        + position_features("egocentric", with_rank=False)
-        + position_features("extent_min", with_rank=False)
-        + position_features("extent_max", with_rank=False)
-        + ("log_visible_cells",)
-    ),
-}
+_SPATIAL_TYPES: Final = frozenset({"self", "affordance", "item", "agent", "structure"})
+
+
+@lru_cache(maxsize=16)
+def payload_schemas(rank: int) -> Mapping[str, tuple[str, ...]]:
+    """Share ordinary spatial rows across ranks. Only wider spatial contracts change."""
+    width = max(BASE_POSITION_WIDTH, rank)
+    position = position_features("position", with_rank=True, width=width)
+    relative = position_features("egocentric", with_rank=False, width=width)
+    return MappingProxyType(
+        {
+            "self": position + position_features("velocity", with_rank=False, width=width),
+            "affordance": tuple(f"interaction_type_{t}" for t in INTERACTION_TYPE_VOCABULARY)
+            + AFFORDANCE_DURATION_FEATURES
+            + position
+            + relative,
+            "agent": position + relative,
+            "item": position + relative + ("carried", "item_slot", "owner_slot", "owner_slot_applicable"),
+            "effect": EFFECT_STATIC_FEATURES + ("remaining_fraction", "live_intensity", "owner_slot", "owner_slot_applicable"),
+            "variable_element": position_features("position", with_rank=True, width=BASE_POSITION_WIDTH)
+            + VALUE_BLOCK_FEATURES
+            + DESCRIPTOR_BLOCK_FEATURES,
+            "structure": (
+                position
+                + relative
+                + position_features("extent_min", with_rank=False, width=width)
+                + position_features("extent_max", with_rank=False, width=width)
+                + ("log_visible_cells",)
+            ),
+        }
+    )
+
+
+PAYLOAD_SCHEMAS: Final = payload_schemas(BASE_POSITION_WIDTH)
 
 # --------------------------------------------------------------------------- declaration inputs
 
@@ -495,8 +501,7 @@ class TokenContext:
         object.__setattr__(self, "fixed_payload", tuple(self.fixed_payload))
 
 
-def _canonical_fixed_payload(type_name: str, payload: Sequence[float], *, field: str) -> tuple[float, ...]:
-    expected_width = len(PAYLOAD_SCHEMAS[type_name])
+def _canonical_fixed_payload(expected_width: int, payload: Sequence[float], *, field: str) -> tuple[float, ...]:
     if len(payload) != expected_width:
         raise ValueError(f"{field} has {len(payload)} features, expected {expected_width}")
     canonical: list[float] = []
@@ -544,6 +549,10 @@ class TokenTypeSchema:
     catalog_contexts: tuple[TokenContext, ...]
 
     @property
+    def coordinate_width(self) -> int:
+        return sum(isinstance(f, str) and f.startswith("position_") and f != "position_rank" for f in self.payload_features)
+
+    @property
     def uses_catalog(self) -> bool:
         policy = _CATALOG_POLICIES.get(self.type_name)
         return policy is not None and (policy.selector_when_empty or bool(self.catalog_contexts))
@@ -566,12 +575,12 @@ class TokenTypeSchema:
         object.__setattr__(self, "slot_bindings", tuple(self.slot_bindings))
         object.__setattr__(self, "slot_context_payloads", tuple(tuple(payload) for payload in self.slot_context_payloads))
         object.__setattr__(self, "catalog_contexts", tuple(self.catalog_contexts))
-        expected = PAYLOAD_SCHEMAS[self.type_name]
+        expected = payload_schemas(self.coordinate_width)[self.type_name]
         if self.payload_features != expected:
             raise ValueError(
-                f"Token type {self.type_name!r}: payload schema does not match the engine constant "
+                f"Token type {self.type_name!r}: payload schema does not match the engine constant for this width "
                 f"(got {len(self.payload_features)} features, engine defines {len(expected)}). Payload "
-                "width is fixed per type across all universes (spec §1)."
+                "features must be in canonical order."
             )
         if self.capacity < 0:
             raise ValueError(f"Token type {self.type_name!r}: capacity must be >= 0")
@@ -609,7 +618,7 @@ class TokenTypeSchema:
                 TokenContext(
                     context_ref=context.context_ref,
                     fixed_payload=_canonical_fixed_payload(
-                        self.type_name,
+                        len(expected),
                         context.fixed_payload,
                         field=f"Token type {self.type_name!r} catalog context {context.context_ref!r} fixed_payload",
                     ),
@@ -630,7 +639,7 @@ class TokenTypeSchema:
                 "slot_context_payloads",
                 tuple(
                     _canonical_fixed_payload(
-                        self.type_name,
+                        len(expected),
                         payload,
                         field=f"Token type {self.type_name!r} slot {slot_index} context payload",
                     )
@@ -658,8 +667,9 @@ def build_token_type(
     *,
     slot_context_payloads: Sequence[Sequence[float]],
     catalog_contexts: Sequence[TokenContext],
+    position_rank: int = 0,
 ) -> TokenTypeSchema:
-    """Construct a type schema from its bindings; the payload schema is the engine constant."""
+    """Construct a type schema from its bindings and the declared spatial rank."""
     if type_name in RESERVED_TOKEN_TYPE_NAMES:
         raise ValueError(
             f"Token type {type_name!r} is a reserved name (spec §1): intent only, not a settled shape. "
@@ -669,7 +679,7 @@ def build_token_type(
         raise ValueError(f"Token type {type_name!r} is not in the closed roster {TOKEN_TYPE_ROSTER}")
     return TokenTypeSchema(
         type_name=type_name,
-        payload_features=PAYLOAD_SCHEMAS[type_name],
+        payload_features=payload_schemas(position_rank)[type_name],
         capacity=len(slot_bindings),
         slot_bindings=tuple(slot_bindings),
         slot_context_payloads=tuple(tuple(payload) for payload in slot_context_payloads),
@@ -839,8 +849,11 @@ class TokenSpec:
             )
         if isinstance(self.position_rank, bool) or not isinstance(self.position_rank, int):
             raise ValueError(f"TokenSpec position_rank must be an integer, got {self.position_rank!r}")
-        if not 0 <= self.position_rank <= MAX_POSITION_RANK:
-            raise ValueError(f"TokenSpec position_rank must be within [0, {MAX_POSITION_RANK}], got {self.position_rank}")
+        if self.position_rank < 0:
+            raise ValueError(f"TokenSpec position_rank must be nonnegative, got {self.position_rank}")
+        for schema in self.types:
+            if schema.type_name in _SPATIAL_TYPES and schema.coordinate_width != max(BASE_POSITION_WIDTH, self.position_rank):
+                raise ValueError(f"TokenSpec position_rank {self.position_rank} disagrees with {schema.type_name!r} coordinate width")
         if self.transport_version != TOKEN_TRANSPORT_VERSION:
             raise ValueError(
                 f"TokenSpec transport_version must be the engine's exact current version "
@@ -979,13 +992,14 @@ class TokenSpec:
                 # over the existing fixed duration feature. Literal-only packs keep their layout.
                 features += ("duration",)
             indices: list[int | None] = []
+            offsets = {name: i for i, name in enumerate(token_type.payload_features, 1)}
             for feature in features:
                 if feature == "presence":
                     indices.append(0)
                 elif feature == "context_index":
                     indices.append(None)
                 else:
-                    indices.append(1 + PAYLOAD_SCHEMAS[type_name].index(feature))
+                    indices.append(offsets[feature])
             end = offset + token_type.capacity * len(features)
             type_layouts.append(
                 CompactTokenTypeLayout(
@@ -1079,17 +1093,9 @@ def value_block_width_used(spec: NormalizationSpec) -> int:
 
 
 def require_position_rank(rank: int, *, substrate_type: str) -> int:
-    """Refuse a substrate whose position rank exceeds MAX_POSITION_RANK (spec §1)."""
+    """Accept every nonnegative rank within the separately checked tensor budgets."""
     if rank < 0:
         raise ValueError(f"Substrate '{substrate_type}' reports negative position rank {rank}")
-    if rank > MAX_POSITION_RANK:
-        raise TokenSpecRefusalError(
-            ErrorCode.TOKEN_SPEC,
-            _STRATUM_SUBJECT,
-            f"Substrate '{substrate_type}' has position rank {rank} > MAX_POSITION_RANK = {MAX_POSITION_RANK}.\n"
-            "  Token positions use a fixed-width payload. Declare a substrate with rank at most MAX_POSITION_RANK.",
-            related=None,
-        )
     return rank
 
 
@@ -1724,7 +1730,7 @@ def _variable_element_artifacts(
                 ) from exc
             position_start = PAYLOAD_SCHEMAS["variable_element"].index("position_0")
             descriptor_start = PAYLOAD_SCHEMAS["variable_element"].index(DESCRIPTOR_BLOCK_FEATURES[0])
-            payload[position_start : position_start + MAX_POSITION_RANK + 1] = coordinates
+            payload[position_start : position_start + BASE_POSITION_WIDTH + 1] = coordinates
             payload[PAYLOAD_SCHEMAS["variable_element"].index("value_width_used")] = width_used
             payload[descriptor_start : descriptor_start + DESCRIPTOR_BLOCK_WIDTH] = descriptor_block
             contexts.append(_float32_tuple(payload, field=f"{exposed.subject.display} fixed payload"))
@@ -1791,9 +1797,14 @@ def structure_ref(region: GridRegion) -> str:
     return f"region:{first}:{digest}"
 
 
+def local_structure_ref(slot: int) -> str:
+    """Only the visible order is stable. Never encode the unseen wall or its cells."""
+    return f"local:{slot}"
+
+
 def canonical_token_bindings(
     *,
-    structure_regions: tuple[GridRegion, ...],
+    structure_regions: tuple[GridRegion | None, ...],
     groups: GroupTable,
     compiled_effect_catalog: EffectCatalog | None,
     vfs_variables: tuple[VariableDef, ...],
@@ -1805,7 +1816,12 @@ def canonical_token_bindings(
     table. It never reads an existing ``TokenSpec``.
     """
     structure_bindings = tuple(
-        SlotBinding(slot_index=index, filler_kind="static", filler_ref=structure_ref(region), scope=None)
+        SlotBinding(
+            slot_index=index,
+            filler_kind="static",
+            filler_ref=structure_ref(region) if region is not None else local_structure_ref(index),
+            scope=None,
+        )
         for index, region in enumerate(structure_regions)
     )
 
@@ -1853,11 +1869,11 @@ def canonical_token_bindings(
     return tuple((type_name, by_type[type_name]) for type_name in TOKEN_TYPE_ROSTER)
 
 
-def _fixed_payload(type_name: str, values: Mapping[str, float]) -> tuple[float, ...]:
-    payload = [0.0] * len(PAYLOAD_SCHEMAS[type_name])
+def _fixed_payload(features: tuple[str, ...], values: Mapping[str, float]) -> tuple[float, ...]:
+    payload = [0.0] * len(features)
     for feature, value in values.items():
-        payload[PAYLOAD_SCHEMAS[type_name].index(feature)] = value
-    return _float32_tuple(payload, field=f"Token type {type_name!r} fixed payload")
+        payload[features.index(feature)] = value
+    return _float32_tuple(payload, field="Token fixed payload")
 
 
 def _effect_declarations(compiled_effect_catalog: EffectCatalog | None) -> tuple[EffectDeclaration, ...]:
@@ -1879,7 +1895,7 @@ def _effect_declarations(compiled_effect_catalog: EffectCatalog | None) -> tuple
 def lower_token_contexts(
     *,
     position_rank: int,
-    structure_regions: tuple[GridRegion, ...],
+    structure_regions: tuple[GridRegion | None, ...],
     affordances: AffordancesConfig,
     groups: GroupTable,
     compiled_effect_catalog: EffectCatalog | None,
@@ -1888,21 +1904,24 @@ def lower_token_contexts(
     """Derive each type's immutable fixed payload table from persisted declarations. The group
     table says which rows exist; ``affordances`` supplies each affordance group's parameters."""
     rank = require_position_rank(position_rank, substrate_type="compiled TokenSpec")
-    rank_value = rank / MAX_POSITION_RANK
+    schemas = payload_schemas(rank)
+    rank_value = rank / max(rank, BASE_POSITION_WIDTH)
     rank_context = {"position_rank": rank_value}
 
     affordance_static_features = (
         tuple(f"interaction_type_{member}" for member in INTERACTION_TYPE_VOCABULARY) + AFFORDANCE_DURATION_FEATURES
     )
     affordance_contexts = tuple(
-        _fixed_payload("affordance", rank_context | dict(zip(affordance_static_features, affordance_signature(affordance), strict=True)))
+        _fixed_payload(
+            schemas["affordance"], rank_context | dict(zip(affordance_static_features, affordance_signature(affordance), strict=True))
+        )
         for affordance in group_affordances(affordances, groups)
     )
 
     # Geometry is observer-dependent. Fixed coordinates here would reveal hidden cells.
-    structure_contexts = tuple(_fixed_payload("structure", rank_context) for _ in structure_regions)
+    structure_contexts = tuple(_fixed_payload(schemas["structure"], rank_context) for _ in structure_regions)
 
-    item_payload = _fixed_payload("item", rank_context)
+    item_payload = _fixed_payload(schemas["item"], rank_context)
     item_catalog = tuple(TokenContext(f"group:{name}", item_payload) for name in groups.catalog("item"))
     item_contexts: tuple[tuple[float, ...], ...] = ()
     if not item_catalog:
@@ -1913,13 +1932,13 @@ def lower_token_contexts(
     effect_contexts = tuple(
         TokenContext(
             context_ref=f"effect:{effect.id}",
-            fixed_payload=_fixed_payload("effect", dict(zip(EFFECT_STATIC_FEATURES, effect_static_payload(effect), strict=True))),
+            fixed_payload=_fixed_payload(schemas["effect"], dict(zip(EFFECT_STATIC_FEATURES, effect_static_payload(effect), strict=True))),
         )
         for effect in _effect_declarations(compiled_effect_catalog)
     )
 
     by_type: Mapping[TokenType, tuple[tuple[tuple[float, ...], ...], tuple[TokenContext, ...]]] = {
-        "self": ((_fixed_payload("self", rank_context),), ()),
+        "self": ((_fixed_payload(schemas["self"], rank_context),), ()),
         "affordance": (affordance_contexts, ()),
         "agent": ((), ()),
         "item": (item_contexts, item_catalog),
@@ -2025,6 +2044,8 @@ def _slot_identity_key(type_name: str, binding: SlotBinding, affordance_names: t
     if type_name == "affordance":
         return IdentityKey("group", ref, 0, "none", "", ref)
     if type_name == "structure":
+        if ref == local_structure_ref(binding.slot_index):
+            return IdentityKey("structure", ref, 0, "none", "", f"visible fragment {binding.slot_index}")
         region = ref.removeprefix("region:")
         first, _, digest = region.partition(":")
         return IdentityKey("structure", region, 0, "none", "", f"region {first} [{digest[:12]}]")
@@ -2179,12 +2200,13 @@ __all__ = [
     "EFFECT_STATIC_FEATURES",
     "ENCODING_VERSION",
     "LIFETIME_ONE_HOT_WIDTH",
-    "MAX_POSITION_RANK",
+    "BASE_POSITION_WIDTH",
     "MEAN_CENSUS_ADVISORY",
     "NORMALIZATION_KIND_ONE_HOT_WIDTH",
     "NORMALIZATION_PARAM_VECTOR_WIDTH",
     "OWNER_SLOT_COORDINATE_WIDTH",
     "PAYLOAD_SCHEMAS",
+    "payload_schemas",
     "REAPPLY_POLICY_VOCABULARY",
     "RESERVED_TOKEN_TYPE_NAMES",
     "SCOPE_ONE_HOT_WIDTH",
@@ -2247,6 +2269,7 @@ __all__ = [
     "self_capacity",
     "static_payload_signature",
     "structure_ref",
+    "local_structure_ref",
     "token_identities",
     "twin_groups",
     "value_block_width_used",

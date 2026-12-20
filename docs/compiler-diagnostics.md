@@ -44,6 +44,25 @@ With `recorded`, the marks refer to the snapshot that produced the artifact.
 Two actions may agree through the entire sample and differ on the very next tick.
 See [sampled findings and exit status](config-schemas/declarations.md#checking-pack-behavior).
 
+## Training feasibility
+
+`FLAT_REPLAY_UNTRAINABLE` and `RECURRENT_REPLAY_UNTRAINABLE` identify
+objectives that cannot make a learner update. Read the time limit,
+world count, episode count and replay settings together. With one world,
+one episode, a replay minimum of 500 and an update every four ticks, a
+499-tick cap offers at most 496 rows at an update. At 500 ticks flat replay
+can reach the minimum. If a selected stop condition must hold on the first
+tick within the declared bounds, the maximum falls to one transition.
+The diagnostic names the condition and its location. Recording an event
+without selecting it as a stop leaves the bound unchanged.
+
+An early ending observed by `check` describes that sample. Other trajectories
+may last longer. The compiler uses optimistic bounds and the runner checks
+actual updates at the declared horizon. Shorter
+[launch limits](config-schemas/run.md#launch-overrides) can prevent an
+update even for a valid objective. Check the remaining opportunity in the
+launch log and the actual counters in its receipt.
+
 ## Declarations
 
 The [declaration wrapper](config-schemas/declarations.md) determines what a document contains.
@@ -57,6 +76,33 @@ the file, the location names the file at line 1.
 For a missing shared declaration, check the list of levels that need it. A pack declaration can supply
 a shared value to the listed levels when the family allows it. If an unreadable document could contain
 the declaration, repair that document and run validation again before adding another copy.
+
+## Spatial disclosure
+
+`SPATIAL_DISCLOSURE` identifies another way to learn about the world.
+A whole-region report can identify two visible ends as parts of one
+wall joined out of sight. Choose `structure_disclosure: local` to
+group visible fragments independently.
+
+An exposed reading or an action mask can use a target's distance or
+direction even when the ordinary target row is absent. Conversely, a
+filter on a derived reading leaves that ordinary row visible wherever
+the level permits it. Continuous interaction reach can also exceed sight.
+The warning names possible sources. Check the actual conditions, including
+any restrictions in the expression. Intentional readings stay enabled.
+
+## Grid travel
+
+`GRID_TRAVEL` warns that enabled movement may prevent reaching a destination
+or returning from it. Check the axis numbers against the order of
+`arena.axes`. A clamped course with only RIGHT can be deliberate. A wall
+separating a required destination from spawn even with every substrate
+direction available is still an arena error.
+
+`NO_LEGAL_ACTION` means no enabled choice can be legal at spawn. Check
+disabled directions, walls, predicates and whether any deployed target is
+in reach. A stationary worker needs a usable choice. See
+[enabled actions](config-schemas/enabled_actions.md).
 
 ## Vision
 
@@ -106,6 +152,15 @@ and next observations. For example, four worlds at 487 values use
 Allow extra memory for other replay fields, activations, weights and optimizer
 state. A collection estimate includes its actual element limit. Exceeding an
 enforced limit is an error. A large estimate alone leaves the choice to the author.
+
+`RESOURCE_WARNING` calls out costly supported sizes both during compilation
+and before training. Inspect the actual number of actions and axes,
+movement bytes, live and saved legal masks, history window reads, effect
+capacity, collection owner rows and [reward evidence](config-schemas/learner.md#replay).
+Large catalogues also show the number of types and pooled rows. Compare
+the number of named collections with the slots reserved for their owners.
+See [the worked examples](config-schemas/declarations.md#resource-estimates)
+for the scope of each allocation guard.
 
 ## Token encoding
 

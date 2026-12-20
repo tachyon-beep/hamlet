@@ -48,6 +48,7 @@ def test_an_authored_reduce_is_refused_at_parse_at_its_line(tmp_path: Path) -> N
         "duration": 3,
         "reapply_policy": "renew",
         "observable": True,
+        "subject_disclosure": None,
         "on_spawn": [REDUCE],
         "on_tick": [],
         "on_despawn": [],

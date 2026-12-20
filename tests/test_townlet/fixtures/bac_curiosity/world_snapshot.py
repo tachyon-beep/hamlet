@@ -12,7 +12,7 @@ import torch
 from tests.test_townlet.helpers.meter_registry import env_field
 from townlet.config.world_roster import WorldAcceptedEpisode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.world.expression.ast_nodes import FunctionCall
+from townlet.world.expression.ast_nodes import ASTNode
 
 DRAW_SITE = "pw12.snapshot.diagnostic"
 PHYSICAL = (
@@ -103,7 +103,7 @@ def _freeze(value: Any) -> Any:
             {
                 field.name: getattr(value, field.name)
                 for field in fields(value)
-                if not (isinstance(value, FunctionCall) and field.name == "origin")
+                if not (isinstance(value, ASTNode) and field.metadata.get("runtime"))
             }
         )
     raise ValueError(f"snapshot has no owned reading for {type(value).__module__}.{type(value).__qualname__}")

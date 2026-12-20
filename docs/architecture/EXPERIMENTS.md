@@ -26,13 +26,13 @@ settings remains open. See the [reference experiment audit](REFERENCE_EXPERIMENT
 
 | Capability | Status | Evidence |
 | --- | --- | --- |
-| "Done" as authored success and failure terminals | Built | `docs/config-schemas/terminals.md`; UAC.md §4.7 |
+| Named events and ordered stops | Built | `docs/config-schemas/terminals.md`; UAC.md §4.7 |
 | Step cap, budget and shutdown as explicit cut reasons, not terminals | Built | RUNTIME.md §6; `max_steps_per_episode` bootstraps from the stored successor |
 | Reward from drive terms and learner curiosity | Built | [Drive](../config-schemas/drive.md), [learner](../config-schemas/learner.md#curiosity) |
 | Evaluation of one checkpoint or named baseline under a declared protocol, per drive term | Built | `demo/policy_evaluation.py`, `scripts/evaluate_policy.py` |
 | A held-out world set per experiment (q56) | Built in 0.2.1 | [Evaluation declarations](../config-schemas/evaluation.md), RUNTIME.md §10 |
 | Learning check (#8) | Built with held-out worlds and declared measures | [Three training seeds per arm, random and WAIT baselines, paired Delirium treatment](../experiments/learning-0.2.1.md) |
-| Evaluation reports which terminal fired | Built in 0.2.1, including the declared outcome and success rate | [Episode results](../config-schemas/evaluation.md#episode-results) |
+| Evaluation reports matching events, selected stop and closure reason | Built for the single-actor boundary | [Episode results](../config-schemas/evaluation.md#episode-results) |
 | Curriculum clock and curiosity annealing read a declared measure (q19) | Built | [Clock](../config-schemas/measures.md#measure-progress), [annealing](../config-schemas/learner.md#annealing) |
 | Declared episode measures (user tier, q16) | Built for training, evaluation and `check` | [Measure declarations](../config-schemas/measures.md) |
 | Comparing two experiments of similar design | Built for two runs and one declared measure | [Comparison command](../config-schemas/comparison.md) |
@@ -73,19 +73,21 @@ needs from the pillars:
 
 ---
 
-## 2. Done (built, with leaks)
+## 2. Episode boundaries
 
-An episode ends only on a declared terminal (UAC.md §4.7). The pack says which terminals mean
-success and which mean failure; the engine has no notion of survival, death or winning. Reaching
-the step cap is a **cut**, not a terminal: the capped transition bootstraps from its stored
-successor (RUNTIME.md §6).
+Each world reports all its [matching events](../config-schemas/terminals.md)
+on the committed successor. The first matching ID in `terminals.stops`
+ends it. A time cap without that stop retains a real successor observation
+and legal mask for bootstrapping. A terminal at the cap wins and suppresses
+bootstrapping. Budget, shutdown and fault are separate reasons. The run
+keeps failed attempts outside the accepted history.
 
 The [curriculum clock](../config-schemas/measures.md#measure-progress) reads
-a measure chosen by the experiment. An early successful terminal and a failure
-of the same duration therefore give different samples under a success-rate measure.
-The static curriculum stays at stage 0. Adaptive RND uses the same sample and
-the declared direction of improvement. Duration remains available as an explicit
-choice. See [episode results](../config-schemas/evaluation.md#episode-results).
+a directed measure chosen by the experiment. For example, equally long
+episodes can have different `dispatch_rate` samples when only one ship
+leaves on time. The static curriculum stays at stage 0. Adaptive RND uses
+the selected sample and the declared direction of improvement. Duration
+remains an explicit choice. See [episode results](../config-schemas/evaluation.md#episode-results).
 
 > **John's ruling (12 Dec 2026, CHANGES.md q19):** the completion clock and curiosity annealing
 > read a declared measure, not survival time. Each evaluation record names the terminal that
@@ -127,24 +129,27 @@ has no eligible world and uses the measure's own `empty`.
 
 ### Declaring an episode measure
 
-An author can name a winning terminal, a terminal outcome, or the final value of
-a global or agent scalar. Each [measure](../config-schemas/measures.md) declares its
-source, aggregation over worlds, empty value and direction. For example, the
+An author can name a selected stop, a final scalar, a VFS expression or
+the number of live transitions. Each [measure](../config-schemas/measures.md)
+declares its source, selection, perspective, aggregation over worlds,
+empty value and direction. A null direction leaves a reading unranked. For example, the
 [terminal goal pack](../../configs/test/terminal_goal) can use this declaration.
 
 ```yaml
 measures:
   goal_rate:
     source: {terminal: goal, stat: rate}
+    select: "true"
+    perspective: actor
     aggregate: {over: worlds, by: mean}
     empty: null
     better: higher
 ```
 
-Training takes one reading per world at batch completion. A world that ended
-early retains its last live values. An authored terminal or a cap contributes a
-sample. A budget or shutdown cut contributes none. Training publishes
-the readings, aggregate and sample count with the committed episode, alongside
+Training pins the selected value at each world's own terminal or cap,
+including the final action. A budget or shutdown cut contributes no
+sample. Training publishes the samples, aggregate, count and exclusions
+with the committed episode, alongside
 the exact declarations and their hash. Evaluation applies the same rules.
 `check` validates the declaration and samples one seeded trajectory.
 

@@ -6,7 +6,6 @@ import torch
 from tests.test_townlet._fixtures.command_namespace import command_compiler
 from tests.test_townlet.helpers.item_catalog import collection_manager
 from tests.test_townlet.helpers.meter_registry import meter_registry
-from townlet.effects.collections import MAX_COLLECTION_SIZE
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
@@ -154,8 +153,7 @@ def test_for_each_empty_collection_noop():
     assert bars["health"].tolist() == pytest.approx([0.5, 0.6])
 
 
-def test_for_each_iteration_cap_raises():
-    """for_each enforces collection size cap to prevent runaway iteration."""
+def test_for_each_expression_refuses_a_row_in_another_world():
     from townlet.world.expression.ast_nodes import Constant
 
     executor = CommandExecutor()
@@ -166,7 +164,7 @@ def test_for_each_iteration_cap_raises():
         body=[],
     )
 
-    bars = {"energy": torch.zeros(MAX_COLLECTION_SIZE + 1)}  # exceed collection cap
+    bars = {"energy": torch.zeros(2)}
     meter_store, bars = meter_registry(bars)
     context = ExecutionContext(
         vfs_registry=meter_store,
@@ -176,11 +174,8 @@ def test_for_each_iteration_cap_raises():
         item_manager=DummyItemManager(),
     )
 
-    from unittest.mock import patch
-
-    with patch("townlet.effects.collections.MAX_COLLECTION_SIZE", 0):
-        with pytest.raises(RuntimeError, match="exceeds cap"):
-            executor.execute(command, context)
+    with pytest.raises(ValueError, match="worlds are independent"):
+        executor.execute(command, context)
 
 
 def test_nested_collections_skip_empty_slots_and_select_only_the_linked_item_in_this_world():

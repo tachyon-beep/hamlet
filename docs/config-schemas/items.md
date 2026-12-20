@@ -114,9 +114,11 @@ level. See the [smoke level](../../configs/test/items_smoke/levels/L0_smoke/item
 
 ## Catalog Configuration
 
-Schema 5 uses declaration `version: "1.0"`. Declare both
+Use declaration `version: "1.0"`. Declare both
 [capacity settings](#three-capacity-checks), `projection`, `actions` and
-`item_types`. The catalog accepts up to 200 item types.
+`item_types`. Above 200 item types the compiler and trainer
+[warn about cost](declarations.md#resource-estimates). A catalog with
+201 types can still share a pool of 50 live rows per world.
 `projection` takes the name of one agent collection or
 `null`. It controls [slot metadata](#item-observations). `actions` is an
 ordered list of [item actions](#actions). Use `actions: []` for a pack
@@ -512,7 +514,9 @@ editing a reference preserves the instance and its stored values. A
 respawn gets a new instance id and fresh values, even when it takes the
 same row. An `item_ref` can address a row of its own world or be null
 (`-1`). A collection tracks a live instance and clears its reference
-when that instance leaves.
+when that instance leaves. Item-owned lists reserve space for eligible
+owners. A new owner in a recycled arena row starts with empty lists. See
+[collection storage](groups.md#declare-a-collection) for a worked example.
 
 ### Declaring item members
 
@@ -564,7 +568,7 @@ On a visible item token, distinguish three pieces of information.
 
 | Field | Meaning |
 | --- | --- |
-| `item_slot` | Arena row within the world divided by `arena_capacity`. Match this to `owner_slot` on the item's `variable_element` rows. |
+| `item_slot` | Arena row within the world divided by `arena_capacity`. Match this to `owner_slot` on the item's `variable_element` rows and on authorised item effects. |
 | `carried` | 1 when the item follows the agent directly or through another item. The relative displacement is zero. |
 | `owner_slot` and `owner_slot_applicable` | When the item is in the projected collection, the slot divided by collection capacity and an applicability flag of 1. Otherwise both are zero. |
 
@@ -572,6 +576,12 @@ For example, a placed apple listed in projected slot zero has
 `owner_slot = 0`, `owner_slot_applicable = 1` and `carried = 0`. An
 apple attached to the agent outside the projection has `carried = 1`
 and `owner_slot_applicable = 0`.
+
+An [effect association](effects.md#subject_disclosure-required) follows that
+item between collections. With `subject_disclosure: visible` the effect
+loses its join while its subject is out of sight. Only match rows in the
+same world and frame. After removal a new item can occupy the same row.
+The operator's `item_instance` distinguishes those two lifetimes.
 
 ### What the brain sees of an item type
 
@@ -680,12 +690,15 @@ For runtime checks, watch the successor action mask and the step's
 ## Migration from Legacy
 
 For an existing schema 4 pack, the migration tool writes a new directory
-outside the source. Replace the two example paths before running the commands.
+outside the source. Replace the two example paths before running the command.
 
 ```bash
 python -m scripts.migration_0_2_1 --from-schema 4 packs/old packs/new
-python -m townlet.universe validate packs/new
 ```
+
+The tool covers the 0.2.1 conversion. Review the [current declarations](declarations.md)
+and specify the stops, reward binding and delivery, sample selections and
+disclosure choices. Then run `python -m townlet.universe validate packs/new`.
 
 The [migration guide](../../scripts/migration_0_2_1/README.md#item-actions-and-collections)
 describes how the tool converts the former hooks into programs and writes

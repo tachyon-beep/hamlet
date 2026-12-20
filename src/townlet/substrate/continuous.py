@@ -3,26 +3,12 @@
 import math
 from typing import Literal
 
-import torch
-
-from townlet.config.arena_config import Boundary
-from townlet.config.stratum_config import validate_float32_geometry
 from townlet.environment.action_config import ActionConfig
-from townlet.substrate.description import ContinuousDescription, describe_continuous
-
-from .base import (
-    SpatialSubstrate,
-    combine_metric,
-    continuous_axis_deltas,
-    movement_wall_bounds,
-    reflect_continuous_moves,
-    require_entity_batch,
-    require_position_batch,
-    wrap_continuous_moves,
-)
+from townlet.substrate.continuous_geometry import ContinuousGeometry
+from townlet.substrate.description import ContinuousDescription
 
 
-class ContinuousSubstrate(SpatialSubstrate):
+class ContinuousSubstrate(ContinuousGeometry):
     """Base class for continuous space substrates.
 
     Position representation: float coordinates in bounded space
@@ -43,8 +29,6 @@ class ContinuousSubstrate(SpatialSubstrate):
     - Same as Grid3D (consistent representation)
     - Constant size regardless of bounds
     """
-
-    position_dtype = torch.float32
 
     def __init__(
         self,
@@ -73,176 +57,8 @@ class ContinuousSubstrate(SpatialSubstrate):
                 f"Number of bounds ({len(bounds)}) must match dimensions ({dimensions}). Example for 2D: bounds=[(0.0, 10.0), (0.0, 10.0)]"
             )
 
-        for i, (min_val, max_val) in enumerate(bounds):
-            if min_val >= max_val:
-                raise ValueError(f"Bound {i} invalid: min ({min_val}) must be < max ({max_val})")
-
-            # Check space is large enough for interaction
-            range_size = max_val - min_val
-            if range_size < interaction_radius:
-                raise ValueError(
-                    f"Dimension {i} range ({range_size}) < interaction_radius ({interaction_radius}). "
-                    f"Space too small for affordance interaction."
-                )
-
-        if boundary not in ("clamp", "wrap", "bounce", "sticky"):
-            raise ValueError(f"Unknown boundary mode: {boundary}")
-
-        if distance_metric not in ("euclidean", "manhattan", "chebyshev"):
-            raise ValueError(f"Unknown distance metric: {distance_metric}")
-
-        if movement_delta <= 0:
-            raise ValueError(f"movement_delta must be positive, got {movement_delta}")
-
-        if interaction_radius <= 0:
-            raise ValueError(f"interaction_radius must be positive, got {interaction_radius}")
-
-        validate_float32_geometry(bounds, movement_delta, interaction_radius)
-
-        # Warn if interaction_radius < movement_delta
-        if interaction_radius < movement_delta:
-            import warnings
-
-            warnings.warn(
-                f"interaction_radius ({interaction_radius}) < movement_delta ({movement_delta}). "
-                f"Agent may step over affordances without interaction. "
-                f"This may be intentional for challenge, but verify configuration.",
-                UserWarning,
-            )
-
-        self.dimensions = dimensions
-        self.bounds = bounds
-        self.boundary: Boundary = boundary
-        self.wall_bounds = movement_wall_bounds(boundary, bounds)
-        self.movement_delta = movement_delta
-        self.interaction_radius = interaction_radius
-        self.distance_metric = distance_metric
-        self._cached_actions: list[ActionConfig] | None = None  # Cache for get_default_actions()
-
-    def describe(self) -> ContinuousDescription:
-        return describe_continuous(
-            self.bounds, self.boundary, self.distance_metric, self.movement_delta, self.interaction_radius, action_discretization=None
-        )
-
-    @property
-    def position_dim(self) -> int:
-        """Number of dimensions."""
-        return self.dimensions
-
-    def initialize_positions(self, num_agents: int, device: torch.device, *, generator: torch.Generator) -> torch.Tensor:
-        """Randomly initialize positions in continuous space."""
-        positions = []
-        for min_val, max_val in self.bounds:
-            dim_positions = torch.rand(num_agents, device=device, generator=generator) * (max_val - min_val) + min_val
-            positions.append(dim_positions)
-
-        return torch.stack(positions, dim=1)
-
-    def apply_movement(self, positions: torch.Tensor, deltas: torch.Tensor) -> torch.Tensor:
-        """Apply continuous movement with boundary handling."""
-        if self.boundary == "wrap":
-            return wrap_continuous_moves(positions, deltas, self.movement_delta, self.bounds)
-        # Scale deltas by movement_delta
-        scaled_deltas = deltas.double() * self.movement_delta
-        if self.boundary == "bounce":
-            return reflect_continuous_moves(positions, scaled_deltas, self.bounds)
-        new_positions = positions + scaled_deltas
-        if self.boundary == "sticky":
-            return self._sticky_endpoint(positions, new_positions)
-
-        # Clamp is the remaining boundary mode.
-        for axis, (low, high) in enumerate(self.bounds):
-            new_positions[:, axis].clamp_(low, high)
-        return new_positions.to(self.position_dtype)
-
-    def compute_distance(self, pos1: torch.Tensor, pos2: torch.Tensor) -> torch.Tensor:
-        """Compute distance between positions in continuous space.
-
-        Supports three distance metrics:
-        - euclidean: L2 norm (straight-line distance)
-        - manhattan: L1 norm (sum of absolute differences)
-        - chebyshev: L∞ norm (max of absolute differences)
-        """
-        deltas = continuous_axis_deltas(pos1, pos2, self.bounds, self.boundary)
-        return combine_metric(deltas.abs(), self.distance_metric)
-
-    def is_on_position(self, positions: torch.Tensor, target_position: torch.Tensor) -> torch.Tensor:
-        """Check if agents are within interaction radius of target.
-
-        For continuous space, this is proximity-based (not exact match).
-        """
-        distance = self.compute_distance(positions, target_position)
-        return distance <= self.interaction_radius
-
-    def _encode_relative(
-        self,
-        positions: torch.Tensor,
-        affordances: dict[str, torch.Tensor],
-    ) -> torch.Tensor:
-        """Encode positions as normalized coordinates [0, 1].
-
-        Args:
-            positions: Agent positions [num_agents, dimensions]
-            affordances: Affordance positions (currently unused)
-
-        Returns:
-            [num_agents, dimensions] normalized positions
-        """
-        num_agents = positions.shape[0]
-        normalized = torch.zeros((num_agents, self.dimensions), dtype=torch.float32, device=positions.device)
-
-        for dim in range(self.dimensions):
-            min_val, max_val = self.bounds[dim]
-            range_size = max_val - min_val
-            normalized[:, dim] = (positions[:, dim] - min_val) / range_size
-
-        return normalized
-
-    def normalize_positions(self, positions: torch.Tensor) -> torch.Tensor:
-        """Normalize positions to the canonical [0, 1] coordinate range.
-
-        Args:
-            positions: [num_agents, position_dim] positions
-
-        Returns:
-            [num_agents, position_dim] normalized to [0, 1]
-        """
-        return self._encode_relative(positions, {})
-
-    # --- Token visibility / egocentric contract -----
-
-    def _token_axis_extents(self, device: torch.device) -> torch.Tensor:
-        return torch.tensor([float(max_val - min_val) for min_val, max_val in self.bounds], dtype=torch.float32, device=device)
-
-    def _token_vision_radius(self, vision_range: float) -> float:
-        """Radius in world units from the declared fraction of the longest axis extent.
-
-        The continuous analogue of the grids' `ceil(vision_range * span/2)` — no cell
-        quantization, so no ceil and no minimum-1.
-        """
-        longest = max(max_val - min_val for min_val, max_val in self.bounds)
-        return vision_range * (longest / 2.0)
-
-    def visible(self, self_pos: torch.Tensor, entity_pos: torch.Tensor, vision_range: float | None) -> torch.Tensor:
-        """Declared-metric visibility; wrap-aware (toroidal shortest path under `wrap`)."""
-        require_position_batch(self_pos, self.position_dim, argument="self_pos")
-        entity_count = require_entity_batch(entity_pos, self_pos, self.position_dim)
-        if vision_range is None:
-            return torch.ones((self_pos.shape[0], entity_count), dtype=torch.bool, device=self_pos.device)
-        radius = self._token_vision_radius(vision_range)
-        deltas = continuous_axis_deltas(self_pos.float().unsqueeze(1), entity_pos.float(), self.bounds, self.boundary)
-        return combine_metric(deltas.abs(), self.distance_metric) <= radius
-
-    def displacement(self, origin: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        """World-unit ``target − origin`` per axis, the shortest path under wrap."""
-        return continuous_axis_deltas(origin.float(), target.float(), self.bounds, self.boundary).float()
-
-    def egocentric_delta(self, self_pos: torch.Tensor, entity_pos: torch.Tensor) -> torch.Tensor:
-        """Bounded entity − self per axis, using the shortest path under wrap."""
-        require_position_batch(self_pos, self.position_dim, argument="self_pos")
-        require_entity_batch(entity_pos, self_pos, self.position_dim)
-        deltas = continuous_axis_deltas(self_pos.float().unsqueeze(1), entity_pos.float(), self.bounds, self.boundary)
-        return deltas / self._token_axis_extents(deltas.device)
+        super().__init__(bounds, boundary, movement_delta, interaction_radius, distance_metric)
+        self._cached_actions: list[ActionConfig] | None = None
 
     def get_all_positions(self) -> list[list[float]]:
         """Raise error - continuous space has infinite positions."""
@@ -389,7 +205,7 @@ class Continuous2DSubstrate(ContinuousSubstrate):
         - N directions (0°, 360°/N, ..., 360°*(N-1)/N)
         - M magnitudes (0.0, 1/(M-1), 2/(M-1), ..., 1.0)
 
-        Example: 32 directions × 7 magnitudes = 224 directional actions
+        Example: 32 directions × (7 magnitudes − 1 stationary bin) = 192 directional actions
                  + INTERACT = 1 action
                  Total: 225 actions (STOP is custom-only; magnitudes start at >0)
 

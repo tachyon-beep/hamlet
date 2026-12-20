@@ -61,13 +61,36 @@ def evaluation_identity(report: dict) -> str:
     )
 
 
-def load_long(path: Path, tag: str, episodes: int, short: dict) -> tuple[list[dict[str, Any]], float, dict]:
+def study_views(pack: Path, level: str, world_identity: str) -> dict[str, str]:
+    """Resolve both views from the same prepared pack, including the greedy epsilon override."""
+    from townlet.config.resolved_launch import resolve_launch
+    from townlet.demo.evaluation_view import resolve_evaluation_view
+
+    compiled = resolve_launch(pack, level_name=level).compiled
+    selected = compiled.get_level(level)
+    return {
+        tag: resolve_evaluation_view(
+            selected.evaluation,
+            evaluation_hash=selected.evaluation_hash,
+            policy_identity=compiled.resume_hash_for_level(level),
+            exploration_policy=compiled.exploration_policy_for_level(level),
+            time_limit=selected.settings.episode.time_limit,
+            overrides={"epsilon": 0.0} if tag == "greedy" else {},
+            world_identity=world_identity,
+        ).evaluation_identity
+        for tag in SETTINGS
+    }
+
+
+def load_long(path: Path, tag: str, episodes: int, short: dict, views: dict[str, str]) -> tuple[list[dict[str, Any]], float, dict]:
     """Bind the full cohort to the stock worker's verified report for this checkpoint and policy."""
     report = json.loads(path.read_text())
     variable = {"worlds", "episode_measures", "episodes", "summary", "behaviour", "observed", "wall_seconds", "evaluation_identity"}
     expected = {key: value for key, value in short.items() if key not in variable}
+    if short["view_identity"] != views["declared"]:
+        raise ValueError("Study evaluation uses a different view from the prepared pack")
     if tag == "greedy":
-        expected.update(epsilon=0.0, overrides={"epsilon": 0.0})
+        expected.update(epsilon=0.0, overrides={"epsilon": 0.0}, view_identity=views["greedy"])
     if {key: value for key, value in report.items() if key not in variable} != expected or report["episodes"] != episodes:
         raise ValueError(f"{path.name} differs from the requested checkpoint, evaluation or policy")
     if report["evaluation_identity"] != evaluation_identity(report):
@@ -101,8 +124,8 @@ def load_long(path: Path, tag: str, episodes: int, short: dict) -> tuple[list[di
             {
                 "episode": world["episode"],
                 "world_id": world["world_id"],
-                "steps": world["survival_steps"],
-                "ended": world["terminal_id"] if world["terminal_id"] is not None else world["end_reason"],
+                "steps": world["live_transitions"],
+                "ended": world["terminal_id"] if world["terminal_id"] is not None else world["completion_reason"],
                 "return": world["metric_reward"],
                 "actions": world["action_counts"],
                 "waits": world["action_counts"].get("WAIT", 0),
@@ -206,9 +229,10 @@ def load_run(out: Path, design: dict, arm: str, seed: int, results: dict) -> dic
         run["evaluation_devices"][f"study_{policy}"] = execution["device"]
         run["evaluation_jobs"][f"study_{policy}"] = execution["jobs"]
         short[policy] = report
+    views = study_views(pack, level, short["trained"]["run"]["world_identity"])
     long_rows = {}
     for tag, (policy, _) in train_experiment.LONG_EVALS.items():
-        rows, seconds, execution = load_long(base / f"eval_long_{tag}.json", tag, design["long_eval_episodes"], short[policy])
+        rows, seconds, execution = load_long(base / f"eval_long_{tag}.json", tag, design["long_eval_episodes"], short[policy], views)
         long_rows[tag] = rows
         run["long_eval_seconds"][tag] = seconds
         run["evaluation_devices"][f"long_{tag}"] = execution["device"]

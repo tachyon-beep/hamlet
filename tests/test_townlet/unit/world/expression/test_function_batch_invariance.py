@@ -72,6 +72,7 @@ def _columns() -> dict[str, torch.Tensor]:
         "affordance": uniform(0.0, 8.0, 1, 2),
         "completed": integers(-1, 1),
         "interacted": integers(-1, 1),
+        "interrupted": integers(-1, 1),
         "acted": integers(-1, 1),
         "draw_key": integers(-(2**62), 2**62),
     }
@@ -125,6 +126,7 @@ def _evaluator(expression: str, device: torch.device, *, marks: bool = False):
                 columns["interacted"],
                 {"WORK": 0},
                 ActionsTaken(columns["acted"], {"WAIT": 0, "WORK": 1}, columns["acted"] == 0),
+                interrupted=columns["interrupted"],
                 ticks=columns["i"],
                 durations={"WORK": 4},
             ),

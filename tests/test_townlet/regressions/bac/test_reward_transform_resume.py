@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.checkpoint_publication import assert_checkpoint_equal
 from tests.test_townlet.helpers.config_builder import terminal_pay_terms
 from tests.test_townlet.regressions.bac.test_learning_path import LEVEL, _pack, _run
-from tests.test_townlet.regressions.bac.test_shutdown_discards_open_episode import _same
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.reward_transform_config import NoRewardTransformConfig
@@ -64,7 +64,7 @@ def test_running_scale_and_prioritized_learner_resume_exactly(tmp_path, family):
     expected = whole._last_native_checkpoint["population_state"]
     assert actual["reward_transform"]["scale"]["count"] > cut["reward_transform"]["scale"]["count"]
     for key in ("reward_transform", "q_network", "target_network", "optimizer", "replay_buffer", "clock_ledger"):
-        _same(expected[key], actual[key], key)
+        assert_checkpoint_equal(expected[key], actual[key], key)
 
 
 @pytest.mark.parametrize(
@@ -82,8 +82,14 @@ def test_only_training_targets_change_units(tmp_path, policy, target):
 
     pack = _pack(tmp_path / "pack", "feedforward", training=setup, minimum=2, worlds=1, max_steps=3, episodes=1)
     level = pack / "levels" / LEVEL
-    signal = {"kind": "step", "id": "cost", "when": "true", "value": "-7.0"}
-    drive = {"extrinsic": [signal, *terminal_pay_terms(level)], "shaping": []}
+    signal = {"weight": "1.0", "eligibility": "continuing", "kind": "step", "id": "cost", "when": "true", "value": "-7.0"}
+    drive = {
+        "id": "reward",
+        "novelty": "continuing",
+        "delivery": "combined",
+        "extrinsic": [signal, *terminal_pay_terms(level)],
+        "shaping": [],
+    }
     (level / "drive.yaml").write_text(yaml.safe_dump({"drive": drive}))
     runner = _run(pack, tmp_path / "run")
     pop = runner.population
@@ -132,7 +138,7 @@ def test_exact_resume_checks_live_reward_transform_before_and_after_staging(tmp_
         patch.setattr(receiver._learner, "reward_transform", disabled)
         with pytest.raises(ValueError, match="reward_transform"):
             receiver.validate_native_restore_plan(plan=plan, owner=receiver)
-    _same(pristine, receiver.capture_native_checkpoint_data(mode="initial"))
+    assert_checkpoint_equal(pristine, receiver.capture_native_checkpoint_data(mode="initial"))
 
 
 def test_invalid_reward_scale_refused_before_installation(tmp_path):
@@ -165,4 +171,112 @@ def test_invalid_reward_scale_refused_before_installation(tmp_path):
         corrupt["reward_transform"][field] = bad
         with pytest.raises(ValueError, match="reward_transform"):
             receiver.validate_native_checkpoint_data(corrupt, mode="completed_boundary")
-    _same(pristine, receiver.capture_native_checkpoint_data(mode="initial"))
+    assert_checkpoint_equal(pristine, receiver.capture_native_checkpoint_data(mode="initial"))
+
+
+@pytest.mark.parametrize(
+    "delivery,clip,delivered,target,adjustment",
+    [
+        ("combined", False, 3.0, 3.0, 0.0),
+        ("clamp(combined, -2.0, 2.0)", False, 2.0, 2.0, -1.0),
+        ("combined", True, 3.0, 2.0, 0.0),
+    ],
+)
+def test_delivered_pay_and_target_have_independent_transforms(tmp_path, monkeypatch, delivery, clip, delivered, target, adjustment):
+    from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+    from townlet.exploration.count_based import CountExploration
+    from townlet.vfs.random_draws import DrawStream
+
+    def setup(learner):
+        learner["intrinsic"] = declare_intrinsic(
+            "count_based",
+            scope="shared",
+            base_weight=1.0,
+            initial_weight=1.0,
+            quantization_width=1e-8,
+        ).model_dump()
+        learner["reward_transform"] = {"type": "clip", "min": -2.0, "max": 2.0} if clip else {"type": "none"}
+        learner["algorithm"]["gamma"] = 0.0
+
+    pack = _pack(tmp_path / "pack", "feedforward", training=setup, minimum=2, worlds=1, max_steps=3, episodes=1)
+    level = pack / "levels" / LEVEL
+    drive = {
+        "id": "reward",
+        "novelty": "live",
+        "delivery": delivery,
+        "shaping": [],
+        "extrinsic": [
+            {"id": "work", "kind": "step", "eligibility": "live", "when": "uniform(0.0, 1.0) >= 0.0", "value": "2.0", "weight": "1.0"}
+        ],
+    }
+    (level / "drive.yaml").write_text(yaml.safe_dump({"drive": drive}))
+    novelty, draws = [], []
+    calculate, draw = CountExploration.compute_intrinsic_rewards, DrawStream.uniform
+
+    def count(self, observations, *args, **kwargs):
+        sample = calculate(self, observations, *args, **kwargs)
+        novelty.append(sample.tolist())
+        return sample
+
+    def observe(self, name, like):
+        value = draw(self, name, like)
+        draws.append(value.tolist())
+        return value
+
+    monkeypatch.setattr(CountExploration, "compute_intrinsic_rewards", count)
+    monkeypatch.setattr(DrawStream, "uniform", observe)
+    runner = _run(pack, tmp_path / "run")
+    telemetry = runner.population.episode_telemetry.learner
+    assert telemetry.last[telemetry.fields.index("target_mean")].item() == target
+    assert runner.population.replay_buffer.rewards[:3].tolist() == [delivered] * 3
+    with read_existing_demo_snapshot(runner.db_path, exclusive_custody=True) as connection:
+        assert connection.execute(
+            "SELECT total_reward, extrinsic_reward, intrinsic_reward, shaping_reward, adjustment_reward, composition_reward FROM episodes"
+        ).fetchall() == [(3 * delivered, 6.0, 3.0, 0.0, 3 * adjustment, 0.0)]
+    assert novelty == [[1.0]] * 3
+    assert len(draws) == 3
+
+
+@pytest.mark.parametrize("family", ["feedforward", "recurrent"])
+def test_replay_from_a_different_delivery_refuses_before_any_run_data_change(tmp_path, monkeypatch, family):
+    from townlet.training.reward_evidence import RewardLayout
+
+    pack = _pack(tmp_path / "pack", family, minimum=2, worlds=1, max_steps=4, episodes=3)
+    work = tmp_path / "work"
+    runner = _run(pack, work, stop_at=2)
+    # Compile the same terms, with a different calculation after their sum.
+    drive = pack / "levels" / LEVEL / "drive.yaml"
+    if not drive.exists():
+        drive = pack / "drive.yaml"
+    original = drive.read_bytes()
+    definition = yaml.safe_load(original)
+    definition["drive"]["delivery"] = "clamp(combined, -1.0, 1.0)"
+    drive.write_text(yaml.safe_dump(definition))
+    other = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    altered = RewardLayout.compile(other.get_level(LEVEL).reward_program)
+    drive.write_bytes(original)
+    original_id = runner._last_native_checkpoint["population_state"]["replay_buffer"]["reward_layout"]["program_id"]
+    assert altered.program_id != original_id
+    # Present an incompatible replay at admission. The good on-disk file,
+    # database, recordings and accepted frontier must remain intact.
+    prepare = VectorizedPopulation.prepare_native_checkpoint_data
+    attempted = []
+
+    def wrong_replay(population, checkpoint, *, mode):
+        modified = deepcopy(checkpoint)
+        modified["replay_buffer"]["reward_layout"] = altered.describe()
+        attempted.append(True)
+        return prepare(population, modified, mode=mode)
+
+    def files():
+        return {p.relative_to(work): p.read_bytes() for p in work.rglob("*") if p.is_file() and not p.name.endswith((".lock", "-shm"))}
+
+    prior = files()
+    with monkeypatch.context() as patch:
+        patch.setattr(VectorizedPopulation, "prepare_native_checkpoint_data", wrong_replay)
+        with pytest.raises(ValueError, match="reward layout"):
+            _run(pack, work)
+    assert attempted and files() == prior
+    resumed = _run(pack, work)
+    assert resumed._loaded_model.checkpoint.next_episode == 2
+    assert resumed._last_native_checkpoint["episode"] == 3

@@ -11,12 +11,11 @@ from typing import Any
 
 import torch
 
-from townlet.config.measures_config import EpisodeLength, MeasureConfig, OutcomeRate, TerminalRate
+from townlet.config.measures_config import EpisodeLength, MeasureConfig, TerminalRate
 from townlet.curriculum.base import CurriculumManager, NativeLaneProgress, PreparedCurriculumOutcomes, PreparedNativeCurriculum
 from townlet.training.episode import (
     FrozenLaneOutcome,
     LaneOutcome,
-    completion_success,
     freeze_lane_outcome,
     lane_outcome_from_state,
     lane_outcome_state,
@@ -479,7 +478,7 @@ class CompletionCurriculum(CurriculumManager):
                 total = lane["measure_total"]
                 older_count = count - len(latest)
                 older_total = total - sum(latest)
-                if isinstance(measure.source, (OutcomeRate, TerminalRate)):
+                if isinstance(measure.source, TerminalRate):
                     if not total.is_integer() or not 0 <= older_total <= older_count or any(value not in (0.0, 1.0) for value in latest):
                         raise ValueError("Curriculum rate total contradicts the retained samples")
                 elif isinstance(measure.source, EpisodeLength):
@@ -514,10 +513,8 @@ class CompletionCurriculum(CurriculumManager):
             "measure_value": None,
             "learning_progress": 0.0,
             "completion_reason": None,
-            "survival_time": None,
+            "live_transitions": None,
             "terminal_id": None,
-            "terminal_outcome": None,
-            "success": None,
             "likely_transition_soon": False,
         }
         if metric is not None:
@@ -529,10 +526,8 @@ class CompletionCurriculum(CurriculumManager):
                 measure_better=event.progress_better,
                 measure_value=metric["measure_value"],
                 completion_reason=ending.reason,
-                survival_time=ending.survival_time,
+                live_transitions=ending.survival_time,
                 terminal_id=ending.terminal,
-                terminal_outcome=ending.terminal_outcome,
-                success=completion_success(ending.reason, ending.terminal, ending.terminal_outcome),
             )
             if metric["previous_value"] is not None:
                 delta = metric["measure_value"] - metric["previous_value"]
@@ -547,6 +542,7 @@ class CompletionCurriculum(CurriculumManager):
                         "reward_extrinsic",
                         "reward_intrinsic",
                         "reward_shaping",
+                        "reward_adjustment",
                         "reward_composition",
                         "policy_entropy",
                         "world_id",

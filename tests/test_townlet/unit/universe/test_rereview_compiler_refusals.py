@@ -110,7 +110,7 @@ def test_n2_continuousnd_rank_below_four_refuses_at_the_declaration(tmp_path: Pa
     pack = _pack(tmp_path, CONTINUOUS[0])
     _edit(pack, "stratum.yaml", "type: continuous\n", "type: continuousnd\n")
     error = _refused(pack, CONTINUOUS[1], ErrorCode.LOAD_ERROR, "stratum.yaml")
-    assert "type='continuousnd' serves 4 to 8 dimensions" in str(error)
+    assert "type='continuousnd' serves 4 or more dimensions" in str(error)
 
 
 def test_n2_continuous_rank_above_three_refuses_at_the_declaration(tmp_path: Path) -> None:

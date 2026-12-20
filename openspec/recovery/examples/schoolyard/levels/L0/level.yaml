@@ -11,6 +11,7 @@ level:
 arena:
   axes: [{size: 5, boundary: clamp}, {size: 5, boundary: clamp}]
   blocked: []
+  structure_disclosure: whole_region
   max_structure_regions: 0
   zones: {}
   placement:

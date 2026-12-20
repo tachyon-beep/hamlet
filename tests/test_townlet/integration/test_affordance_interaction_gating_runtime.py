@@ -16,9 +16,16 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
-from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
+from tests.test_townlet.helpers.config_builder import append_rules
+from tests.test_townlet.helpers.group_declarations import append_members
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode, walk_to_affordances
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
+from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
+from townlet.environment.interaction import interaction_record
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.errors import CompilationError
+from townlet.universe.inspection import execution_lines, execution_summary
 
 PACK = Path("configs/default_curriculum")
 LEVEL = "L0_0_minimal"
@@ -90,32 +97,113 @@ def test_engine_exposes_no_optin_affordability_guard() -> None:
     ), "current_tick must have NO default — a silent 0 breaks the effect RNG seed and the scheduler anchor"
 
 
-def test_multi_tick_without_temporal_mechanics_is_rejected_at_compile_time(tmp_path: Path) -> None:
-    """A multi-tick interaction with no tick schedule can never complete.
+SHIFT = "L0_effects"
 
-    Config error, so the compiler refuses it rather than leaving a runtime puzzle.
-    """
-    pack = _pack(tmp_path, "multitick")
-    path = editable_level_document_path(pack / "levels" / LEVEL, "affordances.yaml")
-    doc = yaml.safe_load(path.read_text())
-    sleep = next(a for a in doc["affordances"]["affordances"] if a["name"] == "SLEEP")
-    sleep["interaction_type"] = "multi_tick"
-    sleep["duration_ticks"] = 3
-    path.write_text(yaml.safe_dump(doc, sort_keys=False))
 
-    with pytest.raises(Exception, match="MULTI_TICK_REQUIRES_TEMPORAL|multi_tick"):
+def _shift(tmp_path: Path, *, calendar: str, refund: bool) -> Path:
+    pack = shutil.copytree("configs/test/effects_smoke", tmp_path / "shift", ignore=shutil.ignore_patterns(".compiled"))
+    level = pack / "levels" / SHIFT
+    if calendar != "disabled":
+        with edit(pack / "stratum.yaml") as doc:
+            doc["stratum"]["temporal_support"] = "enabled"
+    if calendar == "active":
+        with edit(level / "level.yaml") as doc:
+            doc["level"].update(active_temporal=True, day_length=7)
+    with edit(level / "arena.yaml") as doc:
+        doc["arena"]["spawn"] = {"type": "fixed", "at": [2, 2]}
+    append_members(
+        pack,
+        [
+            dict(
+                id="balance",
+                scope="agent",
+                type="int",
+                lifetime="episode",
+                readable_by=["engine"],
+                writable_by=["engine"],
+                exposed_to=[],
+                initial_value=20,
+                bounds=None,
+                expression=None,
+            ),
+        ],
+    )
+    with edit(level / "affordances.yaml") as doc:
+        offer = doc["affordances"]["affordances"][0]
+        assert offer["name"] == "BED"
+        offer.update(
+            interaction_type="multi_tick",
+            duration_ticks=3,
+            interactions={
+                "on_start": [{"modify": "balance", "value": "balance - 2"}],
+                "per_tick": [{"modify": "balance", "value": "balance - 1"}],
+                "on_completion": [{"modify": "balance", "value": "balance + 10"}],
+            },
+        )
+    if refund:
+        append_rules(
+            pack,
+            [
+                dict(
+                    id="refund",
+                    phase="after_interactions",
+                    condition='interrupted("BED")',
+                    priority=None,
+                    writes=[
+                        dict(
+                            variable_id="balance",
+                            expression="balance + 2",
+                            composition="overwrite",
+                            condition=None,
+                            priority=None,
+                            phase=None,
+                            clamp=None,
+                            telemetry_label=None,
+                        )
+                    ],
+                )
+            ],
+        )
+    return pack
+
+
+@pytest.mark.parametrize("calendar", ["disabled", "inactive", "active"])
+@pytest.mark.parametrize("refund", [False, True])
+def test_three_tick_shift_restarts_and_only_authored_rules_refund(tmp_path: Path, calendar: str, refund: bool) -> None:
+    compiled = UniverseCompiler().compile(_shift(tmp_path, calendar=calendar, refund=refund), use_cache=False)
+    loaded = CompiledUniverse.from_dict(compiled.to_dict())
+    summary = execution_summary(loaded, SHIFT)
+    assert summary == execution_summary(compiled, SHIFT)
+    assert summary["clock"] == {"tick_dtype": "int64", "day_length": 7 if calendar == "active" else None}
+    selected = summary["affordance_order"][0]
+    assert selected["interaction_type"] == "multi_tick" and selected["duration_ticks"] == 3
+    assert any("BED" in line and "3 ticks" in line for line in execution_lines(summary))
+    env, step = start_named_action_episode(loaded, level=SHIFT, worlds=("worker",))
+    actions = ("INTERACT", "INTERACT", "RIGHT", "LEFT", "INTERACT", "INTERACT", "INTERACT", "RIGHT")
+    balances = []
+    progress = []
+    records = []
+    for tick, action in enumerate(actions):
+        result = step(action)
+        batch = result.info["interaction"]
+        assert batch["entry_tick"] == tick and batch["attempted_action"].item() == env.action_ids[action]
+        records.append(interaction_record(batch, 0))
+        balances.append(env.vfs_registry.get("balance", reader="engine").item())
+        progress.append(env.interaction_progress_fraction(lane=0))
+    assert balances == ([17, 16, 18, 18, 15, 14, 23, 23] if refund else [17, 16, 16, 16, 13, 12, 21, 21])
+    assert progress == pytest.approx([1 / 3, 2 / 3, 0, 0, 1 / 3, 2 / 3, 0, 0])
+    assert [record["elapsed_ticks"] for record in records] == [1, 2, 0, 0, 1, 2, 3, 0]
+    assert [record["resolved"] for record in records] == [selected["name"] if action == "INTERACT" else None for action in actions]
+    assert [i for i, record in enumerate(records) if record["completed"]] == [6]
+    assert [record["interrupted"] for record in records] == [None, None, "BED", None, None, None, None, None]
+
+
+@pytest.mark.parametrize("calendar", ["disabled", "inactive"])
+def test_a_window_still_requires_a_calendar(tmp_path: Path, calendar: str) -> None:
+    pack = _shift(tmp_path, calendar=calendar, refund=False)
+    path = pack / "levels" / SHIFT / "affordances.yaml"
+    with edit(path) as doc:
+        doc["affordances"]["affordances"][0]["available_when"] = "time_in_window(tick, 0, 3)"
+    with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(pack, use_cache=False)
-
-
-def test_instant_interaction_type_compiles_without_temporal_mechanics(tmp_path: Path) -> None:
-    """Sibling control: only multi-tick interactions require temporal mechanics."""
-    pack = _pack(tmp_path, "instant")
-    path = editable_level_document_path(pack / "levels" / LEVEL, "affordances.yaml")
-    doc = yaml.safe_load(path.read_text())
-    sleep = next(a for a in doc["affordances"]["affordances"] if a["name"] == "SLEEP")
-    sleep["interaction_type"] = "instant"
-    sleep.pop("duration_ticks", None)
-    path.write_text(yaml.safe_dump(doc, sort_keys=False))
-
-    UniverseCompiler().compile(pack, use_cache=False)
-    assert LEVEL == LEVEL
+    assert str(path) in str(caught.value) and "day_length" in str(caught.value)

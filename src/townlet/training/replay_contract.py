@@ -12,7 +12,7 @@ import sys
 from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 from functools import wraps
 from os import getpid
 from threading import RLock, current_thread
@@ -28,6 +28,7 @@ from torch import Tensor
 from townlet.config.learner_config import PriorityReduction, RetentionMode, SamplingMode, SequenceMode, SequenceObjective
 from townlet.exploration import rng_custody
 from townlet.exploration.rng_custody import RNGAdmission, RNGCurrentToken, RNGOperation, RNGParticipant, process_rng_domain
+from townlet.training.reward_evidence import RewardLayout, require_evidence
 
 
 class HistoricalLegalityUnavailable(ValueError):  # noqa: N818 - approved public interface
@@ -212,6 +213,7 @@ class ReplayCustody:
     actions: Tensor | None
     observations: Tensor | None
     legality_recorded: Tensor | None
+    reward_layout: RewardLayout | None
     _flat_wire_version: int | None = None
     _local_cuda_contracts: Mapping[str, str]
 
@@ -319,6 +321,7 @@ class ReplayCustody:
         )
         _, actions, _, _, dones = arguments
         masks = self._replay_argument(args, kwargs, 5, "next_action_masks")
+        evidence = self._replay_argument(args, kwargs, 6, "reward_evidence")
         prefix = ReplayPrefix(planning=True)
         width = self.action_dim
         try:
@@ -334,15 +337,16 @@ class ReplayCustody:
             if route == "push_recorded":
                 prefix.masks(cast(Tensor, masks), dones, action_dim=cast(int, width))
             self._push_action_dim(actions, width, size=size, prefix=prefix)
+            require_evidence(self.reward_layout, cast(Tensor | None, evidence), arguments[2], prefix=None)
             if batch:
                 self._push_commit_metadata(batch, prefix=prefix)
         except _ReplayPrefixStopError, ValueError, TypeError, AttributeError, KeyError, OverflowError:
             if prefix.unknown:
-                return self.device, (*prefix.values, *arguments, *retained)
+                return self.device, (*prefix.values, *arguments, evidence, *retained)
             return None, tuple(prefix.values)
         if not batch:
             return None, tuple(prefix.values)
-        return self.device, (*prefix.values, *arguments, masks, *retained)
+        return self.device, (*prefix.values, *arguments, masks, evidence, *retained)
 
     def _push_commit_metadata(self, batch: int, *, prefix: ReplayPrefix) -> object:
         return None
@@ -1055,6 +1059,8 @@ class ReplayBatch:
     unit_ids: Tensor
     weights: Tensor
     sampling: SamplingReceipt
+    reward_layout: RewardLayout | None = field(kw_only=True)
+    reward_evidence: Tensor | None = field(kw_only=True)
 
     def __post_init__(self) -> None:
         obs = self.observations
@@ -1100,6 +1106,7 @@ class ReplayBatch:
                 raise ValueError(f"{name} shape/dtype/device must match observations")
             if value.dtype != torch.float32 or not torch.isfinite(value[real]).all():
                 raise ValueError(f"{name} must contain finite real float32 observations")
+        require_evidence(self.reward_layout, self.reward_evidence, self.rewards, prefix=None)
         masks = self.next_action_masks
         if not isinstance(masks, Tensor) or masks.ndim != len(shape) + 1 or masks.shape[:-1] != shape or masks.shape[-1] < 1:
             raise ValueError("next_action_masks shape must be [*transition_rows,A] with A>0")
@@ -1119,7 +1126,7 @@ class ReplayBatch:
         if not np.array_equal(self.weights.detach().cpu().numpy(), self.sampling.weights):
             raise ValueError("weights must agree with sampling receipt")
         object.__setattr__(self, "sampling", replace(self.sampling))
-        for field in fields(self):
-            value = getattr(self, field.name)
+        for member in fields(self):
+            value = getattr(self, member.name)
             if isinstance(value, Tensor):
-                object.__setattr__(self, field.name, value.detach().clone())
+                object.__setattr__(self, member.name, value.detach().clone())

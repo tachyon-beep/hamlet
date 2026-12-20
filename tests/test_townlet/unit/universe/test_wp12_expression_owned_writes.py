@@ -112,6 +112,7 @@ def test_effect_write_to_an_expression_variable_refuses_at_compile(tmp_path: Pat
         "duration": 3,
         "reapply_policy": "stack",
         "observable": False,
+        "subject_disclosure": None,
         "on_spawn": [{"modify": f"{OWNED}", "value": "100.0"}],
         "on_tick": [],
         "on_despawn": [],

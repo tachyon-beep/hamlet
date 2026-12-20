@@ -5,7 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-__all__ = ["ItemInstance", "SpatialParent"]
+__all__ = ["ItemInstance", "SpatialParent", "SpawnPosition"]
+
+
+@dataclass(frozen=True, slots=True)
+class SpawnPosition:
+    """A command's selected origin. Draw the actual position only after admission."""
+
+    strategy: str
+    origin: tuple[float, ...] | tuple[int, ...] | None
+    explicit: tuple[float, ...] | tuple[int, ...] | None
 
 
 @dataclass(frozen=True)

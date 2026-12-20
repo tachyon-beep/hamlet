@@ -149,7 +149,7 @@ error colour (`frontend/src/utils/formatting.js: meterColor`).
 
 **Critical.** A meter is critical while its value is strictly below `critical_below` or strictly
 above `critical_above`. The viewer pulses its bar, notes "critical below X" under it, logs a
-critical event, and lists it on the death certificate. A threshold is a cue for the person
+critical event, and lists it on the episode summary. A threshold is a cue for the person
 watching: it changes nothing the agent observes and ends nothing. An episode ends only by an
 authored terminal.
 
@@ -176,7 +176,7 @@ The frontend draws every exposed, bounded agent-scope scalar, in declaration ord
   table: split on non-alphanumerics; two or more words → first letter of each of the first three
   (`DRINK_WATER` → `DW`, `CLEAN_HOUSE` → `CH`); one word → its first two characters (`EAT` →
   `EA`); upper-cased (`frontend/src/utils/formatting.js: nameGlyph`);
-- **death certificate** = no meters are listed. With a declaration, a meter appears when its
+- **episode summary** = no meters are listed. With a declaration, a meter appears when its
   value is past a declared threshold ("critical") or within 10% of the range of one ("low"),
   shown with its declared format; a meter with no declared threshold never appears, whatever
   its magnitude.

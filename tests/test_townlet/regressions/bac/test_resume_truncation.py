@@ -17,8 +17,8 @@ import yaml
 from tensorboard.backend.event_processing.event_file_loader import RawEventFileLoader
 from tensorboard.compat.proto.event_pb2 import Event
 
+from tests.test_townlet.helpers.checkpoint_publication import assert_checkpoint_equal
 from tests.test_townlet.regressions.bac.test_learning_path import LEVEL, PACKS, _die_on_second_tick
-from tests.test_townlet.regressions.bac.test_shutdown_discards_open_episode import _same
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo import database
 from townlet.demo.run_identity import training_event_directory
@@ -157,7 +157,7 @@ def test_kill9_resume_equals_uninterrupted(tmp_path, family):
     resumed = _run(pack, root, FINAL_EPISODE)
     assert resumed._loaded_model.checkpoint.next_episode == 4
     assert _rows(resumed) == _rows(expected)
-    _same(_state(resumed), _state(expected))
+    assert_checkpoint_equal(_state(resumed), _state(expected))
     assert not (root / "demo.db.output-history").exists()
 
 
@@ -185,7 +185,7 @@ def test_stop_resume_equals_uninterrupted(tmp_path, monkeypatch, family):
     resumed = _run(pack, root, FINAL_EPISODE)
     assert resumed._loaded_model.checkpoint.next_episode == 5
     assert _rows(resumed) == _rows(expected)
-    _same(_state(resumed), _state(expected))
+    assert_checkpoint_equal(_state(resumed), _state(expected))
 
 
 def test_nonfinite_reward_cannot_publish_the_open_episode(tmp_path, monkeypatch):

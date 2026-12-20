@@ -96,7 +96,12 @@ def _world_state(env: ViewerWorld) -> dict[str, Any]:
         item_profiles=env.vfs_registry.item_vfs_index_to_profile,
         terminal=env._terminal_winner,
         reward_components=env._last_reward_components,
-        interactions=env._action_executor.completed_slot,
+        interactions=(
+            env._action_executor.interacted_slot,
+            env._action_executor.completed_slot,
+            env._action_executor.interrupted_slot,
+            env._action_executor.elapsed_ticks,
+        ),
     )
     if env.vfs_evaluator is not None and (history := env.vfs_evaluator._history) is not None:
         state["history"] = (history._buffers, history._cursor, history._ema, history._commits)
@@ -314,7 +319,14 @@ def _restore_branch(source: ViewerWorld, target: ViewerWorld) -> None:
     target.last_interaction_position.copy_(source.last_interaction_position)
     target.last_interaction_affordance = source.last_interaction_affordance.copy()
     target._terminal_winner.copy_(source._terminal_winner)
+    target._events_fired = source._events_fired.clone()
+    target._previous_events = source._previous_events.clone()
+    target._event_history.reset()
+    target.measurement_runtime.reset()
+    target._action_executor.interacted_slot.copy_(source._action_executor.interacted_slot)
     target._action_executor.completed_slot.copy_(source._action_executor.completed_slot)
+    target._action_executor.interrupted_slot.copy_(source._action_executor.interrupted_slot)
+    target._action_executor.elapsed_ticks.copy_(source._action_executor.elapsed_ticks)
     target._last_reward_components = {name: value.clone() for name, value in source._last_reward_components.items()}
     target._last_reward_terms = {name: value.clone() for name, value in source._last_reward_terms.items()}
 
@@ -553,8 +565,8 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         uncertainty = selected_uncertainty
         if terminated or truncated:
             if selection is not None:
-                terminal, outcome = env.terminal_for_lane(0)
-                ending = WorldEnding(world_ids[0], "authored_terminal" if terminated else "cap", terminal, outcome, env.global_tick)
+                terminal = env.terminal_for_lane(0)
+                ending = WorldEnding(world_ids[0], "authored_terminal" if terminated else "cap", terminal, env.global_tick)
                 measures = measure_episode(level, env, (ending,))
                 assert measures is not None
                 last_measures = tuple((row.name, row.value) for row in measures.readings)

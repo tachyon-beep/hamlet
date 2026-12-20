@@ -55,16 +55,22 @@ def pack(tmp_path, monkeypatch):
     source: {variable: elapsed, stat: final}
     aggregate: {over: worlds, by: min}
     empty: -1.0
+    perspective: actor
+    select: "true"
     better: lower
   slowest:
     source: {variable: elapsed, stat: final}
     aggregate: {over: worlds, by: max}
     empty: null
+    perspective: actor
+    select: "true"
     better: lower
   failures:
-    source: {outcome: failure, stat: rate}
+    source: {terminal: out_of_fuel, stat: rate}
     aggregate: {over: worlds, by: mean}
     empty: null
+    perspective: actor
+    select: "true"
     better: lower
 """)
 
@@ -115,11 +121,11 @@ def test_early_terminal_owns_its_final_expression_and_stored_scalar_in_all_sinks
     assert batch["measures_hash"] == runner.level.measures_hash
     assert batch["measure_declarations"] == yaml.safe_load((pack / "measures.yaml").read_text())["measures"]
     assert batch["measures"] == {
-        "goal_rate": {"value": 0.5, "samples": 2},
-        "fuel_left": {"value": 0.5, "samples": 2},
-        "fastest": {"value": 6.0, "samples": 2},
-        "slowest": {"value": 8.0, "samples": 2},
-        "failures": {"value": 0.5, "samples": 2},
+        "goal_rate": {"value": 0.5, "samples": 2, "excluded": 0},
+        "fuel_left": {"value": 0.5, "samples": 2, "excluded": 0},
+        "fastest": {"value": 6.0, "samples": 2, "excluded": 0},
+        "slowest": {"value": 8.0, "samples": 2, "excluded": 0},
+        "failures": {"value": 0.5, "samples": 2, "excluded": 0},
     }
     first, second = batch["lanes"]
     assert [first["world_id"], second["world_id"]] == ["w0", "w1"]
@@ -146,12 +152,12 @@ def test_evaluation_stamps_each_episode_and_applies_the_cap_after_checking_the_w
         assert [entry["episode"] for entry in report["episode_measures"]] == [1, 2]
         for entry in report["episode_measures"]:
             measures = entry["measures"]
-            assert measures["goal_rate"] == {"value": 0.5 if cap >= 3 else 0.0, "samples": 2}
-            assert measures["failures"] == {"value": 0.5 if cap == 4 else 0.0, "samples": 2}
-            assert measures["slowest"] == {"value": cap * 2.0, "samples": 2}
+            assert measures["goal_rate"] == {"value": 0.5 if cap >= 3 else 0.0, "samples": 2, "excluded": 0}
+            assert measures["failures"] == {"value": 0.5 if cap == 4 else 0.0, "samples": 2, "excluded": 0}
+            assert measures["slowest"] == {"value": cap * 2.0, "samples": 2, "excluded": 0}
         for world in report["worlds"]:
-            assert world["measures"]["goal_rate"] == world["success"]
-            assert world["measures"]["fastest"] == world["survival_steps"] * 2.0
+            assert world["measures"]["goal_rate"] == (world["terminal_id"] == "goal")
+            assert world["measures"]["fastest"] == world["live_transitions"] * 2.0
         if cap == 4:
             assert report["episode_measures"][0]["measures"] == batch["measures"]
 
@@ -163,9 +169,9 @@ def test_last_step_terminal_beats_cap_and_both_count_in_training(pack):
     path.write_text(yaml.safe_dump(settings))
     (batch,) = receipts(train(pack, budget=6))
     assert [lane["completion_reason"] for lane in batch["lanes"]] == ["authored_terminal", "cap"]
-    assert batch["measures"]["goal_rate"] == {"value": 0.5, "samples": 2}
-    assert batch["measures"]["failures"] == {"value": 0.0, "samples": 2}
-    assert batch["measures"]["fuel_left"] == {"value": 1.0, "samples": 2}
+    assert batch["measures"]["goal_rate"] == {"value": 0.5, "samples": 2, "excluded": 0}
+    assert batch["measures"]["failures"] == {"value": 0.0, "samples": 2, "excluded": 0}
+    assert batch["measures"]["fuel_left"] == {"value": 1.0, "samples": 2, "excluded": 0}
 
 
 def test_adding_measures_to_an_existing_checkpoint_only_changes_the_measurement_fields(pack):
@@ -193,8 +199,8 @@ def test_cuts_have_null_samples_and_never_count_in_rates_or_final_values(pack, b
     finished = budget == 6
     assert [lane["completion_reason"] for lane in batch["lanes"]] == ["authored_terminal" if finished else "budget", "budget"]
     assert set(batch["lanes"][1]["measures"].values()) == {None}
-    assert batch["measures"]["goal_rate"] == {"value": 1.0 if finished else None, "samples": int(finished)}
-    assert batch["measures"]["fastest"] == {"value": 6.0 if finished else -1.0, "samples": int(finished)}
+    assert batch["measures"]["goal_rate"] == {"value": 1.0 if finished else None, "samples": int(finished), "excluded": 2 - int(finished)}
+    assert batch["measures"]["fastest"] == {"value": 6.0 if finished else -1.0, "samples": int(finished), "excluded": 2 - int(finished)}
 
 
 def test_missing_declaration_cannot_silently_disable_committed_measurements(pack, monkeypatch):
@@ -218,14 +224,11 @@ def test_uncommitted_prefix_including_a_terminal_does_not_publish_measures(pack,
     with DemoRunner(pack, pack.parent / "metrics.db", pack.parent / "models", level_name=LEVEL, max_episodes=1) as runner:
         with pytest.raises(RuntimeError, match="before commitment"):
             runner.run()
-    (batch,) = receipts(runner)
-    assert batch["clocks"]["completed_batch_episodes"] == 0
-    assert batch["lanes"][0]["terminal_id"] == "goal"
-    assert "measures" not in batch and all("measures" not in lane for lane in batch["lanes"])
+    assert receipts(runner) == []
 
 
 @pytest.mark.parametrize("operation", ["commit_episode_outcomes", "finish_episode_telemetry"])
-def test_failure_after_commit_preserves_the_episode_and_measures(pack, monkeypatch, operation):
+def test_only_failure_after_the_complete_boundary_preserves_the_episode_and_measures(pack, monkeypatch, operation):
     original = getattr(VectorizedPopulation, operation)
 
     def fail(population, *args):
@@ -237,9 +240,12 @@ def test_failure_after_commit_preserves_the_episode_and_measures(pack, monkeypat
         with pytest.raises(RuntimeError, match="after commitment") as error:
             runner.run()
     assert error.value.__cause__ is None
+    if operation == "commit_episode_outcomes":
+        assert receipts(runner) == []
+        return
     (batch,) = receipts(runner)
     assert batch["clocks"]["completed_batch_episodes"] == 1
-    assert batch["measures"]["goal_rate"] == {"value": 0.5, "samples": 2}
+    assert batch["measures"]["goal_rate"] == {"value": 0.5, "samples": 2, "excluded": 0}
 
 
 def test_changed_user_declaration_survives_resume_and_rewind_without_relabelling_history(pack):
@@ -260,7 +266,7 @@ def test_changed_user_declaration_survives_resume_and_rewind_without_relabelling
     retained, latest = receipts(resumed)
     assert retained == original
     assert latest["measures_hash"] != retained["measures_hash"]
-    assert latest["measures"]["least_fuel"] == {"value": 0.0, "samples": 2}
+    assert latest["measures"]["least_fuel"] == {"value": 0.0, "samples": 2, "excluded": 0}
     assert "fuel_left" not in latest["measure_declarations"]
     assert "fuel_left" in retained["measure_declarations"]
     path.write_text("measures: {}\n")
@@ -307,7 +313,7 @@ def test_declared_worlds_report_their_own_final_filtered_value(pack, capsys):
     # w0 finishes at tick three and keeps its empty value. Only w1 reaches dawn on tick four.
     expected = [("w0", -5.0), ("w1", 0.0)]
     assert [(row["world_id"], row["measures"]["dawn_fuel"]) for row in batch["lanes"]] == expected
-    assert batch["measures"]["dawn_fuel"] == {"value": -2.5, "samples": 2}
+    assert batch["measures"]["dawn_fuel"] == {"value": -2.5, "samples": 2, "excluded": 0}
     report = evaluate_policy(config=pack, level=LEVEL, checkpoint=publication(runner).path, episodes=1, overrides={})
     assert report["run"]["training_world_ids"] == roster["world_ids"]
     assert report["run"]["world_ids"] == ["eval0", "eval1"]
@@ -329,12 +335,14 @@ def test_clock_reads_each_world_at_its_final_transition(pack, name, values):
     source: {episode: live_transitions, stat: final}
     aggregate: {over: worlds, by: mean}
     empty: null
+    perspective: actor
+    select: "true"
     better: lower
 """)
     runner = train(pack)
     (batch,) = receipts(runner)
     assert [lane["measures"][name] for lane in batch["lanes"]] == values
-    assert batch["measures"]["length"] == {"value": 3.5, "samples": 2}
+    assert batch["measures"]["length"] == {"value": 3.5, "samples": 2, "excluded": 0}
     stages = [runner.curriculum.get_stage_info(i) for i in range(2)]
     assert [stage["measure_value"] for stage in stages] == values
     assert all(stage["measure_name"] == name and stage["episodes_at_stage"] == 1 for stage in stages)
@@ -343,7 +351,7 @@ def test_clock_reads_each_world_at_its_final_transition(pack, name, values):
 def test_clock_stays_still_without_a_selected_measure(pack):
     runner = train(pack)
     info = runner.curriculum.get_stage_info(0)
-    assert info["success"] == 1.0
+    assert "success" not in info and info["terminal_id"] == "goal"
     assert info["measure_name"] is None and info["measure_value"] is None
     assert info["episodes_at_stage"] == 0
 
@@ -361,9 +369,7 @@ def test_progress_cannot_diverge_from_the_committed_measure(pack, monkeypatch, t
 
     def changed(level, env, endings):
         if tamper == "score":
-            fuel = env.vfs_registry.get("fuel", reader="engine")
-            fuel[0] = 9.0
-            env.vfs_registry.set("fuel", fuel, writer="engine")
+            env.measurement_runtime.values["fuel_left"][0] = 9.0
         else:
             level.settings.progress_measure = None
         return read(level, env, endings)
@@ -372,8 +378,77 @@ def test_progress_cannot_diverge_from_the_committed_measure(pack, monkeypatch, t
     with DemoRunner(pack, pack.parent / "metrics.db", pack.parent / "models", level_name=LEVEL, max_episodes=1) as runner:
         with pytest.raises(ValueError, match="progress"):
             runner.run()
-    (batch,) = receipts(runner)
-    assert batch["clocks"]["completed_batch_episodes"] == 0
-    assert "measures" not in batch and all("measures" not in lane for lane in batch["lanes"])
+    assert receipts(runner) == []
     assert runner.curriculum.get_stage_info(0)["episodes_at_stage"] == 0
     assert select_latest_checkpoint(runner.checkpoint_dir, run_id=runner.training_run.run_id) is None
+
+
+def test_selection_uses_each_worlds_actual_last_tick_and_publishes_the_same_result(pack):
+    level = pack / "levels" / LEVEL
+    (level / "terminals.yaml").write_text("""terminals:
+  conditions:
+  - {id: goal, when: "progress >= 10.0"}
+  - {id: out_of_fuel, when: "elapsed >= 102.0"}
+  stops: [goal, out_of_fuel]
+""")
+    settings = yaml.safe_load((level / "level.yaml").read_text())
+    settings["level"]["episode"]["time_limit"] = 50
+    settings["level"]["progress_measure"] = "saver_duration"
+    (level / "level.yaml").write_text(yaml.safe_dump(settings))
+    with (pack / "measures.yaml").open("a") as target:
+        target.write("""  duration:
+    source: {episode: live_transitions, stat: final}
+    select: "true"
+    aggregate: {over: worlds, by: mean}
+    perspective: observer
+    better: null
+    empty: null
+  saver_duration:
+    source: {expression: "elapsed / 2.0", stat: final}
+    select: "selected.goal and rose.goal"
+    aggregate: {over: worlds, by: mean}
+    perspective: saver
+    better: lower
+    empty: -1.0
+  nobody:
+    source: {expression: "1.0 / (progress - progress)", stat: final}
+    select: "event.out_of_fuel"
+    aggregate: {over: worlds, by: mean}
+    perspective: observer
+    better: null
+    empty: -1.0
+""")
+    runner = train(pack)
+    (batch,) = receipts(runner)
+    assert [row["live_transitions"] for row in batch["lanes"]] == [10, 50]
+    assert [row["completion_reason"] for row in batch["lanes"]] == ["authored_terminal", "cap"]
+    assert batch["measures"]["goal_rate"] == {"samples": 2, "excluded": 0, "value": 0.5}
+    assert batch["measures"]["duration"] == {"samples": 2, "excluded": 0, "value": 30.0}
+    assert batch["measures"]["saver_duration"] == {"samples": 1, "excluded": 1, "value": 10.0}
+    assert batch["measures"]["nobody"] == {"samples": 0, "excluded": 2, "value": -1.0}
+    assert [lane["measures"]["saver_duration"] for lane in batch["lanes"]] == [10.0, None]
+    assert [runner.curriculum.get_stage_info(i)["episodes_at_stage"] for i in range(2)] == [1, 0]
+    assert runner.curriculum.get_stage_info(1)["measure_value"] is None
+    report = evaluate_policy(config=pack, level=LEVEL, checkpoint=publication(runner).path, episodes=1, overrides={})
+    assert report["episode_measures"][0]["measures"] == batch["measures"]
+
+
+@pytest.mark.parametrize("pack_name,payment", [("dispatch_a", [1.0, 0.0]), ("dispatch_b", [1.0, 4.0])])
+def test_dispatch_reports_the_same_shipment_rate_under_both_payments(pack_name, payment):
+    from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+    from townlet.measures import WorldEnding, measure_episode
+    from townlet.universe.compiler import UniverseCompiler
+
+    universe = UniverseCompiler().compile(Path("configs/reference") / pack_name, write_cache=False)
+    worlds = ("dock_a", "dock_b")
+    env, step = start_vector_action_episode(universe, level="L0", worlds=worlds)
+    transition = step(torch.tensor([env.action_ids["SHIP"], env.action_ids["SORT"]]))
+    assert transition.rewards.tolist() == payment
+    assert transition.dones.tolist() == [True, True]
+    stops = [env.terminal_for_lane(index) for index in range(2)]
+    assert stops == ["shipped", "missed_pickup"]
+    readings = measure_episode(
+        env.level, env, [WorldEnding(world, "authored_terminal", stop, 1) for world, stop in zip(worlds, stops, strict=True)]
+    )
+    assert readings.aggregates() == {"dispatch_rate": {"samples": 2, "excluded": 0, "value": 0.5}}
+    assert [readings.for_lane(i)["measures"]["dispatch_rate"] for i in range(2)] == [1.0, 0.0]

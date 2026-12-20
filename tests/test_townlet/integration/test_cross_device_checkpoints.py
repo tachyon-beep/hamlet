@@ -99,7 +99,7 @@ def _fresh_reads(pack: Path, root: Path) -> dict[str, Any]:
         report = evaluate_policy(config=pack, level=LEVEL, checkpoint=publication.path, episodes=1, overrides=overrides)
         results[f"evaluate-{policy}"] = {
             "sha256": report["policy"]["checkpoint"]["sha256"],
-            "survival": [record["survival_steps"] for record in report["worlds"]],
+            "survival": [record["live_transitions"] for record in report["worlds"]],
         }
         server = LiveInferenceServer(
             root / "checkpoints",

@@ -18,11 +18,12 @@ from townlet.universe.compiler import UniverseCompiler
 # Token-transfer pack A gains one blocked cell (a structure row B and C lack): its layout moves.
 # The 0.2.1 encoding (token-2.1) adds the item's own slot and visible geometry for each connected wall region.
 # Schema 5 binds item variables to their named item group. Only the items_smoke layout moves.
-# All 54 levels retain the same token type schema and affordance payloads.
-EXPECTED_TOKEN_DIGEST = "ee5cec569109118ddce5e93cc80c862997d37243627b3bce5754fd5d72c6a46c"
+# Token 2.2 identifies per-world subject joins and wider coordinate blocks. All 54 levels
+# change type-schema hash. Their ordinary-rank layout and payload lanes remain unchanged.
+EXPECTED_TOKEN_DIGEST = "6f7dc192a464605aee33e067637313f142cee2241e89c63166c5724a617f85eb"
 
 # The one recorded transfer-contract value: update with the commit note when the schema moves.
-RECORDED_TOKEN_TYPE_SCHEMA_HASH = "5381c6505095d4909b9342baccfc2b6a1d3dae8bf13da056f154884e3e7daa68"
+RECORDED_TOKEN_TYPE_SCHEMA_HASH = "56125837a547f7aad3f4511ac2e677b11c4dd21de564e8e0f0855311f8ef636b"
 
 
 def _identities(universe):

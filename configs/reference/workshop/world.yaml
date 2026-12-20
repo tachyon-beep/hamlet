@@ -14,15 +14,21 @@ variables:
   declarations: []
 
 terminals:
+  stops: [through_door]
   conditions:
-  - {id: through_door, when: "door_open >= 1.0", outcome: success}
+  - {id: through_door, when: "door_open >= 1.0"}
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: unlocked, kind: terminal, terminal: through_door, when: "true", value: "1.0"}
+  - {id: unlocked, kind: terminal, weight: "1.0", terminal: through_door, when: "true", value: "1.0"}
   shaping: []
 measures:
   unlocked:
     source: {terminal: through_door, stat: rate}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: higher
     empty: null

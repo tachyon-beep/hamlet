@@ -30,11 +30,12 @@ Point `--logdir` at a parent directory, for example `runs/`, to compare several 
 
 | Tag | Meaning |
 |---|---|
-| `<agent>/Episode/Survival_Time` | Steps survived in the episode |
-| `<agent>/Episode/Terminal` | Winning terminal id and declared outcome, only when a terminal fires |
-| `<agent>/Episode/Success` | 1 for success, 0 for failure or a time cap. Budget and shutdown cuts leave a gap. See [episode results](../config-schemas/evaluation.md#episode-results). |
+| `<agent>/Episode/Live_Transitions` | Steps taken including the final action |
+| `<agent>/Episode/Terminal` | Selected terminal ID, only for an authored stop |
+| `<agent>/Episode/Completion_Reason` | Closure reason for the recorded lane |
+| `Measures/<name>` | Numeric result of a [declared measure](../config-schemas/measures.md). Read the sample count and exclusions in `Owned/Batch`. |
 | `<agent>/Episode/Total_Reward` | Delivered reward for the episode |
-| `<agent>/Episode/Extrinsic_Reward`, `Intrinsic_Reward`, `Shaping_Reward`, `Composition_Reward` | The published reward components (see the [drive reference](../config-schemas/drive.md)) |
+| `<agent>/Episode/Extrinsic_Reward`, `Intrinsic_Reward`, `Shaping_Reward`, `Adjustment_Reward`, `Composition_Reward` | The published reward components (see the [drive reference](../config-schemas/drive.md)) |
 | `<agent>/Episode/Intrinsic_Ratio` | Share of the reward that came from the intrinsic term |
 | `<agent>/Episode/Policy_Entropy` | Softmax entropy of the policy's Q at the lane's last eligible step |
 | `<agent>/Curriculum/Stage` | Curriculum stage |
@@ -80,7 +81,7 @@ The x-axis differs by family:
 | `Curiosity/Predictor_Loss_Mean` | Mean predictor loss over the updates this process ran |
 | `Curiosity/ICM/Inverse_Loss_Mean`, `Forward_Loss_Mean` | ICM only: the unweighted parts of its objective |
 | `Curiosity/RND/Novelty_RMS` | RND normalizer (root mean square of novelty) |
-| `Curiosity/Adaptive/Gate_Open_Frac`, `Window_Fill_Frac`, `Survival_Mean`, `Survival_Variance_Mean` | Adaptive RND annealing gate on the committed survival history |
+| `Curiosity/Adaptive/Gate_Open_Frac`, `Window_Fill_Frac`, `Measure_Mean`, `Measure_Variance_Mean` | Adaptive RND annealing gate on the committed directed measure samples |
 | `Curiosity/Count/Table_Size`, `Evictions_Count` | Count-based provider table |
 
 Under `per_world` curiosity the `Curiosity/RND`, `Adaptive` and `Count` readings are means over

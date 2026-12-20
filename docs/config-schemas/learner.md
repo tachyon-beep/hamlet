@@ -41,6 +41,23 @@ learner:
 - `behaviour`: `epsilon_greedy` multiplies epsilon by `decay` at each completed
   batch episode and floors at `end`, which cannot exceed `start`.
 
+## When can the first update happen?
+
+`train_frequency` counts vector ticks across batch boundaries. One tick
+contributes one transition per live world. The learner needs a scheduled
+tick with enough eligible rows for `min_size` and enough sampleable units
+for the declared sampling method. The flat buffer admits the current tick
+before that check. Sequential replay admits completed lanes afterwards.
+Fixed-length windows must fit inside one recorded episode.
+
+For example, four live worlds with a minimum and batch size of eight and an
+update every four ticks collect eight rows by tick two. The first update can
+run at tick four. A budget of five live transitions retains one tick and
+four rows. It leaves one transition unused. Read the
+[launch receipt](run.md#what-a-save-represents) to distinguish warm-up, a
+missed update tick, a short episode and a discarded attempt. See also
+[impossible training objectives](../compiler-diagnostics.md#training-feasibility).
+
 ## Curiosity
 
 Set `learner.intrinsic` to `{strategy: none}` to disable curiosity. Otherwise
@@ -66,8 +83,11 @@ All three fixed weight fields (`base_weight`, `initial_weight` and any
 positive settings that would become zero are refused.
 
 The [reward program](drive.md#2-semantics) checks the weight expression
-against each level. It multiplies provider novelty by the three weights on
-step transitions. A winning terminal gets no curiosity bonus.
+against each level. Set `drive.novelty: live` to include novelty on every
+live transition or `drive.novelty: continuing` to exclude a selected stop.
+The provider output is multiplied by runtime scale, `base_weight` and
+`weight`. Final `drive.delivery` consumes that realised payment once. The
+[brain](brain.md#bind-a-reward) names the effective drive by ID.
 
 ### Annealing
 
@@ -142,7 +162,10 @@ uv run pytest -n 0 --no-cov -s tests/test_townlet/regressions/bac/test_novelty_s
 `learner.reward_transform` is required. It changes the immediate reward
 used to build each DQN or Double DQN target, before the discounted successor
 value is added. Replay, per-term ledgers, training returns, live views and
-evaluation retain the delivered reward.
+evaluation retain the delivered reward. For example, clipping 3 to 2
+here still records 3. Setting `drive.delivery: "clamp(combined, -2.0, 2.0)"`
+on a combined amount of 3 records 2 and shows an adjustment of −1.
+See the [worked comparison](drive.md#67-cap-delivery-or-the-training-target).
 
 | Declaration | Target reward for delivered reward `r` |
 | --- | --- |
@@ -171,6 +194,26 @@ incentives of a potential-shaped task. Use `none` to preserve the original
 target semantics.
 
 ## Replay
+
+Every retained transition keeps its original delivered reward. Sampling
+also returns the eligible value, realised weight, contribution and firing
+flag for each named term, plus potential entries and the novelty and
+delivery inputs. The learner still trains on the original delivery with
+its declared learner transform. To investigate a different weighting, use
+the saved eligible value. A term worth 5 at weight 0 keeps its value and
+can be assessed at weight 2. An ineligible term stays distinguishable.
+
+Each row also carries the delivered amount with the original components.
+On restore Hamlet compares it with the learning row, including for a cap.
+Two ordered float32 additions recover the subtotal. Subtract that from
+delivery at float64 precision to read the authored adjustment. No new
+world step, novelty update or evaluation of the delivery expression is needed.
+
+The extra payload is `4 × (4T + P + 9)` bytes per real transition for
+`T` terms including `P` potentials. For three ordinary terms, 10,000
+rows reserve 840,000 extra bytes. A recurrent sample pads these columns
+alongside the other inputs. Use the sequence lengths to identify real
+rows. The loss mask can select fewer rows than the sequence contains.
 
 | `type` | Additional fields |
 | --- | --- |

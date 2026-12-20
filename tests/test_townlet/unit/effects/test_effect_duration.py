@@ -203,7 +203,7 @@ def test_only_new_or_renewed_timers_draw_once_on_their_own_stream(tmp_path: Path
 
 @pytest.mark.parametrize("scope", ["global", "affordance"])
 def test_shared_targets_use_the_spawning_world_even_when_the_entity_index_differs(tmp_path: Path, scope: str) -> None:
-    pack = _pack(tmp_path, "day_count + intensity", scope=scope)
+    pack = _pack(tmp_path, "day_count + intensity", scope=scope, subject_disclosure="visible" if scope == "affordance" else None)
     universe = UniverseCompiler().compile(pack, use_cache=False)
     env, _ = start_named_action_episode(universe, level=LEVEL, worlds=WORLDS)
     env.vfs_registry.set("day_count", torch.tensor([-10.0, 6.0]), writer="engine")

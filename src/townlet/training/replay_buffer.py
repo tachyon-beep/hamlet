@@ -7,6 +7,7 @@ Constrained producers use push_recorded with actual successor action sets.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass, fields
 from types import MappingProxyType
 from typing import Any
@@ -35,16 +36,19 @@ from townlet.training.replay_contract import (
     replay_row_selector,
     validate_successor_masks,
 )
+from townlet.training.reward_evidence import RewardLayout, layout_record, require_evidence, require_layout
 
-REPLAY_BUFFER_FORMAT_VERSION = 8
+REPLAY_BUFFER_FORMAT_VERSION = 9
 REPLAY_BUFFER_KIND = "standard"
 _ROW_FIELDS = ("observations", "actions", "rewards", "next_observations", "dones")
-_STORAGE_FIELDS = (*_ROW_FIELDS, "next_action_masks", "legality_recorded")
+_STORAGE_FIELDS = (*_ROW_FIELDS, "reward_evidence", "next_action_masks", "legality_recorded")
 REPLAY_BUFFER_STATE_KEYS = frozenset({"replay_kind", "format_version", "capacity", "size", "position", *_ROW_FIELDS}) | {
     "action_dim",
     "legality_mode",
     "next_action_masks",
     "legality_recorded",
+    "reward_evidence",
+    "reward_layout",
 }
 
 
@@ -63,6 +67,8 @@ class _ReplayRows:
     observations: torch.Tensor | None
     actions: torch.Tensor | None
     rewards: torch.Tensor | None
+    reward_evidence: torch.Tensor | None
+    reward_layout: RewardLayout | None
     next_observations: torch.Tensor | None
     dones: torch.Tensor | None
     next_action_masks: torch.Tensor | None
@@ -87,6 +93,39 @@ class _ValidatedReplayState(_ReplayRows):
     legality_mode: str
 
 
+@dataclass(frozen=True, slots=True)
+class _RowBlock:
+    """A private, contiguous CPU copy of newly written ring slots."""
+
+    start: int
+    count: int
+    columns: dict[str, torch.Tensor]
+
+    def tail(self, offset: int) -> _RowBlock:
+        return _RowBlock(self.start + offset, self.count - offset, {name: value[offset:] for name, value in self.columns.items()})
+
+
+@dataclass(frozen=True, slots=True)
+class CapturedRows:
+    """Immutable boundary data. Assemble the public physical ring only when requested."""
+
+    header: dict[str, Any]
+    _blocks: tuple[_RowBlock, ...]
+    copied_rows: int
+    copied_bytes: int
+
+    def materialize(self) -> dict[str, Any]:
+        result = deepcopy(self.header)
+        physical = sorted(self._blocks, key=lambda x: x.start)
+        for name in _STORAGE_FIELDS:
+            if not self._blocks or name not in self._blocks[0].columns:
+                result[name] = None
+                continue
+            # Cat makes one independent allocation even for a single block.
+            result[name] = torch.cat([b.columns[name] for b in physical])
+        return result
+
+
 class ReplayBuffer(ReplayCustody):
     """FIFO uniform storage."""
 
@@ -101,6 +140,7 @@ class ReplayBuffer(ReplayCustody):
             "push_recorded": "REPLAY_BUFFER_PUSH_RECORDED_CUDA",
             "readiness": "REPLAY_BUFFER_READINESS_CUDA",
             "serialize": "REPLAY_BUFFER_SERIALIZE_CUDA",
+            "capture_rows": "REPLAY_BUFFER_SERIALIZE_CUDA",
             "validate_serialized": "REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA",
             "load_from_serialized": "REPLAY_BUFFER_LOAD_VALIDATION_CUDA",
         }
@@ -142,16 +182,21 @@ class ReplayBuffer(ReplayCustody):
             return self._sample_inventory(route, args, kwargs, retained, size=self.size, mode=None, with_replacement=False, strict=True)
         return None, retained
 
-    def __init__(self, capacity: int, device: torch.device):
+    def __init__(self, capacity: int, device: torch.device, *, reward_layout: RewardLayout | None = None):
         self.capacity = capacity
         self.device = device
         self.position = self.size = 0
+        self._captured_rows: CapturedRows | None = None
+        self._capture_versions: tuple[tuple[int, int], ...] | None = None
+        self._written = 0
         self.has_wrapped = False
         self.action_dim: int | None = None
         self.legality_mode = "unconstrained"
         self.observations: torch.Tensor | None = None
         self.actions: torch.Tensor | None = None
         self.rewards: torch.Tensor | None = None
+        self.reward_layout = reward_layout
+        self.reward_evidence: torch.Tensor | None = None
         self.next_observations: torch.Tensor | None = None
         self.dones: torch.Tensor | None = None
         self.next_action_masks: torch.Tensor | None = None
@@ -215,7 +260,7 @@ class ReplayBuffer(ReplayCustody):
         masks = None
         if self.action_dim is not None:
             masks = torch.ones((*dones.shape, self.action_dim), dtype=torch.bool, device=dones.device)
-        self._push(observations, actions, rewards, next_observations, dones, masks)
+        self._push(observations, actions, rewards, next_observations, dones, masks, None)
 
     @replay_local(mutation=True, ordinary_serialization=False)
     def push_recorded(
@@ -226,12 +271,13 @@ class ReplayBuffer(ReplayCustody):
         next_observations: torch.Tensor,
         dones: torch.Tensor,
         next_action_masks: torch.Tensor,
+        reward_evidence: torch.Tensor | None = None,
     ) -> None:
         """Store delivered rewards and actual successor action sets."""
         if not isinstance(next_action_masks, torch.Tensor) or next_action_masks.ndim != 2:
             raise ValueError("next_action_masks must be a bool tensor of shape [batch, action_dim]")
         validate_successor_masks(next_action_masks, dones, action_dim=next_action_masks.shape[1])
-        self._push(observations, actions, rewards, next_observations, dones, next_action_masks)
+        self._push(observations, actions, rewards, next_observations, dones, next_action_masks, reward_evidence)
 
     def _push(
         self,
@@ -241,9 +287,11 @@ class ReplayBuffer(ReplayCustody):
         next_observations: torch.Tensor,
         dones: torch.Tensor,
         masks: torch.Tensor | None,
+        reward_evidence: torch.Tensor | None,
     ) -> None:
         prefix = ReplayPrefix(planning=False)
         batch_size = self._validate_push(observations, actions, rewards, next_observations, dones, prefix=prefix)
+        require_evidence(self.reward_layout, reward_evidence, rewards, prefix=None)
         width = None
         if masks is not None:
             prefix.masks(masks, dones, action_dim=masks.shape[1])
@@ -258,6 +306,8 @@ class ReplayBuffer(ReplayCustody):
             "next_observations": next_observations,
             "dones": dones,
         }
+        if reward_evidence is not None:
+            values["reward_evidence"] = reward_evidence
         values["legality_recorded"] = torch.full((batch_size,), masks is not None, dtype=torch.bool, device=dones.device)
         moved = {name: value.detach().to(self._effective_replay_device).clone() for name, value in values.items()}
         if masks is not None:
@@ -271,6 +321,8 @@ class ReplayBuffer(ReplayCustody):
             storage["next_action_masks"][: self.size].fill_(True)
             storage["legality_recorded"][: self.size].fill_(True)
         indices = (torch.arange(batch_size, device=self._effective_replay_device) + self.position) % self.capacity
+        if self._captured_rows is not None and self._row_versions() != self._capture_versions:
+            self._captured_rows = None
         for name, value in moved.items():
             storage[name][indices] = value
         for name, value in storage.items():
@@ -282,6 +334,9 @@ class ReplayBuffer(ReplayCustody):
             self.legality_mode = "unconstrained"
         self.position = (self.position + batch_size) % self.capacity
         self.size = min(self.size + batch_size, self.capacity)
+        if self._captured_rows is not None:
+            self._written += batch_size
+            self._capture_versions = self._row_versions()
         self.has_wrapped = self.size == self.capacity
 
     def _indices(self, batch_size: int) -> torch.Tensor:
@@ -301,6 +356,8 @@ class ReplayBuffer(ReplayCustody):
             name: select_rows(getattr(self, name)).clone() for name in ("observations", "actions", "rewards", "next_observations", "dones")
         }
         result["mask"] = torch.ones(batch_size, dtype=torch.bool, device=self._effective_replay_device)
+        if self.reward_evidence is not None:
+            result["reward_evidence"] = select_rows(self.reward_evidence).clone()
         if self.next_action_masks is not None:
             assert self.legality_recorded is not None
             result["next_action_masks"] = select_rows(self.next_action_masks).clone()
@@ -352,6 +409,8 @@ class ReplayBuffer(ReplayCustody):
         assert self.next_observations is not None and self.dones is not None
         assert self.next_action_masks is not None and self.legality_recorded is not None
         return UniformReplayBatch(
+            reward_layout=self.reward_layout,
+            reward_evidence=None if self.reward_evidence is None else select_rows(self.reward_evidence),
             observations=select_rows(self.observations),
             actions=select_rows(self.actions),
             rewards=select_rows(self.rewards),
@@ -373,6 +432,7 @@ class ReplayBuffer(ReplayCustody):
     @replay_mutation
     def clear(self) -> None:
         """Deallocate active replay."""
+        self._captured_rows = None
         self.size = self.position = 0
         self.has_wrapped = False
         self.action_dim = None
@@ -392,11 +452,21 @@ class ReplayBuffer(ReplayCustody):
             "device": str(self.device),
         }
 
-    @replay_local(mutation=False, ordinary_serialization=True)
-    def serialize(self) -> dict[str, Any]:
-        """Own active rows in physical order so RNG draws keep selecting the same rows."""
-        state: dict[str, Any] = {
+    def _row_versions(self) -> tuple[tuple[int, int], ...] | None:
+        """Invalidate reuse if independent code modified or replaced the live ring."""
+        versions = []
+        for name in _STORAGE_FIELDS:
+            column = getattr(self, name)
+            if column is not None:
+                if column.is_inference():
+                    return None
+                versions.append((id(column), column._version))
+        return tuple(versions)
+
+    def _header(self) -> dict[str, Any]:
+        return {
             "replay_kind": REPLAY_BUFFER_KIND,
+            "reward_layout": layout_record(self.reward_layout),
             "format_version": REPLAY_BUFFER_FORMAT_VERSION,
             "capacity": self.capacity,
             "size": self.size,
@@ -404,6 +474,82 @@ class ReplayBuffer(ReplayCustody):
             "action_dim": self.action_dim,
             "legality_mode": self.legality_mode,
         }
+
+    def _copy_block(self, start: int, count: int, *, expected_obs_dim: int) -> _RowBlock:
+        columns = {
+            name: value[start : start + count].detach().to("cpu", copy=True)
+            for name in _STORAGE_FIELDS
+            if (value := getattr(self, name)) is not None
+        }
+        # Validate only new rows. Earlier blocks were validated at capture and
+        # have no alias to the mutable producer or to a published checkpoint.
+        prefix = ReplayPrefix(planning=False)
+        observations = columns["observations"]
+        actions, rewards, dones = columns["actions"], columns["rewards"], columns["dones"]
+        if observations.shape != (count, expected_obs_dim):
+            raise ValueError("Captured replay row count or observation width disagrees with this run")
+        self._validate_push(observations, actions, rewards, columns["next_observations"], dones, prefix=prefix)
+        if self.action_dim is None or self.legality_mode != "recorded" or bool((actions >= self.action_dim).any()):
+            raise ValueError("Captured replay requires recorded actions within the declared vocabulary")
+        recorded = columns["legality_recorded"]
+        if recorded.dtype != torch.bool or recorded.shape != (count,) or not bool(recorded.all()):
+            raise HistoricalLegalityUnavailable("Captured replay contains unrecorded successor legality")
+        prefix.masks(columns["next_action_masks"], dones, action_dim=self.action_dim)
+        require_evidence(self.reward_layout, columns.get("reward_evidence"), rewards, prefix=prefix)
+        return _RowBlock(start, count, columns)
+
+    @replay_local(mutation=False, ordinary_serialization=True)
+    def capture_rows(self, *, expected_obs_dim: int) -> CapturedRows:
+        """Own newly committed rows. Keep older slots even if the live ring wraps later."""
+        self._require_int(self.size, "size", minimum=0, maximum=self.capacity)
+        self._require_int(self.position, "position", minimum=0, maximum=self.capacity - 1)
+        if self.size < self.capacity and self.position != self.size:
+            raise ValueError(f"Replay checkpoint position is {self.position}, expected {self.size} for a partially filled buffer")
+        header = self._header()
+        versions = self._row_versions()
+        prior = self._captured_rows
+        if prior is not None and (
+            versions is None
+            or self._capture_versions != versions
+            or self._written >= self.size
+            or prior.header["capacity"] != self.capacity
+            or prior.header["legality_mode"] != self.legality_mode
+            or prior.header["action_dim"] != self.action_dim
+            or prior.header["reward_layout"] != header["reward_layout"]
+            or (prior.header["position"] + self._written) % self.capacity != self.position
+            or min(self.capacity, prior.header["size"] + self._written) != self.size
+        ):
+            prior = None
+        blocks: tuple[_RowBlock, ...] = ()
+        count = self.size
+        if prior is not None:
+            count = self._written
+            blocks = prior._blocks
+            discard = prior.header["size"] + count - self.size
+            if discard:
+                first = 0
+                while discard >= blocks[first].count:
+                    discard -= blocks[first].count
+                    first += 1
+                blocks = (blocks[first].tail(discard), *blocks[first + 1 :])
+        if blocks and blocks[0].columns["observations"].shape[1] != expected_obs_dim:
+            raise ValueError("Captured replay observation width disagrees with this run")
+        start = (self.position - count) % self.capacity
+        first_count = min(count, self.capacity - start)
+        written = 0
+        for offset, size in ((start, first_count), (0, count - first_count)):
+            if size:
+                block = self._copy_block(offset, size, expected_obs_dim=expected_obs_dim)
+                blocks = (*blocks, block)
+                written += sum(x.numel() * x.element_size() for x in block.columns.values())
+        snapshot = CapturedRows(header, blocks, count, written)
+        self._captured_rows, self._capture_versions, self._written = snapshot, versions, 0
+        return snapshot
+
+    @replay_local(mutation=False, ordinary_serialization=True)
+    def serialize(self) -> dict[str, Any]:
+        """Own active rows in physical order so RNG draws keep selecting the same rows."""
+        state = self._header()
         for name in _STORAGE_FIELDS:
             value = getattr(self, name)
             if value is None or self.size == 0:
@@ -447,6 +593,7 @@ class ReplayBuffer(ReplayCustody):
                 f"Replay checkpoint key set mismatch: missing={sorted(expected_keys - set(state))}, "
                 f"unknown={sorted(set(state) - expected_keys)}"
             )
+        require_layout(self.reward_layout, state["reward_layout"], prefix)
         kind = state["replay_kind"]
         prefix.opaque(kind)
         if kind != REPLAY_BUFFER_KIND:
@@ -477,6 +624,7 @@ class ReplayBuffer(ReplayCustody):
             prefix.finish()
             return _ValidatedReplayState(
                 **tensors,
+                reward_layout=self.reward_layout,
                 size=0,
                 position=0,
                 obs_dim=None,
@@ -510,6 +658,10 @@ class ReplayBuffer(ReplayCustody):
         prefix.require(
             lambda: not bool((tensors["actions"] < 0).any()), "Replay checkpoint actions must be nonnegative", (tensors["actions"],)
         )
+        evidence = state["reward_evidence"]
+        require_evidence(self.reward_layout, evidence, tensors["rewards"], prefix=prefix)
+        if evidence is not None:
+            tensors["reward_evidence"] = prefix.tensor(evidence)
         recorded = self._require_tensor(state, "legality_recorded", dtype=torch.bool, shape=(size,), prefix=prefix)
         if recorded.device != observations.device:
             raise ValueError("Replay checkpoint legality devices must agree with rows")
@@ -536,6 +688,7 @@ class ReplayBuffer(ReplayCustody):
         prefix.finish()
         return _ValidatedReplayState(
             **tensors,
+            reward_layout=self.reward_layout,
             size=size,
             position=position,
             obs_dim=obs_dim,
@@ -552,6 +705,7 @@ class ReplayBuffer(ReplayCustody):
         owned = clone_transport(
             {
                 "replay_kind": REPLAY_BUFFER_KIND,
+                "reward_layout": layout_record(state.reward_layout),
                 "format_version": REPLAY_BUFFER_FORMAT_VERSION,
                 "capacity": self.capacity,
                 "size": state.size,
@@ -575,6 +729,7 @@ class ReplayBuffer(ReplayCustody):
                 storage[name] = allocated
         return _ReplayRestoreCandidate(
             **storage,
+            reward_layout=self.reward_layout,
             size=state.size,
             position=state.position,
             has_wrapped=state.size == self.capacity,
@@ -611,6 +766,7 @@ class ReplayBuffer(ReplayCustody):
             storage = {name: None if (value := getattr(material, name)) is None else value.detach().clone() for name in _STORAGE_FIELDS}
 
             def publish() -> None:
+                self._captured_rows = None
                 for name, value in storage.items():
                     setattr(self, name, value)
                 self.size, self.position, self.has_wrapped = material.size, material.position, material.has_wrapped
@@ -651,6 +807,7 @@ class ReplayBuffer(ReplayCustody):
                 raise ValueError("Native uniform installation requires its owned storage data")
 
             def publish() -> None:
+                self._captured_rows = None
                 for name in _STORAGE_FIELDS:
                     setattr(self, name, getattr(material, name))
                 self.size, self.position, self.has_wrapped = material.size, material.position, material.has_wrapped

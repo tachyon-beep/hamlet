@@ -12,8 +12,10 @@ declaration schema 5. Historical source locations refer to the revisions named a
 **Recovery update, 20 December 2026.** Named formulas now read the
 [consumer's snapshot](../config-schemas/variables.md#transition-phases-and-evaluation-order).
 The semantics change affects `vfs_hash` and resume identity. Use
-[compiled artifact 1.97](COMPILER.md#81-the-artifact) and
-[checkpoint 38](RUNTIME.md#8-custody-and-resume) for these changes.
+[compiled artifact 1.98](COMPILER.md#81-the-artifact) and
+[checkpoint 39](RUNTIME.md#8-custody-and-resume). The exact integer clock,
+spatial layouts and effect subject declarations also affect compatibility.
+See the [current format changes](../../openspec/recovery/repairs-4-to-6.md#format-changes).
 
 **Audience:** engineers working on the engine, the compiler or the brain; designers who want
 to know what a declared variable *is* once it is compiled.
@@ -454,8 +456,9 @@ roster of seven token types, fixed payload schemas, per-level capacities and det
 bindings. At 07b865072 the roster was `self`, `meter`, `affordance`, `agent`, `item`, `effect`,
 `variable_element` (`token_spec.py:136-140`). *Landed since (#121, 12 Dec):* at 00f971ec it is
 `self`, `affordance`, `agent`, `item`, `effect`, `variable_element`, `structure`
-(`universe/dto/token_spec.py:122`): a meter is a `variable_element`, and `structure` is one
-blocked arena cell ([STRATA](STRATA.md) §7.4). At run time `TokenObservationEncoder`
+(`universe/dto/token_spec.py:122`). A meter is a `variable_element`. A `structure`
+reports a whole region or a visible fragment ([STRATA](STRATA.md) §7.4).
+At run time `TokenObservationEncoder`
 (`environment/observation_encoder.py:197`) dispatches one publisher per type; each publisher
 writes presence first, then payload. There is no observation-field mask and no separate
 observation-field path.
@@ -590,6 +593,9 @@ position only, with no `open_hour_*` lanes and no command summary
 hash moves to `5381c6505095d490` for region tokens (q30, [STRATA](STRATA.md) §7.4) and
 the item slot field (§9.2, q53a). The conditional item selector in A44
 changes the compact layout only when used. It leaves this payload schema intact.
+Token 2.2 changes the ordinary-width schema hash to `56125837a547f7aa`.
+The effect's subject coordinate identifies a visible entity in the same world.
+Wider coordinate blocks use rank-specific feature lists and hashes.
 
 > **John's rulings (12 Dec 2026):** the identity work in this lane now includes slot identity
 > keyed by entity and designer-declared traits (one root mapping per family), and a twin rule per
@@ -1031,13 +1037,18 @@ rows and a ground spawn limit of 10. An author can change the number of
 references without resizing the arena.
 
 A [collection](../config-schemas/groups.md#declare-a-collection) is an
-ordered set of up to 256 same-world item references on an agent, affordance
+ordered set of same-world item references on an agent, affordance
 or item. A declaration names the member, lists the groups it can hold and
 sets its capacity. For example, `{id: queue, type: collection, holds: [ticket], capacity: 3}`
 gives each instance of the group three independent slots. A fixed slot can be
 empty. Insertion into a vacant slot leaves all other indices stable.
 
 The [store](../../src/townlet/vfs/collections.py) holds instance ids.
+The compiler, cost estimate and runtime use the same owner layout. Each
+eligible group can claim at most its declared count of live owners.
+Wide, scarce owners can have their own blocks. Narrower groups can share
+blocks across the pooled rows. The owner index is rebuilt from saved live
+references. Releasing a block clears its contents before the next claim.
 Each world advances its own spawn counter. Interleaving the sequences
 gives every live object a distinct id in the batch. Spawning in one world
 leaves the other worlds' stored references bitwise unchanged.
@@ -1067,6 +1078,12 @@ An [item token](../config-schemas/items.md) answers three separate questions.
    through another object. Spatial placement determines visibility and
    relative coordinates. Adding a distant object to a watchlist gives
    the observer no additional sight.
+4. **Which effect acts on this item?** When the definition permits the
+   association and the item is visible, its effect has the same `s / N`
+   key in `owner_slot` with `owner_slot_applicable = 1`. A hidden join
+   clears both fields. The engine retains the live generation and
+   [operator records](../config-schemas/effects.md#subject_disclosure-required)
+   distinguish two occupants of a reused row.
 
 A `flat_mlp` expands the item selector to a presence-masked one-hot vector at
 the network input. A `token_set` uses it to gather identity and trait vectors.

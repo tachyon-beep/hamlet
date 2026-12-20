@@ -53,6 +53,7 @@ from townlet.training.replay_contract import (
     replay_mutation,
     replay_read,
 )
+from townlet.training.reward_evidence import RewardLayout, layout_record, require_evidence, require_layout
 
 Episode = dict[str, Any]
 
@@ -61,11 +62,12 @@ Episode = dict[str, Any]
 _SEQUENCE_INTEGER_TYPES = (int, *(np.dtype(code).type for code in np.typecodes["AllInteger"]))
 _PRIORITY_NUMBER_TYPES = (*_SEQUENCE_INTEGER_TYPES, float, *(np.dtype(code).type for code in np.typecodes["Float"]))
 
-SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION = 15
+SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION = 17
 SEQUENTIAL_REPLAY_BUFFER_KIND = "sequential"
 _UNCONFIGURED_FORMAT_VERSION = 6
 _ROW_TRANSPORT_KEYS = frozenset({"replay_kind", "format_version", "capacity", "num_transitions", "episodes"})
 SEQUENTIAL_REPLAY_BUFFER_STATE_KEYS = _ROW_TRANSPORT_KEYS | {
+    "reward_layout",
     "action_dim",
     "legality_mode",
     "replay_options",
@@ -82,7 +84,7 @@ _CURRENT_EPISODE_KEYS = SEQUENTIAL_EPISODE_KEYS | {
     "transition_ids",
 }
 _MAX_ID = 2**63 - 1
-SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 16
+SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 18
 _SEQUENTIAL_POLICY_ADAPTER: TypeAdapter[SequentialReplayPolicy] = TypeAdapter(SequentialReplayPolicy)
 _PRIORITY_EPSILON = 1e-6
 _INITIAL_PRIORITY = 1.0
@@ -146,6 +148,7 @@ class _ValidatedSequentialState:
 
 @dataclass(frozen=True)
 class _ValidatedCapturedState(_ValidatedSequentialState):
+    reward_layout: RewardLayout | None
     action_dim: int
     legality_mode: str
     replay_options: SequentialReplayPolicy
@@ -293,7 +296,7 @@ class SequentialReplayBuffer(ReplayCustody):
         }
     )
 
-    def __init__(self, capacity: int, device: torch.device):
+    def __init__(self, capacity: int, device: torch.device, *, reward_layout: RewardLayout | None = None):
         """
         Initialize sequential replay buffer.
 
@@ -312,6 +315,7 @@ class SequentialReplayBuffer(ReplayCustody):
             raise ValueError("replay custody requires a concrete CPU or CUDA torch.device")
 
         self.capacity = capacity
+        self.reward_layout = reward_layout
         self.device = device
         self.episodes: deque[Episode] = deque()  # MED-02: deque for O(1) popleft
         self.num_transitions = 0
@@ -676,6 +680,7 @@ class SequentialReplayBuffer(ReplayCustody):
             "format_version": SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION,
             "capacity": state.capacity,
             "num_transitions": state.num_transitions,
+            "reward_layout": layout_record(state.reward_layout),
             "action_dim": state.action_dim,
             "legality_mode": state.legality_mode,
             "replay_options": policy.model_dump(),
@@ -987,6 +992,7 @@ class SequentialReplayBuffer(ReplayCustody):
                 expected_obs_dim=self._observation_width(),
                 prefix=prefix,
                 adapter=adapter,
+                restoring=False,
             )
             count = len(rows["actions"])
             if self.next_episode_id >= _MAX_ID or self.next_transition_id + count > _MAX_ID:
@@ -1142,16 +1148,32 @@ class SequentialReplayBuffer(ReplayCustody):
 
     @classmethod
     def for_replay(
-        cls, capacity: int, device: torch.device, *, options: SequentialUniformReplayPolicy, action_dim: int, legality_mode: str
+        cls,
+        capacity: int,
+        device: torch.device,
+        *,
+        options: SequentialUniformReplayPolicy,
+        action_dim: int,
+        legality_mode: str,
+        reward_layout: RewardLayout | None = None,
     ) -> SequentialReplayBuffer:
         policy = cls._resolved_options(options)
         if policy.type != "sequential_uniform":
             raise ValueError("Uniform sequence storage requires sequential_uniform replay_options")
-        return cls._for_configured(capacity, device, policy=policy, action_dim=action_dim, legality_mode=legality_mode)
+        return cls._for_configured(
+            capacity, device, policy=policy, action_dim=action_dim, legality_mode=legality_mode, reward_layout=reward_layout
+        )
 
     @classmethod
     def _for_configured(
-        cls, capacity: int, device: torch.device, *, policy: SequentialReplayPolicy, action_dim: int, legality_mode: str
+        cls,
+        capacity: int,
+        device: torch.device,
+        *,
+        policy: SequentialReplayPolicy,
+        action_dim: int,
+        legality_mode: str,
+        reward_layout: RewardLayout | None,
     ) -> SequentialReplayBuffer:
         if type(capacity) is not int or type(action_dim) is not int:
             raise ValueError("qualified capacity and action_dim must be exact integers")
@@ -1159,7 +1181,7 @@ class SequentialReplayBuffer(ReplayCustody):
         cls._require_int(action_dim, "action_dim", minimum=1, maximum=_MAX_ID)
         if type(legality_mode) is not str or legality_mode not in ("captured", "unconstrained"):
             raise ValueError("qualified legality_mode must be captured or explicitly unconstrained")
-        result = cls(capacity, device)
+        result = cls(capacity, device, reward_layout=reward_layout)
         result._configured, result.action_dim, result.legality_mode = True, action_dim, legality_mode
         result.replay_options = policy
         return result
@@ -1307,6 +1329,7 @@ class SequentialReplayBuffer(ReplayCustody):
         completed_episodes: int,
         rng: np.random.Generator,
         origin: str,
+        reward_layout: RewardLayout | None = None,
     ) -> SequentialReplayBuffer:
         """Construct explicitly configured PER without selecting a seed or clock."""
         alpha_value, beta_value = cls._unit_interval(alpha, "alpha"), cls._unit_interval(beta, "beta_initial")
@@ -1321,7 +1344,9 @@ class SequentialReplayBuffer(ReplayCustody):
         policy = cls._resolved_options(options)
         if policy.type != "sequential_prioritized":
             raise ValueError("Prioritized sequence storage requires sequential_prioritized replay_options")
-        result = cls._for_configured(capacity, device, policy=policy, action_dim=action_dim, legality_mode=legality_mode)
+        result = cls._for_configured(
+            capacity, device, policy=policy, action_dim=action_dim, legality_mode=legality_mode, reward_layout=reward_layout
+        )
         result._priority = _PriorityState(
             config, cls._effective_beta(config, tick), tick, owned_rng, _INITIAL_PRIORITY, 0, (), {"kind": "explicit_factory"}
         )
@@ -1470,9 +1495,14 @@ class SequentialReplayBuffer(ReplayCustody):
                 result[key] = clone_transport(value)
         return result
 
-    @classmethod
+    @property
+    def _captured_fields(self) -> frozenset[str]:
+        if self.reward_layout is None:
+            return SEQUENTIAL_EPISODE_KEYS
+        return SEQUENTIAL_EPISODE_KEYS | {"reward_evidence"}
+
     def _captured_rows(
-        cls,
+        self,
         episode: Mapping[str, Any],
         masks: torch.Tensor,
         recorded: torch.Tensor,
@@ -1482,8 +1512,9 @@ class SequentialReplayBuffer(ReplayCustody):
         expected_obs_dim: int | None,
         prefix: ReplayPrefix,
         adapter: bool,
+        restoring: bool,
     ) -> Episode:
-        if not isinstance(episode, Mapping) or set(episode) != SEQUENTIAL_EPISODE_KEYS:
+        if not isinstance(episode, Mapping) or set(episode) != self._captured_fields:
             raise ValueError("captured episode requires exactly the transition row fields")
         observations = episode["observations"]
         if not isinstance(observations, torch.Tensor) or observations.ndim != 2:
@@ -1503,10 +1534,14 @@ class SequentialReplayBuffer(ReplayCustody):
                 dtype = torch.int64
             elif name == "dones":
                 dtype = torch.bool
-            value = cls._require_tensor(episode, name, dtype=dtype, shape=shape, prefix=prefix)
+            value = self._require_tensor(episode, name, dtype=dtype, shape=shape, prefix=prefix)
             if value.device != observations.device:
                 raise ValueError("captured row tensors must have one device")
             rows[name] = value
+        if self.reward_layout is not None:
+            evidence = episode["reward_evidence"]
+            require_evidence(self.reward_layout, evidence, rows["rewards"], prefix=prefix if restoring else None)
+            rows["reward_evidence"] = prefix.tensor(evidence)
         actions, dones = rows["actions"], rows["dones"]
         prefix.require(
             lambda: not bool(((actions < 0) | (actions >= action_dim)).any()),
@@ -1553,6 +1588,7 @@ class SequentialReplayBuffer(ReplayCustody):
             expected_obs_dim=width,
             prefix=ReplayPrefix(planning=False),
             adapter=False,
+            restoring=False,
         )
         count = len(rows["actions"])
         if self.next_episode_id >= _MAX_ID or self.next_transition_id + count > _MAX_ID:
@@ -1705,6 +1741,8 @@ class SequentialReplayBuffer(ReplayCustody):
             elif name == "dones":
                 dtype = torch.bool
             tensors[name] = torch.zeros(shape, dtype=dtype, device=device)
+        if self.reward_layout is not None:
+            tensors["reward_evidence"] = torch.zeros((batch, length, self.reward_layout.width), dtype=torch.float32, device=device)
         tensors["next_action_masks"] = torch.zeros((batch, length, action_dim), dtype=torch.bool, device=device)
         tensors["legality_recorded"] = torch.zeros((batch, length), dtype=torch.bool, device=device)
         tensors["loss_mask"] = torch.zeros((batch, length), dtype=torch.bool, device=device)
@@ -1712,14 +1750,16 @@ class SequentialReplayBuffer(ReplayCustody):
         for index, (episode, start, end) in enumerate(selected):
             size = end - start
             real_lengths[index] = size
-            for name in (*SEQUENTIAL_EPISODE_KEYS, "next_action_masks", "legality_recorded"):
+            for name in (*self._captured_fields, "next_action_masks", "legality_recorded"):
                 tensors[name][index, :size].copy_(episode[name][start:end])
             if request.policy.objective == "window_mean":
                 tensors["loss_mask"][index, :size].fill_(True)
             else:
                 tensors["loss_mask"][index, size - 1] = True
         return SequentialReplayBatch(
+            reward_evidence=tensors.pop("reward_evidence") if self.reward_layout is not None else None,
             **tensors,
+            reward_layout=self.reward_layout,
             lengths=real_lengths,
             unit_ids=torch.from_numpy(ids.copy()).to(device),
             weights=torch.from_numpy(receipt.weights.copy()).to(device),
@@ -1958,6 +1998,7 @@ class SequentialReplayBuffer(ReplayCustody):
         result = {
             "replay_kind": SEQUENTIAL_REPLAY_BUFFER_KIND,
             "format_version": SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION,
+            "reward_layout": layout_record(self.reward_layout),
             "capacity": self.capacity,
             "num_transitions": self.num_transitions,
             "action_dim": action_dim,
@@ -2001,6 +2042,7 @@ class SequentialReplayBuffer(ReplayCustody):
             expected_keys = expected_keys | {"priority_state"}
         if set(state) != expected_keys:
             raise ValueError(f"Sequential checkpoint key set mismatch for captured format{version}")
+        require_layout(self.reward_layout, state["reward_layout"], prefix)
         integer_fields = ("capacity", "num_transitions", "action_dim", "next_episode_id", "next_transition_id")
         if any(type(state[name]) is not int for name in integer_fields):
             raise ValueError("Sequential captured counts, geometry and identity counters require exact integers")
@@ -2027,13 +2069,14 @@ class SequentialReplayBuffer(ReplayCustody):
             width = current
         episodes = []
         total, last_episode, last_transition = 0, -1, -1
+        expected_episode = _CURRENT_EPISODE_KEYS | self._captured_fields
         for record in state["episodes"]:
-            if not isinstance(record, Mapping) or set(record) != _CURRENT_EPISODE_KEYS:
+            if not isinstance(record, Mapping) or set(record) != expected_episode:
                 raise ValueError("Sequential captured fragment key set mismatch")
             if any(type(record[name]) is not int for name in ("episode_id", "original_length", "start_offset")):
                 raise ValueError("Sequential captured fragment metadata requires exact integers")
             rows = self._captured_rows(
-                {name: record[name] for name in SEQUENTIAL_EPISODE_KEYS},
+                {name: record[name] for name in self._captured_fields},
                 record["next_action_masks"],
                 record["legality_recorded"],
                 action_dim=action_dim,
@@ -2041,6 +2084,7 @@ class SequentialReplayBuffer(ReplayCustody):
                 expected_obs_dim=width,
                 prefix=prefix,
                 adapter=False,
+                restoring=True,
             )
             length = len(rows["actions"])
             width = rows["observations"].shape[1]
@@ -2075,4 +2119,6 @@ class SequentialReplayBuffer(ReplayCustody):
         if policy.type == "sequential_prioritized":
             priority = self._validate_priority(state["priority_state"], tuple(episodes), policy, prefix=prefix)
         self._check_captured_compatibility(action_dim, mode, policy, priority)
-        return _ValidatedCapturedState(count, tuple(episodes), capacity, action_dim, mode, policy, next_episode, next_transition, priority)
+        return _ValidatedCapturedState(
+            count, tuple(episodes), capacity, self.reward_layout, action_dim, mode, policy, next_episode, next_transition, priority
+        )

@@ -8,6 +8,7 @@ effects:
       duration: 10
       reapply_policy: renew
       observable: true
+      subject_disclosure: null
       on_spawn: []
       on_tick:
         - modify: energy
@@ -19,6 +20,7 @@ effects:
       duration: 10
       reapply_policy: renew
       observable: true
+      subject_disclosure: null
       on_spawn: []
       on_tick:
         - modify: energy

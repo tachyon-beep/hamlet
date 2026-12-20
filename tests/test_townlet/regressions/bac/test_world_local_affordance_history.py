@@ -28,7 +28,16 @@ def authored_pack(tmp_path_factory):
     edit(
         "levels/L0/drive.yaml",
         "drive",
-        lambda config: config["shaping"].append({"id": "completed_bed", "kind": "step", "when": 'completed("Bed")', "value": "0.25"}),
+        lambda config: config["shaping"].append(
+            {
+                "weight": "1.0",
+                "eligibility": "continuing",
+                "id": "completed_bed",
+                "kind": "step",
+                "when": 'completed("Bed")',
+                "value": "0.25",
+            }
+        ),
     )
     edit_meter_variable(pack, "money", initial_value=1.0)
 

@@ -38,7 +38,7 @@ from townlet.world.expression.checked import ExpressionCheckError, Origin, check
 from townlet.world.expression.functions import FunctionFacts
 
 # One lethal terminal, index 0: a world whose winner is 0 ends on this step and is paid its 0.0 term.
-_LETHAL = CompiledTerminals((lethal_terminal("energy"),))
+_LETHAL = CompiledTerminals((lethal_terminal("energy"),), (0,))
 
 _CRISIS = "where(energy >= 0.3, 1.0, 0.0)"
 
@@ -53,7 +53,8 @@ def _intrinsic(strategy: str = "rnd", **fields: Any) -> IntrinsicStrategyConfig:
 def _program(
     drive: RewardInputs, *, meters=("energy",), affordances=("Bed",), variables=(), terminals=_LETHAL, gamma=_GAMMA
 ) -> CompiledRewards:
-    drive = pay_every_terminal(drive, CompiledTerminals(tuple(entry for entry in terminals.entries if entry.id == "energy_lethal_min")))
+    selected_lethal = tuple(index for index in terminals.stops if terminals.entries[index].id == "energy_lethal_min")
+    drive = pay_every_terminal(drive, CompiledTerminals(terminals.entries, selected_lethal))
     return synthetic_program(drive, meters=meters, affordances=affordances, variables=variables, terminals=terminals, gamma=gamma)
 
 
@@ -136,7 +137,7 @@ class TestLowering:
         assert program.terms[0].when is None
 
     def test_terminal_term_binds_its_terminal_index(self):
-        terminals = CompiledTerminals((*_LETHAL.entries, AuthoredTerminal("goal", "success", Constant(True))))
+        terminals = CompiledTerminals((*_LETHAL.entries, AuthoredTerminal("goal", Constant(True), frozenset())), (0, 1))
         program = _program(authored_drive(extrinsic=[*_alive(), terminal_term("arrived", "goal", "1.0")]), terminals=terminals)
         assert [(term.kind, term.terminal_index) for term in program.terms] == [("step", None), ("terminal", 1), ("terminal", 0)]
 
@@ -251,7 +252,7 @@ class TestExtrinsicTerms:
 
     def test_terminal_term_pays_only_on_the_winning_transition(self):
         """The terminal step pays only its terminal terms: the step term is masked where a terminal won."""
-        terminals = CompiledTerminals((*_LETHAL.entries, AuthoredTerminal("goal", "success", Constant(True))))
+        terminals = CompiledTerminals((*_LETHAL.entries, AuthoredTerminal("goal", Constant(True), frozenset())), (0, 1))
         program = _program(
             authored_drive(extrinsic=[step_term("alive", "0.5"), terminal_term("arrived", "goal", "1.0 + energy")]),
             terminals=terminals,
@@ -495,3 +496,29 @@ class TestPotentialAdmission:
             runtime_intrinsic_scale=torch.zeros(2),
         )
         assert step.components["shaping"].tolist() == [0.5 * 0.75 - 0.25, 0.0]
+
+
+@pytest.mark.parametrize(
+    "ordinary,novelty,expected",
+    [
+        ("live", "live", [3.0, 8.0]),
+        ("live", "continuing", [3.0, 7.0]),
+        ("continuing", "live", [3.0, 6.0]),
+        ("continuing", "continuing", [3.0, 5.0]),
+    ],
+)
+def test_live_and_continuing_pay_are_independent_of_the_selected_stop(ordinary, novelty, expected):
+    from dataclasses import replace
+
+    terms = [
+        step_term("work", "2.0").model_copy(update={"eligibility": ordinary}),
+        step_term("observed_zero", "0.0").model_copy(update={"eligibility": "live"}),
+        terminal_term("bonus", "energy_lethal_min", "5.0"),
+    ]
+    authored = authored_drive(extrinsic=terms, intrinsic=_intrinsic(base_weight=1.0))
+    program = _program(replace(authored, drive=authored.drive.model_copy(update={"novelty": novelty})))
+    result = _step(program, meters={"energy": [1.0, 0.0]}, winner=[-1, 0], intrinsic_raw=[1.0, 1.0])
+    assert result.delivered.tolist() == expected
+    assert result.fired.tolist() == [[True, ordinary == "live"], [True, True], [False, True]]
+    assert result.components["intrinsic_fired"].tolist() == [True, novelty == "live"]
+    assert result.terms[1].tolist() == [0.0, 0.0]

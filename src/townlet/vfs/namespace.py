@@ -510,7 +510,7 @@ class Namespace:
     # -- enumeration ------------------------------------------------------------------
 
     def _engine(self, context: ReadContext) -> dict[str, Symbol]:
-        found = {ENGINE_TICK: Symbol(SymbolKind.ENGINE, ENGINE_TICK, "float", VariableScope.GLOBAL, True, 0, False)}
+        found = {ENGINE_TICK: Symbol(SymbolKind.ENGINE, ENGINE_TICK, "int", VariableScope.GLOBAL, True, 0, False)}
         for name, engine_type in context.engine.items():
             found[name] = Symbol(SymbolKind.ENGINE, name, engine_type, VariableScope.AGENT, False, 0, False)
         return found

@@ -14,6 +14,7 @@ import lz4.frame
 import msgpack
 import pytest
 
+from tests.test_townlet.helpers.recorded_facts import step_facts
 from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid, make_test_recording_payload
 from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.environment.reward_ledger import derive_composition
@@ -60,11 +61,15 @@ class TestReplayManager:
 
             # Create sample episode
             metadata = EpisodeMetadata(
+                world_id="w0",
+                world_episode_seq=1,
+                measurements=None,
+                adjustment_reward=0.0,
                 episode_id=100,
-                survival_steps=10,
+                live_transitions=10,
                 total_reward=10.0,
-                extrinsic_reward=9.5,
-                intrinsic_reward=0.5,
+                extrinsic_reward=9.375,
+                intrinsic_reward=0.625,
                 curriculum_stage=1,
                 epsilon=0.1,
                 intrinsic_weight=0.5,
@@ -76,7 +81,6 @@ class TestReplayManager:
                 affordance_visits={"Bed": 1},
                 custom_action_uses={},
                 terminal_id="test_terminal",
-                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
                 composition_reward=0.0,
@@ -84,17 +88,19 @@ class TestReplayManager:
 
             steps = [
                 RecordedStep(
+                    **step_facts(i, i == 9, 1.0, width=6, intrinsic=0.0625),
+                    action_masks=(True,) * 6,
                     step=i,
                     position=(3, 4),
                     state=(0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1),
                     action=i % 6,
                     reward=1.0,
-                    intrinsic_reward=0.05,
+                    intrinsic_reward=0.0625,
                     done=(i == 9),
                     q_values=(0.1, 0.2, 0.3, 0.4, 0.5),
-                    extrinsic_reward=0.95,
+                    extrinsic_reward=0.9375,
                     shaping_reward=0.0,
-                    composition_reward=derive_composition(1.0, 0.95, 0.05, 0.0),
+                    composition_reward=derive_composition(1.0, 0.9375, 0.0625, 0.0, 0.0),
                 )
                 for i in range(10)
             ]
@@ -102,7 +108,7 @@ class TestReplayManager:
             # Serialize and write
             metadata = replace(
                 metadata,
-                survival_steps=len(steps),
+                live_transitions=len(steps),
                 total_reward=sum(step.reward for step in steps),
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
@@ -173,8 +179,12 @@ class TestReplayManager:
 
             # Create minimal episode
             metadata = EpisodeMetadata(
+                world_id="w0",
+                world_episode_seq=1,
+                measurements=None,
+                adjustment_reward=0.0,
                 episode_id=200,
-                survival_steps=5,
+                live_transitions=5,
                 total_reward=5.0,
                 extrinsic_reward=5.0,
                 intrinsic_reward=0.0,
@@ -189,7 +199,6 @@ class TestReplayManager:
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id="test_terminal",
-                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
                 composition_reward=0.0,
@@ -197,6 +206,8 @@ class TestReplayManager:
 
             steps = [
                 RecordedStep(
+                    **step_facts(i, i == 4, 1.0, width=6),
+                    action_masks=(True,) * 6,
                     step=i,
                     position=(i, i),
                     state=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
@@ -214,7 +225,7 @@ class TestReplayManager:
 
             metadata = replace(
                 metadata,
-                survival_steps=len(steps),
+                live_transitions=len(steps),
                 total_reward=sum(step.reward for step in steps),
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
@@ -273,8 +284,12 @@ class TestReplayManager:
 
             # Create 3-step episode
             metadata = EpisodeMetadata(
+                world_id="w0",
+                world_episode_seq=1,
+                measurements=None,
+                adjustment_reward=0.0,
                 episode_id=300,
-                survival_steps=3,
+                live_transitions=3,
                 total_reward=3.0,
                 extrinsic_reward=3.0,
                 intrinsic_reward=0.0,
@@ -289,7 +304,6 @@ class TestReplayManager:
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id="test_terminal",
-                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
                 composition_reward=0.0,
@@ -297,6 +311,8 @@ class TestReplayManager:
 
             steps = [
                 RecordedStep(
+                    **step_facts(i, i == 2, 1.0, width=6),
+                    action_masks=(True,) * 6,
                     step=i,
                     position=(0, 0),
                     state=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
@@ -314,7 +330,7 @@ class TestReplayManager:
 
             metadata = replace(
                 metadata,
-                survival_steps=len(steps),
+                live_transitions=len(steps),
                 total_reward=sum(step.reward for step in steps),
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
@@ -366,8 +382,12 @@ class TestReplayManager:
 
             # Create 10-step episode
             metadata = EpisodeMetadata(
+                world_id="w0",
+                world_episode_seq=1,
+                measurements=None,
+                adjustment_reward=0.0,
                 episode_id=400,
-                survival_steps=10,
+                live_transitions=10,
                 total_reward=10.0,
                 extrinsic_reward=10.0,
                 intrinsic_reward=0.0,
@@ -382,7 +402,6 @@ class TestReplayManager:
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id="test_terminal",
-                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
                 composition_reward=0.0,
@@ -390,6 +409,8 @@ class TestReplayManager:
 
             steps = [
                 RecordedStep(
+                    **step_facts(i, i == 9, 1.0, width=6),
+                    action_masks=(True,) * 6,
                     step=i,
                     position=(0, 0),
                     state=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
@@ -407,7 +428,7 @@ class TestReplayManager:
 
             metadata = replace(
                 metadata,
-                survival_steps=len(steps),
+                live_transitions=len(steps),
                 total_reward=sum(step.reward for step in steps),
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
@@ -466,8 +487,12 @@ class TestReplayManager:
 
             # Create episode
             metadata = EpisodeMetadata(
+                world_id="w0",
+                world_episode_seq=1,
+                measurements=None,
+                adjustment_reward=0.0,
                 episode_id=500,
-                survival_steps=5,
+                live_transitions=5,
                 total_reward=5.0,
                 extrinsic_reward=5.0,
                 intrinsic_reward=0.0,
@@ -482,7 +507,6 @@ class TestReplayManager:
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id="test_terminal",
-                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
                 composition_reward=0.0,
@@ -490,6 +514,8 @@ class TestReplayManager:
 
             steps = [
                 RecordedStep(
+                    **step_facts(i, i == 4, 1.0, width=6),
+                    action_masks=(True,) * 6,
                     step=i,
                     position=(0, 0),
                     state=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
@@ -507,7 +533,7 @@ class TestReplayManager:
 
             metadata = replace(
                 metadata,
-                survival_steps=len(steps),
+                live_transitions=len(steps),
                 total_reward=sum(step.reward for step in steps),
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
@@ -557,8 +583,12 @@ class TestReplayManager:
 
             # Create episode
             metadata = EpisodeMetadata(
+                world_id="w0",
+                world_episode_seq=1,
+                measurements=None,
+                adjustment_reward=0.0,
                 episode_id=600,
-                survival_steps=1,
+                live_transitions=1,
                 total_reward=1.0,
                 extrinsic_reward=1.0,
                 intrinsic_reward=0.0,
@@ -573,7 +603,6 @@ class TestReplayManager:
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id="test_terminal",
-                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
                 composition_reward=0.0,
@@ -581,6 +610,8 @@ class TestReplayManager:
 
             steps = [
                 RecordedStep(
+                    **step_facts(0, True, 1.0, width=6),
+                    action_masks=(True,) * 6,
                     step=0,
                     position=(0, 0),
                     state=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
@@ -597,7 +628,7 @@ class TestReplayManager:
 
             metadata = replace(
                 metadata,
-                survival_steps=len(steps),
+                live_transitions=len(steps),
                 total_reward=sum(step.reward for step in steps),
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
@@ -664,11 +695,11 @@ def test_current_recording_preserves_components_completion_and_selected_prefix(t
         replay = ReplayManager(db, tmp_path, run_id="replay-test", lane=0)
         assert replay.load_episode(7)
         assert replay.get_metadata()["completion_reason"] == reason
-        assert replay.get_metadata()["shaping_reward"] == 0.2
+        assert replay.get_metadata()["shaping_reward"] == 0.125
         row = db.get_scoped_recording(run_id="replay-test", episode_id=7, lane=0)
         assert row["recording_reason"] == "periodic"
         assert row["completion_reason"] == reason
-        assert row["shaping_reward"] == 0.2
+        assert row["shaping_reward"] == 0.125
         prefix = getattr(replay, "get_current_cumulative_reward", None)
         assert callable(prefix), "ReplayManager must project the canonical selected-index prefix"
         assert prefix() == 1.0
@@ -688,6 +719,8 @@ def test_current_recording_preserves_components_completion_and_selected_prefix(t
             next_payload["steps"][0][key] *= 2
         for key in ("total_reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward"):
             next_payload["metadata"][key] *= 2
+        next_payload["steps"][0]["reward_inputs"]["subtotal"] *= 2
+        next_payload["steps"][0]["reward_inputs"] = step_facts(0, False, 2.0, intrinsic=0.75, shaping=0.25)["reward_inputs"]
         _index_raw_recording(db, tmp_path, next_payload)
         assert replay.load_episode(8)
         assert prefix() == 2.0
@@ -797,7 +830,7 @@ def _invalidate_recording(payload: dict, control: str) -> None:
     elif control == "empty_frames":
         payload["steps"] = []
     elif control == "frame_count":
-        metadata["survival_steps"] += 1
+        metadata["live_transitions"] += 1
     elif control == "episode_identity":
         metadata["episode_id"] = 999
     elif control == "invalid_reason":
@@ -859,7 +892,7 @@ def test_invalid_recording_refuses_before_installing_replay_state(tmp_path: Path
         monkeypatch.setattr(db, "get_scoped_recording", lambda **kwargs: row)
         assert replay.load_episode(7) is False, f"Unsupported recording accepted: {control}"
         if control == "version_4":
-            assert "Unsupported recording format version 4; expected 7" in caplog.text
+            assert f"Unsupported recording format version 4; expected {RECORDING_FORMAT_VERSION}" in caplog.text
         assert (
             replay.episode_id,
             replay.metadata,

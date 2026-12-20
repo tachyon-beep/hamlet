@@ -1,24 +1,30 @@
-# Terminals
+# Events and stops
 
-A level can end an episode when a declared condition becomes true. Both success and
-failure set `done` and prevent a learner from bootstrapping from that step. The
-level time limit remains a truncation. A terminal that fires on the cap step
-takes precedence over the cap.
+Declare a fact once and let each consumer decide what to do with it. In
+[terminal_goal](../../configs/test/terminal_goal/) a world ends at a goal or
+when it runs out of fuel. Both can happen on the same step.
 
 ```yaml
 # doc-guard: in configs/test/terminal_goal
 terminals:
+  stops: [goal, out_of_fuel]
   conditions:
-    - {id: goal, when: "progress >= 3.0", outcome: success}
-    - {id: out_of_fuel, when: "fuel <= 0.0", outcome: failure}
+    - {id: goal, when: "progress >= 3.0"}
+    - {id: out_of_fuel, when: "fuel <= 0.0"}
 ```
 
-The declaration is an optional singleton and cannot be split across files. Declare
-it under `levels/<level>/`, or once at pack scope to serve every level that does not
-declare its own; a level's own declaration replaces the pack's whole. Its list must
-be nonempty when present. Each entry requires a unique identifier matching
-`[A-Za-z_][A-Za-z0-9_]*`, a boolean expression that reads state, and either
-`success` or `failure`. Extra fields are refused.
+A pack can omit this declaration entirely. A level can replace the pack's
+whole declaration. The singleton cannot be split across files. If present,
+both lists are required, and either may be empty.
+
+* `conditions` names Boolean VFS predicates. Each unique ID matches
+  `[A-Za-z_][A-Za-z0-9_]*`.
+* `stops` lists condition IDs in priority order. Omit a name from this list
+  to record the fact without ending play. Use `stops: []` for a stream of
+  report-only events. Unknown and duplicate names fail compilation.
+
+The old `outcome` field is rejected. A named ending carries no verdict.
+Declare the meaning of a result in [measures](measures.md).
 
 ## Reads and timing
 
@@ -34,7 +40,9 @@ long as the final result is a boolean predicate. Use the expression language's
 shared literal and element-axis rules.
 
 Terminal checks run after all transition phases and expression evaluation, before
-rewards and observations. They do not run at reset. Checks use the actual float32
+rewards and observations. They do not run at reset. The compiler collects the
+variables that the conditions use. Each check reads that shared snapshot once
+per transition, even if several conditions name the same variable. Checks use the actual float32
 meter value. For example, three subtractions of `0.1` from `0.3` can leave about
 `1.49e-8`, delaying a `<= 0.0` check by one tick.
 
@@ -57,29 +65,48 @@ expressions. Warnings leave the exit status and the terminal decision unchanged.
 
 ## Precedence and payment
 
-A lethal bound is an authored terminal (`when: energy <= 0.0`); nothing is lowered from
-another declaration. Several conditions can hold on the same step. All are reported, but
-the first in the authored list is recorded and paid, so list order is precedence.
+Every matching fact is recorded in declaration order. The first matching
+name in `stops` wins. Reversing that list in the example changes the winner
+of a tie while preserving both facts. Each event record carries the world
+ID, world episode sequence, local actor (zero in a single-actor world),
+zero-based decision tick, successor tick, matches and selected terminal ID.
+Inactive worlds produce no matches. The successor at tick 1 belongs to the
+decision at tick 0.
 
-The drive's potential terms (`kind: potential`) pay `−Φ(s)` on the transition any terminal
-ends. Potential shaping is policy-invariant only if every ending pays it with `Φ(s′) = 0`;
-zeroing it on a lethal step would leave `+γ^{T−1}·Φ(s_{T−1})` in the return, and the shaping
-would then reward or punish where the agent dies ([drive](drive.md) §6.6). The drive pays a
-terminal through `kind: terminal` terms that name it:
+Ordinary [reward](drive.md) terms, final [measure](measures.md) expressions
+and selection predicates can reuse those Boolean readings.
+
+| Read | Meaning on this transition |
+| --- | --- |
+| `event.goal` | The predicate holds, even if another name won. |
+| `rose.goal` | It holds now and did not hold on the previous transition. The initial reading is false. |
+| `selected.goal` | The named stop won. Only IDs listed in `stops` have this reading. |
+
+For shared randomness, author one sampled VFS variable, then read its
+committed value in a condition. Reusing the fact draws nothing new.
 
 ```yaml
 # doc-guard: in configs/test/terminal_goal
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: alive, kind: step, when: 'true', value: '(-0.01)'}
-  - {id: goal_reward, kind: terminal, terminal: goal, when: 'true', value: '1.0 + 0.25 * fuel'}
-  - {id: out_of_fuel_reward, kind: terminal, terminal: out_of_fuel, when: 'true', value: '-1.0'}
+  - {id: alive, kind: step, eligibility: continuing, weight: "1.0", when: "true", value: "(-0.01)"}
+  - {id: goal_reward, kind: terminal, terminal: goal, weight: "1.0", when: "true", value: "1.0 + 0.25 * fuel"}
+  - {id: out_of_fuel_reward, kind: terminal, terminal: out_of_fuel, weight: "1.0", when: "true", value: "-1.0"}
   shaping: []
 ```
 
-Every authored terminal needs at least one such term; author `value: '0.0'` to pay
-nothing. Several terms may pay one terminal, and they add. A level without terminals may
-not have terminal terms. On the transition a terminal wins, the level's step terms and its intrinsic
-term pay nothing; its potential terms pay `−Φ(s)`. A terminal term's value is evaluated only where its terminal
-wins: a domain error elsewhere cannot fail the run, and a non-finite winning value
-raises `NonFiniteRewardError`.
+Stops require no payment. Several terms can pay the same selected stop.
+`eligibility: live` includes the stopping transition and
+`eligibility: continuing` excludes it. The same choice for novelty belongs
+to `drive.novelty`. Potential shaping pays −Φ(entry) at a true terminal.
+A selected stop takes precedence on the cap tick.
+
+| Closure reason | Learner | Measurement |
+| --- | --- | --- |
+| `authored_terminal` | Terminal, no bootstrap | Eligible |
+| `cap` | Bootstrap from the final observation and legal successor mask | Eligible |
+| `budget`, `shutdown` | Follow the run's commit rules for unfinished work | Excluded |
+| `failure` | Discard failed work | Excluded |

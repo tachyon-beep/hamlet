@@ -27,7 +27,8 @@ def _migrate_document(text: str) -> str:
                     continue
                 # Parse both spellings through the compiler's DTO. The temporary cap is
                 # replaced by the exact count before this declaration is written.
-                arena = ArenaConfig.model_validate({"arena": fields | {"max_structure_regions": 0}}).arena
+                probe = {"structure_disclosure": "whole_region", "max_structure_regions": 0} | fields
+                arena = ArenaConfig.model_validate({"arena": probe}).arena
                 assert isinstance(arena, GridArena)
                 for cell in arena.blocked:
                     if message := grid_cell_error(cell, arena.sizes):

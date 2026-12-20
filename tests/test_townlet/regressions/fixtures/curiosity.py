@@ -166,7 +166,6 @@ class Rig:
                 outcome=EpisodeCompletion(
                     agent_idx=token.world_ids.index(world),
                     terminal=None,
-                    terminal_outcome=None,
                     reason="cap",
                     survival_time=int(self.env.step_counts[token.world_ids.index(world)].item()),
                     final_observation=torch.zeros(3),
@@ -181,6 +180,7 @@ class Rig:
                 reward_extrinsic=0.5,
                 reward_intrinsic=0.5,
                 reward_shaping=0.0,
+                reward_adjustment=0.0,
                 reward_composition=0.0,
                 policy_entropy=0.0,
                 world_id=world,

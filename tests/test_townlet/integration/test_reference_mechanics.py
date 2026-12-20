@@ -106,7 +106,7 @@ def test_workshop_spends_two_ingredients_once_and_requires_a_key_to_open_the_doo
     assert not allowed(env, "CRAFT_KEY")
     assert play("OPEN_DOOR").dones.item()
     assert values(env, "key", "door_open") == [0, 1]
-    assert env.terminal_for_lane(0) == ("through_door", "success")
+    assert env.terminal_for_lane(0) == "through_door"
 
 
 def test_solitaire_planet_yields_and_builds_are_local_to_each_of_four_galaxies():
@@ -123,6 +123,6 @@ def test_solitaire_planet_yields_and_builds_are_local_to_each_of_four_galaxies()
     assert env.vfs_registry.get("galaxy_alloys", reader="engine").tolist() == [2, 0, 0, 0]
     result = play("BUILD", "WAIT", "WAIT", "WAIT")
     assert result.dones.tolist() == [True, False, False, False]
-    assert env.terminal_for_lane(0) == ("dominance", "success")
+    assert env.terminal_for_lane(0) == "dominance"
     assert env.vfs_registry.get("alloys", reader="engine").tolist() == [0, 0, 0, 0]
     assert env.vfs_registry.get("influence", reader="engine").tolist() == [1, 0, 0, 0]

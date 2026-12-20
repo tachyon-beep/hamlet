@@ -137,7 +137,7 @@ class TestNDSubstrateInteroperability:
         positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=torch.Generator())
 
         assert positions.shape == (10, 4)
-        assert positions.dtype == torch.float32
+        assert positions.dtype == torch.float64
 
         # Apply movement to batch
         deltas = torch.randn((10, 4), dtype=torch.float32) * 0.5

@@ -48,13 +48,15 @@ class InteractionSlots:
     interaction completed / succeeded at this step, or -1; ``slots`` maps a deployed
     affordance name to its slot. ``actions`` is this step's actions where the read context
     carries them (a transition rule), else None. ``ticks`` is the progress program's
-    unfinished tick count per world. ``durations`` holds the multi-tick lengths.
+    unfinished tick count per world. ``interrupted`` identifies a displaced unfinished
+    slot even when the same action starts a different offer. ``durations`` holds the multi-tick lengths.
     """
 
     completed: torch.Tensor
     interacted: torch.Tensor
     slots: Mapping[str, int]
     actions: ActionsTaken | None
+    interrupted: torch.Tensor = field(kw_only=True)
     ticks: torch.Tensor = field(kw_only=True)
     durations: Mapping[str, int] = field(kw_only=True)
 
@@ -77,8 +79,11 @@ class ExecutionContext:
     #: Resolved day length in ticks. A context without a level clock cannot evaluate a window.
     day_length: int | None = field(kw_only=True)
     collection_read: CollectionRead | None = field(kw_only=True)
+    # A context has one position snapshot. Measurements in a later phase use a fresh context.
+    displacements: dict[str, torch.Tensor] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
+        self.displacements = {}
         for symbol, value in self.reads.values():
             self.frame.validate(value, symbol.element_rank)
         if self.agent_positions is not None:

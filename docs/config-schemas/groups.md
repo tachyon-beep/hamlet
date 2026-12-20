@@ -4,9 +4,11 @@ A group declares which instances a world can contain and what state each one
 carries. Use the pack's `groups` declaration for an agent, item types and
 affordances. Use [`variables`](variables.md) for state shared by the world.
 The compiler reads the wrapper key, so `groups.yaml` is a convention.
-Configuration schema 5 replaces the old `environment` declaration and the
-`scope` and `item_profile` fields on variables. See the
-[migration commands](../../scripts/migration_0_2_1/README.md).
+Schema 5 introduced groups and retired the `environment` declaration and
+the `scope` and `item_profile` fields on variables. The [0.2.1 migration
+commands](../../scripts/migration_0_2_1/README.md) cover that historical
+step. The [current declarations](declarations.md) also require explicit
+stops, reward delivery and sample selection.
 
 ## Inspect a working pack
 
@@ -137,8 +139,8 @@ in its group. A collection cannot take an engine or pipeline name, a
 collection function name, `item`, `all_agents` or `active_effects`. An
 agent collection's id must also differ from every bare variable or
 command local.
-`holds` lists one or more distinct item groups. `capacity` is an integer
-from 1 to 256, shared across those groups.
+`holds` lists one or more distinct item groups. `capacity` is a positive
+integer shared across those groups. The last slot is `capacity - 1`.
 
 Slots start empty. An instance can occupy one slot per collection. The
 same apple can be in both lists and still stand on the ground. Removing
@@ -169,12 +171,18 @@ visit the occupied slots. Choose a single agent member for
 [slot metadata](items.md#item-observations) or set `items.projection: null`.
 
 The compiler counts variables and collection members together against
-the limit of 200 declarations. For a large batch, collection storage is
-limited to 1,000,000 tensor elements. Each agent or affordance slot uses
-two elements per world. With item-owned lists, each arena row also needs
-two elements for the owner and two per slot in the item group with the
-largest total collection capacity. The diagnostic gives the required
-size. Reduce the batch size, the capacities or the arena to fit.
+the limit of 200 declarations. The collection tensor has a budget
+of 1,000,000 integers across the batch. A reference uses two integers.
+Agent and affordance slots have one copy per world. An item owner
+also needs one reference to identify the live instance. The compiler
+compares separate blocks for scarce owners with shared blocks for
+groups competing for the same arena rows. It chooses the smaller plan.
+
+For example, one eligible owner with 256 slots and three static slots
+uses `(1 + 256 + 3) × 2 = 520` integers per world. Four worlds reserve
+2,080 integers (16,640 bytes). Raising the capacity of a group that can
+only be a target leaves that number unchanged. Check the compiler or
+trainer estimate before increasing owner capacity or the world count.
 
 ## Choose what the brain can distinguish
 

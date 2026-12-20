@@ -88,6 +88,7 @@ _COMMAND_KINDS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "modify": (frozenset({"modify", "value"}), frozenset()),
     "let": (frozenset({"let", "value"}), frozenset()),
     "spawn_effect": (frozenset({"spawn_effect", "target", "intensity"}), frozenset()),
+    "interrupt_effect": (frozenset({"interrupt_effect", "target", "which", "if_absent"}), frozenset()),
     "spawn_item": (frozenset({"spawn_item", "position", "quantity", "do"}), frozenset()),
     "insert": (frozenset({"insert", "into", "slot"}), frozenset()),
     "discard": (frozenset({"discard", "from"}), frozenset()),
@@ -112,6 +113,7 @@ class CommandConfig(BaseModel):
     - modify/value: Mutate VFS/bar variable
     - let/value: Bind a name to a value for the commands after it in the same list
     - spawn_effect/target/intensity: Trigger another effect
+    - interrupt_effect/target/which/if_absent: End selected live instances
     - spawn_item/position/quantity/do: Run a body for each successful creation
     - insert/into/slot: Add the bound object to a member at a slot, or the first free slot for null
     - discard/from: Remove a reference without changing the object
@@ -142,6 +144,10 @@ class CommandConfig(BaseModel):
     spawn_effect: str | None = None  # Effect ID
     target: str | None = None  # Expression: "self", "target", or path
     intensity: float | None = Field(default=None, allow_inf_nan=False)  # Strength multiplier
+    # An interruption uses the same scoped target. Its selection and absence rules are explicit.
+    interrupt_effect: Annotated[str | None, Field(min_length=1, json_schema_extra={"identity_if_present": True})] = None
+    which: Annotated[Literal["all", "oldest", "newest"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
+    if_absent: Annotated[Literal["ignore", "error"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
 
     # spawn_item command: Create items in the world
     spawn_item: str | None = None  # Item type ID
@@ -312,6 +318,9 @@ class EffectDefinitionConfig(BaseModel):
 
     # Visibility
     observable: bool = Field(..., description="Visible in agent observations")
+    subject_disclosure: Literal["visible", "hidden"] | None = Field(
+        description="Publish a visible item or affordance's slot, or withhold the link. Null where no join exists."
+    )
 
     # Authoring metadata only — never read at runtime. Same pattern as
     # ItemTypeConfig.description (items_config.py) — a sibling per-definition DTO.
@@ -324,6 +333,15 @@ class EffectDefinitionConfig(BaseModel):
     on_tick: list[CommandConfig] = Field(..., description="Commands each tick")
     on_despawn: list[CommandConfig] = Field(..., description="Commands on despawn")
     on_interrupt: list[CommandConfig] = Field(..., description="Commands on forced removal")
+
+    @model_validator(mode="after")
+    def check_subject_disclosure(self) -> EffectDefinitionConfig:
+        if self.observable and self.scope in {EffectScope.ITEM, EffectScope.AFFORDANCE}:
+            if self.subject_disclosure is None:
+                raise ValueError("Observable item and affordance effects require subject_disclosure: visible or hidden")
+        elif self.subject_disclosure is not None:
+            raise ValueError("An unobservable, agent or global effect requires subject_disclosure: null")
+        return self
 
     @field_validator("on_spawn", "on_tick", "on_despawn", "on_interrupt", mode="before")
     @classmethod

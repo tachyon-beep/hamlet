@@ -47,7 +47,7 @@ class EnabledActionsConfig(BaseModel):
     def complete_set(self, custom_action_names: set[str]) -> frozenset[str] | None:
         """The level's complete enabled set when the list names a non-custom action, else None.
 
-        The one home of this rule: the action compiler and arena reachability both read it.
+        The action compiler uses this set to bind enabled choices before checking legality.
         """
         if any(name not in custom_action_names for name in self.custom):
             return frozenset(self.custom)

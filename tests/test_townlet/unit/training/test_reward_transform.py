@@ -50,6 +50,8 @@ def _sample(rewards):
     observations = torch.zeros((*values.shape, 2))
     weights = torch.tensor([2.0, 0.5], dtype=torch.float64)
     return ReplayBatch(
+        reward_layout=None,
+        reward_evidence=None,
         observations=observations,
         next_observations=observations,
         rewards=values,

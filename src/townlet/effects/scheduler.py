@@ -114,7 +114,11 @@ class Scheduler:
 
     def cancel_effect_instance(self, effect_instance: EffectInstanceId) -> None:
         """Cancel all pending items owned by one effect instance."""
-        self._cancel_matching(lambda item: item.effect_instance == effect_instance)
+        self.cancel_effect_instances(frozenset((effect_instance,)))
+
+    def cancel_effect_instances(self, instances: frozenset[EffectInstanceId]) -> None:
+        """Remove a selected stack in a single queue pass. Independent commands have no instance."""
+        self._cancel_matching(lambda item: item.effect_instance in instances)
 
     def _cancel_matching(self, matches: Callable[[ScheduledItem], bool]) -> None:
         for tick, items in list(self.pending.items()):

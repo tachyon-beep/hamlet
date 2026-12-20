@@ -22,7 +22,7 @@ from townlet.universe.compilers.rewards import CompiledRewards, lower_drive, low
 from townlet.universe.compilers.terminals import AuthoredTerminal, CompiledTerminals
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.parsed_pack import ParsedPack
-from townlet.vfs.namespace import Namespace
+from townlet.vfs.namespace import TERMINAL_PREDICATE, Namespace
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ExecutionContext, InteractionSlots
 from townlet.world.expression.frame import Frame
@@ -31,11 +31,11 @@ from townlet.world.expression.parser import ExpressionParser
 
 
 def step_term(term_id: str, value: str, when: str = "true") -> StepTerm:
-    return StepTerm(kind="step", id=term_id, when=when, value=value)
+    return StepTerm(kind="step", eligibility="continuing", weight="1.0", id=term_id, when=when, value=value)
 
 
 def terminal_term(term_id: str, terminal: str, value: str, when: str = "true") -> TerminalTerm:
-    return TerminalTerm(kind="terminal", id=term_id, terminal=terminal, when=when, value=value)
+    return TerminalTerm(kind="terminal", weight="1.0", id=term_id, terminal=terminal, when=when, value=value)
 
 
 def potential_term(term_id: str, value: str) -> PotentialTerm:
@@ -44,7 +44,9 @@ def potential_term(term_id: str, value: str) -> PotentialTerm:
 
 def lethal_terminal(meter: str, low: float = 0.0) -> AuthoredTerminal:
     """The terminal a pack authors to end a world at ``meter``'s low bound (``<meter>_lethal_min``)."""
-    return AuthoredTerminal(f"{meter}_lethal_min", "failure", ExpressionParser().parse(f"{meter} <= {low!r}"))
+    namespace = Namespace(variables=[(meter, "agent", "scalar", ())], item_profiles={})
+    reads = frozenset([namespace.entries(TERMINAL_PREDICATE)[meter]])
+    return AuthoredTerminal(f"{meter}_lethal_min", ExpressionParser().parse(f"{meter} <= {low!r}"), reads)
 
 
 @dataclass(frozen=True)
@@ -54,11 +56,11 @@ class RewardInputs:
 
 
 def pay_every_terminal(inputs: RewardInputs, terminals: CompiledTerminals, value: str = "0.0") -> RewardInputs:
-    """``drive`` with a ``value`` terminal term for each terminal it does not already pay, after its
-    own extrinsic terms: every authored terminal needs one, and a pack pays a lethal bound ``0.0``."""
+    """Append explicit payments for the fixture's remaining selected stops."""
     drive = inputs.drive
     paid = {term.terminal for term in [*drive.extrinsic, *drive.shaping] if isinstance(term, TerminalTerm)}
-    extra = [terminal_term(f"{entry.id}_pay", entry.id, value) for entry in terminals.entries if entry.id not in paid]
+    stops = (terminals.entries[index] for index in terminals.stops)
+    extra = [terminal_term(f"{entry.id}_pay", entry.id, value) for entry in stops if entry.id not in paid]
     return replace(inputs, drive=drive.model_copy(update={"extrinsic": [*drive.extrinsic, *extra]}))
 
 
@@ -70,7 +72,7 @@ def authored_drive(
 ) -> RewardInputs:
     """A drive of the given terms; no curiosity unless ``intrinsic`` says otherwise."""
     return RewardInputs(
-        drive=DriveConfig(extrinsic=list(extrinsic), shaping=list(shaping)),
+        drive=DriveConfig(id="reward", novelty="continuing", delivery="combined", extrinsic=list(extrinsic), shaping=list(shaping)),
         intrinsic=INTRINSIC_CONFIG_ADAPTER.validate_python({"strategy": "none"}) if intrinsic is None else intrinsic,
     )
 
@@ -98,7 +100,7 @@ def synthetic_program(
     meters: Sequence[str],
     affordances: Sequence[str] = (),
     variables: Sequence[tuple[str, str, str]] = (),
-    terminals: CompiledTerminals = CompiledTerminals(()),
+    terminals: CompiledTerminals = CompiledTerminals((), ()),
     gamma: float,
     level: str = "test",
     bounds: Mapping[str, tuple[float, float]] | None = None,
@@ -167,6 +169,8 @@ def synthetic_context(
         substrate=substrate,
         day_length=None,
         variable_bounds=bounds,
-        interactions=InteractionSlots(hits, hits.clone(), slots, None, ticks=torch.zeros_like(hits), durations={}),
+        interactions=InteractionSlots(
+            hits, hits.clone(), slots, None, interrupted=torch.full_like(hits, -1), ticks=torch.zeros_like(hits), durations={}
+        ),
         collection_read=None,
     )

@@ -361,8 +361,8 @@ def test_held_out_dropout_independent_of_an_extra_tick_and_row_order(tmp_path, m
             for initial, current in zip(cuda_before, torch.cuda.get_rng_state_all(), strict=True):
                 assert torch.equal(initial, current)
         rows = {(row["episode"], row["world_id"]): row for row in report["worlds"]}
-        assert rows[1, "eval0"]["survival_steps"] == 3 + int(wait)
-        assert rows[1, "eval1"]["survival_steps"] == 3
+        assert rows[1, "eval0"]["live_transitions"] == 3 + int(wait)
+        assert rows[1, "eval1"]["live_transitions"] == 3
         assert report["randomness"] == {
             "simulation_seed": report["seeds"]["evaluation"],
             "command_domain": COMMAND_DRAW_DOMAIN,
@@ -371,7 +371,7 @@ def test_held_out_dropout_independent_of_an_extra_tick_and_row_order(tmp_path, m
             "dropout_seed": report["seeds"]["evaluation"],
         }
         assert ref.path.read_bytes() == original
-        assert len(trace) == rows[2, "eval1"]["survival_steps"]
+        assert len(trace) == rows[2, "eval1"]["live_transitions"]
         return trace
 
     expected = play(False, ["eval0", "eval1"])
@@ -515,6 +515,6 @@ def test_live_numeric_latest_and_single_reset(tmp_path, monkeypatch, overrides):
     assert "curriculum_state_policy" not in start["evaluation_view"]
     assert start["checkpoint_sequence"] == 100000 and start["checkpoint_episode"] == 1
     assert len(calls) == end["steps"]
-    assert end["steps"] == view.episode_cap and end["reason"] == "max_steps"
+    assert end["steps"] == view.episode_cap and end["reason"] == "cap"
     after = server.env.vfs_random_state()
     assert after["world_episode_seqs"] == [seq + 1 for seq in before["world_episode_seqs"]]

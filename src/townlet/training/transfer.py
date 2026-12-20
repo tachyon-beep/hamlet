@@ -6,11 +6,12 @@ import copy
 import fcntl
 import hashlib
 import io
+import json
 import subprocess
 import sys
 from collections import OrderedDict, defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from itertools import zip_longest
 from pathlib import Path
 from types import MappingProxyType
@@ -104,6 +105,103 @@ def _memberships(universe: CompiledUniverse, level_name: str) -> tuple[TraitMemb
     )
 
 
+# A stable field name and an immutable value keep the transfer plan independent
+# of both caller-owned declarations and the destination's eventual runtime.
+type FieldValue = str | int | float | bool | None | tuple[FieldValue, ...]
+type Meanings = tuple[tuple[str, FieldValue], ...]
+
+
+def _meanings(pack: dict[str, Any], level: dict[str, Any]) -> Meanings:
+    """Read named assumptions from the *verified* level, without inferring any domain conventions."""
+    fields: dict[str, FieldValue] = {}
+
+    def visit(path: str, value: Any) -> None:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                # Identifiers read naturally. Quote arbitrary user-supplied labels.
+                if str(key).isidentifier():
+                    visit(f"{path}.{key}", child)
+                else:
+                    visit(f"{path}[{json.dumps(key)}]", child)
+        elif isinstance(value, list | tuple):
+            if any(isinstance(item, dict | list | tuple) for item in value):
+                for index, item in enumerate(value):
+                    visit(f"{path}.{index}", item)
+            else:
+                fields[path] = tuple(value)
+        else:
+            fields[path] = value
+
+    settings = level["level"]
+    for key in ("active_temporal", "day_length", "episode"):
+        visit("timing." + key, settings[key])
+    for key in ("active_vision", "vision_range"):
+        visit("observations." + key, settings[key])
+    visit("stratum", pack["stratum"]["stratum"])
+    visit("effects", pack["effects"])
+    if level["arena"] is not None:
+        visit("observations.arena", level["arena"]["arena"])
+    # A matching head can ask for the same program by name while its
+    # providers implement different commands or run on different schedules.
+    items = pack["items_catalog"]
+    if items is not None:
+        visit("items", {key: value for key, value in items.items() if key not in ("version", "item_types", "actions")})
+        visit("items.actions", [{key: value for key, value in action.items() if key != "description"} for action in items["actions"]])
+        visit("items.order", [item["id"] for item in items["item_types"]])
+        visit(
+            "items.item_types",
+            {
+                item["id"]: {key: value for key, value in item.items() if key not in ("id", "icon", "name", "description")}
+                for item in items["item_types"]
+            },
+        )
+    visit("items_appearance", level["items_appearance"])
+    progress = settings["progress_measure"]
+    visit("progress_measure", progress)
+    if progress is not None:
+        visit(f"progress.{progress}", level["measures"]["measures"][progress])
+    for key in ("enabled_affordances", "enabled_actions"):
+        visit("bindings." + key, settings[key])
+    for variable in pack["variables"]["declarations"]:
+        visit(f"variables.{variable['id']}", {key: value for key, value in variable.items() if key != "description"})
+    for group in pack["groups"]["groups"]:
+        name = group["name"]
+        visit(f"bindings.groups.{name}", {k: group[k] for k in ("kind", "capacity", "identity")})
+        for member in group["members"]:
+            visit(f"observations.{name}.{member['id']}", {key: value for key, value in member.items() if key != "description"})
+    visit("bindings.slots", level["identity_keys"])
+    visit("bindings.degradations", level["binding_degradations"])
+    for row in level["token_spec"]["types"]:
+        visit("bindings.types." + row["type_name"], {k: row[k] for k in ("capacity", "payload_features")})
+    for key in ("encoder", "memory", "head"):
+        visit("brain." + key, level["brain"][key])
+    for action in level["runtime_action_space"]["actions"]:
+        visit(f"actions.{action['id']}", {k: v for k, v in action.items() if k not in ("description", "icon")})
+    visit("commands", pack["actions"]["actions"]["custom_actions"])
+    for key in ("rules", "affordances", "terminals", "drive", "learner"):
+        visit(key, level[key])
+    return tuple(sorted(fields.items()))
+
+
+@dataclass(frozen=True, slots=True)
+class MeaningChange:
+    field: str
+    change: Literal["added", "removed", "changed"]
+    before: FieldValue
+    after: FieldValue
+
+
+def _changes(source: TransferIdentity, target: TransferIdentity) -> tuple[MeaningChange, ...]:
+    before, after = dict(source.meanings), dict(target.meanings)
+    return tuple(
+        MeaningChange(
+            name, "added" if name not in before else "removed" if name not in after else "changed", before.get(name), after.get(name)
+        )
+        for name in sorted(before.keys() | after.keys())
+        if name not in before or name not in after or before[name] != after[name]
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class TransferIdentity:
     execution: str
@@ -121,6 +219,7 @@ class TransferIdentity:
     trait_names: tuple[tuple[str, tuple[str, ...]], ...]
     groups: tuple[tuple[GroupKind, str, GroupIdentity], ...]
     trait_memberships: tuple[TraitMembership, ...]
+    meanings: Meanings
 
     @classmethod
     def from_universe(cls, universe: CompiledUniverse, level_name: str) -> TransferIdentity:
@@ -163,6 +262,7 @@ class TransferIdentity:
             tuple(sorted(published_trait_names(token_spec).items())),
             tuple(sorted((g.kind, g.name, g.identity) for g in universe.group_table(name).groups)),
             _memberships(universe, name),
+            _meanings(payload, level),
         )
         return identity, universe
 
@@ -179,7 +279,7 @@ class TransferProvenance:
     publication_digest: str
 
 
-def _parameter_digest(state: Mapping[str, torch.Tensor]) -> str:
+def parameter_digest(state: Mapping[str, torch.Tensor]) -> str:
     """Bind the loaded parameter snapshot, including omissions, independently of its pathname."""
     entries = []
     for name, value in sorted(state.items()):
@@ -267,6 +367,7 @@ class TransferArtifact:
     identity: TransferIdentity
     _parameters: Mapping[str, torch.Tensor]
     _family_hashes: Mapping[str, str | None]
+    _interface_digest: str
 
     def __init__(self, path: Path, *, source_db: Path, source_run_id: str, source_universe: CompiledUniverse, source_level: str) -> None:
         # The caller identifies a trusted run history independently of the proposed checkpoint.
@@ -318,11 +419,12 @@ class TransferArtifact:
             sequence=sequence,
             next_episode=next_episode,
             execution_identity=execution,
-            parameter_digest=_parameter_digest(state),
+            parameter_digest=parameter_digest(state),
             logical_db=logical_db,
             publication_digest=publication_digest,
         )
         object.__setattr__(self, "identity", identity)
+        object.__setattr__(self, "_interface_digest", canonical_hash(asdict(identity)))
         object.__setattr__(self, "provenance", provenance)
         object.__setattr__(self, "_parameters", MappingProxyType(dict(state)))
         transfer_hashes = {
@@ -343,9 +445,10 @@ class HeadDisposition:
 
 
 class TransferCompatibilityError(ValueError):
-    def __init__(self, message: str, heads: tuple[HeadDisposition, ...]) -> None:
+    def __init__(self, message: str, heads: tuple[HeadDisposition, ...], changes: tuple[MeaningChange, ...]) -> None:
         super().__init__(message)
         self.heads = heads
+        self.meaning_changes = changes
 
 
 @dataclass(frozen=True, slots=True)
@@ -356,6 +459,7 @@ class PreparedTransfer:
     parameters: TokenRosterReport
     target: TransferIdentity
     heads: tuple[HeadDisposition, ...]
+    meaning_changes: tuple[MeaningChange, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -381,6 +485,18 @@ class TraitChange:
     removed: tuple[str, ...]
 
 
+class _ReportEncoder(json.JSONEncoder):
+    def default(self, value: object) -> object:
+        # asdict would try to deepcopy the roster report's read-only mappings.
+        if is_dataclass(value):
+            return {field.name: getattr(value, field.name) for field in fields(value)}
+        if isinstance(value, Mapping):
+            return dict(value)
+        if isinstance(value, Path):
+            return str(value)
+        return super().default(value)
+
+
 @dataclass(frozen=True, slots=True)
 class TransferReport:
     provenance: TransferProvenance
@@ -391,10 +507,16 @@ class TransferReport:
     parameter_policy: ParameterPolicy
     state_policy: StatePolicy
     state: tuple[StateDisposition, ...]
+    meaning_changes: tuple[MeaningChange, ...] = field(init=False)
     group_changes: tuple[GroupChange, ...] = field(init=False)
     trait_changes: tuple[TraitChange, ...] = field(init=False)
 
+    def encode(self) -> str:
+        """Serialise the verified plan for inspection before installation and recording after it."""
+        return json.dumps(self, cls=_ReportEncoder, allow_nan=False)
+
     def __post_init__(self) -> None:
+        object.__setattr__(self, "meaning_changes", _changes(self.source, self.target))
         # A shared selector or a trait vector can carry intact while the declarations
         # it represents change. These differences do not change strict_complete.
         before = {(kind, name): mode for kind, name, mode in self.source.groups}
@@ -446,17 +568,24 @@ def prepare_transfer(
     target, universe = TransferIdentity._validated(universe, level_name)
     assert_checkpoint_transfer_families(source._family_hashes, universe, level_name)
     origin = source.identity
+    if canonical_hash(asdict(origin)) != source._interface_digest:
+        raise ValueError("transfer source interface differs from the verified donor declarations")
     heads = _heads(origin, target)
+    changes = _changes(origin, target)
     if (origin.schema_versions, origin.schema_hash) != (target.schema_versions, target.schema_hash):
-        raise TransferCompatibilityError("token type schema or encoding version mismatch", heads)
+        raise TransferCompatibilityError("token type schema or encoding version mismatch", heads, changes)
     if origin.brain_hash != target.brain_hash:
-        raise TransferCompatibilityError("brain encoder, memory or head mismatch", heads)
+        raise TransferCompatibilityError("brain encoder, memory or head mismatch", heads, changes)
     if any(h.disposition != "matched" for h in heads):
-        differences = ", ".join(f"{h.index}={h.disposition}" for h in heads if h.disposition != "matched")
-        raise TransferCompatibilityError(f"incompatible action/reward head semantics: {differences}", heads)
+        differences = ", ".join(
+            f"{h.index}={h.disposition} ({h.source.action if h.source else 'absent'} -> {h.target.action if h.target else 'absent'})"
+            for h in heads
+            if h.disposition != "matched"
+        )
+        raise TransferCompatibilityError(f"incompatible action/reward head semantics: {differences}", heads, changes)
     # Clone first so a subsequent change to artifact tensors cannot race the checked copy.
     weights = {k: v.detach().clone() for k, v in source._parameters.items()}
-    if _parameter_digest(weights) != source.provenance.parameter_digest:
+    if parameter_digest(weights) != source.provenance.parameter_digest:
         raise ValueError("transfer parameter digest disagrees with the source publication")
     staged = copy.deepcopy(online)
     # Learned slot-table rows carry by identity key and trait vectors by name, whatever the slots.
@@ -471,7 +600,7 @@ def prepare_transfer(
     )
     if any(not torch.isfinite(p).all().item() for p in staged.parameters()):
         raise ValueError("nonfinite staged transfer parameters")
-    return PreparedTransfer(staged, parameters, target, heads)
+    return PreparedTransfer(staged, parameters, target, heads, changes)
 
 
 def transfer_artifact(

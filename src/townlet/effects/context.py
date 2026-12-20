@@ -123,6 +123,21 @@ class ExecutionContext:
         """A loop can still act on its live target after its original owner leaves."""
         return self._instance_is_live(self._self_instance)
 
+    def item_bindings(self) -> tuple[tuple[int, int], ...]:
+        """Live references captured on entry, distinct from an unbound raw row index."""
+        return tuple(
+            (item.vfs_index, item.instance_id)
+            for item in (self._self_instance, self._target_instance, self._enclosing_instance)
+            if item is not None
+        )
+
+    def all_items_are_live(self) -> bool:
+        return (
+            self._instance_is_live(self._self_instance)
+            and self._instance_is_live(self._target_instance)
+            and self._instance_is_live(self._enclosing_instance)
+        )
+
     def collection_read(self) -> CollectionRead | None:
         """Use the original instances even when an arena row has been reused."""
         from townlet.items.manager import ItemManager

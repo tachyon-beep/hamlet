@@ -25,25 +25,35 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 6.0}
 
 terminals:
+  stops: [dominance]
   conditions:
-  - {id: dominance, when: "influence >= 1.0", outcome: success}
+  - {id: dominance, when: "influence >= 1.0"}
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: station, kind: terminal, terminal: dominance, when: "true", value: "1.0"}
+  - {id: station, kind: terminal, weight: "1.0", terminal: dominance, when: "true", value: "1.0"}
   shaping: []
 measures:
   dominance_rate:
     source: {terminal: dominance, stat: rate}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: higher
     empty: null
   minerals_left:
     source: {variable: minerals, stat: final}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: higher
     empty: null
   alloys_left:
     source: {variable: galaxy_alloys, stat: final}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: higher
     empty: null

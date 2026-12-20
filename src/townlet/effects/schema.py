@@ -5,7 +5,7 @@ from __future__ import annotations
 import enum
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from townlet.config.effects_config import EffectScope
 
@@ -22,6 +22,7 @@ class CommandType(enum.Enum):
     MODIFY = "modify"
     LET = "let"
     SPAWN_EFFECT = "spawn_effect"
+    INTERRUPT_EFFECT = "interrupt_effect"
     SPAWN_ITEM = "spawn_item"
     REMOVE_ITEM = "remove_item"
     INSERT = "insert"
@@ -56,13 +57,15 @@ class CommandNode:
     value_expr: str | None = None  # Expression string (for debugging/serialization)
     value_ast: Any | None = None  # ✅ Pre-compiled AST (from Phase 1 expression language)
 
-    # spawn_effect command fields
-    effect_id: str | None = None  # Effect ID to spawn
+    # Effect lifecycle commands select an effect and a subject.
+    effect_id: str | None = None
     # "self" / "target"; an int is an engine-built row (authored integer literals are refused at compile, S1)
     target: str | int | None = None
     target_expr: str | None = None  # Expression string (for complex expressions)
     target_ast: Any | None = None  # ✅ Pre-compiled AST
     intensity: float | None = None  # Intensity multiplier
+    which: Literal["all", "oldest", "newest"] | None = None
+    if_absent: Literal["ignore", "error"] | None = None
 
     # spawn_item command fields
     item_type: str | None = None  # Item type ID (canonical)

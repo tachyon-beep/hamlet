@@ -66,6 +66,7 @@ effects:
     duration: 3
     reapply_policy: renew
     observable: true
+    subject_disclosure: null
     on_spawn:
     - {modify: boost, value: "1.0"}
     on_tick:

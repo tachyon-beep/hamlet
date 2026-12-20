@@ -19,8 +19,15 @@ For packs already on configuration schema 4, run only the schema 4 to 5 stage
 
 The corresponding Python functions are `migrate(source, destination)` and
 `migrate_4_to_5(source, destination)` from `scripts.migration_0_2_1`. Both
-arguments are `pathlib.Path` objects. After either migration validate each
-pack with `.venv/bin/python -m townlet.universe validate new-packs/example`.
+arguments are `pathlib.Path` objects. The command converts only the historical
+declarations described here. When it moves an adaptive curiosity strategy,
+it writes an `episode_length` progress measure with `select: "true"` and
+`perspective: actor` so that every eligible completion counts as before.
+
+For the current compiler, review the [declarations](../../docs/config-schemas/declarations.md#closed-declaration-families).
+Choose the stops, reward binding, payment rules and report selections for
+your experiment explicitly. Then validate each pack with
+`.venv/bin/python -m townlet.universe validate new-packs/example`.
 
 ## What changes in schema 5
 

@@ -1,7 +1,7 @@
 # effects.yaml Configuration
 
-In schema 5 the `scope` of an **effect** still selects the entity that
-owns the effect. The location of a **variable** now determines its scope.
+The `scope` of an **effect** selects the entity that owns the effect.
+The location of a **variable** determines its scope.
 See [groups](groups.md) for agent, item and affordance members and
 [variables](variables.md) for world state. For items, see
 [collection and placement commands](#collection-and-placement-commands),
@@ -42,7 +42,8 @@ See [groups](groups.md) for agent, item and affordance members and
 **AI-Friendly Summary**:
 An effect runs command lists on spawn, tick, despawn or interruption. Hooks share
 their command language with item programs, affordance interactions and custom actions.
-Use `spawn_effect` to start an effect, `spawn_item` to create an item and
+Use `spawn_effect` to start an effect, `interrupt_effect` to stop selected instances,
+`spawn_item` to create an item and
 `remove_item` to despawn the bound item.
 
 **Reading Strategy**:
@@ -137,6 +138,7 @@ effects:
       duration: 20
       reapply_policy: stack
       observable: true
+      subject_disclosure: null
       on_spawn: []
       on_tick: []
       on_despawn: []
@@ -148,6 +150,7 @@ effects:
 - `scope`: Determines attachment point and available context
 - `duration`: Lifecycle length (auto-despawn when reaches 0)
 - `observable`: Whether the agent receives a token for a live instance
+- `subject_disclosure` controls whether that token identifies a visible subject.
 - `reapply_policy`: Behavior when same effect spawned on same target
 - All command pipeline fields (`on_spawn`, `on_tick`, `on_despawn`, `on_interrupt`) must be present (can be empty lists)
 
@@ -189,7 +192,7 @@ non-empty lists, entities of this family, fragments merging by trait name) are t
 #### `max_active_effects` (mapping, required for a nonempty catalog)
 
 When `effect_definitions` contains at least one effect, supply all four keys below.
-Omit the map for `effect_definitions: []`. Each value is an integer from **0 through 64**
+Omit the map for `effect_definitions: []`. Each value is a nonnegative integer
 and limits how many instances can be active at once on **one target**. All effect ids
 on the target share its limit, including hidden effects.
 
@@ -206,7 +209,9 @@ before anything spawns. Only observable instances populate those slots.
 
 Use zero for a scope with no spawns. An authored `spawn_effect` into a zero-capacity
 scope fails compilation with `EFFECT-SPAWN-CAPACITY` at that budget, naming the
-effect and spawn site. A value above 64 fails with `CONFIG_LIMIT_EXCEEDED`.
+effect and spawn site. More than 64 slots per world triggers a warning.
+Check the [publication budget](declarations.md#resource-estimates) using the
+world count, total slots and fields per slot.
 
 At runtime a full target refuses any spawn that would add an instance, including
 `stack`. In the example, a third `focus` spawn before either instance expires leaves
@@ -581,6 +586,7 @@ Whether agents can observe this effect in their observations.
 **True** - Effect visible to agent:
 ```yaml
 observable: true
+subject_disclosure: null
 # Examples: "hungry", "wet", "caffeinated", "injured"
 # Agent should know about these for decision-making
 ```
@@ -588,6 +594,7 @@ observable: true
 **False** - Effect hidden from agent:
 ```yaml
 observable: false
+subject_disclosure: null
 # Examples: "in_trouble_at_work", "cursed", "monitored", "marked_for_promotion"
 # Agent cannot directly observe, but may infer from consequences
 ```
@@ -597,6 +604,48 @@ renewal updates both. The compiler uses zero for the static duration feature of 
 expression, since the value is unknown until spawn. A catalog containing an expression
 adds one field to each compact effect row so replay retains the evaluated total.
 The network's duration feature keeps its usual bounded log encoding.
+
+#### `subject_disclosure` (required)
+
+A worker can see a timer without knowing which object it belongs to.
+Choose one value for every effect definition.
+
+| Scope and visibility | Value | What the worker receives |
+| --- | --- | --- |
+| Observable item or affordance | `visible` | An association while the subject itself is visible, including a carried item |
+| Observable item or affordance | `hidden` | The effect with no association |
+| Agent, global or unobservable | `null` | No subject coordinate |
+
+For example, this item effect marks the tool undergoing a repair.
+
+```yaml
+- id: repair
+  scope: item
+  duration: 4
+  observable: true
+  subject_disclosure: visible
+  reapply_policy: renew
+  on_spawn: []
+  on_tick: []
+  on_despawn: []
+  on_interrupt: []
+```
+
+When `owner_slot_applicable` is 1, match the effect's `owner_slot` to
+`item_slot` in the same world. For an affordance, multiply `owner_slot`
+by the number of compiled affordance rows and round to the nearest row
+index. Slot zero is valid. When the link is withheld, both fields are
+zero. The timer still runs. Changing an association alone cannot reveal
+the subject through row order or padding. An authored reward, action
+gate or exposed reading can separately reveal a consequence of an effect.
+
+Operator frames carry `active_effects` for the successor. Each entry names
+the effect, scope, world-local instance and subject slot, remaining and
+elapsed ticks, and intensity. `item_instance` identifies the live item
+within its world and episode, including after movement or collection
+transfer. It changes when another item occupies the old row. For other
+scopes it is null. Agent effects use subject slot zero and global effects
+use null. Changing disclosure changes `effects_hash`.
 
 With a `token_set` encoder and `slot_identity: none`, two observable effects can
 be distinguished by duration alone only when both declare integer literals with
@@ -720,18 +769,19 @@ on_interrupt:
     value: "true"
 ```
 
-Command pipeline executed when a reapplication interrupts an active instance.
+This pipeline runs when an effect is interrupted.
 
 **Execution Triggers**:
 - `reapply_policy: replace` — the old instance is interrupted, then removed
 - `reapply_policy: merge` — the existing instance is interrupted and kept, with the summed intensity
+- [`interrupt_effect`](#interrupt_effect-command) retires the selected instances, then calls their hooks.
 
-There is no cancel command, and entity death or removal does not run it (the episode reset and an
-item leaving its row are hard clears). The remaining duration is read-only.
+Reset and item removal discard attached effects and pending work without
+running cleanup commands. The remaining duration is read-only.
 
 **Difference from on_despawn**:
 - `on_despawn`: Executes ONLY on natural expiration
-- `on_interrupt`: Executes ONLY when a `replace` or `merge` reapplication interrupts the instance
+- `on_interrupt` handles replacement, merging and explicit interruption.
 
 **Typical Uses**:
 - Different cleanup for interrupted vs completed effects
@@ -754,6 +804,7 @@ Effects execute commands at lifecycle stages (on_spawn, on_tick, on_despawn, on_
 | --- | --- |
 | `modify`, `let` | Write a value or bind a local name for later commands in the list. |
 | `spawn_effect` | Apply an effect to a permitted entity. |
+| `interrupt_effect` | Stop selected live instances on a permitted entity. |
 | `spawn_item`, `remove_item` | Create instances or remove the bound one. |
 | `insert`, `discard` | Add or remove a reference in a named collection. |
 | `place`, `unplace`, `attach` | Set a position, remove it or follow another entity. |
@@ -1006,20 +1057,28 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 | inside an agent loop | unchanged | the current agent |
 | inside `spawn_item.do` | unchanged | the newly created item |
 
-An agent-scoped effect must target a name bound to an agent, and an item-scoped one a name
-bound to an item; a global-scoped effect lives in the spawning world and takes any bound name.
-(No pipeline binds an affordance, so an affordance-scoped effect spawned on `self` or `target`
-is keyed by an agent or item row: avoid it until an affordance spelling exists.) Anything else (a name bound to nothing, or to the wrong kind of entity, such as
-`target: "self"` for an agent-scoped effect from an item program) is refused at compile as
-`[EFFECT-SPAWN-TARGET]`, at the command's `file:line`, naming the spelling to write. An
-`agent_ref` or `item_ref` target expression is held to the same rule.
+An agent effect requires an agent and an item effect requires an item.
+A global effect lives in the spawning world and takes any bound name.
+The compiler rejects unbound names and mismatched references with
+`[EFFECT-SPAWN-TARGET]` at the command's source location.
+
+An affordance effect takes an `int` expression over current state. For
+example, `target: offer_index` selects the first entry when the author's
+integer variable `offer_index` holds 0. Count entries from zero in the
+level's full `affordances.affordances` declaration order, including disabled
+entries. Reordering the declaration changes the index. Reordering the
+world batch leaves it unchanged. Both `spawn_effect` and `interrupt_effect`
+reject negative and out-of-range indices before touching effect state.
+Neither accepts `self`, `target`, `agent_ref` or `item_ref` for an affordance.
+
 - Expression: an `int` expression that reads state (e.g. `slot`), evaluated when
   the command runs; the entity it names must be in the pipeline's world.
 - A constant target (`0`, `3`, `1 + 1`: an expression that reads no state) is refused at
   compile as `[EFFECT-SPAWN-TARGET]`, at the command's `file:line`. A row is one world's
   entity (an agent row is its world, an item row belongs to one world), so a constant is
-  another world's entity in every world but one (S1). An affordance's spawn may only target
-  `target` (its interacting agent): that is the one spawn target its token identity represents.
+  another world's entity in every world but one (S1). In an affordance interaction
+  `target` selects the interacting agent. To select an affordance instead, use
+  an integer variable holding the offer index.
 
 **Use Cases**:
 - **Chained Effects**: Poisoned → spawn "nauseous" after 5 ticks
@@ -1074,6 +1133,35 @@ its cycle: the run fails; no world goes on with the cascade cut short.
 
 ---
 
+### `interrupt_effect` Command
+
+For example, this command in a tool's program stops the
+[repair effect](#subject_disclosure-required) even if it was renewed.
+
+```yaml
+- interrupt_effect: repair
+  target: self
+  which: all
+  if_absent: ignore
+```
+
+Supply all four fields. The effect ID selects the declaration and scope.
+The target follows the same entity and world checks as `spawn_effect`.
+In an item program `self` is the item and `target` is the acting agent.
+An integer expression must resolve to a valid row in this world. A missing
+item or a target from a different world is invalid.
+
+Choose `oldest`, `newest` or `all` for `which`. A renewal preserves creation
+order. If the subject has no matching effect, `if_absent: ignore` continues
+the list and `if_absent: error` fails the operation.
+
+The command selects once, frees those effect slots and cancels only work
+owned by the selected instances. It runs their `on_interrupt` hooks in
+creation order. Each hook sees its departing instance's intensity and timer.
+It can spawn a new instance without adding it to the original selection.
+An ending instance cannot schedule a delay. An independent delay on the
+same tool still runs while that tool lives.
+
 ### `spawn_item` Command
 
 Each execution attempts `quantity` spawns in the pipeline's world.
@@ -1100,7 +1188,8 @@ The new instance becomes `item` and `target` in that body. `self` stays
 bound to the original owner when there is one. After the body, the
 enclosing bindings resume. A failed attempt creates nothing and skips
 its body. Every attempt checks the [spawn limits](items.md#three-capacity-checks)
-and cooldown.
+and cooldown before drawing a random position. A refused attempt leaves
+the next position draw untouched.
 
 Both `spawn_item` and `place` take a `position` of `self`, `target`
 or `random`. The first two use the named entity's current position.
@@ -1181,9 +1270,10 @@ target are skipped. A delay owned by it is skipped too. Accessing a
 departed `self`'s collection ends the list that needs it. Reusing the
 arena row never transfers pending work to the new occupant.
 
-**Rollback.** If a nested effect write is denied during an immediate
-`spawn_effect` cascade, the engine restores the state from before that
-admission attempt. This includes removed and spawned items, state rows,
+**Rollback.** A denied write, failed collection change or required missing
+effect inside an immediate `spawn_effect` or `interrupt_effect` cascade
+restores the state from before that admission attempt. This includes
+command and placement draws, removed and spawned items, state rows,
 collection slots, ground order, attachments, effects, scheduled commands,
 cooldowns, respawn timers and group refusal counters. A full item group
 or effect budget simply refuses that spawn. Earlier commands outside the
@@ -1359,7 +1449,9 @@ keeps the mask under which it was scheduled.
 `for_each` takes a source and a `do` list. It selects elements once
 when execution reaches the loop and processes them sequentially. Each
 element becomes `target`. The original `self` stays bound. There is no
-`as` key. The limit is 256 elements per loop.
+`as` key. A named list uses its declared capacity. A loop can visit
+more than 256 members. Its work grows with the selected list and body.
+Each selected target must belong to the executing world.
 
 | Source | Elements |
 | --- | --- |
@@ -1430,6 +1522,7 @@ Real examples demonstrating common patterns and use cases:
   duration: 20
   reapply_policy: renew
   observable: true
+  subject_disclosure: null
 
   on_spawn: []
 
@@ -1463,6 +1556,7 @@ Real examples demonstrating common patterns and use cases:
   duration: 1
   reapply_policy: stack
   observable: true
+  subject_disclosure: null
 
   on_spawn:
     - modify: health
@@ -1495,6 +1589,7 @@ Real examples demonstrating common patterns and use cases:
   duration: 20
   reapply_policy: merge
   observable: true
+  subject_disclosure: null
 
   on_spawn: []
 
@@ -1530,6 +1625,7 @@ Real examples demonstrating common patterns and use cases:
   duration: 30
   reapply_policy: renew
   observable: true
+  subject_disclosure: null
 
   on_spawn:
     - modify: is_caffeinated
@@ -1576,6 +1672,7 @@ Real examples demonstrating common patterns and use cases:
   duration: 50
   reapply_policy: renew
   observable: true
+  subject_disclosure: null
 
   on_spawn:
     - modify: is_wet
@@ -1623,6 +1720,7 @@ Real examples demonstrating common patterns and use cases:
   duration: 10000
   reapply_policy: stack
   observable: false
+  subject_disclosure: null
 
   on_spawn: []
 
@@ -1663,6 +1761,7 @@ an exhausted item and clears every reference to it.
   duration: 200
   reapply_policy: renew
   observable: false
+  subject_disclosure: null
   on_spawn: []
   on_tick:
     - modify: item.condition
@@ -1700,6 +1799,7 @@ collection.
   duration: 40
   reapply_policy: replace
   observable: true
+  subject_disclosure: null
 
   on_spawn:
     - modify: mood
@@ -1742,6 +1842,7 @@ collection.
   duration: 20
   reapply_policy: renew
   observable: true
+  subject_disclosure: null
 
   on_spawn: []
 

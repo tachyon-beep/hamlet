@@ -1,4 +1,5 @@
 brain:
+  reward: reward
   description: Flat MLP for a meters fixture
   encoder:
     type: flat_mlp

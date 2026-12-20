@@ -88,7 +88,9 @@ def test_declared_mutation_and_named_reward_consume_the_same_state(tmp_path: Pat
     actions_path.write_text(yaml.safe_dump(actions, sort_keys=False))
     drive_path = pack / "levels" / LEVEL / "drive.yaml"
     drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["extrinsic"] = [{"id": "score", "kind": "step", "when": "true", "value": "0.0 + 0.5 * score"}]
+    drive["drive"]["extrinsic"] = [
+        {"weight": "1.0", "eligibility": "continuing", "id": "score", "kind": "step", "when": "true", "value": "0.0 + 0.5 * score"}
+    ]
     drive["drive"]["extrinsic"] += terminal_pay_terms(pack / "levels" / LEVEL)
     drive["drive"]["shaping"] = []
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))

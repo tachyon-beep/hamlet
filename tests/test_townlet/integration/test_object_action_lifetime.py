@@ -8,7 +8,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.group_declarations import agent_members
-from tests.test_townlet.helpers.manual_episode import start_named_action_episode
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
@@ -23,7 +23,7 @@ def _groups() -> dict:
     return yaml.safe_load((LIBRARY / "base/groups.yaml").read_text())
 
 
-def _episode(tmp_path: Path, policy: dict, *, capacity: int, groups: dict | None = None):
+def _episode(tmp_path: Path, policy: dict, *, capacity: int, groups: dict | None = None, delays=False, worlds=("w0",), vector=False):
     pack = copytree("configs/reference/lunchbox", tmp_path / "watchlist", ignore=ignore_patterns(".compiled"))
     copytree(LIBRARY / "base/levels", pack / "levels", dirs_exist_ok=True)
     copytree(LIBRARY / "watchlist/levels", pack / "levels", dirs_exist_ok=True)
@@ -33,9 +33,16 @@ def _episode(tmp_path: Path, policy: dict, *, capacity: int, groups: dict | None
     policy["items"].update(arena_capacity=capacity, max_items_in_world=capacity)
     (pack / "groups.yaml").write_text(yaml.safe_dump(groups, sort_keys=False))
     (pack / "meal.yaml").write_text(yaml.safe_dump(policy, sort_keys=False))
+    if delays:
+        path = pack / "world.yaml"
+        world = yaml.safe_load(path.read_text())
+        world["stratum"]["temporal_support"] = "enabled"
+        path.write_text(yaml.safe_dump(world))
     compiled = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
     universe = CompiledUniverse.from_dict(compiled.to_dict())
-    return start_named_action_episode(universe, level="L0", worlds=("w0",))
+    if vector:
+        return start_vector_action_episode(universe, level="L0", worlds=worlds)
+    return start_named_action_episode(universe, level="L0", worlds=worlds)
 
 
 def test_legal_collection_action_keeps_its_selection_across_tick_reset(tmp_path: Path) -> None:
@@ -100,6 +107,7 @@ def _item_effect(groups: dict, name: str, *, on_spawn: list[dict], on_tick: list
         duration=2,
         reapply_policy="renew",
         observable=True,
+        subject_disclosure="hidden",
         on_spawn=on_spawn,
         on_tick=on_tick,
         on_despawn=[],
@@ -222,3 +230,297 @@ def test_denied_dynamic_effect_target_restores_its_world_command_stream(tmp_path
     with pytest.raises(PermissionError, match="lunchbox.servings"):
         act("MARK")
     assert torch.equal(rng.get_state(), before)
+
+
+def _timer():
+    policy, groups = _watchlist(), _groups()
+    programs = policy["items"]["item_types"][0]["programs"]
+    _item_effect(
+        groups,
+        "timer",
+        on_spawn=[{"delay": "3", "do": [{"modify": "item.servings", "value": "item.servings - 0.25"}]}],
+        on_tick=[],
+    )
+    timer = groups["effects"]["effect_definitions"][-1]
+    timer.update(duration=6, subject_disclosure="visible", on_interrupt=[{"modify": "item.servings", "value": "item.servings - 0.5"}])
+    spawn = {"spawn_effect": "timer", "target": "self", "intensity": 1.0}
+    programs["mark"].extend(
+        [
+            spawn.copy(),
+            {"delay": "4", "do": [{"modify": "item.servings", "value": "item.servings - 0.125"}]},
+        ]
+    )
+    programs["report"] = [spawn]
+    return policy, groups, programs, timer
+
+
+def _servings(env, item):
+    return env.vfs_registry.read_item("lunchbox", "servings", item.vfs_index, reader="engine")
+
+
+def test_renew_then_interrupt_preserves_an_independent_delay_on_the_same_item(tmp_path):
+    policy, groups, programs, timer = _timer()
+    cancel = {"interrupt_effect": "timer", "target": "self", "which": "all", "if_absent": "ignore"}
+    programs["forget"] = [cancel]
+    # The departing instance is no longer selectable when its own interrupt hook runs.
+    timer["on_interrupt"].append(cancel.copy())
+    env, act = _episode(tmp_path, policy, groups=groups, capacity=1, delays=True)
+    (item,) = env.item_manager.items_in_world(0)
+    act("MARK")
+    (before,) = env.effect_records_for_lane(0)
+    assert before["duration_remaining"] == 5
+    act("REPORT")
+    (after,) = env.effect_records_for_lane(0)
+    assert after["instance"] == before["instance"]
+    assert after["duration_remaining"] == 5 and after["elapsed_ticks"] == 2
+    assert after["item_instance"] == before["item_instance"] == 0
+    act("FORGET")
+    assert env.effect_records_for_lane(0) == ()
+    assert _servings(env, item) == 0.5
+    act("FORGET")
+    assert _servings(env, item) == 0.5
+    act("WAIT")
+    assert _servings(env, item) == 0.375
+    assert not env.delayed_commands.scheduler.pending
+
+
+@pytest.mark.parametrize("worlds", [("left", "right"), ("right", "left")])
+def test_expiry_cancels_only_the_original_items_effect_and_delay_across_reuse(tmp_path, worlds):
+    policy, groups, programs, timer = _timer()
+    policy["items"]["item_types"][0]["duration"] = 4
+    timer["on_spawn"][0]["delay"] = "2"
+    programs["mark"][-1]["delay"] = "3"
+    programs["mark"].append(
+        {
+            "spawn_item": "lunchbox",
+            "position": "self",
+            "quantity": 1,
+            "do": [{"spawn_effect": "timer", "target": "target", "intensity": 1.0}],
+        }
+    )
+    env, act = _episode(tmp_path, policy, groups=groups, capacity=2, delays=True, worlds=worlds)
+    left, right = worlds.index("left"), worlds.index("right")
+    manager = env.item_manager
+    # The first item in one world entered play three ticks before the others.
+    (first,) = manager.items_in_world(left)
+    for tick in range(3):
+        manager.tick(tick, live=torch.tensor([name == "left" for name in worlds]))
+    assert first.duration_remaining == 1
+    act("MARK")
+    _, other = manager.items_in_world(left)
+    right_first, right_other = manager.items_in_world(right)
+    assert [entry["item_instance"] for entry in env.effect_records_for_lane(left)] == [0, 1]
+    act("WAIT")
+    assert manager.item_at_row(first.vfs_index) is None
+    assert not manager.collections.items(left, "watch", owner=None)
+    replacement = manager.spawn_item(left, "lunchbox", (1, 0), env.global_tick)
+    assert replacement.instance_id != first.instance_id
+    assert manager.item_at_row(first.vfs_index) is replacement
+    assert not manager.collections.add(left, "watch", first, slot=0, owner=None)
+    assert [entry["item_instance"] for entry in env.effect_records_for_lane(left)] == [1]
+    assert [entry["item_instance"] for entry in env.effect_records_for_lane(right)] == [0, 1]
+    act("WAIT")
+    assert [_servings(env, item) for item in (replacement, other, right_first, right_other)] == [1.0, 0.75, 0.75, 0.75]
+    act("WAIT")
+    assert [_servings(env, item) for item in (replacement, other, right_first, right_other)] == [1.0, 0.75, 0.625, 0.75]
+    assert not env.delayed_commands.scheduler.pending
+
+
+def test_an_already_drained_delay_keeps_its_original_generation(tmp_path):
+    policy, groups, programs, _ = _timer()
+    programs["mark"] = programs["mark"][-1:]
+    env, act = _episode(tmp_path, policy, groups=groups, capacity=1, delays=True)
+    act("MARK")
+    dispatcher = env.delayed_commands
+    # The scheduler no longer owns a drained batch, so cancellation cannot find it.
+    due = dispatcher.scheduler.advance(4)
+    assert len(due) == 1
+    manager = env.item_manager
+    (first,) = manager.items_in_world(0)
+    manager.despawn_item(first.instance_id, env.global_tick)
+    replacement = manager.spawn_item(0, "lunchbox", (0, 0), env.global_tick)
+    assert first.vfs_index == replacement.vfs_index
+    dispatcher._run(due, env.vfs_registry, env.effect_manager, manager, env.positions, env.affordance_layout, env.substrate, None)
+    assert _servings(env, replacement) == 1.0
+
+
+def test_denied_interruption_restores_instance_queue_membership_and_draws(tmp_path):
+    policy, groups, programs = _sealed_watchlist()
+    _destination(policy, 0)
+    _item_effect(groups, "work", on_spawn=[{"delay": "1", "do": [{"modify": "energy", "value": "1.0"}]}], on_tick=[])
+    groups["effects"]["effect_definitions"][-1]["on_interrupt"] = [
+        {"modify": "energy", "value": "uniform()"},
+        {"insert": "item", "into": "watch", "slot": 0},
+        {"for_each": "watch", "do": [{"modify": "item.servings", "value": "0.0"}]},
+    ]
+    programs["mark"] = [{"spawn_effect": "work", "target": "self", "intensity": 1.0}]
+    programs["eat"] = [
+        {
+            "interrupt_effect": "work",
+            "target": "where(uniform() > -1.0, destination, 1)",
+            "which": "oldest",
+            "if_absent": "error",
+        }
+    ]
+    env, act = _episode(tmp_path, policy, capacity=2, groups=groups, delays=True)
+    act("MARK")
+    (subject,) = env.effect_manager.effects_in_world(0)
+    pending = env.delayed_commands.scheduler.pending[1].copy()
+    rng = env.command_streams.world_rng(0, env.device)
+    before = rng.get_state()
+    cursor = env.command_streams.cursors[0].copy()
+    with pytest.raises(PermissionError, match="lunchbox.servings"):
+        act("EAT")
+    assert env.effect_manager.effects_in_world(0)[0] is subject
+    assert env.delayed_commands.scheduler.pending[1] == pending
+    assert not env.item_manager.collections.items(0, "watch", owner=None)
+    assert env.vfs_registry.get("energy", reader="engine").item() == 0.0
+    assert torch.equal(before, rng.get_state())
+    assert env.command_streams.cursors[0] == cursor
+
+
+@pytest.mark.parametrize(
+    "which,value,survivors",
+    [
+        ("oldest", 0.625, [1]),
+        ("newest", 0.75, [0]),
+        ("all", 0.5625, []),
+    ],
+)
+def test_interrupt_selects_once_and_runs_hooks_in_creation_order(tmp_path, which, value, survivors):
+    policy, groups, programs, timer = _timer()
+    timer["reapply_policy"] = "stack"
+    groups["effects"]["max_active_effects"]["item"] = 2
+    programs["mark"].append({"spawn_effect": "timer", "target": "self", "intensity": 2.0})
+    programs["forget"] = [{"interrupt_effect": "timer", "target": "self", "which": which, "if_absent": "error"}]
+    timer["on_interrupt"] = [
+        {"modify": "item.servings", "value": "item.servings * 0.5 + intensity * 0.125"},
+        {"spawn_effect": "timer", "target": "self", "intensity": 3.0},
+    ]
+    env, act = _episode(tmp_path, policy, capacity=1, groups=groups, delays=True)
+    act("MARK")
+    act("FORGET")
+    (item,) = env.item_manager.items_in_world(0)
+    assert _servings(env, item) == value
+    records = env.effect_records_for_lane(0)
+    assert [record["instance"] for record in records] == survivors + list(range(2, 4 - len(survivors)))
+    assert not env.effect_manager.spawn_refusals
+    pending = [job.effect_instance for jobs in env.delayed_commands.scheduler.pending.values() for job in jobs]
+    assert pending.count(None) == 1
+    assert {id_ for id_ in pending if id_ is not None} == {("w0", record["instance"]) for record in records}
+
+
+def test_required_absent_effect_fails_without_drawing_or_mutating_a_sibling(tmp_path):
+    policy, groups, programs, timer = _timer()
+    _destination(policy, 0)
+    programs["eat"] = [
+        {
+            "interrupt_effect": "timer",
+            "target": "where(uniform() > -1.0, destination, 1)",
+            "which": "all",
+            "if_absent": "error",
+        }
+    ]
+    env, act = _episode(tmp_path, policy, capacity=2, groups=groups, delays=True)
+    rng = env.command_streams.world_rng(0, env.device)
+    before = rng.get_state()
+    assert not env.command_streams.cursors
+    with pytest.raises(ValueError, match="interrupt_effect.*timer.*no live instance"):
+        act("EAT")
+    assert torch.equal(rng.get_state(), before)
+    assert not env.command_streams.cursors
+
+
+def test_full_collection_preserves_source_and_a_later_retry_is_independent(tmp_path):
+    policy = _watchlist()
+    agent_members(policy).append(dict(id="locker", type="collection", holds=["lunchbox"], capacity=1))
+    programs = policy["items"]["item_types"][0]["programs"]
+    programs["report"] = [
+        {
+            "if": "count(locker) < capacity(locker)",
+            "then": [
+                {"insert": "item", "into": "locker", "slot": 0},
+                {"discard": "item", "from": "watch"},
+                {"modify": "energy", "value": "uniform()"},
+            ],
+            "else": [{"modify": "last_reading", "value": "0.0"}],
+        }
+    ]
+    env, step = _episode(tmp_path, policy, capacity=2, worlds=("left", "right"), vector=True)
+    manager = env.item_manager
+    first, second = (manager.items_in_world(lane)[0] for lane in (0, 1))
+    blocker = manager.spawn_item(0, "lunchbox", (1, 0), env.global_tick)
+    assert manager.collections.add(0, "locker", blocker, slot=0, owner=None)
+    step(torch.tensor([env.action_ids["MARK"]] * 2))
+    before = env.command_streams.world_rng(0, env.device).get_state()
+    step(torch.tensor([env.action_ids["REPORT"]] * 2))
+    assert manager.collections.items(0, "watch", owner=None) == (first,)
+    assert manager.collections.items(0, "locker", owner=None) == (blocker,)
+    assert manager.collections.items(1, "watch", owner=None) == ()
+    assert manager.collections.items(1, "locker", owner=None) == (second,)
+    assert env.vfs_registry.get("last_reading", reader="engine").tolist() == [0.0, -1.0]
+    assert env.vfs_registry.get("energy", reader="engine")[0] == 0.0
+    assert torch.equal(env.command_streams.world_rng(0, env.device).get_state(), before)
+    assert 0 not in env.command_streams.cursors
+    peer = env.command_streams.world_rng(1, env.device).get_state()
+    assert manager.collections.remove(0, "locker", blocker, owner=None)
+    step(torch.tensor([env.action_ids["REPORT"], env.action_ids["WAIT"]]))
+    assert manager.collections.items(0, "watch", owner=None) == ()
+    assert manager.collections.items(0, "locker", owner=None) == (first,)
+    assert manager.collections.items(1, "locker", owner=None) == (second,)
+    assert torch.equal(env.command_streams.world_rng(1, env.device).get_state(), peer)
+    assert 0 in env.command_streams.cursors
+
+
+def test_refused_spawn_in_a_full_pool_draws_no_position_or_body(tmp_path):
+    policy = _watchlist()
+    programs = policy["items"]["item_types"][0]["programs"]
+    programs["mark"] = [{"spawn_item": "lunchbox", "quantity": 1, "position": "random", "do": [{"modify": "energy", "value": "uniform()"}]}]
+    env, act = _episode(tmp_path, policy, capacity=1)
+    placement = env.item_manager.world_rngs[0].get_state()
+    act("MARK")
+    assert env.item_manager.worlds[0].capacity_refusals["lunchbox"] == 1
+    assert torch.equal(env.item_manager.world_rngs[0].get_state(), placement)
+    assert not env.command_streams.cursors
+    assert env.vfs_registry.get("energy", reader="engine").item() == 0.0
+
+
+def test_failed_random_placement_keeps_the_next_draw_and_free_row(tmp_path):
+    policy = _watchlist()
+    programs = policy["items"]["item_types"][0]["programs"]
+    programs["mark"] = [{"spawn_item": "lunchbox", "quantity": 1, "position": "random", "do": []}]
+    env, act = _episode(tmp_path, policy, capacity=3)
+    manager = env.item_manager
+    manager.spawn_item(0, "lunchbox", (1, 0), env.global_tick)
+    before = manager.world_rngs[0].get_state()
+    with pytest.raises(RuntimeError, match="free position"):
+        act("MARK")
+    assert torch.equal(before, manager.world_rngs[0].get_state())
+    assert manager.worlds[0].free_rows == {2}
+
+
+def test_full_target_inside_effect_restores_source_charge_and_next_draw(tmp_path):
+    policy, groups, programs, timer = _timer()
+    agent_members(policy).append(dict(id="locker", type="collection", holds=["lunchbox"], capacity=1))
+    timer["on_interrupt"] = [
+        {"modify": "energy", "value": "uniform()"},
+        {"discard": "item", "from": "watch"},
+        {"insert": "item", "into": "locker", "slot": 0},
+    ]
+    programs["forget"] = [{"interrupt_effect": "timer", "target": "self", "which": "all", "if_absent": "error"}]
+    env, act = _episode(tmp_path, policy, capacity=2, groups=groups, delays=True)
+    act("MARK")
+    manager = env.item_manager
+    (owner,) = manager.items_in_world(0)
+    other = manager.spawn_item(0, "lunchbox", (1, 0), env.global_tick)
+    assert manager.collections.add(0, "locker", other, slot=0, owner=None)
+    before = env.command_streams.cursors[0].copy()
+    timer_record = env.effect_records_for_lane(0)
+    with pytest.raises(ValueError, match="cannot insert"):
+        act("FORGET")
+    assert manager.collections.items(0, "watch", owner=None) == (owner,)
+    assert manager.collections.items(0, "locker", owner=None) == (other,)
+    assert env.vfs_registry.get("energy", reader="engine").item() == 0.0
+    assert env.command_streams.cursors[0] == before
+    assert env.effect_records_for_lane(0) == timer_record
+    assert set(env.delayed_commands.scheduler.pending) == {3, 4}

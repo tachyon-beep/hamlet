@@ -243,3 +243,232 @@ def test_equal_shaped_regions_are_positioned_under_none_and_distinct_under_learn
         assert learned.slot_embeddings["structure"].shape[0] == 2
         learned.slot_embeddings["structure"].normal_()
         assert (learned(obs.double()) - learned(swapped.double())).abs().max() > 1e-6
+
+
+def _tool_pair(tmp_path, worlds, disclosure, *, vision=None, device="cpu"):
+    from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
+
+    pack = shutil.copytree("configs/test/items_smoke", tmp_path / "pair", ignore=shutil.ignore_patterns(".compiled"))
+    level = pack / "levels" / "L0_smoke"
+    with edit(level / "arena.yaml") as doc:
+        doc["arena"]["spawn"] = {"type": "fixed", "at": [1, 1]}
+    if vision is not None:
+        with edit(level / "level.yaml") as doc:
+            doc["level"].update(active_vision="partial", vision_range=vision)
+    with edit(level / "items.yaml") as doc:
+        for row in doc["items_appearance"]["items"]:
+            row["spawn_count"] = 2 if row["item_type"] == "medkit" else 0
+    with edit(pack / "groups.yaml") as doc:
+        agent = next(group for group in doc["groups"]["groups"] if group["kind"] == "agent")
+        agent["members"].append(dict(id="locker", type="collection", holds=["medkit"], capacity=2))
+    with edit(pack / "effects.yaml") as doc:
+        for definition in doc["effects"]["effect_definitions"]:
+            definition["subject_disclosure"] = disclosure
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
+    restored = CompiledUniverse.from_dict(compiled.to_dict())
+    env = create_world_environment(restored, level="L0_smoke", worlds=worlds, device=device)
+    start_manual_episode(env)
+    manager = env.item_manager
+    for lane, _ in enumerate(worlds):
+        first, second = manager.items_in_world(lane)
+        for tool, wear, x in ((first, 25.0, 1), (second, 75.0, 4)):
+            assert manager.place_item(tool.instance_id, (x, 1)) is tool
+            env.vfs_registry.write_item("medkit", "durability", wear, tool.vfs_index, writer="engine")
+        assert manager.collections.add(lane, "bag", first, slot=2, owner=None)
+    return env
+
+
+def _apply_tool_effect(env, lane, index, intensity=1.0):
+    tool = env.item_manager.items_in_world(lane)[index]
+    return env.effect_manager.spawn_effect(
+        "wear_and_tear",
+        tool.vfs_index,
+        intensity,
+        env.global_tick,
+        vfs_registry=env.vfs_registry,
+        item_manager=env.item_manager,
+        world=lane,
+    )
+
+
+@pytest.mark.parametrize("worlds", [("left", "right"), ("right", "left")])
+@pytest.mark.parametrize("device", DEVICES)
+def test_effect_and_wear_join_by_live_item_independent_of_projection(tmp_path, worlds, device):
+    env = _tool_pair(tmp_path, worlds, "visible", device=device)
+    for lane, world in enumerate(worlds):
+        _apply_tool_effect(env, lane, int(world == "right"))
+    slots = env._effect_slot_batch()
+    assert slots.owner_slot.tolist() == [[int(world == "right")] for world in worlds]
+    manager = env.item_manager
+    for swapped in (False, True):
+        if swapped:
+            for lane, _ in enumerate(worlds):
+                first, second = manager.items_in_world(lane)
+                manager.place_item(first.instance_id, (4, 1))
+                manager.place_item(second.instance_id, (1, 1))
+                assert manager.collections.remove(lane, "bag", first, owner=None)
+                assert manager.collections.add(lane, "locker", first, slot=1, owner=None)
+                assert manager.collections.add(lane, "bag", second, slot=0, owner=None)
+        items, _ = _observed(env, "item")
+        wear, _ = _observed(env, "variable_element")
+        effects, rows = _observed(env, "effect")
+        for lane, world in enumerate(worlds):
+            subject = int(world == "right")
+            assert effects["owner_slot_applicable"][lane, 0].item() == 1.0
+            assert not rows[lane, 1:].any()
+            join = effects["owner_slot"][lane, 0]
+            assert join == items["item_slot"][lane, subject]
+            state = (wear["owner_slot"][lane] == join) & wear["owner_slot_applicable"][lane].bool()
+            assert wear["value_0"][lane, state].tolist() == ([0.75] if subject else [0.25])
+            assert items["owner_slot_applicable"][lane, :2].tolist() == ([0.0, 1.0] if swapped else [1.0, 0.0])
+            assert items["owner_slot"][lane, int(swapped)].item() == pytest.approx(0.0 if swapped else 2 / 3)
+
+
+def test_hidden_associations_leave_every_policy_input_unchanged(tmp_path):
+    def read(root, subject):
+        env = _tool_pair(root, ("worker",), "hidden")
+        # Hold the first target fixed, then vary whether the next effect shares a subject.
+        _apply_tool_effect(env, 0, 1, 2.0)
+        _apply_tool_effect(env, 0, 0, 1.0)
+        definition = env.effect_manager.catalog.effects["food_decay"]
+        env.effect_manager.spawn_effect(
+            definition.id,
+            env.item_manager.items_in_world(0)[subject].vfs_index,
+            3.0,
+            0,
+            vfs_registry=env.vfs_registry,
+            item_manager=env.item_manager,
+            world=0,
+        )
+        effects, rows = _observed(env, "effect")
+        assert effects["presence"].sum() == 3 and not rows[0, 3:].any()
+        assert not effects["owner_slot_applicable"].any() and not effects["owner_slot"].any()
+        return env._get_observations(), env.get_action_masks(), env.effect_records_for_lane(0)
+
+    left = read(tmp_path / "left", 0)
+    right = read(tmp_path / "right", 1)
+    assert torch.equal(left[0].view(torch.int32), right[0].view(torch.int32))
+    assert torch.equal(left[1], right[1])
+    for slot, record in enumerate((left[2], right[2])):
+        (entry,) = [effect for effect in record if effect["effect"] == "food_decay"]
+        assert entry["subject_slot"] == slot and entry["item_instance"] == slot
+
+
+def test_subject_permissions_are_hashed_and_revalidated_on_load(tmp_path):
+    visible = _tool_pair(tmp_path / "visible", ("worker",), "visible")
+    hidden = _tool_pair(tmp_path / "hidden", ("worker",), "hidden")
+    assert visible.universe.effects_hash != hidden.universe.effects_hash
+    assert visible.level.layout_hash == hidden.level.layout_hash
+    payload = hidden.universe.to_dict()
+    payload["compiled_effect_catalog"]["effects"]["wear_and_tear"]["subject_disclosure"] = "visible"
+    with pytest.raises(ValueError, match="compiled_effect_catalog"):
+        CompiledUniverse.from_dict(payload)
+    payload = hidden.universe.to_dict()
+    payload["all_levels"]["L0_smoke"]["token_spec"]["encoding_version"] = "token-2.1"
+    with pytest.raises(ValueError, match="encoding"):
+        CompiledUniverse.from_dict(payload)
+
+
+def test_visible_association_is_withheld_outside_sight_and_restored_when_carried(tmp_path):
+    env = _tool_pair(tmp_path, ("worker",), "visible", vision=0.25)
+    _apply_tool_effect(env, 0, 1)
+    effects, _ = _observed(env, "effect")
+    assert effects["presence"].sum() == 1
+    assert not effects["owner_slot_applicable"].any() and not effects["owner_slot"].any()
+    second = env.item_manager.items_in_world(0)[1]
+    env.item_manager.attach_item(second.instance_id, index=0, is_item=False)
+    effects, _ = _observed(env, "effect")
+    assert effects["owner_slot_applicable"][0, 0] == 1
+    assert effects["owner_slot"][0, 0].item() == pytest.approx(1 / env.items_per_world)
+
+
+@pytest.mark.parametrize("disclosure", ["visible", "hidden"])
+def test_affordance_subject_uses_compiled_slot_and_the_same_visibility_as_its_owner(tmp_path, disclosure):
+    from tests.test_townlet.helpers.group_declarations import agent_members
+    from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
+
+    pack = shutil.copytree("configs/default_curriculum", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    with edit(pack / "effects.yaml") as doc:
+        doc["effects"]["max_active_effects"] = {"agent": 0, "item": 0, "affordance": 1, "global": 0}
+        doc["effects"]["effect_definitions"].append(
+            dict(
+                id="marker",
+                scope="affordance",
+                duration=3,
+                reapply_policy="renew",
+                observable=True,
+                subject_disclosure=disclosure,
+                on_spawn=[],
+                on_tick=[],
+                on_despawn=[],
+                on_interrupt=[],
+            )
+        )
+    with edit(pack / "affordances.yaml") as doc:
+        doc["affordances"]["affordances"].reverse()
+        declared = [entry["name"] for entry in doc["affordances"]["affordances"]]
+    level = "L2_partial_observability"
+    with edit(pack / "groups.yaml") as doc:
+        agent_members(doc).append(
+            dict(
+                id="offer_index",
+                type="int",
+                initial_value=0,
+                lifetime="episode",
+                expression=None,
+                bounds=None,
+                readable_by=["engine"],
+                writable_by=["engine"],
+                exposed_to=[],
+            )
+        )
+    subjects = {"a": "EAT", "b": "DOCTOR"}
+    commands = {
+        f"MARK_{name}": [
+            dict(modify="offer_index", value=str(declared.index(name))),
+            dict(spawn_effect="marker", target="offer_index", intensity=1.0),
+        ]
+        for name in subjects.values()
+    }
+    commands["CLEAR_MARK"] = [dict(interrupt_effect="marker", target="offer_index", which="all", if_absent="error")]
+    with edit(pack / "actions.yaml") as doc:
+        for action, command in commands.items():
+            doc["actions"]["custom_actions"].append(
+                dict(name=action, when="true", source_affordance=None, writes=[], commands=command, description=action)
+            )
+    with edit(pack / "levels" / level / "level.yaml") as doc:
+        doc["level"]["enabled_actions"]["custom"].extend(commands)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
+    observations = {}
+    for worlds in (("a", "b"), ("b", "a")):
+        env = create_world_environment(universe, level=level, worlds=worlds, device="cpu")
+        _, step = start_manual_episode(env)
+        assert env.affordance_names == declared
+        marking = torch.tensor([env.action_ids[f"MARK_{subjects[world]}"] for world in worlds])
+        step(marking)
+        assert len(env.effect_manager.get_all_active_effects()) == 2
+        step(torch.full((2,), env.action_ids["CLEAR_MARK"]))
+        assert not env.effect_manager.get_all_active_effects()
+        step(marking)
+        for lane, world in enumerate(worlds):
+            name = subjects[world]
+            slot = env.affordance_slots[name]
+            assert env.token_spec.get_type("affordance").slot_bindings[slot].filler_ref == name
+            assert slot == {"EAT": 13, "DOCTOR": 0}[name]
+            env.positions[lane] = env.affordance_positions[lane, slot]
+            assert env.effect_records_for_lane(lane)[0]["subject_slot"] == slot
+        effects, rows = _observed(env, "effect")
+        targets, _ = _observed(env, "affordance")
+        for lane, world in enumerate(worlds):
+            slot = env.affordance_slots[subjects[world]]
+            assert targets["presence"][lane, slot] == 1
+            assert effects["presence"][lane, 0] == 1 and not rows[lane, 1:].any()
+            assert effects["owner_slot_applicable"][lane, 0] == float(disclosure == "visible")
+            expected = slot / env.token_spec.census["affordance"] if disclosure == "visible" else 0
+            assert effects["owner_slot"][lane, 0].item() == pytest.approx(expected)
+            if world in observations:
+                assert torch.equal(rows[lane], observations[world])
+            observations[world] = rows[lane].clone()
+            env.positions[lane] = (env.positions[lane] + 4) % 8
+        effects, _ = _observed(env, "effect")
+        assert effects["presence"].sum() == 2 and not effects["owner_slot_applicable"].any()

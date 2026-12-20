@@ -111,10 +111,28 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
     learner_path.write_text(yaml.safe_dump(config))
     drive["shaping"] = []
     if consumer == "gate":
-        drive["extrinsic"] = [{"id": "signal", "kind": "step", "when": "true", "value": "1.0 * where(signal, 2.0, 0.25)"}]
+        drive["extrinsic"] = [
+            {
+                "weight": "1.0",
+                "eligibility": "continuing",
+                "id": "signal",
+                "kind": "step",
+                "when": "true",
+                "value": "1.0 * where(signal, 2.0, 0.25)",
+            }
+        ]
         expected = 2.0 if value else 0.25
     else:
-        drive["extrinsic"] = [{"id": "signal", "kind": "step", "when": "true", "value": "0.0 + 0.5 * where(signal, 1.0, 0.0)"}]
+        drive["extrinsic"] = [
+            {
+                "weight": "1.0",
+                "eligibility": "continuing",
+                "id": "signal",
+                "kind": "step",
+                "when": "true",
+                "value": "0.0 + 0.5 * where(signal, 1.0, 0.0)",
+            }
+        ]
         expected = 0.5 if value else 0.0
     drive["extrinsic"] += terminal_pay_terms(pack / "levels" / LEVEL)
     path.write_text(yaml.safe_dump(payload, sort_keys=False))

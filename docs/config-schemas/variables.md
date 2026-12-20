@@ -1,6 +1,6 @@
 # Variables and group members
 
-In schema 5 every pack supplies `variables` for world state and
+Every pack supplies `variables` for world state and
 [`groups`](groups.md) for the state of agents, items and affordances.
 Both families use declaration version `"1.0"`. The compiler derives a
 variable's scope from its container. Omit the old `scope` and
@@ -16,10 +16,10 @@ variables:
   traits: {}
   declarations:
     - id: day_phase
-      type: scalar
+      type: int
       lifetime: episode
       semantic_type: temporal
-      initial_value: 0.0
+      initial_value: 0
       bounds: null
       expression: tick
       readable_by: [engine, agent]
@@ -78,7 +78,7 @@ to live items and use the fields `id`, `type`, `capacity` and `holds`.
 With `exposed_to: [agent]`, supply a `normalization` and a `semantic_type`. Use
 `temporal` for time-derived state and `custom` for other variables. The type selects
 a feature in the observation token and contributes to checkpoint identity. An
-exposed global scalar with `expression: tick`, `semantic_type: temporal` and
+exposed global integer with `expression: tick`, `semantic_type: temporal` and
 `cyclical_sin_cos` normalization can supply a level's `day_length.period_of`.
 
 With `exposed_to: []`, omit `semantic_type` entirely. Even an explicit `null` is an
@@ -367,9 +367,13 @@ out-of-range index raises an [expression domain error](expressions.md#world-axis
   Prefer integer literals. Validation checks the numbers decoded from YAML.
   A decimal literal may have rounded during decoding before validation runs.
   Use `clamp: null` for the full signed 64-bit range.
-- Set `exposed_to: []` on the integer itself. Direct observations use float32.
-  The separate `visible_cursor` expression above publishes 0, 0.5 or 1.
-  Use `cursor` for indexing. The observed projection may round large integers.
+- To expose an integer directly, use `cyclical_sin_cos` and a positive
+  signed 64-bit integer period. The publisher takes the remainder in
+  integer storage before converting the phase to float32 features.
+  To show a bounded scalar instead, hide the integer with
+  `exposed_to: []`. The separate `visible_cursor` expression above publishes
+  0, 0.5 or 1. Use `cursor` for indexing. A scalar projection may round
+  large integers.
 
 ## Item state and supported consumers
 
@@ -622,7 +626,8 @@ For a three-tick sleep the first two successful steps read `1/3` and
 `2/3`. The third completes the interaction and clears the counter.
 On that step `completed("SLEEP")` is true and progress is zero. Waiting,
 moving away or failing a requirement interrupts the interaction. Progress
-returns to zero with no completion. The next success starts at `1/3`.
+returns to zero with no completion. On that step `interrupted("SLEEP")`
+is true, even if another offer succeeds. The next success starts at `1/3`.
 A reset clears both the counter and completion.
 
 Add this entry to the agent group's `members` to give the agent a normalized
@@ -725,11 +730,16 @@ the function registry (every function whose `requires` names temporal history).
 - **What they read.** The first argument names a value: a variable (`lag(public_state, 1)`),
   the clock `tick`, or a meter (`delta(energy)`). A computed argument
   (`rising_edge(tick > 1.0)`) has no history and refuses at compile; declare the predicate
-  as its own (bool) variable and apply the operator to it. Depths and windows are integer
-  literals in 1..256 and `ema`'s alpha a literal in `(0, 1]`; anything else refuses at
+  as its own (bool) variable and apply the operator to it. Depths and windows are positive integer
+  literals. Supply `ema`'s alpha as a literal in `(0, 1]`. Invalid arguments fail at
   compile (`VFS-PROFILE-COMPILE`). The result has the argument's shape and type rules, so a
   global expression still cannot read an agent variable through `lag` outside an
   [agent reduction](#agent-reductions) (`sum_over(lag(energy, 1), where: true, empty: 0.0)` is admitted).
+- **Storage and work.** All reads of a key share its deepest required
+  history. A 300-tick lag across two worlds reserves 600 samples and two
+  cursors. A moving average of 300 reads the current value and 299 past
+  samples. Each ring must fit the VFS tensor budget of 1,000,000 samples.
+  Compilation checks the declared batch. Allocation checks actual worlds.
 - **One sample per instant.** After every expression of an instant has evaluated (reset's
   instant 0, then once per step), the engine records the committed value of each value
   some operator reads. `lag(x, n)` at instant t is x at instant t − n. Every other operator

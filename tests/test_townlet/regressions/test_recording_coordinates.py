@@ -13,7 +13,7 @@ from townlet.substrate.continuous import Continuous2DSubstrate
 
 
 @pytest.mark.parametrize("with_affordances", [False, True])
-def test_continuous_recording_round_trips_float32_coordinates(tmp_path, with_affordances):
+def test_continuous_recording_round_trips_float64_coordinates(tmp_path, with_affordances):
     substrate = Continuous2DSubstrate(
         min_x=-2.0,
         max_x=3.0,

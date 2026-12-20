@@ -8,6 +8,7 @@ effects:
       duration: 100000
       reapply_policy: renew
       observable: false
+      subject_disclosure: null
       on_spawn: []
       on_tick:
         - modify: money

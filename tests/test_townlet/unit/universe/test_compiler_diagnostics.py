@@ -29,6 +29,11 @@ def _change(path: Path, before: str, after: str) -> str:
     return f"{path}:{line}"
 
 
+def _field(path: Path, spelling: str) -> str:
+    line = next(index for index, value in enumerate(path.read_text().splitlines(), 1) if spelling in value)
+    return f"{path}:{line}"
+
+
 def _refusal(pack: Path) -> CompilationError:
     with pytest.raises(CompilationError) as exc:
         UniverseCompiler().compile(pack, use_cache=False)
@@ -141,7 +146,7 @@ def test_unreadable_level_only_softens_missing_wrappers_in_that_scope(tmp_path: 
     assert any("run" in hint and "L0_test" in hint for hint in failure.hints)
 
 
-@pytest.mark.parametrize(("before", "after"), [("type: scalar", "type: bad"), ("expression: tick", "expression: typo")])
+@pytest.mark.parametrize(("before", "after"), [("type: int", "type: bad"), ("expression: tick", "expression: typo")])
 def test_bad_variables_do_not_manufacture_clock_errors(tmp_path: Path, before: str, after: str) -> None:
     pack = _pack(tmp_path, "default_curriculum")
     location = _change(pack / "variables.yaml", before, after)
@@ -379,7 +384,7 @@ def test_malformed_placement_tag_uses_the_field_origin(tmp_path: Path, tag: str)
     path = pack / "levels/L0_test/arena.yaml"
     _change(path, "EAT: {type: random, zone: null}", f"EAT:\n        type: {tag}\n        zone: null")
     (issue,) = _refusal(pack).issues
-    assert (issue.code, issue.location) == (ErrorCode.LEVEL_LOAD_ERROR, f"{path}:10")
+    assert (issue.code, issue.location) == (ErrorCode.LEVEL_LOAD_ERROR, _field(path, f"        type: {tag}"))
 
 
 @pytest.mark.parametrize("case", ["extra", "absent", "disabled"])
@@ -390,10 +395,10 @@ def test_roster_points_to_offending_entry_or_roster_for_absence(tmp_path: Path, 
         location = _change(path, "      EAT:", "      EXTRA: {type: fixed, at: [1, 1]}\n      EAT:")
     elif case == "disabled":
         _change(path.with_name("level.yaml"), "    - EAT\n", "")
-        location = f"{path}:9"
+        location = _field(path, "      EAT:")
     else:
         _change(path, "      EAT: {type: random, zone: null}\n", "")
-        location = f"{path}:8"
+        location = _field(path, "    affordances:")
     (issue,) = _refusal(pack).issues
     assert (issue.code, issue.location) == (ErrorCode.ARENA_PLACEMENT_ROSTER, location)
 
@@ -468,7 +473,7 @@ def test_cache_refusal_has_a_pipeline_stage_and_structured_hint(tmp_path: Path) 
 def test_success_advisories_preserve_locations_on_a_cache_hit(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     pack = _pack(tmp_path, "test/token_sums_only")
     brain = (pack / "brain.yaml").rename(pack / "encoding.yml")
-    location = f"{brain}:8"
+    location = _field(brain, "mode: linear")
     # Raise the token count above the mean pooling advisory threshold.
     path = pack / "groups.yaml"
     data = yaml.safe_load(path.read_text())
@@ -485,7 +490,7 @@ def test_success_advisories_preserve_locations_on_a_cache_hit(tmp_path: Path, ca
     assert all(issue.help_ref == "docs/compiler-diagnostics.md#token-encoding" for issue in notices)
     assert {issue.code for issue in notices} == {ErrorCode.TOKEN_BINDING_DEGRADED, ErrorCode.TOKEN_CENSUS}
     assert all(issue.location == location for issue in notices if issue.code == ErrorCode.TOKEN_BINDING_DEGRADED)
-    assert all(issue.location == f"{brain}:11" for issue in notices if issue.code == ErrorCode.TOKEN_CENSUS)
+    assert all(issue.location == _field(brain, "type: mean") for issue in notices if issue.code == ErrorCode.TOKEN_CENSUS)
     with pytest.raises(CompilationError):
         compiler.compile(pack / "absent")
     assert compiler.source_map is None
@@ -593,3 +598,41 @@ def test_static_authorization_is_a_located_resolution_failure(tmp_path: Path) ->
     assert failure.stage == CompilationStage.RESOLVE.label
     assert all(issue.code == ErrorCode.UAC_STATIC_WRITE for issue in failure.issues)
     assert len({issue.location for issue in failure.issues}) > 1
+
+
+@pytest.mark.parametrize(
+    ("family", "episodes", "limit", "minimum", "predicate", "expected"),
+    [
+        ("feedforward", 1, 499, 500, "energy > 0.0", "496 retained transitions"),
+        ("feedforward", 1, 500, 500, "energy >= 0.0", "1 transition"),
+        ("feedforward", 1, 500, 500, "energy > 0.0", None),
+        ("feedforward", 4, 500, 4, "energy >= 0.0", None),
+        ("recurrent", 4, 500, 4, "1.0 >= energy", "3 retained transitions"),
+        ("recurrent", 4, 500, 3, "1.0 >= energy", None),
+    ],
+)
+def test_training_opportunity_at_the_last_usable_tick(tmp_path, family, episodes, limit, minimum, predicate, expected):
+    """The same initially true predicate may be forced by bounds, or become false after a write."""
+    from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+
+    pack = _pack(tmp_path, f"test/bac_remediation/{family}")
+    level = pack / "levels/L0_0_minimal"
+    docs = read_level_documents(level)
+    docs["run"]["identity"].update(worlds=1, episodes=episodes)
+    docs["run"]["envelope"]["checkpoint_interval"] = 1
+    docs["level"]["episode"]["time_limit"] = limit
+    docs["learner"]["replay"].update(min_size=minimum, batch_size=1)
+    docs["learner"]["update"]["train_frequency"] = 4
+    write_level_documents(level, docs)
+    path = level / "terminals.yaml"
+    stops = yaml.safe_load(path.read_text())
+    stops["terminals"]["conditions"][0]["when"] = predicate
+    stops["terminals"]["conditions"].append({"id": "always_recorded", "when": "health >= 0.0"})
+    path.write_text(yaml.safe_dump(stops, sort_keys=False))
+    if expected is None:
+        UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+        return
+    refusal = str(_refusal(pack))
+    assert expected in refusal and "train_frequency (4)" in refusal and f"min_size ({minimum})" in refusal
+    if limit == 500:
+        assert predicate in refusal and "terminals.yaml:" in refusal and "energy_lethal_min" in refusal

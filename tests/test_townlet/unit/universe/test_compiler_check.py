@@ -254,9 +254,9 @@ def test_check_names_the_lethal_terminals_that_never_fired_on_l0_5():
     from townlet.universe.compiler import UniverseCompiler
 
     universe = UniverseCompiler().compile(Path("configs/default_curriculum"), use_cache=False)
-    entries = universe.get_level("L0_5_dual_resource").terminal_program.entries
-    lethal = {entry.id for entry in entries if entry.outcome == "failure"}
-    assert lethal, "L0_5 declares no failure terminal; re-derive this test"
+    program = universe.get_level("L0_5_dual_resource").terminal_program
+    lethal = {program.entries[index].id for index in program.stops}
+    assert lethal == {"energy_lethal_min", "health_lethal_min"}
     findings = check(universe, level_name="L0_5_dual_resource", ticks=3, seed=7)
     assert lethal <= set(findings.never_fired)
 

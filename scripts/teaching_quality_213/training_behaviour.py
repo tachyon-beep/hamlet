@@ -36,7 +36,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 OWNED_BATCH = "townlet.owned-batch:"
-LANE_FIELDS = ("world_id", "agent_id", "lane_index", "survival_time", "completion_reason", "terminal_id", "extrinsic_reward")
+LANE_FIELDS = ("world_id", "agent_id", "lane_index", "live_transitions", "completion_reason", "terminal_id", "extrinsic_reward")
 
 
 def read_database(db: Path, bed: str) -> tuple[list[dict[str, Any]], dict[str, int]]:
@@ -60,7 +60,7 @@ def read_database(db: Path, bed: str) -> tuple[list[dict[str, Any]], dict[str, i
             absent = [field for field in LANE_FIELDS if field not in lane]
             if absent:
                 raise SystemExit(f"Batch episode {index}: a world record lacks {absent}; this database has another schema")
-        if sum(lane["survival_time"] for lane in lanes) != transitions:
+        if sum(lane["live_transitions"] for lane in lanes) != transitions:
             raise SystemExit(f"Batch episode {index}: world steps do not add up to its live transitions")
         batches.append({"batch_episode": index, "epsilon": epsilon, "transitions": transitions, "lanes": lanes})
     if not batches:
@@ -145,7 +145,7 @@ def world_rows(batches: list[dict[str, Any]], events: dict | None, bed: str, cos
                 "epsilon": batch["epsilon"],
                 "world_id": lane["world_id"],
                 "lane": lane["lane_index"],
-                "steps": lane["survival_time"],
+                "steps": lane["live_transitions"],
                 "ended": lane["terminal_id"] if lane["terminal_id"] is not None else lane["completion_reason"],
                 "terminal": lane["terminal_id"] is not None,
                 "extrinsic_return": lane["extrinsic_reward"],
@@ -155,9 +155,9 @@ def world_rows(batches: list[dict[str, Any]], events: dict | None, bed: str, cos
                 "final_energy": None,
                 "sleep_energy_at_most": None,
             }
-            if events is not None and lane["survival_time"] > 0:
+            if events is not None and lane["live_transitions"] > 0:
                 seen = events.get((lane["agent_id"], batch["batch_episode"]))
-                if seen is None or seen["final_energy"] is None or seen["final_energy"][0] != lane["survival_time"]:
+                if seen is None or seen["final_energy"] is None or seen["final_energy"][0] != lane["live_transitions"]:
                     raise SystemExit(
                         f"Batch episode {batch['batch_episode']}, {lane['world_id']}: the event files disagree with the database"
                     )

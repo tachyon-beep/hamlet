@@ -13,8 +13,10 @@ how far apart two things are, and how position enters the observation. It is the
 five pillars (VFS, UAC, BAC, Strata, compiler) and the one with the sharpest boundary: everything
 here is a property of *where things can be*, never of what they are or what they do.
 
-`README.md` is the status authority for what ships. Where this document and README disagree,
-README wins; where either disagrees with `src/townlet/`, the source wins.
+Use the [README](../../README.md) for release scope and the
+[owner rulings](OPEN_QUESTIONS.md) and [recovery decisions](../../openspec/recovery/README.md)
+for intent. Check the source and run a case to establish current behaviour.
+Investigate a discrepancy before changing the design.
 
 ---
 
@@ -31,7 +33,7 @@ README wins; where either disagrees with `src/townlet/`, the source wins.
 | 0-D (`aspatial`) stratum | Built | `substrate/aspatial.py`; runnable pack `configs/aspatial_test` |
 | Time support flag (`temporal_support`) | Built | `stratum_config.py:181`, `environment/vectorized_env.py:418-431` |
 | Opening hours on a day of any length | Built (#121), not as ruled: `opening_hours` is removed; hours are an `available_when` conjunct, and `time_in_window` takes an explicit period. q32 rules the period comes from `day_length` (not built yet) | At 00f971ec: `config/affordances_v2_config.py:35-39`; `world/expression/functions.py:2408-2420`; §9 |
-| Walls in the observation (`structure` token) | Built in 0.2.1 (q30) | One slot per connected blocked region, subject to `arena.max_structure_regions` (§7.4) |
+| Walls in the observation (`structure` token) | Whole regions (q30) and local fragments | Choose `arena.structure_disclosure` and `arena.max_structure_regions` (§7.4) |
 | Mixed discrete/continuous axes | Target (not built) | README "Mixed discrete and continuous axes: Intended" |
 | Authored position writes (lift, teleport) | Not a target: q31 rules that only the stratum's movement rules change location | No rule, write or effect sets a position; §8 |
 | Position as a read-only agent variable, keyed by instance (q31) | Target (not built) | Position is environment state (`environment/vectorized_env.py:586` at 00f971ec), see §8 |
@@ -95,6 +97,7 @@ stratum:
   temporal_support: disabled
 ---
 arena:
+  structure_disclosure: local
   max_structure_regions: 0
   axes: [{size: 8, boundary: wrap}, {size: 6, boundary: clamp}]
   blocked: []
@@ -108,17 +111,17 @@ arena:
 - **Grid arenas** declare one positive cell count and boundary mode per axis, the `blocked`
   cells (walls) and named `zones` (a `box` or a list of `cells`). A 2-D grid may instead declare
   a character `map` with a `legend` (`blocked`, `free`, or `{zone: name}`) and a pair of boundary
-  modes. Both spellings require `max_structure_regions` (§7.4). The parser lowers maps to
+  modes. Both spellings require `structure_disclosure` and `max_structure_regions` (§7.4). The parser lowers maps to
   axes, walls and zones before counting regions.
 - **Continuous arenas** declare `bounds` (one `[low, high]` pair per axis, in coordinate order),
-  a single `boundary` mode and box `zones`. They have no walls.
+  a single `boundary` mode and `zones: {}`. They have no walls.
 - **Placement** puts each deployed affordance at a `fixed` position or `random` in a zone, and
   `resample` says whether that happens every episode or once. **Spawn** is `fixed` or `random`
   in a zone, optionally avoiding affordance cells.
 - **Walls** are enforced by movement and the action mask: a move into a blocked cell leaves the
   agent where it was (`grid_geometry.py:89-93`) and is masked (`grid_geometry.py:117-127`, called
-  from `environment/action_mask_builder.py:137`). Each blocked region publishes one
-  `structure` token (§7.4).
+  from `environment/action_mask_builder.py:137`). A `structure` row describes the whole
+  region or a visible fragment as declared in §7.4.
 - **Zones** are placement and spawn regions only. No expression reads "this agent is in zone
   Z"; a rule that depends on a region has to be written another way today.
 
@@ -132,6 +135,30 @@ normalised positions.
 
 ---
 
+### Drawing a layout
+
+Within a world, the ordered random placements consult the same random
+ranking. They skip walls, fixed offers and cells already used. For two
+offers drawing from {A, B} then {B, C}, the six rankings yield (A, B)
+once, (A, C) twice and (B, C) three times. Drawing each offer uniformly
+from its remaining candidates would change this experiment.
+
+Small grids retain the dense ordering. Above 256 cells, random offers
+and constrained spawns use [sparse placement](../../src/townlet/substrate/grid_sampling.py).
+Partition overlapping boxes by zone membership and take explicit cells
+and walls out of the boxes. A region of `n` free cells has a first
+exponential arrival with rate `n`. Choose the earliest eligible region,
+draw one free cell uniformly and advance only that region. This generates
+the required prefix of a common ranking. The sampler uses integer cell
+counts and log priorities even for volumes above the floating-point range.
+A plain unrestricted spawn can still draw once per axis.
+
+The sparse draw domain is part of `arena_hash`. World identity, seed and
+layout lifetime determine the stream. A permanent layout keeps its draw
+across resets. A fresh spawn uses the new episode's stream. An avoiding
+spawn shares the ordering of a resampled layout. See the
+[allocation measurements](../../openspec/recovery/repairs-4-to-6.md#space-and-placement).
+
 ## 3. Substrate families
 
 `SubstrateConfig.type` is a closed literal (`stratum_config.py:121`), with exactly one matching
@@ -141,26 +168,29 @@ sub-block required and more than one refused (`stratum_config.py:129-169`).
 | --- | --- | --- | --- |
 | `grid` | `GridConfig` | `Grid2DSubstrate` (`topology: square`) / `Grid3DSubstrate` (`topology: cubic`) | discrete, `torch.long` |
 | `gridnd` | `GridNDConfig` | `GridNDSubstrate` | discrete, `torch.long` |
-| `continuous` | `ContinuousConfig` | `Continuous1D/2D/3DSubstrate` by `dimensions` | float, `torch.float32` |
-| `continuousnd` | `ContinuousConfig` | `ContinuousNDSubstrate` | float, `torch.float32` |
+| `continuous` | `ContinuousConfig` | `Continuous1D/2D/3DSubstrate` by `dimensions` | float, `torch.float64` |
+| `continuousnd` | `ContinuousConfig` | `ContinuousNDSubstrate` | float, `torch.float64` |
 | `aspatial` | `AspatialConfig` (empty marker, written `aspatial: {}`) | `AspatialSubstrate` | none, `position_dim == 0` |
 
-**Rank and bound rules.** Refusals are located at the kind or arena declaration. The constants
-live at the top of `stratum_config.py` (`MAX_POSITION_RANK`, `GRIDND_MIN_RANK`,
-`CONTINUOUS_MAX_RANK`, `CONTINUOUSND_MIN_RANK`, `FLOAT32_MAX`):
+**Rank and bound rules.** Square and cubic grids have two and three axes.
+Use `gridnd` from four axes up. Continuous worlds use `continuous` for
+one to three axes and `continuousnd` from four up. Feasibility depends on
+the [actual expansions](../config-schemas/declarations.md#resource-estimates).
+A 100-axis grid with two cells per axis has 2¹⁰⁰ positions, 200 axis
+moves and a manageable movement table. The simulation stores occupied
+coordinates, without flattening this space to an integer cell ID.
 
-- `MAX_POSITION_RANK` is the widest position a token carries. The transfer contract
-  `token_type_schema_hash` covers that width, so no substrate's rank may exceed it.
-- `gridnd.rank` runs from `GRIDND_MIN_RANK` to `MAX_POSITION_RANK`; a 2-D or 3-D grid is
-  `type: grid`.
-- `continuous.dimensions` runs up to `CONTINUOUS_MAX_RANK` under `type: continuous` and from
-  `CONTINUOUSND_MIN_RANK` under `type: continuousnd`; each type refuses the other's range and
-  names the type to use (`stratum_config.py:140-156`).
-- Every `arena.bounds` pair is `[low, high]` with `low < high`, finite, and both the bound and
-  the span `high - low` at most `FLOAT32_MAX`: positions are `float32`, and the span is the
-  normalisation denominator. The endpoints must remain distinct and the span positive in float32.
-- `continuous.interaction_radius` is finite, `> 0`, and at most the span of every axis.
-  Both the radius and `continuous.movement_delta` must stay positive and finite in float32.
+- Each `arena.bounds` pair gives finite endpoints `low < high`. Binary64
+  coordinates preserve the origin through placement, movement and recording.
+  Subtract the origin and apply the boundary rule before producing float32
+  observations and VFS readings. The absolute bounds and span must fit the
+  float32 range, and the span must remain positive at that precision.
+- `continuous.interaction_radius` fits within every axis span. It and
+  `continuous.movement_delta` stay positive and finite as float32 distances.
+  Preflight rejects integer bounds and fixed points lost on conversion to
+  binary64. It also checks that movement and reach survive subtraction on a
+  translated interval. For example, at `2**53` a five-unit step toward
+  `2**53 + 8` would travel four units. Move the origin closer to zero.
 - `continuous.action_discretization` is required for 2-D continuous space and refused for every
   other rank (`stratum_config.py:101-104`).
 
@@ -259,6 +289,19 @@ world-space distance as visibility: under `wrap`, take the shortest displacement
 apply the declared metric. An affordance or ground item is within reach when that distance is at
 most `interaction_radius`, inclusive. Vision has its own cutoff.
 
+An authored `distance_to_affordance("SLEEP", "euclidean")` can read 5
+where the configured Manhattan metric reads 7 for displacement (3, 4).
+Both use the same boundary-adjusted vector. Its length is computed directly
+for each metric, preserving inclusive thresholds. Visibility, `in_range`,
+unit direction and interaction reach use the declared metric.
+Aspatial worlds have no position readings or movement requirement.
+
+A level may enable one-way or stationary play. The compiler checks that
+walls leave required cells physically connected under the substrate's full
+directions and that the level has a possible live choice at spawn.
+`GRID_TRAVEL` flags possible travel restrictions from enabled directions.
+See [arena validation](../config-schemas/declarations.md#grid-travel).
+
 On cubic grids and 3-D continuous substrates, `UP_Z` decreases Z and `DOWN_Z` increases Z.
 Label presets (`environment/action_labels.py`) name substrate movement; an authored label can
 override any compiled action by ID, and each override must resolve in every level of the pack.
@@ -285,8 +328,8 @@ The composed space (`ActionCompiler.build_action_space_metadata`,
 **The movement set is a function of substrate type plus declared parameters.** `GridConfig`
 requires `diagonals: bool`; `Grid2DSubstrate.get_default_actions` (`substrate/grid2d.py:94`)
 emits `UP_LEFT`/`UP_RIGHT`/`DOWN_LEFT`/`DOWN_RIGHT` only when it is true (`grid2d.py:154`).
-Continuous 2-D synthesises its movement set from `action_discretization` (`num_directions` ×
-`num_magnitudes`, both required); other continuous ranks use paired axis moves. The runtime
+Continuous 2-D emits `num_directions × (num_magnitudes − 1)` moves. The
+zero magnitude adds no action. Other continuous ranks use paired axis moves. The runtime
 applies `movement_delta` once to the direction at the selected magnitude. GridND emits
 `DIM0_NEG`/`DIM0_POS` … per dimension.
 
@@ -318,8 +361,12 @@ substrate.
 There is one position contract across every spatial family. Absolute coordinates are normalised
 to `[0, 1]` per axis; egocentric deltas use the same denominator and land in `[-1, 1]`. Grid axes
 divide by `max(size - 1, 1)`; continuous axes divide by their declared extent. Positions are
-padded to `MAX_POSITION_RANK` with a rank marker, so a 2-D and an 8-D world share one token
-schema.
+padded to `max(BASE_POSITION_WIDTH, rank)` with a rank marker. The base
+width of eight lets ordinary 2-D and 8-D worlds share a coordinate schema.
+A wider world expands the spatial payloads and changes
+`token_type_schema_hash`. Array indices inside VFS variables have their
+own fixed shape contract. Matching rank alone cannot establish that two
+brains assign the same meaning to each input or action.
 
 ### 7.2 Width and visibility
 
@@ -352,21 +399,34 @@ are refused at load.
 
 ### 7.4 Walls and the `structure` token
 
-In 0.2.1 every grid declares `arena.max_structure_regions` (q30). This nonnegative integer
-limits the number of blocked regions in the level. The compiler and artifact loader refuse
-an excess. Each region occupies one static slot. A cap of ten on a grid with two regions
-still gives two slots. An open grid may declare zero. Continuous arenas have no walls.
+Every grid declares `arena.structure_disclosure` and `arena.max_structure_regions`.
+Continuous arenas have no walls. Contact means sharing a face along any axis,
+including across a `wrap` seam. Diagonal contact alone never joins cells.
 
-A region is a maximal set of blocked cells joined by face adjacency along any axis, including
-across a `wrap` seam. Diagonals never join regions. The compiler sorts each region's coordinates
-lexicographically, then orders regions by their first cell. The slot binding records this first
-cell and a SHA-256 digest of all member coordinates. A learned identity transfers only when
-the same set of cells is blocked together. These references are metadata. The network's fixed
-context holds only the normalised position rank.
+- **Whole regions.** Use `whole_region` for the q30 report. Group all blocked
+  cells before filtering. The compiler orders regions by their first cell
+  lexicographically. A slot binding records that cell and a SHA-256 digest
+  of all member coordinates. A learned identity transfers to the same
+  complete region. A cap of ten on a grid with two regions gives two slots.
+- **Local fragments.** Use `local` to filter cells before grouping. Each observer
+  gets exactly the declared number of slots. At publication the device joins
+  adjacent visible cells within each world and orders components by their first
+  visible cell. A binding such as `local:0` identifies that order alone.
+  The compiler and artifact loader check the cap over free observer positions.
+  A single connected wall may require several rows. Distant walls that can
+  never be seen together may share a row.
 
-For each observer, `StructureTokenPublisher` filters member cells through the substrate's
-`visible` rule (§7.3) before computing the following features. If no cell is visible, the
-whole row is zero. Otherwise presence is one.
+For example, on a 7 × 7 Manhattan grid block columns 2 and 4 in rows 1–3
+and join them at (3, 1). With `vision_range: 0.25`, the worker at (3, 3)
+sees two ends. Local reporting gives two visible rows whether or not the
+bridge exists. At (3, 2) the bridge cell is also visible, with no visible
+path joining it to either side. Set the local capacity to at least three.
+Whole-region reporting deliberately identifies all three as one wall.
+
+In both modes, the fixed context holds only the normalised position rank.
+`StructureTokenPublisher` uses the substrate's `visible` rule (§7.3)
+before computing the following features. If no cell is visible or the slot
+is unused, the whole row is zero. Otherwise presence is one.
 
 | Feature | Meaning |
 | --- | --- |

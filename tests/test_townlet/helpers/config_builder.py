@@ -234,17 +234,16 @@ def authored_terminal_ids(level_dir: Path) -> list[str]:
     path = level_document_path(level_dir, "terminals.yaml")
     if not path.exists():
         return []
-    return [condition["id"] for condition in yaml.safe_load(path.read_text())["terminals"]["conditions"]]
+    return yaml.safe_load(path.read_text())["terminals"]["stops"]
 
 
 def terminal_pay_terms(level_dir: Path, value: str = "0.0") -> list[dict[str, str]]:
     """A ``value`` terminal term for each terminal ``level_dir`` authors.
 
-    Every authored terminal needs a terminal term, so a test that replaces a level's extrinsic terms
-    appends these to keep paying what the pack pays at its lethal bounds (``0.0``).
+    Use these to keep a pack’s explicit payments when replacing its extrinsic terms.
     """
     return [
-        {"id": f"{terminal}_pay", "kind": "terminal", "terminal": terminal, "when": "true", "value": value}
+        {"id": f"{terminal}_pay", "kind": "terminal", "weight": "1.0", "terminal": terminal, "when": "true", "value": value}
         for terminal in authored_terminal_ids(level_dir)
     ]
 
@@ -403,6 +402,7 @@ def drop_lethal_terminals(level_dir: Path) -> None:
     dropped = {condition["id"] for condition in terminals["terminals"]["conditions"]} - {condition["id"] for condition in kept}
     if kept:
         terminals["terminals"]["conditions"] = kept
+        terminals["terminals"]["stops"] = [name for name in terminals["terminals"]["stops"] if name not in dropped]
         terminals_path.write_text(yaml.safe_dump(terminals, sort_keys=False))
     else:
         if (level_dir.parent.parent / "terminals.yaml").exists():

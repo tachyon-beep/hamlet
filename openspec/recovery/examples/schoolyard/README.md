@@ -1,6 +1,6 @@
 # Try Schoolyard with one worker
 
-This is an editable draft for Hamlet 0.2.1. Can the worker save 100
+This is an editable experiment draft. Can the worker save 100
 before collapsing? Try changing the job's pay while keeping the worker's
 reward and the question you are measuring fixed.
 
@@ -39,8 +39,11 @@ up or −1 for collapsing. The report counts how often the worker saved
 up and the mean duration of eligible episodes. A quick collapse shortens
 that mean. Only `saved` is selected for progress.
 
-The release requires a success or failure label on each ending and a
-direction on each measure. Those are limitations of the current format.
+Try changing only `collapsed_pay.value` in `learning.yaml` to `"1.0"`.
+The same walk still records `collapsed` with the same `saved` and `ticks`
+readings. This change reverses the payment to the brain. Both stop IDs
+are factual labels. For a descriptive reading with no ranking, set
+`ticks.better: null`. Keep a direction on `saved` because it drives progress.
 See the [design decisions](../../uac-review.md) and the
 [observed runs](../../uac-gap-analysis.md#one-worker-from-declarations-to-training).
 This draft has no balance or teaching claim. Increasing `worlds` creates

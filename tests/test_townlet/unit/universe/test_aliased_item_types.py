@@ -165,7 +165,9 @@ def _pack(
     (level / "items.yaml").write_text(yaml.safe_dump({"items_appearance": {"version": "1.0", "items": rules}}, sort_keys=False))
 
     encoder, memory = BRAINS[brain]
-    document = {"brain": {"description": "aliased item types fixture", "encoder": encoder, "memory": memory, "head": _HEAD}}
+    document = {
+        "brain": {"reward": "reward", "description": "aliased item types fixture", "encoder": encoder, "memory": memory, "head": _HEAD}
+    }
     (pack / "brain.yaml").write_text(yaml.safe_dump(document, sort_keys=False))
     if memory["type"] == "lstm":
         recurrent = yaml.safe_load(RECURRENT_LEARNER.read_text())["learner"]

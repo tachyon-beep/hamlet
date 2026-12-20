@@ -3,8 +3,8 @@ import { mount } from '@vue/test-utils'
 import ReplayPanel from './ReplayPanel.vue'
 
 const ROWS = [
-  { run_id: 'run-a', lane: 2, episode_id: 9, survival_steps: 40, total_reward: 3.5, recording_reason: 'periodic' },
-  { run_id: 'run-a', lane: 0, episode_id: 7, survival_steps: 12, total_reward: -1, recording_reason: 'periodic' },
+  { run_id: 'run-a', lane: 2, episode_id: 9, live_transitions: 40, total_reward: 3.5, recording_reason: 'periodic' },
+  { run_id: 'run-a', lane: 0, episode_id: 7, live_transitions: 12, total_reward: -1, recording_reason: 'periodic' },
 ]
 
 function mountPanel(props = {}) {
@@ -34,7 +34,7 @@ describe('ReplayPanel', () => {
     const replay = { runId: 'run-a', lane: 2, episodeId: 9, totalSteps: 3, currentStep: 1, finished: false }
     const wrapper = mountPanel({ replay })
     expect(wrapper.find('[data-replay-identity]').text()).toContain('lane 2 · episode 9')
-    expect(wrapper.find('[data-replay-progress]').text()).toBe('step 1 / 2')
+    expect(wrapper.find('[data-replay-progress]').text()).toBe('Decision tick 1 · frame 2 / 3')
     expect(wrapper.find('[data-action="list"]').exists()).toBe(false)
     for (const action of ['play', 'step', 'restart', 'leave']) {
       await wrapper.find(`[data-action="${action}"]`).trigger('click')
@@ -48,7 +48,7 @@ describe('ReplayPanel', () => {
     expect(wrapper.emitted('pause')).toHaveLength(1)
 
     await wrapper.setProps({ playing: false, replay: { ...replay, currentStep: 2, finished: true } })
-    expect(wrapper.find('[data-replay-progress]').text()).toContain('finished')
+    expect(wrapper.find('[data-replay-progress]').text()).toContain('frame 3 / 3 · finished')
     expect(wrapper.find('[data-action="play"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-action="restart"]').attributes('disabled')).toBeUndefined()
   })

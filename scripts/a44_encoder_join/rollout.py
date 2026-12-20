@@ -63,6 +63,7 @@ def compile_probe(scratch: Path, *, members: int, brain: str, identity: str, ite
                     "duration": 12,
                     "reapply_policy": "renew",
                     "observable": False,
+                    "subject_disclosure": None,
                     "on_spawn": [],
                     "on_despawn": [],
                     "on_interrupt": [],

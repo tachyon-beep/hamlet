@@ -75,6 +75,7 @@ def test_raw_transfer_refuses_flat_source_with_matching_lstm(tmp_path):
     def parent(encoder):
         pack = copy_authored_config(tmp_path / encoder["type"], lifespan=8, num_agents=len(worlds))
         brain = {
+            "reward": "reward",
             "description": "Raw transfer encoder mismatch",
             "encoder": encoder,
             "memory": memory,

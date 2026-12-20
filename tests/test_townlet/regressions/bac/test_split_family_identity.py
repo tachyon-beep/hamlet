@@ -58,7 +58,8 @@ def test_learner_parameters_have_no_brain_shadow(pack):
     level = universe.get_level("L0_test")
     assert level.brain_hash == identity(level.brain) == before.get_level("L0_test").brain_hash
     assert universe.resume_hash_for_level("L0_test") != before.resume_hash_for_level("L0_test")
-    assert set(level.brain.model_dump()) == {"description", "encoder", "memory", "head"}
+    assert set(level.brain.model_dump()) == {"description", "reward", "encoder", "memory", "head"}
+    assert level.brain.reward == level.reward_program.reward_id
     assert level.learner.algorithm.gamma == 0.73
     assert level.learner.algorithm.target_sync_updates == 13
     assert level.learner.algorithm.double is True

@@ -301,7 +301,6 @@ class Rig:
                 outcome=EpisodeCompletion(
                     agent_idx=index,
                     terminal=None,
-                    terminal_outcome=None,
                     reason="budget",
                     survival_time=int(self.env.step_counts[index]),
                     final_observation=self.observation[index],
@@ -313,6 +312,7 @@ class Rig:
                 reward_extrinsic=float(index + 1),
                 reward_intrinsic=0.0,
                 reward_shaping=0.0,
+                reward_adjustment=0.0,
                 reward_composition=0.0,
                 policy_entropy=0.5,
                 progress_measure="episode_length",

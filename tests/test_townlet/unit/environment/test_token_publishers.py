@@ -49,9 +49,9 @@ from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.universe.compiled import _serialize_token_spec, _token_spec_from_plain
 from townlet.universe.dto.token_spec import (
     AFFORDANCE_DURATION_FEATURES,
+    BASE_POSITION_WIDTH,
     DESCRIPTOR_BLOCK_WIDTH,
     EFFECT_STATIC_FEATURES,
-    MAX_POSITION_RANK,
     PAYLOAD_SCHEMAS,
     TOKEN_TRANSPORT_VERSION,
     TOKEN_TYPE_ROSTER,
@@ -185,14 +185,14 @@ class TestHelpers:
 
     def test_element_coordinate_block_scalar_is_rank_zero(self):
         block = element_coordinate_block((), 0)
-        assert block == (0.0,) * MAX_POSITION_RANK + (0.0,)
+        assert block == (0.0,) * BASE_POSITION_WIDTH + (0.0,)
 
     def test_element_coordinate_block_matrix(self):
         # shape (2, 3), element 5 = (row 1, col 2): coords 1/1 and 2/2, rank 2/8.
         block = element_coordinate_block((2, 3), 5)
         assert block[0] == 1.0
         assert block[1] == 1.0
-        assert block[MAX_POSITION_RANK] == 2 / MAX_POSITION_RANK
+        assert block[BASE_POSITION_WIDTH] == 2 / BASE_POSITION_WIDTH
 
     def test_bind_dynamic_slots_overflow_names_type_capacity_source(self):
         with pytest.raises(TokenCapacityError) as excinfo:
@@ -278,7 +278,7 @@ class TestCompiledValueNormalizer:
 
 class TestSelfTokenPublisher:
     def test_position_and_velocity_wiring(self):
-        context = _payload("self", {"position_rank": 2 / MAX_POSITION_RANK})
+        context = _payload("self", {"position_rank": 2 / BASE_POSITION_WIDTH})
         schema = _static_type("self", ["self"], [context])
         publisher = SelfTokenPublisher(schema, _layout(schema), _substrate())
         rows = _rows(1, "self")
@@ -290,7 +290,7 @@ class TestSelfTokenPublisher:
         assert rows[1, 0, pos0 : pos0 + 2].tolist() == [1.0, 1.0]
         expanded = _expand(schema, rows)
         position_rank = 1 + PAYLOAD_SCHEMAS["self"].index("position_rank")
-        assert expanded[0, 0, position_rank].item() == pytest.approx(2 / MAX_POSITION_RANK)
+        assert expanded[0, 0, position_rank].item() == pytest.approx(2 / BASE_POSITION_WIDTH)
         vel0 = _lane("self", "velocity_0")
         assert rows[1, 0, vel0 : vel0 + 2].tolist() == pytest.approx([0.3, 0.4])
 
@@ -670,13 +670,15 @@ class TestItemTokenPublisher:
 
 class TestEffectTokenPublisher:
     _DECLARATIONS = [
-        EffectDeclaration(id="regen", scope="agent", duration=10, reapply_policy="renew"),
-        EffectDeclaration(id="poison", scope="agent", duration=5, reapply_policy="stack"),
+        EffectDeclaration(id="regen", scope="item", duration=10, reapply_policy="renew"),
+        EffectDeclaration(id="poison", scope="item", duration=5, reapply_policy="stack"),
     ]
 
     @staticmethod
     def _schema(capacity: int, declarations: list[EffectDeclaration]):
-        bindings = tuple(SlotBinding(slot_index=i, filler_kind="dynamic", filler_ref=f"effect:{i}", scope=None) for i in range(capacity))
+        bindings = tuple(
+            SlotBinding(slot_index=i, filler_kind="dynamic", filler_ref=f"effect:item:{i}", scope=None) for i in range(capacity)
+        )
         contexts = []
         for declaration in declarations:
             payload = list(_payload("effect"))
@@ -697,12 +699,15 @@ class TestEffectTokenPublisher:
                 schema,
                 _layout(schema),
                 declarations=list(reversed(self._DECLARATIONS)),
-                owner_slot_capacity=4,
+                item_capacity=4,
+                affordance_capacity=0,
+                substrate=_substrate(),
+                device=DEVICE,
             )
 
     def test_exact_static_payload_comes_from_compiled_catalog_context(self):
         schema = self._schema(1, self._DECLARATIONS)
-        publisher = EffectTokenPublisher(schema, _layout(schema), owner_slot_capacity=4)
+        publisher = EffectTokenPublisher(schema, _layout(schema), _substrate(), DEVICE, item_capacity=4, affordance_capacity=0)
         rows = _rows(1, "effect", batch=1)
         batch = EffectSlotBatch(
             slot_indices=torch.tensor([0]),
@@ -710,10 +715,10 @@ class TestEffectTokenPublisher:
             remaining_fraction=torch.tensor([[0.6]]),
             intensity=torch.tensor([[2.0]]),
             active=torch.tensor([[True]]),
-            owner_slot=torch.tensor([2]),
+            owner_slot=torch.tensor([[2]]),
         )
 
-        publisher.publish(rows, TokenPublishContext(effect_slots=batch))
+        publisher.publish(rows, TokenPublishContext(effect_slots=batch, item_slots=_item_batch([2], [[0, 0]], [2], [[False]], [-1])))
 
         expected = schema.catalog_contexts[1].fixed_payload[: len(EFFECT_STATIC_FEATURES)]
         expanded = _expand(schema, rows)
@@ -721,7 +726,7 @@ class TestEffectTokenPublisher:
 
     def _publisher(self, capacity: int = 2):
         schema = self._schema(capacity, self._DECLARATIONS)
-        return EffectTokenPublisher(schema, _layout(schema), owner_slot_capacity=4)
+        return EffectTokenPublisher(schema, _layout(schema), _substrate(), DEVICE, item_capacity=4, affordance_capacity=0)
 
     def test_declared_identity_and_remaining_fraction(self):
         publisher = self._publisher()
@@ -732,9 +737,9 @@ class TestEffectTokenPublisher:
             remaining_fraction=torch.tensor([[0.6]]),
             intensity=torch.tensor([[2.0]]),
             active=torch.tensor([[True]]),
-            owner_slot=torch.tensor([2]),
+            owner_slot=torch.tensor([[2]]),
         )
-        publisher.publish(rows, TokenPublishContext(effect_slots=batch))
+        publisher.publish(rows, TokenPublishContext(effect_slots=batch, item_slots=_item_batch([2], [[0, 0]], [2], [[False]], [-1])))
         assert rows[0, 0, 0].item() == 1.0
         assert rows[0, 0, _lane("effect", "remaining_fraction")].item() == pytest.approx(0.6)
         assert rows[0, 0, _lane("effect", "live_intensity")].item() == pytest.approx(2.0 / 3.0)
@@ -751,11 +756,23 @@ class TestEffectTokenPublisher:
             remaining_fraction=torch.tensor([0.25]),
             intensity=torch.ones((2, 1)),
             active=torch.ones((2, 1), dtype=torch.bool),
-            owner_slot=torch.tensor([-1]),
+            owner_slot=torch.tensor([[-1], [-1]]),
         )
 
         with pytest.raises(ValueError, match=r"remaining_fraction must be \[2, 1\], got \(1,\)"):
             publisher.publish(_rows(1, "effect", batch=2), TokenPublishContext(effect_slots=batch))
+
+    def test_subject_slot_cannot_broadcast_across_worlds(self):
+        batch = EffectSlotBatch(
+            slot_indices=torch.tensor([0]),
+            effect_indices=torch.tensor([[0], [0]]),
+            remaining_fraction=torch.ones((2, 1)),
+            intensity=torch.ones((2, 1)),
+            active=torch.ones((2, 1), dtype=torch.bool),
+            owner_slot=torch.tensor([1]),
+        )
+        with pytest.raises(ValueError, match="owner_slot"):
+            self._publisher().publish(_rows(2, "effect"), TokenPublishContext(effect_slots=batch))
 
     def test_active_refuses_one_dimensional_broadcast_across_worlds(self):
         publisher = self._publisher(capacity=1)
@@ -765,7 +782,7 @@ class TestEffectTokenPublisher:
             remaining_fraction=torch.tensor([[0.25], [0.75]]),
             intensity=torch.ones((2, 1)),
             active=torch.tensor([True]),
-            owner_slot=torch.tensor([-1]),
+            owner_slot=torch.tensor([[-1], [-1]]),
         )
 
         with pytest.raises(ValueError, match=r"active must be \[2, 1\], got \(1,\)"):
@@ -780,7 +797,7 @@ class TestEffectTokenPublisher:
             remaining_fraction=torch.tensor([[value]]),
             intensity=torch.ones((1, 1)),
             active=torch.ones((1, 1), dtype=torch.bool),
-            owner_slot=torch.tensor([-1]),
+            owner_slot=torch.tensor([[-1]]),
         )
 
         with pytest.raises(ValueError, match="remaining_fraction must be finite"):
@@ -794,7 +811,7 @@ class TestEffectTokenPublisher:
             remaining_fraction=torch.tensor([[1]], dtype=torch.int64),
             intensity=torch.ones((1, 1)),
             active=torch.ones((1, 1), dtype=torch.bool),
-            owner_slot=torch.tensor([-1]),
+            owner_slot=torch.tensor([[-1]]),
         )
 
         with pytest.raises(ValueError, match="remaining_fraction must use a floating dtype"):
@@ -808,7 +825,7 @@ class TestEffectTokenPublisher:
             remaining_fraction=torch.tensor([[0.25], [0.75]]),
             intensity=torch.ones((2, 1)),
             active=torch.ones((2, 1), dtype=torch.bool),
-            owner_slot=torch.tensor([-1]),
+            owner_slot=torch.tensor([[-1], [-1]]),
         )
         rows = _rows(1, "effect", batch=2)
 
@@ -824,7 +841,7 @@ class TestEffectTokenPublisher:
             remaining_fraction=torch.ones((1, 2)),
             intensity=torch.ones((1, 2)),
             active=torch.ones((1, 2), dtype=torch.bool),
-            owner_slot=torch.tensor([-1, -1]),
+            owner_slot=torch.tensor([[-1, -1]]),
         )
         with pytest.raises(TokenCapacityError, match="effect_manager"):
             publisher.publish(_rows(1, "effect", batch=1), TokenPublishContext(effect_slots=batch))
@@ -840,7 +857,7 @@ class TestEffectTokenPublisher:
                 remaining_fraction=torch.tensor([[1.0]]),
                 intensity=torch.tensor([[intensity]]),
                 active=torch.tensor([[True]]),
-                owner_slot=torch.tensor([-1]),
+                owner_slot=torch.tensor([[-1]]),
             )
             publisher.publish(output, TokenPublishContext(effect_slots=batch))
             rows.append(output)
@@ -984,7 +1001,7 @@ class TestRegistryVariableElementPublisher:
         assert expanded[0, 0, d0 : d0 + DESCRIPTOR_BLOCK_WIDTH].tolist() == pytest.approx(list(_sig(0)))
         pos0 = 1 + PAYLOAD_SCHEMAS["variable_element"].index("position_0")
         assert expanded[0, 1, pos0].item() == 1.0  # wind[2] of shape (3,): coord 2/2
-        assert expanded[0, 1, pos0 + MAX_POSITION_RANK].item() == pytest.approx(1 / MAX_POSITION_RANK)
+        assert expanded[0, 1, pos0 + BASE_POSITION_WIDTH].item() == pytest.approx(1 / BASE_POSITION_WIDTH)
         vw = 1 + PAYLOAD_SCHEMAS["variable_element"].index("value_width_used")
         assert expanded[0, 0, vw].item() == pytest.approx(1 / VALUE_BLOCK_WIDTH)
 
@@ -1320,7 +1337,14 @@ def _encoder(registry: VariableRegistry, spec: TokenSpec) -> TokenObservationEnc
         AffordanceTokenPublisher(affordance_type, layout_for("affordance"), substrate),
         AgentTokenPublisher(agent_type, layout_for("agent"), substrate),
         ItemTokenPublisher(item_type, layout_for("item"), substrate, owner_slot_capacity=2, device=DEVICE),
-        EffectTokenPublisher(effect_type, layout_for("effect"), owner_slot_capacity=1),
+        EffectTokenPublisher(
+            effect_type,
+            layout_for("effect"),
+            substrate,
+            DEVICE,
+            item_capacity=item_type.capacity,
+            affordance_capacity=affordance_type.capacity,
+        ),
         RegistryVariableElementPublisher(
             element_type, layout_for("variable_element"), registry, tuple(range(element_type.capacity)), DEVICE
         ),

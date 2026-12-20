@@ -539,9 +539,7 @@ def test_postpublication_activation_failure_quarantines_without_reusable_reset(c
 
 @pytest.mark.parametrize("kind", ("greedy", "0.5"))
 @pytest.mark.parametrize("raises", (False, True))
-def test_mutating_foreign_mask_callback_stops_selection_after_its_real_q_effects(
-    compiled: Any, monkeypatch: Any, kind: str, raises: bool
-) -> None:
+def test_mutating_foreign_mask_callback_stops_selection_before_q_effects(compiled: Any, monkeypatch: Any, kind: str, raises: bool) -> None:
     rig, foreign = make_parent(compiled), unowned(compiled)
     begin(rig)
     mask_read, q_calls = foreign.env.get_action_masks, []
@@ -566,7 +564,7 @@ def test_mutating_foreign_mask_callback_stops_selection_after_its_real_q_effects
         select(rig.population, foreign.env, kind)
     if raises:
         assert error.value is fault
-    assert q_calls == [None]
+    assert q_calls == []
     equal(torch.get_rng_state(), rng)
     assert rig.population.total_steps == 0
     assert rig.env.world_phase == "quarantined"

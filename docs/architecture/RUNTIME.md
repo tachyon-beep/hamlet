@@ -8,6 +8,9 @@ File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Land
 notes mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree,
 the note is current. **A44 update, 19 December 2026.** Sections 3, 5 and 11
 cover the group table, named collections and item lifecycle on the schema 5 integration tree.
+**20 December 2026 update.** Sections 6, 7 and 8.2 cover the current
+training receipts, checkpoint 39 and measured policy and replay costs.
+Historical source line references refer to the revisions above.
 
 This document describes the half of the code that turns a compiled artifact into a trained
 policy: the environment, the population, the training loop, exploration, custody and resume,
@@ -232,19 +235,18 @@ to it.
     the world and all collections before the engine evaluates expression variables
     and commits history once for the new instant. This keeps a derived
     `count(bag)` consistent with the next action mask.
-12. **Terminals.** The compiled terminal program picks at most one winner per world; lethal meter
-    bounds are lowered into it as failure terminals at compile
-    (`universe/compilers/terminals.py:41,123-128`). A world with a winner becomes done
-    (`:1533-1537`). *Landed since (#121, 00f971ec):* nothing is lowered; a lethal bound is an
-    authored failure terminal like any other (for example
-    `configs/simple/levels/L0_simple/terminals.yaml`), and the program runs at
-    `vectorized_env.py:1548-1552`.
+12. **Events and stops.** For each world live on entry the compiled program
+    evaluates every declared condition on the committed state. It records all
+    matches in declaration order and ends the world at the first matching ID
+    in `terminals.stops`. A meter reaching its bound can end play only if the
+    author declares a condition and selects it as a stop. See
+    [events and stops](../config-schemas/terminals.md).
 13. Step counts advance for worlds live on entry. The item manager processes
     respawns for those worlds. Spawn predicates read the expressions just
     committed in step 11 (`environment/vectorized_env.py`).
-14. **Reward.** The compiled reward program is evaluated over the successor, after terminal
-    winners are known; the curiosity provider's novelty enters as the intrinsic term
-    (`:1550-1558`, `environment/reward_calculator.py:79-116`). Rewards of worlds that were not live are zero.
+14. **Reward.** The program bound to the brain evaluates the eligible terms
+    and novelty, then applies the declared delivery expression to the realised
+    components. Inactive worlds receive zero. See [drive](../config-schemas/drive.md).
 15. Agent-scoped scheduled effects of newly done worlds are cancelled; the hour flips; the
     observation is encoded; successor masks are built, and a live world with no legal successor
     action is refused (`:1560-1580`).
@@ -262,9 +264,9 @@ to it.
 20. Worlds that became terminal are finalised as `authored_terminal` lane completions
     (`:2353-2358`).
 
-The episode step cap is **not** a terminal. A world that reaches the cap is cut by the runner
-(section 6), so its last transition bootstraps from its successor instead of being stored as a
-death (`vectorized_env.py:1550-1552`).
+At the episode step cap, an authored stop on the same transition takes
+precedence. A world still live at the cap bootstraps from the actual
+successor observation and its legal actions.
 
 ---
 
@@ -291,26 +293,32 @@ A **batch episode** is one reset of all N worlds followed by ticks until every w
    (`demo/runner.py:837-853`, `population/vectorized.py:873`).
 7. **Publish** to the sinks, then checkpoint if the interval is due (`demo/runner.py:2146-2150`).
 
-**Lane outcomes.** A `LaneOutcome` carries the batch index, world ID, episode sequence,
-planned horizon, reward totals by component, policy entropy and an `EpisodeCompletion`.
-The completion records the reason, live transition count (`survival_time`), final observation
-and state. An `authored_terminal` also carries the terminal ID and declared outcome (`success`
-or `failure`). Reaching the time limit produces `cap`. A `budget` cut or `shutdown` contributes
-no progress sample.
+**Lane outcomes.** A `LaneOutcome` carries the batch index, world ID,
+episode sequence, planned horizon, reward totals, policy entropy and an
+`EpisodeCompletion`. The completion records the reason, live transition
+count, final observation and state. An `authored_terminal` identifies the
+stop selected in declaration order. The event history retains all matches.
+`cap` records a time limit. The author selects and interprets samples with
+[measures](../config-schemas/measures.md). A budget cut leaves an
+unfinished world unscored.
 
-**Interrupted episodes.** A clean stop during a batch or a nonfinite reward discards its
-open episode. On other exceptions, `DemoRunner._report_failed_episode` can publish the
-confirmed prefix. Already completed lanes keep their original ending. For an unfinished
-lane with confirmed steps, the reported `LaneEnding` gives `shutdown` after a keyboard
-interrupt and `failure` after other errors. This report does not advance the completed
-batch count.
+**Interrupted episodes.** A shutdown discards the open batch. On failure,
+`DemoRunner._report_failed_episode` can retain confirmed lane endings
+privately for diagnosis. Already finished worlds keep their original ending.
+An unfinished lane with confirmed steps records `shutdown` after a keyboard
+interrupt or `failure` after other errors. The runner discards the
+uncommitted batch from training history, published recordings, progress
+and scores. A completed batch whose observer failed after acceptance keeps
+its original result. Operator diagnostics identify the last published
+save, which may predate the latest completed batch.
 
-**Checkpoints.** Saving a checkpoint preserves the episode boundary. Recording readers,
-curve export and resume checks on committed episodes reject a synthetic `checkpoint`
-ending. Resume can discard an incomplete suffix after the last committed boundary.
-
-`survival_time` counts live transitions for diagnostics. To use that duration
-for progress, select an episode length measure (section 7).
+**Decisions and physical rows.** In a 32-world control, 31 worlds finished
+on tick one and one finished on tick 32. The learner saw 63 eligible
+transitions in 32 ticks. The policy computed 1,024 rows to preserve exact
+scores. Gathering only the live rows changed every single-world result on
+both tested devices. Only live decisions enter training. A fixed mask keeps
+inactive recurrent states unchanged without gathering or scattering those
+rows. See [timing, memory and exactness checks](../../openspec/recovery/repairs-4-to-6.md#policy-work-after-worlds-finish).
 
 ---
 
@@ -329,6 +337,16 @@ replaced only by the population. Each schedule reads exactly one of its fields:
 
 `validate_settled` checks the units against each other, for example that admitted predictor rows
 never exceed eligible transitions (`clock_ledger.py:33-42`).
+
+**Launch accounting.** Replay feasibility uses the strongest proved
+episode bound, sample availability and update cadence. After overrides
+and resume, preflight narrows the remaining opportunity to the accepted
+boundary and requested limits. Each live vector step must fit as a whole.
+A positive budget below the first step produces `no_work`. A shorter run
+can retain replay without an update. The [training receipt](../config-schemas/run.md)
+specifies the reason, limits and counters. `attempted` and `retained`
+measure this launch. `lifetime` describes the identified checkpoint.
+Use that checkpoint's evidence when comparing runs, including earlier saves.
 
 **The learner.** `DQNLearner` (`training/dqn_learner.py:77-280`) does vanilla or Double DQN with
 targets computed from the recorded successor legality mask, never the current environment's
@@ -398,14 +416,23 @@ clock ledger, curiosity bank, curriculum state, `persistent`-lifetime variables
 (`config/variables_config.py:34`, `vfs/registry.py:795`), the world boundary (each world's next
 episode sequence) and the process RNG state (`training/native_rng.py`).
 
-Format 38 records `command_draw_domain`. The resume gate binds the command
-and VFS expression semantics. Preserve format 37 saves with the version
-that created them. Both resume and transfer require a supported checkpoint
-format. The loader verifies the episode binding and
-native generator state before installation. Command invocation counts and
-pending work end with the episode. The next accepted sequence starts them
-afresh. A clean shutdown discards the open episode, so continuation repeats
-that episode from the last accepted boundary.
+Format 39 records the command draw domain, verified work counters,
+transfer report digest where applicable and replay payment evidence. Keep
+older saves with the version that wrote them. The loader checks the
+episode binding, counters and generator state before installation. A
+recipient checks its own [transfer report](../config-schemas/brain.md#transfer-a-trainable-policy-inside-hamlet)
+before resuming. In one 96-decision run, shutdown after decision 62 meant
+62 attempted transitions and 15 updates but 32 retained transitions and
+eight updates. Resume reproduced the uninterrupted 96 transitions and 24
+updates. A deliberate budget of 62 retained 62 transitions and 15 updates.
+
+Capturing a recoverable boundary differs from publishing a file. For flat
+uniform replay, each capture owns independent blocks of new rows. A
+[five-episode run](../../openspec/recovery/repairs-4-to-6.md#retaining-a-boundary-and-publishing-a-save)
+made 20 transitions and 13 updates. Six captures copied 20 replay rows
+instead of 60, reducing replay traffic from 9,420 to 3,140 bytes. The final
+publication also assembled 3,140 bytes in ring order. Other replay modes
+retain complete snapshots.
 
 The filename in 0.2.1 encodes both the publication sequence and the
 next batch episode. Save 1 after 14 completed episodes is
@@ -521,7 +548,10 @@ term's sum and fire rate), Curiosity and policy entropy (`population/vectorized.
 `docs/manual/TENSORBOARD_INTEGRATION.md`.
 
 **Metrics database.** In the run's SQLite database (`demo/database.py`), the `episodes` table
-records slot zero's completion reason, terminal ID and outcome alongside the batch totals.
+records slot zero's live transition count, completion reason, selected terminal ID
+and delivered ledger alongside the batch totals. `system_state` also retains
+matched events and the effective measurement declarations, samples, aggregates
+and exclusions for each committed batch.
 The owned batch in `system_state` records each lane. Export validates the
 completion reason in both records, including lanes beyond slot zero. Resume
 uses the checkpoint frontier in this database and checks only the rows it
@@ -530,8 +560,11 @@ will keep.
 **Recording.** Set `run.envelope.recording` to null to turn recording off.
 A [recording block](../config-schemas/run.md#checkpoints-and-recordings) records one lane on episodes
 selected by the `periodic` criterion, the only one the recorder executes (`config/run_config.py:17-46`,
-`recording/recorder.py:279-282`). Frames carry state, action, reward components, Q-values, masks
-and, for temporal levels, the hour (`demo/runner.py:1885-1905`). Recordings are written through a
+`recording/recorder.py:279-282`). Format 10 frames carry state, action, entry
+and successor legal masks, Q-values, each term and its ledger, realised
+novelty inputs and delivery, interaction and event facts, active effects
+and, where present, the entry hour. See the
+[recording reference](../manual/REPLAY_USAGE.md#storage-format). Recordings are written through a
 bounded background drain and indexed in the metrics database. `python -m townlet.recording` exports
 video, 2-D grids only (`recording/video_renderer.py`, README).
 
@@ -546,11 +579,14 @@ mode. It scores the network (`greedy_eval` or `mc_dropout`) or a declared baseli
 actions, duration, end reason, reward by drive term and any declared measures. A report
 describes one policy. A learning claim requires a comparison.
 
-**Terminal outcomes (q53, #176).** In 0.2.1 the [episode results](../config-schemas/evaluation.md#episode-results)
-name each world's winning terminal and outcome. Curriculum stage info reports the same success
-score alongside the duration history. An episode that reaches the time cap without a terminal
-scores zero in the evaluation and on the TensorBoard success curve. External cuts leave the
-training score unset.
+**Events and measures.** The [episode results](../config-schemas/evaluation.md#episode-results)
+identify each world's matches, selected stop and closure reason. A cap supplies
+a duration and a real final state. Each declared measure has its own perspective
+and filter. Empty selections display their authored empty result with zero
+samples. Only a selected directed measure can advance the curriculum clock
+or curiosity schedule. The viewer shows the selected reward metric alongside
+the delivered amount, including the adjustment and rounding ledger.
+Failed work stays outside ordinary episode rows and recordings.
 
 **Held-out worlds (q56, #88).** A single pack-level `evaluation_worlds.world_ids`
 declaration fixes the ordered roster. The compiler checks it against every training level.

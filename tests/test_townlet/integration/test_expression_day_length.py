@@ -87,7 +87,7 @@ def test_windows_use_the_running_level_across_profiles_rules_legality_commands_a
 
 def test_day_length_resolves_the_declared_clock_before_folding_windows(tmp_path: Path) -> None:
     pack = _clocks(tmp_path)
-    clock = ar.var("phase", "global", "scalar", 0.0, expression="tick")
+    clock = ar.var("phase", "global", "int", 0, expression="tick")
     clock.update(semantic_type="temporal", exposed_to=["agent"], normalization={"kind": "cyclical_sin_cos", "period": 4})
     append_members(pack, [clock])
     for level in (SHORT, LONG):
@@ -236,7 +236,7 @@ def test_non_clock_normalization_can_exceed_the_integer_tick_range(tmp_path: Pat
 def test_clock_period_must_fit_the_tick_dtype(tmp_path: Path, linked: bool, period: int) -> None:
     pack = _clocks(tmp_path)
     if linked:
-        clock = ar.var("phase", "global", "scalar", 0.0, expression="tick")
+        clock = ar.var("phase", "global", "int", 0, expression="tick")
         clock.update(semantic_type="temporal", exposed_to=["agent"], normalization={"kind": "cyclical_sin_cos", "period": period})
         append_members(pack, [clock])
     for level in (SHORT, LONG):
@@ -250,7 +250,7 @@ def test_clock_period_must_fit_the_tick_dtype(tmp_path: Path, linked: bool, peri
 @pytest.mark.parametrize("period", [2**53 + 1, 2**63 - 1])
 def test_linked_integer_clock_survives_cache_and_changes_identity(tmp_path: Path, period: int) -> None:
     pack = _clocks(tmp_path)
-    clock = ar.var("phase", "global", "scalar", 0.0, expression="tick")
+    clock = ar.var("phase", "global", "int", 0, expression="tick")
     clock.update(semantic_type="temporal", exposed_to=["agent"], normalization={"kind": "cyclical_sin_cos", "period": period})
     result = ar.var(
         "gated", "global", "scalar", 0.0, expression=f"mean_over(energy, where: time_in_window({period - 1}, 0, 1), empty: -7.0)"

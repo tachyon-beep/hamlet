@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+import math
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -404,6 +405,7 @@ def _compile_for(server: LiveInferenceServer, level: str = "L0_test") -> None:
 def test_observer_metadata_carries_declared_bounds_and_no_presentation_by_default(live_server: LiveInferenceServer) -> None:
     _compile_for(live_server)
     meta = live_server._build_observer_metadata()
+    assert meta["day_length"] is None
     assert meta["presentation"] is None, "no presentation declaration → the honest default"
     names = [row["name"] for row in meta["meters"]]
     # Without a presentation declaration the bars are the exposed bounded agent scalars, in declaration order.
@@ -417,6 +419,14 @@ def test_observer_metadata_carries_declared_bounds_and_no_presentation_by_defaul
     money = next(row for row in meta["meters"] if row["name"] == "money")
     assert money["bounds"]["max"] == 999999.0
     assert live_server._affordance_icon("EAT") is None
+
+
+def test_observer_clock_uses_the_served_level(live_server: LiveInferenceServer) -> None:
+    live_server.config_dir = Path("configs/default_curriculum")
+    _compile_for(live_server, "L3_temporal_mechanics")
+    assert live_server._build_observer_metadata()["day_length"] == 24
+    live_server.level_name = "L0_0_minimal"
+    assert live_server._build_observer_metadata()["day_length"] is None
 
 
 def test_no_module_level_name_to_icon_map_survives() -> None:
@@ -457,6 +467,15 @@ def test_declared_icons_and_formats_reach_the_payload(tmp_path: Path, test_confi
     assert server._affordance_icon("SLEEP") is None, "undeclared affordances get no icon, not a guessed one"
 
 
+def _scale_recorded_inputs(inputs: dict, factor: int) -> None:
+    inputs["subtotal"] *= factor
+    for term in inputs["terms"]:
+        term["value"] *= factor
+        term["contribution"] *= factor
+    for key in ("raw", "base_weighted"):
+        inputs["novelty"][key] *= factor
+
+
 @pytest.mark.asyncio
 async def test_real_replay_prefix_and_components_project_through_actual_broadcast(live_server, tmp_path: Path) -> None:
     from types import SimpleNamespace
@@ -494,8 +513,9 @@ async def test_real_replay_prefix_and_components_project_through_actual_broadcas
         root = _serve_recordings_from(live_server, db)
         for episode_id in (7, 8):
             payload = make_test_recording_payload(episode_id=episode_id, completion_reason="authored_terminal")
-            payload["steps"][0].update(time_of_day=9, interaction_progress=0.25, action_masks=[True, False])
+            payload["steps"][0].update(time_of_day=9, interaction_progress=0.25, action_masks=[True, False, False, False, False, False])
             if episode_id == 8:
+                _scale_recorded_inputs(payload["steps"][0]["reward_inputs"], 2)
                 for key in ("reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward"):
                     payload["steps"][0][key] *= 2
                 for key in ("total_reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward"):
@@ -511,25 +531,26 @@ async def test_real_replay_prefix_and_components_project_through_actual_broadcas
         loaded = client.messages[-2]
         first = client.messages[-1]
         assert loaded["type"] == "replay_loaded"
-        for key, expected in (("total_reward", 1.0), ("extrinsic_reward", 0.5), ("intrinsic_reward", 0.3), ("shaping_reward", 0.2)):
+        for key, expected in (("total_reward", 1.0), ("extrinsic_reward", 0.5), ("intrinsic_reward", 0.375), ("shaping_reward", 0.125)):
             assert loaded["metadata"][key] == expected
             assert first["replay_metadata"][key] == expected
         assert loaded["metadata"]["completion_reason"] == "authored_terminal"
         assert first["replay_metadata"]["completion_reason"] == "authored_terminal"
         assert first["reward"] == first["step_reward"] == 1.0
         assert first["temporal"] == {"time_of_day": 9, "interaction_progress": 0.25, "agent_age": 1, "lifetime_progress": None}
-        assert first["action_masks"] == [True, False]
+        assert first["action_masks"] == [True, False, False, False, False, False]
         assert "time_of_day" not in first and "interaction_progress" not in first
         assert first["extrinsic_reward"] == 0.5
-        assert first["intrinsic_reward"] == 0.3
-        assert first["shaping_reward"] == 0.2
+        assert first["intrinsic_reward"] == 0.375
+        assert first["shaping_reward"] == 0.125
         assert first["cumulative_reward"] == 1.0
         replay.next_step()
         await live_server._send_replay_step()
         terminal = client.messages[-1]
         assert terminal["reward"] == terminal["step_reward"] == 0.0
         assert terminal["temporal"] == {"time_of_day": None, "interaction_progress": None, "agent_age": 2, "lifetime_progress": None}
-        assert terminal["action_masks"] == []
+        assert terminal["action_masks"] == [True] * 6
+        assert terminal["events"]["terminal_id"] == "test_terminal"
         assert terminal["cumulative_reward"] == 1.0
         await live_server._send_replay_step()
         assert client.messages[-1] == terminal
@@ -567,12 +588,24 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
     # The approach bonus is just under 1.0 anywhere on the grid: the delivered float32 total differs from the
     # extrinsic metric, and on top of 2**48 it rounds away entirely, leaving it in the composition component.
     document["drive"] = {
+        "id": "reward",
+        "novelty": "continuing",
+        "delivery": "combined",
         "extrinsic": [
-            {"id": "alive", "kind": "step", "when": "true", "value": f"({float(base)!r}) * ({float(multiplier)!r})"},
+            {
+                "weight": "1.0",
+                "eligibility": "continuing",
+                "id": "alive",
+                "kind": "step",
+                "when": "true",
+                "value": f"({float(base)!r}) * ({float(multiplier)!r})",
+            },
             *terminal_pay_terms(pack / "levels/L0_test"),
         ],
         "shaping": [
             {
+                "weight": "1.0",
+                "eligibility": "continuing",
                 "id": "approach",
                 "kind": "step",
                 "when": "true",
@@ -609,7 +642,7 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
             shaping = update["shaping_reward"]
             assert 0.99 < shaping <= 1.0
             delivered = torch.tensor(extrinsic + shaping, dtype=torch.float32).item()
-            composition = delivered - (extrinsic + 0.0 + shaping)
+            composition = math.fsum((delivered, -extrinsic, -shaping))
             if base == 2**24:
                 assert delivered == extrinsic and composition < 0.0
             else:
@@ -620,7 +653,7 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
             # Episode totals are exact sums, and their composition is derived from them exactly.
             delivered_total, shaping_total = accumulate(delivered_steps), accumulate(shaping_steps)
             extrinsic_total = len(delivered_steps) * extrinsic
-            composition_total = derive_composition(delivered_total, extrinsic_total, 0.0, shaping_total)
+            composition_total = derive_composition(delivered_total, extrinsic_total, 0.0, shaping_total, 0.0)
             metric_total = extrinsic_total if metric == "extrinsic" else delivered_total
             assert update["reward"] == delivered
             assert update["cumulative_total_reward"] == delivered_total
@@ -979,6 +1012,7 @@ def _publish_aspatial_recordings(live_server: LiveInferenceServer, tmp_path: Pat
                 payload = make_test_recording_payload(episode_id=episode_id, completion_reason="budget")
                 for row in payload["steps"]:
                     row["position"] = []
+                    _scale_recorded_inputs(row["reward_inputs"], lane + 1)
                     for key in ("reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward"):
                         row[key] *= lane + 1
                 for key in ("total_reward", "extrinsic_reward", "intrinsic_reward", "shaping_reward"):
@@ -1123,7 +1157,7 @@ async def test_replay_lists_every_recorded_lane_and_loads_the_selected_one(live_
     assert rows == [("viewer-test-run", 2, 9, 3.0), ("viewer-test-run", 0, 7, 1.0), ("viewer-test-run", 2, 7, 3.0)]
     # Every field the frontend's Recordings panel renders is on each row.
     for row in listing["recordings"]:
-        assert {"run_id", "lane", "episode_id", "survival_steps", "total_reward", "recording_reason"} <= row.keys()
+        assert {"run_id", "lane", "episode_id", "live_transitions", "total_reward", "recording_reason"} <= row.keys()
     await live_server._handle_command(client, {"command": "list_recordings", "filters": {"limit": 1}})
     assert [(row["lane"], row["episode_id"]) for row in client.messages[-1]["recordings"]] == [(2, 9)]
 

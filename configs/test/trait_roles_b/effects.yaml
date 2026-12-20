@@ -9,6 +9,7 @@ effects:
       duration: 5
       reapply_policy: renew
       observable: true
+      subject_disclosure: null
       on_spawn: []
       on_tick:
         - modify: armor
@@ -20,6 +21,7 @@ effects:
       duration: 5
       reapply_policy: renew
       observable: true
+      subject_disclosure: null
       on_spawn: []
       on_tick:
         - modify: fuel

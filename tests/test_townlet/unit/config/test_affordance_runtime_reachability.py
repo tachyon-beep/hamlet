@@ -33,7 +33,7 @@ def _affordance(
     ("interaction_type", "interactions"),
     (
         pytest.param("instant", {"on_completion": [{"modify": "energy", "value": "0.0"}]}, id="instant-completion"),
-        pytest.param("multi_tick", {"on_start": [{"modify": "energy", "value": "0.0"}]}, id="multi-start"),
+        pytest.param("instant", {"per_tick": [{"modify": "energy", "value": "0.0"}]}, id="instant-per-tick"),
     ),
 )
 def test_unreachable_stage_declaration_refuses(interaction_type: str, interactions: dict[str, list[dict]]) -> None:
@@ -53,8 +53,7 @@ def test_removed_interaction_stage_refuses_even_when_empty(stage: str, mapping_t
 @pytest.mark.parametrize("interaction_type", ("instant", "multi_tick"))
 def test_reachable_stage_matrix_is_admitted(interaction_type: str) -> None:
     interactions: dict[str, list[dict]] = {}
-    if interaction_type == "instant":
-        interactions["on_start"] = [{"modify": "energy", "value": "0.0"}]
+    interactions["on_start"] = [{"modify": "energy", "value": "0.0"}]
     if interaction_type == "multi_tick":
         interactions["per_tick"] = [{"modify": "energy", "value": "0.0"}]
         interactions["on_completion"] = [{"modify": "energy", "value": "0.0"}]

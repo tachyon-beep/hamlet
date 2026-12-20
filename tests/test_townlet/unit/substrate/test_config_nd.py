@@ -3,23 +3,32 @@
 import pytest
 from pydantic import ValidationError
 
-from townlet.config.stratum_config import MAX_POSITION_RANK, GridNDConfig, SubstrateConfig
+from townlet.config.stratum_config import BASE_POSITION_WIDTH, GridNDConfig, SubstrateConfig
 
 
-@pytest.mark.parametrize("rank", range(4, MAX_POSITION_RANK + 1))
+@pytest.mark.parametrize("rank", [4, 5, 6, 7, BASE_POSITION_WIDTH, 9, 100, 101])
 def test_gridnd_requires_an_explicit_rank(rank):
     kind = GridNDConfig.model_validate({"rank": rank, "distance_metric": "manhattan", "topology": "hypercube"})
     assert kind.rank == rank
 
 
-@pytest.mark.parametrize("rank", [None, 0, 3, MAX_POSITION_RANK + 1])
+@pytest.mark.parametrize("rank", [None, 0, 3])
 def test_gridnd_rank_outside_token_contract_refuses(rank):
     with pytest.raises(ValidationError, match="rank"):
         GridNDConfig.model_validate({"rank": rank, "distance_metric": "manhattan", "topology": "hypercube"})
 
 
 @pytest.mark.parametrize(
-    ("family", "rank"), [("continuous", 1), ("continuous", 2), ("continuous", 3), ("continuousnd", 4), ("continuousnd", 8)]
+    ("family", "rank"),
+    [
+        ("continuous", 1),
+        ("continuous", 2),
+        ("continuous", 3),
+        ("continuousnd", 4),
+        ("continuousnd", 8),
+        ("continuousnd", 9),
+        ("continuousnd", 101),
+    ],
 )
 def test_continuous_kind_rank_and_movement(family, rank):
     movement = {"dimensions": rank, "movement_delta": 0.5, "interaction_radius": 1.0, "distance_metric": "chebyshev"}
@@ -28,7 +37,7 @@ def test_continuous_kind_rank_and_movement(family, rank):
     assert SubstrateConfig.model_validate({"type": family, "continuous": movement}).rank == rank
 
 
-@pytest.mark.parametrize(("family", "rank"), [("continuous", 0), ("continuous", 4), ("continuousnd", 3), ("continuousnd", 9)])
+@pytest.mark.parametrize(("family", "rank"), [("continuous", 0), ("continuous", 4), ("continuousnd", 3)])
 def test_continuous_family_refuses_wrong_rank(family, rank):
     movement = {"dimensions": rank, "movement_delta": 0.5, "interaction_radius": 1.0, "distance_metric": "euclidean"}
     with pytest.raises(ValidationError):

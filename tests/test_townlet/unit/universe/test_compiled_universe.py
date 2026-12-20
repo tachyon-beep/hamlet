@@ -17,7 +17,7 @@ from townlet.config.resolved_launch import resolve_launch
 from townlet.training.checkpoint_utils import attach_universe_metadata
 from townlet.universe.compiled import COMPILED_SCHEMA_VERSION, CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.dto.token_spec import MAX_POSITION_RANK
+from townlet.universe.dto.token_spec import BASE_POSITION_WIDTH
 
 
 @pytest.fixture(scope="module")
@@ -267,7 +267,7 @@ def test_compiled_token_artifact_rejects_unknown_and_legacy_keys(compiled_payloa
     (
         ("position_rank", True),
         ("position_rank", -1),
-        ("position_rank", MAX_POSITION_RANK + 1),
+        ("position_rank", BASE_POSITION_WIDTH + 1),
         ("position_rank", "2"),
         ("transport_version", "full-payload-legacy"),
         ("missing_transport_version", None),

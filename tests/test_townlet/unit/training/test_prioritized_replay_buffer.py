@@ -597,6 +597,8 @@ class TestCompactPrioritizedReplayCheckpointABI:
             "size_current",
             "action_dim",
             "legality_mode",
+            "reward_layout",
+            "reward_evidence",
             "next_action_masks",
             "legality_recorded",
             "unit_ids",

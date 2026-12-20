@@ -7,7 +7,7 @@ import { setActivePinia, createPinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import App from '../App.vue'
-import { useSimulationStore } from './simulation'
+import { useSimulationStore, VIEWER_SCHEMA } from './simulation'
 
 class FakeWebSocket {
   static last = null
@@ -21,22 +21,22 @@ class FakeWebSocket {
   receive(message) { this.onmessage({ data: JSON.stringify(message) }) }
 }
 
-const ROW = { run_id: 'run-a', lane: 2, episode_id: 9, survival_steps: 40, total_reward: 3.5, recording_reason: 'periodic' }
+const ROW = { run_id: 'run-a', lane: 2, episode_id: 9, live_transitions: 40, total_reward: 3.5, recording_reason: 'periodic' }
 
 function connected(mode = 'inference') {
   const store = useSimulationStore()
   store.connect()
   const socket = FakeWebSocket.last
   socket.onopen()
-  socket.receive({ type: 'connected', mode, meters: [], presentation: null })
+  socket.receive({ schema_version: VIEWER_SCHEMA, type: 'connected', mode, meters: [], presentation: null })
   return { store, socket }
 }
 
 function replayFrame(currentStep, totalSteps = 3) {
   return {
-    type: 'state_update', mode: 'replay', episode_id: 9, step: currentStep, cumulative_reward: 0, grid: null,
-    affordances: [], agent_meters: {}, step_reward: 0, temporal: null,
-    replay_metadata: { total_steps: totalSteps, current_step: currentStep },
+    schema_version: VIEWER_SCHEMA, type: 'state_update', mode: 'replay', episode_id: 9, step: currentStep, cumulative_reward: 0, grid: null,
+    affordances: [], agent_meters: { agent_0: { meters: {} } }, affordance_stats: [], step_reward: 0, temporal: null,
+    replay_metadata: { total_steps: totalSteps, current_step: currentStep, completion_reason: "cap", terminal_id: null, live_transitions: totalSteps, total_reward: 0, measurements: null },
   }
 }
 
@@ -67,12 +67,11 @@ describe('replay screen state', () => {
 
   it('keeps live playback and checkpoint progress when an episode reports its random streams', () => {
     const { store, socket } = connected()
-    const version = { schema_version: '4.1.0' }
     socket.receive({
-      ...version, type: 'model_loaded', model: 'checkpoint-7', episode: 7, total_episodes: 50, epsilon: 0.1,
+      schema_version: VIEWER_SCHEMA, type: 'model_loaded', model: 'checkpoint-7', episode: 7, total_episodes: 50, epsilon: 0.1,
     })
     socket.receive({
-      ...version, type: 'episode_start', episode: 3, checkpoint_episode: 7, total_episodes: 50,
+      schema_version: VIEWER_SCHEMA, type: 'episode_start', episode: 3, checkpoint_episode: 7, total_episodes: 50,
       policy_mode: 'mc_dropout', epsilon: 0, decision_stream: { seed: 137, decisions: 0 },
       randomness: {
         simulation_seed: 42, dropout_seed: 137,
@@ -82,7 +81,7 @@ describe('replay screen state', () => {
       },
     })
     socket.receive({
-      ...version, type: 'state_update', step: 1, cumulative_reward: 4, step_reward: 4,
+      schema_version: VIEWER_SCHEMA, type: 'state_update', step: 1, cumulative_reward: 4, step_reward: 4,
       q_values: [2, 7], grid: null, affordances: [], agent_meters: {},
     })
     expect(socket.sent).toEqual([{ command: 'play' }])
@@ -99,14 +98,14 @@ describe('replay screen state', () => {
 
     store.listRecordings()
     expect(socket.sent.at(-1)).toEqual({ command: 'list_recordings' })
-    socket.receive({ type: 'recordings_list', recordings: [ROW] })
+    socket.receive({ schema_version: VIEWER_SCHEMA, type: 'recordings_list', recordings: [ROW] })
     expect(store.recordings).toEqual([ROW])
     expect(store.recordingsListed).toBe(true)
 
     store.loadReplay(ROW)
     expect(socket.sent.at(-1)).toEqual({ command: 'load_replay', run_id: 'run-a', lane: 2, episode_id: 9 })
     expect(store.serverMode).toBe('inference') // nothing changes until the server confirms
-    socket.receive({ type: 'replay_loaded', run_id: 'run-a', lane: 2, episode_id: 9, total_steps: 3, metadata: {} })
+    socket.receive({ schema_version: VIEWER_SCHEMA, type: 'replay_loaded', run_id: 'run-a', lane: 2, episode_id: 9, total_steps: 3, metadata: {} })
     socket.receive(replayFrame(0))
     expect(store.serverMode).toBe('replay')
     expect(store.replay).toEqual({ runId: 'run-a', lane: 2, episodeId: 9, totalSteps: 3, currentStep: 0, finished: false })
@@ -145,7 +144,7 @@ describe('replay screen state', () => {
   it('shows recorded progress instead of the live checkpoint until live inference returns', async () => {
     const { store, socket } = connected()
     vi.spyOn(store, 'checkServerAvailability').mockResolvedValue()
-    socket.receive({ type: 'episode_start', episode: 54, checkpoint_episode: 60, total_episodes: 100 })
+    socket.receive({ schema_version: VIEWER_SCHEMA, type: 'episode_start', episode: 54, checkpoint_episode: 60, total_episodes: 100 })
     const app = mount(App, { global: { stubs: { Grid: true } } })
     try {
       const progress = () => app.get('.learning-section')
@@ -156,7 +155,7 @@ describe('replay screen state', () => {
       expect(percent()).toBe('60%')
       expect(app.get('.checkpoint-ref').text()).toContain('60')
 
-      socket.receive({ type: 'replay_loaded', run_id: 'run-a', lane: 2, episode_id: 9, total_steps: 4 })
+      socket.receive({ schema_version: VIEWER_SCHEMA, type: 'replay_loaded', run_id: 'run-a', lane: 2, episode_id: 9, total_steps: 4 })
       await nextTick()
       expect(progress().text()).toContain('REPLAY')
       expect(progress().text()).not.toContain('Training')
@@ -165,9 +164,9 @@ describe('replay screen state', () => {
       socket.receive(replayFrame(1, 4))
       await nextTick()
       expect(percent()).toBe('50%')
-      expect(app.get('[data-replay-progress]').text()).toContain('step 1 / 3')
+      expect(app.get('[data-replay-progress]').text()).toContain('Decision tick 1 · frame 2 / 4')
 
-      socket.receive({ type: 'replay_loaded', run_id: 'run-a', lane: 2, episode_id: 0, total_steps: 1 })
+      socket.receive({ schema_version: VIEWER_SCHEMA, type: 'replay_loaded', run_id: 'run-a', lane: 2, episode_id: 0, total_steps: 1 })
       await nextTick()
       expect(progress().text()).toContain('Frame 1 of 1')
       expect(percent()).toBe('100%')
@@ -179,7 +178,7 @@ describe('replay screen state', () => {
       expect(app.get('.checkpoint-ref').text()).toContain('80')
       expect(app.find('[data-replay-progress]').exists()).toBe(false)
 
-      socket.receive({ type: 'model_loaded', episode: 100, total_episodes: 100 })
+      socket.receive({ schema_version: VIEWER_SCHEMA, type: 'model_loaded', episode: 100, total_episodes: 100 })
       await nextTick()
       expect(percent()).toBe('100%')
       expect(progress().text()).toContain('100 / 100 episodes')
@@ -197,7 +196,7 @@ describe('replay screen state', () => {
     store.dismissError()
     expect(store.lastError).toBeNull()
     socket.receive({ type: 'error', command: 'list_recordings', message: 'Replay is not available' })
-    socket.receive({ type: 'recordings_list', recordings: [] })
+    socket.receive({ schema_version: VIEWER_SCHEMA, type: 'recordings_list', recordings: [] })
     expect(store.lastError).toBeNull()
   })
 

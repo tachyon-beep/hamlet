@@ -42,7 +42,7 @@ def _drop_out_of_fuel(level: Path) -> None:
     """Delete the authored ``out_of_fuel`` terminal and the term that pays it."""
     _edit(
         level / "terminals.yaml",
-        lambda t: t["terminals"].update(conditions=[c for c in t["terminals"]["conditions"] if c["id"] != "out_of_fuel"]),
+        lambda t: t["terminals"].update(conditions=[c for c in t["terminals"]["conditions"] if c["id"] != "out_of_fuel"], stops=["goal"]),
     )
     _edit(
         level / "drive.yaml",
@@ -90,16 +90,26 @@ def test_a_drive_term_may_name_a_terminal_at_a_lethal_bound(tmp_path: Path, valu
     _drop_out_of_fuel(level)
     _edit(
         level / "terminals.yaml",
-        lambda t: t["terminals"]["conditions"].insert(0, {"id": "fuel_lethal_min", "when": "fuel <= 0.0", "outcome": "failure"}),
+        lambda t: (
+            t["terminals"]["conditions"].insert(0, {"id": "fuel_lethal_min", "when": "fuel <= 0.0"}),
+            t["terminals"]["stops"].insert(0, "fuel_lethal_min"),
+        ),
     )
     _edit(
         level / "drive.yaml",
         lambda d: d["drive"]["extrinsic"].append(
-            {"id": "fuel_lethal_min_pay", "kind": "terminal", "terminal": "fuel_lethal_min", "when": "true", "value": value}
+            {
+                "weight": "1.0",
+                "id": "fuel_lethal_min_pay",
+                "kind": "terminal",
+                "terminal": "fuel_lethal_min",
+                "when": "true",
+                "value": value,
+            }
         ),
     )
     env, act = _start(pack)
-    terminals = [entry["id"] for entry in env.level.terminal_program.to_plain()]
+    terminals = [entry["id"] for entry in env.level.terminal_program.to_plain()["conditions"]]
     assert terminals == ["fuel_lethal_min", "goal"]
     fuel = env.vfs_registry.get("fuel", reader="engine").clone()
     while bool((fuel > 1.0).all()):

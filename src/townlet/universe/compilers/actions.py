@@ -8,7 +8,6 @@ from townlet.config.items_config import ItemsCatalogConfig
 from townlet.config.level_config import EnabledActionsConfig
 from townlet.environment.action_labels import PRESET_LABELS, CanonicalAction, directional_preset_labels
 from townlet.substrate.base import SpatialSubstrate
-from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 from townlet.universe.dto import ActionMetadata, ActionSpaceMetadata, RuntimeAction, RuntimeActionSpace
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
@@ -147,23 +146,6 @@ class ActionCompiler:
                     )
                 _add(name, "interaction", "item", complete_set is None or name in complete_set, description=object_action.description or "")
 
-        # Grid extent can make a movement unavailable without changing its action ID.
-        if isinstance(substrate, DiscreteGridSubstrate) and any(mode in {"clamp", "sticky"} for mode in substrate.boundaries):
-            if not any(
-                action.enabled and (action.movement_delta is None or substrate.movement_is_possible(action.movement_delta))
-                for action in entries
-            ):
-                raise CompilationError(
-                    CompilationStage.LEVELS.label,
-                    [
-                        CompilationMessage(
-                            code=ErrorCode.SUBSTRATE_ACTION_INCOMPATIBLE,
-                            message="Level has no legal action on its declared grid. Enable a usable action.",
-                            location=locate(source_map, f"levels/{level_name}/arena"),
-                        )
-                    ],
-                )
-
         if action_label_overrides:
             unknown_ids = sorted(action_label_overrides.keys() - {entry.id for entry in entries})
             if unknown_ids:
@@ -172,7 +154,7 @@ class ActionCompiler:
                     [
                         CompilationMessage(
                             code=ErrorCode.ACTION_LABEL_UNKNOWN_ID,
-                            message=f"Action label override refers to unknown action ID {identifier} in the compiled action space.",
+                            message=f"Action label override refers to unknown action ID {identifier} in level {level_name!r}.",
                             location=locate(source_map, f"action_labels:custom[{identifier}]"),
                         )
                         for identifier in unknown_ids

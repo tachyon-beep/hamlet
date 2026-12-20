@@ -164,7 +164,10 @@ class VariableDeclaration(VariableBody):
                 f"Variable '{self.id}' is an exposed affordance-scope {self.type}; an affordance-scope variable publishes "
                 "one scalar row per affordance, so only type scalar can be exposed"
             )
-        if self.exposed_to and self.scope != VariableScope.ITEM and self.type in {"bool", "int", *_INTEGER_VECTOR_TYPES, *REFERENCE_TYPES}:
+        if self.exposed_to and self.type == "int":
+            assert self.normalization is not None
+            self.normalization.integer_period()
+        if self.exposed_to and self.scope != VariableScope.ITEM and self.type in {"bool", *_INTEGER_VECTOR_TYPES, *REFERENCE_TYPES}:
             raise ValueError(
                 f"Variable '{self.id}' registry observation publisher requires float32 storage; type '{self.type}' is unsupported"
             )
@@ -350,6 +353,11 @@ class VariablesConfig(BaseModel):
     def expression_site(self, index: int) -> str:
         """Registry order can differ from the declaration's family and position."""
         return self._authored_sites[index]
+
+    @property
+    def storage_profile_count(self) -> int:
+        """Each item type has a profile. Global and agent profiles require at least one variable."""
+        return len(self.item_profiles) + sum(any(v.scope == scope for v in self.declarations) for scope in ("global", "agent"))
 
     def bind_sites(self, sites: dict[int, str]) -> None:
         self._authored_sites = dict(sites)

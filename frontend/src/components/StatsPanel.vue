@@ -39,13 +39,13 @@
     </div>
 
     <div v-if="props.episodeHistory.length > 0" class="history">
-      <h4>Performance</h4>
+      <h4>Episode durations</h4>
 
       <!-- ✅ Chart with accessibility: role="img" and aria-label -->
       <div
         class="history-chart"
         role="img"
-        :aria-label="`Episode performance chart showing survival time over last ${chartData.length} episodes, ranging from ${minSurvival} to ${maxSurvival} steps`"
+        :aria-label="`Episode chart showing duration over last ${chartData.length} episodes, ranging from ${minDuration} to ${maxDuration} steps`"
       >
         <svg viewBox="0 0 300 100" class="chart-svg" aria-hidden="true">
           <!-- Grid lines -->
@@ -81,24 +81,24 @@
 
         <!-- ✅ Screen reader alternative text -->
         <div class="sr-only">
-          Chart data: Last {{ chartData.length }} episodes with survival times ranging from
-          {{ minSurvival }} to {{ maxSurvival }} steps.
-          Average survival: {{ averageSurvivalTime }} steps.
+          Chart data: Last {{ chartData.length }} episodes with durations ranging from
+          {{ minDuration }} to {{ maxDuration }} steps.
+          Average duration: {{ averageDuration }} steps.
         </div>
       </div>
 
       <div class="history-stats">
         <div class="history-stat">
-          <span class="label">Avg Survival:</span>
-          <span class="value">{{ averageSurvivalTime }} steps</span>
+          <span class="label">Mean</span>
+          <span class="value">{{ averageDuration }} steps</span>
         </div>
         <div class="history-stat">
-          <span class="label">Last Episode:</span>
+          <span class="label">Latest</span>
           <span class="value">{{ lastEpisodeSteps }} steps</span>
         </div>
         <div class="history-stat">
-          <span class="label">Best Survival:</span>
-          <span class="value">{{ bestSurvivalTime }} steps</span>
+          <span class="label">Maximum</span>
+          <span class="value">{{ maxDuration }} steps</span>
         </div>
       </div>
     </div>
@@ -144,7 +144,7 @@ const displayEpisode = computed(() => {
   return props.currentEpisode + 1
 })
 
-const averageSurvivalTime = computed(() => {
+const averageDuration = computed(() => {
   if (props.episodeHistory.length === 0) return 0
   const sum = props.episodeHistory.reduce((acc, ep) => acc + ep.steps, 0)
   return Math.round(sum / props.episodeHistory.length)
@@ -160,19 +160,14 @@ const lastEpisodeSteps = computed(() => {
   return props.episodeHistory[props.episodeHistory.length - 1].steps
 })
 
-const bestSurvivalTime = computed(() => {
-  if (props.episodeHistory.length === 0) return 0
-  return Math.max(...props.episodeHistory.map(ep => ep.steps))
-})
-
-// ✅ Min/max survival for accessibility aria-label
-const minSurvival = computed(() => {
+// ✅ Min/max duration for accessibility aria-label
+const minDuration = computed(() => {
   if (props.episodeHistory.length === 0) return 0
   const history = props.episodeHistory.slice(-10)
   return Math.min(...history.map(ep => ep.steps))
 })
 
-const maxSurvival = computed(() => {
+const maxDuration = computed(() => {
   if (props.episodeHistory.length === 0) return 0
   const history = props.episodeHistory.slice(-10)
   return Math.max(...history.map(ep => ep.steps))

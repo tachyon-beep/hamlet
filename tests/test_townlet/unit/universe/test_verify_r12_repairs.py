@@ -429,38 +429,22 @@ def test_d4_positive_control_radius_equal_to_the_span_compiles_and_steps(tmp_pat
     _step(env, step)
 
 
-@pytest.mark.parametrize("rank", [9, 13, 100])
-def test_p3a_gridnd_rank_above_max_position_rank_refuses_at_the_declaration(tmp_path: Path, rank: int) -> None:
-    from townlet.config.stratum_config import MAX_POSITION_RANK
+@pytest.mark.parametrize("rank", [4, 8, 9, 13, 100, 101])
+def test_p3a_gridnd_widens_only_when_necessary(tmp_path: Path, rank: int) -> None:
+    import yaml
+
+    from townlet.config.stratum_config import BASE_POSITION_WIDTH
 
     pack = _pack(tmp_path, GRIDND[0])
     _edit(pack, "stratum.yaml", "rank: 4", f"rank: {rank}")
-    error = _refused(pack, GRIDND[1], ErrorCode.LOAD_ERROR, "stratum.yaml")
-    assert f"less than or equal to {MAX_POSITION_RANK}" in str(error)
-    assert not any(issue.code == ErrorCode.TOKEN_SPEC for issue in error.issues)
-
-
-def test_p3a_the_dto_bound_is_the_token_specs_constant() -> None:
-    from townlet.config import stratum_config
-    from townlet.universe.dto import token_spec
-
-    assert token_spec.MAX_POSITION_RANK is stratum_config.MAX_POSITION_RANK
-    assert stratum_config.ContinuousConfig.model_fields["dimensions"].metadata[-1].le == stratum_config.MAX_POSITION_RANK
-
-
-def test_p3a_gridnd_at_max_position_rank_compiles(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, GRIDND[0])
-    import yaml
-
-    _edit(pack, "stratum.yaml", "rank: 4", "rank: 8")
-    level_dir = pack / f"levels/{GRIDND[1]}"
-    arena_path = level_dir / "arena.yaml"
+    arena_path = pack / f"levels/{GRIDND[1]}/arena.yaml"
     document = yaml.safe_load(arena_path.read_text())
-    document["arena"]["axes"] = [{"size": 2, "boundary": "clamp"}] * 8
+    document["arena"]["axes"] = [{"size": 2, "boundary": "clamp"} for _ in range(rank)]
     arena_path.write_text(yaml.safe_dump(document, sort_keys=False))
-    universe = _compile(pack)
-    shipped = _compile(CONFIGS / GRIDND[0]).get_level(GRIDND[1])  # the rank-4 pack as shipped
-    assert universe.get_level(GRIDND[1]).token_type_schema_hash == shipped.token_type_schema_hash
+    selected = _compile(pack).get_level(GRIDND[1])
+    shipped = _compile(CONFIGS / GRIDND[0]).get_level(GRIDND[1])
+    assert selected.token_spec.get_type("self").coordinate_width == max(rank, BASE_POSITION_WIDTH)
+    assert (selected.token_type_schema_hash == shipped.token_type_schema_hash) == (rank <= BASE_POSITION_WIDTH)
 
 
 # --- R3 follow-up: a position function on an aspatial substrate refuses at compile ------
@@ -478,6 +462,7 @@ _ASPATIAL_VARIABLE = (
     ("kind", "initial", "expression"),
     [
         ("scalar", 0.0, 'distance_to_affordance("Bed")'),
+        ("scalar", 0.0, 'distance_to_affordance("Bed", "euclidean", -1.0)'),
         ("bool", "false", 'in_range("Bed", 1.0)'),
         ("scalar", 0.0, 'energy + distance_to_affordance("Bed")'),
     ],

@@ -1,4 +1,5 @@
 brain:
+  reward: reward
   description: Brain config for gridnd_4d_pack (migrated from agent.yaml)
   encoder:
     type: flat_mlp

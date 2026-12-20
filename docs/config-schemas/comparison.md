@@ -50,53 +50,131 @@ of how much the result varies across training seeds.
 ## Use your own runs
 
 Each of `--a` and `--b` takes a pack directory, a level name and a
-[checkpoint file](run.md#checkpoints-and-recordings). Supply the matching
-configuration snapshot for each run and keep the checkpoint digest beside
-its file. Use trusted local checkpoints. You can compare two seeds of one
-experiment by supplying their separate snapshots, each with the training
-seed used for that checkpoint. `--episodes` sets a positive number of
-evaluation episodes per world, independently of the training budget.
+[checkpoint file](run.md#checkpoints-and-recordings). Use trusted local
+publications and keep each digest beside its checkpoint. Each side must
+pass admission against its own experiment and information rights.
+Comparing runs grants no serving, resume or transfer permission. Two
+copies of the same checkpoint are refused.
 
-- Each checkpoint must pass the evaluator's publication and identity checks
-  against its own pack. Evaluation reads the publication without resuming training.
-- Both inputs must agree on level name, physical declarations including
-  terminals, ordered held-out world IDs, episode cap and the full authored
-  evaluation protocol including seed, epsilon, policy mode, curiosity settings,
-  reward metric and baseline declarations. The command uses checkpoint
-  policies. For per-world `source_snapshot` curiosity, supply
-  `--curiosity-source-world-ids` with one training ID per held-out world in
-  order. The same mapping applies to both runs.
-- `--measure` must name the same declaration on each side, including
-  its source, aggregation, empty value and direction. Other reporting
-  measures can differ. The training seed, training world count, brain,
-  learner and drive can differ too.
+`--episodes` sets the number of repeats per evaluation world. Both runs
+must agree on level name, physical rules, stops, vision, ordered evaluation
+IDs, cap and evaluation protocol. This includes seed, epsilon, policy mode,
+curiosity settings, reward metric and declared baselines. For per-world
+`source_snapshot` curiosity, supply `--curiosity-source-world-ids` with one
+training ID per held-out world in order. The mapping applies to both runs.
+
+`--measure` selects the same declaration on both sides, including eligibility,
+perspective, aggregation, empty value and direction. Other reporting
+measures can differ. The default `--treatment reward` compares the same
+held-out problem. It also allows different training seeds, training rosters,
+brains and learners. Check `family_differences` before attributing a change
+to any single factor.
+
+## Compare what a policy sees
+
+For an information comparison, keep the physical state including all
+variables and read and write rights identical. Change only `exposed_to`
+and the semantic type and normalisation required by that publication.
+Keep the reward, brain, learner, training seed, declared training horizon
+and requested limits fixed. Select saves with the same number of completed
+batch episodes. Previous budget cuts must match in order, batch episode
+and requested budget. The comparison checks their `budget_cut_digest` even
+after later launches. One policy may end worlds earlier, so its live
+transition and optimiser update counts can differ.
+
+For example, make two copies of [Transaction alerts](../../openspec/recovery/examples/transaction-alerts/).
+In **both** copies add this member just after `amount` in `world.yaml`.
+
+```yaml
+- id: flag
+  type: scalar
+  lifetime: episode
+  expression: "where(amount >= 80.0, 1.0, 0.0)"
+  initial_value: 0.0
+  bounds: null
+  readable_by: [engine, agent]
+  writable_by: [engine]
+  exposed_to: [agent]
+  semantic_type: custom
+  normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+```
+
+Hide `flag` in the amount pack and `amount` in the flag pack. On the hidden
+member set `exposed_to: []` and remove `semantic_type` and `normalization`.
+In both packs set `run.identity.episodes` to 18 and
+`run.envelope.checkpoint_interval` to 1. In both copies of `learning.yaml`
+set `evaluation.epsilon` to 0.0 and add this declaration at the top level.
+
+```yaml
+measures:
+  fatigue_end:
+    source: {variable: fatigue, stat: final}
+    select: "true"
+    perspective: actor
+    aggregate: {over: worlds, by: mean}
+    empty: null
+    better: lower
+```
+
+Set `AMOUNT` and `FLAG` to the two pack directories. This Bash example
+uses the checkpoint reader from the Dispatch example.
+
+```bash
+study=$(mktemp -d)
+for side in amount flag
+do
+  pack=$AMOUNT
+  if [ "$side" = flag ]; then pack=$FLAG; fi
+  CUDA_VISIBLE_DEVICES='' PYTHONPATH=src uv run python scripts/learning_check/train_worker.py \
+    --pack "$pack" --level L0 --episodes 18 --out "$study/$side"
+done
+CUDA_VISIBLE_DEVICES='' uv run python scripts/compare_runs.py \
+  --a "$AMOUNT" L0 "$(read_dispatch_checkpoint amount)" \
+  --b "$FLAG" L0 "$(read_dispatch_checkpoint flag)" \
+  --treatment information --measure fatigue_end --episodes 1
+```
+
+The [test](../../tests/test_townlet/integration/test_run_comparison.py)
+checks 20 updates per policy, then 32 transaction inputs in each of two
+held-out worlds. The first amount is the initial value. Each later amount
+comes from the previous transition. The comparison checks all 64 ordered
+readings by digest. It permits different choices, fatigue and payments.
+It withholds a pair for an incomplete sequence or a random input whose
+generation depends on other state, a condition or competing writes.
 
 ## Read the JSON
 
-In `run-comparison-v1`, `protocol` names the paired inputs. `measure` records
-the selected declaration and unit. A rate is a fraction, a duration counts
-live transitions and a final variable uses its raw scalar value. The latter
-has `unit: null` because the variable schema declares no physical unit.
+In `run-comparison-v2` check `paired` first. On a mismatch,
+`mismatches` identifies the differences, `runs.a` and `runs.b` keep their
+own scores and world records, and `mean_a_minus_b` is null. The command
+still succeeds when both evaluations are valid. An invalid publication,
+duplicate or measure missing from both sides is an input error.
 
-- `runs.a` and `runs.b` identify the source run, pack, level, training
-  worlds and seed. Each includes the checkpoint's path, digest, save
-  sequence and next training episode under `policy.checkpoint`, the reward
-  and evaluation identities, curiosity settings and binding warnings.
-- The evaluator records the compiled configuration hashes that gate
-  resume in `run.family_hashes`. The comparison lists changed hashes for
-  both sides in `family_differences`. This excludes display metadata and
-  output settings. A different reward can change `evaluation_identity`
-  while `protocol.world_identity` stays the same.
+- Each run identifies the training seed, evaluation seed, checkpoint,
+  parameter digest, reward, published inputs and binding warnings.
+  `training` records that save's work, cuts and interruptions.
+  `trained_policies` is zero for an untrained network, one after updates.
+  `evaluation_repeats` counts plays of that checkpoint. Check
+  `distinct_trained_runs` and `same_source_run` across the pair. Two
+  stages of one run share a training history. Publishing the same learner
+  twice at one boundary cannot supply two sides of a comparison.
+- `protocol` names the common inputs. `family_differences` records the
+  changed resume identities. `publication_changes` shows what each agent
+  could see. A rate has unit `fraction`, elapsed decisions use
+  `live_transitions` and final readings use the authored variable or
+  expression scale. The declaration identifies that scale's source.
+  Hamlet assigns no physical unit to a scalar.
 - `worlds` pairs samples by episode, world ID and world episode sequence.
-  Each side shows the value, action counts, steps, ending and winning
-  terminal with its outcome. A time cap contributes a sample and has no
-  winning terminal.
-- `episodes` keeps each declared aggregate across worlds, including a
-  minimum or maximum, and its sample count. A pair is eligible when
-  both counts are positive. An empty fallback contributes no score.
-- Each run's `summary` describes its eligible episode aggregates with
-  their count, mean, minimum and maximum. `mean_a_minus_b` averages
-  raw differences across eligible pairs. A positive difference favors
-  A for `better: higher` and B for `better: lower`. Without eligible pairs
-  the difference is null. These are descriptive results for the supplied
-  checkpoints.
+  Each side reports its reading, action counts, live transitions, events,
+  stop and reward. `excluded_sides` names any missing samples.
+  `paired_input_events` counts matched source readings.
+  `paired_world_episodes` counts world episodes eligible on both sides.
+- `episodes` keeps each side's own aggregate and sample counts. For the
+  difference, the command recomputes the declared mean, minimum or maximum
+  separately on the same common eligible worlds. An empty fallback
+  contributes no score.
+- Each run's `summary` describes its own eligible episode aggregates.
+  `mean_a_minus_b` averages differences across episodes with at least one
+  shared sample. A positive value favours A for `better: higher` and B for
+  `better: lower`. A null direction leaves preference open. With no
+  shared samples the difference is null.

@@ -1,11 +1,15 @@
-# The worker's reward function uses the drive declaration accepted by 0.2.1.
+# The worker binds its reward function by ID.
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-    - {id: saved_up_pay, kind: terminal, terminal: saved_up, when: "true", value: "1.0"}
-    - {id: collapsed_pay, kind: terminal, terminal: collapsed, when: "true", value: "-1.0"}
+    - {id: saved_up_pay, kind: terminal, weight: "1.0", terminal: saved_up, when: "true", value: "1.0"}
+    - {id: collapsed_pay, kind: terminal, weight: "1.0", terminal: collapsed, when: "true", value: "-1.0"}
   shaping: []
 
 brain:
+  reward: reward
   description: Small Q-network
   encoder: {type: flat_mlp, hidden: [64], activation: relu, dropout: 0.0, layer_norm: false}
   memory: {type: none}

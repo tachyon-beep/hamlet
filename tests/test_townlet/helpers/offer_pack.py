@@ -23,6 +23,7 @@ def offer_pack(tmp_path: Path, *, spatial: bool) -> Path:
         arena.write_text("""arena:
   axes: [{size: 5, boundary: clamp}, {size: 5, boundary: clamp}]
   blocked: []
+  structure_disclosure: whole_region
   max_structure_regions: 0
   zones: {}
   placement:

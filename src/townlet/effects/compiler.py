@@ -301,13 +301,17 @@ class CommandCompiler:
                 node, value_ast=value_ast, value_expr=None, draw_sites=sites.expression("value", checked_expr, node.type, node.path)
             )
 
-        elif node.type == CommandType.SPAWN_EFFECT:
+        elif node.type in (CommandType.SPAWN_EFFECT, CommandType.INTERRUPT_EFFECT):
             if node.effect_id is None:
-                raise TypeCheckError("SPAWN_EFFECT command requires 'effect_id'")
+                raise TypeCheckError(f"{node.type.name} command requires 'effect_id'")
             if node.target is None and node.target_expr is None:
-                raise TypeCheckError("SPAWN_EFFECT command requires 'target'")
-            if node.intensity is None:
+                raise TypeCheckError(f"{node.type.name} command requires 'target'")
+            if node.type == CommandType.SPAWN_EFFECT and node.intensity is None:
                 raise TypeCheckError("SPAWN_EFFECT command requires 'intensity'")
+            if node.type == CommandType.INTERRUPT_EFFECT and (
+                node.which not in ("all", "oldest", "newest") or node.if_absent not in ("ignore", "error")
+            ):
+                raise TypeCheckError("INTERRUPT_EFFECT requires a choice of instances and an absence rule")
 
             if isinstance(node.target, int):
                 raise TypeCheckError(spawn_target_literal_refusal(str(node.target)))
@@ -318,12 +322,13 @@ class CommandCompiler:
                 target_ast, target_type = self._lower(target_expr)
                 if target_type not in {"int", "agent_ref", "item_ref"}:
                     raise TypeCheckError(
-                        f"spawn_effect target expression must be an int or a reference, got {target_type} for '{node.target_expr}'"
+                        f"{node.type.value} target expression must be an int or a reference, got {target_type} for '{node.target_expr}'"
                     )
 
-                return replace(
-                    node, target_ast=target_ast, target_expr=None, draw_sites=sites.expression("target", target_expr, node.effect_id)
-                )
+                site = node.effect_id
+                if node.type == CommandType.INTERRUPT_EFFECT:
+                    site = f"interrupt_effect:{node.effect_id}"
+                return replace(node, target_ast=target_ast, target_expr=None, draw_sites=sites.expression("target", target_expr, site))
             return replace(node, target_expr=None)
 
         elif node.type == CommandType.SAMPLE:
@@ -609,9 +614,9 @@ class CommandCompiler:
 def spawn_target_literal_refusal(target: str) -> str:
     """Why a constant spawn_effect target is refused (shared by the compile-time walker)."""
     return (
-        f"spawn_effect target '{target}' is a constant row index. A row is one world's entity (an agent row is its "
+        f"An interrupt_effect or spawn_effect target '{target}' is a constant row index. A row is one world's entity (an agent row is its "
         "world; an item row belongs to one world), and the batch is independent worlds (S1), so in every other world "
-        "it names another world's entity. Spawn on 'self' or 'target', or an int expression over this world's state."
+        "it names another world's entity. Use 'self' or 'target', or an int expression over this world's state."
     )
 
 

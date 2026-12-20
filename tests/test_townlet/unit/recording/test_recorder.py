@@ -11,6 +11,7 @@ import msgpack
 import pytest
 import torch
 
+from tests.test_townlet.helpers.recorded_facts import step_facts
 from tests.test_townlet.utils.builders import (
     TEST_METER_BOUNDS,
     TEST_METER_NAMES,
@@ -60,11 +61,22 @@ def _frame(**fields):
         done=False,
         q_values=None,
         epsilon=None,
-        action_masks=None,
+        action_masks=(True,) * 6,
         time_of_day=None,
         interaction_progress=None,
     )
     frame.update(fields)
+    frame.update(
+        step_facts(
+            frame["step"],
+            frame["done"],
+            frame["reward"],
+            width=len(frame["action_masks"]),
+            intrinsic=frame["intrinsic_reward"],
+            shaping=frame["shaping_reward"],
+            extrinsic=frame["extrinsic_reward"],
+        )
+    )
     return frame
 
 
@@ -151,10 +163,10 @@ class TestEpisodeRecorderEdgeCases:
                 state=meters,
                 action=2,
                 reward=1.0,
-                intrinsic_reward=0.1,
+                intrinsic_reward=0.125,
                 q_values=q_values_list,  # List, not tensor
-                extrinsic_reward=0.9,
-                composition_reward=derive_composition(1.0, 0.9, 0.1, 0.0),
+                extrinsic_reward=0.875,
+                composition_reward=derive_composition(1.0, 0.875, 0.125, 0.0, 0.0),
             )
         )
 
@@ -179,17 +191,17 @@ class TestEpisodeRecorderEdgeCases:
         meters = torch.tensor([1.0, 0.9, 0.8, 0.5, 0.7, 0.6, 0.95, 0.85])
 
         # Provide action_masks as plain list (not tensor)
-        action_masks_list = [True, True, False, True, True, False]
+        action_masks_list = [True, False, True, True, True, False]
 
         recorder.record_bound_step(
             **_frame(
                 state=meters,
                 action=2,
                 reward=1.0,
-                intrinsic_reward=0.1,
+                intrinsic_reward=0.125,
                 action_masks=action_masks_list,  # List, not tensor
-                extrinsic_reward=0.9,
-                composition_reward=derive_composition(1.0, 0.9, 0.1, 0.0),
+                extrinsic_reward=0.875,
+                composition_reward=derive_composition(1.0, 0.875, 0.125, 0.0, 0.0),
             )
         )
 
@@ -210,7 +222,7 @@ class TestEpisodeRecorderEdgeCases:
         state = (recorder._sequence, recorder._active_episode, recorder._open_frames, recorder.queue.unfinished_tasks)
         with pytest.raises(queue.Full):
             if route == "finish":
-                recorder.finish_episode(make_test_episode_metadata(episode_id=100, survival_steps=1, total_reward=1.0))
+                recorder.finish_episode(make_test_episode_metadata(episode_id=100, live_transitions=1, total_reward=1.0))
             else:
                 recorder.record_bound_step(**_frame())
         assert (recorder._sequence, recorder._active_episode, recorder._open_frames, recorder.queue.unfinished_tasks) == state
@@ -240,7 +252,7 @@ class TestEpisodeRecorderEdgeCases:
             with pytest.raises(RuntimeError, match="admission is closed"):
                 recorder.record_bound_step(**_frame())
             with pytest.raises(RuntimeError, match="admission is closed"):
-                recorder.finish_episode(make_test_episode_metadata(episode_id=1, survival_steps=1, total_reward=1.0))
+                recorder.finish_episode(make_test_episode_metadata(episode_id=1, live_transitions=1, total_reward=1.0))
 
             mock_writer.stop.assert_called_once()
             mock_thread.join.assert_called_once_with()
@@ -262,15 +274,16 @@ class TestRecordingWriterProcessing:
         test_queue = writer.queue
 
         step = RecordedStep(
+            **step_facts(0, True, 1.5, width=3, intrinsic=0.5, shaping=0.25 + 2**-25, extrinsic=0.75),
             step=0,
             position=(3, 5),
             state=(1.0, 0.5),
             action=2,
             reward=1.5,
-            extrinsic_reward=0.8,
+            extrinsic_reward=0.75,
             intrinsic_reward=0.5,
-            shaping_reward=0.2,
-            composition_reward=-(2**-54),
+            shaping_reward=0.25 + 2**-25,
+            composition_reward=-(2**-25),
             done=True,
             q_values=(1.0, 2.0, 3.0),
             epsilon=0.25,
@@ -279,16 +292,19 @@ class TestRecordingWriterProcessing:
             interaction_progress=0.75,
         )
         metadata = EpisodeMetadata(
+            world_id="w0",
+            world_episode_seq=1,
+            measurements=None,
+            adjustment_reward=0.0,
             episode_id=37,
-            survival_steps=1,
+            live_transitions=1,
             terminal_id="test_terminal",
-            terminal_outcome="failure",
             completion_reason="authored_terminal",
             total_reward=1.5,
-            extrinsic_reward=0.8,
+            extrinsic_reward=0.75,
             intrinsic_reward=0.5,
-            shaping_reward=0.2,
-            composition_reward=-(2**-54),
+            shaping_reward=0.25 + 2**-25,
+            composition_reward=-(2**-25),
             curriculum_stage=2,
             epsilon=0.25,
             intrinsic_weight=0.4,
@@ -331,15 +347,18 @@ class TestRecordingWriterProcessing:
             "version": RECORDING_FORMAT_VERSION,
             "metadata": {
                 "episode_id": 37,
-                "survival_steps": 1,
+                "live_transitions": 1,
                 "completion_reason": "authored_terminal",
                 "terminal_id": "test_terminal",
-                "terminal_outcome": "failure",
+                "world_id": "w0",
+                "world_episode_seq": 1,
+                "measurements": None,
+                "adjustment_reward": 0.0,
                 "total_reward": 1.5,
-                "extrinsic_reward": 0.8,
+                "extrinsic_reward": 0.75,
                 "intrinsic_reward": 0.5,
-                "shaping_reward": 0.2,
-                "composition_reward": -(2**-54),
+                "shaping_reward": 0.25 + 2**-25,
+                "composition_reward": -(2**-25),
                 "curriculum_stage": 2,
                 "epsilon": 0.25,
                 "intrinsic_weight": 0.4,
@@ -353,15 +372,18 @@ class TestRecordingWriterProcessing:
             },
             "steps": [
                 {
+                    **step_facts(0, True, 1.5, width=3, intrinsic=0.5, shaping=0.25 + 2**-25, extrinsic=0.75),
+                    "active_effects": [],
+                    "successor_action_masks": [True] * 3,
                     "step": 0,
                     "position": [3, 5],
                     "state": [1.0, 0.5],
                     "action": 2,
                     "reward": 1.5,
-                    "extrinsic_reward": 0.8,
+                    "extrinsic_reward": 0.75,
                     "intrinsic_reward": 0.5,
-                    "shaping_reward": 0.2,
-                    "composition_reward": -(2**-54),
+                    "shaping_reward": 0.25 + 2**-25,
+                    "composition_reward": -(2**-25),
                     "done": True,
                     "q_values": [1.0, 2.0, 3.0],
                     "epsilon": 0.25,
@@ -415,7 +437,7 @@ class TestRecordingWriterProcessing:
         writer = _writer(recording_output_dir, recording_config(7))  # Episode 100 is not a multiple of 7.
 
         writer.episode_buffer.append(make_test_recorded_step(done=True))
-        metadata = make_test_episode_metadata(survival_steps=1, total_reward=1.0)
+        metadata = make_test_episode_metadata(live_transitions=1, total_reward=1.0)
         ticket = RecordingTicket(sequence=1, episode=metadata.episode_id, lane=0)
         writer._process_episode_end(metadata, ticket, accepted_frames=len(writer.episode_buffer))
 
@@ -429,8 +451,12 @@ class TestRecordingWriterProcessing:
 
         writer.episode_buffer.append(make_test_recorded_step(done=True))
         metadata = EpisodeMetadata(
+            world_id="w0",
+            world_episode_seq=1,
+            measurements=None,
+            adjustment_reward=0.0,
             episode_id=100,
-            survival_steps=1,
+            live_transitions=1,
             total_reward=1.0,
             extrinsic_reward=1.0,
             intrinsic_reward=0.0,
@@ -445,7 +471,6 @@ class TestRecordingWriterProcessing:
             affordance_visits={"Bed": 1},
             custom_action_uses={},
             terminal_id="test_terminal",
-            terminal_outcome="failure",
             completion_reason="authored_terminal",
             shaping_reward=0.0,
             composition_reward=0.0,
@@ -470,8 +495,12 @@ class TestRecordingWriterProcessing:
 
         writer.episode_buffer.append(make_test_recorded_step(done=True))
         metadata = EpisodeMetadata(
+            world_id="w0",
+            world_episode_seq=1,
+            measurements=None,
+            adjustment_reward=0.0,
             episode_id=42,
-            survival_steps=1,
+            live_transitions=1,
             total_reward=1.0,
             extrinsic_reward=1.0,
             intrinsic_reward=0.0,
@@ -486,7 +515,6 @@ class TestRecordingWriterProcessing:
             affordance_visits={"Bed": 1},
             custom_action_uses={},
             terminal_id="test_terminal",
-            terminal_outcome="failure",
             completion_reason="authored_terminal",
             shaping_reward=0.0,
             composition_reward=0.0,
@@ -515,7 +543,7 @@ class TestRecordingWriterProcessing:
         writer = _writer(recording_output_dir, recording_config(compression="lz4"))
 
         writer.episode_buffer.append(make_test_recorded_step(done=True))
-        writer._write_episode(make_test_episode_metadata(episode_id=42, survival_steps=1, total_reward=1.0))
+        writer._write_episode(make_test_episode_metadata(episode_id=42, live_transitions=1, total_reward=1.0))
 
         expected_path = recording_output_dir / "episode_000042.msgpack.lz4"
         assert expected_path.exists()
@@ -525,7 +553,7 @@ class TestRecordingWriterProcessing:
         writer = _writer(recording_output_dir, recording_config(compression="none"))
 
         writer.episode_buffer.append(make_test_recorded_step(done=True))
-        writer._write_episode(make_test_episode_metadata(episode_id=99, survival_steps=1, total_reward=1.0))
+        writer._write_episode(make_test_episode_metadata(episode_id=99, live_transitions=1, total_reward=1.0))
 
         expected_path = recording_output_dir / "episode_000099.msgpack"
         assert expected_path.exists()
@@ -540,7 +568,7 @@ class TestRecordingWriterProcessing:
         writer = _writer(recording_output_dir, recording_config(1, compression="lz4"), database=mock_database, output_dir=extra_dir)
 
         writer.episode_buffer.append(make_test_recorded_step(done=True))
-        metadata = make_test_episode_metadata(episode_id=55, survival_steps=1, total_reward=1.0)
+        metadata = make_test_episode_metadata(episode_id=55, live_transitions=1, total_reward=1.0)
         ticket = RecordingTicket(sequence=1, episode=metadata.episode_id, lane=0)
         writer._process_episode_end(metadata, ticket, accepted_frames=len(writer.episode_buffer))
 

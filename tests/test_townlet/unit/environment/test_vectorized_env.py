@@ -969,6 +969,7 @@ class TestHandleInteractions:
                 affordance_name,
                 current_tick,
                 agent_mask,
+                start_mask,
                 completion_mask,
             ):
                 assert affordance_name == "REST"

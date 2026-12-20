@@ -1,4 +1,7 @@
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   # Every recipe in docs/config-schemas/drive.md, one term each. The recipes are the
   # reward strategies and shaping bonuses that were once engine types, written as
   # expressions. tests/test_townlet/integration/test_drive_recipes.py steps this level
@@ -7,108 +10,156 @@ drive:
   extrinsic:
   - id: multiplicative
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '1.0 * energy * health'
   - id: constant_base
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '0.5 + 0.25 * (energy - 0.5) + 0.1 * fraction(money) + 0.2 * stash'
   - id: additive_unweighted
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '0.1 + energy + health'
   - id: weighted_sum
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '0.1 + 0.3 * energy + 0.7 * fraction(money)'
   - id: polynomial
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '0.1 + 0.5 * max(energy, 0.0) ** 2.0'
   - id: threshold_based
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '0.1 + where(energy >= 0.5, 1.0, 0.0)'
   - id: aggregation
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '0.1 + min_all(energy, health, fraction(money))'
   - id: vfs_variable
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: 'stash'
   - id: vfs_variable_bool
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: 'where(rested, 1.0, 0.0)'
   # A modifier: a piecewise multiplier on a meter, applied to a term by multiplying it in.
   - id: modified
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '(0.1 + health) * where(energy >= 0.6, 1.0, where(energy >= 0.3, 0.5, 0.1))'
   # Terminal rewards: paid on the transition the named terminal wins.
   - id: rich_reward
     kind: terminal
+    weight: "1.0"
     terminal: rich
     when: 'true'
     value: '1.0 + 0.1 * money'
   - id: rich_and_rested
     kind: terminal
+    weight: "1.0"
     terminal: rich
     when: 'energy >= 0.5'
     value: '0.5'
   shaping:
   - id: approach_eat
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: 'clamp(0.5 * (1.0 - distance_to_affordance("EAT") / 4.0), 0.0, 0.5)'
   - id: completed_sleep
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'completed("SLEEP")'
     value: '0.3'
   - id: efficiency
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'energy >= 0.7'
     value: '0.2'
   - id: state_achievement
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'energy >= 0.5 and health >= 0.5'
     value: '0.2'
   - id: vfs_variable_shaping
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'true'
     value: '0.5 * stash'
   - id: economic_efficiency
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'fraction(money) >= 0.13'
     value: '0.1'
   - id: balance
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'max_all(energy, health) - min_all(energy, health) <= 0.1'
     value: '0.1'
   - id: crisis_avoidance
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'energy > 0.4'
     value: '0.05'
   - id: sleep_streak_bonus
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'sleep_streak >= 2'
     value: '0.25'
   - id: diversity
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'used_eat + used_sleep + used_work >= 2'
     value: '0.15'
   - id: timing_eat
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'interacted("EAT") and prev_hour >= 20 and prev_hour <= 21'
     value: '0.2 * 1.5'
   # A window over SLEEP's progress ticks: interacted() holds on every one, completed() on the last.
   - id: timing_sleep
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'interacted("SLEEP") and prev_hour >= 8 and prev_hour <= 9'
     value: '0.2'
   # A window that wraps past midnight: 23:00 through 04:00.
   - id: timing_work
     kind: step
+    eligibility: continuing
+    weight: "1.0"
     when: 'interacted("WORK") and (prev_hour >= 23 or prev_hour <= 4)'
     value: '0.2 * 2.0'

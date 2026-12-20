@@ -3,6 +3,15 @@
     <!-- ✅ Semantic HTML: header with role="banner" -->
     <header class="header" role="banner">
       <h1>Townlet - Live Viewer</h1>
+      <MinimalControls
+        v-if="isConnected"
+        :is-connected="store.isConnected"
+        :auto-mode="store.autoCheckpointMode"
+        @disconnect="store.disconnect"
+        @set-speed="store.setSpeed"
+        @refresh-checkpoint="store.refreshCheckpoint"
+        @toggle-auto-checkpoint="store.toggleAutoCheckpoint"
+      />
     </header>
 
     <!-- ✅ Semantic HTML: main with role="main" -->
@@ -19,11 +28,7 @@
             :agent-age="store.agentAge"
           />
 
-          <!-- ✅ Projected reward bar (below meters) - always shown when connected -->
-          <ProjectedRewardBar
-            v-if="isConnected"
-            :step-reward="store.stepReward"
-          />
+          <RewardPanel v-if="isConnected" :transition="store.transition" />
         </aside>
 
         <!-- Agent Behaviour (consolidated panel - centre left) -->
@@ -48,24 +53,8 @@
         <TimeOfDayBar
           v-if="isConnected && store.temporalEnabled"
           :time-of-day="store.timeOfDay"
-          :current-step="store.currentStep"
-        />
-
-        <!-- ✅ Minimal top-right controls (only when connected) -->
-        <MinimalControls
-          v-if="isConnected"
-          :is-connected="store.isConnected"
-          :auto-mode="store.autoCheckpointMode"
-          @disconnect="store.disconnect"
-          @set-speed="store.setSpeed"
-          @refresh-checkpoint="store.refreshCheckpoint"
-          @toggle-auto-checkpoint="store.toggleAutoCheckpoint"
-        />
-
-        <!-- Death Certificates (below speed controls) -->
-        <DeathCertificates
-          v-if="isConnected"
-          :certificates="store.deathCertificates"
+          :day-length="store.dayLength"
+          :decision-tick="store.transition.events.decision_tick"
         />
 
         <!-- ✅ Zoom control in bottom right (only when connected) -->
@@ -154,6 +143,11 @@
             @leave="store.leaveReplay"
             @dismiss-error="store.dismissError"
           />
+          <EpisodeSummaries
+            v-if="store.isConnected"
+            :summaries="store.visibleSummaries"
+            :replay="store.serverMode === 'replay'"
+          />
           <StatsPanel
             v-if="store.serverMode === 'inference'"
             :current-episode="store.currentEpisode"
@@ -183,9 +177,9 @@ import Grid from './components/Grid.vue'
 import AspatialView from './components/AspatialView.vue'
 import MeterPanel from './components/MeterPanel.vue'
 import MinimalControls from './components/MinimalControls.vue'
-import DeathCertificates from './components/DeathCertificates.vue'
+import EpisodeSummaries from './components/EpisodeSummaries.vue'
 import TimeOfDayBar from './components/TimeOfDayBar.vue'
-import ProjectedRewardBar from './components/ProjectedRewardBar.vue'
+import RewardPanel from './components/RewardPanel.vue'
 import InteractionProgressRing from './components/InteractionProgressRing.vue'
 import StatsPanel from './components/StatsPanel.vue'
 import LoadingState from './components/LoadingState.vue'
@@ -386,7 +380,7 @@ function handleConnect(mode = 'inference') {
   min-width: 0;
   height: 100%;
   min-height: 0; /* Allow flex children to shrink */
-  position: relative; /* For absolute positioning of MinimalControls */
+  position: relative; /* Anchor the decision clock and zoom control. */
 }
 
 .grid-wrapper {
@@ -404,6 +398,7 @@ function handleConnect(mode = 'inference') {
 }
 
 .right-panel {
+  overflow-y: auto;
   width: 100%;
   display: flex;
   flex-direction: column;

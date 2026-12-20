@@ -332,8 +332,13 @@ selected level. Editing a nested setting or binding in that view leaves the
 compiled product and future workers unchanged. Edit the declaration and
 recompile to change play. `family_hashes_for_level(name)` reads just the
 level’s stamps. The artifact reader requires `COMPILED_SCHEMA_VERSION`.
-The December recovery changes use declaration schema 5.1.0, compiler
-0.2.0 and artifact 1.97. Recompile older artifacts from their source pack.
+The second recovery batch uses declaration schema 6.0.0, compiler
+0.3.0 and artifact 1.98. Recompile from declarations that specify
+[world events and stops](../config-schemas/terminals.md),
+[brain reward and delivery](../config-schemas/drive.md) and
+[measurement selection](../config-schemas/measures.md). Grid packs must
+also specify wall disclosure and capacity. Check [expansion costs](../config-schemas/declarations.md#resource-estimates)
+for high-dimensional worlds, histories and large action menus.
 Check [split list order](../config-schemas/declarations.md#identity-fragments-and-order)
 before recompiling.
 

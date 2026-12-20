@@ -1,4 +1,5 @@
 brain:
+  reward: reward
   description: Brain config for continuous1d (migrated from agent.yaml)
   encoder:
     type: flat_mlp

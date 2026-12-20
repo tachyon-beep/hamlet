@@ -27,21 +27,29 @@ actions:
        phase: after_interactions, priority: 0, clamp: null, telemetry_label: push}
 
 terminals:
+  stops: [reached_ten]
   conditions:
-  - {id: reached_ten, when: "zyjkl >= 10.0", outcome: success}
+  - {id: reached_ten, when: "zyjkl >= 10.0"}
 drive:
+  id: reward
+  novelty: continuing
+  delivery: "combined"
   extrinsic:
-  - {id: goal, kind: terminal, terminal: reached_ten, when: "true", value: "1.0"}
+  - {id: goal, kind: terminal, weight: "1.0", terminal: reached_ten, when: "true", value: "1.0"}
   shaping: []
 
 measures:
   reached:
     source: {terminal: reached_ten, stat: rate}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: higher
     empty: null
   ticks:
     source: {episode: live_transitions, stat: final}
     aggregate: {over: worlds, by: mean}
+    perspective: actor
+    select: "true"
     better: lower
     empty: null

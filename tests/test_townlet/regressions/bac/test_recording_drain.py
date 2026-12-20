@@ -21,6 +21,7 @@ import msgpack
 import pytest
 import torch
 
+from tests.test_townlet.helpers.recorded_facts import step_facts
 from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid
 from tests.test_townlet.utils.demo_db import closed_family_paths, recording_index_path, scoped_recording_by_index
 from tests.test_townlet.utils.recording_config import recording_config
@@ -171,6 +172,7 @@ def _capture_args(step, done):
         done=done,
         q_values=None,
         epsilon=0.1,
+        **step_facts(step, done, 1.0, intrinsic=0.25, shaping=0.25),
         action_masks=torch.ones(6, dtype=torch.bool),
         time_of_day=None,
         interaction_progress=None,
@@ -179,10 +181,13 @@ def _capture_args(step, done):
 
 def _metadata(episode):
     return EpisodeMetadata(
+        world_id="w0",
+        world_episode_seq=1,
+        measurements=None,
+        adjustment_reward=0.0,
         episode_id=episode,
-        survival_steps=2,
+        live_transitions=2,
         terminal_id=None,
-        terminal_outcome=None,
         completion_reason="cap",
         total_reward=2.0,
         extrinsic_reward=1.0,
@@ -216,7 +221,7 @@ def _assert_persisted(harness, episode):
     assert [step["step"] for step in decoded["steps"]] == [0, 1]
     assert [step["done"] for step in decoded["steps"]] == [False, False]
     assert decoded["metadata"]["completion_reason"] == "cap"
-    assert decoded["metadata"]["survival_steps"] == 2
+    assert decoded["metadata"]["live_transitions"] == 2
     assert [step["reward"] for step in decoded["steps"]] == [1.0, 1.0]
     assert decoded["metadata"]["total_reward"] == 2.0
     assert decoded["metadata"]["extrinsic_reward"] == 1.0
@@ -656,6 +661,7 @@ def _queue_repeat(recorder, total, *, episode=7):
         capture.update(
             reward=total / 2, extrinsic_reward=total / 4, intrinsic_reward=total / 8, shaping_reward=total / 8, composition_reward=0.0
         )
+        capture.update(step_facts(step, False, total / 2, intrinsic=total / 8, shaping=total / 8))
         frames.append(recorder.record_bound_step(**capture))
     metadata = replace(
         _metadata(episode),

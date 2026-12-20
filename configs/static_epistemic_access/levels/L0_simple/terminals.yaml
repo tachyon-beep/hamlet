@@ -1,6 +1,7 @@
 # Converted from this pack's lethal bounds.
 terminals:
+  stops: [energy_lethal_min, health_lethal_min, sustenance_lethal_min]
   conditions:
-  - {id: energy_lethal_min, when: energy <= 0.0, outcome: failure}
-  - {id: health_lethal_min, when: health <= 0.0, outcome: failure}
-  - {id: sustenance_lethal_min, when: sustenance <= 0.0, outcome: failure}
+  - {id: energy_lethal_min, when: energy <= 0.0}
+  - {id: health_lethal_min, when: health <= 0.0}
+  - {id: sustenance_lethal_min, when: sustenance <= 0.0}

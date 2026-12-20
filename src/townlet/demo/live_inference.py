@@ -38,11 +38,13 @@ from townlet.demo.presentation import build_bar_roster, presentation_payload
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.viewer_access import FRONTEND_DEV_ORIGINS, LOOPBACK_HOST, viewer_origins
 from townlet.device import process_device
-from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition
+from townlet.environment.interaction import interaction_record
+from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition, reward_inputs_for_lane
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.environment.viewer_world import ViewerWorld
 from townlet.exploration.scoped_curiosity import CuriosityBank
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
+from townlet.measures import WorldEnding, measure_episode
 from townlet.population.vectorized import TELEMETRY_SCHEMA_VERSION, VectorizedPopulation
 from townlet.recording.data_structures import UnsupportedRecordingFormatError
 from townlet.recording.replay import ReplayManager
@@ -55,16 +57,18 @@ from townlet.training.checkpoint_utils import (
     validate_demo_continuation_fields,
     validate_demo_world_boundary,
 )
+from townlet.training.episode import CompletionReason
 from townlet.training.load_modes import CheckpointRef, check_run_id, load_changed_checkpoint, run_directory
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.compilers.terminals import event_record
 
 logger = logging.getLogger(__name__)
 
 
 # Evaluation protocol identity is separate from checkpoint identity.
-LIVE_INFERENCE_SCHEMA_VERSION = "4.1.0"
-_REWARD_CONTRIBUTORS = ("extrinsic", "intrinsic", "shaping")
+LIVE_INFERENCE_SCHEMA_VERSION = "5.0.0"
+_REWARD_CONTRIBUTORS = ("extrinsic", "intrinsic", "shaping", "adjustment")
 _REWARD_COMPONENTS = (*_REWARD_CONTRIBUTORS, "composition")
 
 
@@ -317,12 +321,15 @@ class LiveInferenceServer:
         ``meters``: the bar roster, ``{name, index, bounds}`` per drawn variable
         (:func:`~townlet.demo.presentation.build_bar_roster`).
         ``presentation``: the pack's opt-in ``presentation`` declaration as JSON, read from the
-        compiled artifact, or ``None`` if the pack omits it. Both are static per
-        universe and ride on ``connected``.
+        compiled artifact, or ``None`` if the pack omits it. ``day_length`` gives
+        the period of the selected level's clock, if active.
         """
         if self.compiled_universe is None:
-            return {"meters": [], "presentation": None}
+            return {"meters": [], "presentation": None, "day_length": None}
+        settings = self.compiled_universe.get_level(self.level_name).settings
+        clock_enabled = self.compiled_universe.stratum.stratum.temporal_support == "enabled" and settings.active_temporal
         return {
+            "day_length": settings.day_length if clock_enabled else None,
             "meters": build_bar_roster(self.compiled_universe, self.level_name),
             "presentation": presentation_payload(self.compiled_universe.presentation),
         }
@@ -670,6 +677,7 @@ class LiveInferenceServer:
         await websocket.send_json(
             {
                 "type": "connected",
+                "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
                 "message": "Connected to live inference server",
                 "mode": self.mode,
                 "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else "None",
@@ -973,35 +981,70 @@ class LiveInferenceServer:
         delivered = float(rewards[0].item())
         components = {name: float(info["reward_components"][name][0].item()) for name in _REWARD_COMPONENTS}
         score = delivered if metric == "total" else components[metric]
-        served.reward_rows.append((delivered, components["extrinsic"], components["intrinsic"], components["shaping"]))
-        total, extrinsic, intrinsic, shaping = accumulate_rows(served.reward_rows)
+        served.reward_rows.append(
+            (delivered, components["extrinsic"], components["intrinsic"], components["shaping"], components["adjustment"])
+        )
+        total, extrinsic, intrinsic, shaping, adjustment = accumulate_rows(served.reward_rows)
         totals = {
             "extrinsic": extrinsic,
             "intrinsic": intrinsic,
             "shaping": shaping,
-            "composition": derive_composition(total, extrinsic, intrinsic, shaping),
+            "adjustment": adjustment,
+            "composition": derive_composition(total, extrinsic, intrinsic, shaping, adjustment),
         }
         metric_total = total if metric == "total" else totals[metric]
         self.current_step += 1
 
         # The viewer still displays the selected metric. Publish the delivered ledger separately.
-        terminal_id, terminal_outcome = env.terminal_for_lane(0)
+        terminal_id = env.terminal_for_lane(0)
+        reason: CompletionReason | None = None
+        if done:
+            reason = "authored_terminal"
+        elif self.current_step >= served.max_steps:
+            reason = "cap"
         update = self._state_update_message(
             metric_total,
             int(actions[0].item()),
             q_values[0],
             score,
             terminal_id=terminal_id,
-            terminal_outcome=terminal_outcome,
+            completion_reason=reason,
+            action_masks=info["entry_action_masks"][0].tolist(),
+            entry_hour=info["entry_time_of_day"],
         )
         update.update(
             reward=delivered,
             cumulative_total_reward=total,
             reward_metric=metric,
+            events=event_record(info["events"], 0),
+            reward_inputs=reward_inputs_for_lane(info, env.level.reward_program, 0),
+            successor_action_masks=info["successor_action_masks"][0].tolist(),
+            interaction=interaction_record(info["interaction"], 0),
+            active_effects=env.effect_records_for_lane(0),
+            measurements=None,
             **{f"{name}_reward": value for name, value in components.items()},
         )
-        if not done and self.current_step < served.max_steps:
+        if reason is None:
             return [update]
+
+        # Live display follows lane zero. Other unfinished worlds are cut if it stops early.
+        endings = []
+        for lane, (world_id, duration) in enumerate(zip(env.world_ids, env.step_counts.tolist(), strict=True)):
+            events = env.events_for_lane(lane, steps=duration)
+            selected = None
+            if events:
+                selected = events[-1]["terminal_id"]
+            closure: CompletionReason
+            if selected is not None:
+                closure = "authored_terminal"
+            elif duration >= served.max_steps:
+                closure = "cap"
+            else:
+                closure = "shutdown"
+            endings.append(WorldEnding(world_id, closure, selected, duration))
+        measurements = measure_episode(env.level, env, endings)
+        if measurements is not None:
+            update["measurements"] = measurements.for_lane(0)
 
         agent_snapshot = served.agent_snapshot
         final_telemetry = self._build_agent_telemetry()
@@ -1009,15 +1052,15 @@ class LiveInferenceServer:
         final_stage = int(final_agent_snapshot["curriculum_stage"])
         final_epsilon = self.evaluation_view.epsilon
 
-        # Prepare affordance stats for death certificate
+        # Prepare affordance stats for episode summary
         affordance_stats = [
             {"name": name, "count": count} for name, count in sorted(self.affordance_interactions.items(), key=lambda x: x[1], reverse=True)
         ]
 
-        # The drawn variables' final values for the death certificate.
+        # The drawn variables' final values for the episode summary.
         final_meters = self._bar_values(env)
 
-        # Get agent age and progress toward the viewer's episode cap for death certificate
+        # Get agent age and progress toward the viewer's episode cap for episode summary
         agent_age = int(env.step_counts[0].item())
         lifetime_progress = float(agent_age / served.max_steps)
 
@@ -1032,18 +1075,19 @@ class LiveInferenceServer:
             "reward_metric": metric,
             "reward_metric_total": metric_total,
             **{f"{name}_reward": value for name, value in totals.items()},
-            "reason": "done" if done else "max_steps",
+            "reason": reason,
             "terminal_id": terminal_id,
-            "terminal_outcome": terminal_outcome,
+            "measurements": update["measurements"],
+            "events": list(env.events_for_lane(0, steps=self.current_step)),
             "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else "None",
             "checkpoint_episode": self.current_checkpoint_episode,
             "total_episodes": self.total_episodes,
             "epsilon": final_epsilon,
             "curriculum_stage": final_stage,
             "telemetry": final_telemetry,
-            "affordance_stats": affordance_stats,  # Include affordance usage for death certificate
-            "final_meters": final_meters,  # Meter states at death for death certificate
-            "agent_age": agent_age,  # Total steps lived (resets with checkpoint)
+            "affordance_stats": affordance_stats,  # Include affordance usage for episode summary
+            "final_meters": final_meters,  # Final meter states
+            "agent_age": agent_age,  # Live transitions
             "lifetime_progress": lifetime_progress,  # 0.0-1.0 progress toward the episode cap
         }
         self._abandon_served_episode()
@@ -1058,7 +1102,9 @@ class LiveInferenceServer:
         step_reward: float,
         *,
         terminal_id: str | None,
-        terminal_outcome: str | None,
+        completion_reason: CompletionReason | None,
+        action_masks: list[bool],
+        entry_hour: int | None,
     ) -> dict[str, Any]:
         """Build the display state for the decision just taken from its recorded Q-values."""
         # Ensure environment and population are initialized
@@ -1072,8 +1118,7 @@ class LiveInferenceServer:
         # - Aspatial: []
         agent_pos = self.env.positions[0].cpu().tolist()
 
-        # Get action masks (which actions are valid)
-        action_masks = self.env.get_action_masks()[0].cpu().tolist()
+        # Use the predecessor mask already verified for this decision.
         expected_actions = self.env.action_dim
         if len(action_masks) != expected_actions:
             raise ValueError(
@@ -1106,13 +1151,16 @@ class LiveInferenceServer:
                 cumulative_reward=cumulative_reward,
                 epsilon=self.evaluation_view.epsilon,
                 affordance_stats=affordance_stats,
-                # A level without temporal mechanics has no clock or interaction progress.
-                time_of_day=self.env.time_of_day if self.env.enable_temporal_mechanics else None,
-                interaction_progress=self.env.interaction_progress_fraction(lane=0) if self.env.enable_temporal_mechanics else None,
+                time_of_day=entry_hour,
+                interaction_progress=(
+                    self.env.interaction_progress_fraction(lane=0)
+                    if self.env.vtc_interaction_progress_program.has_multi_tick_affordances()
+                    else None
+                ),
                 agent_age=agent_age,
                 lifetime_progress=agent_age / self.evaluation_view.episode_cap,
                 terminal_id=terminal_id,
-                terminal_outcome=terminal_outcome,
+                completion_reason=completion_reason,
             ),
             "checkpoint_sequence": self.checkpoint_sequence,
             "checkpoint_episode": self.current_checkpoint_episode,
@@ -1141,7 +1189,7 @@ class LiveInferenceServer:
         agent_age: int,
         lifetime_progress: float | None,
         terminal_id: str | None,
-        terminal_outcome: str | None,
+        completion_reason: CompletionReason | None,
     ) -> dict[str, Any]:
         """Publish one viewer frame shape, independent of where the sample came from."""
         axes = {2: ("x", "y"), 3: ("x", "y", "z")}.get(substrate["rank"], ())
@@ -1157,7 +1205,7 @@ class LiveInferenceServer:
             "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
             "step": step,
             "terminal_id": terminal_id,
-            "terminal_outcome": terminal_outcome,
+            "completion_reason": completion_reason,
             "cumulative_reward": cumulative_reward,
             "step_reward": step_reward,
             "epsilon": epsilon,
@@ -1293,19 +1341,21 @@ class LiveInferenceServer:
             await self._broadcast_to_clients(
                 {
                     "type": "replay_loaded",
+                    "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
                     "run_id": run_id,
                     "lane": lane,
                     "episode_id": episode_id,
                     "metadata": {
-                        "survival_steps": metadata["survival_steps"],
+                        "live_transitions": metadata["live_transitions"],
                         "total_reward": metadata["total_reward"],
                         "extrinsic_reward": metadata["extrinsic_reward"],
                         "intrinsic_reward": metadata["intrinsic_reward"],
                         "shaping_reward": metadata["shaping_reward"],
+                        "adjustment_reward": metadata["adjustment_reward"],
                         "composition_reward": metadata["composition_reward"],
                         "completion_reason": metadata["completion_reason"],
                         "terminal_id": metadata["terminal_id"],
-                        "terminal_outcome": metadata["terminal_outcome"],
+                        "measurements": metadata["measurements"],
                         "curriculum_stage": metadata["curriculum_stage"],
                         "timestamp": metadata["timestamp"],
                     },
@@ -1330,7 +1380,9 @@ class LiveInferenceServer:
             logger.warning("Could not list selected recordings: %s", exc)
             raise WebSocketCommandError(command, "Selected recording history could not be verified") from None
         recordings.sort(key=lambda row: (-row["episode_id"], row["lane"]))
-        await websocket.send_json({"type": "recordings_list", "recordings": recordings[: filters["limit"]]})
+        await websocket.send_json(
+            {"type": "recordings_list", "schema_version": LIVE_INFERENCE_SCHEMA_VERSION, "recordings": recordings[: filters["limit"]]}
+        )
 
     async def _handle_replay_control(self, websocket: WebSocket, data: dict):
         """Handle replay_control command."""
@@ -1407,7 +1459,7 @@ class LiveInferenceServer:
                 last_action=step_data["action"],
                 meters=dict(zip(metadata["state_names"], step_data["state"], strict=True)),
                 q_values=step_data["q_values"] or [],
-                action_masks=step_data["action_masks"] or [],
+                action_masks=step_data["action_masks"],
                 step=step_data["step"],
                 step_reward=step_data["reward"],
                 cumulative_reward=cumulative_reward,
@@ -1416,11 +1468,17 @@ class LiveInferenceServer:
                 time_of_day=step_data["time_of_day"],
                 interaction_progress=step_data["interaction_progress"],
                 agent_age=step_data["step"] + 1,
-                lifetime_progress=None,  # The recording stores survival, not the configured episode cap.
+                lifetime_progress=None,  # The recording stores the actual duration.
                 terminal_id=metadata["terminal_id"] if step_data["done"] else None,
-                terminal_outcome=metadata["terminal_outcome"] if step_data["done"] else None,
+                completion_reason=metadata["completion_reason"] if step_data["step"] + 1 == metadata["live_transitions"] else None,
             ),
             "episode_id": metadata["episode_id"],
+            "events": step_data["events"],
+            "interaction": step_data["interaction"],
+            "active_effects": step_data["active_effects"],
+            "successor_action_masks": step_data["successor_action_masks"],
+            "reward_inputs": step_data["reward_inputs"],
+            "measurements": metadata["measurements"] if step_data["step"] + 1 == metadata["live_transitions"] else None,
             "reward": step_data["reward"],
             "reward_metric": "total",
             "cumulative_total_reward": cumulative_reward,
@@ -1428,15 +1486,21 @@ class LiveInferenceServer:
             "replay_metadata": {
                 "total_steps": self.replay_manager.get_total_steps(),
                 "current_step": self.replay_manager.get_current_step_index(),
-                "survival_steps": metadata["survival_steps"],
+                "events": (
+                    [row["events"] for row in self.replay_manager.steps if row["events"]["matched"]]
+                    if step_data["step"] + 1 == metadata["live_transitions"]
+                    else None
+                ),
+                "live_transitions": metadata["live_transitions"],
                 "total_reward": metadata["total_reward"],
                 "extrinsic_reward": metadata["extrinsic_reward"],
                 "intrinsic_reward": metadata["intrinsic_reward"],
                 "shaping_reward": metadata["shaping_reward"],
+                "adjustment_reward": metadata["adjustment_reward"],
                 "composition_reward": metadata["composition_reward"],
                 "completion_reason": metadata["completion_reason"],
                 "terminal_id": metadata["terminal_id"],
-                "terminal_outcome": metadata["terminal_outcome"],
+                "measurements": metadata["measurements"],
                 "curriculum_stage": metadata["curriculum_stage"],
             },
         }
