@@ -349,7 +349,9 @@ def _restore_branch(source: ViewerWorld, target: ViewerWorld) -> None:
     streams.cursors = {world: cursor.copy() for world, cursor in source.command_streams.cursors.items()}
     streams.world_rngs = {world: rng.clone_state() for world, rng in source.command_streams.world_rngs.items()}
     scheduler = target.delayed_commands.scheduler
-    scheduler.current_tick = source.delayed_commands.scheduler.current_tick
+    # Each exploration starts at a completed boundary. A previous candidate
+    # may have spent its command budget on the same tick we are about to try.
+    scheduler.reset(current_tick=source.delayed_commands.scheduler.current_tick)
     # Delayed commands can hold a live ActiveEffect. Keep the alias across owners
     # so a scheduled read sees that instance's current elapsed time and intensity.
     memo: dict[int, Any] = {}

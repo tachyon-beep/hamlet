@@ -266,16 +266,25 @@ once and let stock, wages and tiredness read that result. An author can
 charge for trying as well as reward success. A previous holder can lose a
 new request. Keep attempts, outcomes and lasting ownership distinguishable.
 
-**Current coverage to establish.** Follow [`capacity_claim`](../../docs/architecture/VFS.md#64-occupancy-claims)
-from an authored two-slot member through compilation, reload and use.
-The [write check](../../src/townlet/vfs/vtc.py#L2466-L2479) checks the
-expression's row axes. The operation also needs a slot axis on the
-target. Establish which declaration can preserve two world-local
-holder identities. A hand-built tensor exercises only the operation.
+**Approved repair.** At `027b471b57b` a hidden numeric vector can supply
+two slots, but its elements have no world-local reference check or
+remapping. A reference has no slot axis and rejects this composition.
+Use ordinary typed references and VFS selection. For example, read the
+two places of the bound subject, choose an eligible destination once,
+record the selected index or refusal and let guarded writes use that
+decision. Releasing one place must leave the other untouched. Authors
+can reverse the search order or change repeat admission without Python.
+
+**Acceptance.** Follow the [typed two-place example](../../docs/config-schemas/enabled_actions.md#selecting-a-place-once)
+from authoring through compilation, reload, use and a permutation of
+persistent world rows. Separately follow [`capacity_claim`](../../docs/architecture/VFS.md#64-occupancy-claims)
+with a numeric vector. The [write check](../../src/townlet/vfs/vtc.py#L617)
+must prove both the expression's row axes and the target's slot axis.
+A hand-built tensor exercises only the operation.
 Check a full target, repeated claimant, release and reclaim. Require
 located diagnostics for a scalar target, missing capacity and a
 fractional, negative or oversized slot count. Separate physical width,
-authored admission and numeric bounds in the eventual design.
+authored admission and numeric bounds.
 
 **12 · Let a relationship have state.** East can owe West two units while
 West owes East zero. A recorded zero and no relationship can mean different

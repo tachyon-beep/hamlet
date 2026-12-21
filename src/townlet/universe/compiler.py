@@ -83,7 +83,7 @@ from .validation.semantics import grid_zone_error, validate_level_actions, valid
 
 logger = logging.getLogger(__name__)
 
-COMPILER_VERSION = "0.3.0"
+COMPILER_VERSION = "0.3.1"
 
 
 def _write_ref_location(ref: tuple[str, str | int, int], raw: ParsedPack, level_name: str) -> str:
@@ -210,11 +210,9 @@ class UniverseCompiler:
         checked = resolve_expressions(raw, source_map)
         self._resolve_presentation(raw, source_map)
 
-        from townlet.universe.validation.spawn_cycles import validate_spawn_cycles
         from townlet.universe.validation.static_access import validate_static_write_targets
 
         validate_static_write_targets(raw, source_map, checked.target_types())
-        validate_spawn_cycles(raw.effects, source_map)
 
         temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
 
@@ -238,28 +236,6 @@ class UniverseCompiler:
                 CompilationStage.SHARED.label,
                 ErrorCode.VFS_PROFILE_COMPILE,
                 source_map.lookup("variables") or f"{experiment_dir}:1",
-                exc,
-            ) from exc
-
-        self._log_stage(CompilationStage.LEVELS)
-        try:
-            level_bundle = self._stage_7_compile_levels(
-                raw,
-                experiment_dir,
-                substrates=substrates,
-                compiled_vfs_profiles=shared_artifacts.compiled_vfs_profiles,
-                effect_metadata=shared_artifacts.effect_metadata,
-                config_hash=config_hash,
-                config_mtime=declarations.config_mtime,
-                provenance_id=provenance_id,
-                temporal_supported=temporal_supported,
-                checked=checked,
-            )
-        except (CircularDependencyError, TypeCheckError) as exc:
-            raise self._vfs_domain_compilation_error(
-                CompilationStage.LEVELS.label,
-                ErrorCode.VFS_LEVEL_COMPILE,
-                experiment_dir / "levels",
                 exc,
             ) from exc
 
@@ -290,6 +266,28 @@ class UniverseCompiler:
                     )
                 ],
             ) from exc.__cause__
+        self._log_stage(CompilationStage.LEVELS)
+        try:
+            level_bundle = self._stage_7_compile_levels(
+                raw,
+                experiment_dir,
+                substrates=substrates,
+                compiled_vfs_profiles=shared_profiles,
+                effect_metadata=compiled_effect_catalog,
+                config_hash=config_hash,
+                config_mtime=declarations.config_mtime,
+                provenance_id=provenance_id,
+                temporal_supported=temporal_supported,
+                checked=checked,
+            )
+        except (CircularDependencyError, TypeCheckError) as exc:
+            raise self._vfs_domain_compilation_error(
+                CompilationStage.LEVELS.label,
+                ErrorCode.VFS_LEVEL_COMPILE,
+                experiment_dir / "levels",
+                exc,
+            ) from exc
+
         self._log_stage(CompilationStage.EMIT)
         if use_cache:
             current = DeclarationStore.discover(experiment_dir)
@@ -647,6 +645,7 @@ class UniverseCompiler:
             source_map=raw.source_map,
             checked=level_expressions,
             commands=level_commands,
+            catalog=effect_metadata,
         )
         terminal_program = lower_terminals(level, level_expressions)
         spawn_program = (

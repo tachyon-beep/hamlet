@@ -99,6 +99,7 @@ __all__ = [
     "SpellingError",
     "Symbol",
     "SymbolKind",
+    "action_write_context",
     "expression_sources",
     "inline_expression_reads",
 ]
@@ -143,8 +144,7 @@ class Symbol:
     world value, ``agent_id`` an agent row); None for item state or a local.
     ``stored`` says the value lives in registry storage (a write-free engine
     name such as ``tick`` is stored; ``agent_id`` and the locals are bound per evaluation).
-    ``own_row`` marks an affordance-scope variable read inside one affordance's pipeline:
-    the read is that affordance's row, one value per world.
+    ``own_row`` marks a read of one bound affordance's row, one value per world.
     """
 
     kind: SymbolKind
@@ -207,8 +207,7 @@ class ReadContext:
     locals: Mapping[str, str]
     carries: frozenset[str]
     draw_rows: str
-    #: An affordance's own pipeline (its commands, ``available_when`` and ``requires``): a bare
-    #: affordance-scope read there is the row of the affordance being evaluated.
+    #: An affordance's pipeline or a source-bound action write reads the bound row by bare name.
     affordance_row: bool
 
     def with_item(self, item: ItemBinding | None) -> ReadContext:
@@ -283,6 +282,16 @@ TRANSITION_RULE = replace(
 (``acted``, ``interacted``, ``completed``). A rule before the interaction phase reads no
 interaction of this step yet. A rule may reduce over this world's agents (``sum_over``); the
 compiler admits that only where the rule's target is global or affordance scope."""
+_SOURCE_ACTION_WRITE = replace(TRANSITION_WRITE, label="a source-bound action write", affordance_row=True)
+
+
+def action_write_context(*, source_bound: bool) -> ReadContext:
+    """With a declared source, both operands can read a single affordance row per world."""
+    if source_bound:
+        return _SOURCE_ACTION_WRITE
+    return TRANSITION_WRITE
+
+
 SPAWN_PREDICATE = ReadContext(
     label="an item spawn predicate",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
@@ -669,7 +678,8 @@ class Namespace:
         if symbol.scope == VariableScope.AFFORDANCE:
             refused += (
                 " An affordance-scope variable is one value per affordance: an affordance's own commands, "
-                "available_when and requires read it as that affordance's row, and a transition rule reads it row by row."
+                "available_when and requires read it as that affordance's row. An action write reads its declared "
+                "source_affordance row and a transition rule reads it row by row."
             )
         return refused
 

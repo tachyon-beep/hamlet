@@ -272,7 +272,8 @@ from townlet.world.expression.checked import Expr, Origin
 # 1.97 preserves source and ordering evidence and binds the corrected VFS
 # read timing and independent command draws. Rebuild older plans from source.
 # 1.98 binds world interaction layouts, event order, reward delivery and checked measurement expressions.
-COMPILED_SCHEMA_VERSION = "1.98"
+# 1.99 binds independent command branches, bounded delivery and source-row transition reads.
+COMPILED_SCHEMA_VERSION = "1.99"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -843,6 +844,18 @@ class CompiledUniverse:
             None if effect_metadata is None else _serialize_effect_catalog(effect_metadata, effect_commands),
             field_name="compiled_effect_catalog",
         )
+        compiled_effect_catalog = effects_compiler.lower_catalog(
+            effect_metadata,
+            effects_compiler.build_symbols(
+                collections=declarations.groups.collections,
+                variables=pack_registry_variables(declarations),
+                compiled_vfs_profiles=compiled_vfs_profiles,
+                expressions=sources,
+                time_enabled=time_enabled,
+            ),
+            effect_expressions,
+            effect_commands,
+        )
         action_compiler = ActionCompiler()
         observation_compiler = ObservationCompiler()
         all_levels: dict[str, CompiledUniverse.LevelMetadata] = {}
@@ -993,6 +1006,7 @@ class CompiledUniverse:
                     source_map=source_map,
                     checked=level_expressions,
                     commands=level_commands,
+                    catalog=compiled_effect_catalog,
                 ),
                 terminal_program=terminal_program,
                 legality_program=legality_program,
@@ -1057,18 +1071,7 @@ class CompiledUniverse:
             _vfs_evaluation_marks=evaluation_marks,
             experiment_dir=experiment_dir,
             _all_levels=all_levels,
-            _compiled_effect_catalog=effects_compiler.lower_catalog(
-                effect_metadata,
-                effects_compiler.build_symbols(
-                    collections=declarations.groups.collections,
-                    variables=pack_registry_variables(declarations),
-                    compiled_vfs_profiles=compiled_vfs_profiles,
-                    expressions=sources,
-                    time_enabled=time_enabled,
-                ),
-                effect_expressions,
-                effect_commands,
-            ),
+            _compiled_effect_catalog=compiled_effect_catalog,
         )
         _validate_compiled_product_hashes(compiled)
         _require_declaration_origins(source_map, payload, None)

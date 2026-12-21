@@ -415,25 +415,33 @@ it again at delivery. Preserve cancellation, order and the intended
 instance across supported saves. Slot reuse must never redirect it.
 See the [current command limits](../../docs/architecture/UAC.md#55-values-at-request-and-delivery).
 
-**What a parallel branch can observe.** Start with two distinct
-variables. Let the first branch change one and the second copy it into
-the other. [Execution](../../src/townlet/effects/executor.py#L680-L683)
-currently follows branch order. Reverse the branches and compare the
-copy. Writing the same variable directly in both branches is already
-[rejected](../../src/townlet/effects/compiler.py#L503-L541). Repeat via
-an immediate spawn hook, then via a scheduled command. Establish which
-indirect mutations share a conflict check and when they become visible.
-Preserve explicit sequential commands where order is intended.
+**Approved semantics.** With x initially zero, the parallel pair
+x ← 1 and y ← x leaves y at zero in either order. The same ordered list
+leaves y at one. Include reads in synchronous hooks. Reject two writes
+to x even if one is an immediate hook. Let authors compute independent
+values then explicitly combine them in a single later VFS write.
+A zero-delay assignment to x follows the immediate assignment, whatever
+their declaration order. Two live assignments due together execute in
+enqueue order. Changing a delay expression's input in a sibling cannot
+change its due tick. See [the approved repairs](vfs-remediation.md#five-approved-repairs).
+
+**Regression cases.** At `027b471b57b`, reversing the branches changed
+the copy. Only direct collisions were checked. Repeat the comparison
+through a spawn hook, a replacement's interrupt hook, a nested branch
+and a scheduled command. Check the [linked mutations](../../src/townlet/effects/parallel.py)
+on fresh compilation and reload. Preserve explicit sequential commands
+where order is intended.
 
 **How much can run in one tick?** The compiler checks [unconditional
-spawn cycles](../../docs/config-schemas/effects.md#L1113-L1128). There is
-a cascade depth limit of 10 and [scheduler limits](../../src/townlet/effects/scheduler.py#L60-L70)
+spawn cycles](../../src/townlet/universe/validation/spawn_cycles.py). There is
+a cascade depth limit of 10 and [scheduler limits](../../src/townlet/effects/scheduler.py)
 of 1,000 ticks of delay and 10,000 pending entries per world. A delay
 carries its spawn depth. A pending count alone does not bound total
 work as [draining](../../src/townlet/effects/delayed.py#L143-L165)
-frees queue space. Account for branches scheduling several due jobs,
-reapplication hooks and cancelled subjects. Establish a finite work
-bound or diagnose exhaustion with the world, tick and command chain.
+frees queue space. Charge the [100,000-unit execution limit](../../docs/config-schemas/effects.md#delayed-work)
+across both drains, including reapplication hooks and delivered blocks
+whose subjects were cancelled. Diagnose exhaustion with the world,
+tick and command chain.
 Do not publish a partial step as complete.
 
 ## What belongs in the recovery decision

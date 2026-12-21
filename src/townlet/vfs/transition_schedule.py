@@ -262,7 +262,7 @@ def lower_transition_schedule(
     phase_graph = TransitionPhaseGraph.default()
     # The occupancy-aware compiler is a superset of the plain action-writes
     # compiler: actions without a source_affordance compile identically, and
-    # actions WITH one get their claim writes bound to the affordance's registry
+    # actions WITH one get their reads and writes bound to the affordance's registry
     # row. The id order below is the registry's affordance-scope row order
     # (build_affordance_metadata enumerates the same sequence).
     affordance_ids = tuple(aff.name for aff in level.affordances.affordances)

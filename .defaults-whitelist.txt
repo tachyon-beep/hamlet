@@ -31,7 +31,6 @@ src/townlet/effects/collections.py::::resolve_collection:DEF001
 # Convert literals and tensor rows, choose live worlds, apply write masks,
 # shape a sample and route delayed work by scope. An isolated expression
 # context without a registry uses the CPU.
-src/townlet/effects/compiler.py::CommandCompiler::_compile_command::expr:ASG002
 src/townlet/effects/context.py::ExecutionContext::set_path::write_value:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_execute_sample::sample_count:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_execute_sample::result:ASG002
@@ -55,6 +54,8 @@ src/townlet/effects/manager.py::EffectManager::_despawn_effect:DEF001
 # Lowering fills addresses for stochastic operands. Each unsampled command
 # starts with its own empty table, rebuilt on load from the checked program.
 src/townlet/effects/schema.py::CommandNode::::draw_sites:CALL003
+# Derived sibling snapshot paths use no storage on commands outside a parallel group.
+src/townlet/effects/schema.py::CommandNode::::parallel_reads:CALL003
 
 # Empty scheduler queues and context, optional owner and effect identifiers,
 # and the current tick for relative scheduling. Delay itself is required.
@@ -98,6 +99,9 @@ src/townlet/universe/dto/action_metadata.py::RuntimeAction::::writes:CALL003
 # catalogs and conditional reward gates folded at compile time.
 src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_catalog::suffix:ASG002
 src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_interactions::item_catalog:ASG002
+# Standalone interaction compilation has no effect catalog. A parallel
+# reference to a missing hook is an error, never an assumed empty hook.
+src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_interactions:DEF001
 src/townlet/universe/compilers/rewards.py::_Lowering::refuse:DEF001
 src/townlet/universe/compilers/rewards.py::_Lowering::term::gate:ASG002
 

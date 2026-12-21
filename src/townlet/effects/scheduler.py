@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any, Never
+
+if TYPE_CHECKING:
+    from townlet.effects.schema import CommandNode
 
 MAX_DELAY_TICKS = 1000
 MAX_SCHEDULED_ITEMS = 10000
+# A fail-closed execution limit, independent of queue occupancy and authored admission.
+MAX_WORK_PER_WORLD_TICK = 100_000
 
 type EffectInstanceId = tuple[str, int]  # world ID, successful spawn ordinal within that world
 
@@ -35,6 +40,44 @@ class Scheduler:
         self.current_tick: int = 0
         self.pending: dict[int, list[ScheduledItem]] = {}
         self._pending_by_world: Counter[int] = Counter()
+        self._work_tick: dict[int, int] = {}
+        self._work_by_world: dict[int, int] = {}
+        self._failure: str | None = None
+
+    def abort(self, message: str) -> Never:
+        """A failed tick can only be discarded. Later drains must never complete it."""
+        self._failure = message
+        raise RuntimeError(message)
+
+    def charge(
+        self,
+        world: int,
+        tick: int,
+        operation: str,
+        chain: Sequence[CommandNode],
+        scheduled_at: tuple[int, ...] | None,
+    ) -> None:
+        """Count performed work, including work later cancelled or rolled back.
+
+        Actions run before the scheduler advances, so charge their actual tick.
+        Both drains and all immediate lifecycle hooks share this counter.
+        """
+        if self._failure is not None:
+            raise RuntimeError(self._failure)
+        if self._work_tick.get(world) != tick:
+            self._work_tick[world] = tick
+            self._work_by_world[world] = 0
+        self._work_by_world[world] += 1
+        if self._work_by_world[world] > MAX_WORK_PER_WORLD_TICK:
+            path = [f"delay at tick {instant}" for instant in scheduled_at or ()]
+            for command in chain:
+                names = (command.type.value, command.effect_id, command.item_type, command.path, command.sample_store_path)
+                path.append(" ".join(name for name in names if name))
+            path.append(operation)
+            self.abort(
+                f"Command work limit {MAX_WORK_PER_WORLD_TICK} exceeded in world {world} at tick {tick}. "
+                f"Command chain: {' -> '.join(path)}"
+            )
 
     def restore_pending(self, pending: dict[int, list[ScheduledItem]]) -> None:
         """Restore the queue and its per-world capacity after rollback or a behavior branch."""
@@ -63,11 +106,17 @@ class Scheduler:
         if delay_ticks > MAX_DELAY_TICKS:
             raise ValueError(f"delay_ticks {delay_ticks} exceeds cap {MAX_DELAY_TICKS}")
 
-        if self._pending_by_world[world] >= MAX_SCHEDULED_ITEMS:
-            raise RuntimeError(f"Scheduling rejected: pending items in world {world} would exceed cap {MAX_SCHEDULED_ITEMS}")
-
         anchor = self.current_tick if base_tick is None else base_tick
         due = anchor + delay_ticks
+        if self._pending_by_world[world] >= MAX_SCHEDULED_ITEMS:
+            chain = []
+            if context_overrides is not None and "scheduled_at" in context_overrides:
+                chain.extend(f"delay at tick {tick}" for tick in context_overrides["scheduled_at"])
+            chain.append(f"schedule for tick {due}")
+            raise RuntimeError(
+                f"Scheduling rejected at tick {anchor}. Pending items in world {world} would exceed cap {MAX_SCHEDULED_ITEMS}. "
+                f"Command chain: {' -> '.join(chain)}"
+            )
         item = ScheduledItem(
             world=world,
             due_tick=due,
@@ -90,7 +139,17 @@ class Scheduler:
 
     def drain_due(self) -> list[ScheduledItem]:
         """Return and remove items due at current_tick."""
-        items = self.pending.pop(self.current_tick, [])
+        if self._failure is not None:
+            raise RuntimeError(self._failure)
+        # Charge on handoff so a batch waiting in the dispatcher stays counted.
+        # A sibling might invalidate the owner before delivery. Binding and
+        # checking even that skipped block still takes work.
+        items = self.pending.get(self.current_tick)
+        if items is None:
+            return []
+        for item in items:
+            self.charge(item.world, self.current_tick, "deliver delay", (), item.context_overrides.get("scheduled_at"))
+        del self.pending[self.current_tick]
         for item in items:
             self._pending_by_world[item.world] -= 1
         return items
@@ -137,4 +196,7 @@ class Scheduler:
         """Clear all pending items and reset the clock."""
         self.pending.clear()
         self._pending_by_world.clear()
+        self._work_by_world.clear()
+        self._failure = None
+        self._work_tick.clear()
         self.current_tick = current_tick

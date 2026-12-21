@@ -113,6 +113,9 @@ class CommandNode:
 
     # Runtime-only operand addresses. Rebuilt from the checked programs on cache load.
     draw_sites: Mapping[str, str] = field(default_factory=dict, metadata={"identity": False})
+    # For each parallel branch, the VFS paths it reads that a sibling can write.
+    # Reconstructed with the linked hook graph, never trusted from a saved artifact.
+    parallel_reads: tuple[tuple[str, ...], ...] = field(default=(), metadata={"identity": False})
 
     def __post_init__(self) -> None:
         for name in ("then_commands", "else_commands", "body", "default_commands", "parallel_commands", "delay_commands"):

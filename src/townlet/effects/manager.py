@@ -163,8 +163,7 @@ class EffectManager:
         self.current_step = 0  # Track environment step
         self._admission_transaction_active = False
         self._interrupting: set[EffectInstanceId] = set()
-        # The effects whose on_spawn is running, outermost first: a cascade that reaches the
-        # depth limit is reported by the chain that reached it.
+        # The immediate lifecycle hooks whose spawn or interrupt is running, outermost first.
         self._spawn_chain: list[str] = []
         self.streams = streams
         self.world_ids = streams.world_ids
@@ -455,7 +454,7 @@ class EffectManager:
             for hook in contexts:
                 assert self.command_executor is not None
                 if hook.bound_item_is_live():
-                    self.command_executor.execute_commands(hooks, hook)
+                    self._run_cascade_hook(effect_id, hooks, hook)
 
     def _spawn_effect(
         self,
@@ -499,7 +498,7 @@ class EffectManager:
                 existing,
                 vfs_registry=vfs_registry,
                 item_manager=item_manager,
-                spawn_depth=spawn_depth,
+                spawn_depth=spawn_depth + 1,
                 spatial=spatial,
                 interrupt_reason="merged_by_effect" if merging else "replaced_by_effect",
                 # A merge can also be requested inside the expiring owner's final hook.
@@ -565,11 +564,15 @@ class EffectManager:
 
         if interrupt_context is not None and self.command_executor is not None:
             assert existing is not None
+            # A terminating conditional reapplication can nest on this same
+            # instance. Only its outermost hook releases the interrupt guard.
+            outermost = existing.instance_id not in self._interrupting
             self._interrupting.add(existing.instance_id)
             try:
-                self.command_executor.execute_commands(effect_def.on_interrupt, interrupt_context)
+                self._run_cascade_hook(effect_id, effect_def.on_interrupt, interrupt_context)
             finally:
-                self._interrupting.discard(existing.instance_id)
+                if outermost:
+                    self._interrupting.discard(existing.instance_id)
             if not interrupt_context.bound_item_is_live():
                 return None
         if merging:
@@ -594,18 +597,22 @@ class EffectManager:
         self._add_to_scope(active)
         if spawn_context is not None and effect_def.on_spawn and self.command_executor is not None:
             spawn_context.effect = active
-            self._spawn_chain.append(effect_id)
-            try:
-                self.command_executor.execute_commands(effect_def.on_spawn, spawn_context)
-            finally:
-                self._spawn_chain.pop()
+            self._run_cascade_hook(effect_id, effect_def.on_spawn, spawn_context)
             if not spawn_context.bound_item_is_live():
                 return None
 
         return active
 
+    def _run_cascade_hook(self, effect_id: str, commands: list[CommandNode], context: ExecutionContext) -> None:
+        assert self.command_executor is not None
+        self._spawn_chain.append(effect_id)
+        try:
+            self.command_executor.execute_commands(commands, context)
+        finally:
+            self._spawn_chain.pop()
+
     def spawn_chain(self) -> tuple[str, ...]:
-        """The effects whose on_spawn is running now, outermost first."""
+        """Immediate spawn and interrupt hooks, outermost first."""
         return tuple(self._spawn_chain)
 
     def _lifecycle_context(

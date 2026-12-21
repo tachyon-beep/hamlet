@@ -89,7 +89,7 @@ with an agent, three item groups and an affordance.
 | Seven token types, normalisation, identity checks and binding reports | Built | [Brain inputs](../config-schemas/brain.md), §5 |
 | Exposure per experiment, presence per observation | Built | q29, §4.4 |
 | Phase writes, progress, rules, bounds and single-holder claims | Built | [Transition schedule](../../src/townlet/vfs/transition_schedule.py), §6 |
-| Multiple holders on one offer | Slot operation exists. Typed declaration unverified. | [Occupancy claims](#64-occupancy-claims) |
+| Several places on one offer | Source-bound typed members and authored selection, pending execution checks. One agent per world. | [Occupancy claims](#64-occupancy-claims) |
 | Pure formulas, saved readings, history and reproducible sampling | Built | [Expression language](../config-schemas/expressions.md), §§3.5 and 7 |
 | In-world filtered reductions | Built for one agent | Group argument and general collection reductions pending, §10 |
 | Identity and exact resume | Built | [Schema hashes](../../src/townlet/vfs/schema_hashes.py), §8 |
@@ -271,7 +271,8 @@ cannot identify the participant through a controller change.
 Each affordance group declares the same ordered member schema. Descriptions may
 differ and each group supplies its own scalar initial values. The loader combines
 the repeated roster into **one registry column per member**, indexed in the level's
-affordance order. Occupancy claims (§6.4) and transition rules write these columns.
+affordance order. Transition rules and the writes of an action with a
+declared `source_affordance` can update these columns (§6.4).
 An affordance's own `available_when`, `requires` and commands can read its row.
 Hidden members may include integers. Only scalars can have distinct
 initial values across groups or be exposed. Exposed rows follow their
@@ -772,17 +773,32 @@ Under S1 a world has one agent, so
 claims never contend across worlds. A claim composition on any other
 scope, or in a rule, is refused.
 
-**Current coverage.** The [pack example](../../tests/test_townlet/unit/vfs/test_occupancy_wiring.py)
-covers `claim_if_free`. For `capacity_claim` the [operation](../../src/townlet/vfs/vtc.py#L1192-L1219)
+**Numeric slots.** The [pack example](../../tests/test_townlet/unit/vfs/test_occupancy_wiring.py)
+covers `claim_if_free`. For `capacity_claim` the [write compiler](../../src/townlet/vfs/vtc.py#L617)
 expects a slot axis after world and affordance. It uses the upper
 `clamp` endpoint as a nonnegative integer count within that width.
-The lower endpoint does not set a minimum. The [two-slot example](../../tests/test_townlet/unit/vfs/test_vtc_affordance_occupancy.py#L89-L112)
-supplies its own tensor. A [scalar column](../../src/townlet/vfs/registry.py#L570-L588)
-has no slot axis and a [row reference](../../src/townlet/vfs/vtc.py#L675-L705)
+The lower endpoint does not set a minimum. The count and payload must
+fit on compilation and reload. A [scalar column](../../src/townlet/vfs/registry.py#L570-L588)
+has no slot axis and a [row reference](../../src/townlet/vfs/vtc.py#L701)
 does not admit this composition. A numeric vector alone cannot guarantee
-world-local owners. [Check whether a pack can declare two typed
-holders](../../openspec/recovery/vfs-review.md#east-and-west) and where
-the compiler rejects an invalid capacity.
+world-local owners. Numeric values also retain their old numbers under
+a world permutation where typed references would be remapped.
+
+**Typed places.** Use [general typed storage and selection](../../openspec/recovery/vfs-review.md#east-and-west).
+An action's transition expressions and conditions can read its declared
+source's own row. An ordinary write can update that row in any action
+phase. The [worked example](../config-schemas/enabled_actions.md#selecting-a-place-once)
+selects once in phase 2 and writes the selected reference in phase 3.
+Separate physical width, the author's limit on this request and
+numeric value bounds. In a row with two places the author can select
+the first eligible empty place, bind the outcome once, update only
+that place and later release it independently. A repeat request can
+fail while the requester still holds a place. Expose the result to
+other VFS expressions so pay, effort and reporting can use that same
+decision. The author defines eligibility, tie-breaking, repeated
+admission, release and the consequences of refusal. The same operations
+must work for assigning processors and lending tools. Two places do
+not by themselves add another agent to a world.
 
 This illustrative custom action uses three phases. The pack would
 declare `ambulance_cost` as a global scalar and `occupied_by` as an

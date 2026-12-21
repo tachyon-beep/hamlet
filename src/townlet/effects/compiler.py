@@ -8,8 +8,10 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from townlet.config.effects_config import EffectScope
-from townlet.effects.catalog import DurationProgram
+from townlet.effects.catalog import DurationProgram, EffectCatalog
+from townlet.effects.collections import COLLECTION_RESOLVERS
 from townlet.effects.command_context import LET_TYPES, bind_loop_source, delay_body_context, let_names, loop_body_context, with_let
+from townlet.effects.parallel import parallel_reads
 from townlet.effects.schema import OBJECT_WRITES, CommandNode, CommandType
 from townlet.effects.sites import CommandSite, admits
 from townlet.identity import identity
@@ -31,7 +33,7 @@ from townlet.world.expression.proofs import calls_requiring
 from townlet.world.expression.references import ENTITY_NAMES, RESERVED_NAMES
 from townlet.world.expression.type_checker import TypeCheckError
 
-__all__ = ["CommandCompileError", "CommandCompiler"]
+__all__ = ["CommandCompileError", "CommandCompiler", "link_parallel"]
 
 _POSITION_OPERANDS = frozenset({"random", *ENTITY_NAMES})
 _REMOVAL_ORDER = "remove_item must be the last command in its list: the bound item leaves the world"
@@ -73,6 +75,44 @@ class CommandCompileError(TypeCheckError):
     def suffix(self) -> str:
         """``path`` as a source-map key suffix (``.then[1].do[0]``)."""
         return "".join(f".{segment}" for segment in self.path)
+
+
+def link_parallel(node: CommandNode, catalog: EffectCatalog | None, *, owner: str | None, item_bound: bool) -> CommandNode:
+    """Link all groups in one lowered command once the complete hook catalog is known."""
+
+    def visit(command: CommandNode, bound: bool, path: tuple[str, ...]) -> CommandNode:
+        updates: dict[str, Any] = {}
+
+        def children(nodes: Sequence[CommandNode], key: str, has_item: bool) -> tuple[CommandNode, ...]:
+            return tuple(visit(child, has_item, (*path, f"{key}[{index}]")) for index, child in enumerate(nodes))
+
+        binds_item = command.type == CommandType.SPAWN_ITEM
+        if command.type == CommandType.FOR_EACH and command.collection is not None:
+            binds_item = command.collection not in COLLECTION_RESOLVERS
+        for field, key in (
+            ("then_commands", "then"),
+            ("else_commands", "else"),
+            ("body", "do"),
+            ("default_commands", "default"),
+            ("delay_commands", "do"),
+        ):
+            nodes = getattr(command, field)
+            if nodes:
+                updates[field] = children(nodes, key, bound or binds_item)
+        if command.case_asts:
+            updates["case_asts"] = tuple(
+                (when, children(body, f"cases[{index}].do", bound)) for index, (when, body) in enumerate(command.case_asts)
+            )
+        if command.type == CommandType.PARALLEL:
+            branches = children(command.parallel_commands, "parallel", bound)
+            try:
+                reads = parallel_reads(branches, catalog, owner, bound)
+            except TypeCheckError as exc:
+                raise CommandCompileError(str(exc), path) from exc
+            updates.update(parallel_commands=branches, parallel_reads=reads)
+        return replace(command, **updates) if updates else command
+
+    return visit(node, item_bound, ())
 
 
 @dataclass(frozen=True)
@@ -221,6 +261,10 @@ class CommandCompiler:
 
     def compile_at(self, node: CommandNode, origin: str, binding: ReadContext) -> CommandNode:
         """Compile the command at ``origin`` under ``binding`` (``binding_after`` the command before it)."""
+        return link_parallel(self.lower_at(node, origin, binding), None, owner=None, item_bound=binding.item is not None)
+
+    def lower_at(self, node: CommandNode, origin: str, binding: ReadContext) -> CommandNode:
+        """Lower operands before linking. A hook can call a later definition or its own effect."""
         return self._compile_command(node, binding, origin, self._sites)
 
     def binding_after(self, node: CommandNode, binding: ReadContext, origin: str) -> ReadContext:
@@ -387,7 +431,7 @@ class CommandCompiler:
                         raise TypeCheckError("categorical probs must be a list")
                     ast_list = []
                     for idx, prob in enumerate(raw_val):
-                        expr = prob if isinstance(prob, str) else str(prob)
+                        expr = str(prob)
                         checked_expr = self._checked(expr, binding, f"{origin}.params.{name}[{idx}]")
                         if calls_requiring(checked_expr.ast, REQUIRES_RANDOM):
                             draws[f"probs[{idx}]"] = f"{sample_site}/probs/{idx}"
@@ -398,7 +442,7 @@ class CommandCompiler:
                     param_asts[name] = ast_list
                     continue
 
-                expr = raw_val if isinstance(raw_val, str) else str(raw_val)
+                expr = str(raw_val)
                 checked_expr = self._checked(expr, binding, f"{origin}.params.{name}")
                 if calls_requiring(checked_expr.ast, REQUIRES_RANDOM):
                     draws[name] = f"{sample_site}/{name}"
@@ -505,42 +549,7 @@ class CommandCompiler:
             if not branches:
                 raise TypeCheckError("PARALLEL command requires at least one branch")
 
-            # Collect direct writes even in nested conditional branches.
-            # One spelling per reference, so two branches writing one target spell it alike.
-            def collect_writes(cmd: CommandNode) -> set[str]:
-                writes: set[str] = set()
-                if cmd.type in {CommandType.MODIFY, CommandType.SAMPLE}:
-                    if target := cmd.path or cmd.sample_store_path:
-                        writes.add(target)
-                if cmd.type in {CommandType.INSERT, CommandType.DISCARD} and cmd.collection:
-                    writes.add("collection:" + cmd.collection.removeprefix("self.").removeprefix("item."))
-                if cmd.type in {CommandType.PLACE, CommandType.ATTACH, CommandType.UNPLACE, CommandType.REMOVE_ITEM}:
-                    writes.add("item position")
-                for _, case in cmd.cases:
-                    for child in case:
-                        writes.update(collect_writes(child))
-                # Recurse into nested blocks
-                for seq in (
-                    cmd.then_commands or [],
-                    cmd.else_commands or [],
-                    cmd.body or [],
-                    cmd.default_commands or [],
-                    cmd.parallel_commands or [],
-                ):
-                    for sub in seq:
-                        writes.update(collect_writes(sub))
-                return writes
-
-            branch_writes = [collect_writes(bc) for bc in branches]
-            # Detect conflicts
-            seen: set[str] = set()
-            for writes in branch_writes:
-                overlap = seen.intersection(writes)
-                if overlap:
-                    raise TypeCheckError(f"PARALLEL branches write the same targets: {sorted(overlap)}")
-                seen.update(writes)
-
-            # Compile branches
+            # link_parallel checks the compiled operands and all synchronous hooks.
             return replace(
                 node,
                 parallel_commands=[

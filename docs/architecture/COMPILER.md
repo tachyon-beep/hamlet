@@ -193,10 +193,18 @@ the destination has the required storage axes. For [occupancy claims](VFS.md#64-
 the [operation](../../src/townlet/vfs/vtc.py#L1192) needs an additional
 slot axis. A scalar affordance member has only world and affordance
 axes. The [reference validator](../../src/townlet/vfs/vtc.py#L675) also
-restricts composition. Establish the complete path from a declaration
-to two typed holders before promising that capability. Diagnose a
-statically incompatible target at its use. Keep checks for live
+restricts composition. Require the same slot, payload and count proof at
+the authored write on fresh compilation and on reconstruction. An empty
+action mask cannot make an invalid write valid. Keep checks for live
 availability, selected rows and command results at execution.
+
+For [independent commands](UAC.md#independent-branches), follow the
+possible lifecycle calls of every branch to their immediate reads and
+mutations. Include resource admission, implicit removals and aliasing.
+Report both conflicting paths. Analyse enqueue inputs separately from
+the command list that will execute on delivery. Reject provably
+unconditional same-tick cycles. Keep runtime limits for data-dependent
+paths and fan-out.
 
 **Domain errors are run-time, and per world.** The checker cannot know that `log(x)` will meet a
 non-positive `x`. Evaluation is eager: an out-of-domain operation marks only its own world's lane,

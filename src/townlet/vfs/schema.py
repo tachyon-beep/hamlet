@@ -447,7 +447,10 @@ class WriteSpec(BaseModel):
     priority: WritePriority = Field(description="Non-negative ordering key within the transition phase")
 
     clamp: WriteClamp | None = Field(
-        description="Optional inclusive post-write bounds. Pass None when no clamp applies.",
+        description=(
+            "Inclusive post-write bounds, or null when unbounded. For capacity_claim the high endpoint instead "
+            "declares a required integer slot count from zero through the target's first element dimension."
+        ),
     )
 
     telemetry_label: str = Field(

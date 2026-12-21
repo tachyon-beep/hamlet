@@ -15,9 +15,10 @@ if TYPE_CHECKING:
     from townlet.vfs.profiles import CompiledGlobalProfile, CompiledItemProfile
     from townlet.world.expression.checked import Expr
 
-# The same formula and profile have different meanings when a named read
-# switches from the last published value to its consumer's snapshot.
-EXPRESSION_SEMANTICS_VERSION = "consumer-snapshot-v1"
+# v2 includes the entry snapshot of parallel commands (including their
+# immediate hooks) and source-bound action reads. Gate resume and comparison
+# even when the declarations and random draw addresses are unchanged.
+EXPRESSION_SEMANTICS_VERSION = "consumer-snapshot-v2"
 
 
 def compute_variable_schema_hash(variables: Iterable[VariableDef], item_profiles: Mapping[str, CompiledItemProfile]) -> str:

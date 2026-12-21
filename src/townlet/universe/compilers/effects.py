@@ -14,7 +14,7 @@ from townlet.config.effects_config import CommandConfig, EffectsConfig, EffectSc
 from townlet.config.items_config import ItemsCatalogConfig
 from townlet.config.variables_config import VariableDeclaration
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
-from townlet.effects.compiler import CommandCompileError, CommandCompiler
+from townlet.effects.compiler import CommandCompileError, CommandCompiler, link_parallel
 from townlet.effects.programs import CompiledAffordance, CompiledItemType, CompiledObjectAction, ItemCatalogProgram, LevelInteractions
 from townlet.effects.schema import CommandNode
 from townlet.effects.sites import CommandSite
@@ -161,7 +161,7 @@ class EffectsCompiler:
                 for index, node in enumerate(commands[key]):
                     origin = f"{key}[{index}]"
                     try:
-                        program = compiler.compile_at(node, origin, binding)
+                        program = compiler.lower_at(node, origin, binding)
                         binding = compiler.binding_after(node, binding, origin)
                     except (TypeCheckError, ValueError) as exc:
                         suffix = exc.suffix if isinstance(exc, CommandCompileError) else ""
@@ -177,7 +177,21 @@ class EffectsCompiler:
                 on_despawn=programs["on_despawn"],
                 on_interrupt=programs["on_interrupt"],
             )
-        return EffectCatalog(effects=effects, max_active_effects=metadata.max_active_effects)
+        catalog = EffectCatalog(effects=effects, max_active_effects=metadata.max_active_effects)
+        # Resolve forward calls and conditional cycles only after every hook
+        # and duration has a checked, inlined program.
+        for position, effect in enumerate(effects.values()):
+            for hook in EFFECT_HOOKS:
+                commands_for_hook: list[CommandNode] = getattr(effect, hook)
+                for index, node in enumerate(commands_for_hook):
+                    try:
+                        commands_for_hook[index] = link_parallel(
+                            node, catalog, owner=effect.id, item_bound=effect.scope == EffectScope.ITEM.value
+                        )
+                    except CommandCompileError as exc:
+                        origin = f"{effect_key(position, hook)}[{index}]{exc.suffix}"
+                        raise EffectCompileError(effect.id, origin, f"Effect '{effect.id}' at {hook}[{index}]{exc.suffix}: {exc}") from exc
+        return catalog
 
     def lower_interactions(
         self,
@@ -190,6 +204,7 @@ class EffectsCompiler:
         source_map: SourceMap | None,
         checked: Mapping[str, Expr],
         commands: Mapping[str, tuple[CommandNode, ...]],
+        catalog: EffectCatalog | None = None,
     ) -> LevelInteractions:
         """Lower every checked pipeline once and keep nested refusals at their authored positions."""
         programs: dict[str, list[CommandNode]] = {}
@@ -206,7 +221,8 @@ class EffectsCompiler:
             for index, command in enumerate(commands[pipeline.location]):
                 suffix = ""
                 try:
-                    lowered.append(compiler.compile_at(command, f"{pipeline.location}[{index}]", binding))
+                    node = compiler.lower_at(command, f"{pipeline.location}[{index}]", binding)
+                    lowered.append(link_parallel(node, catalog, owner=None, item_bound=binding.item is not None))
                     binding = compiler.binding_after(command, binding, f"{pipeline.location}[{index}]")
                 except CommandCompileError as exc:
                     suffix = exc.suffix

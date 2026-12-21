@@ -8,6 +8,20 @@ with those decisions and the implementation at `2ce7dbc0e27`.
 The [recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes
 work needed for exit from later capabilities.
 
+### Five repairs after tracing commands and claims · 21 December 2026
+
+John [approved](OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation)
+bounded same-tick execution, destination and capacity checks, transitive
+conflict analysis, delivery ordering and a general VFS replacement for
+typed allocation. This changes the meaning of ordered reads between
+`parallel` siblings. Keep an ordinary list for deliberate sequencing.
+See [the implementation plan](../../openspec/recovery/vfs-remediation.md#five-approved-repairs).
+
+Compiled format 1.99 requires a rebuild. Consumer snapshot v2 changes
+expression identity, resume gates and comparison inputs. Source bindings
+also affect action and transition identity. Derived branch read sets are
+rebuilt from checked programs. The random draw domain is unchanged.
+
 ### Eight decisions after the audits · 21 December 2026
 
 John [accepted all eight recommendations](OPEN_QUESTIONS.md#decisions-from-the-three-audits)
@@ -26,7 +40,7 @@ preserve the recovery schedule and describe work still to implement.
   names the state available to each reader. [Schoolyard](../../openspec/recovery/schoolyard.md#two-requests-for-one-unit)
   extends the example to two requests and one delivery under an authored
   rule. [Two implementation questions](../../openspec/recovery/vfs-remediation.md#two-investigations-before-relying-on-these-operations)
-  remain about typed holders and indirect command writes.
+  about typed holders and indirect command writes led to the five repairs above.
 - The [recovery example](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
   links proposed training controls, candidate selection and observation.
   The [replay decision](OPEN_QUESTIONS.md#changing-lessons)

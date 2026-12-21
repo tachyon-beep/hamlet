@@ -291,8 +291,8 @@ use the [same snapshot](VFS.md#62-the-phase-graph-and-the-order-of-a-step)
 and commit together. Each later phase sees the earlier commit.
 A sequential command list sees its own earlier mutations. A custom
 action's `before_movement` writes commit **before** its command list.
-The list commits before `after_movement`. This [execution order](../../src/townlet/environment/vectorized_env.py#L1913-L1920)
-qualifies the broader wording in the [action schema](../../src/townlet/config/actions_config.py#L46-L50).
+The list commits before `after_movement`. See the [execution order](../../src/townlet/environment/vectorized_env.py#L1913-L1920)
+and [action schema](../../src/townlet/config/actions_config.py#L46-L50).
 The [named expression contract](../../openspec/changes/correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
 preserves that distinction for reusable formulas and stored answers.
 
@@ -441,15 +441,29 @@ and reported in the step. A denied admission rolls back its changes and
 random draw positions. [Subject disclosure](../config-schemas/effects.md#subject_disclosure-required)
 controls whether an observable effect identifies its visible subject.
 
-**Branch order.** The [compiler](../../src/townlet/effects/compiler.py#L503-L541)
-refuses overlapping direct writes in `parallel`, including writes it
-finds in nested conditionals. The [executor](../../src/townlet/effects/executor.py#L680-L683)
-visits branches in order. A second branch that writes a different
-variable can read the first branch's change. This differs from a rule
-phase snapshot. The direct check alone cannot establish that a spawned
-hook has no conflicting writes. [Indirect writes and total scheduled
-work](../../openspec/recovery/uac-review.md#follow-a-temporary-effect)
-need separate checks.
+#### Independent branches
+
+**Approved.** Each branch of `parallel` reads the state at group entry.
+Given x = 0, setting x to 1 and copying x into y yields x = 1, y = 0
+in either order. Inside a branch, an ordered list and its immediate
+hooks see their own prior changes. Nested groups take a fresh snapshot
+at their own entry. Ordinary lists remain sequential.
+
+Reject overlapping writes, including indirect effects, unless the
+author explicitly resolves them in VFS. For example, compute two bids
+in independent branches and use one authored selection and write after
+the group. No implicit winner may depend on branch traversal. A delay
+reads its ticks at enqueue. Its body runs separately at delivery, even
+for zero ticks. See [the five repairs](../../openspec/recovery/vfs-remediation.md#five-approved-repairs).
+
+The [branch analysis](../../src/townlet/effects/parallel.py) follows
+immediate lifecycle calls, including possible reapplication hooks. It
+refuses shared mutations and structural dependencies it cannot isolate,
+such as competing admissions that use one allocator. The
+[executor](../../src/townlet/effects/branch_reads.py) saves a prior
+value on first write only where another branch can read it. Nested
+hooks inherit these reads. Ordered delivery starts a new read context.
+See [the original failure cases](../../openspec/recovery/uac-review.md#follow-a-temporary-effect).
 
 In 0.2.1, [effect duration](../config-schemas/effects.md#duration) accepts a positive
 integer tick count or an expression. An admitted spawn evaluates the expression once in
@@ -679,8 +693,10 @@ Use its result for stock, pay and effort. Checking positive stock twice
 and then clamping it to zero could pay both workers. A previous holder
 can lose a new request. Today's [VFS claims](VFS.md#64-occupancy-claims)
 operate in a single-agent world. The `capacity_claim` operation uses
-the upper clamp endpoint as a slot count. A complete authoring path
-for several typed holders still needs investigation.
+the upper clamp endpoint as a slot count. A numeric slot lacks the
+reference guarantees required for several typed holders. The
+[two-place example](../config-schemas/enabled_actions.md#selecting-a-place-once)
+uses two reference members and an authored selection with one agent.
 
 **Target.** Separate physical slots from the limit the author
 sets for this decision. Bind the contenders and intended subject, use

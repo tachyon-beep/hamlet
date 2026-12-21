@@ -38,7 +38,9 @@ Every custom action also declares `commands`, a list in the
 [command language](effects.md#command-pipeline-language) shared by
 effects, affordances and item programs. Write `commands: []` for none.
 The list runs in the movement step in each world that took the action
-while live and legal. Each command sees earlier writes. Bounded variables
+while live and legal. The `before_movement` writes have already committed.
+Commands run in sequence. Sibling branches of `parallel` share their
+entry snapshot. Bounded variables
 are clamped when the list ends. `target` names the acting agent. There
 is no `self` or bound item on entry. A collection loop or the body of
 [`spawn_item`](effects.md#spawn_item-command) supplies an item binding.
@@ -167,6 +169,153 @@ actions:
 
 On a Grid2D substrate without diagonals or item actions that is four movement actions,
 INTERACT and these four custom actions. Ask the compiled `level.action_metadata` for ids and counts.
+
+### Selecting a place once
+
+An action's `source_affordance` binds the named affordance's row in the
+acting world. Its transition write values and conditions can read that row
+by bare member id. Ordinary writes to affordance members change only the
+bound row. This binding applies to `writes`, independently of the action's
+`when` and `commands`. Binding a row confers no movement, proximity check
+or interaction.
+
+For example, let a worker reserve up to two places at WORK. Add these
+members to **each affordance group** in `groups.yaml`, in the same order.
+Only WORK will change in this example. The group's `capacity: 1` counts
+instances of the offer. The two reference members supply its two places.
+
+```yaml
+- id: holder_a
+  type: agent_ref
+  lifetime: persistent
+  initial_value: null
+  expression: null
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+- id: holder_b
+  type: agent_ref
+  lifetime: persistent
+  initial_value: null
+  expression: null
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+- id: open_places
+  type: int
+  lifetime: episode
+  initial_value: 2
+  expression: null
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+```
+
+Add these two members to the **agent group**. At the start of each tick
+`selected_place` resets to −1 for no request. A request records 0 or 1
+for a grant and 2 for a refusal. `granted` exposes the decision to later
+rules and the drive.
+
+```yaml
+- id: selected_place
+  type: int
+  lifetime: tick
+  initial_value: -1
+  expression: null
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+- id: granted
+  type: bool
+  lifetime: tick
+  initial_value: false
+  expression: null
+  bounds: null
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
+```
+
+Append these entries to `actions.custom_actions`. Enable `RESERVE` and
+`RELEASE_A` in `level.enabled_actions.custom` on the desired level.
+Each eligible empty place scores 2. The final argument scores 1 for
+refusal. `argmax` chooses the first highest score. Each later write
+uses that one result.
+
+```yaml
+- name: RESERVE
+  description: Reserve the first open place at WORK
+  when: "true"
+  source_affordance: WORK
+  commands: []
+  writes:
+    - variable_id: selected_place
+      expression: >-
+        argmax(where(open_places >= 1 and is_null(holder_a), 2, 0),
+               where(open_places >= 2 and is_null(holder_b), 2, 0), 1)
+      condition: null
+      composition: overwrite
+      phase: resolve_affordance_access_and_occupancy
+      priority: 0
+      clamp: null
+      telemetry_label: select_place
+    - variable_id: holder_a
+      expression: "agent_id"
+      condition: "selected_place == 0"
+      composition: overwrite
+      phase: after_access
+      priority: 0
+      clamp: null
+      telemetry_label: assign_a
+    - variable_id: holder_b
+      expression: "agent_id"
+      condition: "selected_place == 1"
+      composition: overwrite
+      phase: after_access
+      priority: 0
+      clamp: null
+      telemetry_label: assign_b
+    - variable_id: granted
+      expression: "selected_place == 0 or selected_place == 1"
+      condition: null
+      composition: overwrite
+      phase: after_access
+      priority: 0
+      clamp: null
+      telemetry_label: record_grant
+- name: RELEASE_A
+  description: Clear only the first place at WORK
+  when: "true"
+  source_affordance: WORK
+  commands: []
+  writes:
+    - variable_id: holder_a
+      expression: "-1"
+      condition: "not is_null(holder_a)"
+      composition: overwrite
+      phase: after_access
+      priority: 0
+      clamp: null
+      telemetry_label: release_a
+```
+
+With both places open, three requests select 0, 1 and 2. The third
+request fails even though the worker holds both places. `RELEASE_A`
+preserves the second holder, and the next request can reuse the first
+place. `persistent` retains the typed holders through episode resets
+and remaps them when saved worlds change batch rows. Use `episode` for
+reservations that end with the episode.
+
+This example permits repeated reservations. To refuse repeats under
+the single-agent model, guard the selection with
+`is_null(holder_a) and is_null(holder_b)` and choose 2 otherwise.
+Changing `open_places` controls new admissions. The example leaves
+existing holders alone when the limit drops. Put any eviction, fee
+or payment in an explicit write or drive term.
 
 ### Occupancy writes (affordance contention)
 

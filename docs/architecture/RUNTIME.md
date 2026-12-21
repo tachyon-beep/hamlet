@@ -142,6 +142,8 @@ those about to finish. A completed world still occupies a physical row.
    sees an action write from the first phase. Rules and action writes
    within a phase read one snapshot. A later phase sees the committed
    result. An ordered command list has its own sequential reads.
+   [Independent branches](UAC.md#independent-branches) share entry
+   values and keep their own intermediate state private to each branch.
 5. Resolve interactions once. Among reachable candidates in declaration
    order, the first available **at entry** satisfying `requires` at resolution
    gets the attempt. No match means no target. Preserve the attempted
@@ -156,7 +158,12 @@ those about to finish. A completed world still occupies a physical row.
    and `after_tick`. Movement charges, prices, depletion and recovery
    exist only through authored rules, conditions or commands.
 7. For worlds live at entry, run due delayed commands, tick active
-   effects and drain zero-delay work they scheduled. The [commit](../../src/townlet/vfs/registry.py#L435)
+   effects and drain zero-delay work they scheduled. Within a due tick
+   keep enqueue order. New zero-delay children follow ready siblings.
+   Check subjects again at delivery. Account for cumulative work per
+   world across both drains, including reapplications and fan-out. On
+   exhaustion stop with the world, tick and call path before publishing
+   a step, training example or checkpoint. The [commit](../../src/townlet/vfs/registry.py#L435)
    bounds affected registry and item values before `after_effects`.
    Run `clamp_and_validate` and [bound items again](../../src/townlet/environment/vectorized_env.py#L1651).
 8. Publish the next integer tick to the registry. Age and expire items,

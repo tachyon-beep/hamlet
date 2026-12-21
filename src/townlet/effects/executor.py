@@ -11,6 +11,7 @@ import torch
 
 from townlet.config.effects_config import EffectScope
 from townlet.effects.admission import EffectAdmissionError
+from townlet.effects.branch_reads import BranchReads, active_branches, bind_branch_reads, remember_before_write
 from townlet.effects.catalog import DurationProgram
 from townlet.effects.collections import COLLECTION_RESOLVERS
 from townlet.effects.context import DepartedCollectionOwnerError, ExecutionContext
@@ -85,25 +86,25 @@ def _switch_operand(value: Any, device: torch.device) -> torch.Tensor | str:
 
 def _cascade_depth_message(context: ExecutionContext, effect_id: str | None) -> str:
     """Name the spawn chain that reached the cascade depth limit, its cycle, and the world."""
-    from townlet.effects.manager import EffectManager
+    from townlet.effects.manager import ActiveEffect, EffectManager
 
     chain: tuple[str, ...] = ()
     if isinstance(context.effect_manager, EffectManager):
         chain = context.effect_manager.spawn_chain()
+    if not chain and isinstance(context.effect, ActiveEffect):
+        # Delivery resumes the owner after the synchronous call stack has unwound.
+        chain = (context.effect.effect_id,)
     spawned = str(effect_id)
     path = (*chain, spawned)
     rendered = " -> ".join(f"`{name}`" for name in path)
     message = (
-        f"Effect cascade depth limit exceeded in world {context.world_row()}: spawning `{spawned}` at depth "
-        f"{context.spawn_depth} (limit {MAX_CASCADE_DEPTH}), on_spawn chain {rendered}."
+        f"Effect cascade depth limit exceeded in world {context.world_row()} at tick {context.current_tick}. "
+        f"Effect `{spawned}` at depth {context.spawn_depth} (limit {MAX_CASCADE_DEPTH}), lifecycle chain {rendered}."
     )
     if spawned in chain:
         start = len(chain) - 1 - chain[::-1].index(spawned)
         cycle = " -> ".join(f"`{name}`" for name in (*chain[start:], spawned))
-        message += (
-            f" The cycle {cycle} re-runs on_spawn every time its condition holds: delay an edge, "
-            "use reapply_policy merge or renew on a member, or make an edge's condition fail."
-        )
+        message += f" The cycle {cycle} needs a terminating condition or a policy that stops reapplication."
     return message
 
 
@@ -119,6 +120,7 @@ class CommandExecutor:
         # and its enclosing lists' (the compiler refuses any other read). Each value is
         # (expression type, [1] tensor).
         self._scopes: list[dict[str, tuple[str, torch.Tensor]]] = []
+        self._active_commands: list[CommandNode] = []
 
     def execute(self, command: CommandNode, context: ExecutionContext) -> None:
         """Execute single command, as a list of one.
@@ -139,8 +141,16 @@ class CommandExecutor:
             for command in commands:
                 if not context.bound_item_is_live():
                     break
-                self._preflight_command(command, context)
-                self._dispatch(command, context)
+                self._active_commands.append(command)
+                try:
+                    if context.scheduler is not None:
+                        context.scheduler.charge(
+                            context.world_row(), context.current_tick, "dispatch", self._active_commands, context.scheduled_at
+                        )
+                    self._preflight_command(command, context)
+                    self._dispatch(command, context)
+                finally:
+                    self._active_commands.pop()
         except DepartedCollectionOwnerError:
             # A sibling iteration removed self. End just the list that needs
             # its collection. Other live elements still get their own turn.
@@ -278,7 +288,7 @@ class CommandExecutor:
         if result.shape != original.shape:
             raise ValueError(f"MODIFY value shape {tuple(result.shape)} does not match target {tuple(original.shape)}")
 
-        # Set path to result
+        remember_before_write(context, command.path, original)
         context.set_path(command.path, result)
 
     def _execute_effect_command(self, command: CommandNode, context: ExecutionContext) -> None:
@@ -287,9 +297,10 @@ class CommandExecutor:
         if context.effect_manager is None:
             raise ValueError(f"effect_manager not set for {operation}")
         if context.spawn_depth >= MAX_CASCADE_DEPTH:
-            if command.type == CommandType.INTERRUPT_EFFECT:
-                raise RuntimeError(f"Effect cascade depth limit exceeded in world {context.world_row()} during {operation}")
-            raise RuntimeError(_cascade_depth_message(context, command.effect_id))
+            message = f"{_cascade_depth_message(context, command.effect_id)} Attempted {operation}."
+            if context.scheduler is not None:
+                context.scheduler.abort(message)
+            raise RuntimeError(message)
 
         # Resolve target index (evaluate expression if needed)
         target_value: str | int | None = command.target
@@ -437,13 +448,19 @@ class CommandExecutor:
             raise ValueError(f"spawn_item '{item_type}' requires a declared quantity")
 
         for target_world in context.live_worlds():
-            for _ in range(command.quantity):
+            for attempt in range(command.quantity):
                 # Each success body can move or remove its creator before
                 # the next attempt, including through another collection.
                 if not context.bound_item_is_live():
                     return
                 if not context.self_item_is_live() and command.position in ("self", "random"):
                     return
+                # Dispatch paid for the first attempt. A full arena may refuse
+                # every subsequent attempt without entering a success body.
+                if attempt and context.scheduler is not None:
+                    context.scheduler.charge(
+                        target_world, context.current_tick, "spawn attempt", self._active_commands, context.scheduled_at
+                    )
                 position = SpawnPosition(*self._position_source(command, context))
                 created = context.item_manager.spawn_item(
                     target_world,
@@ -560,6 +577,7 @@ class CommandExecutor:
         if not shape and target_tensor.dim() > 0:
             result = result.expand_as(target_tensor)
 
+        remember_before_write(context, command.sample_store_path, target_tensor)
         context.set_path(command.sample_store_path, result)
         return
 
@@ -678,9 +696,20 @@ class CommandExecutor:
         self._run_branch(command.default_commands or [], context, remaining_live, remaining)
 
     def _execute_parallel(self, command: CommandNode, context: ExecutionContext) -> None:
-        """Execute branches sequentially (logical parallel) with disjoint writes enforced at compile time."""
-        for branch in command.parallel_commands or []:
-            self._run_nested([branch], context)
+        """Disjoint writers can commit directly. Save only cells that siblings can observe."""
+        branches = command.parallel_commands
+        if len(command.parallel_reads) != len(branches):
+            raise ValueError("Parallel commands require a compiled read plan for each branch")
+        if not any(command.parallel_reads):
+            for branch in branches:
+                self._run_nested([branch], context)
+            return
+        watched = frozenset(path for paths in command.parallel_reads for path in paths)
+        parents = active_branches.get(())
+        saved: dict[tuple[str, int, int | None], torch.Tensor] = {}
+        for branch, reads in zip(branches, command.parallel_reads, strict=True):
+            with active_branches.set((*parents, BranchReads(watched, reads, saved))):
+                self._run_nested([branch], context)
 
     def _execute_delay(self, command: CommandNode, context: ExecutionContext) -> None:
         """Enqueue delayed commands via scheduler (if available)."""
@@ -841,6 +870,7 @@ class CommandExecutor:
                 read_context = read_context.with_item(ItemBinding.of_profile(profile))
                 values.update({f"item.{name}": value.unsqueeze(0) for name, value in context.read_item_state(item).items()})
                 bounds.update({f"item.{name}": bound for name, bound in registry.item_bounds[profile].items()})
+        bind_branch_reads(context, values)
         for name, counter in counters.items():
             values[name] = torch.tensor([counter], device=device, dtype=torch.float32)
         if lets:

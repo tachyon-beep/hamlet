@@ -23,6 +23,7 @@ from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap
 from townlet.universe.stages import CompilationStage
 from townlet.universe.validation.semantics import validate_resolved_training
+from townlet.universe.validation.spawn_cycles import validate_spawn_cycles
 from townlet.vfs.namespace import (
     ACTION_PREDICATE,
     AFFORDANCE_PIPELINE,
@@ -39,6 +40,7 @@ from townlet.vfs.namespace import (
     ItemBinding,
     Namespace,
     ReadContext,
+    action_write_context,
     profile_read_context,
 )
 from townlet.vfs.schema import VariableScope, variable_element_shape
@@ -334,6 +336,7 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
             bind(checked, action.when, key, ACTION_PREDICATE, level_ns, ErrorCode.LEGALITY_PREDICATE, "bool", None)
             if key in checked:
                 checked[f"actions:{action.name}:when"] = checked.pop(key)
+            write_context = action_write_context(source_bound=action.source_affordance is not None)
             for write_index, write in enumerate(action.writes):
                 for field in ("expression", "condition"):
                     text = getattr(write, field)
@@ -343,7 +346,7 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
                             checked,
                             text,
                             key,
-                            TRANSITION_WRITE,
+                            write_context,
                             level_ns,
                             ErrorCode.VTC_WRITE_TYPE,
                             "bool" if field == "condition" else None,
@@ -469,6 +472,7 @@ def resolve_expressions(raw: ParsedPack, source_map: SourceMap | None) -> Checke
     errors.check_and_raise()
     validate_resolved_training(raw, levels, errors)
     errors.check_and_raise()
+    validate_spawn_cycles(raw.effects, source_map, sites, indices)
     return CheckedExpressions(
         MappingProxyType(sites), MappingProxyType(levels), MappingProxyType(command_trees), MappingProxyType(pack_operands)
     )

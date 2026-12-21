@@ -35,8 +35,8 @@ class CustomActionConfig(StrictBaseModel):
     when: str = Field(min_length=1, description="Boolean legality expression in the acting agent's world. Use 'true' to always allow.")
     source_affordance: str | None = Field(
         description=(
-            "Affordance this action's occupancy writes target. Claim writes resolve to that "
-            "affordance's registry row. Use null when the action binds no affordance."
+            "Affordance row bound to this action's transition writes. Their expressions and conditions read "
+            "its members by bare id. Writes to those members affect only that row. Use null for no binding."
         ),
     )
     writes: list[WriteSpec] = Field(
@@ -46,7 +46,7 @@ class CustomActionConfig(StrictBaseModel):
         ...,
         description=(
             "Command list this action runs in the movement engine step, in each world where it "
-            "acted, committed as one unit before its writes. `[]` runs none."
+            "acted, after before_movement writes and before after_movement writes. `[]` runs none."
         ),
     )
 

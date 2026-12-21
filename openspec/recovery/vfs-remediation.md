@@ -15,7 +15,9 @@ source after [repairs 1–3](first-three-repairs.md) and [4–6](repairs-4-to-6.
 The [original assessment](GAP_ANALYSIS.md) describes `9febd1e72c8`.
 Findings here come from static inspection. No scenario below was run for
 this review. The linked examples and existing assertions clarify intent
-and conflicts. All work below is planned.
+and conflicts. The [five follow-up repairs](#five-approved-repairs)
+have a separate source status below. The original assessment describes
+the baseline.
 
 ## How to sequence the work
 
@@ -111,10 +113,59 @@ computed tensor writes and reading the affected offer from an effect.
 For C6 start with the [proposed exact membership contract](vfs-review.md#exact-membership-in-a-sparse-set).
 Keep this immutable lookup distinct from a live collection.
 
+### Five approved repairs
+
+John approved the following work after the investigation at
+`027b471b57b`. These repairs address the two questions below and are
+separate from R1–R6. [Architecture decision](../../docs/architecture/OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation).
+
+1. **P0 · Bound execution.** Count every immediate lifecycle edge,
+   including reapplication. Reject provable unconditional cycles.
+   A live merge whose interrupt hook schedules itself at delay zero
+   can otherwise run forever with one outstanding job. Limit cumulative
+   work per world and tick across both drains, including work already
+   removed from the pending queue. Diagnose exhaustion with the world,
+   tick and chain. Never publish an incomplete step.
+2. **P1 · Validate claims.** At compilation and reload require a slot
+   axis and a payload that fits it. Require an explicit integral count
+   in [0, width]. Report the offending write before execution even for
+   an inactive action. Preserve zero as a no-op. Numeric vectors alone
+   do not prove holder locality.
+3. **P1 · Analyse independent branches.** Bind reachable reads and
+   mutations through immediate spawn, interruption, reapplication,
+   object removal and resource admission. Diagnose conflicting paths
+   together. Read one entry snapshot across siblings. Preserve ordered
+   commands within a branch. Resolve contention by authoring one
+   VFS decision and committing its result once.
+4. **P1 · Separate scheduling and delivery.** Evaluate delay length
+   on enqueue. Deliver live work in due-tick and enqueue order. Append
+   new zero-delay work behind ready siblings. Skip cancelled owners.
+   Preserve the phase order around movement and effects. See the
+   [command examples](uac-review.md#follow-a-temporary-effect).
+5. **P2 · Compose typed allocation.** Demonstrate a [two-place
+   request](vfs-review.md#east-and-west) from a pack through reload,
+   world remapping, grant, refusal, selective release and reuse.
+   Keep width, live limits and numeric bounds independent. Preserve
+   existing numeric payload capabilities until equivalent composition
+   exists. No Python policy for repeat admission, payment or ties.
+
+**Source status, pending execution checks.** The [scheduler](../../src/townlet/effects/scheduler.py)
+charges command dispatch, extra creation attempts and delivery handoffs
+against a technical limit of 100,000 per world per tick. The
+[compiler](../../src/townlet/effects/parallel.py) follows immediate calls
+and refuses potential overlap when a structural dependency cannot be
+isolated. The [runtime](../../src/townlet/effects/branch_reads.py) saves
+entry values on first mutation. Delay bodies begin a separate delivery.
+The [transition compiler](../../src/townlet/vfs/vtc.py) checks numeric
+slot width and count. The [two-place example](../../docs/config-schemas/enabled_actions.md#selecting-a-place-once)
+uses source-bound ordinary writes to two reference members. Verify
+fresh compilation, reload, order reversal, cancellation, independent
+worlds and resume before treating these paths as established.
+
 ### Two investigations before relying on these operations
 
-These are coverage questions from source inspection, separate from the
-six risks above. Neither establishes a reproduced pack failure.
+These are the original questions. The source review established the
+gaps above. Execution evidence belongs with each implementation.
 
 1. **Can a pack declare two typed holders?** Follow [`capacity_claim`](../../docs/architecture/VFS.md#64-occupancy-claims)
    from a group through validation, allocation, execution and reload.

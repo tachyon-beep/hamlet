@@ -375,6 +375,23 @@ benchmarks and alternative implementations are illustrative.
 | Execution · q34, q36, q45, q47, q51, q55 | [Preserve episode continuation](../../openspec/recovery/execution-review.md#decisions-from-this-review). The wider design includes completed-tick saves, continuing worlds, typed external events, trial sets and validation selection. A continuing world can advance a reward ramp by ticks or VFS-defined events. Keep fixed terms, rescoring evidence and an independent progress measure. A developer must be able to continue training through their own plugin. |
 | Visualisation | [Six decisions](../../openspec/recovery/visualisation-review.md#decisions-from-this-review) cover following real training, separate human demonstrations, restricted standalone replay, spatial exploration, frozen-brain questions and authored sensors. [Recovery scope](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff) identifies the subset due before exit. |
 
+### Independent branches and bounded allocation
+
+**Accepted after the implementation review, 21 December 2026.** John
+approved [all five repairs](../../openspec/recovery/vfs-remediation.md#five-approved-repairs).
+An ordinary list expresses sequence. Every branch of `parallel` starts
+from the same entry state, including reads in immediate hooks. Siblings
+cannot implicitly settle conflicts by executing first. Require disjoint
+mutations or one explicit authored resolution. Scheduling happens now,
+delivery has its own order and live inputs. Bound work even when one
+job can keep scheduling its successor in the same tick.
+
+Preserve first-free selection, typed world-local holders, a result per
+attempt and selective release as general [VFS operations](VFS.md#64-occupancy-claims).
+The author supplies capacity policy, eligibility, repeat handling,
+allocation order and consequences. A technical limit can stop a run.
+It cannot choose the experiment's winner or discard excess work silently.
+
 ### Clocks and dates
 
 **Owner clarification, 21 December 2026 · q10, q32, q46 and q62.**

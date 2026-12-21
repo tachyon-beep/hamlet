@@ -23,6 +23,7 @@ from townlet.vfs.namespace import (
     ReadContext,
     SpellingError,
     Symbol,
+    action_write_context,
     bind_expression_reuse,
     bind_reads,
     expression_sources,
@@ -118,6 +119,8 @@ class CompiledVTCActionWrite:
     """The write's index in its action's authored ``writes``: where a diagnostic locates it."""
     authored_expression: Expr
     authored_condition_ast: ASTNode | None
+    source_reads: tuple[Symbol, ...] = field(metadata={"identity": False})
+    """The source-row symbols needed by either operand, derived from the checked expressions."""
     draw_site: str | None
     """``action:<name>:<write index>`` when the expression or condition draws (``random_draws``); else None."""
 
@@ -525,7 +528,7 @@ def _write_shape_refusal(
     """Why a write's expression or condition has a shape its target's scope cannot hold, or None.
 
     Runs after the type check: the type proves the payload, this proves the axes, so
-    an affordance read into an agent row, or an agent value into a global target,
+    an unbound affordance read into an agent row, or an agent value into a global target,
     refuses here instead of failing (or broadcasting by coincidence) at step.
     """
     checks = [("expression", expression_expr, expression, admitted_expression)]
@@ -611,6 +614,28 @@ def _agent_target_reduction_refusal(
     return None
 
 
+def _claim_payload_refusal(write: WriteSpec, target: VTCWriteTarget, expression_ast: ASTNode, prefix: str) -> str | None:
+    """Prove the slot and claimant shapes before any world or action mask exists."""
+    if write.composition not in AFFORDANCE_OCCUPANCY_COMPOSITIONS:
+        return None
+    payload = target.shape
+    site = f"{prefix} uses {write.composition} on '{write.variable_id}'"
+    if write.composition == "capacity_claim":
+        if not payload:
+            return f"{site}, a {target.type} with no slot axis. Declare a slot width or use claim_if_free for a single holder."
+        width, payload = payload[0], payload[1:]
+        if write.clamp is None:
+            return f"{site} without a slot count. Supply a clamp high endpoint from 0 through {width}."
+        high = write.clamp[1]
+        if not 0 <= high <= width or high != int(high):
+            return f"{site} with count {high}. The clamp high endpoint must be a non-negative integer within the slot width {width}."
+    # The only supported expression is a scalar per world. The executor can
+    # expand a constant over a multi-element payload, never a varying value.
+    if payload and not is_constant(expression_ast):
+        return f"{site} with payload shape {payload}. Only a constant can fill multiple elements of a single claim."
+    return None
+
+
 def _element_payload_refusal(
     *, expression_ast: ASTNode, expression: str, target_id: str, target_type: str, composition: str, prefix: str
 ) -> str | None:
@@ -674,8 +699,7 @@ def _compose_candidate(
 
 REFERENCE_WRITE_COMPOSITIONS = frozenset({"overwrite", "claim_if_free"})
 """How a write into an ``agent_ref``/``item_ref`` may compose: by replacing the row (an occupancy
-claim replaces it with the claimant when free). Every other composition does arithmetic or
-ordering on a row index."""
+claim replaces it with the claimant when free). A reference has one row index and no slot axis."""
 
 
 def _exact_integer_clamp(clamp: tuple[float, float]) -> bool:
@@ -698,6 +722,11 @@ def _write_type_refusal(
     prefix: str,
 ) -> str | None:
     """Why a write's expression or condition cannot type-check against its target, or None."""
+    if target_type in BATCH_ROW_REFERENCE_TYPES and composition == "capacity_claim":
+        return (
+            f"{prefix} uses capacity_claim on {target_type} '{target_id}', a single reference with no slot axis. "
+            "Use claim_if_free for one place or select among typed members and overwrite the chosen one."
+        )
     if target_type in BATCH_ROW_REFERENCE_TYPES and composition not in REFERENCE_WRITE_COMPOSITIONS:
         return (
             f"{prefix} composes '{composition}' into {target_type} '{target_id}'. A reference names a row; arithmetic "
@@ -1028,20 +1057,11 @@ class VTCActionWriteProgram:
                     value=effect.expression_value,
                     mask=cells,
                     site=f"action {write.action_name} {write.telemetry_label} {write.composition} write to {write.variable_id}",
-                    compose=functools.partial(self._compose_effect, effect),
+                    compose=functools.partial(self._compose_effect, effect, cells),
                     rule_id=None,
                 )
             )
         return writes, attempted, written
-
-    def _compose_effect(self, effect: _VTCActionWriteEffect, value: torch.Tensor, priority_state: dict[str, torch.Tensor]) -> torch.Tensor:
-        return self._apply_composed_write(
-            write=effect.write,
-            phase_value=value,
-            expression_value=effect.expression_value,
-            write_mask=effect.write_mask,
-            priority_state=priority_state,
-        )
 
     def _iter_phase_groups(self) -> list[tuple[CompiledVTCActionWrite, ...]]:
         phase_groups: list[tuple[CompiledVTCActionWrite, ...]] = []
@@ -1100,6 +1120,12 @@ class VTCActionWriteProgram:
                 raise KeyError(f"VTC action write targets unknown VFS variable '{write.variable_id}'")
 
             target_snapshot = phase_snapshot[write.variable_id]
+            # Bind views of just the columns this write reads. Two actions in one phase may
+            # use the same member name on different offers. Both read the entry snapshot.
+            for symbol in write.source_reads:
+                assert write.affordance_index is not None
+                row = phase_snapshot[symbol.name][:, write.affordance_index]
+                context.reads[symbol.name] = (symbol, frame.place(row, "world", symbol.element_rank))
             if write.draw_site is not None:
                 assert draws is not None  # _require_draws
                 context.draws = draws.stream(f"{write.draw_site}:condition", (draws.worlds,))
@@ -1121,36 +1147,36 @@ class VTCActionWriteProgram:
 
         return tuple(phase_effects)
 
-    def _apply_composed_write(
+    def _compose_effect(
         self,
-        *,
-        write: CompiledVTCActionWrite,
+        effect: _VTCActionWriteEffect,
+        cells: torch.Tensor,
         phase_value: torch.Tensor,
-        expression_value: torch.Tensor,
-        write_mask: torch.Tensor,
         priority_state: dict[str, torch.Tensor],
     ) -> torch.Tensor:
-        # The compiler admits a claim composition only as an affordance occupancy claim.
+        write = effect.write
+        expression_value = effect.expression_value
+        # Claims test the current row or slot for each requesting world. Ordinary writes
+        # compose under the same target-shaped mask used for the phase's bounds commit.
         if write.composition == "claim_if_free":
-            return self._apply_affordance_claim_if_free(write, phase_value, expression_value, write_mask)
+            return self._apply_affordance_claim_if_free(write, phase_value, expression_value, effect.write_mask)
         if write.composition == "capacity_claim":
-            return self._apply_affordance_capacity_claim(write, phase_value, expression_value, write_mask)
+            return self._apply_affordance_capacity_claim(write, phase_value, expression_value, effect.write_mask)
 
         candidate, overflow = _compose_candidate(write.composition, phase_value, expression_value)
-        broadcast_mask = self._broadcast_agent_mask(write_mask, phase_value, write)
         # The composed value is checked before any clamp, as `clamp(x + y, ...)` would be.
         require_written_in_domain(
             candidate,
             overflow,
-            broadcast_mask,
+            cells,
             site=f"action {write.action_name} {write.telemetry_label} {write.composition} write to {write.variable_id}",
         )
         candidate = self._apply_optional_clamp(write, candidate)
 
         if write.composition == "priority_write":
-            return self._apply_priority_write(write, phase_value, candidate, write_mask, priority_state)
+            return self._apply_priority_write(write, phase_value, candidate, cells, priority_state)
 
-        return cast(torch.Tensor, vtc_kernels.apply_masked_candidate(phase_value, candidate, broadcast_mask))
+        return cast(torch.Tensor, vtc_kernels.apply_masked_candidate(phase_value, candidate, cells))
 
     @staticmethod
     def _capacity_from_clamp(write: CompiledVTCActionWrite) -> int:
@@ -1222,12 +1248,12 @@ class VTCActionWriteProgram:
     def _written_cells(self, write: CompiledVTCActionWrite, write_mask: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         """The cells of ``target`` a write's ``[worlds]`` mask covers, in ``target``'s own shape.
 
-        An occupancy claim writes only its source affordance's row (or slot block) of each claiming
-        world; any other write covers its worlds' whole rows. The phase commit clamps exactly these
+        A write to an affordance member covers only its source row in each acting world.
+        An agent write covers the acting agent's row. The phase commit clamps exactly these
         cells, so one world's write never clamps another world's state.
         """
         mask = write_mask.to(device=target.device, dtype=torch.bool)
-        if write.composition in AFFORDANCE_OCCUPANCY_COMPOSITIONS:
+        if write.target_scope == VariableScope.AFFORDANCE:
             affordance_index = self._require_affordance_index(write, target)
             cells = torch.zeros(target.shape, dtype=torch.bool, device=target.device)
             row = cells[:, affordance_index]
@@ -1252,22 +1278,17 @@ class VTCActionWriteProgram:
         return (slots < 0).flatten(start_dim=2).all(dim=2)
 
     @staticmethod
-    def _targets_affordance_occupancy(write: CompiledVTCActionWrite) -> bool:
-        # The compiler admits an affordance-scoped target only as an occupancy claim.
-        return write.target_scope == VariableScope.AFFORDANCE
-
-    @staticmethod
     def _require_affordance_index(write: CompiledVTCActionWrite, target: torch.Tensor) -> int:
         if write.affordance_index is None:
-            raise ValueError(f"VTC affordance occupancy write '{write.telemetry_label}' has no source affordance index")
+            raise ValueError(f"VTC affordance write '{write.telemetry_label}' has no source affordance index")
         if target.dim() < 2:
             raise ValueError(
-                f"VTC affordance occupancy write '{write.telemetry_label}' needs [worlds, affordances, ...] storage, "
+                f"VTC affordance write '{write.telemetry_label}' needs [worlds, affordances, ...] storage, "
                 f"got shape {tuple(target.shape)}"
             )
         if write.affordance_index < 0 or write.affordance_index >= target.shape[1]:
             raise ValueError(
-                f"VTC affordance occupancy write '{write.telemetry_label}' source affordance index {write.affordance_index} "
+                f"VTC affordance write '{write.telemetry_label}' source affordance index {write.affordance_index} "
                 f"is outside target extent {target.shape[1]}"
             )
         return write.affordance_index
@@ -1304,13 +1325,12 @@ class VTCActionWriteProgram:
     ) -> torch.Tensor:
         # The priority record is target-shaped, as a rule's is: an action write and a rule that
         # store one target in one phase share it cell by cell.
-        cell_mask = self._broadcast_agent_mask(write_mask, phase_value, write).expand(phase_value.shape)
         current_priority = priority_state.get(write.variable_id)
         if current_priority is None:
             current_priority = torch.full(phase_value.shape, -1, device=write_mask.device, dtype=torch.long)
 
         write_priority = torch.full(phase_value.shape, write.priority, device=write_mask.device, dtype=torch.long)
-        winning_mask = cell_mask & (write_priority >= current_priority)
+        winning_mask = write_mask & (write_priority >= current_priority)
         priority_state[write.variable_id] = torch.where(winning_mask, write_priority, current_priority)
         return cast(torch.Tensor, vtc_kernels.apply_masked_candidate(phase_value, candidate, winning_mask))
 
@@ -1350,8 +1370,12 @@ class VTCActionWriteProgram:
         write: CompiledVTCActionWrite,
     ) -> torch.Tensor:
         value = to_storage_dtype(value, target.dtype, f"Expression for VTC action write '{write.telemetry_label}'").to(device=target.device)
-        if VTCActionWriteProgram._targets_affordance_occupancy(write):
-            return VTCActionWriteProgram._coerce_affordance_payload_tensor(value, target, actions, write)
+        if write.target_scope == VariableScope.AFFORDANCE:
+            payload = VTCActionWriteProgram._coerce_affordance_payload_tensor(value, target, actions, write)
+            if write.composition in AFFORDANCE_OCCUPANCY_COMPOSITIONS:
+                return payload
+            # A view in the common PhaseWrite layout. Only the bound column is masked in.
+            return payload.unsqueeze(1).expand_as(target)
         if is_constant(write.expression_ast) and target.ndim > 1:
             return value.reshape(*value.shape, *(1,) * (target.ndim - 1)).expand_as(target)
         if value.shape != target.shape:
@@ -1368,9 +1392,9 @@ class VTCActionWriteProgram:
         actions: torch.Tensor,
         write: CompiledVTCActionWrite,
     ) -> torch.Tensor:
-        """The claimant payload, one per world: ``[worlds, *row]`` (claim) or ``[worlds, *slot]`` (capacity)."""
+        """One payload per world, either a source row or one slot of a capacity claim."""
         if target.dim() < 2:
-            raise ValueError(f"VTC affordance occupancy write '{write.telemetry_label}' needs [worlds, affordances, ...] storage")
+            raise ValueError(f"VTC affordance write '{write.telemetry_label}' needs [worlds, affordances, ...] storage")
         if write.composition == "capacity_claim":
             if target.dim() < 3:
                 raise ValueError(
@@ -1386,8 +1410,8 @@ class VTCActionWriteProgram:
             return value.reshape(*value.shape, *(1,) * (len(payload_shape) - 1)).expand(payload_shape)
 
         raise ValueError(
-            f"Expression for VTC affordance occupancy write '{write.telemetry_label}' produced shape {tuple(value.shape)}, "
-            f"expected claimant payload shape {tuple(payload_shape)}"
+            f"Expression for VTC affordance write '{write.telemetry_label}' produced shape {tuple(value.shape)}, "
+            f"expected payload shape {tuple(payload_shape)}"
         )
 
     @staticmethod
@@ -2324,25 +2348,22 @@ def _action_write_scope_refusal(
 ) -> str | None:
     """Why an action write cannot apply to its target's declared scope, or None when it can.
 
-    An action write applies per acting agent. Its target must therefore have one row
-    per agent (an agent-axis scope), except for an affordance occupancy
-    claim, which writes the acting action's source-affordance row of an
-    affordance-scoped variable.
+    The acting agent and any explicitly declared source have a resolved row in the
+    acting world. Claims additionally require their designated resolution phase.
     """
     prefix = f"Action '{action_name}' write '{write.telemetry_label}' targets"
     if target_scope == VariableScope.AFFORDANCE:
-        is_claim = (
-            write.composition in AFFORDANCE_OCCUPANCY_COMPOSITIONS
-            and write.phase == AFFORDANCE_OCCUPANCY_PHASE
-            and affordance_index is not None
-        )
-        if is_claim:
-            return None
-        return (
-            f"{prefix} variable '{write.variable_id}', declared scope 'affordance'. An action writes affordance-scoped "
-            f"state only as an occupancy claim: composition {' or '.join(sorted(AFFORDANCE_OCCUPANCY_COMPOSITIONS))} "
-            f"at phase '{AFFORDANCE_OCCUPANCY_PHASE}', from an action that declares source_affordance."
-        )
+        if affordance_index is None:
+            return (
+                f"{prefix} variable '{write.variable_id}', declared scope 'affordance'. "
+                "Declare source_affordance to select the row this action writes."
+            )
+        if write.composition in AFFORDANCE_OCCUPANCY_COMPOSITIONS and write.phase != AFFORDANCE_OCCUPANCY_PHASE:
+            return (
+                f"{prefix} variable '{write.variable_id}', declared scope 'affordance'. "
+                f"Composition '{write.composition}' requires phase '{AFFORDANCE_OCCUPANCY_PHASE}'."
+            )
+        return None
     if write.composition in AFFORDANCE_OCCUPANCY_COMPOSITIONS:
         return (
             f"{prefix} variable '{write.variable_id}', declared scope '{target_scope.value}', with composition "
@@ -2354,7 +2375,7 @@ def _action_write_scope_refusal(
     admitted = ", ".join(sorted(scope.value for scope in ACTION_WRITE_AGENT_AXIS_SCOPES))
     return (
         f"{prefix} variable '{write.variable_id}', declared scope '{target_scope.value}'. An action write applies to "
-        f"the acting agent's row, so its target must be a variable of scope {admitted}. "
+        f"the acting agent's row (scope {admitted}) or the bound source_affordance row. "
         f"A '{target_scope.value}' variable is written by a transition rule or an interaction effect."
     )
 
@@ -2378,6 +2399,7 @@ def _compile_vtc_action_writes_with_phase_graph(
     for action in actions:
         source_affordance = _action_source_affordance(action)
         affordance_index = _action_affordance_index(source_affordance, affordance_index_by_name, action.name)
+        write_context = action_write_context(source_bound=affordance_index is not None)
         for write_index, raw_write in enumerate(action.writes):
             write = _coerce_write_spec(raw_write, action.name)
             origin_key = f"actions:{action.name}:writes[{write_index}]"
@@ -2410,12 +2432,12 @@ def _compile_vtc_action_writes_with_phase_graph(
                 continue
             try:
                 expression_expr = _check_write_expression(
-                    write.expression, f"{origin_key}.expression", namespace, checked, TRANSITION_WRITE
+                    write.expression, f"{origin_key}.expression", namespace, checked, write_context
                 )
                 condition_expr = None
                 if write.condition is not None:
                     condition_expr = _check_write_expression(
-                        write.condition, f"{origin_key}.condition", namespace, checked, TRANSITION_WRITE
+                        write.condition, f"{origin_key}.condition", namespace, checked, write_context
                     )
             except TypeCheckError as exc:
                 refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="type", message=f"{prefix}: {exc}"))
@@ -2434,7 +2456,7 @@ def _compile_vtc_action_writes_with_phase_graph(
                 prefix=f"Action '{action.name}' write '{write.telemetry_label}'",
             )
             if type_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="type", message=type_refusal))
+                refusals.append(VTCWriteRefusal(origin_key, "type", type_refusal, expression_expr.origin))
                 continue
             # From here on the ASTs are the inlined ones: what the write evaluates (S4).
             inlined = _inline_write_reads(
@@ -2450,6 +2472,10 @@ def _compile_vtc_action_writes_with_phase_graph(
                 refusals.append(inlined)
                 continue
             expression_ast, condition_ast = inlined
+            claim_refusal = _claim_payload_refusal(write, target, expression_ast, prefix)
+            if claim_refusal is not None:
+                refusals.append(VTCWriteRefusal(origin_key, "type", claim_refusal, expression_expr.origin))
+                continue
             payload_refusal = _element_payload_refusal(
                 expression_ast=expression_ast,
                 expression=write.expression,
@@ -2477,6 +2503,10 @@ def _compile_vtc_action_writes_with_phase_graph(
             if shape_refusal is not None:
                 refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="type", message=shape_refusal))
                 continue
+            operands = expression_expr.reads
+            if condition_expr is not None:
+                operands = operands | condition_expr.reads
+            source_reads = tuple(sorted((symbol for symbol in operands if symbol.own_row), key=lambda symbol: symbol.name))
             compiled_writes.append(
                 CompiledVTCActionWrite(
                     action_id=action.id,
@@ -2498,6 +2528,7 @@ def _compile_vtc_action_writes_with_phase_graph(
                     draw_site=_draw_site(f"action:{action.name}:{write_index}", expression_ast, condition_ast),
                     authored_expression=expression_expr,
                     authored_condition_ast=None if condition_expr is None else condition_expr.ast,
+                    source_reads=source_reads,
                 )
             )
 

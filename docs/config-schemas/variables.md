@@ -207,10 +207,9 @@ too (their own spawns, state and arena rows; see [items](items.md)), so an item 
 is evaluated per world: each world spawns when it holds for that world's values.
 
 `affordance` state is per world too: one row per affordance in each world (storage
-`[worlds, affordances, ...]`, the world axis engine-internal as for `global`). An occupancy
-claim writes its own world's row of the action's source affordance, so a world's claim never
-contends with another world's (a world has one agent, so there is no "lower index wins"); a
-transition rule on affordance state advances a world's rows while that world's agent is
+`[worlds, affordances, ...]`, the world axis engine-internal as for `global`). An action
+with a declared `source_affordance` can read and write that row of its world's affordance
+state in `writes`. A transition rule on affordance state advances a world's rows while that world's agent is
 active, and may read a global, which is its own world's value spread along that world's
 affordance rows. An affordance rule still may not read agent state. An effect cannot read
 an affordance variable. It can address a declared collection such as
@@ -267,8 +266,9 @@ For a nonscalar member the initial values must agree across all groups.
 commands, its `available_when` and its `requires`, a bare affordance-scope id reads the row of the
 affordance being evaluated: one value per world, combinable with any other scalar
 (`energy + yield_amount`). Delayed commands keep the row of the pipeline that scheduled
-them. That pipeline cannot write the row; affordance-scope state is written by a transition
-rule or an occupancy claim. Item programs, effects, drive terms, terminals and global or
+them. That pipeline cannot write the row. Use a transition rule or an
+[action write bound to that row](enabled_actions.md#selecting-a-place-once).
+Item programs, effects, drive terms, terminals and global or
 agent expressions refuse a scalar read of it, and the refusal says where it can be read.
 
 **Exposure.** An affordance-scope `scalar` may declare `exposed_to: [agent]`. It publishes
@@ -423,6 +423,7 @@ The following consumers accept different inputs.
 | --- | --- |
 | Registry observation | Global/agent float32-backed state with bounded normalization |
 | Item observation | Item group member with scalar, boolean or reference state |
+| Action write values and conditions | Agent and global variables, `agent_id` and members of the declared `source_affordance` by bare id. |
 | Commands in effects, actions and interactions | Global and agent variables by bare id, the bound item's state as `item.<x>` and an affordance's own row in its interaction. |
 | Item spawn predicates and terminal predicates | Global/agent variables (meters included) by bare id |
 | Drive terms and the intrinsic weight | Global/agent variables (meters included) by bare id, `fraction(x)` of a bounded one; see [drive](drive.md) |
@@ -471,22 +472,26 @@ A write scheduled at any later phase is refused at compile with its `actions.yam
 `file:line`; an unknown phase name is refused the same way for action writes and
 transition rules.
 
-An action write applies to the acting agent's row, so its target's declared scope must
-have one row per agent: a variable of scope `agent` (a meter is one). The one exception is
-an affordance occupancy claim: an action that declares
-`source_affordance` may write an `affordance`-scoped variable with composition
-`claim_if_free` or `capacity_claim` at `resolve_affordance_access_and_occupancy`, which
-writes that affordance's row in the acting agent's world. A claim composition is an
-occupancy claim only: on any other target it is refused. Any other target (`global`, `item`, or an
-`affordance` variable outside that form) is refused at compile with the variable, its
-declared scope and the write's `actions.yaml` `file:line`. Whether a pack compiles never
+An action can write its acting agent's variables. With `source_affordance`
+it can also write members of the named affordance in that world, using ordinary
+compositions at any action phase. Each condition and value reads the bound
+row at phase entry. Select an outcome in one phase and use it in the next
+to [update typed holders](enabled_actions.md#selecting-a-place-once).
+The binding applies only to `writes`. A custom action's `when` and `commands`
+retain their own read contexts. Targets of scope `global`, `item` or an
+unbound `affordance` fail at the write's `actions.yaml` location.
+
+The special compositions `claim_if_free` and `capacity_claim` require that
+bound affordance and the phase `resolve_affordance_access_and_occupancy`.
+Whether a pack compiles never
 depends on `num_agents`. A transition rule applies at any phase of the graph. After the
 transition the brain’s [bound drive](drive.md) determines payment,
 including the declared treatment of novelty from the learner.
 
 A write's expression and condition are shape-proved as well as type-checked. A read has
 its scope's shape: `agent` variables, meters and `agent_id` are one per agent,
-`affordance` is one per affordance (in the reading world), `global` is scalar. Values of two different shapes do
+`affordance` is one per affordance in a rule and one per world in a source-bound
+action write. A `global` is scalar. Values of two different shapes do
 not combine. The result must fit the target: an action write and its condition take
 scalar or agent-shaped values; a transition-rule write to a `global` target takes scalars
 only, to `agent` scalar or agent-shaped values, and to `affordance` scalar or
@@ -500,7 +505,8 @@ Two further write rules hold for action writes and transition rules alike, refus
   variable that is itself constant) fills them identically everywhere. A value that reads
   state — a variable, a meter, a global, `agent_id` — would be spread over the elements
   implicitly, so it is refused; declare a scalar variable for a per-row quantity. (An
-  occupancy claim's payload lands in a slot, not across elements, and is exempt.)
+  occupancy claim can use a varying value for a single element. Filling a
+  multi-element row or slot still requires a constant.)
 - **`clamp` bounds a number.** Supply two finite numbers in ascending order. Equal
   endpoints are allowed. Action and rule writes store clamp endpoints as binary64
   numbers. The compiler rejects an integer endpoint if conversion would round it
@@ -512,7 +518,10 @@ Two further write rules hold for action writes and transition rules alike, refus
   require whole-number endpoints. A `clamp` on a `bool` target (a truth value) or on an
   `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` target (a row index, which a clamp
   would rewrite into another row) is refused; write `clamp: null`. A `capacity_claim`'s clamp
-  declares its slot count and is exempt.
+  declares its slot count. The compiler requires a target with a slot axis and
+  an integral high endpoint from zero through the width of that axis. A zero
+  count selects nothing. A numeric vector stores numbers without the
+  locality checks and remapping of an `agent_ref`.
 
 A transition rule may target a bounded variable, such as a meter (`variable_id: satiation`).
 It commits as an action write does — masked by its world's activity, composed, clamped by the

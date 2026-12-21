@@ -397,14 +397,29 @@ Each world can hold up to 10,000 pending blocks across its pipelines.
 The limit for one delay is 1,000 ticks. A full queue in another world
 does not use any of this world's allowance.
 
+One world can consume at most 100,000 units of command work in one
+tick. Each dispatched command costs one unit. A `spawn_item` with
+quantity greater than one costs one per attempt, including refused
+attempts. Each block handed to the dispatcher also costs one, even
+if a sibling cancels its owner before it runs. Commands inside a live
+block count individually. Draining the pending queue frees queue slots
+but never refunds work. Actions, immediate hooks, due blocks and both
+drains share this [execution limit](../../src/townlet/effects/scheduler.py).
+Exhaustion stops the step with the world, tick and command chain.
+Author any smaller admission limit and behaviour on refusal in VFS.
+
 The tick count must be an integer expression. You can read a variable declared
 with [`type: int`](variables.md#integer-indices) directly. A `scalar` variable is read as float32,
 even if its formula is an integer literal. To choose a delay using a scalar, return
 integers on both branches, for example `delay: "where(energy > 0.0, 2, 0)"`.
 
-A `delay` block, from any pipeline, waits in the environment's schedule and runs at its due
-tick, before effects tick that tick; a zero-delay block runs later in the same tick. It runs
-with the context it was scheduled in, narrowed to the worlds still live. A pending block is
+A `delay` evaluates its tick count when queued. Its body reads state
+when delivered. At the due tick, after `after_tick`, the environment
+runs ready blocks in enqueue order, then ticks effects and drains any
+zero-delay work they created. Each new zero-delay block joins behind
+the siblings already waiting in that drain. Even a zero-delay block
+runs after the enclosing immediate commands. It runs with the context
+it was scheduled in, narrowed to the worlds still live. A pending block is
 **dropped, never run**, when:
 
 - **the episode ends** first: every pending block is dropped at the boundary, so a `delay: 5`
@@ -810,9 +825,47 @@ Effects execute commands at lifecycle stages (on_spawn, on_tick, on_despawn, on_
 | `place`, `unplace`, `attach` | Set a position, remove it or follow another entity. |
 | `if`, `switch` | Select a branch. |
 | `for_each` | Visit agents or the items in a named collection in this world. |
-| `parallel` | Run branches with disjoint writes. |
+| `parallel` | [Read one entry snapshot](#independent-branches) and write disjoint state. |
 | `delay` | Schedule a command list for a later point in the same episode. |
 | `sample` | Draw from a distribution and store the result. |
+
+### Independent branches
+
+Use `parallel` when several commands must read the same starting values.
+For example, exchange two writable scalar variables in one world.
+
+```yaml
+- parallel:
+    - modify: left
+      value: "right"
+    - modify: right
+      value: "left"
+```
+
+Starting at `left = 3` and `right = 7`, both branch orders produce
+`left = 7` and `right = 3`. Removing `parallel` makes the two commands an
+ordered list and both variables end at 7. Within a branch, later commands
+and immediate hooks see that branch's own changes. A nested group takes
+its snapshot when it starts.
+
+The compiler follows possible writes through conditions, loops and
+synchronous effect hooks, including replacement and interruption. If a
+spawn can set `left` in `on_spawn`, a sibling cannot also write `left`.
+Use separate result variables and combine them in one subsequent VFS
+write to choose how overlapping outcomes resolve.
+
+Object lifetime, placement, collection membership and effect admission
+also affect other commands. For example, a sibling cannot remove the
+bound object while another command still depends on it. Two spawns
+compete for the world's effect instance IDs even if their hooks are empty.
+The compiler rejects potential conflicts when the actual instance is
+selected at runtime. Use an ordered list if sequence determines the result.
+
+A [delay](#delayed-work) reads its tick expression in its branch. The
+body reads live values at delivery and can write a variable that another
+branch writes immediately. Even a zero-delay body waits until after the
+group. Live jobs due together run in enqueue order. New zero-delay jobs
+join behind the ready jobs. An invalidated owner cancels its work.
 
 ### Command draws
 
@@ -1113,19 +1166,22 @@ scale with the spawning effect's own `intensity`.
 - A spawn cycle that cannot stop is refused at compile as `[EFFECT-SPAWN-CYCLE]`, at the
   `file:line` of its first edge, naming its members in order (see below).
 
-**Spawn cycles**: an effect whose `on_spawn` runs `spawn_effect` unconditionally (at the top of
-the list, or in a `parallel` branch) has an edge to the effect it spawns. Re-applying an effect
-whose `reapply_policy` is `stack` or `replace` runs its `on_spawn` again; `merge` runs only
-`on_interrupt`, and `renew` runs nothing. A cycle of such edges in which every member stacks or
-replaces never stops by itself: in one instant it fills `max_active_effects` or raises at the
-cascade depth limit (10 nested spawns), whichever comes first, so a budget edit would turn one
-into the other. The compiler refuses it across the whole catalog, whatever spawns it. To keep the
-loop, delay an edge (`delay`), give a member `reapply_policy: merge` or `renew`, or put an edge
-under a condition (`if`, `switch`, `for_each`).
+**Spawn cycles.** Compilation and reload check the hooks that reapplying
+each effect runs. A stack runs `on_spawn`. A merge runs `on_interrupt`
+on the live instance. A replacement interrupts the old instance and
+then runs `on_spawn` on the new one. A renewal runs neither hook.
+The compiler follows unconditional spawns through these hooks, including
+`parallel`, branches selected by constant `if` expressions and delays
+proven to be zero on live owners. A delay in a replacement's ending
+hook cannot run. A live merge scheduling its own immediate reapplication
+from `on_interrupt` is a cycle even if it needs only one queue slot.
 
-A cycle under a condition compiles, so it can still reach the depth limit when its condition
-holds on every pass. The step then raises, naming the world, the depth, the `on_spawn` chain and
-its cycle: the run fails; no world goes on with the cascade cut short.
+A dynamic condition can still create a cycle. The runtime allows ten
+nested lifecycle calls, counting interruptions and reapplications.
+Delayed work carries that depth to delivery. A positive delay breaks
+a same-tick cycle, but repeated reapplication still needs a stopping
+condition. Exceeding the depth limit aborts the step and identifies
+the world, tick and effect chain.
 
 **Performance**:
 - Spawning creates new effect instance (O(1) operation)
@@ -1778,7 +1834,8 @@ an exhausted item and clears every reference to it.
 
 An effect cannot read or write an affordance's scalar variable. An
 [affordance interaction](affordances.md) can read its own row. A
-transition rule or occupancy claim can write that row. The affordance's
+transition rule or [source-bound action write](enabled_actions.md#selecting-a-place-once)
+can write that row. The affordance's
 `available_when` controls availability.
 
 A [named collection](groups.md#declare-a-collection) on the affordance
