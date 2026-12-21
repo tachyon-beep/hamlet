@@ -1,0 +1,72 @@
+# Proposal
+
+## Why
+
+John [approved five repairs](../../recovery/vfs-remediation.md#five-approved-repairs)
+after the command and claim investigation at `027b471b57b`. The
+[architecture decision](../../../docs/architecture/OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation)
+changes what `parallel` means, bounds same-tick work and replaces the
+unproven numeric holder route with typed VFS allocation.
+
+Commit `1e418bd1d2b` implemented the source for all five without tests.
+Its message records that testing was paused. A CPU run of the full suite
+on 21 December 2026 found ten tests that pass at `027b471b57b` and fail
+at `1e418bd1d2b`. Black and mypy each flag one file from that commit.
+Nothing exercises the new cycle bound, claim checks, branch isolation,
+delivery order or two-place allocation. Settle these before the
+[R1–R6 repairs](../correct-vfs-lifecycle-outcomes/proposal.md) build on
+the same scheduler and executor.
+
+## What Changes
+
+- Bound same-tick execution. Count every immediate lifecycle edge,
+  including reapplication. Reject provable unconditional cycles on
+  compilation. Charge cumulative work per world and tick across both
+  drains. Diagnose exhaustion with the world, tick and call path and
+  never publish an incomplete step.
+- Validate slot claims at compilation and reload. Require a slot axis,
+  a payload that fits it and an explicit integral count in `[0, width]`,
+  even for an action that is currently inactive. Zero remains a no-op.
+- Give each `parallel` branch the group's entry values, including reads
+  in immediate hooks. Reject overlapping mutations, direct or indirect,
+  unless the author resolves them explicitly after the group.
+- Evaluate a delay's length on enqueue. Deliver in due-tick and enqueue
+  order. Append new zero-delay work behind ready siblings and skip
+  cancelled owners.
+- Let a pack select, grant, refuse and release one of two typed places
+  through ordinary VFS declarations, with no Python allocation policy.
+- Classify and resolve the ten failing tests, re-record the shipped
+  identities for compiled format 1.99 and clear the lint and type findings.
+- **BREAKING** Sibling reads in `parallel` no longer see earlier siblings'
+  writes. Compiled format 1.99 and expression semantics
+  `consumer-snapshot-v2` require a rebuild and refuse older artifacts
+  and continuations.
+
+## Capabilities
+
+### New Capabilities
+
+- `command-execution-bounds` — Finite same-tick work with attributable exhaustion.
+- `slot-claims` — Checked slot width, payload and count for numeric claims.
+- `independent-branches` — Entry snapshots and explicit conflict resolution for `parallel`.
+- `command-delivery-order` — Separate scheduling and ordered delivery of delayed work.
+- `typed-place-allocation` — Authored selection and release of several typed places on one offer.
+
+### Modified Capabilities
+
+None. The approved behaviour extends the [world randomness](../../specs/world-randomness/spec.md),
+[object references](../../specs/object-references/spec.md) and
+[compiled experiment](../../specs/compiled-experiment/spec.md) baselines
+without changing their requirements.
+
+## Impact
+
+This change covers the effects compiler, executor, scheduler and branch
+analysis, the transition write compiler, spawn-cycle validation, the
+command codec, shipped pack identities and the configuration references
+for effects, actions and variables. It changes no token layout or random
+draw domain.
+
+R1–R6, training controls, library syntax and shared actors stay in their
+own changes. This proposal leaves the [recovery decision](../../recovery/recovery-exit.md)
+and repair order in place.

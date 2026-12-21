@@ -1,0 +1,66 @@
+# Tasks
+
+Begin with group 1. Groups 2 and 3 settle the landing branch. Groups 4–8
+add the evidence for each repair and can proceed in parallel once group 1
+is done. Group 9 closes the change. Run commands from the repository root
+with the dev and recording extras installed. Do not edit a test listed in
+group 1 until its cause is recorded in [the design](design.md#triage-of-the-ten-failing-tests).
+
+## 1. Diagnose the suspected cross-world defect
+
+- [ ] 1.1 Reproduce `uv run pytest --no-cov tests/test_townlet/unit/effects/test_command_preflight_selection.py::test_loop_selection_sees_earlier_compound_sibling_write`. Record the value branch 2 read for `selector` in each world, how [the executor](../../../src/townlet/effects/executor.py) turned it into an agent row and where [the context](../../../src/townlet/effects/context.py#L259) refused it. Confirm or reject the hypothesis in the design.
+- [ ] 1.2 Write a pack-level case in which an authored `for_each` derives its elements from a world-local value. Run it in two worlds with each world's value set so that a global interpretation would cross worlds. Record whether any authored program can reach the refusal.
+- [ ] 1.3 If 1.1 or 1.2 shows an executor defect, fix it so that each world's loop resolves only its own rows, and keep the refusal as a guard. Otherwise replace the test with one that asserts the [approved snapshot](specs/independent-branches/spec.md#requirement-branches-read-the-groups-entry-values): branch 2 sees the entry value, chooses a valid row in its own world, and the same commands in an ordinary list see the write. Record the outcome in the design's open question.
+
+## 2. Resolve the stale and unclear failures
+
+- [ ] 2.1 In `test_per_agent_command_semantics.py`, give the stand-in scheduler a `charge` that records its calls, or use the real scheduler. Keep the mask assertions. Assert that scheduling and delivery each charged work in world 1.
+- [ ] 2.2 In `test_vtc_affordance_occupancy.py`, declare a slot axis of width 2 for `slot_owner` and keep the expected fill. Add a companion case asserting that the scalar declaration is refused with a located diagnostic.
+- [ ] 2.3 For the three action cases in `test_write_runtime_repair_r2.py`, find which line the diagnostic now names and which code produced it. If 1e418bd moved the anchor deliberately to the write's own entry, update the expected needle and note the change in [the actions reference](../../../docs/config-schemas/enabled_actions.md). Otherwise restore the location to the target line.
+- [ ] 2.4 In `test_command_codec.py`, add `parallel_reads` to the fields rebuilt on load. Add a case in which a stored command supplies `parallel_reads` and decoding refuses it, as it refuses `draw_sites`.
+
+## 3. Re-record identities and clear the gate
+
+- [ ] 3.1 Reconcile the [identity discrepancy](design.md#triage-of-the-ten-failing-tests). Compile one shipped pack that uses `parallel` with a sibling read, if any exists, and one that does not, at `027b471b57b` and at the change's head. Report which stamp fields move for each. If expression, action or transition identities omit the new semantics, fix the hash inputs before 3.2.
+- [ ] 3.2 Update `test_engine_versions_are_the_recorded_ones` to compiled format 1.99. Regenerate the stamp and pack digests in `test_shipped_pack_identities.py` with the procedure its failure message gives, and list in the commit message which fields and packs moved and why.
+- [ ] 3.3 Run `uv run black src tests scripts` and confirm only `src/townlet/vfs/vtc.py` changes. Annotate `chain` in [the scheduler](../../../src/townlet/effects/scheduler.py#L112) as a list of strings. Confirm `uv run mypy src/townlet --show-error-codes` reports no errors.
+
+## 4. Bound same-tick work
+
+- [ ] 4.1 Add compiler cases in [spawn-cycle validation](../../../src/townlet/universe/validation/spawn_cycles.py) tests for a merge effect whose interrupt hook reapplies itself at delay zero, a spawn cycle through a removal hook and a guarded cycle. Require refusal with every hook on the path for the first two, success for the third, and the same results when loading the compiled artifact.
+- [ ] 4.2 Add a runtime case with one pending job that schedules its successor each time it runs. Assert the step fails at `MAX_WORK_PER_WORLD_TICK` while the pending count never exceeds one. Assert the error names the world, tick and scheduling chain.
+- [ ] 4.3 In the same case, assert that the replay buffer, recorder and checkpoint store receive nothing from the failed tick. Run the ordinary world alone and beside the exhausting world, and assert its charged work and outcome are identical.
+- [ ] 4.4 Assert that cancelled deliveries and reapplications are charged. Document the limit and its diagnostic in [the effects reference](../../../docs/config-schemas/effects.md#delayed-work).
+
+## 5. Validate slot claims
+
+- [ ] 5.1 Add pack-level compiler cases for a scalar target, a reference target, a payload wider than the slots and counts that are missing, fractional, negative or larger than the width. Require each refusal at the authored write's location.
+- [ ] 5.2 Repeat 5.1 for an action that no level enables. Add a zero-count claim and assert the target is unchanged.
+- [ ] 5.3 Edit a compiled artifact so that a claim's count exceeds its width and assert that loading refuses it with the compiler's diagnostic. Permute persistent world rows on resume and assert numeric slot values are unchanged while typed references follow their agents.
+
+## 6. Isolate parallel branches
+
+- [ ] 6.1 Add the x ← 1, y ← x pair in both branch orders and as an ordinary list. Assert y is 0, 0 and 1.
+- [ ] 6.2 Repeat the read through an immediate effect hook, a spawn hook, a replacement's interrupt hook and a nested group. Assert each branch reads the group's entry value and the nested group reads its own entry.
+- [ ] 6.3 Add direct, nested and indirect write collisions, including competing admissions to one allocator. Require refusal naming both paths. Add an explicit resolution after the group and assert it compiles and selects the same result in both orders.
+- [ ] 6.4 Assert that read sets are rebuilt on load, that an artifact supplying them is refused, and that resuming from a pre-1.99 artifact is refused with the changed semantics named.
+- [ ] 6.5 Search shipped packs and examples for `parallel` groups whose branches read a sibling's target. List them in the design and confirm each still produces the intended result or record the change in behaviour.
+
+## 7. Order delayed delivery
+
+- [ ] 7.1 Add a `parallel` group in which one branch changes a delay's input and another schedules the delay. Assert the due tick uses the entry value in both orders.
+- [ ] 7.2 Assert a zero-delay assignment follows the immediate one whatever the declaration order, two jobs due together run in enqueue order and new zero-delay children follow ready siblings.
+- [ ] 7.3 Interrupt an effect with pending work and assert the work is skipped at delivery, charged and never redirected to a new occupant of the same row.
+- [ ] 7.4 Save with three pending jobs, one cancelled, at a supported boundary. Resume and assert the remaining jobs run on the same ticks and in the same order as the uninterrupted run.
+
+## 8. Allocate typed places
+
+- [ ] 8.1 Build a pack from [the two-place example](../../../docs/config-schemas/enabled_actions.md#selecting-a-place-once). Run reserve, reserve, reserve, release A and reserve. Assert selections 0, 1, 2 and 0, `granted` values and that RELEASE_A leaves `holder_b` alone. Repeat after reload.
+- [ ] 8.2 Edit declarations only to reverse the search order, refuse repeat requests and set `open_places` to 1. Assert each policy's selections and that storage width is unchanged.
+- [ ] 8.3 Run two worlds whose workers each hold a place. Resume with persistent world rows permuted and assert each place follows its own worker and the next request matches the uninterrupted run.
+- [ ] 8.4 Assert that writes through `source_affordance` change only the bound row and that binding confers no movement or interaction. Keep the existing numeric `capacity_claim` cases passing with a declared slot axis.
+
+## 9. Close against evidence
+
+- [ ] 9.1 Run the [local gate](../../../CONTRIBUTING.md#the-local-gate) in full on CPU with all extras. Record the revision, device, counts and any skipped CUDA cases. Run the CUDA checks on hardware where available and record the result separately.
+- [ ] 9.2 Update the [remediation plan's source status](../../recovery/vfs-remediation.md#five-approved-repairs) and the [design](design.md) with what the evidence established, what was corrected and what remains uncertain. Keep any defect from 1.1 visible in that record.
