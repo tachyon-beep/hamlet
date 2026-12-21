@@ -8,6 +8,15 @@ with those decisions and the implementation at `2ce7dbc0e27`.
 The [recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes
 work needed for exit from later capabilities.
 
+### Move functions · 22 December 2026
+
+John ruled that each command attaches exactly one author-written move
+function, which decides the real movement before Strata resolves it. He
+accepted four defaults on longer moves, legal moves, helper writes and
+tick length. The first amends the movement-cost part of q31. Position
+stays with Strata. See [the ruling](OPEN_QUESTIONS.md#move-functions) and
+the [proposed change](../../openspec/changes/attach-move-functions/proposal.md).
+
 ### Declared execution limits, starters and templates · 22 December 2026
 
 John ruled that the limits able to stop command execution are declared
@@ -471,7 +480,7 @@ written; what was recorded here was checked against them:
 
 **Space and time**
 30. **Decided 12 Dec 2026 (John accepted the lean): the `structure` token carries one token per blocked region (a wall run), up to a declared cap; walls for continuous arenas come later.** Was: What does the `structure` token carry? Walls for continuous arenas too?
-31. **Decided 12 Dec 2026 (John accepted the lean): location stays substrate state keyed by instance, exposed to rules and observations as a read-only variable of the agent. Only the stratum's movement rules change it, so rules cannot move an agent around movement costs.** Was: Location: an instanced agent variable, or substrate state keyed by instance? **(now first)**
+31. **Decided 12 Dec 2026 (John accepted the lean): location stays substrate state keyed by instance, exposed to rules and observations as a read-only variable of the agent. Only the stratum's movement rules change it, so rules cannot move an agent around movement costs.** **Amended 22 Dec 2026:** the last clause is superseded for [move functions](OPEN_QUESTIONS.md#move-functions). They still cannot set a coordinate or pass a wall, but charging for distance is the author's job. Was: Location: an instanced agent variable, or substrate state keyed by instance? **(now first)**
 32. **Decided 12 Dec 2026 (John accepted the lean): `time_in_window` takes its period from the level's `day_length`.** Was: `time_in_window`'s period: from `day_length` or an explicit argument?
 33. **Decided 12 Dec 2026 (John accepted the lean): split by owner: the stratum declares what space allows (whether a cell may hold more than one thing, movement and blocking physics); each agent group declares whether its instances block, and how they spawn, including spawn separation.** Was: For several agents per world: which of occupancy, collision, spawn separation and agents-as-obstacles are stratum defines vs agent-group declarations? Mixed axes? **(now first)**
 

@@ -821,6 +821,12 @@ Check argument and result types, reject accidental name capture and
 keep writes, draws and delayed effects explicit. Apply permissions and
 advanced opt-ins after expansion (§12.4).
 
+Also support [functions that write](VFS.md#7-expressions), which [move
+functions](OPEN_QUESTIONS.md#move-functions) need. Work out the full set of
+variables each one writes through every helper it calls. Refuse a declared
+list that differs and show the call path to the write. Refuse a writing
+function inside an expression.
+
 #### Plan recurring work once
 
 - Resolve constant subexpressions, prebind typed operations and remove

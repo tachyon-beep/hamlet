@@ -330,6 +330,12 @@ A template has the following properties.
 > otherwise bring different values, and importing a library must not change the experiment's own
 > settings. Template expansion enforces this once templates exist.
 
+> **John's ruling (22 Dec 2026, tick length):** a pack declares the real
+> length of a tick once. A template that needs it, such as time or physics,
+> takes it from the pack and never supplies its own. It describes the whole
+> world, so it is not one of a template's own settings. See
+> [move functions](OPEN_QUESTIONS.md#move-functions).
+
 Expansion itself adds no per-tick dispatch. The expanded declarations
 still incur storage, evaluation, publication and learning costs (§2).
 

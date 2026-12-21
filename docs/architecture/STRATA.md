@@ -32,6 +32,7 @@ December design reviews at `07b865072` or `00f971ec`.
 | Time of day and dates | Authored with VFS | Current window and display consumers still depend on the level period (§9). |
 | Walls in the observation (`structure` token) | Built | Whole regions or local fragments (§7.4) |
 | Discrete line | Core design, pending | Grids start at two axes today (§3). |
+| One author-written [move function](#61-move-functions-target-not-built) per command | Accepted design, pending | Movement steps come from a fixed table today (§6.1). |
 | Direct continuous control and authored responses along a path | Core design, pending | The current policy selects from a finite menu (§6). |
 | Location per instance, exposed read-only (q31) | Accepted design, pending | Strata retains movement authority (§8). |
 | Several agents per world and participants without a location in a spatial world | Accepted design, pending | One agent per world today (§10). |
@@ -421,6 +422,23 @@ and a bounce can cross the same point twice. Keep the order and distance
 needed by the declared readers. Avoid sampling every intermediate point
 when no reader asks about the path.
 
+### 6.1 Move functions (target, not built)
+
+> **John's rulings (22 Dec 2026):** the author attaches exactly one move
+> function to every command. The command sets the vector, the function
+> returns the real movement, and the standard move is times 1.0. The mask
+> judges the move the agent asks for. A longer move carries no automatic
+> charge. See [the decision](OPEN_QUESTIONS.md#move-functions).
+
+A function returns a request. Strata resolves it against edges, walls and
+the lattice and owns the resulting position. Gravity, wind or a heavy load
+can therefore act on an agent, and no function can assign a coordinate.
+
+`acted_movement()` still reports that the agent chose to move. An author
+who wants distance to cost something charges for it with an ordinary rule.
+The [change](../../openspec/changes/attach-move-functions/design.md) proposes how to resolve moves longer
+than one cell and how a second hook reports the distance travelled.
+
 ---
 
 ## 7. The observation seam
@@ -580,6 +598,9 @@ exposes it as a read-only agent variable to permitted rules and observations.
 Only the stratum's movement rules change it. This rules out the earlier
 proposal for direct registry writes. An authored lift can request a move
 subject to the same capacity and timing rules as any other journey.
+A [move function](#61-move-functions-target-not-built) requests a move in
+the same way. The 22 December amendment to q31 leaves this authority alone
+and gives the author the job of charging for distance.
 The read-only variable and instance axis remain pending.
 
 ---

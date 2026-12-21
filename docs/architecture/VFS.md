@@ -1055,6 +1055,16 @@ over the same closed operations. Authors can name a predicate such as
 explicitly. A call cannot acquire extra permissions, draw randomness or
 perform a write by concealing it inside a pure predicate.
 
+**Functions that write (target, not built).** [Move functions](OPEN_QUESTIONS.md#move-functions)
+need a second kind of function, because a helper can record the asked move
+in VFS. John ruled on 22 December 2026 that such a function lists every
+variable it writes, including through its helpers, and that the compiler
+checks the list. The [change](../../openspec/changes/attach-move-functions/design.md#a-function-names-what-it-writes)
+proposes where each kind can be called. A pure function works in any
+expression that could contain its body. A writing function works only as a
+whole statement in another writing function or as an attached hook, so the
+rule above on pure predicates still holds.
+
 The kit relies on the following expression features.
 
 - **Within-world reductions.** Under S1 the candidate is the world's one agent. The
