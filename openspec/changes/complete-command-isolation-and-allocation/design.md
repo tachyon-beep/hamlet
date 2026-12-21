@@ -73,10 +73,19 @@ visible, changeable and recorded with the result. Four values are in
 scope: work per world and tick (100,000 at `1e418bd1d2b`), pending entries
 per world (10,000), longest delay (1,000 ticks) and cascade depth (10).
 
+**Strict core, values in templates. Ruled by John, 21 December 2026.**
 Hamlet declarations carry no implicit defaults, as with
-`max_active_effects`. The pack therefore supplies every value. The values
-above are the documented starting point, and the shipped packs, examples
-and fixtures declare them so that existing results are unchanged. The
+`max_active_effects`. An omitted limit is a compile error and the engine
+has no fallback. The values above are the documented starting point. The
+starter packs and the copyable snippets in the reference declare them, so
+an author who builds from a template inherits them as ordinary
+declarations in their own pack. The shipped packs, examples and fixtures
+declare them too, so existing results are unchanged.
+
+Hamlet has no template generator today. "Templates" here means the packs
+the README and reference guides tell authors to start from, and the
+snippets in the effects reference. A future generator must emit the same
+declarations. The
 compiled level, inspection and pre-run report show each effective value
 with its declaration site. Each value enters the compiled identity, the
 resume gate and the comparison inputs, because a different limit can turn
