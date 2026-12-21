@@ -45,8 +45,19 @@ author who stores a velocity has to reverse it.
 | A helper can record "the exact unmodified path I took" in VFS for later use. | [Writes](#a-function-names-what-it-writes) |
 | Templates calculate gravity, drag and lift, or at least make them available as VFS functions. The author uses a generic one or writes their own. | [Physics](#physics-from-ordinary-functions) |
 
-Everything else below is proposed. The [open questions](#open-questions)
-are the choices that belong to John.
+| A move function may send an agent further than the command asked, with no automatic charge. This amends q31. | [Legality and cost](#legality-and-cost-of-moving) |
+| The mask judges the move the agent asks for, not the one it will get. | [Legality and cost](#legality-and-cost-of-moving) |
+| A function lists its helpers' writes, checked by the compiler. | [Writes](#a-function-names-what-it-writes) |
+| The length of a tick is declared once in the pack, and templates are required to take it from there. | [Physics](#physics-from-ordinary-functions) |
+
+The last four rows were [OBVIOUS] questions in the first version of this
+design. John took the default on each. The [decision list](../../../docs/architecture/OPEN_QUESTIONS.md#move-functions)
+records the policy each one settles.
+
+Everything else below is proposed. That includes running the function for
+commands that do not move, the unit of a vector, the
+declaration layout, the order of statements, the ban on draws, the path a
+long move follows and the shape of the second hook.
 
 ## Decisions
 
@@ -158,12 +169,12 @@ A writing function can never appear inside a condition, a mask, a reward
 or a larger expression. The existing rule survives as written and gains a
 second kind of function beside it.
 
-**A caller's list includes its helpers' writes.** `my_move` calls `fall`,
+**A caller's list includes its helpers' writes (ruled).** `my_move` calls `fall`,
 so it lists `fall_speed`. The compiler works out the full set and refuses
 a list that is missing a name or carries an extra one, showing the call
 path. C has no such list. The reason for it is libraries. If a later
 version of a template's helper starts writing another variable, the
-author's own file stops compiling until they agree to it. See [question 3](#open-questions).
+author's own file stops compiling until they agree to it.
 
 A move function writes the acting agent's own members only. World state
 stays with rules, where several writers already have a declared order.
@@ -284,18 +295,21 @@ ended up. A worker blown away from a job mid-shift is interrupted under the
 
 ### Legality and cost of moving
 
-**The mask judges the move the agent asks for.** It keeps using the
+**The mask judges the move the agent asks for (ruled).** It keeps using the
 command's own vector and never runs a move function. Running one would
 need a speculative call for every action, including functions that write.
 It would also tell the brain about hidden wind through its list of legal
 choices, which [VFS §4.2](../../../docs/architecture/VFS.md#42-what-it-means-today)
 warns about. The price is that a legal move can come to nothing, and a
-masked one might have worked. See [question 2](#open-questions).
+masked one might have worked.
 
-**`acted_movement()` still means the agent chose to move.** Being pushed
-costs nothing, and a longer stride costs the same as a short one, unless
-the author charges for `travelled`. This meets an earlier ruling head on.
-See [question 1](#open-questions).
+**A longer move carries no automatic charge (ruled).** Being pushed costs
+nothing, and a longer stride costs the same as a short one, unless the
+author charges for `travelled`. `acted_movement()` keeps meaning that the
+agent chose to move. This amends q31, whose accepted wording said rules
+"can't teleport around movement costs". Strata still blocks the teleport
+half. Movement costs have been ordinary authored rules since q24, and the
+cost half now rests on the author.
 
 ### Physics from ordinary functions
 
@@ -310,9 +324,11 @@ Later, `std/physics` can package the same declarations with no engine
 change.
 
 Gravity in metres per second needs to know how long a tick is, and a time
-template needs the same number. A pack can already declare it once as a
+template needs the same number. **The pack declares it once, and a template
+takes it from there (ruled).** A template never supplies its own, so time
+and physics cannot disagree. A pack can already declare the number as a
 global with `writable_by: []`. The worked pack does, and its functions take
-it as an argument. See [question 4](#open-questions).
+it as an argument. Template import has to enforce the rule once it exists.
 
 ### Identity, inspection and saved runs
 
@@ -380,25 +396,5 @@ lands later re-records them.
 
 ## Open Questions
 
-These are John's to settle. The rest of the design assumes each default.
-
-1. **[OBVIOUS] May a move function send an agent further than the command
-   asked, with no automatic charge?** Default: yes. Movement costs have
-   been ordinary authored rules since q24, and the author can charge for
-   the distance travelled. The policy underneath is q31, whose accepted
-   wording says rules "can't teleport around movement costs". Strata still
-   blocks the teleport half. The cost half now rests on the author, since a
-   five-cell gust costs the same as standing still.
-2. **[OBVIOUS] Should the mask judge the move the agent asks for, or the
-   one it will get?** Default: the one it asks for. The policy underneath
-   is whether a list of legal choices may reveal physics the brain has not
-   been shown.
-3. **[OBVIOUS] Must a function list its helpers' writes?** Default: yes,
-   checked by the compiler. The policy underneath is whether a library can
-   begin changing an author's state without a line in the author's file. A
-   plain C reading would leave the list out.
-4. **[OBVIOUS] Should the length of a tick be declared once in the pack,
-   with templates required to take it from there?** Default: yes, so a
-   template cannot supply its own. The policy underneath is whether a tick
-   has one real-world length, or whether time and physics templates may
-   disagree about it.
+None. John settled the four questions this design raised on 22 December
+2026. They are the last four rows of [what John ruled](#what-john-ruled).

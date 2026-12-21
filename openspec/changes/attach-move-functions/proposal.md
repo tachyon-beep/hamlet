@@ -18,7 +18,10 @@ takes exactly one function per command. That function is an ordinary
 function in the C sense, usually a small wrapper that calls helpers,
 including one that records the unmodified move in VFS for later use.
 Templates such as basic physics supply gravity, lift and drag as VFS
-functions the author can call or replace.
+functions the author can call or replace. He then settled the design's
+[four policy questions](design.md#what-john-ruled), and the
+[decision list](../../../docs/architecture/OPEN_QUESTIONS.md#move-functions)
+records them.
 
 ## What Changes
 

@@ -1,9 +1,9 @@
 # Tasks
 
 Land after [command isolation](../complete-command-isolation-and-allocation/tasks.md).
-Get John's answers to the [open questions](design.md#open-questions) first.
-Question 3 decides task 2.4, questions 1 and 2 decide task 5.4 and
-question 4 decides task 8.1. Groups 1 and 4 depend on none of them.
+John settled the design's open questions on 22 December 2026, so no task
+waits on a ruling. Follow [what he ruled](design.md#what-john-ruled) as
+written. Raise it if the code shows a better answer to a proposed choice.
 Groups 1, 2 and 4 change no shipped behaviour and can merge on their own.
 Groups 5–7 land together. Run commands from the repository root. Write the
 failing test first in each task.
@@ -63,7 +63,7 @@ failing test first in each task.
 
 ## 9. Document and close
 
-- [ ] 9.1 Add configuration references for `functions` and `movement`. Update [VFS §7](../../../docs/architecture/VFS.md#7-expressions), [Strata §6](../../../docs/architecture/STRATA.md#6-the-action-seam-substrate-actions--custom-actions), [Compiler quality](../../../docs/architecture/COMPILER.md#compiler-quality), [Runtime §5](../../../docs/architecture/RUNTIME.md#5-one-tick-end-to-end) and the [template list](../../../docs/architecture/PRIMITIVES.md#41-the-standard-library-target-not-built), adding `std/physics`.
-- [ ] 9.2 Record John's rulings of 22 December and his answers to the open questions in [the decision list](../../../docs/architecture/OPEN_QUESTIONS.md).
+- [ ] 9.1 Add configuration references for `functions` and `movement`. The architecture documents already record the rulings as targets. Bring their status and wording up to what was built in [VFS §7](../../../docs/architecture/VFS.md#7-expressions), [Strata §6](../../../docs/architecture/STRATA.md#6-the-action-seam-substrate-actions--custom-actions), [Compiler quality](../../../docs/architecture/COMPILER.md#compiler-quality), [Runtime §5](../../../docs/architecture/RUNTIME.md#5-one-tick-end-to-end) and the [template list](../../../docs/architecture/PRIMITIVES.md#41-the-standard-library-target-not-built), adding `std/physics`.
+- [ ] 9.2 Check the finished behaviour against each [move function ruling](../../../docs/architecture/OPEN_QUESTIONS.md#move-functions), including the amended part of q31. Record any proposed choice that changed during implementation in [the design](design.md) with the reason.
 - [ ] 9.3 Measure steps per second at the parent and head for the standard function and for the physics pack, at one world and at the default batch, on CPU and on CUDA where available. Report the device and any change beyond noise.
 - [ ] 9.4 Run the [local gate](../../../CONTRIBUTING.md#the-local-gate) in full with all extras. Record the revision, counts and skipped CUDA cases, and update the [W3 row](../../recovery/vfs-remediation.md#a-clock-becomes-a-shift-system) with what is now built and what is still missing.

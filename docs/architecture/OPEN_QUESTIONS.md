@@ -96,7 +96,7 @@ Leftover parts not covered by the accepted defaults (still open):
 | --- | --- | --- | --- |
 | 7 | When an agent instance finishes mid-episode: does it leave, stay brainless, or wait? | None; with one agent per world the episode just ends | A required per-group setting with no default; build "leaves" (presence 0 until the episode ends) first, because it needs no new machinery and keeps capacity fixed |
 | 27 | `sum_agents` (#117) first, or general filtered reductions (`mean_over(villager, health, where: alive)`)? | #117 is the narrow one | General filtered reductions. Your fitness example (average health of the living) already needs a mean and a filter, so `sum_agents` would be thrown away |
-| 31 | Location: an agent's declared variable, or substrate state keyed by instance? | Substrate state, one position per world | Substrate state keyed by instance, exposed read-only as a variable. The stratum keeps owning geometry and movement rules; rules can read location but can't teleport around movement costs. Your agent definition still holds, because the agent sees it as one of its variables |
+| 31 | Location: an agent's declared variable, or substrate state keyed by instance? | Substrate state, one position per world | Substrate state keyed by instance, exposed read-only as a variable. The stratum keeps owning geometry and movement rules; rules can read location but can't teleport around movement costs. **Movement cost amended 22 December 2026.** See [move functions](#move-functions). Your agent definition still holds, because the agent sees it as one of its variables |
 | 33 | Occupancy, collision, spawn separation, agents as obstacles: stratum define or group declaration? | Not built | Split: the stratum declares what space allows (can a cell hold more than one thing); each group declares whether its instances block. Spawn separation goes with spawning, on the group |
 
 ---
@@ -369,7 +369,7 @@ benchmarks and alternative implementations are illustrative.
 | Diagnostics · q25 | [Warn as soon as the facts permit](../../openspec/recovery/bac-review.md#when-should-the-author-see-a-warning). Report predictable consequences at compilation and selected preflight. Qualify sampled findings in `check`. Preserve deliberate expensive experiments within technical and authored limits. Invalid settings still fail. |
 | World, payment and judgement · q3, q16, q19, q40, q59 | [UAC supplies facts and stopping predicates](../../openspec/recovery/uac-review.md#decisions-from-the-walkthrough). [BAC owns reward](../../openspec/recovery/bac-review.md#reward-functions-belong-to-brains) expressed through VFS. Keep novelty configuration with the learner. Separate delivered reward, training targets and optional measures. An event can be reported without ending anything or implying a winner. |
 | Acting and learning · q4, q9, q41, q44, q64–66 | Keep the fixed pipeline. Distinguish [models, brain copies, teachers and learners](../../openspec/recovery/bac-review.md#decisions-to-preserve). Support rule-only policies, optional beliefs and foresight, addressed signals, explicit memory ownership and component training. Hard vetoes constrain exploration. Only an authored legal default that passes them can act. A student can imitate proposals and executed actions with separate weights. Observed consequences attach to execution. |
-| Space · q30–33, q62–63 | [Discrete lines and direct control belong in core](../../openspec/recovery/strata-review.md#what-belongs-in-the-design). Paths can trigger rules between decisions. Declare location or aspatial participation explicitly. Network space is extended. Keep continuous walls and mixed axes deferred on their existing terms. Use actual [representation limits](../../openspec/recovery/design-review.md#spatial-dimensions-without-a-fixed-ceiling). |
+| Space · q30–33, q62–63 | [Discrete lines and direct control belong in core](../../openspec/recovery/strata-review.md#what-belongs-in-the-design). Paths can trigger rules between decisions. Declare location or aspatial participation explicitly. Network space is extended. Keep continuous walls and mixed axes deferred on their existing terms. [Move functions](#move-functions) amend the movement-cost part of q31. Use actual [representation limits](../../openspec/recovery/design-review.md#spatial-dimensions-without-a-fixed-ceiling). |
 | Sharing · q17, q35, q49 | [A standalone experiment](../../openspec/recovery/compiler-review.md#decisions-from-this-review) preserves inspectable expanded declarations. Keep the original fixed and identify editable forks. A declared teaching input may receive compatible lessons later. Record which lessons arrived and the intervention. |
 | Assessment · q20, q29, q56 | Keep publication at experiment scope. Allow a [labelled information comparison](../../openspec/recovery/vfs-review.md#what-did-the-worker-learn) across independently admitted checkpoints with the physical problem, inputs, protocol and measure matched. Keep practice and validation separate from final evidence. |
 | Execution · q34, q36, q45, q47, q51, q55 | [Preserve episode continuation](../../openspec/recovery/execution-review.md#decisions-from-this-review). The wider design includes completed-tick saves, continuing worlds, typed external events, trial sets and validation selection. A continuing world can advance a reward ramp by ticks or VFS-defined events. Keep fixed terms, rescoring evidence and an independent progress measure. A developer must be able to continue training through their own plugin. |
@@ -450,6 +450,36 @@ The execution limits themselves are required declarations with no engine
 fallback, and starters carry the documented starting values. See the
 [declared limits](../../openspec/changes/complete-command-isolation-and-allocation/design.md#declared-execution-limits)
 and [`std/time`](PRIMITIVES.md#41-the-standard-library-target-not-built).
+
+### Move functions
+
+**Ruled by John, 22 December 2026 · amends q31 in part.** Strata provides
+a hook for each command and the author has to attach a move function to
+it. The command sets the move vector. The function decides the real
+movement, if any, and the standard move is times 1.0. The compiler takes
+exactly one function per command. That function is ordinary in the C
+sense: small, and free to call helpers, including one that records the
+unmodified move in VFS. A physics template supplies gravity, drag and lift
+as functions the author can call or replace.
+
+John then accepted four [OBVIOUS] defaults.
+
+| Choice | Ruling | Policy it settles |
+| --- | --- | --- |
+| Longer moves | A move function may send an agent further than the command asked, with no automatic charge. | Charging for distance belongs to the author. |
+| Legal moves | The mask judges the move the agent asks for, not the one the function returns. | A list of legal choices does not reveal physics the brain has not been shown. |
+| Helper writes | A function lists every variable its helpers write, checked by the compiler. | A library cannot begin changing an author's state without a line in the author's file. |
+| Tick length | A pack declares the length of a tick once. Templates take it from there and never supply their own. | A tick has one real-world length, so time and physics templates cannot disagree. |
+
+**What changes in q31.** The accepted wording said rules "can't teleport
+around movement costs". The first half stands. Strata owns position, no
+rule or function can set a coordinate, and walls and edges still block.
+The cost half is superseded for move functions. A long move is free unless
+the author charges for it. [q24](VFS.md#43-engine-dynamics-that-write-around-the-check)
+had already made movement costs ordinary authored rules.
+
+The [change](../../openspec/changes/attach-move-functions/proposal.md) is not built. Its [design](../../openspec/changes/attach-move-functions/design.md)
+marks the engineering choices that remain proposed.
 
 ### Experiment values and level overrides
 
