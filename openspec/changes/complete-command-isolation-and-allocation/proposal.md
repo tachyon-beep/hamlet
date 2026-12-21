@@ -10,7 +10,7 @@ unproven numeric holder route with typed VFS allocation.
 
 Commit `1e418bd1d2b` implemented the source for all five without tests.
 Its message records that testing was paused. A CPU run of the full suite
-on 21 December 2026 found ten tests that pass at `027b471b57b` and fail
+on 21 December 2026 found nine tests that pass at `027b471b57b` and fail
 at `1e418bd1d2b`. Black and mypy each flag one file from that commit.
 Nothing exercises the new cycle bound, claim checks, branch isolation,
 delivery order or two-place allocation. Settle these before the
@@ -35,7 +35,7 @@ the same scheduler and executor.
   cancelled owners.
 - Let a pack select, grant, refuse and release one of two typed places
   through ordinary VFS declarations, with no Python allocation policy.
-- Classify and resolve the ten failing tests, re-record the shipped
+- Classify and resolve the nine failing tests, re-record the shipped
   identities for compiled format 1.99 and clear the lint and type findings.
 - **BREAKING** Sibling reads in `parallel` no longer see earlier siblings'
   writes. Compiled format 1.99 and expression semantics

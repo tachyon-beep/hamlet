@@ -9,7 +9,7 @@ remediation plan marks it **source status, pending execution checks**.
 
 On 21 December 2026 the full suite ran on CPU at `1e418bd1d2b` with the
 dev and recording extras from `uv.lock`. CUDA was unavailable, so about
-320 GPU cases were skipped. The ten failures below all pass at the parent,
+320 GPU cases were skipped. The nine failures below all pass at the parent,
 `027b471b57b`, with the same environment. Repairs 1–6 passed and were
 archived in `69b3ae6e122`.
 
@@ -25,7 +25,7 @@ remains until typed composition replaces every capability it serves.
 
 ## Decisions
 
-### Triage of the ten failing tests
+### Triage of the nine failing tests
 
 | Test | Cause at `1e418bd1d2b` | Classification |
 | --- | --- | --- |
@@ -47,6 +47,8 @@ should never be able to name another world's row from its own data.
 Confirm which value the loop read, how it became a row and whether any
 authored program could reach the guard the same way. Only then decide
 between an executor fix and a replacement test.
+
+A tenth test, `test_worked_two_room_pack_records_and_serves`, failed only because the recording extra was missing and passes with it.
 
 **The identity discrepancy.** The commit message says the change affects
 `expression_schema_hash`, `action_schema_hash` and `transition_graph_hash`

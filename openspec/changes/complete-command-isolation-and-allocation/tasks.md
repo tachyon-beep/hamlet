@@ -4,7 +4,7 @@ Begin with group 1. Groups 2 and 3 settle the landing branch. Groups 4–8
 add the evidence for each repair and can proceed in parallel once group 1
 is done. Group 9 closes the change. Run commands from the repository root
 with the dev and recording extras installed. Do not edit a test listed in
-group 1 until its cause is recorded in [the design](design.md#triage-of-the-ten-failing-tests).
+group 1 until its cause is recorded in [the design](design.md#triage-of-the-nine-failing-tests).
 
 ## 1. Diagnose the suspected cross-world defect
 
@@ -21,7 +21,7 @@ group 1 until its cause is recorded in [the design](design.md#triage-of-the-ten-
 
 ## 3. Re-record identities and clear the gate
 
-- [ ] 3.1 Reconcile the [identity discrepancy](design.md#triage-of-the-ten-failing-tests). Compile one shipped pack that uses `parallel` with a sibling read, if any exists, and one that does not, at `027b471b57b` and at the change's head. Report which stamp fields move for each. If expression, action or transition identities omit the new semantics, fix the hash inputs before 3.2.
+- [ ] 3.1 Reconcile the [identity discrepancy](design.md#triage-of-the-nine-failing-tests). Compile one shipped pack that uses `parallel` with a sibling read, if any exists, and one that does not, at `027b471b57b` and at the change's head. Report which stamp fields move for each. If expression, action or transition identities omit the new semantics, fix the hash inputs before 3.2.
 - [ ] 3.2 Update `test_engine_versions_are_the_recorded_ones` to compiled format 1.99. Regenerate the stamp and pack digests in `test_shipped_pack_identities.py` with the procedure its failure message gives, and list in the commit message which fields and packs moved and why.
 - [ ] 3.3 Run `uv run black src tests scripts` and confirm only `src/townlet/vfs/vtc.py` changes. Annotate `chain` in [the scheduler](../../../src/townlet/effects/scheduler.py#L112) as a list of strings. Confirm `uv run mypy src/townlet --show-error-codes` reports no errors.
 
