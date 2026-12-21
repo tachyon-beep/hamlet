@@ -73,7 +73,7 @@ repeat the test for every member.
 
 **Follow-up for VFS.** Prepare one typed constant set at compilation and
 test exact membership wherever a predicate is needed. This would let an
-author edit the set once. The [design](../changes/correct-vfs-expression-reuse/design.md)
+author edit the set once. The [design](../changes/archive/2026-12-21-correct-vfs-expression-reuse/design.md)
 reserves its public contract for separate work. This change adds no new
 membership syntax. Mutable collections still need their current contents.
 

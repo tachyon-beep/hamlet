@@ -34,9 +34,9 @@ Repair these paths before using their results to judge a more general VFS implem
 
 ## Impact
 
-This change extends the pending contracts for [independent worlds](../isolate-world-randomness/specs/world-randomness/spec.md),
-[object lifetimes](../preserve-world-interactions/specs/object-references/spec.md)
-and [committed interactions](../preserve-world-interactions/specs/interaction-resolution/spec.md).
+This change extends the pending contracts for [independent worlds](../archive/2026-12-21-isolate-world-randomness/specs/world-randomness/spec.md),
+[object lifetimes](../archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
+and [committed interactions](../archive/2026-12-21-preserve-world-interactions/specs/interaction-resolution/spec.md).
 It touches item scheduling, expression binding, effects, training summaries,
 recording consumers, affected identities, declarations and author references.
 

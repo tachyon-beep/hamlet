@@ -485,7 +485,7 @@ condition can reveal a distant target. On a continuous line the reach
 radius can exceed sight, so even the `INTERACT` mask can reveal a nearby
 offer absent from its token row. [Compiler advisories](../../src/townlet/universe/advisories.py)
 identify spatial readings, whole-region clues and reach beyond sight
-during compilation and trainer preflight. Follow the [locality check](../../openspec/changes/preserve-world-interactions/specs/spatial-observations/spec.md)
+during compilation and trainer preflight. Follow the [locality check](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/spatial-observations/spec.md)
 across every row, order, identifier and mask. When permitted facts and
 legal choices stay fixed, a hidden change outside a local view must leave
 the policy inputs unchanged.
@@ -614,7 +614,7 @@ preserve delayed work and its validation.
 In the current q32 interface, `time_in_window(tick, 5, 1)` on a seven-tick day includes
 ticks 5, 6 and 0 modulo seven. The start is inclusive and the end
 exclusive. The old explicit argument and `opening_hours` field are
-retired. [Exact decision time](../../openspec/changes/preserve-world-interactions/specs/interaction-resolution/spec.md)
+retired. [Exact decision time](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/interaction-resolution/spec.md)
 keeps tick 16,777,217 distinct from 16,777,216 even though a float32
 counter could merge them. Availability and the entry mask concern the
 decision tick. The next mask uses the committed successor tick.

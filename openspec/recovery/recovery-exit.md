@@ -77,9 +77,9 @@ The 0.2.1 gap analyses remain the original comparison.
 
 | Proposal | Responsibility | Work |
 | --- | --- | --- |
-| [1 · Preserve declarations](../changes/preserve-declaration-semantics/proposal.md) | Resolve order and origins, protect the published experiment and report diagnostics. | [Compiler tasks](../changes/preserve-declaration-semantics/tasks.md) |
-| [2 · Correct expression reuse](../changes/correct-vfs-expression-reuse/proposal.md) | Bind reads to the right state and rebuild the same evaluation plan on load. | [VFS tasks](../changes/correct-vfs-expression-reuse/tasks.md) |
-| [3 · Isolate randomness](../changes/isolate-world-randomness/proposal.md) | Identify each draw and preserve it through sampling, rollback and resume. | [Isolation tasks](../changes/isolate-world-randomness/tasks.md) |
+| [1 · Preserve declarations](../changes/archive/2026-12-21-preserve-declaration-semantics/proposal.md) | Resolve order and origins, protect the published experiment and report diagnostics. | [Compiler tasks](../changes/archive/2026-12-21-preserve-declaration-semantics/tasks.md) |
+| [2 · Correct expression reuse](../changes/archive/2026-12-21-correct-vfs-expression-reuse/proposal.md) | Bind reads to the right state and rebuild the same evaluation plan on load. | [VFS tasks](../changes/archive/2026-12-21-correct-vfs-expression-reuse/tasks.md) |
+| [3 · Isolate randomness](../changes/archive/2026-12-21-isolate-world-randomness/proposal.md) | Identify each draw and preserve it through sampling, rollback and resume. | [Isolation tasks](../changes/archive/2026-12-21-isolate-world-randomness/tasks.md) |
 
 The [combined test](../../tests/test_townlet/integration/test_ordered_sampling.py)
 renames a fragment and compares fresh, cached and reloaded experiments in
@@ -95,9 +95,9 @@ also covers the bank's interrupted run and the [format changes](repairs-4-to-6.m
 
 | Proposal | Owns | Supplies to the others |
 | --- | --- | --- |
-| [4 · World interactions](../changes/preserve-world-interactions/proposal.md) · [tasks](../changes/preserve-world-interactions/tasks.md) | Space, clocks, placement, interaction resolution, object lifetimes, storage and observation layouts | Entry tick, permitted view, legal mask, attempted action, actual subject, progress and successor facts |
-| [5 · Events, rewards and measures](../changes/separate-events-rewards-and-measures/proposal.md) · [tasks](../changes/separate-events-rewards-and-measures/tasks.md) | Event and stop resolution, BAC delivery, term evidence in replay, sample eligibility and outcome fields | All matching facts, selected stop, learner bootstrap eligibility, payment breakdown and measure samples |
-| [6 · Training and comparisons](../changes/explain-training-and-comparisons/proposal.md) · [tasks](../changes/explain-training-and-comparisons/tasks.md) | Launch and stop reporting, safe saves, error diagnostics, comparison and transfer | Exact retained work, failure context, identities, paired inputs and changes in meaning |
+| [4 · World interactions](../changes/archive/2026-12-21-preserve-world-interactions/proposal.md) · [tasks](../changes/archive/2026-12-21-preserve-world-interactions/tasks.md) | Space, clocks, placement, interaction resolution, object lifetimes, storage and observation layouts | Entry tick, permitted view, legal mask, attempted action, actual subject, progress and successor facts |
+| [5 · Events, rewards and measures](../changes/archive/2026-12-21-separate-events-rewards-and-measures/proposal.md) · [tasks](../changes/archive/2026-12-21-separate-events-rewards-and-measures/tasks.md) | Event and stop resolution, BAC delivery, term evidence in replay, sample eligibility and outcome fields | All matching facts, selected stop, learner bootstrap eligibility, payment breakdown and measure samples |
+| [6 · Training and comparisons](../changes/archive/2026-12-21-explain-training-and-comparisons/proposal.md) · [tasks](../changes/archive/2026-12-21-explain-training-and-comparisons/tasks.md) | Launch and stop reporting, safe saves, error diagnostics, comparison and transfer | Exact retained work, failure context, identities, paired inputs and changes in meaning |
 
 Use world ID, actor, episode sequence and decision tick to match records.
 The entry mask identifies choices at selection. The successor mask

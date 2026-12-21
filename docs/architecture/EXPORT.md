@@ -202,4 +202,4 @@ A parameter can move even when the plugin uses the wrong target.
 
 - [Reward delivery](../config-schemas/drive.md) and [learner transforms](../config-schemas/learner.md#reward-transforms)
 - [Action resolution](UAC.md) and [space and movement](STRATA.md)
-- [Policy-transfer requirements](../../openspec/changes/explain-training-and-comparisons/specs/policy-transfer/spec.md)
+- [Policy-transfer requirements](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/policy-transfer/spec.md)

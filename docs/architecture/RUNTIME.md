@@ -54,7 +54,7 @@ draws of worlds 1 through N−1 must remain bitwise identical, including
 global state, placement, items and effects. The [neighbour and world-order checks](../../tests/test_townlet/integration/test_recovery_shift.py)
 exercise this boundary.
 
-Check [selection](../../openspec/changes/isolate-world-randomness/specs/world-randomness/spec.md#requirement-independent-policy-selection)
+Check [selection](../../openspec/changes/archive/2026-12-21-isolate-world-randomness/specs/world-randomness/spec.md#requirement-independent-policy-selection)
 separately. Decisions must match when the observation, legal mask,
 model, memory, selection mode, exploration settings, lesson and private
 draw streams are fixed. A shared learner or novelty predictor can deliberately
@@ -148,7 +148,7 @@ those about to finish. A completed world still occupies a physical row.
    order, the first available **at entry** satisfying `requires` at resolution
    gets the attempt. No match means no target. Preserve the attempted
    action, resolved subject, progress, interruption and completion
-   separately. [Interaction resolution](../../openspec/changes/preserve-world-interactions/specs/interaction-resolution/spec.md)
+   separately. [Interaction resolution](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/interaction-resolution/spec.md)
    covers two targets sharing one place.
 6. The [interaction hooks have already committed](VFS.md#62-the-phase-graph-and-the-order-of-a-step).
    Run five fresh snapshots after resolution, in order.
@@ -616,7 +616,7 @@ diagnostic read leaves the count unchanged. Training retains native dropout.
 **Pairing today.** [Compare runs](../../scripts/compare_runs.py)
 verifies each save against its own pack, refuses a duplicate and
 identifies the effective seeds, retained work, cuts and updates.
-The [pairing contract](../../openspec/changes/explain-training-and-comparisons/specs/paired-evaluation/spec.md)
+The [pairing contract](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/paired-evaluation/spec.md)
 allows a reward comparison or a labelled difference in permitted
 publication with its necessary metadata. Match the physical rules,
 rights, vision, input generation, evaluation cap, ordered held-out

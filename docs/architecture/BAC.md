@@ -65,7 +65,7 @@ To pay a completion bonus, use `completed("WORK")` in a
 `interacted("WORK")` also counts intermediate progress ticks. If the
 agreed rate matters, store it when work starts and keep it available
 through settlement. A live quote at completion can differ.
-[Delivery](../../openspec/changes/separate-events-rewards-and-measures/specs/delivered-rewards/spec.md)
+[Delivery](../../openspec/changes/archive/2026-12-21-separate-events-rewards-and-measures/specs/delivered-rewards/spec.md)
 then reads only `combined`, `extrinsic`, `intrinsic` and `shaping`.
 If two units of work and one of novelty are capped at two, replay and
 reports keep the contributions and the delivered two. A learner
@@ -229,7 +229,7 @@ updates and a calendar composed by an author in VFS have distinct units.
   to the source, stack, actual operands, phase, world, actor, tick and
   last safe save or its absence. A sampled operand must be the value used
   at failure. Keep private state out of observations and public reports.
-- The [failure contract](../../openspec/changes/explain-training-and-comparisons/specs/run-failures/spec.md)
+- The [failure contract](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/run-failures/spec.md)
   excludes the failed transition and uncommitted batch from accepted
   replay, progress, results, saves and recordings. Resuming unchanged
   from the prior boundary can reproduce the same defect.
@@ -685,4 +685,4 @@ these choices without becoming a policy input.
 - [Current brain settings](../config-schemas/brain.md) and [learner settings](../config-schemas/learner.md)
 - [Brain decisions and worked experiments](../../openspec/recovery/bac-review.md)
 - [Training and execution decisions](../../openspec/recovery/execution-review.md)
-- [Policy transfer requirements](../../openspec/changes/explain-training-and-comparisons/specs/policy-transfer/spec.md)
+- [Policy transfer requirements](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/policy-transfer/spec.md)

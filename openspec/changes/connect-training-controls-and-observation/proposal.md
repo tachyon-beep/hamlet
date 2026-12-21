@@ -26,6 +26,6 @@ None. The proposal builds on pending changes listed below.
 
 ## Impact
 
-This proposal builds on [training accounting](../explain-training-and-comparisons/specs/training-accounting/spec.md), [payment evidence](../separate-events-rewards-and-measures/proposal.md) and [interaction reporting](../correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md). It affects compilation, VFS read permissions, learner state, replay, checkpoint publication, recording and the viewer. The existing static curriculum and episode-boundary recovery remain supported.
+This proposal builds on [training accounting](../archive/2026-12-21-explain-training-and-comparisons/specs/training-accounting/spec.md), [payment evidence](../archive/2026-12-21-separate-events-rewards-and-measures/proposal.md) and [interaction reporting](../correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md). It affects compilation, VFS read permissions, learner state, replay, checkpoint publication, recording and the viewer. The existing static curriculum and episode-boundary recovery remain supported.
 
 The [worked example](../../recovery/execution-review.md#one-decision-through-recovery) applies the [approved replay rule](../../../docs/architecture/OPEN_QUESTIONS.md#changing-lessons) to two tasks with the same reward. The author chooses to keep compatible examples from both. Shared worlds, validation trials and saves within an episode retain their [later scope](../../recovery/recovery-scope.md#training-observation-and-handoff).

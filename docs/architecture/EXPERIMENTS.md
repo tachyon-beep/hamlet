@@ -174,7 +174,7 @@ adding policy inputs.
 ## 4. Comparing experiments
 
 The [comparison command](../config-schemas/comparison.md) implements q20
-and the [paired evaluation contract](../../openspec/changes/explain-training-and-comparisons/specs/paired-evaluation/spec.md).
+and the [paired evaluation contract](../../openspec/changes/archive/2026-12-21-explain-training-and-comparisons/specs/paired-evaluation/spec.md).
 Give each side a pack, level and published checkpoint. Select one common
 measure and a repeat count. Each publication must pass admission against
 its own experiment, identity and information rights. Duplicate copies
@@ -410,7 +410,7 @@ requirements. The current transfer report alone cannot enforce either.
 
 ## 10. Related
 
-- [Events, rewards and measures](../../openspec/changes/separate-events-rewards-and-measures/specs/)
+- [Events, rewards and measures](../../openspec/changes/archive/2026-12-21-separate-events-rewards-and-measures/specs)
 - [Brain, training and transfer](BAC.md)
 - [Run boundaries and recovery](RUNTIME.md)
 - [Reference experiment designs](REFERENCE_EXPERIMENTS.md)

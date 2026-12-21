@@ -338,7 +338,7 @@ invalidity until the last use, then releases both. A change of subject,
 snapshot or evaluation starts afresh. Each branch still selects its own
 invalid rows, and independent draws keep their order.
 
-The [expression reuse contract](../../openspec/changes/correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
+The [expression reuse contract](../../openspec/changes/archive/2026-12-21-correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
 also applies after cache reuse and reload. In the [measured doubling chain](../../openspec/recovery/first-three-repairs.md#vfs),
 eight named doublings in one rule took eight additions after repair,
 down from 255. This measures one evaluation. It leaves work in other
@@ -404,7 +404,7 @@ stored variable must declare `expression: null`. Descriptions are optional.
   observation and legal choices. A learner can use payments based on
   hidden state. An operator can inspect additional information in the
   [viewer](VISUALISATION.md). None of those routes confers acting
-  permission. The [hidden-subject test](../../openspec/changes/preserve-world-interactions/specs/object-references/spec.md)
+  permission. The [hidden-subject test](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
   holds all other permitted facts fixed. Changing only the hidden
   association must preserve every policy field, row order and legal mask.
 
@@ -1076,7 +1076,7 @@ The kit relies on the following expression features.
   bind to world, episode, tick, site and element. [Command draws](../config-schemas/effects.md#command-draws)
   additionally distinguish operands, bound subjects and invocations.
   Reuse one stored sample to share a draw. A different operand has
-  its own identity. [Recovery](../../openspec/changes/isolate-world-randomness/specs/world-randomness/spec.md)
+  its own identity. [Recovery](../../openspec/changes/archive/2026-12-21-isolate-world-randomness/specs/world-randomness/spec.md)
   preserves draw position across refused effect admissions and supported
   saves. [Item placement and timing](UAC.md#65-creating-and-replacing-an-object)
   currently share a stream within each world.
@@ -1513,7 +1513,7 @@ the implemented changes from the remaining work.
   are settled. The [default curriculum](../../configs/default_curriculum/)
   declares rules but its empty effect and item catalogs cannot exercise
   expiry, membership or subject disclosure. Use the relevant
-  [object scenarios](../../openspec/changes/preserve-world-interactions/specs/object-references/spec.md)
+  [object scenarios](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
   when reviewing those changes.
 
 ---

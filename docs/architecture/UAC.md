@@ -293,14 +293,14 @@ A sequential command list sees its own earlier mutations. A custom
 action's `before_movement` writes commit **before** its command list.
 The list commits before `after_movement`. See the [execution order](../../src/townlet/environment/vectorized_env.py#L1913-L1920)
 and [action schema](../../src/townlet/config/actions_config.py#L46-L50).
-The [named expression contract](../../openspec/changes/correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
+The [named expression contract](../../openspec/changes/archive/2026-12-21-correct-vfs-expression-reuse/specs/vfs-expression-evaluation/spec.md)
 preserves that distinction for reusable formulas and stored answers.
 
 ### 4.6 Affordances
 
 A group declares each offer's state. The level selects behaviour and
 deployment. A spatial arena places each deployed offer. The
-[interaction contract](../../openspec/changes/preserve-world-interactions/specs/interaction-resolution/spec.md)
+[interaction contract](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/interaction-resolution/spec.md)
 separates three questions.
 
 1. **Can the actor try?** A reachable deployed offer passing
@@ -380,7 +380,7 @@ preserves the real successor observation and legal mask. External cuts
 and failed work cannot supply an outcome sample. Neither the selection
 of a stop nor a long duration implies a judgement.
 
-See the [closure scenarios](../../openspec/changes/separate-events-rewards-and-measures/specs/world-endings/spec.md)
+See the [closure scenarios](../../openspec/changes/archive/2026-12-21-separate-events-rewards-and-measures/specs/world-endings/spec.md)
 for a recorded event that never stops play and simultaneous events with
 two eligible stops. The current local actor is always 0. The extended
 design retains the participant even when its controller changes (§7).
@@ -491,7 +491,7 @@ is an effect reading the deadline on the machine it affects.
 The compiler rejects a declared spawn into that scope with
 `EFFECT-SPAWN-CAPACITY`. The observation reserves the sum of each
 scope's per-target budget times its target capacity. Above 64 slots
-per world the compiler warns. The [resource contract](../../openspec/changes/preserve-world-interactions/specs/world-capacity/spec.md)
+per world the compiler warns. The [resource contract](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/world-capacity/spec.md)
 allows larger experiments within the actual batched publication budget.
 
 ### 5.3 Meter writes and bounds (rechecked after #119)
@@ -509,7 +509,7 @@ The default curriculum has an empty catalog. Use
 [effects_smoke](../../configs/test/effects_smoke/) to exercise effects and
 [items_smoke](../../configs/test/items_smoke/) for object interaction.
 Check admission, reapplication, interruption and expiry separately.
-The [live subject scenarios](../../openspec/changes/preserve-world-interactions/specs/object-references/spec.md)
+The [live subject scenarios](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
 include replacing an expired item while work is pending. The replacement
 must inherit neither the old effect nor the delayed write.
 
@@ -576,7 +576,7 @@ a reference from the named collection. `remove_item: item` ends the instance.
 [Despawn](../../src/townlet/items/manager.py#L561-L592) clears its live
 memberships, detaches children, removes attached effects and cancels
 work bound to that life. A raw `item_ref` identifies a storage row
-that can later hold another instance. Use [live references](../../openspec/changes/preserve-world-interactions/specs/object-references/spec.md)
+that can later hold another instance. Use [live references](../../openspec/changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
 where the distinction matters.
 [RUNTIME §11](RUNTIME.md#11-effects-and-items-at-runtime) covers creation,
 movement, attachment, removal and expiry.
@@ -757,7 +757,7 @@ layout and semantic bindings when checking transfer.
 
 ## 10. Checking a pack (`check`)
 
-Compilation and trainer preflight report [declaration-derived warnings](../../openspec/changes/preserve-declaration-semantics/specs/author-diagnostics/spec.md),
+Compilation and trainer preflight report [declaration-derived warnings](../../openspec/changes/archive/2026-12-21-preserve-declaration-semantics/specs/author-diagnostics/spec.md),
 including predictable clipping, ambiguous item observations and storage
 estimates. An expensive configuration can remain valid.
 

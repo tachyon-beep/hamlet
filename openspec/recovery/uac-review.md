@@ -330,7 +330,7 @@ write access and a competing reservation. Preserve the declared draw
 order and leave unrelated worlds unchanged.
 
 **Exercise reuse.** Remove the object while it has an attached effect
-and a pending write. [Live memberships and pending work](../changes/preserve-world-interactions/specs/object-references/spec.md)
+and a pending write. [Live memberships and pending work](../changes/archive/2026-12-21-preserve-world-interactions/specs/object-references/spec.md)
 must not follow the next occupant. An ordinary [`item_ref`](../../docs/architecture/VFS.md#33-scopes-and-the-s1-world-axis)
 is only a row coordinate. Check unplaced objects too. Today's
 [despawn](../../src/townlet/items/manager.py#L561-L602) detaches children
