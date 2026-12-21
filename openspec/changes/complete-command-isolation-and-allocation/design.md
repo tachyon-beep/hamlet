@@ -73,20 +73,32 @@ visible, changeable and recorded with the result. Four values are in
 scope: work per world and tick (100,000 at `1e418bd1d2b`), pending entries
 per world (10,000), longest delay (1,000 ticks) and cascade depth (10).
 
-**Strict core, values in templates. Ruled by John, 21 December 2026.**
+**Strict core, values in starters. Ruled by John, 21 December 2026.**
 Hamlet declarations carry no implicit defaults, as with
 `max_active_effects`. An omitted limit is a compile error and the engine
-has no fallback. The values above are the documented starting point. The
-starter packs and the copyable snippets in the reference declare them, so
-an author who builds from a template inherits them as ordinary
-declarations in their own pack. The shipped packs, examples and fixtures
-declare them too, so existing results are unchanged.
+has no fallback. The values above are the documented starting point.
+[Starters](../../../docs/architecture/PRIMITIVES.md#4-templates-target-not-built),
+the complete working configurations authors build from, declare them.
+An author who starts from one inherits them as ordinary declarations in
+their own pack. The shipped packs, examples and fixtures declare them
+too, so existing results are unchanged.
 
-Hamlet has no template generator today. "Templates" here means the packs
-the README and reference guides tell authors to start from, and the
-snippets in the effects reference. A future generator must emit the same
-declarations. The
-compiled level, inspection and pre-run report show each effective value
+No starter library exists yet. Until `std/starter/*` is built, the
+starters are the packs the README and reference guides tell authors to
+start from, and the copyable snippet in the effects reference. A starter
+in the library must declare the same values.
+
+**Templates and limits. Ruled by John, 22 December 2026.** A
+[template](../../../docs/architecture/PRIMITIVES.md#4-templates-target-not-built)
+may carry defaults for its own settings, such as 24 hours in a day in
+`std/time`, because they show in the compiled pack before the run. A
+template never sets an execution limit. Only the pack or its starter can.
+A limit covers the whole world, so two templates could otherwise bring
+different values and importing a library would change the experiment's
+own settings. Templates are not built yet, so the check belongs with
+template expansion and is not part of this change.
+
+The compiled level, inspection and pre-run report show each effective value
 with its declaration site. Each value enters the compiled identity, the
 resume gate and the comparison inputs, because a different limit can turn
 a completed run into a failed one.

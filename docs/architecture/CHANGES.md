@@ -8,6 +8,14 @@ with those decisions and the implementation at `2ce7dbc0e27`.
 The [recovery scope](../../openspec/recovery/recovery-scope.md) distinguishes
 work needed for exit from later capabilities.
 
+### Declared execution limits, starters and templates · 22 December 2026
+
+John ruled that the limits able to stop command execution are declared
+experiment settings, with no engine fallback. Starters carry the
+documented starting values. A template may default its own settings but
+never sets an execution limit. See [the ruling](OPEN_QUESTIONS.md#template-defaults-and-execution-limits).
+`std/time` joins the [candidate templates](PRIMITIVES.md#41-the-standard-library-target-not-built).
+
 ### Five repairs after tracing commands and claims · 21 December 2026
 
 John [approved](OPEN_QUESTIONS.md#independent-branches-and-bounded-allocation)

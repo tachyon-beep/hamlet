@@ -42,15 +42,15 @@ Every limit that can stop command execution SHALL be a declared setting of the e
 - **WHEN** a declared limit is zero, negative, fractional or beyond the range the engine supports
 - **THEN** compilation fails at the declaration and states the accepted range and the reason for it
 
-### Requirement: Templates carry the starting values
+### Requirement: Starters carry the starting values
 
-The starter packs and documentation templates that authors copy SHALL declare the documented starting values for every execution limit as ordinary declarations. The engine SHALL NOT supply them.
+Every starter, meaning a complete working configuration that authors copy or build from, SHALL declare the documented starting values for every execution limit as ordinary declarations. The engine SHALL NOT supply them.
 
-#### Scenario: Building from a template
+#### Scenario: Building from a starter
 
 - **GIVEN** an author copies a starter pack and adds a command program
 - **WHEN** the pack is compiled without the author editing the limits
-- **THEN** compilation succeeds with the template's declared starting values, and inspection shows them as declared in the author's own pack
+- **THEN** compilation succeeds with the starter's declared starting values, and inspection shows them as declared in the author's own pack
 
 ### Requirement: Declared limits are visible and identified
 

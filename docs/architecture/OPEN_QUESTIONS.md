@@ -437,6 +437,20 @@ also covers the values, conditions and transformations in spawning,
 interaction and effect programs. See [which settings belong in VFS](PRIMITIVES.md#which-settings-belong-in-vfs)
 and [how the item system arose](CHANGES.md#items-and-inventory).
 
+### Template defaults and execution limits
+
+**Ruled by John, 22 December 2026.** A template may carry defaults for
+its own settings, such as 24 hours in a day in `std/time`. They show in
+the compiled pack before the run. A template never sets an execution
+limit. Only the pack or its starter can. A limit covers the whole world,
+so two templates could otherwise bring different values, and importing a
+library must not change the experiment's own settings.
+
+The execution limits themselves are required declarations with no engine
+fallback, and starters carry the documented starting values. See the
+[declared limits](../../openspec/changes/complete-command-isolation-and-allocation/design.md#declared-execution-limits)
+and [`std/time`](PRIMITIVES.md#41-the-standard-library-target-not-built).
+
 ### Experiment values and level overrides
 
 **Owner decision, 21 December 2026 · q10–18, q35, q46, q51 and q62.**
