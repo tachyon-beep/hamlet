@@ -24,6 +24,10 @@ the same scheduler and executor.
   compilation. Charge cumulative work per world and tick across both
   drains. Diagnose exhaustion with the world, tick and call path and
   never publish an incomplete step.
+- Make every execution limit a declared experiment setting: work per
+  world and tick, pending entries, longest delay and cascade depth. The
+  pack supplies each value. Inspection and the pre-run report show it,
+  and it enters the compiled identity, resume gate and comparison inputs.
 - Validate slot claims at compilation and reload. Require a slot axis,
   a payload that fits it and an explicit integral count in `[0, width]`,
   even for an action that is currently inactive. Zero remains a no-op.
@@ -37,6 +41,9 @@ the same scheduler and executor.
   through ordinary VFS declarations, with no Python allocation policy.
 - Classify and resolve the nine failing tests, re-record the shipped
   identities for compiled format 1.99 and clear the lint and type findings.
+- **BREAKING** Packs with command programs must declare the execution
+  limits. Shipped packs and fixtures declare the values the engine
+  applies today, so their behaviour is unchanged.
 - **BREAKING** Sibling reads in `parallel` no longer see earlier siblings'
   writes. Compiled format 1.99 and expression semantics
   `consumer-snapshot-v2` require a rebuild and refuse older artifacts
@@ -46,7 +53,7 @@ the same scheduler and executor.
 
 ### New Capabilities
 
-- `command-execution-bounds` — Finite same-tick work with attributable exhaustion.
+- `command-execution-bounds` — Finite same-tick work under declared limits, with attributable exhaustion.
 - `slot-claims` — Checked slot width, payload and count for numeric claims.
 - `independent-branches` — Entry snapshots and explicit conflict resolution for `parallel`.
 - `command-delivery-order` — Separate scheduling and ordered delivery of delayed work.

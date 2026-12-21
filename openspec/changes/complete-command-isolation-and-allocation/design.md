@@ -64,13 +64,33 @@ specs. Prefer packs and compiled programs over hand-built tensors, which
 exercise only an operation. Compare fresh compilation, reload and world
 order where a scenario names them.
 
-### Technical limits
+### Declared execution limits
 
-The scheduler limits of 100,000 units of work, 10,000 pending entries
-and 1,000 ticks of delay per world are implementation constants. The
-specs require a limit, not these numbers. Tests should import the
-constants rather than repeat them.
+**Ruled by John, 21 December 2026.** The limits that can stop command
+execution are experiment settings, not engine constants. A limit that
+cannot be removed, because an authored loop may never end, must still be
+visible, changeable and recorded with the result. Four values are in
+scope: work per world and tick (100,000 at `1e418bd1d2b`), pending entries
+per world (10,000), longest delay (1,000 ticks) and cascade depth (10).
 
+Hamlet declarations carry no implicit defaults, as with
+`max_active_effects`. The pack therefore supplies every value. The values
+above are the documented starting point, and the shipped packs, examples
+and fixtures declare them so that existing results are unchanged. The
+compiled level, inspection and pre-run report show each effective value
+with its declaration site. Each value enters the compiled identity, the
+resume gate and the comparison inputs, because a different limit can turn
+a completed run into a failed one.
+
+The proposed home is a required `execution_limits` mapping in
+`effects.yaml`, beside `max_active_effects`, required whenever the pack has
+any command program. Task 4.1 confirms or moves it before implementation.
+The declaration schema version moves with this field under the existing
+ruling that sound technical schema changes are pre-approved.
+
+Any engine maximum must be stated with its reason in the diagnostic and the
+reference. A fixed constant alone does not justify refusing a value, as
+the [exit costs](../../recovery/recovery-exit.md#costs-that-affect-exit) require.
 ## Risks / Trade-offs
 
 - Snapshot semantics can change outcomes in existing packs that relied
@@ -80,10 +100,14 @@ constants rather than repeat them.
   Each refusal must name both paths so the author can resolve it.
 - Recording new digests without understanding what moved would hide
   an identity defect.
+- Requiring the limits breaks every external pack with command programs
+  until it declares them. The diagnostic must name the missing setting and
+  the documented starting values.
 
 ## Migration Plan
 
-Compiled format 1.99 refuses older artifacts. Expression semantics
+Packs with command programs add the execution limits with the documented
+starting values. Compiled format 1.99 refuses older artifacts. Expression semantics
 `consumer-snapshot-v2` refuses older continuations and comparisons.
 Rebuild shipped packs and re-record their identities in one commit with
 a message that states what moved and why. Keep the previous revision for

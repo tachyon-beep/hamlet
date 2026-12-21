@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keep the work a world can do in one tick finite, and make exhaustion attributable without publishing a partial step.
+Keep the work a world can do in one tick finite under limits the author declares, and make exhaustion attributable without publishing a partial step.
 
 ## ADDED Requirements
 
@@ -22,15 +22,49 @@ Hamlet SHALL follow every immediate lifecycle edge of a command program, includi
 - **WHEN** the pack is compiled
 - **THEN** compilation succeeds and the runtime limit governs that path
 
+### Requirement: Execution limits are declared experiment settings
+
+Every limit that can stop command execution SHALL be a declared setting of the experiment: the work per world and tick, the pending entries per world, the longest delay and the cascade depth. The pack SHALL supply each as a positive integer, editable without Python. Hamlet SHALL apply no undeclared value and SHALL refuse a value it cannot honour, stating the supported range and why.
+
+#### Scenario: A missing limit
+
+- **WHEN** a pack with command programs omits one of the execution limits
+- **THEN** compilation fails at the declaration and names the missing setting
+
+#### Scenario: Changing a limit without Python
+
+- **GIVEN** a chain that exhausts a work limit of 1,000 at tick 7
+- **WHEN** the author raises the declared limit to 5,000 and recompiles
+- **THEN** the same chain runs past tick 7 under the new limit, and inspection shows 5,000 with its declaration site
+
+#### Scenario: A value the engine cannot honour
+
+- **WHEN** a declared limit is zero, negative, fractional or beyond the range the engine supports
+- **THEN** compilation fails at the declaration and states the accepted range and the reason for it
+
+### Requirement: Declared limits are visible and identified
+
+The compiled experiment, inspection and the pre-run report SHALL show each effective execution limit and where it was declared. Each value SHALL contribute to the compiled experiment's identity, the resume gate and the comparison inputs.
+
+#### Scenario: Inspecting the limits
+
+- **WHEN** an operator inspects a compiled level
+- **THEN** each execution limit appears with its value and declaration site
+
+#### Scenario: A limit is part of what was run
+
+- **WHEN** two packs differ only in a declared execution limit
+- **THEN** their compiled identities differ, a run from one cannot resume under the other, and a comparison between them reports the changed limit
+
 ### Requirement: Cumulative work is limited per world and tick
 
-Hamlet SHALL charge command dispatch, extra creation attempts, reapplications and delivery handoffs against one limit per world and tick across both drains of a step, including work already removed from the pending queue and work whose subject was cancelled at delivery. One world's consumption SHALL NOT reduce another world's allowance.
+Hamlet SHALL charge command dispatch, extra creation attempts, reapplications and delivery handoffs against the declared work limit per world and tick across both drains of a step, including work already removed from the pending queue and work whose subject was cancelled at delivery. One world's consumption SHALL NOT reduce another world's allowance.
 
 #### Scenario: Draining does not reset the count
 
 - **GIVEN** a data-dependent chain whose single pending job schedules its successor each time it runs
 - **WHEN** the chain exceeds the limit within one tick while never holding more than one pending entry
-- **THEN** Hamlet stops the step at the limit
+- **THEN** Hamlet stops the step at the declared limit
 
 #### Scenario: Worlds keep separate allowances
 
@@ -45,5 +79,5 @@ When the limit is exceeded, Hamlet SHALL fail the transition with the world, tic
 #### Scenario: Diagnosed exhaustion
 
 - **WHEN** the exhausting chain exceeds the limit at tick 7 in world 1
-- **THEN** the error names world 1, tick 7 and the chain of scheduling sites
+- **THEN** the error names world 1, tick 7, the chain of scheduling sites and the declared limit with its declaration site
 - **AND** the replay buffer, recorder and checkpoint store hold nothing from tick 7
