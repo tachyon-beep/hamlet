@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from townlet.config.measures_config import MeasureConfig  # noqa: E402
 from townlet.demo.policy_evaluation import EVALUATION_SCHEMA, evaluate_policy  # noqa: E402
+from townlet.demo.trial_inputs import due  # noqa: E402
 from townlet.measures import aggregate_samples  # noqa: E402
 from townlet.universe.errors import CompilationError  # noqa: E402
 
@@ -109,6 +110,7 @@ def _run(report: dict[str, Any], name: str) -> dict[str, Any]:
         "protocol": _protocol(report),
         "publication": report["comparison_contract"]["publication"],
         "sources": report["comparison_contract"]["sources"],
+        "pay_draws": report["comparison_contract"]["pay_draws"],
         "summary": summary,
     }
 
@@ -161,22 +163,24 @@ def _inputs_match(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
             return [*reasons, "incomplete or unexpected ordered world episodes"]
     if len(a["worlds"]) != len(b["worlds"]):
         return [*reasons, "different world episode counts"]
+    names = {source["site"]: source["name"] or source["site"] for source in sources}
     for x, y in zip(a["worlds"], b["worlds"], strict=True):
         if any(x[key] != y[key] for key in ("episode", "world_id", "world_episode_seq")):
             return [*reasons, "different ordered world episodes"]
-        events = x["input_digests"]
         for row in (x, y):
             expected = [
                 (tick, source["site"])
                 for tick in range(row["live_transitions"] if sources else 0)
                 for source in sources
-                if tick == 0 or not source["initial_only"]
+                if due(source["timing"], episode=row["world_episode_seq"], tick=tick)
             ]
             if [(item["tick"], item["site"]) for item in row["input_digests"]] != expected:
                 return [*reasons, f"incomplete external inputs for {row['world_id']} episode {row['episode']}"]
-        if events != y["input_digests"]:
-            names = ", ".join(source["variable"] for source in sources)
-            return [*reasons, f"different external inputs ({names}) for {x['world_id']} episode {x['episode']}"]
+        # Both lists are complete and in tick order, so the shorter one covers exactly the decisions both trials made.
+        for left_item, right_item in zip(x["input_digests"], y["input_digests"], strict=False):
+            if left_item != right_item:
+                where = f"{x['world_id']} episode {x['episode']} tick {left_item['tick']}"
+                return [*reasons, f"different external inputs ({names[left_item['site']]}) for {where}"]
     return reasons
 
 
@@ -190,14 +194,15 @@ def _paired_scores(
     for left, right in zip(a["worlds"], b["worlds"], strict=True):
         x, y = left["measures"][name], right["measures"][name]
         eligible = x is not None and y is not None
+        shared = min(len(left["input_digests"]), len(right["input_digests"]))
         if eligible:
             paired.setdefault(left["episode"], []).append((x, y))
         worlds.append(
             {
                 **{key: left[key] for key in keys},
-                "input_digests": left["input_digests"],
-                "a": {**{key: left[key] for key in fields}, "value": x},
-                "b": {**{key: right[key] for key in fields}, "value": y},
+                "input_digests": left["input_digests"][:shared],
+                "a": {**{key: left[key] for key in fields}, "value": x, "unmatched_inputs": left["input_digests"][shared:]},
+                "b": {**{key: right[key] for key in fields}, "value": y, "unmatched_inputs": right["input_digests"][shared:]},
                 "eligible": eligible,
                 "excluded_sides": [side for side, reading in (("a", x), ("b", y)) if reading is None],
                 "a_minus_b": x - y if eligible else None,
@@ -277,7 +282,7 @@ def _compare(a: dict[str, Any], b: dict[str, Any], name: str, treatment: str) ->
     else:
         worlds, episodes, difference = _paired_scores(a, b, name, MeasureConfig.model_validate(declaration))
     return {
-        "schema": "run-comparison-v4",
+        "schema": "run-comparison-v5",
         "treatment": treatment,
         "qualification": "Descriptive comparison of two checkpoints. Repeated plays share the same weights.",
         "same_source_run": same_run,
@@ -297,6 +302,7 @@ def _compare(a: dict[str, Any], b: dict[str, Any], name: str, treatment: str) ->
         "episodes": episodes,
         "worlds": worlds,
         "paired_input_events": sum(len(row["input_digests"]) for row in worlds),
+        "unmatched_input_events": {side: sum(len(row[side]["unmatched_inputs"]) for row in worlds) for side in runs},
         "paired_world_episodes": sum(int(row["eligible"]) for row in worlds),
         "mean_a_minus_b": difference,
     }

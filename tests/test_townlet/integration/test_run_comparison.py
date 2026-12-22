@@ -18,6 +18,8 @@ from tests.test_townlet.helpers.transactions import transaction_pack
 from townlet.demo.policy_evaluation import evaluate_policy
 from townlet.demo.runner import DemoRunner
 from townlet.training.load_modes import select_latest_checkpoint
+from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.compiler import UniverseCompiler
 
 ROOT = Path(__file__).resolve().parents[3]
 REFERENCE = ROOT / "configs/reference"
@@ -338,7 +340,7 @@ def test_information_comparison_checks_distinct_contracts_and_all_64_ordered_inp
     args[-1] = "1"
     assert main([*args, "--treatment", "information"]) == 0
     result = json.loads(capsys.readouterr().out)
-    assert result["schema"] == "run-comparison-v4" and result["treatment"] == "information"
+    assert result["schema"] == "run-comparison-v5" and result["treatment"] == "information"
     assert result["paired"] and result["mismatches"] == [] and result["paired_input_events"] == 64
     assert all(side["training"]["lifetime"]["optimizer_updates"] == 20 for side in result["runs"].values())
     assert result["runs"]["a"]["world_identity"] != result["runs"]["b"]["world_identity"]
@@ -470,3 +472,138 @@ def test_state_dependent_source_does_not_certify_an_information_pair(tmp_path):
     result = _compare(left, right, "fatigue_end", "information")
     assert not result["paired"] and "amount" in " ".join(result["mismatches"])
     assert result["runs"]["a"]["summary"]["samples"] == 2 and result["runs"]["b"]["summary"]["samples"] == 2
+
+
+def _always(monkeypatch, choices):
+    """Give each pack's fresh network the one action named for that pack's directory, whatever it sees."""
+    capture = DemoRunner._capture_native_boundary
+
+    def choose(runner):
+        layers = [layer for layer in runner.population.q_network.modules() if isinstance(layer, torch.nn.Linear)]
+        with torch.no_grad():
+            for parameter in runner.population.q_network.parameters():
+                parameter.zero_()
+            layers[-1].bias[runner.env.action_ids[choices[Path(runner.config_dir).name]]] = 1.0
+        return capture(runner)
+
+    monkeypatch.setattr(DemoRunner, "_capture_native_boundary", choose)
+
+
+def _uneven_pair(tmp_path, monkeypatch, treatment, episodes=2):
+    """A tires and stops after four decisions. B stays silent for all 32."""
+    _always(monkeypatch, {"pack-a": "ALERT", "pack-b": "SILENT"})
+    reports = []
+    for side, shown in (("a", "amount"), ("b", "flag")):
+        pack = transaction_pack(tmp_path / f"pack-{side}", information=shown if treatment == "information" else None)
+        edit(pack / "world.yaml", "terminals", value={"stops": ["tired"], "conditions": [{"id": "tired", "when": "fatigue >= 1.0"}]})
+        if treatment == "reward" and side == "b":
+            edit(pack / "learning.yaml", "drive", "extrinsic", 0, "value", value="handled_amount / 100.0 - 2.0 * fatigue")
+        reports.append(_initial_policy(pack, tmp_path / side, episodes=episodes))
+    return reports
+
+
+@pytest.mark.parametrize("treatment", ["reward", "information"])
+def test_a_policy_that_ends_its_world_sooner_still_pairs_on_the_inputs_both_met(tmp_path, monkeypatch, treatment):
+    left, right = _uneven_pair(tmp_path, monkeypatch, treatment)
+    result = _compare(left, right, "fatigue_end", treatment)
+    assert result["paired"] and result["mismatches"] == []
+    assert [(row["a"]["live_transitions"], row["b"]["live_transitions"]) for row in result["worlds"]] == [(4, 32)] * 4
+    assert result["paired_input_events"] == 16 and result["unmatched_input_events"] == {"a": 0, "b": 112}
+    assert result["mean_a_minus_b"] == 1.0
+    for row in result["worlds"]:
+        assert [event["tick"] for event in row["input_digests"]] == [0, 1, 2, 3]
+        assert row["a"]["unmatched_inputs"] == [] and [event["tick"] for event in row["b"]["unmatched_inputs"]] == list(range(4, 32))
+    # Which side ran on changes nothing.
+    turned = _compare(right, left, "fatigue_end", treatment)
+    assert turned["paired"] and turned["unmatched_input_events"] == {"a": 112, "b": 0} and turned["mean_a_minus_b"] == -1.0
+    # An input only one trial reached is not compared. One that both met must agree.
+    right["worlds"][0]["input_digests"][4]["digest"] = "elsewhere"
+    assert _compare(left, right, "fatigue_end", treatment)["paired"]
+    right["worlds"][0]["input_digests"][3]["digest"] = "elsewhere"
+    changed = _compare(left, right, "fatigue_end", treatment)
+    assert not changed["paired"] and changed["mismatches"] == ["different external inputs (amount) for eval0 episode 1 tick 3"]
+
+
+@pytest.mark.parametrize("treatment", ["reward", "information"])
+@pytest.mark.parametrize("source", ["write", "command"])
+def test_a_draw_that_an_action_makes_is_withheld_from_a_pair(tmp_path, treatment, source):
+    """Two policies that choose differently meet different amounts, so one seed does not make the inputs common."""
+    reports = []
+    for side, shown in (("a", "amount"), ("b", "flag")):
+        pack = transaction_pack(tmp_path / f"pack-{side}", information=shown if treatment == "information" else None)
+        path = pack / "world.yaml"
+        world = yaml.safe_load(path.read_text())
+        drawn = world["rules"]["rules"][0]["writes"].pop()
+        for action in world["actions"]["custom_actions"]:
+            if source == "write":
+                action["writes"].append({**drawn, "phase": "after_interactions", "priority": 0, "telemetry_label": "draw"})
+            else:
+                action["commands"] = [{"modify": "amount", "value": drawn["expression"]}]
+        path.write_text(yaml.safe_dump(world, sort_keys=False))
+        reports.append(_initial_policy(pack, tmp_path / side))
+    result = _compare(*reports, "fatigue_end", treatment)
+    assert not result["paired"] and result["mean_a_minus_b"] is None
+    assert all(name in " ".join(result["mismatches"]) for name in ("ALERT", "SILENT", "amount"))
+    assert all(side["summary"]["samples"] == 2 for side in result["runs"].values())
+
+
+def test_a_drawn_payment_is_named_and_leaves_the_pair_standing(tmp_path):
+    a, b = transaction_pack(tmp_path / "pack-a"), transaction_pack(tmp_path / "pack-b")
+    edit(b / "learning.yaml", "drive", "extrinsic", 0, "value", value="uniform(0.0, 1.0) - fatigue")
+    result = _compare(_initial_policy(a, tmp_path / "a"), _initial_policy(b, tmp_path / "b"), "fatigue_end", "reward")
+    assert result["paired"] and result["paired_input_events"] == 64
+    assert result["runs"]["a"]["pay_draws"] == [] and result["runs"]["b"]["pay_draws"] == ["drive:alert_value:value"]
+
+
+def test_an_evaluation_is_the_same_after_a_fresh_cached_or_reloaded_compile(tmp_path, monkeypatch):
+    pack = transaction_pack(tmp_path / "pack")
+    fresh = _initial_policy(pack, tmp_path / "run")
+    checkpoint = fresh["policy"]["checkpoint"]["path"]
+
+    def again():
+        return evaluate_policy(config=pack, level="L0", checkpoint=checkpoint, episodes=1, overrides={})
+
+    assert not (pack / ".compiled").exists()
+    UniverseCompiler().compile(pack)
+    loads = []
+    load = CompiledUniverse.load_from_cache.__func__
+    monkeypatch.setattr(CompiledUniverse, "load_from_cache", classmethod(lambda cls, path: loads.append(path) or load(cls, path)))
+    cached = again()
+    assert loads
+    compile_pack = UniverseCompiler._compile_declarations
+    monkeypatch.setattr(
+        UniverseCompiler, "_compile_declarations", lambda *args, **kw: CompiledUniverse.from_dict(compile_pack(*args, **kw).to_dict())
+    )
+    reloaded = again()
+    for report in (cached, reloaded):
+        assert report["comparison_contract"] == fresh["comparison_contract"]
+        assert report["worlds"] == fresh["worlds"]
+    # Another run, evaluated from its own cache, pairs with every one of them.
+    other = transaction_pack(tmp_path / "other")
+    edit(other / "levels/L0/level.yaml", "run", "identity", "seed", value=53)
+    UniverseCompiler().compile(other)
+    second = _initial_policy(other, tmp_path / "other-run")
+    for report in (fresh, cached, reloaded):
+        result = _compare(report, second, "fatigue_end", "reward")
+        assert result["paired"] and result["paired_input_events"] == 64
+
+
+def test_worlds_keep_their_inputs_when_their_order_changes(tmp_path):
+    pack, other = transaction_pack(tmp_path / "pack"), transaction_pack(tmp_path / "other")
+    edit(other / "levels/L0/level.yaml", "run", "identity", "seed", value=53)
+    forward, second = _initial_policy(pack, tmp_path / "run"), _initial_policy(other, tmp_path / "other-run")
+    paths = [report["policy"]["checkpoint"]["path"] for report in (forward, second)]
+    for directory in (pack, other):
+        edit(directory / "learning.yaml", "evaluation_worlds", "world_ids", value=["eval1", "eval0"])
+    turned = [
+        evaluate_policy(config=directory, level="L0", checkpoint=path, episodes=1, overrides={})
+        for directory, path in zip((pack, other), paths, strict=True)
+    ]
+    assert [row["world_id"] for row in turned[0]["worlds"]] == ["eval1", "eval0"]
+    by_world = [{row["world_id"]: row["input_digests"] for row in report["worlds"]} for report in (forward, *turned)]
+    assert by_world[0] == by_world[1] == by_world[2]
+    before, after = _compare(forward, second, "fatigue_end", "reward"), _compare(*turned, "fatigue_end", "reward")
+    assert before["paired"] and after["paired"] and before["mean_a_minus_b"] == after["mean_a_minus_b"]
+    # One side turned round is a different protocol, and the report says so.
+    mixed = _compare(forward, turned[1], "fatigue_end", "reward")
+    assert not mixed["paired"] and "world_ids" in mixed["mismatches"]

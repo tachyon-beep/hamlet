@@ -204,10 +204,12 @@ amount in one copy and the flag in the other. The comparison matches
 all 64 ordered inputs across two worlds. Equal observation width cannot
 establish this.
 
-[Input matching](../../scripts/compare_runs.py#L132) checks the sources,
-sequence and digests of recorded external inputs. If one policy stops
-early and misses a later input, the sequences differ. A mismatch leaves
-independently valid scores with `paired: false` and no paired difference.
+[Input matching](../../scripts/compare_runs.py#L154) checks the sources,
+sequence and digests of recorded external inputs at every decision both
+policies made. If one policy stops early, the inputs only the other met are
+reported as unmatched. A draw that play can change withholds the pair. A
+mismatch leaves independently valid scores with `paired: false` and no
+paired difference. See [which random values must match](../config-schemas/comparison.md#which-random-values-must-match).
 A future external event protocol must distinguish a fixed offer from
 an answer caused by the policy's previous choice. Define which inputs
 can be matched and how early stops affect coverage before comparing them.

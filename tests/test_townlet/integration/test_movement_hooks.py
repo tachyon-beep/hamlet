@@ -549,7 +549,7 @@ def test_a_drawn_value_that_something_else_also_writes_is_not_a_fixed_input(tmp_
     append_rules(pack, [rule("weather", "tick", "wind", "uniform(0.0, 1.0)")], pack / f"levels/{LEVEL}/rules.yaml")
     universe = compile_pack(pack)
     sites, unverified = input_sites(universe, universe.get_level(LEVEL))
-    assert [site.variable for site in sites] == ["wind"] and unverified == []
+    assert "wind" in [site.name for site in sites] and "wind" not in " ".join(unverified)
     if writer == "move":
         attach(pack, move("still", "move", modify("wind", "0.0"), writes=["wind"]), rows=[("all", "still", None)])
     else:
@@ -557,7 +557,7 @@ def test_a_drawn_value_that_something_else_also_writes_is_not_a_fixed_input(tmp_
         append_rules(pack, [rule("weather", "tick", "wind", "uniform(0.0, 1.0)")], pack / f"levels/{LEVEL}/rules.yaml")
     universe = compile_pack(pack)
     sites, unverified = input_sites(universe, universe.get_level(LEVEL))
-    assert sites == [] and "wind" in unverified[0]
+    assert "wind" not in [site.name for site in sites] and "wind" in " ".join(unverified)
 
 
 def test_two_environments_of_one_level_share_no_state(pack):

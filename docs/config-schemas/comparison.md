@@ -145,12 +145,42 @@ checks 20 updates per policy, then 32 transaction inputs in each of two
 held-out worlds. The first amount is the initial value. Each later amount
 comes from the previous transition. The comparison checks all 64 ordered
 readings by digest. It permits different choices, fatigue and payments.
-It withholds a pair for an incomplete sequence or a random input whose
-generation depends on other state, a condition or competing writes.
+
+## Which random values must match
+
+Both treatments sort every random draw in the level into one of three kinds.
+
+- **An external input** is a draw that no choice can reach. Its value
+  depends only on the clock, constants, other external inputs and its own
+  past. The weather in [variables](variables.md#random-draws) is
+  one. Others are a random starting value, the random layout and start of
+  an [arena](declarations.md) and the first placement of items. Both sides
+  must have met the same values.
+- **A draw that play can change** is one that a policy can cause, prevent
+  or alter, directly or through another value. Examples are a draw in an
+  action, an affordance, an effect, an item program or a `requires`, the
+  replacement of an item, and a rule that draws around the worker's
+  fatigue. The same seed does not make these alike for two policies, so
+  the pair is withheld. `mismatches` names each draw and what reaches it.
+  A drawn change to a value that actions also write counts too.
+- **A draw in the reward** sets what a step pays after the step has
+  happened. No world, policy or measure reads it, so it never withholds
+  a pair. `runs.a.pay_draws` and `runs.b.pay_draws` name these draws.
+
+A value kept between episodes with `lifetime: persistent` counts as
+changed by play when the level has a stop, because a policy can end an
+earlier episode sooner. Its random starting value is compared in the first
+episode.
+
+One policy can end its world sooner than the other. The comparison then
+checks every input at the decisions both sides made, by episode, world,
+tick and draw. The rest were met by one side only. They are listed as
+unmatched and are never a mismatch. A list with a missing entry is still
+refused.
 
 ## Read the JSON
 
-In `run-comparison-v4` check `paired` first. On a mismatch,
+In `run-comparison-v5` check `paired` first. On a mismatch,
 `mismatches` identifies the differences, `runs.a` and `runs.b` keep their
 own scores and world records, and `mean_a_minus_b` is null. The command
 still succeeds when both evaluations are valid. An invalid publication,
@@ -176,7 +206,10 @@ For different [practice stages](practice.md) it says what each side played.
 - `worlds` pairs samples by episode, world ID and world episode sequence.
   Each side reports its reading, action counts, live transitions, events,
   stop and reward. `excluded_sides` names any missing samples.
-  `paired_input_events` counts matched source readings.
+  `input_digests` holds the inputs both sides met and `paired_input_events`
+  counts them. `a.unmatched_inputs` and `b.unmatched_inputs` hold those only
+  one side reached. `unmatched_input_events` counts them for each side. Read
+  the two `live_transitions` with them.
   `paired_world_episodes` counts world episodes eligible on both sides.
 - `episodes` keeps each side's own aggregate and sample counts. For the
   difference, the command recomputes the declared mean, minimum or maximum
