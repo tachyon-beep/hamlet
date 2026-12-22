@@ -369,6 +369,38 @@ EFFECT_PIPELINE = ReadContext(
 EFFECT_DURATION = replace(EFFECT_PIPELINE, label="an effect duration", locals={"intensity": "float"})
 """The incoming intensity is available before an instance has timers or any hook has run."""
 
+
+def _record_context(label: str, locals: Mapping[str, str]) -> ReadContext:
+    """A decision over named facts alone. The compiler also refuses the clock, which every context can spell."""
+    return ReadContext(
+        label=label,
+        variable_scopes=frozenset(),
+        item=None,
+        self_item=None,
+        engine={},
+        locals=locals,
+        carries=frozenset(),
+        draw_rows="scalar",
+        affordance_row=False,
+    )
+
+
+PRACTICE_TRANSITION = _record_context(
+    "a practice transition",
+    {"stage": "int", "window_count": "int", "window_sum": "float", "batches_at_stage": "int", "samples_at_stage": "int"},
+)
+REPLAY_ELIGIBILITY = _record_context("a replay eligibility rule", {"collected_stage": "int", "active_stage": "int"})
+REPLAY_PRIORITY = _record_context(
+    "a replay priority rule", {"priority": "float", "max_priority": "float", "collected_stage": "int", "active_stage": "int"}
+)
+REWARD_SCALE_RULE = _record_context("a reward scale rule", {"previous_stage": "int", "active_stage": "int"})
+CANDIDATE_RULE = _record_context(
+    "a candidate rule",
+    {"score": "float", "samples": "int", "best_score": "float", "best_samples": "int", "stage": "int", "best_stage": "int"},
+)
+RECORD_CONTEXTS = (PRACTICE_TRANSITION, REPLAY_ELIGIBILITY, REPLAY_PRIORITY, REWARD_SCALE_RULE, CANDIDATE_RULE)
+"""Contexts that read a training record and never a world."""
+
 _WRITABLE_KINDS = frozenset({SymbolKind.VARIABLE, SymbolKind.ITEM_STATE})
 """What a write may target: state. An engine name or a pipeline local is read-only."""
 

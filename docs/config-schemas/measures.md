@@ -3,7 +3,8 @@
 A measure reports a reading across selected worlds at an episode boundary. For example, a pack can report how often
 agents reached a goal and how much fuel they had left. Agents never observe a measure.
 A level can select one measure to track training progress and adjust
-[learner curiosity](learner.md#annealing). Remaining measures are for reporting.
+[learner curiosity](learner.md#annealing). The same measure moves a [practice plan](practice.md).
+A [training candidate](candidate.md) can use any declared measure. Remaining measures are for reporting.
 
 The optional `measures:` declaration is a user setting. A pack declaration applies
 to each level without its own declaration. A level replaces the whole mapping.

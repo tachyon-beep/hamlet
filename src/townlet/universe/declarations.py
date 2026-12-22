@@ -21,11 +21,15 @@ from townlet.universe import families
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector, CompilationMessage
 from townlet.universe.families import Family, MemberIdentity, Scope
+from townlet.universe.fixed_settings import literal_advice
 from townlet.universe.source_map import SourceMap, member_pointer, validation_pointer, variable_location_key
 from townlet.universe.stages import CompilationStage
 from townlet.world.expression.checked import Origin
 
 #: Wrapper keys that are no longer declaration families, with where their content now lives.
+_NOT_A_LITERAL_REFUSAL: Final = frozenset({"extra_forbidden", "missing", "value_error", "assertion_error"})
+"""Schema refusals that say nothing about wanting a literal value in place of a string."""
+
 _MOVED_FAMILIES: Final[Mapping[str, str]] = {
     "environment": (
         "The environment family was removed. Replace environment.affordances with kind: affordance entries in groups.groups. "
@@ -753,6 +757,11 @@ class DeclarationStore:
                             message += ". Replace profiles with kind: item groups named by the item type id and declare their members there"
                         case ("items", "max_items_per_agent"):
                             message += ". Declare collection members on groups and set arena_capacity, projection and actions in items"
+                written = issue["input"]
+                if issue["type"] == "union_tag_invalid" and context:
+                    written = context["tag"]
+                if not issue["type"].startswith("string_") and issue["type"] not in _NOT_A_LITERAL_REFUSAL:
+                    message += literal_advice(self, declaration, authored, written)
                 origin = declaration.at(pointer)
                 self.errors.add(
                     CompilationMessage(

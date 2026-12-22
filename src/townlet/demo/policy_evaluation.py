@@ -47,7 +47,8 @@ from townlet.universe.dto.token_spec import degraded_lines
 
 # v11 adds verified training evidence, event-based measures and the checked held-out inputs.
 # v12 records the declared execution limits among the comparison inputs.
-EVALUATION_SCHEMA = "policy-evaluation-v12"
+# v13 records the practice stage every episode was played in, null on a level without a practice plan.
+EVALUATION_SCHEMA = "policy-evaluation-v13"
 QUALIFICATION = "Held-out measurement of one policy under one declared view. Learning quality requires comparison."
 
 
@@ -197,14 +198,28 @@ def evaluate_policy(
     checkpoint: Path,
     episodes: int,
     overrides: Mapping[str, object],
+    practice_stage: str | None = None,
     baseline: str | None = None,
     observer: StepObserver | None = None,
 ) -> dict[str, Any]:
-    """Evaluate the checkpoint or a named baseline under the same held-out protocol."""
+    """Evaluate the checkpoint or a named baseline under the same held-out protocol.
+
+    A level that declares practice needs an explicit ``practice_stage``: the stage names the
+    task, and a checkpoint's own stage is no reason to test on it.
+    """
     if type(episodes) is not int or episodes < 1:
         raise ValueError("episodes must be a positive integer")
     launch = resolve_launch(Path(config), level_name=level)
-    baselines = launch.compiled.get_level(launch.level_name).evaluation.baselines
+    declared = launch.compiled.get_level(launch.level_name)
+    baselines = declared.evaluation.baselines
+    program = declared.practice_program
+    if program is None:
+        if practice_stage is not None:
+            raise ValueError(f"Level {launch.level_name!r} declares no practice, so it has no stage {practice_stage!r}")
+    elif practice_stage is None:
+        raise ValueError(f"Level {launch.level_name!r} declares practice. Name the stage to evaluate: {list(program.stage_names)}")
+    else:
+        program.stage_index(practice_stage)
     policy = None
     if baseline is not None:
         if baseline not in baselines:
@@ -233,11 +248,21 @@ def evaluate_policy(
             raise ValueError("Evaluation seed must differ from run.identity.seed")
         seed_all(server.evaluation_view.seed)
         server._install_checkpoint(ref, checkpoint=payload, held_out=True)
+        if practice_stage is not None:
+            assert server.env is not None
+            server.env.select_practice_stage(practice_stage)
         view = server.evaluation_view
         curiosity = server._require_serving_curiosity().describe()
         inputs, unverified = input_sites(compiled, selected)
         contract = comparison_contract(compiled, selected, inputs, unverified)
         contract["vfs_domain"] = payload["vfs_random_state"]["domain"]
+        contract["practice"] = None
+        if program is not None and practice_stage is not None:
+            stage = program.stage_index(practice_stage)
+            contract["practice"] = {
+                "stage": practice_stage,
+                "settings": {setting.variable: setting.values[stage] for setting in program.settings},
+            }
         results = []
         episode_measures = []
         for _ in range(episodes):
@@ -262,7 +287,8 @@ def evaluate_policy(
     randomness = policy_randomness(mode, simulation_seed=view.seed, policy_seed=view.seed)
     evaluation_identity = canonical_hash(
         {
-            "schema": "held-out-evaluation-v2",
+            "schema": "held-out-evaluation-v3",
+            "practice_stage": practice_stage,
             "randomness": randomness,
             "world_identity": view.world_identity,
             "reward_identity": reward_identity,
@@ -315,6 +341,7 @@ def evaluate_policy(
             "world_identity": view.world_identity,
         },
         "seeds": {"evaluation": view.seed, "training": selected.run.identity.seed},
+        "practice_stage": practice_stage,
         "episode_cap": view.episode_cap,
         "epsilon": epsilon,
         "reward_metric": view.reward_metric,

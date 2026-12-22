@@ -66,6 +66,7 @@ from .compilers.expressions import CheckedExpressions, expression_origin, resolv
 from .compilers.legality import lower_legality
 from .compilers.metadata import SCHEMA_VERSION, MetadataCompiler
 from .compilers.observation import ObservationCompiler, declared_traits
+from .compilers.practice import lower_candidate, lower_practice
 from .compilers.rewards import lower_rewards
 from .compilers.terminals import lower_terminals
 from .compilers.vfs import VFSCompiler, compile_item_spawn_conditions
@@ -655,6 +656,8 @@ class UniverseCompiler:
             terminal_program=terminal_program,
             legality_program=legality,
             reward_program=lower_rewards(raw, level_name, terminal_program, source_map=raw.source_map),
+            practice_program=lower_practice(level, level_expressions, raw.variables),
+            candidate_program=lower_candidate(level, level_expressions),
             family_hashes=hashes,
             replacements=replacements,
             level_name=level_name,

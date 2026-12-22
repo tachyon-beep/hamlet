@@ -11,6 +11,7 @@ from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
 from townlet.universe.symbol_table import UniverseSymbolTable
+from townlet.universe.validation.practice import validate_practice
 
 
 def build_symbol_table(raw: ParsedPack, source_map: SourceMap | None = None) -> UniverseSymbolTable:
@@ -132,6 +133,7 @@ def resolve_references(
     errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
 
     validate_measure_sources(raw, source_map, errors)
+    validate_practice(raw, source_map, errors)
     for index, action in enumerate(raw.actions.actions.custom_actions):
         if action.source_affordance is not None and action.source_affordance not in symbol_table.affordances:
             errors.add(

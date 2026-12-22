@@ -13,6 +13,7 @@ from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
+from townlet.universe.validation.practice import practice_setting_sites
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.references import ENTITY_SELF, ENTITY_TARGET, ReferenceKind, parse_reference, split_collection_path
 
@@ -128,9 +129,22 @@ def validate_static_write_targets(raw: ParsedPack, source_map: SourceMap | None,
                 location=locate(source_map, origin),
             )
 
+    pack_settings = practice_setting_sites(raw, None)
+    level_settings = {name: practice_setting_sites(raw, name) for name in raw.levels}
+
     def check_authored(variable: VariableDeclaration | None, origin: str) -> None:
-        """An authored write (action, transition rule, command pipeline): authorized, and not expression-owned."""
+        """An authored write (action, transition rule, command pipeline): authorized, and owned by no expression or practice plan."""
         check(variable, origin)
+        settings = pack_settings
+        if origin.startswith("levels/"):
+            settings = level_settings[origin.split("/", 2)[1]]
+        if variable is not None and variable.item_profile is None and variable.id in settings:
+            errors.add(
+                f"{origin} writes '{variable.id}', which the practice plan sets at {locate(source_map, settings[variable.id])}. "
+                "A stage holds its settings for the whole episode, so nothing in the world may write one. Write another variable.",
+                code=ErrorCode.PRACTICE_SETTING_WRITE,
+                location=locate(source_map, origin),
+            )
         if variable is not None and variable.expression is not None:
             declared_at = locate(source_map, variable_location_key(variable.item_profile, variable.id))
             errors.add(

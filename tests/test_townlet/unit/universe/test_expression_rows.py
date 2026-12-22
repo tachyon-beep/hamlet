@@ -58,6 +58,7 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     del table["test/effect_twins"]
     del table["test/trait_roles_a"]
     del table["test/trait_roles_b"]
+    del table["test/practice_counters"]
     # The meters fixtures (test/meters_fixtures) are reference packs for meters as variables, outside the pinned corpus.
     for name in [name for name in table if name.startswith("test/meters_fixtures/")]:
         del table[name]

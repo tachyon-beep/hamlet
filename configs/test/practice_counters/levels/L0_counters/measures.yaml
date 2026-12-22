@@ -1,0 +1,8 @@
+measures:
+  goal_rate:
+    source: {terminal: goal, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    empty: null
+    select: "true"
+    perspective: worker
+    better: higher

@@ -68,6 +68,7 @@ from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace
 from townlet.vfs.random_draws import DrawInstant, VFSRandomness, VFSWorldContext
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableScope
+from townlet.vfs.storage_dtype import storage_dtype
 from townlet.vfs.transition_graph import INTERACTION_PHASE, MOVEMENT_PHASE
 from townlet.vfs.transition_schedule import VTCTransitionContext, VTCTransitionRunner, VTCTransitionState
 from townlet.vfs.vtc import VTCActionWriteProgram, VTCInteractionProgressProgram
@@ -864,6 +865,38 @@ class VectorizedHamletEnv:
             "tick", torch.full((self.vfs_registry.num_worlds,), self.global_tick, dtype=torch.long, device=self.device)
         )
 
+    @property
+    def practice_stage(self) -> int:
+        """The stage of the current or last episode. 0 on a level without a practice plan."""
+        return self._practice_stage
+
+    def _require_practice_stage(self, stage: int | None) -> int:
+        """The stage an episode starts in. A level with a plan never picks one for its caller."""
+        program = self.level.practice_program
+        if program is None:
+            if stage is not None and (type(stage) is not int or stage != 0):
+                raise ValueError(f"Level {self.level_name!r} declares no practice, so its only stage is 0, not {stage!r}")
+            return 0
+        if stage is None:
+            raise ValueError(f"Level {self.level_name!r} declares practice. Name the stage to run: {list(program.stage_names)}")
+        return program.require_stage(stage)
+
+    def _publish_practice_settings(self) -> None:
+        """Write the stage's settings into every world. The compiler refuses any authored write to them."""
+        program = self.level.practice_program
+        if program is None:
+            return
+        for setting in program.settings:
+            self.vfs_registry.set_engine_value(
+                setting.variable,
+                torch.full(
+                    (self.vfs_registry.num_worlds,),
+                    setting.values[self._practice_stage],
+                    dtype=storage_dtype(setting.type),
+                    device=self.device,
+                ),
+            )
+
     def _build_action_space_from_runtime_artifact(self, runtime_action_space: RuntimeActionSpace) -> ComposedActionSpace:
         """Build ComposedActionSpace from compiler-emitted runtime actions."""
         actions = [
@@ -1077,9 +1110,11 @@ class VectorizedHamletEnv:
         `step()`'s observation describes the state the next action is taken in. Reset runs
         the tail of `step()`'s phase order from an empty world, at instant 0:
 
-        1. world state: affordance layout, positions, velocity, meters, dones, step counts;
+        1. world state: affordance layout, positions, velocity, meters, dones, step counts.
+           The layout is drawn before any variable is set, so no stage of practice moves it;
         2. clock: `global_tick = 0`, registry `tick` written after `reset_episode_scoped`
-           (tick is episode-lifetime, so an earlier write would be clobbered), hour 0;
+           (tick is episode-lifetime, so an earlier write would be clobbered), hour 0. The
+           practice stage's settings follow it, before anything reads the state;
         3. episode-scoped engine state: affordance tracking and overrides, effects,
            expression history, items and inventories;
         4. expressions: `_evaluate_vfs_profiles()` over that state (step: after the clock
@@ -1112,6 +1147,7 @@ class VectorizedHamletEnv:
         self.global_tick = 0
         self.vfs_registry.reset_episode_scoped(self._vfs_draws())
         self._publish_engine_tick()
+        self._publish_practice_settings()
         self.time_of_day = self._clock_hour()
         self.interaction_progress.zero_()
         self.last_interaction_affordance = [None] * self.num_agents
@@ -2129,6 +2165,7 @@ class VectorizedHamletEnv:
         self._world_accepted: WorldAcceptedEpisode | None = None
         self._world_reset: WorldRecord | None = None
         self._world_reservation: WorldEpisodeReservation | None = None
+        self._practice_stage = 0
         self._world_closure: WorldRecord | None = None
         self._world_last_closed: dict[str, Any] | None = None
         self._world_consumers: tuple[object, object] | None = None
@@ -2287,10 +2324,11 @@ class VectorizedHamletEnv:
         return release
 
     @env_guard
-    def prepare_episode(self, *, batch_episode: int, release: WorldRecord) -> WorldEpisodeReservation:
-        return self._prepare_episode(batch_episode=batch_episode, release=release)
+    def prepare_episode(self, *, batch_episode: int, release: WorldRecord, practice_stage: int | None = None) -> WorldEpisodeReservation:
+        """Reserve the next batch at ``practice_stage``. A level that declares practice requires one."""
+        return self._prepare_episode(batch_episode=batch_episode, release=release, practice_stage=practice_stage)
 
-    def _prepare_episode(self, *, batch_episode: int, release: WorldRecord) -> WorldEpisodeReservation:
+    def _prepare_episode(self, *, batch_episode: int, release: WorldRecord, practice_stage: int | None) -> WorldEpisodeReservation:
         self._require_phase("bootstrap-ready", "released-completed")
         self._check_committed_participation()
         self._require_release(release)
@@ -2301,6 +2339,7 @@ class VectorizedHamletEnv:
             self.world_ids,
             tuple(self._world_cursors[key] + 1 for key in self.world_ids),
             batch_episode,
+            self._require_practice_stage(practice_stage),
             self,
             self._world_generation,
             release,
@@ -2319,7 +2358,9 @@ class VectorizedHamletEnv:
         for sequence in reservation.world_episode_seqs:
             exact_integer(sequence, 1, "reserved sequence")
         self._require_release(reservation._release)
-        expected = self._prepare_episode(batch_episode=reservation.batch_episode, release=reservation._release)
+        expected = self._prepare_episode(
+            batch_episode=reservation.batch_episode, release=reservation._release, practice_stage=reservation.practice_stage
+        )
         if (
             reservation._generation != expected._generation
             or reservation.world_ids != expected.world_ids
@@ -2342,6 +2383,8 @@ class VectorizedHamletEnv:
             and reservation._generation == previous._generation
             and reservation._release is previous._release
             and reservation.batch_episode == previous.batch_episode
+            and type(reservation.practice_stage) is int
+            and reservation.practice_stage == previous.practice_stage
             and reservation.world_ids == previous.world_ids
             and reservation.world_episode_seqs == previous.world_episode_seqs
         )
@@ -2364,6 +2407,7 @@ class VectorizedHamletEnv:
             # Acceptance remains below; this provisional context grants no checkpoint right.
             self._world_vfs_pending = candidate
             self.vfs_randomness = draws
+            self._practice_stage = reservation.practice_stage
             observation = self._reset_world_state()
             generation = self._world_generation + 1
             accepted = WorldAcceptedEpisode(

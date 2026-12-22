@@ -178,6 +178,10 @@ src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_evaluate_vfs_pr
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_evaluate_vfs_profiles::agent_marks:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_run_vtc_transition_phases:DEF001
 
+# A level without a practice plan has no stage to name. A level with one
+# refuses an episode whose stage is missing.
+src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::prepare_episode:DEF001
+
 # Start each world's index, counters and timers empty. Look up
 # commands by item type, convert device and position representations, and
 # allow optional engine handles, search bounds and debug output.

@@ -9,7 +9,7 @@ chapter distinguishes the current one-agent implementation from accepted
 extensions and open choices. Historical file and line references at
 `07b865072` and `00f971ec` describe earlier designs.
 
-The current formats are declaration contract 7.0.0, compiled artifact 1.101,
+The current formats are declaration contract 7.0.0, compiled artifact 1.102,
 token 2.2 and native checkpoint 40. Contract 7.0.0 adds the declared
 [execution limits](../config-schemas/effects.md#execution-limits) to the
 [previous changes](../../openspec/recovery/repairs-4-to-6.md#format-changes). In particular, named formulas now read their

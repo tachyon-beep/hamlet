@@ -1,0 +1,24 @@
+affordances:
+  version: '1.0'
+  traits: {}
+  affordances:
+  - name: NEAR_COUNTER
+    interaction_type: instant
+    available_when: "open_counter == 0"
+    requires: "true"
+    interactions:
+      on_start:
+      - modify: served
+        value: "1.0"
+      per_tick: []
+      on_completion: []
+  - name: FAR_COUNTER
+    interaction_type: instant
+    available_when: "open_counter == 1"
+    requires: "true"
+    interactions:
+      on_start:
+      - modify: served
+        value: "1.0"
+      per_tick: []
+      on_completion: []

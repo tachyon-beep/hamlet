@@ -1,0 +1,6 @@
+candidate:
+  measure: goal_rate
+  every: 1
+  compare_within: run
+  min_samples: 1
+  replace: "score > best_score"

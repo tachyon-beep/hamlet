@@ -495,6 +495,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
         unit = "tick"
     sample = f"in {findings.sampled_ticks} {unit} from seed {args.seed}"
     print(f"Sampled level {args.level} {sample}. Findings about play apply only to this sample.")
+    if findings.practice_stage is not None:
+        print(f"Practice stage {findings.practice_stage} (the declared initial stage). No other stage was sampled.")
     for advisory in findings.token_advisories:
         print(f"ADVISORY: {advisory}")
     for group in findings.indistinguishable:
