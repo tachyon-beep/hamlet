@@ -106,6 +106,7 @@ declarations, not required filenames.
 | `actions` | Pack | Yes | Singleton | Resume |
 | [`brain`](brain.md) | Level or pack | Yes | Singleton | Resume, with pack baseline recorded if declared |
 | [`variables`](variables.md) | Pack | Yes | Catalog | Resume |
+| [`functions`](functions.md) | Pack | No | Catalog | None. Each caller's hash covers what its calls mean. |
 | `items` | Pack | No | Catalog | Resume |
 | `effects` | Pack | If the pack runs [commands](effects.md#execution-limits) | Catalog | Resume |
 | `action_labels` | Pack | No | Singleton | None |
@@ -374,6 +375,7 @@ empty list or a list with only one contributor.
 | Pack `variables` | `declarations` |
 | Pack `groups` | `groups` |
 | Pack `items` | `item_types`, `actions` |
+| Pack `functions` | `functions` |
 | Level `affordances` | `affordances` |
 | Level `rules` | `rules` |
 

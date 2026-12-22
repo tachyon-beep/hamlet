@@ -63,6 +63,7 @@ from .compilers.actions import ActionCompiler
 from .compilers.artifact import pack_registry_variables, require_declaration, require_product
 from .compilers.effects import EffectCompileError, EffectsCompiler, level_command_prefixes
 from .compilers.expressions import CheckedExpressions, expression_origin, resolve_expressions
+from .compilers.functions import pack_programs
 from .compilers.legality import lower_legality
 from .compilers.metadata import SCHEMA_VERSION, MetadataCompiler
 from .compilers.observation import ObservationCompiler, declared_traits
@@ -241,6 +242,8 @@ class UniverseCompiler:
             ) from exc
 
         shared_profiles = shared_artifacts.compiled_vfs_profiles
+        shared_sources = expression_sources((shared_profiles.global_profile, shared_profiles.agent_profile))
+        pack_programs(raw.function_library, shared_sources)
         effect_expressions = {key: expr for key, expr in checked.sites.items() if key.startswith("effects:")}
         effect_commands = {key: nodes for key, nodes in checked.commands.items() if key.startswith("effects:")}
         try:
@@ -250,7 +253,7 @@ class UniverseCompiler:
                     collections=raw.groups.collections,
                     variables=pack_registry_variables(raw),
                     compiled_vfs_profiles=shared_profiles,
-                    expressions=expression_sources((shared_profiles.global_profile, shared_profiles.agent_profile)),
+                    expressions=shared_sources,
                     time_enabled=temporal_supported,
                 ),
                 effect_expressions,

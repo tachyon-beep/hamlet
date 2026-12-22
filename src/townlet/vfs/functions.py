@@ -52,13 +52,15 @@ from townlet.world.expression.ast_nodes import (
 )
 from townlet.world.expression.checked import MAX_EXPRESSION_DEPTH, ExpressionCheckError, Origin, Proof, parse_expr, prove
 from townlet.world.expression.context import ExecutionContext
-from townlet.world.expression.evaluator import BoundLiterals, Evaluator, FoldedEvaluator
+from townlet.world.expression.domain import Typed
+from townlet.world.expression.evaluator import BoundLiterals, FoldedEvaluator
+from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import FUNCTION_SPECS, number_literal
 from townlet.world.expression.proofs import is_constant, world_local_reference
 from townlet.world.expression.references import EXPRESSION_KEYWORDS
 from townlet.world.expression.sharing import ExpansionLimitError, SharedNodes, bind_reuse
 from townlet.world.expression.type_checker import TypeChecker
-from townlet.world.expression.types import element_rank, vector_type
+from townlet.world.expression.types import VectorTypes, element_rank, element_type, vector_type
 
 __all__ = [
     "AuthoredFunction",
@@ -82,6 +84,8 @@ WRITING_FUNCTION = replace(MOVE_FUNCTION, label="a function that writes")
 _VECTOR_KINDS = frozenset({"vec2f", "vec3f", "vecNf"})
 _LOCAL_KINDS = _VECTOR_KINDS | BATCH_ROW_REFERENCE_TYPES | {"int", "float", "bool"}
 _EXACT_FLOAT32_INT = 1 << 24
+MAX_PROGRAM_STEPS = 1 << 12
+"""Steps one writing function may run once its helpers are flattened."""
 
 
 class FunctionProblem(NamedTuple):
@@ -179,6 +183,14 @@ class FunctionProgram:
     steps: tuple[FunctionStep, ...]
     #: A slot read or a literal. None when the function returns nothing.
     result: ASTNode | None
+    result_origin: Origin | None = field(compare=False, metadata={"identity": False})
+
+    def bind_literals(self, device: torch.device) -> BoundLiterals:
+        """Every literal as a tensor on ``device``, for ``run``. Make it once."""
+        values = [step.value for step in self.steps]
+        if self.result is not None:
+            values.append(self.result)
+        return BoundLiterals(values, device=device)
 
     @property
     def writes(self) -> tuple[str, ...]:
@@ -207,11 +219,12 @@ class FunctionProgram:
         return None
 
     def run(
-        self, context: ExecutionContext, inputs: Sequence[torch.Tensor], mask: torch.Tensor, *, literals: BoundLiterals | None
+        self, context: ExecutionContext, inputs: Sequence[torch.Tensor], mask: torch.Tensor, *, literals: BoundLiterals
     ) -> FunctionResult:
         """Run for the worlds ``mask`` selects. ``context.reads`` holds the committed state and is left alone.
 
-        A row outside ``mask`` writes nothing and its invalid values raise nothing.
+        A row outside ``mask`` writes nothing and its invalid values raise nothing. An invalid local raises
+        only where a write or the result uses it, as the same formula written out in place would.
         """
         frame = context.frame
         if len(inputs) != self.inputs:
@@ -219,21 +232,19 @@ class FunctionProgram:
         if frame.rows or mask.shape != frame.shape or mask.dtype != torch.bool:
             raise ValueError(f"The program needs one bool per world, got {mask.dtype} of shape {tuple(mask.shape)}")
         reads = dict(context.reads)
+        slots: dict[str, Typed] = {}
         for slot, value in enumerate(inputs):
-            symbol = _slot_symbol(slot, self.slots[slot])
-            reads[symbol.name] = symbol, frame.place(value, "world", symbol.element_rank)
-        bound = replace(context, reads=reads)
-        evaluator = Evaluator(frame, bound)
-        if literals is not None:
-            evaluator = FoldedEvaluator(frame, bound, literals)
+            kind = self.slots[slot]
+            rank = element_rank(kind, ())
+            slots[_slot_name(slot)] = Typed(frame.place(value, "world", rank), kind, rank, None)
+        evaluator = _StepEvaluator(frame, replace(context, reads=reads), literals, slots)
         for step in self.steps:
-            site = f"{step.origin.pointer} at {step.origin.location}"
-            value = evaluator.settled_live(step.value, site=site, live=mask)
             if step.write is None:
                 assert step.slot is not None
-                symbol = _slot_symbol(step.slot, self.slots[step.slot])
-                reads[symbol.name] = symbol, value
+                slots[_slot_name(step.slot)] = evaluator.evaluate(step.value)
                 continue
+            site = _site(step.origin)
+            value = evaluator.settled_live(step.value, site=site, live=mask)
             symbol, old = reads[step.write]
             value = to_storage_dtype(value, old.dtype, site)
             if value.ndim < old.ndim:
@@ -241,9 +252,27 @@ class FunctionProgram:
             reads[step.write] = symbol, torch.where(_rows_like(mask, old), value, old)
         result = None
         if self.result is not None:
-            value = evaluator.settled(self.result)
+            assert self.result_origin is not None
+            value = evaluator.settled_live(self.result, site=_site(self.result_origin), live=mask)
             result = torch.where(_rows_like(mask, value), value, torch.zeros_like(value))
         return FunctionResult(result, {name: reads[name][1] for name in self.writes})
+
+
+class _StepEvaluator(FoldedEvaluator):
+    """Serve each slot as it was worked out, with the rows where it has no value still marked."""
+
+    def __init__(self, frame: Frame, context: ExecutionContext, literals: BoundLiterals, slots: Mapping[str, Typed]) -> None:
+        super().__init__(frame, context, literals)
+        self.slots = slots
+
+    def visit_variable(self, node: Variable) -> Typed:
+        if node.name in self.slots:
+            return self.slots[node.name]
+        return super().visit_variable(node)
+
+
+def _site(origin: Origin) -> str:
+    return f"{origin.pointer} at {origin.location}"
 
 
 def _rows_like(mask: torch.Tensor, value: torch.Tensor) -> torch.Tensor:
@@ -305,8 +334,11 @@ class FunctionLibrary:
     def _described(self, kind: str, width: int | None) -> str:
         if kind == "float":
             return "scalar"
-        if kind.startswith("vec"):
-            return f"{'unknown width' if width is None else f'{width}-element'} vector"
+        if kind in VectorTypes:
+            elements = "an unknown number of"
+            if width is not None:
+                elements = str(width)
+            return f"vector of {elements} {element_type(kind)}s"
         return kind
 
     def _fits(self, kind: str, width: int | None, declared: str) -> bool:
@@ -435,8 +467,25 @@ class FunctionLibrary:
         arguments: list[ASTNode] = []
         for _, declared in function.parameters:
             arguments.append(lowering.new_slot(*self._kind(declared)))
-        result = lowering.body(function, arguments)
-        return lowering.program(len(arguments), result)
+        try:
+            result = lowering.body(function, arguments)
+        except ExpansionLimitError as exc:
+            raise ExpressionCheckError(function.origin, function.signature, [("EXPRESSION-DEPTH", str(exc))], refused=frozenset()) from exc
+        origin = function.origin
+        if function.statements:
+            origin = function.statements[-1].origin
+        return lowering.program(len(arguments), result, origin)
+
+    def programs(self, sources: Mapping[str, ExpressionSource]) -> dict[str, FunctionProgram]:
+        """Every writing function lowered against the pack alone, attached to a hook or not.
+
+        ``sources`` holds the pack's computed variables. A hook lowers its function again with its level's facts.
+        """
+        return {
+            name: self.lower(name, context=WRITING_FUNCTION, namespace=self._namespace, sources=sources)
+            for name, function in self.functions.items()
+            if function.writes
+        }
 
 
 def _hold(shared: SharedNodes, root: ASTNode) -> ASTNode:
@@ -461,6 +510,13 @@ class _Lowering:
         self.kinds.append((kind, width))
         return Variable(name=_slot_name(len(self.kinds) - 1))
 
+    def add(self, step: FunctionStep) -> None:
+        if len(self.steps) >= MAX_PROGRAM_STEPS:
+            raise ExpansionLimitError(
+                f"does more than {MAX_PROGRAM_STEPS} steps with the functions it calls. A helper that calls another twice doubles its work"
+            )
+        self.steps.append(step)
+
     def value(self, ast: ASTNode, statement: _Statement, names: Mapping[str, ASTNode], *, widen: bool) -> tuple[ASTNode, Proof]:
         """One statement's value over the slots, checked where it will run and with computed variables written in."""
         text, origin = statement.text, statement.origin
@@ -469,7 +525,7 @@ class _Lowering:
         namespace = self.namespace.with_bindings(slots, widths, open_names=frozenset())
         try:
             shared = SharedNodes(max_depth=MAX_EXPRESSION_DEPTH)
-            value = shared.substitute(ast, names)
+            value = shared.substitute(ast, {name: shared.add(leaf) for name, leaf in names.items()})
             if widen:
                 value = _hold(shared, _as_float(value))
             proof = prove(bind_reuse(value), text, origin, self.context, namespace, unused=())
@@ -487,7 +543,7 @@ class _Lowering:
         if isinstance(value, Constant) or (isinstance(value, Variable) and value.name.startswith("$")):
             return value
         slot = self.new_slot(proof.type, proof.width)
-        self.steps.append(FunctionStep(len(self.kinds) - 1, None, value, statement.origin))
+        self.add(FunctionStep(len(self.kinds) - 1, None, value, statement.origin))
         return slot
 
     def body(self, function: AuthoredFunction, arguments: Sequence[ASTNode]) -> ASTNode | None:
@@ -514,17 +570,17 @@ class _Lowering:
                 result = self.keep(result, statement, {}, widen=True)
             if statement.kind == "modify":
                 assert statement.target is not None and result is not None
-                self.steps.append(FunctionStep(None, statement.target, result, statement.origin))
+                self.add(FunctionStep(None, statement.target, result, statement.origin))
             return result
         (ast,) = statement.values
         if statement.kind == "modify":
             assert statement.target is not None
             value, _ = self.value(ast, statement, names, widen=False)
-            self.steps.append(FunctionStep(None, statement.target, value, statement.origin))
+            self.add(FunctionStep(None, statement.target, value, statement.origin))
             return None
         return self.keep(ast, statement, names, widen=statement.widen)
 
-    def program(self, inputs: int, result: ASTNode | None) -> FunctionProgram:
+    def program(self, inputs: int, result: ASTNode | None, origin: Origin) -> FunctionProgram:
         """Drop every value nothing uses, then number the slots that remain."""
         needed: set[str] = set()
         if result is not None:
@@ -554,7 +610,10 @@ class _Lowering:
         steps = tuple(
             replace(step, slot=None if step.slot is None else order.index(step.slot), value=renumber(step.value)) for step in kept
         )
-        return FunctionProgram(inputs, tuple(self.kinds[slot][0] for slot in order), steps, None if result is None else renumber(result))
+        slots = tuple(self.kinds[slot][0] for slot in order)
+        if result is None:
+            return FunctionProgram(inputs, slots, steps, None, None)
+        return FunctionProgram(inputs, slots, steps, renumber(result), origin)
 
 
 # -- checking declarations -----------------------------------------------------------------
@@ -598,6 +657,7 @@ class _LibraryCompiler:
         self.names = {function.name for function in config.functions}
         self.item_state = library._namespace.agreed_item_state()
         self.item_names = library._namespace.item_state_names()
+        self.collections = frozenset(spec.path for spec in library._namespace.collections)
         #: Each statement's parsed text, by function, None where it does not parse.
         self.trees: dict[str, list[ASTNode | None]] = {}
         self.writes: dict[str, dict[str, tuple[str, ...]]] = {}
@@ -688,6 +748,10 @@ class _LibraryCompiler:
             other = f"the variable '{name}' declared at {self.declared_at(name)}"
         elif name in self.item_names:
             other = f"the item state 'item.{name}'"
+        elif name in self.collections:
+            other = f"the collection '{name}'"
+        elif name in self.library._namespace.item_groups:
+            other = f"the item group '{name}'"
         elif name in RESERVED_NAMES:
             other = f"the reserved name '{name}'"
         elif name in EXPRESSION_KEYWORDS:

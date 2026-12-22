@@ -158,7 +158,7 @@ on each. Renaming a file preserves the priority of Job over Bed.
 Changing their declared order can change which one runs.
 
 - **Pack only.** `experiment`, `stratum`, `groups`, `actions`, `variables`,
-  `items`, `effects`, `action_labels`, `presentation` and `evaluation_worlds`.
+  `items`, `effects`, [`functions`](../config-schemas/functions.md), `action_labels`, `presentation` and `evaluation_worlds`.
 - **Level with an optional pack default.** `affordances`, `rules`, `terminals`,
   `drive`, `arena`, `learner`, `evaluation`, `measures`,
   [`practice`](../config-schemas/practice.md), [`candidate`](../config-schemas/candidate.md) and `items_appearance`.

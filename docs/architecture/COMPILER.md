@@ -341,7 +341,7 @@ compiled product and future workers unchanged. Edit the declaration and
 recompile to change play. `family_hashes_for_level(name)` reads just the
 level’s stamps. The artifact reader requires `COMPILED_SCHEMA_VERSION`.
 The current versions are declaration schema 7.0.0, compiler
-0.3.0 and artifact 1.102. A pack that runs commands must declare its
+0.3.0 and artifact 1.103. A pack that runs commands must declare its
 [execution limits](../config-schemas/effects.md#execution-limits). Recompile from declarations that specify
 [world events and stops](../config-schemas/terminals.md),
 [brain reward and delivery](../config-schemas/drive.md) and
@@ -815,15 +815,16 @@ split a region before grouping. Bound the resulting rows across the
 supported masks and observer positions. Reject a layout that cannot
 hold them. Hiding a completed row cannot create another fragment.
 
-Support typed pure functions composed of ordinary VFS expressions.
+**Built.** Typed [pure functions](../config-schemas/functions.md) are composed of ordinary VFS
+expressions and expand before any consumer checks them.
 Bind local names in their defining scope and require explicit parameters
 for caller data. Two uses of a rota library can each have a local `start`.
 Check argument and result types, reject accidental name capture and
 keep writes, draws and delayed effects explicit. Apply permissions and
 advanced opt-ins after expansion (§12.4).
 
-Also support [functions that write](VFS.md#7-expressions), which [move
-functions](OPEN_QUESTIONS.md#move-functions) need. Work out the full set of
+[Functions that write](VFS.md#7-expressions), which [move
+functions](OPEN_QUESTIONS.md#move-functions) need, compile to one ordered program over the batch. Work out the full set of
 variables each one writes through every helper it calls. Refuse a declared
 list that differs and show the call path to the write. Refuse a writing
 function inside an expression.

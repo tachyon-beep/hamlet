@@ -969,7 +969,7 @@ the new instance. An item-scoped effect outside those lists must support
 every group it could target. See [bindings](items.md#declaring-item-members).
 
 Bare variable ids cannot take the engine and pipeline names `tick`,
-`agent_id`, `self`, `target`, `intensity`, `elapsed_ticks` or
+`agent_id`, `stride`, `self`, `target`, `intensity`, `elapsed_ticks` or
 `duration_remaining`, or the functions `count`, `capacity`, `contains`,
 `occupied`, `placed` and `located`. A bare variable cannot share an
 agent collection's name. The engine's `tick` and `agent_id` are

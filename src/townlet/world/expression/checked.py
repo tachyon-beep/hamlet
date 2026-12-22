@@ -335,11 +335,11 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
     reads = frozenset(proof.symbols[path] for path in read_paths(proof.ast))
     written_as = None
     if calls_functions:
-        written_as = _meaning(proof.ast)
+        written_as = written_form(proof.ast)
     return Expr(proof.ast, proof.type, rows, reads, context, origin, written_as)
 
 
-def _meaning(ast: ASTNode) -> str:
+def written_form(ast: ASTNode) -> str:
     """The expression an author would write in place of its calls, or its digest where no text can say it."""
     from townlet.identity import identity
 

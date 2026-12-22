@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
 from townlet.config.functions_config import FunctionsConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.config.variables_config import VariablesConfig
+from townlet.universe.error_codes import ErrorCode
+from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.families import PACK_FUNCTIONS, PACK_GROUPS, FamilyValues, RequiredConfig, lowered_variables
 from townlet.universe.source_map import SourceMap, variable_location_key
-from townlet.vfs.functions import FunctionLibrary, compile_functions
-from townlet.vfs.namespace import Namespace
+from townlet.universe.stages import CompilationStage
+from townlet.vfs.functions import FunctionLibrary, FunctionProgram, compile_functions
+from townlet.vfs.namespace import ExpressionSource, Namespace
 from townlet.vfs.schema import VariableScope, variable_element_shape
-from townlet.world.expression.checked import Origin
+from townlet.world.expression.checked import ExpressionCheckError, Origin
 from townlet.world.expression.functions import FunctionFacts
 
 _STRATUM = RequiredConfig("stratum", StratumConfig)
@@ -69,3 +73,17 @@ def pack_functions(values: FamilyValues, source_map: SourceMap, experiment_dir: 
         locate=locate,
         declared_at=declared_at,
     )
+
+
+def pack_programs(library: FunctionLibrary | None, sources: Mapping[str, ExpressionSource]) -> dict[str, FunctionProgram]:
+    """Each writing function's steps over the pack's state. A function nothing attaches is refused here all the same."""
+    if library is None:
+        return {}
+    try:
+        return library.programs(sources)
+    except ExpressionCheckError as exc:
+        issues = [
+            CompilationMessage(code=ErrorCode.FUNCTION_BODY if code is None else code, message=message, location=exc.origin.location)
+            for code, message in exc.problems
+        ]
+        raise CompilationError(CompilationStage.SHARED.label, issues) from exc

@@ -16,11 +16,11 @@ failing test first in each task.
 
 ## 2. Authored functions
 
-- [ ] 2.1 Add an optional pack-scope `functions` family to [the declaration families](../../../src/townlet/universe/families.py) with a strict DTO: name, parameters, result, `writes` and body. Support `scalar`, `int`, `bool` and `vector` parameters. Refuse `vector` in an aspatial pack, name capture, duplicate names and unknown callees.
-- [ ] 2.2 Expand calls to pure functions in every expression consumer through the existing [checked expression path](../../../src/townlet/world/expression/checked.py). Apply each consumer's context check after expansion and report both the call and the line inside the function. Assert that a call and its hand-written expansion give equal values and equal identities.
-- [ ] 2.3 Lower writing functions to an ordered program in [the transition compiler](../../../src/townlet/vfs/vtc.py) that runs over the batch under a mask. Later statements see earlier writes. Commit once at the end with declared bounds. Allow a live vector write to an agent member of equal width.
-- [ ] 2.4 Compute the full write set through all callees. Refuse a declared list with a missing or an extra name and show the call path. Refuse a writing function inside any expression, a target outside the acting agent's members, a draw, a history call and recursion. Cover each scenario in [the spec](specs/authored-functions/spec.md).
-- [ ] 2.5 Share repeated pure calls under the [expression reuse contract](../../specs/vfs-expression-evaluation/spec.md) and bound expansion depth before allocation. Assert that eight nested doublings cost eight operations.
+- [x] 2.1 Add an optional pack-scope `functions` family to [the declaration families](../../../src/townlet/universe/families.py) with a strict DTO: name, parameters, result, `writes` and body. Support `scalar`, `int`, `bool` and `vector` parameters. Refuse `vector` in an aspatial pack, name capture, duplicate names and unknown callees.
+- [x] 2.2 Expand calls to pure functions in every expression consumer through the existing [checked expression path](../../../src/townlet/world/expression/checked.py). Apply each consumer's context check after expansion and report both the call and the line inside the function. Assert that a call and its hand-written expansion give equal values and equal identities.
+- [x] 2.3 Lower writing functions to an ordered program in [the transition compiler](../../../src/townlet/vfs/vtc.py) that runs over the batch under a mask. Later statements see earlier writes. Commit once at the end with declared bounds. Allow a live vector write to an agent member of equal width.
+- [x] 2.4 Compute the full write set through all callees. Refuse a declared list with a missing or an extra name and show the call path. Refuse a writing function inside any expression, a target outside the acting agent's members, a draw, a history call and recursion. Cover each scenario in [the spec](specs/authored-functions/spec.md).
+- [x] 2.5 Share repeated pure calls under the [expression reuse contract](../../specs/vfs-expression-evaluation/spec.md) and bound expansion depth before allocation. Assert that eight nested doublings cost eight operations.
 
 ## 3. The movement declaration
 

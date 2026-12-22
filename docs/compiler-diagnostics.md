@@ -152,6 +152,22 @@ A field such as `vision_range` takes a literal value. When it holds a name or a 
 schema refusal shows the path from a practice setting to that field. Change what the world
 offers instead, for example an `available_when` condition.
 
+## Functions
+
+These codes concern a pack's own [functions](config-schemas/functions.md). A fault inside a body is
+reported once at its own line, whoever calls it.
+
+| Code | Meaning | What to change |
+| --- | --- | --- |
+| `FUNCTION-DECLARATION` | A name is taken, a `vector` has no axes, or the `return` does not agree with `returns` | The declaration. The message shows what already has the name. |
+| `FUNCTION-BODY` | A statement reads an unknown name, has the wrong type, or uses something no function can | That statement |
+| `FUNCTION-CALL` | A call has the wrong arguments, or puts a function that writes inside an expression | The call. The message names the parameter or the write. |
+| `FUNCTION-WRITES` | `writes` differs from what a call can change, or a target cannot take the value | The list or the `modify`. The message shows the path to the write. |
+| `FUNCTION-RECURSION` | A function reaches itself | Any call in the cycle shown |
+
+When a calling expression is refused for something inside a function, the refusal points to the call and ends
+with the function's name and line.
+
 ## Observation clipping
 
 `OBSERVATION_CLIPPED` points to the clipped endpoint. A balance bounded from

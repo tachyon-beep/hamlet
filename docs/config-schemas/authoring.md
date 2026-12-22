@@ -102,6 +102,8 @@ Only a running hook can read `elapsed_ticks` and `duration_remaining`.
 The [practice](practice.md) and [candidate](candidate.md) contexts list only the facts of
 a training record.
 
+Any of these contexts can call a pack's own pure [functions](functions.md).
+
 Pass `owner=None` for sites without a bound owner. Use `EXPRESSION_CONTEXTS` to enumerate the context names. Unknown families,
 levels, contexts and missing or extraneous owners raise `ValueError`.
 Declaration errors raise `CompilationError`. For structured refusals use

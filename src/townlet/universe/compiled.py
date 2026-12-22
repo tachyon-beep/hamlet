@@ -785,7 +785,7 @@ class CompiledUniverse:
             validate_stored_commands,
         )
         from townlet.universe.compilers.effects import EffectsCompiler, level_command_prefixes
-        from townlet.universe.compilers.functions import pack_functions
+        from townlet.universe.compilers.functions import pack_functions, pack_programs
         from townlet.universe.compilers.metadata import SCHEMA_VERSION, MetadataCompiler
         from townlet.universe.compilers.observation import ObservationCompiler, declared_traits
         from townlet.universe.compilers.vfs import VFSCompiler, compile_item_spawn_conditions
@@ -862,6 +862,10 @@ class CompiledUniverse:
             root=experiment_dir,
         )
         sources = expression_sources(expression_profiles)
+        try:
+            pack_programs(declarations.function_library, sources)
+        except CompilationError as exc:
+            raise ValueError(f"Compiled universe cache field 'functions' cannot be rebuilt: {exc}") from exc
         items = declarations.items
         time_enabled = stratum.temporal_support == "enabled"
         effects_compiler = EffectsCompiler()

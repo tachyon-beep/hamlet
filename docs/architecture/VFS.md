@@ -9,7 +9,7 @@ chapter distinguishes the current one-agent implementation from accepted
 extensions and open choices. Historical file and line references at
 `07b865072` and `00f971ec` describe earlier designs.
 
-The current formats are declaration contract 7.0.0, compiled artifact 1.102,
+The current formats are declaration contract 7.0.0, compiled artifact 1.103,
 token 2.2 and native checkpoint 40. Contract 7.0.0 adds the declared
 [execution limits](../config-schemas/effects.md#execution-limits) to the
 [previous changes](../../openspec/recovery/repairs-4-to-6.md#format-changes). In particular, named formulas now read their
@@ -1058,20 +1058,20 @@ shapes at execution (§2). Domain errors are marked per row so `where`,
 `and` and `or` can exclude them. Using a marked value in a live world
 raises a located error. See the [expression reference](../config-schemas/expressions.md).
 
-The current expression language excludes `eval`, imports, arbitrary
-attribute access and author-defined functions. The target adds
+The expression language excludes `eval`, imports and arbitrary
+attribute access. A pack can declare its own [functions](../config-schemas/functions.md):
 [typed, parameterised VFS compositions](COMPILER.md#compiler-quality)
 over the same closed operations. Authors can name a predicate such as
 `in_window(phase, start, length, period)` and pass each subject’s data
 explicitly. A call cannot acquire extra permissions, draw randomness or
 perform a write by concealing it inside a pure predicate.
 
-**Functions that write (target, not built).** [Move functions](OPEN_QUESTIONS.md#move-functions)
+**Functions that write (compiled, with no hook yet).** [Move functions](OPEN_QUESTIONS.md#move-functions)
 need a second kind of function, because a helper can record the asked move
 in VFS. John ruled on 22 December 2026 that such a function lists every
 variable it writes, including through its helpers, and that the compiler
 checks the list. The [change](../../openspec/changes/attach-move-functions/design.md#a-function-names-what-it-writes)
-proposes where each kind can be called. A pure function works in any
+says where each kind can be called. A pure function works in any
 expression that could contain its body. A writing function works only as a
 whole statement in another writing function or as an attached hook, so the
 rule above on pure predicates still holds.
