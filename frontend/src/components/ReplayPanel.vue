@@ -44,7 +44,7 @@
             <td>{{ row.live_transitions }}</td>
             <td>{{ row.total_reward.toFixed(2) }}</td>
             <td>{{ row.terminal_id ?? row.completion_reason }}</td>
-            <td>{{ row.recording_reason }}</td>
+            <td>{{ row.recording_reason ?? '—' }}</td>
             <td><button data-action="load" @click="emit('load', row)">Load</button></td>
           </tr>
         </tbody>

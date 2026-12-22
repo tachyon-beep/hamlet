@@ -40,6 +40,9 @@ The viewer connects to `ws://<page host>:8766/ws` (`wss://` when the page is ser
 The port is fixed in `src/stores/simulation.js`; there is no proxy. If no server answers, the
 viewer shows a connection error and retries every 3 seconds, up to 10 times.
 
+A server that stops after its source has ended is not an error. The page says that the server has
+stopped, keeps the last evidence on screen without its controls and waits for **Connect again**.
+
 There are two ways to start a backend on port 8766. Run either from the repository root.
 
 **While training.** `scripts/run_demo.py` trains and serves the latest checkpoint to the viewer.
@@ -102,6 +105,12 @@ pause state and speed on screen are the ones the server reports for this page.
 A new source clears the decisions, alerts, trail, gaps, totals and summaries of the old one. The
 panel reports decisions the page missed and says when a view withholds readings.
 
+The panel also says when a source has ended. **Complete** means no further decision will come, which
+is always true of a recording. If the trainer stopped without saying how its work ended, the last
+decisions keep their standing. The next launch settles whether that work is kept.
+
+An operator also sees the practice stage each decision was collected in. It can change between batches.
+
 In training a payment is provisional until the learner accepts its batch, then accepted, then
 retained once a save holds it. A withdrawn attempt leaves the totals. Its decisions stay in the log,
 marked. The totals come from the server. They sum the delivered payment of the followed world in its
@@ -115,10 +124,12 @@ Q-values are signed score estimates. They are not probabilities or a measure of 
 exploration rate is the chance that the choice was drawn at random from the legal actions.
 
 An open offer can still refuse. The panel names each open offer that refused, its reason and the
-offer finally used. A restricted view can withhold the reason. It says so.
+offer finally used. A restricted view can withhold the reason. It says so. A recording does not
+record refusals, and the panel says that too.
 
 The offers table keeps five counts apart: ticks occupied, arrivals, interaction ticks,
 interruptions and completions. A dash means the source supplied no reading. Zero means none.
+A participant who cannot observe every offer sees only those it has observed or used.
 
 **Possible causes** under a meter lists what the pack declares could change it. It records nothing
 that happened.
@@ -139,4 +150,5 @@ scale, and the weight from the expression.
 the declared perspective, direction, value and counts for each measure.
 A neutral reading appears as unranked. A null aggregate appears as
 **No sample**. The episode's ledger and events expand independently.
-During replay the recorded result appears on its final frame.
+During replay the recorded result appears on its final frame. A participant's result has no measures
+and no parts of the payment.

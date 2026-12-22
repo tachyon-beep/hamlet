@@ -31,6 +31,7 @@ export function makeRecord(message, alerts) {
     cursor: message.cursor,
     episode: decision.world_episode,
     tick: decision.tick,
+    stage: decision.stage ?? null,
     attempt: decision.attempt,
     status: decision.status,
     action: message.last_action ?? null,
@@ -43,10 +44,10 @@ export function makeRecord(message, alerts) {
   }
 }
 
-/** Apply a `status` message to the decisions it names. */
+/** Apply a `status` message to the decisions it names. Null cursors name the whole attempt. */
 export function restate(records, { attempt, status, first_cursor: first, last_cursor: last }) {
   return records.map(row =>
-    row.attempt === attempt && row.cursor >= first && row.cursor <= last ? { ...row, status } : row
+    row.attempt === attempt && (first === null || (row.cursor >= first && row.cursor <= last)) ? { ...row, status } : row
   )
 }
 

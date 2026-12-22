@@ -15,6 +15,9 @@
           <span v-if="failure.reason !== null">Reason: {{ failure.reason }}</span>
           <span v-else>The reason is withheld from this view.</span>
         </p>
+        <p v-if="resolution.fell_through === null" class="note" data-unrecorded>
+          This source does not record which offers refused.
+        </p>
         <p data-resolved>
           <template v-if="resolution.resolved">Target used: {{ label(resolution.resolved) }}</template>
           <template v-else>No offer was used.</template>
@@ -37,7 +40,7 @@
         <tbody>
           <tr v-for="row in rows" :key="row.index" :data-action="row.index" :class="{ chosen: row.index === action, illegal: row.legal === false }">
             <th scope="row">{{ row.name }}<span v-if="row.index === action"> · chosen</span></th>
-            <td :title="row.score === undefined ? undefined : String(row.score)">{{ formatNumber(row.score) }}</td>
+            <td :title="row.score == null ? undefined : String(row.score)">{{ formatNumber(row.score) }}</td>
             <td data-column="legal">{{ LEGAL.get(row.legal) ?? '—' }}</td>
             <td data-column="next">{{ LEGAL.get(row.next) ?? '—' }}</td>
           </tr>

@@ -125,6 +125,16 @@ describe('attempts and standing', () => {
   })
 })
 
+it('takes an attempt withdrawn before this connection as a whole, and keeps the totals', () => {
+  const totals = { provisional: 2, accepted: 0, retained: 0 }
+  for (const [tick, attempt] of [[3, 'old'], [4, 'old'], [5, 'new']]) store.handleMessage(frame(tick, { decision: { attempt }, totals }))
+  store.handleMessage(message('status', {
+    source_id: 'live', attempt: 'old', status: 'withdrawn', first_cursor: null, last_cursor: null, totals: null,
+  }))
+  expect(store.history.map(row => row.status)).toEqual(['withdrawn', 'withdrawn', 'observed'])
+  expect(store.totals).toEqual(totals)
+})
+
 describe('one source at a time', () => {
   it('clears every history when the source changes, and none when it is described again', async () => {
     store.isConnected = true
