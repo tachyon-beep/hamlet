@@ -342,4 +342,3 @@ src/townlet/recording/video_export.py::::export_episode_video:DEF001
 src/townlet/recording/video_export.py::::_encode_video_ffmpeg::effective_fps:ASG002
 src/townlet/recording/video_export.py::::batch_export_videos:DEF001
 src/townlet/recording/video_renderer.py::EpisodeVideoRenderer::__init__:DEF001
-src/townlet/recording/video_renderer.py::EpisodeVideoRenderer::_render_grid::color:CALL001

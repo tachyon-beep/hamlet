@@ -37,6 +37,13 @@ The rule states the direction and what a tie does. `score > best_score` keeps th
 of equal results. `score >= best_score` keeps the latest. Use `<` for a measure where lower
 is better. The measure's `better` field does not choose for you.
 
+With `compare_within: run` the run holds one model. With `stage` it holds one for each stage
+that gave a score. Every checkpoint contains the held models, so each adds the size of the
+network's weights to every save.
+
+The model is the one held when the batch was accepted. The batch's score belongs to the stage
+it practised, even when the same batch moves practice on.
+
 The score comes from training episodes, with exploration. It is not a held-out result. Use
 [evaluation](evaluation.md) for that.
 
