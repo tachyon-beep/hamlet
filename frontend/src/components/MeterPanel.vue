@@ -27,7 +27,7 @@
             </span>
           </div>
           <div v-if="row.note" class="meter-notes">
-            <span class="meter-critical-note" :title="`Declared ${row.note}`">⚠ {{ row.note }}</span>
+            <span class="meter-critical-note" :title="`Declared ${row.note}`"><span v-if="row.critical" aria-hidden="true">⚠ </span>{{ row.note }}</span>
           </div>
           <details v-if="row.writers.length" class="meter-writers">
             <summary>Possible causes</summary>
@@ -221,12 +221,17 @@ const rows = computed(() => {
 
 /* ===== Declared fact: the critical threshold note ===== */
 .meter-critical-note {
-  color: var(--color-error);
+  color: var(--color-text-muted);
   font-weight: var(--font-weight-medium);
   padding: calc(var(--spacing-xs) / 2) var(--spacing-xs);
   background: rgba(255, 255, 255, 0.03);
   border-radius: var(--border-radius-sm);
-  border-left: 2px solid var(--color-error);
+  border-left: 2px solid var(--color-text-muted);
+}
+
+.meter.critical .meter-critical-note {
+  color: var(--color-error);
+  border-left-color: var(--color-error);
 }
 
 .meter.critical {

@@ -158,7 +158,7 @@ describe('sources and recordings', () => {
       expect(progress().text()).toContain('REPLAY')
       expect(progress().text()).not.toContain('Training')
       expect(app.find('.checkpoint-ref').exists()).toBe(false)
-      expect(app.get('[data-replay-identity]').text()).toContain('episode 9')
+      expect(app.get('[data-replay-identity]').text()).toContain('batch 9')
       expect(percent()).toBe('50%')
       expect(app.get('[data-replay-progress]').text()).toContain('Decision tick 1 · frame 2 / 4')
 

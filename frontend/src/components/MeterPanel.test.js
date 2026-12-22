@@ -119,10 +119,13 @@ describe('MeterPanel', () => {
     const wrapper = mountPanel(presentation)
     const vigor = wrapper.find('[data-meter="vigor"]')
     expect(vigor.classes()).toContain('critical')
-    expect(vigor.find('.meter-critical-note').text()).toContain('critical below 0.20')
+    expect(vigor.find('.meter-critical-note').text()).toBe('⚠ critical below 0.20')
     const coins = wrapper.find('[data-meter="coins"]')
     expect(coins.classes()).not.toContain('critical')
     expect(coins.find('.meter-critical-note').exists()).toBe(false)
+    // A healthy value keeps the declared threshold and loses the warning sign.
+    const healthy = mountPanel({ ...presentation, meters: { ...presentation.meters, vigor: { ...presentation.meters.vigor, critical_below: 0.05 } } })
+    expect(healthy.find('[data-meter="vigor"] .meter-critical-note').text()).toBe('critical below 0.05')
     // Without a declaration nothing is critical, however low.
     const bare = mountPanel(null).find('[data-meter="vigor"]')
     expect(bare.classes()).not.toContain('critical')

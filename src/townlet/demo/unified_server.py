@@ -351,7 +351,7 @@ class UnifiedServer:
 
         Shutdown sequence:
         1. Set shutdown flag
-        2. Stop training thread (finish current episode)
+        2. Stop the training thread and discard its open episode
         3. Stop inference server
         4. Wait for all to exit cleanly
         """
@@ -365,13 +365,7 @@ class UnifiedServer:
 
         logger.info("Initiating graceful shutdown...")
 
-        # Stop inference session (idempotent; reaps a failed child too)
-        session = self.inference_session
-        if session is not None:
-            session.close()
-            logger.info("[Inference] Viewer stopped (status %s)", self.inference_process.exitcode if self.inference_process else None)
-
-        # Stop training thread last (may need to finish episode)
+        # Training first. The viewer then tells its spectators that the source ended and what was discarded.
         if self.training_thread and self.training_thread.is_alive():
             logger.info("[Training] Stopping training thread...")
             if hasattr(self, "runner") and self.runner:
@@ -382,6 +376,12 @@ class UnifiedServer:
                 logger.warning("[Training] Thread did not stop within timeout!")
             else:
                 logger.info("[Training] Thread stopped successfully")
+
+        # Stop inference session (idempotent; reaps a failed child too)
+        session = self.inference_session
+        if session is not None:
+            session.close()
+            logger.info("[Inference] Viewer stopped (status %s)", self.inference_process.exitcode if self.inference_process else None)
 
         logger.info("All components stopped successfully")
 

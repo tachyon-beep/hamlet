@@ -6,7 +6,7 @@
       <MinimalControls
         v-if="isConnected"
         :speed="store.speed"
-        :checkpoint-play="store.sourceKind === 'checkpoint'"
+        :source-kind="store.sourceKind"
         :auto-mode="store.autoCheckpointMode"
         @disconnect="store.disconnect"
         @set-speed="store.setSpeed"
@@ -127,6 +127,7 @@
 
         <!-- ✅ Semantic HTML: aside for right panel (stats and visualizations) -->
         <aside class="right-panel" aria-label="Episode statistics and visualizations">
+          <RefusalNote v-if="store.lastError" :error="store.lastError" @dismiss="store.dismissError" />
           <SourcePanel
             v-if="showing"
             :source="store.source"
@@ -150,7 +151,6 @@
             :listed="store.recordingsListed"
             :replay="store.replay"
             :playing="store.replay !== null && !store.paused && !store.replay.finished"
-            :error="store.lastError"
             @list="store.listRecordings"
             @load="store.loadReplay"
             @play="store.resume"
@@ -158,7 +158,6 @@
             @step="store.step"
             @restart="store.restartReplay"
             @leave="store.leaveReplay"
-            @dismiss-error="store.dismissError"
           />
           <EpisodeSummaries
             v-if="showing && store.sourceKind !== 'training'"
@@ -209,6 +208,7 @@ import OfferTable from './components/OfferTable.vue'
 import SourcePanel from './components/SourcePanel.vue'
 import CriticalEventLog from './components/CriticalEventLog.vue'
 import ZoomControl from './components/ZoomControl.vue'
+import RefusalNote from './components/RefusalNote.vue'
 import ReplayPanel from './components/ReplayPanel.vue'
 
 const store = useSimulationStore()

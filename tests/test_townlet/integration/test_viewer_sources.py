@@ -659,6 +659,23 @@ async def test_two_worlds_of_policy_play_are_two_sources(offers: Path, tmp_path:
 
 
 @pytest.mark.asyncio
+async def test_the_first_save_can_be_followed_by_somebody_who_watches_training(offers: Path, tmp_path: Path) -> None:
+    """The server started before any save. Nobody watches policy play, so only the request can look for one."""
+    with SteppedTraining(offers, tmp_path, level=OFFER_LEVEL, follow="w0") as training:
+        async with _server(tmp_path, offers) as server:
+            client, source = await _join(server)
+            assert source["kind"] == "training"
+            client.command("follow", kind="checkpoint", world_id="w0")
+            assert "No save has been published yet" in (await client.until("refused"))[-1]["reason"]
+            await asyncio.to_thread(training.finish)
+            client.command("follow", kind="checkpoint", world_id="w0")
+            answer = await client.until(lambda message: message["type"] == "refused" or message.get("kind") == "checkpoint")
+            assert answer[-1]["type"] == "source", answer[-1]
+            assert (await client.until("state_update"))[-1]["checkpoint_episode"] > 0
+            await client.close()
+
+
+@pytest.mark.asyncio
 async def test_a_new_save_is_a_new_source(offers: Path, tmp_path: Path) -> None:
     train(offers, tmp_path, level=OFFER_LEVEL, follow=None, max_episodes=1)
     async with _server(tmp_path, offers) as server:

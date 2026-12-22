@@ -8,7 +8,7 @@ const ROWS = [
 ]
 
 function mountPanel(props = {}) {
-  return mount(ReplayPanel, { props: { recordings: [], listed: false, replay: null, playing: false, error: null, ...props } })
+  return mount(ReplayPanel, { props: { recordings: [], listed: false, replay: null, playing: false, ...props } })
 }
 
 describe('ReplayPanel', () => {
@@ -40,7 +40,7 @@ describe('ReplayPanel', () => {
   it('drives a loaded replay and exits back to live', async () => {
     const replay = { runId: 'run-a', lane: 2, episodeId: 9, tick: 41, totalSteps: 3, currentStep: 1, finished: false }
     const wrapper = mountPanel({ replay })
-    expect(wrapper.find('[data-replay-identity]').text()).toContain('lane 2 · episode 9')
+    expect(wrapper.find('[data-replay-identity]').text()).toContain('lane 2 · batch 9')
     expect(wrapper.find('[data-replay-progress]').text()).toBe('Decision tick 41 · frame 2 / 3')
     expect(wrapper.find('[data-action="list"]').exists()).toBe(false)
     for (const action of ['play', 'step', 'restart', 'leave']) {
@@ -58,12 +58,5 @@ describe('ReplayPanel', () => {
     expect(wrapper.find('[data-replay-progress]').text()).toContain('frame 3 / 3 · finished')
     expect(wrapper.find('[data-action="play"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-action="restart"]').attributes('disabled')).toBeUndefined()
-  })
-
-  it('shows the server error and lets it be dismissed', async () => {
-    const wrapper = mountPanel({ error: { command: 'follow', message: 'Run recorded no episodes on lane 1' } })
-    expect(wrapper.find('[role="alert"]').text()).toContain('follow refused. Run recorded no episodes on lane 1')
-    await wrapper.find('[aria-label="Dismiss error"]').trigger('click')
-    expect(wrapper.emitted('dismiss-error')).toHaveLength(1)
   })
 })

@@ -52,8 +52,13 @@ The level's `run.identity.worlds` sets the number of training worlds. Pass
 
 ```bash
 uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
-    --episodes 200 --inference-port 8766
+    --episodes 200 --inference-port 8766 --watch-world w0
 ```
+
+`--watch-world w0` lets the page follow that world as it trains. Without it, the page can follow policy play and
+recordings only. The first save appears after `run.envelope.checkpoint_interval` episodes and when the run ends. Until
+then the page offers a fresh policy. Follow **Checkpoint play** once a save exists. The buttons beside the
+speed load a newer save, or keep loading each new one.
 
 **Replaying a saved run.** `townlet.demo.live_inference` serves a finished run's checkpoints
 without training:

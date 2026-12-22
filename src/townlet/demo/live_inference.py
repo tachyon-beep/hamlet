@@ -996,6 +996,9 @@ class LiveInferenceServer:
         elif kind == "recording":
             source = await asyncio.to_thread(self._open_recording, data.get("episode"), world_id)
         else:
+            if kind == "checkpoint" and self.current_checkpoint_path is None:
+                # Policy play looks for a save only between its own episodes, and nobody may be watching any.
+                await self._check_and_load_checkpoint()
             served = self._play_kind()
             if kind != served:
                 reason = "The viewer has loaded a save and no longer has the fresh policy."

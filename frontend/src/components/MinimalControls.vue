@@ -3,7 +3,7 @@
   <div class="minimal-controls" role="region" aria-label="Simulation controls">
     <!-- Refresh checkpoint button -->
     <button
-      v-if="checkpointPlay"
+      v-if="policyPlay"
       @click="refreshCheckpoint"
       class="control-button refresh-button"
       aria-label="Manually refresh to latest checkpoint"
@@ -14,7 +14,7 @@
 
     <!-- Auto checkpoint toggle -->
     <button
-      v-if="checkpointPlay"
+      v-if="policyPlay"
       @click="toggleAutoCheckpoint"
       :class="['control-button', 'auto-button', autoMode ? 'active' : 'inactive']"
       :aria-label="autoMode ? 'Auto checkpoint mode ON' : 'Auto checkpoint mode OFF'"
@@ -53,15 +53,17 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
+
 const props = defineProps({
   // The speed the server reports for this connection. Null before the first source.
   speed: {
     type: [Number, null],
     required: true
   },
-  // Checkpoint controls apply only while a checkpoint plays.
-  checkpointPlay: {
-    type: Boolean,
+  // What this page follows. Loading a save applies to policy play, including before the first save.
+  sourceKind: {
+    type: [String, null],
     required: true
   },
   autoMode: {
@@ -69,6 +71,8 @@ const props = defineProps({
     default: false
   }
 })
+
+const policyPlay = computed(() => ['checkpoint', 'fresh_policy'].includes(props.sourceKind))
 
 const emit = defineEmits(['disconnect', 'set-speed', 'refresh-checkpoint', 'toggle-auto-checkpoint'])
 
