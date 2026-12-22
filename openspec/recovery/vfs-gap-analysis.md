@@ -407,7 +407,7 @@ identity change. I also tried a trained pair on the merged checkout.
 
 ### Same transactions, two different reports
 
-In temporary copies of the [bank pack](examples/transaction-alerts/README.md),
+In temporary copies of the [bank pack](../../examples/transaction-alerts/README.md),
 I declared both the exact amount and a flag computed as
 `where(amount >= 80.0, 1.0, 0.0)`. Both copies computed both values.
 One published the amount, the other the flag. Each published fatigue.

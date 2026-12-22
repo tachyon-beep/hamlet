@@ -31,7 +31,7 @@ evidence that the full publishing and remixing workflow once worked.
 
 ## A rename changed the experiment
 
-In a copy of [Schoolyard](examples/schoolyard/README.md), move the
+In a copy of [Schoolyard](../../examples/schoolyard/README.md), move the
 `affordances` declaration out of `world.yaml`. Put Job and Bed in
 separate complete fragments under `levels/L0/`, repeating the version
 and empty traits. Keep the worker, actions and seed 42 fixed. Repeat
@@ -88,7 +88,7 @@ level identities. These walks establish that both sets of rules survived.
 They tell us nothing about a policy’s ability to find a hidden job.
 
 **A second setting.** In a fresh Python process on the same installation,
-I loaded a detached [transaction experiment](examples/transaction-alerts/README.md)
+I loaded a detached [transaction experiment](../../examples/transaction-alerts/README.md)
 with its recorded source path absent. Alternating ALERT and SILENT matched
 the original in all 32 readings of amount, fatigue, chosen action, reward
 and terminal flag. Both runs used the same fixed choices.
@@ -211,8 +211,8 @@ may supply many values.
 
 | Editable example | YAML files | Values | Brain, learner, evaluation and run |
 | --- | ---: | ---: | ---: |
-| [Schoolyard](examples/schoolyard/) | 4 | 213 | 49 |
-| [Transaction alerts](examples/transaction-alerts/) | 3 | 189 | 49 |
+| [Schoolyard](../../examples/schoolyard/) | 4 | 213 | 49 |
+| [Transaction alerts](../../examples/transaction-alerts/) | 3 | 189 | 49 |
 
 Both carry 11 brain, 25 learner, seven evaluation and six run values.
 The [20-minute ambition](../../docs/architecture/EXPERIMENTS.md#1-who-an-experiment-is-for)

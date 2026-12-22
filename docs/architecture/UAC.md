@@ -75,7 +75,7 @@ Its display settings confer no additional inputs on the acting policy.
 
 The engine has no notion of survival, death, health or money. Survival is the content of the
 demonstration pack `configs/default_curriculum`, written through the same door as any other pack
-(README; `docs/vision.md`, "The judge of success"). [Transaction alerts](../../openspec/recovery/examples/transaction-alerts/)
+(README; `docs/vision.md`, "The judge of success"). [Transaction alerts](../../examples/transaction-alerts/)
 uses an aspatial stream with payments, no events, no authored ending and
 no measures. The time limit cuts the stream after 32 decisions.
 
@@ -118,7 +118,7 @@ How the example maps onto today's surfaces:
 | what they are measuring | `measures` | The level can select a progress measure (§1.3) |
 | what "done" means | `terminals` (for example `health <= 0.0` as a named stop) | None |
 
-Start with the [editable one-worker pack](../../openspec/recovery/examples/schoolyard/).
+Start with the [editable one-worker pack](../../examples/schoolyard/).
 A change to the wage can affect the balance while leaving the brain's
 declared reward and the reporting question alone. Compare a second
 [worker in the same world](../../openspec/recovery/schoolyard.md#one-worker-then-two)
@@ -328,7 +328,7 @@ separates three questions.
    needs no calendar.
 
 **Reporting.** Since 22 December 2026 the training summary
-[counts completion events](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
+[counts completion events](../../openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
 on the resolved subject. Two interrupted two-tick attempts at a
 three-tick job read as four ticks, two interruptions and no completion.
 
@@ -527,7 +527,7 @@ affordance for an effect requires an integer row expression in level
 order. A [delay](../config-schemas/effects.md#delayed-work) takes an
 expression and retains entity bindings. A command's local `let` ends
 with its list. Effect hooks read elapsed and remaining ticks as
-[exact integers](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/effect-time-readings/spec.md),
+[exact integers](../../openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/effect-time-readings/spec.md),
 so 16,777,216 and 16,777,217 stay distinct. Reordering offers can also change which one an integer
 row selects. The first eligible offer and the intended recipient of
 an effect are separate decisions.
@@ -637,7 +637,7 @@ the initial batch. Scripted events have their own timing and drop
 refused attempts. Each world consults `when` only for its own attempt, so
 an invalid value waiting in another world cannot fail it.
 
-**Built 22 December 2026.** The [attempt contract](../../openspec/changes/correct-vfs-lifecycle-outcomes/specs/spawn-attempts/spec.md)
+**Built 22 December 2026.** The [attempt contract](../../openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/spawn-attempts/spec.md)
 keeps a refused periodic replacement on its cadence. A refusal at
 tick 5 with period 5 makes the next attempt due at 10. The initial count
 sizes only the opening batch, and a single random replacement requests one

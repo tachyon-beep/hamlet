@@ -260,7 +260,7 @@ stratum:
   temporal_support: disabled
 ```
 
-The [transaction stream](../../openspec/recovery/examples/transaction-alerts/)
+The [transaction stream](../../examples/transaction-alerts/)
 needs no map, named event or stop. A worker in
 [aspatial_test](../../configs/aspatial_test/) can use a deployed offer.
 The same [interaction order](../config-schemas/affordances.md#interaction-selection)

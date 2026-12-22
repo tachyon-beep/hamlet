@@ -1072,7 +1072,7 @@ perform a write by concealing it inside a pure predicate.
 need a second kind of function, because a helper can record the asked move
 in VFS. John ruled on 22 December 2026 that such a function lists every
 variable it writes, including through its helpers, and that the compiler
-checks the list. The [change](../../openspec/changes/attach-move-functions/design.md#a-function-names-what-it-writes)
+checks the list. The [change](../../openspec/changes/archive/2026-12-23-attach-move-functions/design.md#a-function-names-what-it-writes)
 says where each kind can be called. A pure function works in any
 expression that could contain its body. A writing function works only as a
 whole statement in another writing function or as an attached hook, so the

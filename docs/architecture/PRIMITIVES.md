@@ -325,7 +325,7 @@ A template has the following properties.
 > **John's ruling (22 Dec 2026, defaults and execution limits):** a template may carry
 > defaults for its own settings, such as 24 hours in a day in `std/time`, because they show in
 > the compiled pack before the run. A template never sets an
-> [execution limit](../../openspec/changes/complete-command-isolation-and-allocation/design.md#declared-execution-limits).
+> [execution limit](../../openspec/changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#declared-execution-limits).
 > Only the pack or its starter can. A limit covers the whole world, so two templates could
 > otherwise bring different values, and importing a library must not change the experiment's own
 > settings. Template expansion enforces this once templates exist.

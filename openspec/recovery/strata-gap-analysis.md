@@ -27,7 +27,7 @@ exit criteria.
 
 ## Five units from work
 
-Take [Schoolyard](examples/schoolyard/README.md) down to a continuous
+Take [Schoolyard](../../examples/schoolyard/README.md) down to a continuous
 line. Start at the low end. Put Job at the high end and disable Bed’s
 availability. Set both step and reach to five, use Euclidean distance and
 clamp at the ends. Translate the whole setup. Both versions compiled.
@@ -164,7 +164,7 @@ per instance remains missing.
 ### Giving the worker a distance reading
 
 Try adding this entry to the agent’s `members` in a copy of
-[Schoolyard’s groups](examples/schoolyard/groups.yaml). I used the
+[Schoolyard’s groups](../../examples/schoolyard/groups.yaml). I used the
 corner placements above with Schoolyard’s original action list.
 
 ```yaml

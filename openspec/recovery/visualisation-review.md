@@ -72,7 +72,7 @@ change a declared lesson. Record interventions as such.
 ### Three spectators and a retry
 
 Follow [one decision through recovery](execution-review.md#one-decision-through-recovery)
-in the [training feed](../changes/connect-training-controls-and-observation/specs/training-observation/spec.md).
+in the [training feed](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-observation/spec.md).
 Select the second lane by its world identity. The first spectator
 pauses on a completed decision with a provisional payment. The second
 follows live. A third joins late. Check the displayed world, actor,
@@ -128,7 +128,7 @@ captured rate from a rate read at completion. Report missing evidence.
 **Try two offers.** Keep both open at entry. Let the first fail its
 requirement and the second complete. Show the resolved subject and
 only the permitted reasons. In another lane interrupt the first offer
-twice after two ticks of a three-tick job. [Count](../changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
+twice after two ticks of a three-tick job. [Count](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md)
 four ticks of effort, two interruptions and zero completions there.
 Compare each recording with the summary for its own world. Keep the
 counts unchanged across playback speeds, repeated actions and seeks.

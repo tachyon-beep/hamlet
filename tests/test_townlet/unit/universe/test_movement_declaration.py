@@ -317,7 +317,7 @@ def test_loading_checks_the_attachments_again(pack):
 
 
 def test_every_shipped_pack_with_space_declares_movement():
-    for top in ("configs", "openspec/recovery/examples"):
+    for top in ("configs", "examples"):
         for path in (ROOT / top).rglob("*.y*ml"):
             if ".compiled" in path.parts:
                 continue

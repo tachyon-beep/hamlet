@@ -17,7 +17,7 @@ def transaction_pack(
     fault: int | None = None,
     record: bool = False,
 ) -> Path:
-    source = Path(__file__).resolve().parents[3] / "openspec/recovery/examples/transaction-alerts"
+    source = Path(__file__).resolve().parents[3] / "examples/transaction-alerts"
     shutil.copytree(source, path, ignore=shutil.ignore_patterns(".compiled"))
     settings = path / "levels/L0/level.yaml"
     level = yaml.safe_load(settings.read_text())

@@ -71,7 +71,7 @@ with each repair. The detailed sections below link back to the evidence.
 
 **Follow-up on `2ce7dbc0e27`.** The [six VFS risks](vfs-remediation.md#1-correct-existing-behaviour)
 concern isolation (3), replacement timing and draws, effect counters (4)
-and interaction reporting (6 and 8). All six were [repaired on 22 December](../changes/correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
+and interaction reporting (6 and 8). All six were [repaired on 22 December](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
 Check them again on the exit candidate. [Training controls and observation](vfs-remediation.md#4-restore-training-controls-and-observation-in-parallel)
 were built alongside them. The wider library design remains outside the
 exit criteria unless a current capability depends on it.
@@ -113,7 +113,7 @@ governs the next decision and any learning target that uses it.
 
 **Repeat these checks on the recovery candidate.**
 
-1. In a [Schoolyard](examples/schoolyard/README.md) variant, put Job and
+1. In a [Schoolyard](../../examples/schoolyard/README.md) variant, put Job and
    Bed together and work a three-tick shift without a calendar. Interrupt,
    refund once and restart. Award 10 in wages and 2 in external reward on
    completion. Add the actual novelty reading and cap delivery at 2. Match
@@ -121,7 +121,7 @@ governs the next decision and any learning target that uses it.
    replay sample, reloaded save and measured outcome. Use the separate
    [first-visit control](../../tests/test_townlet/regressions/test_dac_reward_defects.py)
    for an exact novelty of 1. Repeat visits can earn a different bonus.
-2. Use [transaction alerts](examples/transaction-alerts/README.md) with
+2. Use [transaction alerts](../../examples/transaction-alerts/README.md) with
    separate exact and coarse publications. Verify both checkpoints and
    pair the same seeded inputs. Change a physical rule and require the
    paired claim to fail. In separate copies, compare shutdown at 62,
@@ -273,7 +273,7 @@ precedence over a cap.
 
 ### 7. Restore lost training controls
 
-**Built on 22 December 2026.** See the [evidence and limits](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established).
+**Built on 22 December 2026.** See the [evidence and limits](../changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established).
 The text below states the outcome to check again on the exit candidate.
 
 **Keep the useful save.** Recover [selection by a recorded training
@@ -305,7 +305,7 @@ Other lanes that finished can still supply eligible results.
    stage. Resume from the higher stage with any history the condition
    needs. The same subsequent evidence must yield the same transition,
    work and learning state as the uninterrupted run.
-4. Apply the [approved replay rule](../changes/connect-training-controls-and-observation/specs/practice-progression/spec.md).
+4. Apply the [approved replay rule](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/practice-progression/spec.md).
    Keep the same reward in both stages. In one pack admit compatible
    examples from both tasks and keep priorities and scale. In another
    select only the active task in VFS. Demonstrate the difference on
@@ -322,7 +322,7 @@ can follow.
 ### 8. Let a spectator see what happened
 
 **Built on 22 December 2026** with repair 7. The same
-[evidence](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established) covers it.
+[evidence](../changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established) covers it.
 
 - Restore [actual training observation](visualisation-gap-analysis.md#what-live-means)
   of a selected world and its occupancy. Match the training actions and
@@ -363,7 +363,7 @@ able to reconcile the displayed payments to the same retained range as
 the learner. Resume with matching cuts and interventions, and compare
 the next replay sample, update and retreat. Include the [interrupted
 job](vfs-remediation.md#1-correct-existing-behaviour) with zero completions.
-The [change](../changes/connect-training-controls-and-observation/proposal.md)
+The [change](../changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md)
 connected existing obligations. Its example thresholds and cadences are
 author choices.
 
@@ -447,8 +447,8 @@ different risks.
 
 | Candidate exercise | What must survive |
 | --- | --- |
-| [One-worker Schoolyard](examples/schoolyard/README.md) | Edit wages, opening and visibility. Follow one legal shift through payment and display. Interrupt and restart a job. Check the same seeded result after reload. |
-| [Transaction alerts](examples/transaction-alerts/README.md) | No map or universal winner. Repeat, interrupt, resume, diagnose a failing transaction and compare the authorised views. |
+| [One-worker Schoolyard](../../examples/schoolyard/README.md) | Edit wages, opening and visibility. Follow one legal shift through payment and display. Interrupt and restart a job. Check the same seeded result after reload. |
+| [Transaction alerts](../../examples/transaction-alerts/README.md) | No map or universal winner. Repeat, interrupt, resume, diagnose a failing transaction and compare the authorised views. |
 | [Zyjkl, Dispatch A/B and the solo economy](../../configs/reference/README.md) | Ten pushes, one common measure across reward variants and independent galaxies. Preserve the [reference commitment](recovery-scope.md#the-first-milestone) without claiming the empires met. |
 | [Collections](../../examples/collections/README.md), [two-world evaluation](execution-gap-analysis.md#one-more-tick-in-another-world) and [transfer](GAP_ANALYSIS.md#e-what-can-travel-between-runs) | References stay local, other worlds keep their decisions and a compatible recipient can continue training. |
 

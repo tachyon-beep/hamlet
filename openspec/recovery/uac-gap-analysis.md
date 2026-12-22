@@ -3,7 +3,7 @@
 **20 December 2026 · [0.2.1 on main](README.md#two-streams-of-work) · `9febd1e72c8`**
 
 [Decisions](uac-review.md) · [Audience trade-offs](uac-audience-matrix.md)
-· [All recovery findings](GAP_ANALYSIS.md) · [Try Schoolyard](examples/schoolyard/README.md)
+· [All recovery findings](GAP_ANALYSIS.md) · [Try Schoolyard](../../examples/schoolyard/README.md)
 
 **A world can run with no winner.** The [bank agent](#a-stream-with-no-verdict)
 trained without any declared ending or measure. Adding either exposes
@@ -39,13 +39,13 @@ An approved capability can still need a decision on delivery order.
 ## One worker from declarations to training
 
 I translated the [Schoolyard sketch](../../docs/architecture/REFERENCE_EXPERIMENTS.md#1-schoolyard)
-into [four editable files](examples/schoolyard/). They contain 17 top-level
+into [four editable files](../../examples/schoolyard/). They contain 17 top-level
 declarations, including a small learner, run and evaluation settings.
 The draft uses bounded group members and phase rules. Its five actions
 are the four orthogonal moves and `INTERACT`. There is no wait action.
 The compiler reported 25 cells, two targets and 24 observation values.
 
-**Try it before training.** Follow the [two commands](examples/schoolyard/README.md).
+**Try it before training.** Follow the [two commands](../../examples/schoolyard/README.md).
 With seed 42, `check` saw no `saved_up` in 200 ticks and warned about
 float rounding near zero health. I then used the [manual episode helper](../../tests/test_townlet/helpers/manual_episode.py)
 to choose legal actions in the compiled world. On the first layout,
@@ -78,7 +78,7 @@ reference requirement on its own.
 
 ## One burger store or six
 
-I added a store to a temporary [Schoolyard](examples/schoolyard/) and
+I added a store to a temporary [Schoolyard](../../examples/schoolyard/) and
 then added five more. Each store required 2 in money, charged 2 and
 reduced tiredness by 0.1. I fixed the existing positions. With a single
 worker, one move to Job, one shift, one move to the first store and
@@ -103,7 +103,7 @@ The purchase trials used one worker. Shared play remains untested.
 
 ## A stream with no verdict
 
-The [transaction alert pack](examples/transaction-alerts/README.md)
+The [transaction alert pack](../../examples/transaction-alerts/README.md)
 compiled with zero spatial coordinates, no targets, no terminals, no
 measures and no selected progress measure. The compiler listed seven
 observation values and three action slots. The [action compiler](../../src/townlet/universe/compilers/actions.py#L69-L87)
@@ -174,7 +174,7 @@ It first became true on turn 503 and stayed true through turn 505.
 
 The first case already shares the logic by referring to the ending.
 The second guard is redundant here. The last two cases use the
-[same stored fact](examples/transaction-alerts/README.md#read-one-fact-in-several-ways)
+[same stored fact](../../examples/transaction-alerts/README.md#read-one-fact-in-several-ways)
 without ending the episode at that point. The last case uses a derived
 VFS variable with [`rising_edge(ready)`](../../docs/config-schemas/variables.md#history-operators).
 The need for separate step and terminal terms to preserve ordinary
@@ -205,7 +205,7 @@ The [compiler](../../src/townlet/universe/validation/static_access.py#L132-L142)
 identified both the rule and expression declaration. A derived value
 can change as its inputs change. A [runtime constant](../../docs/config-schemas/variables.md#resolution-access-and-artifacts)
 keeps its initial value. The trial covers
-[both uses of the predicate](examples/transaction-alerts/README.md#remember-an-earlier-reading)
+[both uses of the predicate](../../examples/transaction-alerts/README.md#remember-an-earlier-reading)
 within one pack. It establishes no cross-pack library support.
 
 ## What the viewer can hide

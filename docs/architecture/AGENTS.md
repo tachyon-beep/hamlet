@@ -365,7 +365,7 @@ both worlds’ policies.
 
 ## 6. What an author writes
 
-Start from the [one-worker draft](../../openspec/recovery/examples/schoolyard/README.md).
+Start from the [one-worker draft](../../examples/schoolyard/README.md).
 The target keeps each rule in one place as the population grows.
 
 | Declaration | One worker today | First two-worker target |

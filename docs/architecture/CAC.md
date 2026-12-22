@@ -304,7 +304,7 @@ counters, draws, binding changes and lesson position. Restore the
 accepted choice exactly once. A retry must neither apply a change twice
 nor lose the evidence that would cause a later retreat.
 
-The [progression contract](../../openspec/changes/connect-training-controls-and-observation/specs/practice-progression/spec.md)
+The [progression contract](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/specs/practice-progression/spec.md)
 distinguishes the stage that produced the sample from the next stage.
 Bind every control input and its dependencies to continuation identity.
 Keep a separate record for candidate selection. A measure used only for

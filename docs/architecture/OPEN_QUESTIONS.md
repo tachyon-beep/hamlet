@@ -448,13 +448,13 @@ library must not change the experiment's own settings.
 
 The execution limits themselves are required declarations with no engine
 fallback, and starters carry the documented starting values. See the
-[declared limits](../../openspec/changes/complete-command-isolation-and-allocation/design.md#declared-execution-limits)
+[declared limits](../../openspec/changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#declared-execution-limits)
 and [`std/time`](PRIMITIVES.md#41-the-standard-library-target-not-built).
 
 ### Agent rows in loops
 
 **Ruled by John, 22 December 2026.** He accepted both defaults after
-[a loop crossed worlds in a test](../../openspec/changes/complete-command-isolation-and-allocation/design.md#the-cross-world-loop).
+[a loop crossed worlds in a test](../../openspec/changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#the-cross-world-loop).
 
 | Choice | Ruling | Policy it settles |
 | --- | --- | --- |
@@ -489,7 +489,7 @@ the author charges for it. [q24](VFS.md#43-engine-dynamics-that-write-around-the
 had already made movement costs ordinary authored rules.
 
 Built. See the [`functions`](../config-schemas/functions.md) and [`movement`](../config-schemas/movement.md)
-references and the [side view example](../../examples/side_view/README.md). The [design](../../openspec/changes/attach-move-functions/design.md)
+references and the [side view example](../../examples/side_view/README.md). The [design](../../openspec/changes/archive/2026-12-23-attach-move-functions/design.md)
 gives the reasons for the engineering choices.
 
 ### Experiment values and level overrides
@@ -551,7 +551,7 @@ rights, lifetime and compatibility when using it.
 In the [fixed-reward example](CAC.md#two-tasks-in-one-run), keep
 compatible, permitted examples from both tasks with their priorities
 and scale. An author can instead select only examples from the active
-task. Neither policy is automatic. [Practice progression](../../openspec/changes/connect-training-controls-and-observation/specs/practice-progression/spec.md)
+task. Neither policy is automatic. [Practice progression](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/specs/practice-progression/spec.md)
 requires an exact continuation under the declared rule. Resolve conflicting
 controls explicitly under [the curriculum rules](CAC.md#5-the-compiler-checks-every-stage).
 

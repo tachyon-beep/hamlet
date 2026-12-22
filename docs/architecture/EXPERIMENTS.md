@@ -199,7 +199,7 @@ reward, learner, brain, training seed, horizon, requested limits, prior
 budget cuts, transfer report digest and completed batch episodes fixed.
 Actual transitions and updates can differ. The
 [comparison guide](../config-schemas/comparison.md#compare-what-a-policy-sees)
-extends **both** copies of the [Transaction alerts draft](../../openspec/recovery/examples/transaction-alerts/)
+extends **both** copies of the [Transaction alerts draft](../../examples/transaction-alerts/)
 with a threshold flag and the `fatigue_end` measure. It exposes the exact
 amount in one copy and the flag in the other. The comparison matches
 all 64 ordered inputs across two worlds. Equal observation width cannot
@@ -386,7 +386,7 @@ progress cannot silently change another's practice.
 Q22 selects Schoolyard, Zyjkl, a competing-empires example and an
 A-against-B pair as the authoring and CI yardstick. Current
 [reference packs](../../configs/reference/README.md) include Zyjkl and
-the Dispatch pair. The [Schoolyard working example](../../openspec/recovery/examples/schoolyard/README.md)
+the Dispatch pair. The [Schoolyard working example](../../examples/schoolyard/README.md)
 starts with one worker. The [first milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone)
 adds a second worker to the same world by configuration. Independent
 worlds cannot demonstrate competition for the same job.

@@ -42,7 +42,7 @@ and repairs 7 and 8.
   Protocol 6.0.0 replaces the earlier messages.
 - Older artifacts, checkpoints, databases and recordings are refused. Runs without
   either declaration learn exactly as before.
-- The [evidence and limits](../../openspec/changes/connect-training-controls-and-observation/design.md#what-the-evidence-established)
+- The [evidence and limits](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established)
   are recorded with the change.
 
 ### Six corrected lifecycle outcomes · 22 December 2026
@@ -62,7 +62,7 @@ of 21 December and the review's four other findings.
 
 Compiled format 1.101 and expression semantics `consumer-snapshot-v3` refuse older
 artifacts and checkpoints. `items_appearance_hash` now includes the spawn attempt
-rules. See the [evidence](../../openspec/changes/correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
+rules. See the [evidence](../../openspec/changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
 
 ### Declared execution limits, starters and templates · 22 December 2026
 

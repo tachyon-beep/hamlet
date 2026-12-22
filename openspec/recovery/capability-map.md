@@ -208,7 +208,7 @@ stays fixed and inspectable. A recipient can change a separate copy.
 
 ## World
 
-Try the [one-worker world](examples/schoolyard/README.md). In the
+Try the [one-worker world](../../examples/schoolyard/README.md). In the
 [UAC audience matrix](uac-audience-matrix.md), follow the consequences
 of changing a reward while holding the world fixed. The [Strata audience
 matrix](strata-audience-matrix.md) compares control, timing and placement.
@@ -332,7 +332,7 @@ enthusiast journey. See the [audience matrix](bac-audience-matrix.md) for trade-
 
 In Dispatch, sorting can earn a larger reward even when shipping is the goal.
 The author separately declares what ends the episode, what the learner earns and
-which outcome, if any, counts as progress. The [bank agent](examples/transaction-alerts/README.md)
+which outcome, if any, counts as progress. The [bank agent](../../examples/transaction-alerts/README.md)
 runs without a verdict or a progress measure. [Curriculum decisions](design-review.md#curriculum-and-the-three-layers)
 constrain how an experiment may change while it runs. Authors can
 also [select lessons by hand](design-review.md#manual-curricula) and change

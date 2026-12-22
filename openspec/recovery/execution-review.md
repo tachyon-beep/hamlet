@@ -357,13 +357,13 @@ that removes the cost.
 
 ### One decision through recovery
 
-**Example for [repairs 7 and 8](../changes/connect-training-controls-and-observation/proposal.md), built on 22 December 2026.**
+**Example for [repairs 7 and 8](../changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md), built on 22 December 2026.**
 This example connects the [curriculum](../../docs/architecture/CAC.md#two-tasks-in-one-run),
-the [useful candidate](../changes/connect-training-controls-and-observation/specs/training-candidates/spec.md)
-and the [training feed](../changes/connect-training-controls-and-observation/specs/training-observation/spec.md).
+the [useful candidate](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-candidates/spec.md)
+and the [training feed](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/training-observation/spec.md).
 A small form of it runs as
 [`configs/test/practice_counters`](../../configs/test/practice_counters/), and the
-[evidence](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established) lists what was checked. Its numbers are no new default.
+[evidence](../changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established) lists what was checked. Its numbers are no new default.
 
 Use one learner and ten worlds with one worker in each. Each worker
 practises at a near counter (A) or a far counter (B). Both

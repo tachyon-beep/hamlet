@@ -105,7 +105,7 @@ is separate work. Diagnose a missing live input there. Reading an earlier
 sample requires an explicit choice.
 
 **What should the compiler substitute?** In the
-[bank example](examples/transaction-alerts/README.md#read-one-fact-in-several-ways)
+[bank example](../../examples/transaction-alerts/README.md#read-one-fact-in-several-ways)
 `ready` means `turns >= 500.0 and fatigue <= 0.0`. The author defines this
 [compound primitive](design-review.md#reuse-a-named-predicate-or-save-its-answer)
 once. The compiler can bind names and types and resolve fixed inputs.
@@ -335,7 +335,7 @@ before launch. Preserve [explicit budgets and technical limits](design-review.md
 
 Start with the [bank agent](uac-examples.md#one-bank-agent-without-a-map).
 State and reward suffice. The world needs no concept of a winner. In
-the [bank example](examples/transaction-alerts/README.md#read-one-fact-in-several-ways),
+the [bank example](../../examples/transaction-alerts/README.md#read-one-fact-in-several-ways),
 the operator can stop on `rested` or keep going. If the run continues
 and the agent stays rested, a live step term using `event.rested` pays
 on both responses 503 and 504. Using `rose.rested` pays only on 503.

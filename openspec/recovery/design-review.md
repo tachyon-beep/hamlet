@@ -148,7 +148,7 @@ would leave the author unable to extend the experiment.
 
 | Decision | An edit the author must be able to make in VFS | What Hamlet must guarantee |
 | --- | --- | --- |
-| [Lesson replay](../changes/connect-training-controls-and-observation/specs/practice-progression/spec.md) | Use both tasks, then restrict examples to the active task by comparing it to the collection task. Specify how priorities and scale respond. | Use permitted retained history only. Keep the original task, payment and draws. Reproduce the next sample on continuation. |
+| [Lesson replay](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/practice-progression/spec.md) | Use both tasks, then restrict examples to the active task by comparing it to the collection task. Specify how priorities and scale respond. | Use permitted retained history only. Keep the original task, payment and draws. Reproduce the next sample on continuation. |
 | [Unattended world](schoolyard.md#after-the-last-worker-leaves) | End the world on departure or let pending work finish before closing. | Require an advancement rule and a route to closure or admission when the world stays open. Fabricate no decisions. |
 | [Inherited exposure](execution-review.md#choose-which-save-to-test) | Select a cohort, exclude additional cases or require a stricter evidence predicate. | Preserve otherwise valid descriptive pairs. Withhold unseen-case claims unless relevant exposure is demonstrably disjoint. |
 | [Constrained learning](bac-review.md#which-choices-can-teach-a-value) | Change a veto condition or define a separate unrestricted learning objective. | Apply the permitted successor set to constrained valuation. Extra estimates grant no acting rights. |

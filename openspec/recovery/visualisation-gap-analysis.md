@@ -38,8 +38,8 @@ as an image sensor and rotatable 3D view have no assigned release here.
 
 ## The action that looked impossible
 
-Start from a copy of [transaction alerts](examples/transaction-alerts/).
-In [world.yaml](examples/transaction-alerts/world.yaml), set
+Start from a copy of [transaction alerts](../../examples/transaction-alerts/).
+In [world.yaml](../../examples/transaction-alerts/world.yaml), set
 `ALERT.when` to `amount >= 50.0`, `SILENT.when` to `amount < 50.0`
 and the next amount to `100.0 - amount`. Keep the initial 60.
 Use four turns, one world, seed 42, a checkpoint every episode and
@@ -80,7 +80,7 @@ the neural calculation for display can advance recurrent memory twice.
 ## Two readings for the same payment
 
 Repeat the alternating run. Add one term to `drive.shaping` in
-[learning.yaml](examples/transaction-alerts/learning.yaml).
+[learning.yaml](../../examples/transaction-alerts/learning.yaml).
 
 ```yaml
 - {id: pace, kind: step, when: "true", value: "1.0"}
@@ -112,7 +112,7 @@ It cannot establish the likelihood of a choice or a model’s confidence.
 
 ## What ended the shift?
 
-In a temporary [Schoolyard](examples/schoolyard/) copy, reduce the
+In a temporary [Schoolyard](../../examples/schoolyard/) copy, reduce the
 saving threshold to 10. Use one training episode with a 16-turn limit,
 then direct checkpoint play toward Job. Starting at (3, 4), move
 left three times and up four to (0, 0), then interact. This route
@@ -293,7 +293,7 @@ camera (`a800da6a:internal/docs/archive-2025/tasks/TASK-006-SUBSTRATE-AGNOSTIC-V
 
 ## Turn in place
 
-**What an author can do today.** Follow [these Schoolyard edits](examples/schoolyard/README.md#turn-in-place)
+**What an author can do today.** Follow [these Schoolyard edits](../../examples/schoolyard/README.md#turn-in-place)
 on a 5 × 5 clamped board. Place the worker at (2, 2), Job at (4, 2)
 and Bed at (0, 2). Select partial vision of 0.8. Give the worker a
 private scalar `facing` starting at +1, bounded by −1 and +1.

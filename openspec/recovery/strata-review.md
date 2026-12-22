@@ -214,7 +214,7 @@ The dispatcher has no invented origin, distance or occupied cell.
 Apply the [normal access rules](vfs-review.md#what-the-worker-can-know).
 The author can grant a global report or send only a queue count. Selecting
 a worker still requires an identifiable, permitted target. A completely
-[aspatial experiment](examples/transaction-alerts/README.md) requires no
+[aspatial experiment](../../examples/transaction-alerts/README.md) requires no
 arena and should pay no spatial processing cost.
 
 **Add a second worker.** Keep one world. Under q33 Strata defines

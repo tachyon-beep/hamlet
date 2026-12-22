@@ -12,13 +12,13 @@ preserves the demands that motivated these examples.
 | --- | --- | --- |
 | [Zyjkl](../../configs/reference/zyjkl/) | One meter and one legal action in a mapless world | Exercises reaching and measuring a target. With no alternative action, there is no evidence of learning a preference. |
 | [Dispatch A and B](../config-schemas/comparison.md#try-the-dispatch-experiment) | Same world and measure, two reward designs | Supplies the paired experiment required by q22. Keep the declared measure fixed even if the learner’s return changes. |
-| [Schoolyard](../../openspec/recovery/examples/schoolyard/README.md) | Editable one-worker draft | A wage changes world state. A reward teaches the brain. A measure counts success. The [first milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone) adds a second worker in that same world by changing the active count. The shipped reference is still due. |
+| [Schoolyard](../../examples/schoolyard/README.md) | Editable one-worker draft | A wage changes world state. A reward teaches the brain. A measure counts success. The [first milestone after recovery](../../openspec/recovery/recovery-scope.md#the-first-milestone) adds a second worker in that same world by changing the active count. The shipped reference is still due. |
 | [Orbital Foundry](../../configs/reference/orbital_foundry/) | Solitaire economy | Running independent galaxies demonstrates isolation. The competing-empires reference needs rivals in the same world. |
 | [Lunchbox](../../configs/reference/lunchbox/) and [Workshop](../../configs/reference/workshop/) | Collections, effects and other mechanics | Use these to examine both the desired behaviour and the conditions that block it. |
-| [Transaction alerts](../../openspec/recovery/examples/transaction-alerts/README.md) | Mapless draft with a stream of synthetic amounts | The [paired variant](../config-schemas/comparison.md#compare-what-a-policy-sees) adds `fatigue_end` and a flag calculation to both copies. Vary which reading the policy sees. The draft alone supplies no comparison measure. |
+| [Transaction alerts](../../examples/transaction-alerts/README.md) | Mapless draft with a stream of synthetic amounts | The [paired variant](../config-schemas/comparison.md#compare-what-a-policy-sees) adds `fatigue_end` and a flag calculation to both copies. Vary which reading the policy sees. The draft alone supplies no comparison measure. |
 
 [CI discovery](../../scripts/validate_compiler_cli.py) starts under
-`configs/`. Drafts under `openspec/recovery/examples/` sit outside that
+`configs/`. Drafts under `examples/` sit outside that
 discovery. **q22 is partly delivered.** The two-worker and competing
 examples remain open. The 20-minute authoring goal is a target. The
 original line counts and illustrative strategies provide no timing or

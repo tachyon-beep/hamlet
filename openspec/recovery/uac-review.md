@@ -47,7 +47,7 @@ The historical name **Drive as Code** came from an early experiment in
 expressing reward through VFS primitives. An earlier design grouped
 reward with world rules. [UAC now supplies committed facts](../../docs/architecture/UAC.md#48-payment-at-the-brain-boundary).
 BAC binds each brain’s reward function to those facts through VFS.
-The [runnable example](examples/schoolyard/learning.yaml)
+The [runnable example](../../examples/schoolyard/learning.yaml)
 uses the `drive` declaration accepted by 0.2.1. Grouping declarations in
 one file cannot confer per-brain control on that release.
 
@@ -178,7 +178,7 @@ same condition that ends an episode. In this example both read the
 same committed value. Authors can also [save an earlier answer](design-review.md#reuse-a-named-predicate-or-save-its-answer)
 for use later in the turn. Preserve a shared draw when the predicate
 depends on a seeded value.
-A different brain can ignore it. The [bank example](examples/transaction-alerts/README.md#read-one-fact-in-several-ways)
+A different brain can ignore it. The [bank example](../../examples/transaction-alerts/README.md#read-one-fact-in-several-ways)
 shows three choices. Pay when an ending is selected, while a condition
 holds, or each time it becomes true. These can give different rewards.
 
@@ -217,7 +217,7 @@ reached 500 or 503 turns depending on the predicate.
 
 [UAC's authoring test](../../docs/architecture/UAC.md#2-the-authoring-test-uac-must-pass)
 asks for one worker, three bounded values, a job and a bed. Start with the
-[editable pack](examples/schoolyard/) and change one number. The author
+[editable pack](../../examples/schoolyard/) and change one number. The author
 should be able to see the consequences without writing a learner from scratch.
 The first [two-worker milestone](README.md#first-milestone-after-recovery)
 adds a participant to the same world.

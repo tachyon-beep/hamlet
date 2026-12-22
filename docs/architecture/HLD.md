@@ -207,7 +207,7 @@ when comparing older examples with the current schemas.
 
 [Follow one decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery)
 to see how a payment, a useful policy and the next task can share one
-accepted result even if a spectator sees a retry. The [OpenSpec change](../../openspec/changes/connect-training-controls-and-observation/proposal.md)
+accepted result even if a spectator sees a retry. The [OpenSpec change](../../openspec/changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md)
 built [repairs 7 and 8](../../openspec/recovery/recovery-exit.md#repair-order).
 The [replay decision](OPEN_QUESTIONS.md#changing-lessons) requires
 an explicit VFS eligibility rule. Keeping both tasks’ examples is one

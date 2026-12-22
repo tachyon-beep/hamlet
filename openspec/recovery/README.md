@@ -26,7 +26,7 @@ first shared-world milestone remain in place.
 **VFS implementation review · 21 December 2026.** The
 [remediation plan](vfs-remediation.md) compares the amended design with
 `2ce7dbc0e27`. Start with the [six correctness risks](vfs-remediation.md#1-correct-existing-behaviour)
-and their [repair of 22 December](../changes/correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
+and their [repair of 22 December](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
 The [retry and placement decisions](vfs-remediation.md#retry-timing-and-candidate-count)
 settle the current forms. Authors must ultimately be able to
 [change either rule independently in VFS](uac-review.md#authoring-retries-and-placement-candidates).
@@ -43,17 +43,17 @@ existing [repair order](recovery-exit.md#repair-order) intact.
 
 **Repairs 7 and 8 · built on 22 December 2026.** [One decision through recovery](execution-review.md#one-decision-through-recovery)
 follows the same practice through interruption, promotion, selection and
-rewind. See the [evidence, cost and limits](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established),
-[ordered work](../changes/connect-training-controls-and-observation/tasks.md)
-and [approved replay requirements](../changes/connect-training-controls-and-observation/specs/practice-progression/spec.md).
+rewind. See the [evidence, cost and limits](../changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established),
+[ordered work](../changes/archive/2026-12-23-connect-training-controls-and-observation/tasks.md)
+and [approved replay requirements](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/practice-progression/spec.md).
 Check both repairs again on the exit candidate.
 
 **Movement functions and execution limits · built on 22 December 2026.** Every
 command of a spatial pack attaches one [move function](../../docs/config-schemas/movement.md),
 and a second can react to where the agent ended up. An author can write falling,
-gliding or a stride that shortens with load. See the [design and limits](../changes/attach-move-functions/design.md#risks--trade-offs).
+gliding or a stride that shortens with load. See the [design and limits](../changes/archive/2026-12-23-attach-move-functions/design.md#risks--trade-offs).
 A pack that runs commands also declares its own [execution limits](../../docs/config-schemas/effects.md#execution-limits),
-with no engine fallback. See the [evidence](../changes/complete-command-isolation-and-allocation/design.md#what-the-evidence-established).
+with no engine fallback. See the [evidence](../changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#what-the-evidence-established).
 
 **Hamlet 0.2.1 landed on `main` at `9febd1e72c8`.** Use that
 [baseline](#two-streams-of-work) to compare the implementation with the
@@ -76,8 +76,8 @@ describe what people should be able to try. They include ambitions beyond recove
 - Compare [a player adding five burger stores and an ML practitioner
   prototyping a bank widget](uac-examples.md). Use the [design checks](uac-examples.md#design-checks)
   to review what each person can see, change and learn. Try the
-  [one-worker pack](examples/schoolyard/README.md) and the [aspatial
-  transaction stream](examples/transaction-alerts/README.md).
+  [one-worker pack](../../examples/schoolyard/README.md) and the [aspatial
+  transaction stream](../../examples/transaction-alerts/README.md).
 - The [Universe as Code review](uac-review.md) separates world state,
   [each brain’s reward](bac-review.md#reward-functions-belong-to-brains),
   [optional measures](uac-review.md#a-question-with-no-preferred-answer)

@@ -81,7 +81,7 @@ refused.
 
 ### A duration conditional on saving
 
-Add this reading to [Schoolyard](../../openspec/recovery/examples/schoolyard/world.yaml)
+Add this reading to [Schoolyard](../../examples/schoolyard/world.yaml)
 under `measures`. Keep the existing `saved` rate and `ticks` mean.
 
 ```yaml

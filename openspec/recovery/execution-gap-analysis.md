@@ -80,7 +80,7 @@ protocol. The fixed-order trial above establishes the isolation fault.
 ## Stopping at transaction 62
 
 The following bank checks use temporary copies of
-[transaction alerts](examples/transaction-alerts/README.md). Unless
+[transaction alerts](../../examples/transaction-alerts/README.md). Unless
 stated otherwise, use one training world, seed 42, three episodes of
 32 transactions, checkpoint interval one, uniform replay capacity 256,
 minimum and batch size four, and an update opportunity every four ticks.
@@ -188,7 +188,7 @@ while computing consequences from current state.
 ## Which events count?
 
 I ran the same four transactions again with two named VFS conditions
-in the [bank pack](examples/transaction-alerts/world.yaml). For each
+in the [bank pack](../../examples/transaction-alerts/world.yaml). For each
 condition, add a private scalar counter starting at zero. In
 `next_transaction`, add 1 to each counter when its condition holds.
 At this phase `amount` still holds the amount the agent saw and
@@ -291,7 +291,7 @@ root. Prepare two scratch copies. Leave the original pack intact.
 study=$(mktemp -d)
 for side in a b
 do
-  cp -R openspec/recovery/examples/transaction-alerts "$study/$side"
+  cp -R examples/transaction-alerts "$study/$side"
 done
 printf 'Edit the two packs under %s\n' "$study"
 ```
@@ -367,7 +367,7 @@ This proves automatic progression and retreat for one learner. It says
 nothing about teaching quality, independent students or safe resume.
 
 **A partial replacement already works.** On the merge I tried a fixed
-[Schoolyard](examples/schoolyard/) rule. A persistent, engine-only scalar
+[Schoolyard](../../examples/schoolyard/) rule. A persistent, engine-only scalar
 starts at 1 with bounds 1–3. At `tick`, tiredness grows by 0.01 times that
 scalar. At `after_effects`, add one for RIGHT or DOWN and subtract one
 otherwise. Start at (0,0), with Job at (4,4) and Bed at (3,4). Use seed

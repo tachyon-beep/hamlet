@@ -49,16 +49,16 @@ verification.
 ## 1. Correct existing behaviour
 
 **Corrected on 22 December 2026.** All six findings reproduced and were repaired.
-See the [evidence and what remains uncertain](../changes/correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
+See the [evidence and what remains uncertain](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/design.md#what-the-evidence-established).
 The table keeps the original findings, and its source links describe the
 earlier code. The authoring work under I3 stays open, and so does every
 separate [exit condition](recovery-exit.md).
 
-Start with [the change proposal](../changes/correct-vfs-lifecycle-outcomes/proposal.md),
-[design and migration](../changes/correct-vfs-lifecycle-outcomes/design.md)
-and [ordered tasks](../changes/correct-vfs-lifecycle-outcomes/tasks.md).
+Start with [the change proposal](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/proposal.md),
+[design and migration](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/design.md)
+and [ordered tasks](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/tasks.md).
 R1–R6 are finding identifiers, separate from the numbered recovery repairs.
-R1–R4 share the [spawn contract](../changes/correct-vfs-lifecycle-outcomes/specs/spawn-attempts/spec.md).
+R1–R4 share the [spawn contract](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/spawn-attempts/spec.md).
 R5 and R6 can proceed independently.
 
 | Risk and evidence | Design | Implementation | Result required to close the finding |
@@ -67,8 +67,8 @@ R5 and R6 can proceed independently.
 | **R2 · Periodic retry.** [Predicate refusal](../../src/townlet/items/manager.py#L982) rearms a timer. [Physical refusal](../../src/townlet/items/manager.py#L1003) leaves a periodic deadline expired. | Approved | Corrected | With period five, refusal at 5 and cooldown ending at 7, the next attempt is due at 10. Check full groups and unavailable fixed or grid positions too. Preserve each other schedule’s timing. |
 | **R3 · Initial count controls later requests.** [Replacement](../../src/townlet/items/manager.py#L988) can disappear when the initial count is zero, draw multiple candidates when it is positive or keep exhausted work pending. | Approved | Corrected | An empty start creates no free arrival. One scheduled random replacement requests one candidate. Match refusal counts and next draw across initial counts at equivalent state. No new admission, placement or delay draws after exhausting the limit. Check reachability on compile and reload. |
 | **R4 · Probability shortcut.** [The gate](../../src/townlet/items/manager.py#L778) skips a draw at probability 0.9999 or higher. Tiny rates can lose precision too. | Approved declared probability | Corrected | At rate 10, draw 0.99999 refuses and 0.9999 passes the gate. Preserve one admission draw per eligible gate, none for the initial batch, and the next draw in each world. |
-| **R5 · Rounded hook time.** [Integer timers](../../src/townlet/effects/manager.py#L74) become [float32 locals](../../src/townlet/effects/executor.py#L844). | Approved exact time | Corrected | Both [hook counters](../changes/correct-vfs-lifecycle-outcomes/specs/effect-time-readings/spec.md) distinguish 16,777,216 from 16,777,217. Verify renewal, overflow diagnostics, expiry and load. |
-| **R6 · Invented completion.** [Successful ticks](../../src/townlet/demo/runner.py#L2179) are [divided by duration](../../src/townlet/demo/runner.py#L2487). | Approved reporting | Corrected | Two interrupted two-tick efforts at a three-tick job yield four ticks, two interruptions and zero completions. A restart can complete once. [The summary](../changes/correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md) agrees with the recorded subject even when a different offer completes on the same tick. |
+| **R5 · Rounded hook time.** [Integer timers](../../src/townlet/effects/manager.py#L74) become [float32 locals](../../src/townlet/effects/executor.py#L844). | Approved exact time | Corrected | Both [hook counters](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/effect-time-readings/spec.md) distinguish 16,777,216 from 16,777,217. Verify renewal, overflow diagnostics, expiry and load. |
+| **R6 · Invented completion.** [Successful ticks](../../src/townlet/demo/runner.py#L2179) are [divided by duration](../../src/townlet/demo/runner.py#L2487). | Approved reporting | Corrected | Two interrupted two-tick efforts at a three-tick job yield four ticks, two interruptions and zero completions. A restart can complete once. [The summary](../changes/archive/2026-12-23-correct-vfs-lifecycle-outcomes/specs/interaction-reporting/spec.md) agrees with the recorded subject even when a different offer completes on the same tick. |
 
 ### Retry timing and candidate count
 
@@ -157,7 +157,7 @@ separate from R1–R6. [Architecture decision](../../docs/architecture/OPEN_QUES
 
 **Built and exercised on 22 December 2026.** Tests compile authored packs
 and run them fresh, reloaded, in both branch orders and in two worlds. The
-[design](../changes/complete-command-isolation-and-allocation/design.md#what-the-evidence-established)
+[design](../changes/archive/2026-12-23-complete-command-isolation-and-allocation/design.md#what-the-evidence-established)
 records the results, the defects corrected and what remains uncertain.
 
 - The [scheduler](../../src/townlet/effects/scheduler.py) charges command
@@ -244,7 +244,7 @@ independent of whether the runtime uses an index or a scan.
 
 ## 4. Restore training controls and observation in parallel
 
-**Built on 22 December 2026.** See the [evidence and limits](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established).
+**Built on 22 December 2026.** See the [evidence and limits](../changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established).
 The table keeps the original findings, and its source links describe the
 earlier code. The later work below stays open.
 
@@ -261,13 +261,13 @@ samples. Integrate them by selecting an earlier candidate, then resuming
 the latest higher-stage save. Start V1 with one live training world and
 compare its authorised recording over the same decisions. Apply V2 across
 both views. The selected recording lane can differ from the console lane.
-Check R6 with recording disabled as well. Use the [combined proposal](../changes/connect-training-controls-and-observation/proposal.md)
+Check R6 with recording disabled as well. Use the [combined proposal](../changes/archive/2026-12-23-connect-training-controls-and-observation/proposal.md)
 and [worked example](execution-review.md#one-decision-through-recovery)
 to reconcile the candidate, lesson and spectator after a retry or rewind.
 Report [full-vocabulary Q entropy](../../docs/architecture/RUNTIME.md#9-telemetry-metrics-and-recording)
 separately from the legal score gap and the probabilities of acting.
 
-**T2 includes [replay across lessons](../changes/connect-training-controls-and-observation/specs/practice-progression/spec.md).**
+**T2 includes [replay across lessons](../changes/archive/2026-12-23-connect-training-controls-and-observation/specs/practice-progression/spec.md).**
 Compile a VFS eligibility predicate with the applicable priority and
 scaling policy. At promotion, change only the predicate between two
 otherwise equivalent packs. One learner may still sample permitted A
@@ -277,7 +277,7 @@ after restoring each run against its own history. Keep original task,
 payment and draws in both.
 
 Rows marked built keep the finding that led to the work. Their source lines
-have since moved, and the [evidence](../changes/connect-training-controls-and-observation/design.md#what-the-evidence-established)
+have since moved, and the [evidence](../changes/archive/2026-12-23-connect-training-controls-and-observation/design.md#what-the-evidence-established)
 says what runs now.
 
 | Work and source | Design | Implementation | Deliverable and acceptance example |

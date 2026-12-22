@@ -15,7 +15,7 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.inspection import possible_writers
 
 ROOT = Path(__file__).resolve().parents[4]
-SCHOOLYARD = ROOT / "openspec/recovery/examples/schoolyard"
+SCHOOLYARD = ROOT / "examples/schoolyard"
 
 
 def _compile(pack: Path) -> CompiledUniverse:

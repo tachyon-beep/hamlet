@@ -35,7 +35,7 @@ from townlet.universe.compilers.terminals import event_record
 
 def schoolyard_shift(pack: Path) -> Path:
     """Both offers open together. The pack alone selects an interrupted shift and a fresh start."""
-    source = Path(__file__).resolve().parents[3] / "openspec/recovery/examples/schoolyard"
+    source = Path(__file__).resolve().parents[3] / "examples/schoolyard"
     shutil.copytree(source, pack, ignore=shutil.ignore_patterns(".compiled"))
     with edit(pack / "groups.yaml") as doc:
         money = next(member for member in doc["groups"]["groups"][0]["members"] if member["id"] == "money")

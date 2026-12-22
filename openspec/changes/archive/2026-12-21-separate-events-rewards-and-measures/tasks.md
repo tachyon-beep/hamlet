@@ -9,7 +9,7 @@ and format versions. Keep the examples ordinary packs without engine privileges.
 - [x] 1.1 Replace compulsory binary outcomes with checked event and stop declarations. Update the terminal guide and packs. Extend `test_terminal_expression_parity.py` for a named ending without a verdict, an empty set of stops, missing references and explicit rejection of old verdict fields.
 - [x] 1.2 Resolve all matches and select the ordered stop on the committed successor. Extend `test_terminal_goal.py` for two competing stops, a report-only fact and a shared draw. Verify world, actor, tick and selected identity after fresh compilation and reload.
 - [x] 1.3 Carry closure reasons through completion, bootstrapping and records. Extend `test_episode_accounting.py` and `test_terminal_storage_versions.py` for terminal at the cap, cap alone, budget, shutdown and failure. Check final observation and legal mask use.
-- [x] 1.4 Update UAC and the [transaction example](../../../recovery/examples/transaction-alerts/README.md). Verify a fact recorded on turn 500 with stops at 500 and 503, and the unscored 32-turn stream with no terminal.
+- [x] 1.4 Update UAC and the [transaction example](../../../../examples/transaction-alerts/README.md). Verify a fact recorded on turn 500 with stops at 500 and 503, and the unscored 32-turn stream with no terminal.
 
 ## 2. Calculate what the selected brain receives
 
@@ -31,7 +31,7 @@ and format versions. Keep the examples ordinary packs without engine privileges.
 
 - [x] 4.1 Add explicit VFS selection and neutral readings. Update measure declarations and examples. Extend `test_measures.py` for unranked health, opposite perspectives, invalid ranking use and a directed progress measure.
 - [x] 4.2 Sample each world at its own boundary, including the last step. Use `test_episode_measures.py` and `test_measured_clock.py` to check 1/2 savers, durations 30 and 10, empty selections, early finishers, interrupted worlds and zero synthetic progress.
-- [x] 4.3 Publish one result and ledger through training, database, recording, evaluation and existing viewer fields. Remove inferred success, failure and survival rankings. Check [Schoolyard](../../../recovery/examples/schoolyard/README.md), the bank and Dispatch against their declared questions with Python and viewer tests.
+- [x] 4.3 Publish one result and ledger through training, database, recording, evaluation and existing viewer fields. Remove inferred success, failure and survival rankings. Check [Schoolyard](../../../../examples/schoolyard/README.md), the bank and Dispatch against their declared questions with Python and viewer tests.
 - [x] 4.4 Update the experiment, measurement, evaluation and reporting guides. Validate all packs with `uv run python scripts/validate_compiler_cli.py` and verify the two recovery examples separately, including the old-schema refusal.
 
 ## 5. Integrate with world and training changes

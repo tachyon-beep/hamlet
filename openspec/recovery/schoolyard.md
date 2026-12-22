@@ -10,7 +10,7 @@ the same world through a straightforward configuration change. All behaviour,
 including any rules about sharing, comes from general primitives. Authors write
 no code. Hamlet has no special knowledge of workers, jobs, beds or shifts.
 
-**What works in 0.2.1?** [Try the editable one-worker pack](examples/schoolyard/README.md).
+**What works in 0.2.1?** [Try the editable one-worker pack](../../examples/schoolyard/README.md).
 Compare the [directed walks and training run](uac-gap-analysis.md#one-worker-from-declarations-to-training),
 [an interrupted shift](uac-gap-analysis.md#an-interrupted-shift),
 [what the worker sees before closing time](GAP_ANALYSIS.md#what-a-worker-can-know-about-closing-time)
@@ -64,7 +64,7 @@ one of those 18 steps would still leave 0.64. A worker can succeed without
 resting. This example says little about whether a learner can plan for recovery.
 An author interested in that question can change the consequences.
 
-**Prepare the level once.** The [editable draft](examples/schoolyard/groups.yaml)
+**Prepare the level once.** The [editable draft](../../examples/schoolyard/groups.yaml)
 has capacity one. In the [first milestone after recovery](../../docs/architecture/AGENTS.md#5-the-path-from-s1-a44-built-multiple-agents-pending),
 reserve two places in the group with one worker active. Bind the
 level’s brain to all active workers with `per_agent: shared`. Declare
@@ -773,7 +773,7 @@ policy in the declarations. No new primitive has been chosen.
 ## Which way is the worker looking?
 
 Put Job on the right, Bed on the left and the worker between them.
-[Try two turns in place](examples/schoolyard/README.md#turn-in-place).
+[Try two turns in place](../../examples/schoolyard/README.md#turn-in-place).
 Watch the readings change without moving either target. Check the
 [other information the brain received](visualisation-gap-analysis.md#turn-in-place).
 The worker might still know exactly where both targets are.
