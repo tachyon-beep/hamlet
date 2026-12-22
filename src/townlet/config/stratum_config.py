@@ -4,7 +4,7 @@ import math
 from typing import Final, Literal
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, model_validator
 
 GRIDND_MIN_RANK = 4
 CONTINUOUSND_MIN_RANK = 4
@@ -30,7 +30,7 @@ class GridConfig(BaseModel):
 class GridNDConfig(BaseModel):
     """N-dimensional grid substrate configuration (4D+ discrete grids)."""
 
-    rank: int = Field(ge=GRIDND_MIN_RANK)
+    rank: StrictInt = Field(ge=GRIDND_MIN_RANK)
     distance_metric: Literal["manhattan", "euclidean", "chebyshev"] = Field(..., description="Distance calculation method")
     topology: Literal["hypercube"] = Field(..., description="Grid topology (explicit to avoid hidden defaults)")
 
@@ -44,12 +44,12 @@ class ActionDiscretizationConfig(BaseModel):
     discrete directions and magnitude bins are generated for movement.
     """
 
-    num_directions: int = Field(
+    num_directions: StrictInt = Field(
         ...,
         ge=8,
         description="Number of discrete directions (e.g., 8 for 45° steps)",
     )
-    num_magnitudes: int = Field(
+    num_magnitudes: StrictInt = Field(
         ...,
         ge=3,
         description="Number of magnitude bins (>=3). Magnitudes span [0.0, 1.0] inclusively.",
@@ -98,9 +98,9 @@ def validate_float32_movement(movement_delta: float, interaction_radius: float) 
 class ContinuousConfig(BaseModel):
     """Continuous geometry. The selected substrate family determines the minimum rank."""
 
-    dimensions: int = Field(..., ge=1, description="Number of continuous dimensions")
-    movement_delta: float = Field(..., gt=0, description="Discrete movement step for navigation")
-    interaction_radius: float = Field(..., gt=0, description="Distance threshold for affordance interaction")
+    dimensions: StrictInt = Field(..., ge=1, description="Number of continuous dimensions")
+    movement_delta: StrictFloat = Field(..., gt=0, description="Discrete movement step for navigation")
+    interaction_radius: StrictFloat = Field(..., gt=0, description="Distance threshold for affordance interaction")
     distance_metric: Literal["euclidean", "manhattan", "chebyshev"] = Field(..., description="Distance calculation method")
     action_discretization: ActionDiscretizationConfig | None = Field(None, description="Required direction and magnitude bins for 2D only.")
 

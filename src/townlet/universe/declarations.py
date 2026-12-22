@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import os
 from collections import defaultdict
 from collections.abc import Mapping
@@ -179,6 +180,23 @@ def _origins(value: MarkedMapping, root: Origin) -> dict[str, Origin]:
 
     walk(value, "")
     return origins
+
+
+def _number_advice(text: str, *, whole: bool) -> str:
+    """The number to write when a number field holds text that spells one: a quoted ``64``, or ``1e-4`` without a decimal point."""
+    number: int | float
+    try:
+        number = int(text)
+    except ValueError:
+        try:
+            number = float(text)
+        except ValueError:
+            return ""
+        if not math.isfinite(number) or (whole and not number.is_integer()):
+            return ""
+        if whole:
+            number = int(number)
+    return f". YAML reads this as text. Write {yaml.safe_dump(number).split()[0]}"
 
 
 type RawDecl = Decl[Mapping[str, Any]]
@@ -764,6 +782,8 @@ class DeclarationStore:
                     written = context["tag"]
                 if not issue["type"].startswith("string_") and issue["type"] not in _NOT_A_LITERAL_REFUSAL:
                     message += literal_advice(self, declaration, authored, written)
+                if issue["type"] in {"int_type", "float_type"} and isinstance(written, str):
+                    message += _number_advice(written, whole=issue["type"] == "int_type")
                 origin = declaration.at(pointer)
                 self.errors.add(
                     CompilationMessage(

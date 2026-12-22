@@ -21,7 +21,7 @@ from __future__ import annotations
 import re
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, FiniteFloat
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StrictFloat, StrictInt
 
 __all__ = [
     "PlainFormat",
@@ -40,7 +40,7 @@ class PlainFormat(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["plain"] = Field(description="Format kind")
-    decimals: int = Field(ge=0, description="Decimal places shown")
+    decimals: StrictInt = Field(ge=0, description="Decimal places shown")
 
 
 class PercentFormat(BaseModel):
@@ -49,7 +49,7 @@ class PercentFormat(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["percent"] = Field(description="Format kind")
-    decimals: int = Field(ge=0, description="Decimal places shown")
+    decimals: StrictInt = Field(ge=0, description="Decimal places shown")
 
 
 class CurrencyFormat(BaseModel):
@@ -59,7 +59,7 @@ class CurrencyFormat(BaseModel):
 
     kind: Literal["currency"] = Field(description="Format kind")
     symbol: str = Field(min_length=1, description="Currency symbol shown before the value")
-    decimals: int = Field(ge=0, description="Decimal places shown")
+    decimals: StrictInt = Field(ge=0, description="Decimal places shown")
 
 
 MeterFormat = Annotated[PlainFormat | PercentFormat | CurrencyFormat, Field(discriminator="kind")]
@@ -111,11 +111,11 @@ class MeterPresentation(BaseModel):
     label: str = Field(min_length=1, description="Display label")
     format: MeterFormat = Field(description="Value format")
     color: DeclaredColour = Field(description="CSS colour for the meter's bar, or null: the viewer colours the bar by its value")
-    critical_below: FiniteFloat | None = Field(
-        description="The viewer marks the meter critical while its value is below this (null: never from below)"
+    critical_below: StrictFloat | None = Field(
+        allow_inf_nan=False, description="The viewer marks the meter critical while its value is below this (null: never from below)"
     )
-    critical_above: FiniteFloat | None = Field(
-        description="The viewer marks the meter critical while its value is above this (null: never from above)"
+    critical_above: StrictFloat | None = Field(
+        allow_inf_nan=False, description="The viewer marks the meter critical while its value is above this (null: never from above)"
     )
 
 

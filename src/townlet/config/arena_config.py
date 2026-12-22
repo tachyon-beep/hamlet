@@ -11,6 +11,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StrictBool,
+    StrictFloat,
     StrictInt,
     ValidationError,
     ValidatorFunctionWrapHandler,
@@ -65,7 +66,7 @@ def blocked_regions(cells: tuple[GridCell, ...], sizes: tuple[int, ...], boundar
 
 
 class GridAxis(BaseModel):
-    size: int = Field(gt=0)
+    size: StrictInt = Field(gt=0)
     boundary: Boundary
 
     model_config = ConfigDict(extra="forbid")
@@ -88,7 +89,7 @@ def _coordinate(value: Any, validate: ValidatorFunctionWrapHandler) -> Any:
 
 class FixedPlacement(BaseModel):
     type: Literal["fixed"]
-    at: list[Annotated[StrictInt | Annotated[float, Field(strict=True, allow_inf_nan=False)], WrapValidator(_coordinate)]]
+    at: list[Annotated[StrictInt | Annotated[StrictFloat, Field(allow_inf_nan=False)], WrapValidator(_coordinate)]]
 
     model_config = ConfigDict(extra="forbid")
 
@@ -277,7 +278,7 @@ def _continuous_endpoint(value: Any) -> Any:
     return value
 
 
-ContinuousEndpoint = Annotated[float, BeforeValidator(_continuous_endpoint)]
+ContinuousEndpoint = Annotated[StrictFloat, BeforeValidator(_continuous_endpoint)]
 
 
 class ContinuousArena(_ArenaLayout):

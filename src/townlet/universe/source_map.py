@@ -30,6 +30,15 @@ def validation_pointer(payload: Any, segments: tuple[str | int, ...], issue: Err
     node: Any = payload
     tagged_node = None
     for index, segment in enumerate(segments):
+        # A field that takes a number or a list labels each refusal with the branch that made it.
+        if isinstance(node, list):
+            arrived = node is issue["input"]
+        else:
+            arrived = node is not None and not isinstance(node, Mapping)
+        if arrived:
+            break
+        if isinstance(node, list) and isinstance(segment, str) and segment.startswith("list["):
+            continue
         if isinstance(node, Mapping):
             if segment == "variable" and pointer.startswith("groups[") and ".members[" in pointer and tagged_node is not node:
                 tagged_node = node

@@ -12,6 +12,8 @@ compatibility promises between versions; see the [README](README.md#project-stat
   one move function to each command, and an after-move function or `null`. To keep
   a pack moving as before, copy the standard function from that page.
 - `stride` is a reserved name. Rename a variable that uses it.
+- Number fields refuse `true`, `false` and quoted numbers, and integer fields refuse `64.0`.
+  Write `1e-4` as `1.0e-4`. See [numbers](docs/config-schemas/declarations.md#numbers).
 - Recompile packs and start new training runs. Older artifacts and checkpoints are refused.
 
 ### Added

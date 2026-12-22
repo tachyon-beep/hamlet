@@ -21,7 +21,7 @@ it, hours an ``available_when`` conjunct (``docs/config-schemas/affordances.md``
 from collections.abc import Mapping
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from townlet.config.effects_config import CommandConfig
@@ -81,7 +81,7 @@ class AffordanceParamConfig(BaseModel):
             "required because it determines runtime behaviour."
         ),
     )
-    duration_ticks: int | None = Field(
+    duration_ticks: StrictInt | None = Field(
         default=None,
         gt=0,
         description="Number of ticks required to complete a multi_tick interaction.",

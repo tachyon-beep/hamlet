@@ -2,11 +2,11 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, model_validator
 
 from townlet.config.drive_config import TERM_ID_PATTERN
 
-Width = Annotated[int, Field(gt=0)]
+Width = Annotated[StrictInt, Field(gt=0)]
 Activation = Literal["relu", "gelu", "swish", "tanh", "elu"]
 
 
@@ -18,7 +18,7 @@ class FlatMLPConfig(_BrainDeclaration):
     type: Literal["flat_mlp"]
     hidden: list[Width] = Field(min_length=1)
     activation: Activation
-    dropout: float = Field(ge=0.0, lt=1.0)
+    dropout: StrictFloat = Field(ge=0.0, lt=1.0)
     layer_norm: bool
 
 
@@ -90,8 +90,8 @@ class NoMemoryConfig(_BrainDeclaration):
 class LSTMConfig(_BrainDeclaration):
     type: Literal["lstm"]
     hidden_size: Width
-    num_layers: int = Field(ge=1, le=4)
-    dropout: float = Field(ge=0.0, lt=1.0)
+    num_layers: StrictInt = Field(ge=1, le=4)
+    dropout: StrictFloat = Field(ge=0.0, lt=1.0)
 
     @model_validator(mode="after")
     def reject_inert_single_layer_dropout(self) -> LSTMConfig:
@@ -104,7 +104,7 @@ class QHeadConfig(_BrainDeclaration):
     type: Literal["q"]
     hidden: list[Width]
     activation: Activation
-    dropout: float = Field(ge=0.0, lt=1.0)
+    dropout: StrictFloat = Field(ge=0.0, lt=1.0)
     layer_norm: bool
 
 

@@ -11,6 +11,7 @@ from pydantic import (
     Field,
     SerializationInfo,
     SerializerFunctionWrapHandler,
+    StrictFloat,
     StrictInt,
     ValidationInfo,
     field_validator,
@@ -152,7 +153,7 @@ class CommandConfig(BaseModel):
     # spawn_effect command: Trigger another effect
     spawn_effect: str | None = None  # Effect ID
     target: str | None = None  # Expression: "self", "target", or path
-    intensity: float | None = Field(default=None, allow_inf_nan=False)  # Strength multiplier
+    intensity: StrictFloat | None = Field(default=None, allow_inf_nan=False)  # Strength multiplier
     # An interruption uses the same scoped target. Its selection and absence rules are explicit.
     interrupt_effect: Annotated[str | None, Field(min_length=1, json_schema_extra={"identity_if_present": True})] = None
     which: Annotated[Literal["all", "oldest", "newest"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
@@ -173,7 +174,7 @@ class CommandConfig(BaseModel):
     unplace: Annotated[Literal["item"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
     place: Annotated[Literal["item"] | None, Field(json_schema_extra={"identity_if_present": True})] = None
     position: str | None = None  # "self", "target" or "random"
-    quantity: int | None = Field(default=None, ge=1)  # Number of items placed by one execution
+    quantity: StrictInt | None = Field(default=None, ge=1)  # Number of items placed by one execution
     # No authored `initial_state`: static write authorization cannot see an override map,
     # so an authored one is refused here as an extra field.
 
@@ -318,7 +319,7 @@ class EffectDefinitionConfig(BaseModel):
     scope: EffectScope = Field(..., description="Where effect can attach")
 
     # Lifecycle parameters (REQUIRED - no defaults to prevent surprises)
-    duration: Annotated[int, Field(strict=True, gt=0, lt=1 << 63)] | str = Field(
+    duration: Annotated[StrictInt, Field(gt=0, lt=1 << 63)] | str = Field(
         description="Positive integer ticks or an expression evaluated at spawn and renewal"
     )
 
@@ -421,7 +422,7 @@ class EffectsConfig(BaseModel):
     # that world only, and is recorded in `EffectManager.spawn_refusals` (step `info`
     # `effect_spawn_refusals`); the publisher's overflow refusal is a backstop, never the
     # enforcement.
-    max_active_effects: dict[str, Annotated[int, Field(ge=0)]] | None = Field(
+    max_active_effects: dict[str, Annotated[StrictInt, Field(ge=0)]] | None = Field(
         default=None,
         description="Per-EffectScope budget of concurrently active effects, e.g. {global: 0, agent: 4, item: 0, affordance: 0}",
     )

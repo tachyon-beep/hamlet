@@ -453,8 +453,12 @@ def test_clock_reference_refusals_have_the_authored_origin(pack: Path, failure: 
         # A fractional period is already invalid for the declared integer publication.
         assert str(profile_path) in message and "positive int64 period" in message
         return
+    if failure == "boolean_period":
+        # Refused where it is written. It never reaches the level as a period of 1.
+        assert str(profile_path) in message and "normalization.period): Input should be a valid number" in message
+        return
     assert str(level_path) in message
-    if failure in {"wrong_semantic_type", "scalar_clock", "noncyclical", "boolean", "boolean_period", "equal_literal", "unequal_literal"}:
+    if failure in {"wrong_semantic_type", "scalar_clock", "noncyclical", "boolean", "equal_literal", "unequal_literal"}:
         assert str(profile_path) in message
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from townlet.config.effects_config import CommandConfig
@@ -103,12 +103,12 @@ class ItemBehaviorConfig(BaseModel):
                 raise ValueError(f"Program name {key!r} must be an identifier")
         return programs
 
-    duration: int | None = Field(
+    duration: StrictInt | None = Field(
         description="Item lifetime in ticks, or null for a permanent item",
         ge=1,
     )
 
-    cooldown: int | None = Field(
+    cooldown: StrictInt | None = Field(
         description="Ticks before the item can spawn again after despawn, or null for no cooldown",
         ge=0,
     )
@@ -206,7 +206,7 @@ class PeriodicSchedule(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     type: Literal["periodic"]
-    period: int = Field(..., ge=1, description="Ticks from a despawn to the respawn attempt")
+    period: StrictInt = Field(..., ge=1, description="Ticks from a despawn to the respawn attempt")
 
 
 class TimeWindowSchedule(BaseModel):
@@ -215,8 +215,8 @@ class TimeWindowSchedule(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     type: Literal["time_window"]
-    start_tick: int = Field(..., ge=0, description="Inclusive first tick of the window")
-    end_tick: int | None = Field(..., ge=0, description="Inclusive last tick of the window; null = the window never closes")
+    start_tick: StrictInt = Field(..., ge=0, description="Inclusive first tick of the window")
+    end_tick: StrictInt | None = Field(..., ge=0, description="Inclusive last tick of the window; null = the window never closes")
 
     def contains(self, tick: int) -> bool:
         """Whether `tick` lies inside the window."""
@@ -242,7 +242,7 @@ class PoissonSchedule(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     type: Literal["poisson"]
-    rate: float = Field(..., gt=0.0, allow_inf_nan=False, description="Poisson rate (lambda) per tick")
+    rate: StrictFloat = Field(..., gt=0.0, allow_inf_nan=False, description="Poisson rate (lambda) per tick")
 
 
 class NormalSchedule(BaseModel):
@@ -251,8 +251,8 @@ class NormalSchedule(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     type: Literal["normal"]
-    mean: float = Field(..., gt=0.0, allow_inf_nan=False, description="Mean respawn delay in ticks")
-    std_dev: float = Field(..., gt=0.0, allow_inf_nan=False, description="Standard deviation of the respawn delay in ticks")
+    mean: StrictFloat = Field(..., gt=0.0, allow_inf_nan=False, description="Mean respawn delay in ticks")
+    std_dev: StrictFloat = Field(..., gt=0.0, allow_inf_nan=False, description="Standard deviation of the respawn delay in ticks")
 
 
 SpawnScheduleConfig = Annotated[
@@ -276,7 +276,7 @@ class FixedItemPlacement(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     mode: Literal["fixed"]
-    fixed_positions: list[tuple[int, ...]] = Field(
+    fixed_positions: list[tuple[StrictInt, ...]] = Field(
         ...,
         min_length=1,
         description="Explicit grid cells; each has the substrate's rank (checked at compile)",
@@ -289,7 +289,7 @@ class GridItemPlacement(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     mode: Literal["grid"]
-    grid_spacing: int = Field(..., ge=1, description="Lattice spacing in cells (1 = every cell)")
+    grid_spacing: StrictInt = Field(..., ge=1, description="Lattice spacing in cells (1 = every cell)")
 
     def matches_grid_spacing(self, cell: tuple[int, ...]) -> bool:
         """Whether a free cell falls on this placement's sampling lattice."""
@@ -328,7 +328,7 @@ class ItemAppearanceRuleConfig(BaseModel):
 
     item_type: str = Field(..., description="Item type ID from catalog")
 
-    spawn_count: int = Field(..., description="Number of items to spawn at level start", ge=0)
+    spawn_count: StrictInt = Field(..., description="Number of items to spawn at level start", ge=0)
 
     placement: SpawnPlacementConfig = Field(
         ...,
@@ -340,7 +340,7 @@ class ItemAppearanceRuleConfig(BaseModel):
         description="When items respawn: periodic | time_window | poisson | normal, or null (the level-start batch only)",
     )
 
-    max_total: int | None = Field(
+    max_total: StrictInt | None = Field(
         description="Maximum total spawns for this rule, or null for no cumulative limit",
         ge=1,
     )

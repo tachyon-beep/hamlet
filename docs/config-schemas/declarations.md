@@ -354,6 +354,13 @@ reading alongside the configured Manhattan metric. Reach, vision and
 Changing an arena moves the level's `arena_hash` (a resume gate) without
 changing the pack's `stratum_hash`.
 
+## Numbers
+
+Every number field takes a YAML number. `true`, `false` and a quoted number such as
+`"64"` are refused at their own line and field. An integer field also refuses a decimal point:
+write `64` rather than `64.0`. A field that takes a decimal accepts an integer, so `1` means `1.0`.
+In scientific notation, write the decimal point and the sign of the exponent: `1.0e-4` or `1.0e+5`.
+YAML reads `1e-4` as text. The refusal shows the number to write.
 
 ## Identity, fragments and order
 
@@ -434,7 +441,6 @@ profile and static-overlay shapes are refused. See [the variable reference](vari
 any split output from the schema 4 to 5 converter. To retain it, assign positions
 in the previous pack-relative path and document order. Check the resolved order
 and recompile. Missing, tied, noninteger and irrelevant positions fail validation.
-So do Boolean seeds, world counts, episode counts and time limits.
 
 Rearranging files within a scope or renumbering positions without changing
 relative order preserves the effective order and its identities. Rule phases and
