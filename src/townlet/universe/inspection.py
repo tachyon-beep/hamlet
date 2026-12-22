@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Iterator
 from itertools import chain
 from pathlib import Path
@@ -13,7 +14,7 @@ from townlet.universe.compilers.functions import pack_functions, pack_programs
 from townlet.universe.compilers.practice import setting_readers, stage_openings
 from townlet.universe.families import PACK_FUNCTIONS
 from townlet.universe.source_map import SourceMap, variable_location_key
-from townlet.vfs.functions import FunctionProgram
+from townlet.vfs.functions import FunctionLibrary, FunctionProgram
 from townlet.vfs.namespace import expression_sources
 from townlet.world.expression.ast_nodes import ASTNode, Variable, walk_nodes
 from townlet.world.expression.checked import written_form
@@ -38,6 +39,7 @@ def _actions(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, 
     if items is not None:
         item_actions = {action.name: (i, action) for i, action in enumerate(items.actions)}
     metadata = level.action_metadata
+    movement = level.transition_schedule.movement_program
     rows = []
     for action in metadata.actions:
         key = "stratum:substrate"
@@ -50,6 +52,8 @@ def _actions(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, 
             "enabled": action.enabled,
             "delta": action.movement_delta,
             "description": action.description,
+            "move": None if movement is None else movement.move.names[action.id],
+            "after_move": None if movement is None else movement.after_move.names[action.id],
         }
         if action.source == "custom":
             index, declared = custom[action.name]
@@ -215,11 +219,46 @@ def _steps(program: FunctionProgram) -> list[dict[str, Any]]:
     return steps
 
 
+def _library(compiled: CompiledUniverse, sources: SourceMap) -> FunctionLibrary | None:
+    return pack_functions(compiled.family_values, sources, Path(".") if compiled.experiment_dir is None else compiled.experiment_dir)
+
+
+def _movement(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> dict[str, Any] | None:
+    """What each attached function does for this level. An action row names the functions it attaches."""
+    program = level.transition_schedule.movement_program
+    library = _library(compiled, sources)
+    if program is None or library is None:
+        return None
+
+    def callees(name: str) -> list[str]:
+        found = dict.fromkeys(library.functions[name].calls)
+        for inner in tuple(found):
+            found.update(dict.fromkeys(callees(inner)))
+        return list(found)
+
+    attached = {name: lowered for hook in (program.move, program.after_move) for _, name, lowered in hook.attached()}
+    return {
+        "hash": level.movement_hash,
+        "origin": _origin(sources, f"levels/{level.level_name}/movement"),
+        "functions": {
+            name: {
+                "location": library.functions[name].origin.location,
+                "returns_input": lowered.returned_input is not None,
+                "calls": {callee: library.functions[callee].origin.location for callee in callees(name)},
+                "reads": sorted(lowered.reads),
+                "writes": sorted(lowered.writes),
+                "steps": _steps(lowered),
+            }
+            for name, lowered in attached.items()
+        },
+    }
+
+
 def _functions(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadata, sources: SourceMap) -> dict[str, Any] | None:
     """Each declared function with its expansion, and what each calling expression became."""
     values = compiled.family_values
     config = PACK_FUNCTIONS.read(values)
-    library = pack_functions(values, sources, Path(".") if compiled.experiment_dir is None else compiled.experiment_dir)
+    library = _library(compiled, sources)
     if config is None or library is None:
         return None
     profiles = compiled.compiled_vfs_profiles
@@ -300,6 +339,7 @@ def execution_summary(compiled: CompiledUniverse, name: str) -> dict[str, Any]:
         },
         "clock": {"tick_dtype": "int64", "day_length": settings.day_length},
         "functions": _functions(compiled, level, sources),
+        "movement": _movement(compiled, level, sources),
         "practice": _practice(compiled, level, sources),
         "candidate": _candidate(level, sources),
         "execution_limits": (
@@ -393,6 +433,30 @@ def _function_lines(functions: dict[str, Any]) -> Iterator[str]:
         yield f"  {call['site']} means {call['expansion']} at {call['location']}"
 
 
+def _movement_lines(movement: dict[str, Any], actions: list[dict[str, Any]]) -> Iterator[str]:
+    yield f"Movement at {_location(movement['origin'])}"
+    groups: defaultdict[tuple[str, str | None], list[str]] = defaultdict(list)
+    for action in actions:
+        groups[action["move"], action["after_move"]].append(action["name"])
+    for (move, after), names in groups.items():
+        then = "nothing runs after"
+        if after is not None:
+            then = f"{after} runs after"
+        yield f"  {', '.join(names)}: {move} decides the move, {then}"
+    for name, function in movement["functions"].items():
+        if function["returns_input"]:
+            yield f"  {name} returns the move it is given and is never run, at {function['location']}"
+            continue
+        yield f"  {name} at {function['location']}"
+        for callee, location in function["calls"].items():
+            yield f"    calls {callee} at {location}"
+        for verb in ("reads", "writes"):
+            if function[verb]:
+                yield f"    {verb} {', '.join(function[verb])}"
+        for step in function["steps"]:
+            yield f"    {step['set']} = {step['value']} at {step['location']}"
+
+
 def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
     """Render the choices in execution order. JSON retains the full declarations."""
     brain = summary["brain"]
@@ -444,6 +508,8 @@ def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
             meaning = f" run {selector['run']} where {selector['where']}"
         slot = f"{action['id']} {name} ({'enabled' if action['enabled'] else 'disabled'}, {action['source']}, {action['type']})"
         yield f"  {slot}{meaning} at {_location(action['origin'])}"
+    if summary["movement"] is not None:
+        yield from _movement_lines(summary["movement"], summary["actions"])
     if summary["affordance_order"]:
         yield "Interaction order"
         for entry in summary["affordance_order"]:
@@ -483,7 +549,8 @@ class PossibleWriter(TypedDict):
 def possible_writers(compiled: CompiledUniverse, name: str) -> list[PossibleWriter]:
     """What the selected level's declarations could change, one row per variable and writer.
 
-    ``kind`` names the declaration: ``action``, ``affordance``, ``rule``, ``effect``, ``item``
+    ``kind`` names the declaration: ``action``, ``function`` (one an action attaches under
+    ``movement``), ``affordance``, ``rule``, ``effect``, ``item``
     (an item type's programs), ``sample`` (the variable is drawn) or ``formula`` (``writer`` is a
     name the variable's own expression reads). Actions the level disables and affordances it does
     not deploy are left out. Conditions are not evaluated, so a listed writer may never fire.
@@ -505,6 +572,9 @@ def possible_writers(compiled: CompiledUniverse, name: str) -> list[PossibleWrit
         if affordance in deployed:
             stages = chain(program.on_start, program.per_tick, program.on_completion)
             found.extend((target, affordance, "affordance") for target in _command_targets(stages))
+    if (movement := schedule.movement_program) is not None:
+        names = [action.name for action in level.action_metadata.actions]
+        found.extend((variable, function, "function") for action, function, variable in movement.writers() if names[action] in enabled)
     found.extend((rule.variable_id, rule.rule_id, "rule") for rule in schedule.transition_rule_program.rules)
     if (catalog := compiled.compiled_effect_catalog) is not None:
         for effect in catalog.effects.values():

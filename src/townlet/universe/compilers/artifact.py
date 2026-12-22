@@ -13,6 +13,7 @@ from townlet.effects.schema import CommandNode
 from townlet.substrate.base import SpatialSubstrate
 from townlet.universe.ast_codec import decode_expr, encode_commands, encode_expr
 from townlet.universe.compilers.expressions import CheckedExpressions, resolve_expressions
+from townlet.universe.compilers.movement import refuse_aspatial_movement, validate_movement
 from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
 from townlet.universe.parsed_pack import ParsedPack
@@ -59,6 +60,7 @@ def recheck_declarations(raw: ParsedPack, substrates: Mapping[str, SpatialSubstr
             if level.arena is not None and isinstance(arena := level.arena.arena, GridArena) and arena != arena.lower_zones():
                 raise ValueError(f"Compiled universe cache field '{location}' must carry canonical free-cell zones")
             validate_level_actions(level, substrates[name], raw, location, arena_errors)
+        refuse_aspatial_movement(raw, arena_errors)
         arena_errors.check_and_raise()
         reference_errors = CompilationErrorCollector(stage="Compiled universe references")
         validate_evaluation_inputs(raw, None, reference_errors)
@@ -68,6 +70,8 @@ def recheck_declarations(raw: ParsedPack, substrates: Mapping[str, SpatialSubstr
         reference_errors.check_and_raise()
         checked = resolve_expressions(raw, raw.source_map)
         validate_static_write_targets(raw, raw.source_map, checked.target_types())
+        validate_movement(raw, substrates, reference_errors)
+        reference_errors.check_and_raise()
     except CompilationError as exc:
         raise ValueError(str(exc)) from exc
     return checked

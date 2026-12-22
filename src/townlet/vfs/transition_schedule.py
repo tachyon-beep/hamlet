@@ -10,6 +10,7 @@ import torch
 
 from townlet.config.rules_config import TransitionRuleConfig, effective_rule_sources
 from townlet.vfs.bounds import clamp_where
+from townlet.vfs.movement import MovementProgram
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableDef
@@ -44,6 +45,8 @@ class VTCTransitionSchedule:
     interaction_progress_program: VTCInteractionProgressProgram
     transition_rule_program: VTCTransitionRuleProgram
     bounds_clamp_program: VTCBoundsClampProgram
+    #: What each action's move becomes. None where there is no space to move in.
+    movement_program: MovementProgram | None
 
 
 @dataclass(frozen=True)
@@ -181,7 +184,7 @@ class VTCTransitionRunner:
         if not writes:
             return state, frozenset()
         committed = self._same_state(commit_phase_writes(snapshot, writes), state)
-        return self._clamp_written_rows(committed, written), frozenset(attempted)
+        return self.clamp_written_rows(committed, written), frozenset(attempted)
 
     @staticmethod
     def _same_state(updated: Mapping[str, torch.Tensor], state: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
@@ -189,7 +192,7 @@ class VTCTransitionRunner:
             raise KeyError(f"VTC transition produced unknown state variable(s) {sorted(set(updated) - set(state))}")
         return dict(updated)
 
-    def _clamp_written_rows(self, state: dict[str, torch.Tensor], written: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+    def clamp_written_rows(self, state: dict[str, torch.Tensor], written: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
         """Hold each bounded variable's rows a phase's writes fired in to its declared bounds, at the phase commit.
 
         The writes of one phase compose first (each reads the phase-entry snapshot; additive
@@ -249,6 +252,7 @@ def lower_transition_schedule(
     vfs_variables: Sequence[VariableDef],
     expression_profiles: Sequence[CompiledGlobalProfile | None],
     checked: Mapping[str, Expr] | None,
+    movement: MovementProgram | None,
 ) -> VTCTransitionSchedule:
     """Compile all VTC rule families into one runtime transition schedule.
 
@@ -299,6 +303,7 @@ def lower_transition_schedule(
         interaction_progress_program=interaction_progress,
         transition_rule_program=rule_program,
         bounds_clamp_program=bounds_clamps,
+        movement_program=movement,
     )
 
 

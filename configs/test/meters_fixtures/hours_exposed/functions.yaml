@@ -1,0 +1,11 @@
+# What an agent's move becomes. This one changes nothing: the agent gets the move it asked for.
+# Edit it, or add a function and name it under `movement`, to change how things move.
+functions:
+  version: "1.0"
+  functions:
+    - name: standard_move
+      parameters: {move: vector}
+      returns: vector
+      writes: []
+      body:
+        - {return: "move"}

@@ -27,7 +27,7 @@ from townlet.universe.stages import CompilationStage
 from townlet.world.expression.checked import Origin
 
 #: Wrapper keys that are no longer declaration families, with where their content now lives.
-_NOT_A_LITERAL_REFUSAL: Final = frozenset({"extra_forbidden", "missing", "value_error", "assertion_error"})
+_NOT_A_LITERAL_REFUSAL: Final = frozenset({"extra_forbidden", "missing", "value_error", "assertion_error", "movement_commands"})
 """Schema refusals that say nothing about wanting a literal value in place of a string."""
 
 _MOVED_FAMILIES: Final[Mapping[str, str]] = {
@@ -757,6 +757,8 @@ class DeclarationStore:
                             message += ". Replace profiles with kind: item groups named by the item type id and declare their members there"
                         case ("items", "max_items_per_agent"):
                             message += ". Declare collection members on groups and set arena_capacity, projection and actions in items"
+                if issue["type"] == "missing" and (family.key, segments[-1]) == ("movement", "after_move"):
+                    message += ". Name a function to run after the move, or write after_move: null for none"
                 written = issue["input"]
                 if issue["type"] == "union_tag_invalid" and context:
                     written = context["tag"]

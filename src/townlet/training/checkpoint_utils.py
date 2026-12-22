@@ -95,7 +95,8 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 39: bind training work, launch limits and interruptions to the saved clocks and replay.
 # 40: the expression semantics are recorded, so a refusal can name the ones that changed.
 # 41: the position in the practice plan and the selected candidates with their weights. A save and its candidate cannot disagree.
-CHECKPOINT_FORMAT_VERSION = 41
+# 42: each level stamps `movement_hash`, null without space, and resume compares it.
+CHECKPOINT_FORMAT_VERSION = 42
 
 
 class _NonFailureHorizonVerdict(TypedDict):

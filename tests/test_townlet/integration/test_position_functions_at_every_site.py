@@ -210,9 +210,9 @@ def _pack(root: Path, function: str) -> Path:
 class Scenario:
     """The scratch environment, stepped through the sites in order; each reading is kept."""
 
-    def __init__(self, root: Path, function: str) -> None:
+    def __init__(self, pack: Path, function: str) -> None:
         self.function = function
-        universe = UniverseCompiler().compile(_pack(root, function), use_cache=False, write_cache=False)
+        universe = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
         ids = tuple(f"w{i}" for i in range(4))
         self.env = ViewerWorld.from_universe(
             universe,
@@ -313,7 +313,7 @@ class Scenario:
 
 @pytest.fixture(scope="module", params=sorted(FUNCTIONS))
 def readings(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
-    return Scenario(tmp_path_factory.mktemp("position_sites"), request.param).run()
+    return Scenario(_pack(tmp_path_factory.mktemp("position_sites"), request.param), request.param).run()
 
 
 def _acting(values: list[float], worlds: set[int]) -> list[float]:
@@ -405,6 +405,28 @@ def test_a_global_expression_refuses_a_position_function(tmp_path: Path) -> None
         UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
+@pytest.mark.parametrize("function", sorted(FUNCTIONS))
+def test_movement_functions_read_the_start_and_then_the_new_place(tmp_path: Path, function: str) -> None:
+    """Both read through a pure helper, whose body reads positions too."""
+    pack = _pack(tmp_path, function)
+    append_members(pack, [_probe("probe_move"), _probe("probe_after_move")])
+    body = {"parameters": {}, "returns": "scalar", "writes": [], "body": [{"return": FUNCTIONS[function]}]}
+    decide = {"parameters": {"move": "vector"}, "returns": "vector", "writes": ["probe_move"]}
+    decide["body"] = [{"modify": "probe_move", "value": "here()"}, {"return": "move"}]
+    react = {"parameters": dict.fromkeys(("asked", "decided", "travelled"), "vector"), "returns": None, "writes": ["probe_after_move"]}
+    react["body"] = [{"modify": "probe_after_move", "value": "here()"}]
+    functions = [{"name": name, **fields} for name, fields in (("here", body), ("decide", decide), ("react", react))]
+    _edit(pack / "functions.yaml", lambda p: p["functions"].update(functions=functions))
+    _edit(pack / "movement.yaml", lambda p: p["movement"]["attachments"][0].update(move="decide", after_move="react"))
+    scenario = Scenario(pack, function)
+    start = scenario.expected()
+    scenario.step({1: scenario.move((0, 1)), 3: scenario.move((0, 1))})
+    landed = scenario.expected()
+    assert start[3] != landed[3]
+    assert scenario.read("probe_move") == start
+    assert scenario.read("probe_after_move") == landed
+
+
 # Every read context that carries positions, by label, and the tests above that evaluate a
 # position function in it.
 SERVED = {
@@ -418,6 +440,9 @@ SERVED = {
         "test_available_when",
         "test_requires",
     ),
+    "a function body": ("test_movement_functions_read_the_start_and_then_the_new_place",),
+    "a move function": ("test_movement_functions_read_the_start_and_then_the_new_place",),
+    "an after-move function": ("test_movement_functions_read_the_start_and_then_the_new_place",),
     "an effect duration": ("test_shared_position_fallbacks_follow_the_executing_level_after_cache_load",),
     "an effect pipeline": (
         "test_effect_spawned_by_an_affordance_command",

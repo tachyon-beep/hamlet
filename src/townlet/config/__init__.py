@@ -19,7 +19,8 @@ from townlet.config.run_config import RunConfig
 from townlet.config.stratum_config import StratumConfig
 
 # 7.0.0 requires `effects.execution_limits` in every pack with a command program.
-CONFIG_SCHEMA_VERSION = "7.0.0"
+# 8.0.0 requires `movement` in every pack with space.
+CONFIG_SCHEMA_VERSION = "8.0.0"
 
 __all__ = [
     "CONFIG_SCHEMA_VERSION",

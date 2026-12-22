@@ -391,6 +391,8 @@ MOVE_FUNCTION = ReadContext(
 """A function run on every live agent's move. It reads committed state, this step's actions and the
 position the agent starts from. Interactions have not resolved yet, and it keeps no history and draws nothing."""
 AFTER_MOVE_FUNCTION = replace(MOVE_FUNCTION, label="an after-move function")
+"""A function run once the agent has moved. Its positions are the new ones: the travelled vector it
+receives already says how the agent got there."""
 PURE_FUNCTION = ReadContext(
     label="a function body",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT, VariableScope.AFFORDANCE}),

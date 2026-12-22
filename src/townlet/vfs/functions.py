@@ -212,10 +212,16 @@ class FunctionProgram:
     @property
     def returned_input(self) -> int | None:
         """The argument this program hands back untouched without doing anything else, or None."""
-        if not self.steps:
-            for slot in range(self.inputs):
-                if isinstance(self.result, Variable) and self.result.name == _slot_name(slot):
-                    return slot
+        if self.steps:
+            return None
+        return self.result_input
+
+    @property
+    def result_input(self) -> int | None:
+        """The argument this program hands back untouched, whatever it writes on the way, or None."""
+        for slot in range(self.inputs):
+            if isinstance(self.result, Variable) and self.result.name == _slot_name(slot):
+                return slot
         return None
 
     def run(

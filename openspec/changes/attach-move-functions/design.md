@@ -65,8 +65,10 @@ long move follows and the shape of the second hook.
 
 Add a `movement` declaration at level scope with a pack default, like
 `rules` and `arena`. A level's own declaration replaces the pack's whole,
-so one level can be on the moon. The names below illustrate the shape.
-Task 3.1 settles the spelling.
+so one level can be on the moon. The spelling below is settled and built.
+It matches the other families: a wrapper key, a quoted `version`, one list
+of entries, names for references and an explicit `null` where nothing runs.
+See the [reference](../../../docs/config-schemas/movement.md).
 
 ```yaml
 movement:
@@ -95,6 +97,10 @@ per tick for each live agent.
 and [template defaults](../../../docs/architecture/OPEN_QUESTIONS.md#template-defaults-and-execution-limits).
 The standard function is one line in the pack that returns its input.
 Starters carry it. The engine has no built-in one.
+
+**One entry never overlaps another.** `commands: all` covers everything, so
+it stands alone. There is no "all except", because a later action would
+join a group its author never looked at.
 
 An aspatial pack has no vector. It declares no `movement`, pays nothing
 for it and gets a compile error if it tries.
@@ -277,6 +283,10 @@ nothing.
 axis reads as a lap. The [velocity reading](../../../docs/architecture/STRATA.md#73-partial-observability)
 keeps its meaning and still reads zero there. On a bounce it is the net
 change in position.
+
+A position function in this hook reads the new position. The travelled
+vector already gives the way there, and nothing else would tell the function
+where the agent landed. In the move function it reads the starting position.
 
 Physics needs this hook. A falling agent has to lose its fall speed on
 landing, and `decided` alone cannot say that it landed.

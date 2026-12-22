@@ -217,11 +217,35 @@ def _grid_travel_advice(level: CompiledUniverse.LevelMetadata) -> str | None:
         if not steps or (len(steps) == 1 and (boundary != "wrap" or has_walls)):
             limited.append(axis)
     if limited:
-        return (
+        advice = (
             f"Enabled movement on axes {limited} may leave destinations unreachable or prevent a return trip. "
             "Check one-way routes, stationary choices and the actions available at each stop."
         )
+        if altering := _altering_functions(level):
+            advice += f" This reads the actions alone. {altering} can change a move, so agents may travel where no action points."
+        return advice
     return None
+
+
+def _altering_functions(level: CompiledUniverse.LevelMetadata) -> str:
+    movement = level.transition_schedule.movement_program
+    if movement is None or not movement.altered_by:
+        return ""
+    names = movement.altered_by
+    return f"{'Function' if len(names) == 1 else 'Functions'} {', '.join(names)}"
+
+
+def _step_over_advice(level: CompiledUniverse.LevelMetadata) -> str | None:
+    """Reach is compared with one standard move. A function can ask for a longer one."""
+    space = level.substrate
+    altering = _altering_functions(level)
+    if not altering or not isinstance(space, ContinuousGeometry) or not level.settings.enabled_affordances:
+        return None
+    return (
+        f"{altering} can lengthen a move. INTERACT reaches {space.interaction_radius:g} units and a standard move is {space.stride:g}, "
+        "so an agent can pass over a target when its move is longer than twice the reach. "
+        "Run check for the longest moves it samples."
+    )
 
 
 def _spatial_disclosures(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> Iterator[tuple[str, str]]:
@@ -321,6 +345,8 @@ def level_advisories(universe: CompiledUniverse, level: CompiledUniverse.LevelMe
     encoder = f"{prefix}brain:encoder"
     if travel := _grid_travel_advice(level):
         yield message(ErrorCode.GRID_TRAVEL, travel, f"{prefix}level:enabled_actions")
+    if passing := _step_over_advice(level):
+        yield message(ErrorCode.STEP_OVER_TARGET, passing, f"{prefix}movement")
     for key, explanation in _spatial_disclosures(universe, level):
         yield message(ErrorCode.SPATIAL_DISCLOSURE, explanation, key)
     if level.reward_program.potentials and not level.reward_program.identity_delivery:

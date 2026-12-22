@@ -68,6 +68,7 @@ from townlet.population.runtime_registry import OwnedSinkBatch, OwnedSinkLane, T
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.recording.data_structures import EpisodeMetadata, RecordedPosition
 from townlet.recording.receipts import RecordingDrainError
+from townlet.substrate.base import MoveRequestError
 from townlet.training.accounting import StopReason, TrainingResult, WorkBoundary, checkpoint_description, delta, record_budget_cut
 from townlet.training.candidate import CandidateDecision, CandidateState, Weights, candidate_rule_hash
 from townlet.training.checkpoint_utils import (
@@ -1613,7 +1614,7 @@ class DemoRunner:
                                 episodes_reached=self.current_episode >= self.max_episodes,
                             )
                     except BaseException as error:
-                        if isinstance(error, (ExpressionDomainError, NonFiniteRewardError, NoLegalActionError)):
+                        if isinstance(error, (ExpressionDomainError, MoveRequestError, NonFiniteRewardError, NoLegalActionError)):
                             ref = self._published_checkpoint
                             location = "none"
                             if ref is not None:
@@ -2797,7 +2798,7 @@ class DemoRunner:
             training_error = error
             # Reset, step and cap measurements all read the active world's state.
             # Include its identity even if the error is raised after the last step.
-            if reservation is not None and isinstance(error, (ExpressionDomainError, NonFiniteRewardError)):
+            if reservation is not None and isinstance(error, (ExpressionDomainError, MoveRequestError, NonFiniteRewardError)):
                 if isinstance(error, NonFiniteRewardError):
                     error.add_note(f"phase=reward site={error.site} inputs={error.operands}")
                     for source_field in error.source_fields:
@@ -2808,6 +2809,8 @@ class DemoRunner:
                     lanes: tuple[int, ...] = ()
                     if error.lane is not None:
                         lanes = (error.lane,)
+                elif isinstance(error, MoveRequestError):
+                    lanes = error.rows
                 else:
                     lanes = error.worlds
                 error.add_note(f"tick={step}")

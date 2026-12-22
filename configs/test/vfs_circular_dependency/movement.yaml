@@ -1,0 +1,8 @@
+# Every action runs `move` once per tick, whether or not it is a movement action. Replace
+# `standard_move` to change how things move. `after_move` can react to where the agent ended up.
+movement:
+  version: "1.0"
+  attachments:
+    - commands: all
+      move: standard_move
+      after_move: null

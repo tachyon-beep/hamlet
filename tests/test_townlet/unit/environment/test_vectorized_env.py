@@ -94,6 +94,7 @@ def _with_runtime_action_surface(
         checked=None,
         vfs_variables=level.vfs_variables,
         expression_profiles=() if profiles is None else (profiles.global_profile, profiles.agent_profile),
+        movement=level.transition_schedule.movement_program,
     )
     transition_graph_hash = identity(transition_schedule)
     vfs_hash = compute_vfs_hash(

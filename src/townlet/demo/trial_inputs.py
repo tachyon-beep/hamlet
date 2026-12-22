@@ -36,6 +36,8 @@ def input_sites(compiled: CompiledUniverse, level: CompiledUniverse.LevelMetadat
     rules = schedule.transition_rule_program.rules
     writers = Counter(rule.variable_id for rule in rules)
     writers.update(write.variable_id for write in schedule.action_write_program.writes)
+    if schedule.movement_program is not None:
+        writers.update(variable for _, _, variable in schedule.movement_program.writers())
     for rule in rules:
         if rule.draw_site is None:
             continue

@@ -16,6 +16,8 @@ TOP_LEVEL_FILES = [
     "experiment.yaml",
     "evaluation.yaml",
     "stratum.yaml",
+    "functions.yaml",
+    "movement.yaml",
     "groups.yaml",
     "actions.yaml",
     "brain.yaml",

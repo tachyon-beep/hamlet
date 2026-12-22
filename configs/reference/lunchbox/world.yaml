@@ -8,6 +8,28 @@ stratum:
     type: grid
     grid: {topology: square, distance_metric: manhattan, diagonals: false}
   temporal_support: disabled
+
+# What an agent's move becomes. This one changes nothing: the agent gets the move it asked for.
+# Edit it, or add a function and name it under `movement`, to change how things move.
+functions:
+  version: "1.0"
+  functions:
+    - name: standard_move
+      parameters: {move: vector}
+      returns: vector
+      writes: []
+      body:
+        - {return: "move"}
+
+# Every action runs `move` once per tick, whether or not it is a movement action. Replace
+# `standard_move` to change how things move. `after_move` can react to where the agent ended up.
+movement:
+  version: "1.0"
+  attachments:
+    - commands: all
+      move: standard_move
+      after_move: null
+
 affordances: {version: "1.0", traits: {}, affordances: []}
 
 variables:

@@ -13,6 +13,7 @@ import torch
 import yaml
 
 from scripts.compare_runs import _compare, main
+from tests.test_townlet.helpers.movement import add_standard_movement
 from tests.test_townlet.helpers.transactions import transaction_pack
 from townlet.demo.policy_evaluation import evaluate_policy
 from townlet.demo.runner import DemoRunner
@@ -389,6 +390,7 @@ def test_information_pair_requires_every_other_setting_to_match(tmp_path, change
             arena = yaml.safe_load((source / "levels/L0_transfer/arena.yaml").read_text())["arena"]
             arena["placement"]["affordances"] = {}
             edit(pack / "world.yaml", "stratum", value=stratum)
+            add_standard_movement(pack)
             settings = pack / "levels/L0/level.yaml"
             edit(settings, "arena", value=arena)
             edit(settings, "level", "active_vision", value="partial")

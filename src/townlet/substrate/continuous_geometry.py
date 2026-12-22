@@ -102,6 +102,10 @@ class ContinuousGeometry(SpatialSubstrate):
             return torch.where((proposed < low) | (proposed > high), positions, proposed).to(positions.dtype)
         return proposed.clamp(low, high).to(positions.dtype)
 
+    @property
+    def stride(self) -> float:
+        return self.movement_delta
+
     def resolve_move(self, positions: torch.Tensor, moves: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         require_move_batch(positions, moves, self.position_dim)
         refused = ~torch.isfinite(moves)

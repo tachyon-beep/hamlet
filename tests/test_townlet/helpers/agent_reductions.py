@@ -203,7 +203,7 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
-    for name in ("brain.yaml", "experiment.yaml", "evaluation.yaml", "stratum.yaml"):
+    for name in ("brain.yaml", "experiment.yaml", "evaluation.yaml", "stratum.yaml", "functions.yaml", "movement.yaml"):
         shutil.copy(BASE / name, dest / name)
     level_base = BASE / "levels" / "L0_smoke"
     level = dest / "levels" / LEVEL
