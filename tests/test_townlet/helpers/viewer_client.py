@@ -16,7 +16,7 @@ Message = dict[str, Any]
 
 def play_episode(server: LiveInferenceServer) -> list[Message]:
     """Play one episode in the watched world and return its messages as an operator would read them."""
-    messages = [server._begin_served_episode()]
+    messages = [server._begin_served_episode([0])]
     while server._served is not None:
         messages += server._advance_served_episode()
     return messages

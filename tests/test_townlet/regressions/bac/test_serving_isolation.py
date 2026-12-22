@@ -324,6 +324,6 @@ def test_direct_execution_draws_from_its_own_process(tmp_path, monkeypatch):
     viewer._initialize_components()
     built = torch.get_rng_state()
     assert not torch.equal(before, built)
-    viewer._begin_served_episode()
+    viewer._begin_served_episode([0])
     viewer._abandon_served_episode()
     assert torch.equal(built, torch.get_rng_state()), "a viewer episode reset draws from world identity, not the process stream"

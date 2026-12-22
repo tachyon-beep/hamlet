@@ -356,7 +356,7 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
             return torch.tensor([env.action_ids[action]])
 
         monkeypatch.setattr(server, "_select_viewer_actions", viewer_select)
-        server._begin_served_episode()
+        server._begin_served_episode([0])
         for _ in range(steps - 1):
             (earlier,) = server._advance_served_episode()
             assert earlier["terminal_id"] is None and "terminal_outcome" not in earlier

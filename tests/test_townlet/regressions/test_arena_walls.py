@@ -344,7 +344,7 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
     try:
         server._initialize_components()
         assert asyncio.run(server._check_and_load_checkpoint())
-        start = server._begin_served_episode()
+        start = server._begin_served_episode([0])
         assert start["substrate"] == recorded["substrate"]
         messages = server._advance_served_episode()
         assert messages[0]["type"] == "state_update"

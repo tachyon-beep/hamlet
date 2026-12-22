@@ -426,7 +426,7 @@ def test_live_numeric_latest_and_single_reset(tmp_path, monkeypatch, overrides):
     assert [len(lane) for lane in positions] == [3, 3]
     peer.env.end_viewer_episode()
 
-    _assert_live_envelope(server._begin_served_episode(), 99999)
+    _assert_live_envelope(server._begin_served_episode([0]), 99999)
     assert item_positions(server.env) == positions
     while server._served is not None:
         for message in server._advance_served_episode():

@@ -948,7 +948,7 @@ async def test_served_reward_cancellation_keeps_the_small_contribution(tmp_path:
     try:
         await server.startup()
         if consumer == "viewer":
-            server._begin_served_episode()
+            server._begin_served_episode([0])
             (first,) = server._advance_served_episode()
             (second,) = server._advance_served_episode()
             update, end = server._advance_served_episode()

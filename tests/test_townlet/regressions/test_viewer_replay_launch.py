@@ -78,6 +78,8 @@ def test_unified_server_viewer_lists_the_runs_recordings(recorded_run, monkeypat
             self.started = True
 
     monkeypatch.setattr(uvicorn, "Server", _Server)
-    serve_live_viewer(checkpoints, pack, LEVEL, 5, 8766, db_path, "127.0.0.1", (), None, "operator", None, on_ready=lambda port: None)
+    serve_live_viewer(
+        checkpoints, pack, LEVEL, 5, 8766, db_path, "127.0.0.1", (), None, "operator", None, on_ready=lambda port, drain: None
+    )
     (app,) = served
     assert _listed(app) == {(run_id, 1, 0)}

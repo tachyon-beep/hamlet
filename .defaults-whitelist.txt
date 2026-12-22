@@ -102,7 +102,6 @@ src/townlet/universe/dto/action_metadata.py::RuntimeAction::::writes:CALL003
 # Optional source context, diagnostic codes and locations, absent item
 # catalogs and conditional reward gates folded at compile time.
 src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_catalog::suffix:ASG002
-src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_interactions::item_catalog:ASG002
 # Standalone interaction compilation has no effect catalog. A parallel
 # reference to a missing hook is an error, never an assumed empty hook.
 src/townlet/universe/compilers/effects.py::EffectsCompiler::lower_interactions:DEF001
@@ -156,7 +155,6 @@ src/townlet/exploration/rnd.py::RNDExploration::compute_intrinsic_rewards:DEF001
 # Engine action metadata, grouping by affordance and display labels.
 # Custom actions must declare their own writes.
 src/townlet/environment/action_config.py::ActionConfig::::writes:CALL003
-src/townlet/environment/action_executor.py::ActionExecutor::_resolve_interactions:CALL001
 
 # Optional subsystem handles, device conversion, grouping and lookup of
 # active publishers, level resources, scheduled work and observation slots.
@@ -170,8 +168,6 @@ src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::__init__::compil
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::__init__::effect_manager:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::__init__::slot_refs:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_initialize_item_subsystem::token_capacity:ASG002
-src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_effect_slot_batch:CALL001
-src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_effect_slot_batch::scope:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_advance_physics::delayed_ran:ASG001
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_evaluate_vfs_profiles::marks:ASG002
 src/townlet/environment/vectorized_env.py::VectorizedHamletEnv::_evaluate_vfs_profiles:CALL001
@@ -311,14 +307,6 @@ src/townlet/demo/live_inference.py::::_recording_filters::filters:CALL001
 src/townlet/demo/live_inference.py::::_recording_filters::limit:CALL001
 src/townlet/demo/live_inference.py::::build_agent_telemetry_payload:DEF001
 src/townlet/demo/live_inference.py::LiveInferenceServer::__init__:DEF001
-src/townlet/demo/live_inference.py::LiveInferenceServer::_handle_command::status:ASG002
-src/townlet/demo/live_inference.py::LiveInferenceServer::_begin_served_episode::agent_snapshot:ASG002
-src/townlet/demo/live_inference.py::LiveInferenceServer::_advance_served_episode::successful_interactions:CALL001
-src/townlet/demo/live_inference.py::LiveInferenceServer::_advance_served_episode::score:ASG002
-src/townlet/demo/live_inference.py::LiveInferenceServer::_advance_served_episode::metric_total:ASG002
-src/townlet/demo/live_inference.py::LiveInferenceServer::_advance_served_episode::final_agent_snapshot:ASG002
-src/townlet/demo/live_inference.py::LiveInferenceServer::_frame_state::axes:CALL001
-src/townlet/demo/live_inference.py::LiveInferenceServer::_frame_state::agent_color:ASG002
 src/townlet/demo/live_inference.py::::run_server:DEF001
 src/townlet/demo/live_inference.py::::main:CALL003
 src/townlet/demo/live_inference.py::::main:ARGP001

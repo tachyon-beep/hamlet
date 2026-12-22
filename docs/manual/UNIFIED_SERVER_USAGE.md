@@ -1,6 +1,6 @@
 # Unified server usage
 
-The unified server starts a training thread and a separate live inference process. The viewer loads checkpoints from the selected training run. Start the Vue frontend in a second terminal.
+The unified server starts a training thread and a separate live inference process. The viewer plays checkpoints from the selected training run and can follow one world while it trains. Start the Vue frontend in a second terminal.
 
 ## Start a run
 
@@ -23,6 +23,19 @@ values without editing the pack. See [launch overrides](../config-schemas/run.md
 Use `--debug` for detailed logging. When you omit both output arguments, the
 supervisor creates a timestamped directory using the pack’s configured output
 subdirectory.
+
+## Choose what the viewer shows
+
+| Option | Effect |
+| --- | --- |
+| `--watch-world w0` | Let viewers follow world `w0` as it trains. It is also the first world shown and the only one a participant can follow. Without this option viewers get checkpoint play and recordings. |
+| `--feed-bytes N` | Set the fixed size of the file that carries those decisions, 16 MiB by default and at least 64 KiB. The newest decisions replace the oldest. Needs `--watch-world`. |
+| `--inference-view participant` | Send every connection only what the agent itself may know. The default, `operator`, sends everything. |
+
+Training is the same whether or not anyone watches. See [watch training](REPLAY_USAGE.md#watch-training) and
+[who is watching](REPLAY_USAGE.md#choose-who-is-watching).
+
+## Open the viewer
 
 In a second terminal, run `npm run dev` from `frontend/` and open the URL printed by the development server. Use `tensorboard --logdir runs/l1-demo/tensorboard` to inspect training metrics.
 
@@ -67,6 +80,7 @@ For the command above, the run directory contains these paths. The directory suf
 runs/l1-demo/
 ├── metrics.db
 ├── metrics.db.run.json
+├── metrics.db.feed            # only with --watch-world
 ├── training.log
 ├── config_snapshot/
 ├── checkpoints/
@@ -80,8 +94,13 @@ runs/l1-demo/
 
 With a [recording block](../config-schemas/run.md#checkpoints-and-recordings), the recorder writes to `checkpoints/run-<digest>/<output_dir>/run-<digest>/lane-0/`, where `<output_dir>` is the run’s `recording.output_dir`, and indexes the recordings in `metrics.db.recordings.sqlite3` beside the database. Each writer lock sits at its normal path when its directory already exists. Otherwise it is a hidden `.townlet-<hash>.lock` in the nearest existing parent directory, and it stays there for the run. Locks hold only the writer’s PID. If the viewer reports no checkpoints, check the selected metrics database and checkpoint root and confirm that training has published a file with its sidecar. If the WebSocket port is occupied, choose an available port with `--inference-port` and point the frontend at that port. Press Ctrl+C in the supervisor terminal to request shutdown.
 
+The launch ends by itself when training completes, and the viewer stops with it. Connected viewers first receive
+what is already known, within two seconds. To watch checkpoints or recordings afterwards, start
+`python -m townlet.demo.live_inference` with the same database and checkpoint directory.
+
 ## Security
 
-The inference server has no authentication. It listens on loopback (`127.0.0.1`) unless you pass
+The inference server has no authentication. `--inference-view participant` limits what every connection receives,
+and does not control who connects. It listens on loopback (`127.0.0.1`) unless you pass
 `--inference-host`, and the frontend dev server also binds loopback only. Widen the host only on a
 trusted network. See [SECURITY.md](../../SECURITY.md).

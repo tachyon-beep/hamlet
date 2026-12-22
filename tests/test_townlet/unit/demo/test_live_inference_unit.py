@@ -176,7 +176,7 @@ async def test_serving_episodes_writes_nothing_into_the_working_directory(
     server.device = torch.device("cpu")
     try:
         await server.startup()
-        server._begin_served_episode()
+        server._begin_served_episode([0])
         (update,) = server._advance_served_episode()
         assert len(update["entry"]["q_values"]) == server.env.action_dim
     finally:
@@ -401,7 +401,7 @@ def test_declared_icons_and_formats_reach_the_payload(tmp_path: Path, test_confi
         "    money: {label: Money, format: {kind: currency, symbol: '$', decimals: 0}, color: '#fbbf24',\n"
         "            critical_below: null, critical_above: null}\n"
         "  affordances:\n"
-        "    EAT: {label: Eat, icon: 'E'}\n"
+        "    EAT: {label: Eat, icon: 'E', color: null}\n"
     )
     checkpoint_dir = tmp_path / "ckpts"
     checkpoint_dir.mkdir()
@@ -556,7 +556,7 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
     server.device = torch.device("cpu")
     try:
         await server.startup()
-        server._begin_served_episode()
+        server._begin_served_episode([0])
         updates = []
         for _ in range(steps - 1):
             (update,) = server._advance_served_episode()

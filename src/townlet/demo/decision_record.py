@@ -114,8 +114,7 @@ class DecisionCapture:
 
     def begin(self) -> None:
         """Start an episode once its layout and starting position are installed."""
-        layout = {name: self.env.affordance_layout[name][self._row] for name in self._names}
-        self._layout = host_copy(layout) if layout else {}
+        self._layout = host_copy({name: self.env.affordance_layout[name][self._row] for name in self._names})
         self._counts = {
             name: {"occupied_ticks": 0, "arrivals": 0, "interaction_ticks": 0, "interruptions": 0, "completions": 0} for name in self._names
         }
@@ -133,7 +132,9 @@ class DecisionCapture:
         env, row = self.env, self._row
         self._refusals = []
         self._optimizer_updates = optimizer_updates
-        self._entry_hour = env.time_of_day if env.enable_temporal_mechanics else None
+        self._entry_hour: int | None = None
+        if env.enable_temporal_mechanics:
+            self._entry_hour = env.time_of_day
         self._entry = {
             "observation": observations[row].clone(),
             "position": env.positions[row].clone(),
@@ -252,7 +253,9 @@ class DecisionCapture:
 
     def _progress(self, ticks: int) -> float:
         offer = self.env.last_interaction_affordance[self.lane]
-        duration = self.env.affordance_engine.get_duration_ticks(offer) if ticks > 0 and offer is not None else 0
+        if ticks <= 0 or offer is None:
+            return 0.0
+        duration = self.env.affordance_engine.get_duration_ticks(offer)
         return ticks / duration if duration > 0 else 0.0
 
     def _count(self, facts: RecordedInteraction, before: dict[str, bool], after: dict[str, bool]) -> None:

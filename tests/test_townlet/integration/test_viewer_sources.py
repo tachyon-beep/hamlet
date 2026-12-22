@@ -7,6 +7,7 @@ requirements read ``shift`` and ``beds``, which the agent does not observe.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -20,7 +21,7 @@ import yaml
 from tests.test_townlet.helpers.command_pack import edit_yaml, effect, member, spawn
 from tests.test_townlet.helpers.feed_run import SteppedTraining, train
 from tests.test_townlet.helpers.group_declarations import agent_members
-from tests.test_townlet.helpers.offer_pack import OFFER_LEVEL
+from tests.test_townlet.helpers.offer_pack import OFFER_LEVEL, offer_pack
 from tests.test_townlet.helpers.transactions import transaction_pack
 from tests.test_townlet.helpers.viewer_client import AsgiWebSocket, Message
 from tests.test_townlet.integration.test_interaction_reporting import EPISODES, RESTARTS, SWITCHES, _follow, _pack
@@ -28,6 +29,10 @@ from townlet.demo.database import read_attempt_history
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.training_feed import MIN_FEED_BYTES
+from townlet.demo.viewer_frames import ParticipantView, ViewedLevel
+from townlet.substrate.description import describe_continuous
+from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.inspection import possible_writers
 
 EPISODE = 12
 
@@ -80,7 +85,9 @@ def offers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     edit_yaml(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"][-1]["commands"].append(spawn("undertow")))
     meter = {"format": {"kind": "plain", "decimals": 2}, "color": None, "critical_below": None, "critical_above": None}
     shown = {name: {**meter, "label": label} for name, label in (("energy", "Energy left"), ("strain", "Concealed load"))}
-    display = {"presentation": {"version": "1.0", "meters": shown, "affordances": {"Bed": {"label": "Rest corner", "icon": "B"}}}}
+    display = {
+        "presentation": {"version": "1.0", "meters": shown, "affordances": {"Bed": {"label": "Rest corner", "icon": "B", "color": None}}}
+    }
     (pack / "display.yaml").write_text(yaml.safe_dump(display))
     return pack
 
@@ -325,6 +332,147 @@ async def test_a_hidden_reason_reaches_the_operator_and_no_byte_of_it_the_partic
             await participant.close()
 
 
+def _plant(value: Any) -> Any:
+    """Add an unknown field, plain and nested, to every object however deep it lies."""
+    if isinstance(value, dict):
+        return {**{name: _plant(entry) for name, entry in value.items()}, "PLANTED": "PLANTED", "PLANTED_OBJECT": {"PLANTED": [1]}}
+    return [_plant(entry) for entry in value] if isinstance(value, list | tuple) else value
+
+
+def _objects(value: Any, path: str = "") -> set[str]:
+    """Where every object of a message lies."""
+    if isinstance(value, dict):
+        return {path}.union(*(_objects(entry, f"{path}.{name}") for name, entry in value.items()))
+    return set().union(*(_objects(entry, f"{path}[]") for entry in value)) if isinstance(value, list | tuple) else set()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("spatial", [False, True], ids=["no places", "a grid"])
+async def test_a_field_nobody_allowed_reaches_no_participant(tmp_path: Path, request: pytest.FixtureRequest, spatial: bool) -> None:
+    """Every message the operator receives, with an unknown field in every object. The participant's copy does not change."""
+    if not spatial:
+        offers = request.getfixturevalue("offers")
+    else:
+        offers = offer_pack(tmp_path / "grid", spatial=True)
+        small = [{"size": 2, "boundary": "clamp"}] * 2
+        edit_yaml(offers / "levels" / OFFER_LEVEL / "arena.yaml", lambda doc: doc["arena"].update(axes=small))
+    recording = {
+        "output_dir": "recordings",
+        "max_queue_size": 100,
+        "compression": "lz4",
+        "criteria": {"periodic": {"interval": 1}},
+        "lane": 1,
+    }
+
+    def run(document: Any) -> None:
+        document["run"]["identity"].update(worlds=2)
+        document["run"]["envelope"].update(checkpoint_interval=1, recording=recording)
+
+    edit_yaml(offers / "levels" / OFFER_LEVEL / "run.yaml", run)
+    seen: list[Message] = []
+    with SteppedTraining(offers, tmp_path, level=OFFER_LEVEL, follow="w1", max_episodes=1) as training:
+        training.allow(2)
+        async with _server(tmp_path, offers, watch_world="w1") as server:
+            server._audience = lambda message: seen.append(copy.deepcopy(message)) or message  # type: ignore[method-assign,func-returns-value]
+            client, _ = await _join(server)
+            await client.until("state_update")
+            await asyncio.to_thread(training.finish)
+            await client.until("status")
+            client.command("follow", kind="recording", world_id="w0", episode=0)
+            await client.until("refused")
+            client.command("list_recordings")
+            await client.until("recordings_list")
+            client.command("follow", kind="recording", world_id="w1", episode=0)
+            await client.until("state_update")
+            client.command("follow", kind="fresh_policy", world_id="w1")
+            await client.until("gap")
+            await client.until("episode_end")
+            client.command("refresh_checkpoint")
+            await client.until("model_loaded")
+            client.command("toggle_auto_checkpoint")
+            await client.until("auto_checkpoint_mode")
+            await client.close()
+        assert server.viewed is not None
+        view = ParticipantView(server.viewed, "w1")
+    assert {message["type"] for message in seen} == view._rules.keys()
+    # An episode that an authored stop ended, whatever this policy did.
+    end = next(message for message in seen if message["type"] == "episode_end")
+    events = next(message for message in seen if message["type"] == "state_update")["events"]
+    seen.append({**end, "terminal_id": "paid", "events": [{**events, "terminal_id": "paid", "matched": ["paid", "unselected"]}]})
+    assert view(seen[-1])["events"] == [{**events, "terminal_id": "paid", "matched": ["paid"]}]
+    planted = [_plant(message) for message in seen]
+    for message, tampered in zip(seen, planted, strict=True):
+        shown = json.dumps(view(tampered))
+        assert "PLANTED" not in shown, message["type"]
+        assert shown == json.dumps(view(message))
+    # The messages did reach every kind of object that a participant's copy holds.
+    objects = set().union(*(_objects(view(message)) for message in seen))
+    for path in (".decision", ".events", ".interaction", ".offers[]", ".entry.observation[]", ".totals", ".substrate", ".recordings[]"):
+        assert path in objects, path
+    assert (".grid.affordances[]" in objects and ".grid.agents[]" in objects) == spatial
+    assert (".presentation.meters.energy.format" in objects) != spatial
+
+
+def test_a_continuous_space_is_described_by_named_fields_only(offers: Path) -> None:
+    compiled = UniverseCompiler().compile(offers, write_cache=False)
+    space = describe_continuous(
+        [(0.0, 1.0)], "clamp", "euclidean", 0.1, 0.2, action_discretization={"num_directions": 8, "num_magnitudes": 2}
+    )
+    view = ParticipantView(ViewedLevel(compiled, OFFER_LEVEL, space, action_names={}), "w0")
+    assert view._substrate(_plant(space)) == space
+
+
+@pytest.mark.asyncio
+async def test_the_operator_reads_the_declared_writers_and_the_participant_does_not(offers: Path, tmp_path: Path) -> None:
+    train(offers, tmp_path, level=OFFER_LEVEL, follow=None, max_episodes=1)
+    declared = possible_writers(UniverseCompiler().compile(offers, write_cache=False), OFFER_LEVEL)
+    assert {"variable": "shift", "writer": "Job", "kind": "affordance"} in declared
+    for view, expected in (("operator", declared), ("participant", [])):
+        async with _server(tmp_path, offers, view=view) as server:
+            client, source = await _join(server)
+            assert source["dependencies"] == expected and source["withheld"] is (view == "participant")
+            await client.close()
+
+
+@pytest.mark.asyncio
+async def test_a_stopping_server_sends_what_is_known_and_waits_for_nobody(offers: Path, tmp_path: Path) -> None:
+    with SteppedTraining(offers, tmp_path, level=OFFER_LEVEL, follow="w1", max_episodes=1) as training:
+        training.allow(3)
+        async with _server(tmp_path, offers, step_delay=60.0) as server:
+            stalled = AsgiWebSocket(server.app, unread=1)
+            await stalled.connect()
+            follower, source = await _join(server)
+            await follower.until("state_update")
+            paused, _ = await _join(server)
+            await paused.until("state_update")
+            paused.command("pause")
+            await paused.until("source")
+            # The server cannot run meanwhile, so it has told nobody of the end when it is asked to stop.
+            training.finish()
+            started = asyncio.get_running_loop().time()
+            await server.drain(1.0)
+            assert asyncio.get_running_loop().time() - started < 1.3
+            left = []
+            while (message := await follower._next())["type"] == "websocket.send":
+                left.append(json.loads(message["text"]))
+            assert (message["type"], message["code"]) == ("websocket.close", 1001)
+            # At this pace the next decision was a minute away. The rest arrive at once and none is left out.
+            frames = [row for row in left if row["type"] == "state_update"]
+            assert [row["cursor"] for row in frames] == list(range(3, frames[-1]["latest_cursor"] + 1))
+            assert {row["decision"]["status"] for row in frames} == {"retained"}
+            assert [row["status"] for row in left if row["type"] == "status"][-1] == "retained"
+            assert [row["ended"] for row in left if row["type"] == "source"][-1] == "complete"
+            assert not [row for row in left if row["type"] == "gap"]
+            held = []
+            while (message := await paused._next())["type"] == "websocket.send":
+                held.append(json.loads(message["text"]))
+            assert message["code"] == 1001 and "state_update" not in {row["type"] for row in held}
+            assert [row["status"] for row in held if row["type"] == "status"][-1] == "retained"
+            late = AsgiWebSocket(server.app)
+            assert await late.handshake() == {"type": "websocket.close", "code": 1001, "reason": ""}
+            await stalled.close()
+
+
 @pytest.mark.asyncio
 async def test_a_participant_never_sees_another_worlds_training(offers: Path, tmp_path: Path) -> None:
     with SteppedTraining(offers, tmp_path, level=OFFER_LEVEL, follow="w0") as training:
@@ -511,9 +659,6 @@ def test_the_view_and_the_watched_world_are_checked_at_launch(offers: Path, tmp_
 
 def test_messages_are_json_that_a_browser_can_read(offers: Path, tmp_path: Path) -> None:
     """A learner that has diverged has scores that JSON cannot write. They arrive as null."""
-    from townlet.demo.viewer_frames import ViewedLevel
-    from townlet.universe.compiler import UniverseCompiler
-
     seen: list[Message] = []
     train(offers, tmp_path, level=OFFER_LEVEL, follow="w1", max_episodes=1)
     from tests.test_townlet.helpers.feed_run import read_feed

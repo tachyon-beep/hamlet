@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
 from townlet.demo.attempts import AttemptStatus
 from townlet.demo.decision_record import REWARD_COMPONENTS
-from townlet.demo.training_feed import FeedReader
+from townlet.demo.training_feed import FeedReader, SourceEnd
 from townlet.demo.viewer_frames import (
     VIEWER_PROTOCOL,
     DecisionStatus,
@@ -41,6 +41,9 @@ MAX_UNSENT = 64
 #: Bytes of decisions kept for each world that policy play shows.
 PLAY_LOG_BYTES = 16 * 1024 * 1024
 
+#: How long a stopping server waits for a trainer that is going away at the same moment, in seconds.
+END_SECONDS = 0.25
+
 Layout = Mapping[str, Sequence[int | float]]
 
 
@@ -50,7 +53,7 @@ class CommandRefusedError(ValueError):
     ``private`` marks a reason that names something only the operator may know.
     """
 
-    def __init__(self, command: object, reason: str, *, private: bool = False):
+    def __init__(self, command: object, reason: str, *, private: bool):
         super().__init__(reason)
         self.command = command
         self.private = private
@@ -85,8 +88,11 @@ class Source(Protocol):
     async def advance(self, cursor: int) -> None:
         """Play up to this decision if the source plays on demand."""
 
-    def ended(self) -> bool:
-        """Whether no further decision can come."""
+    def ended(self) -> SourceEnd | None:
+        """Why no further decision can come, or ``None`` while one may."""
+
+    def joined(self) -> int:
+        """How many notices a new connection has no use for."""
 
     def notices(self, seen: int, cursor: int) -> tuple[int, list[Message]]:
         """Messages that belong before ``cursor`` and follow the ``seen`` ones, with the new count."""
@@ -143,12 +149,15 @@ class TrainingSource:
     async def advance(self, cursor: int) -> None:
         """The trainer plays at its own pace."""
 
-    def ended(self) -> bool:
-        return self.reader.refresh().closed and not self.succeeded()
+    def ended(self) -> SourceEnd | None:
+        return None if self.succeeded() else self.reader.end()
 
     def succeeded(self) -> bool:
         """Whether the trainer writes another feed now."""
         return self.reader.replaced() and self.reader.path.exists()
+
+    def joined(self) -> int:
+        return 0
 
     def notices(self, seen: int, cursor: int) -> tuple[int, list[Message]]:
         return seen, []
@@ -240,15 +249,15 @@ class PlayLog:
     async def advance(self, cursor: int) -> None:
         await self._play(self, cursor)
 
-    def ended(self) -> bool:
-        return self.superseded
+    def ended(self) -> SourceEnd | None:
+        return "complete" if self.superseded else None
 
     def notices(self, seen: int, cursor: int) -> tuple[int, list[Message]]:
         due = [(number, message) for number, position, message in self._notices if number > seen and position <= cursor]
         return (due[-1][0] if due else seen), [message for _, message in due]
 
     def joined(self) -> int:
-        """The notices a new follower has no use for: all before the current episode's start."""
+        """All before the current episode's start."""
         starts = [number for number, _, message in self._notices if message["type"] == "episode_start"]
         return starts[-1] - 1 if starts else self._notice
 
@@ -294,8 +303,11 @@ class RecordingSource:
     async def advance(self, cursor: int) -> None:
         """A recording is complete."""
 
-    def ended(self) -> bool:
-        return True
+    def ended(self) -> SourceEnd | None:
+        return "complete"
+
+    def joined(self) -> int:
+        return 0
 
     def notices(self, seen: int, cursor: int) -> tuple[int, list[Message]]:
         return seen, []
@@ -414,8 +426,9 @@ class _Position:
     cursor: int
     #: Notices of the source already sent.
     notices: int
-    #: The offers' places in the last ``source`` message.
+    #: The offers' places and the end told in the last ``source`` message.
     layout: Layout | None = None
+    ended: SourceEnd | None = None
 
 
 class ViewerSession:
@@ -442,6 +455,7 @@ class ViewerSession:
         self._wake = asyncio.Event()
         self._due = 0.0
         self._steps = 0
+        self._deadline: float | None = None
         self.paused = False
         self.speed = 1.0
         #: Whether the client chose its source. Until then the server may offer a better one.
@@ -482,8 +496,7 @@ class ViewerSession:
             if previous.cursor <= latest and previous.source.source_id != source.source_id:
                 self.post(_gap(previous.source, previous.cursor, latest, "the source changed"))
             previous.source.close()
-        notices = source.joined() if isinstance(source, PlayLog) else 0
-        self._position = _Position(source, source.start(), notices)
+        self._position = _Position(source, source.start(), source.joined())
         # A recording waits on its first frame. Live play goes on.
         self.paused = source.kind == "recording"
         self._steps = int(self.paused)
@@ -496,6 +509,7 @@ class ViewerSession:
         position = self._position
         if position is not None:
             description = self._describe(position.source, position.layout)
+            position.ended = description["ended"]
             self.post({**description, "playback": {"paused": self.paused, "speed": self.speed}})
 
     def pause(self) -> None:
@@ -510,7 +524,7 @@ class ViewerSession:
         """Hold the view and show exactly one more decision."""
         position = self._require_source("step")
         if position.cursor > position.source.range()[1] and position.source.ended() and not isinstance(position.source, PlayLog):
-            raise CommandRefusedError("step", "This source has ended. There is no further decision.")
+            raise CommandRefusedError("step", "This source has ended. There is no further decision.", private=False)
         if not self.paused:
             self.paused = True
             self._post_source()
@@ -521,8 +535,10 @@ class ViewerSession:
         position = self._require_source("seek")
         first, latest = position.source.range()
         if not first <= cursor <= latest:
-            held = "no decisions yet" if latest < first else f"decisions {first} to {latest}"
-            raise CommandRefusedError("seek", f"Decision {cursor} is not available. This source holds {held}.")
+            held = f"decisions {first} to {latest}"
+            if latest < first:
+                held = "no decisions yet"
+            raise CommandRefusedError("seek", f"Decision {cursor} is not available. This source holds {held}.", private=False)
         position.cursor = cursor
         self._steps, self._due = int(self.paused), 0.0
         self._wake.set()
@@ -533,14 +549,19 @@ class ViewerSession:
 
     def _require_source(self, command: str) -> _Position:
         if self._position is None:
-            raise CommandRefusedError(command, "This connection follows no source yet.")
+            raise CommandRefusedError(command, "This connection follows no source yet.", private=False)
         return self._position
 
     # What the connection's task does.
 
+    def finish(self, deadline: float) -> None:
+        """Have ``run`` send what is known already and return. ``deadline`` is when decisions stop, in loop time."""
+        self._deadline = deadline
+        self._wake.set()
+
     async def run(self) -> None:
-        """Send until the client goes away."""
-        while True:
+        """Send until the client goes away or the server stops."""
+        while self._deadline is None:
             self._wake.clear()
             wait = await self._turn()
             # Another connection gets its turn even when this one never has to wait.
@@ -549,6 +570,30 @@ class ViewerSession:
                 await asyncio.wait_for(self._wake.wait(), wait)
             except TimeoutError:
                 pass
+        await self._finish(self._deadline)
+
+    async def _finish(self, deadline: float) -> None:
+        """Send what is left. Only training is played out: a recording and a saved policy can be watched again."""
+        await self._flush()
+        position, loop = self._position, asyncio.get_running_loop()
+        if position is None or not isinstance(position.source, TrainingSource):
+            return
+        source = position.source
+        patience = min(deadline, loop.time() + END_SECONDS)
+        while source.ended() is None and loop.time() < patience:
+            await asyncio.sleep(0.01)
+        # The standing of what the client has seen matters most, so it goes first.
+        for message in source.changes():
+            await self._send(message)
+        # A paused connection keeps its view.
+        while not self.paused and loop.time() < deadline and await self._show(position):
+            await asyncio.sleep(0)
+        latest = source.range()[1]
+        if not self.paused and self._position is position and position.cursor <= latest:
+            self.post(_gap(source, position.cursor, latest, "the viewer stopped"))
+        if source.ended() != position.ended:
+            self._post_source()
+        await self._flush()
 
     async def _send(self, message: Message) -> None:
         stamped = self._audience({**message, "protocol": VIEWER_PROTOCOL})
@@ -558,11 +603,13 @@ class ViewerSession:
         while self._outbox:
             await self._send(self._outbox.popleft())
 
+    def _moving(self) -> bool:
+        return not self.paused or self._steps > 0
+
     async def _turn(self) -> float:
         """Send what is due now and return how long to wait before looking again."""
         await self._flush()
-        moving = not self.paused or self._steps > 0
-        if moving and (renewed := self._renew(self)) is not None:
+        if self._moving() and (renewed := self._renew(self)) is not None:
             source, messages = renewed
             paused = self.paused
             self.follow(source, *messages)
@@ -575,8 +622,11 @@ class ViewerSession:
             return POLL_SECONDS
         for message in position.source.changes():
             await self._send(message)
+        if position.source.ended() != position.ended:
+            self._post_source()
+            await self._flush()
         now = asyncio.get_running_loop().time()
-        if not moving:
+        if not self._moving():
             return POLL_SECONDS
         if not self._steps and now < self._due:
             return min(self._due - now, POLL_SECONDS)
@@ -611,7 +661,9 @@ class ViewerSession:
                 continue
             if position.cursor < first:
                 # A stepping viewer takes the oldest decision left. A running one catches up.
-                target = first if self._steps else max(source.resume(), first)
+                target = first
+                if not self._steps:
+                    target = max(source.resume(), first)
                 gap = _gap(source, position.cursor, target - 1, "overwritten")
                 position.cursor = target
                 await self._send(gap)
