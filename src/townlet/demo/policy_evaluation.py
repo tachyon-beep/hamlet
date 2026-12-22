@@ -53,7 +53,8 @@ from townlet.universe.dto.token_spec import degraded_lines
 # v12 records the declared execution limits among the comparison inputs.
 # v13 records the practice stage every episode was played in, null on a level without a practice plan.
 # v14 records the selected candidate that played, null when the resumable learner or a baseline did.
-EVALUATION_SCHEMA = "policy-evaluation-v14"
+# v15 names what each input site reads and when. It lists the draws play can change and those that only price a step.
+EVALUATION_SCHEMA = "policy-evaluation-v15"
 QUALIFICATION = "Held-out measurement of one policy under one declared view. Learning quality requires comparison."
 
 

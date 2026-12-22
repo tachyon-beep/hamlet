@@ -265,7 +265,7 @@ def _command_targets(nodes: Iterable[CommandNode]) -> Iterator[str]:
             node.parallel_commands,
             node.delay_commands,
         ]
-        nested.extend(commands for _, commands in node.cases)
+        nested.extend(commands for _, commands in (*node.cases, *(node.case_asts or ())))
         for commands in nested:
             yield from _command_targets(commands)
 

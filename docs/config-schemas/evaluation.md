@@ -160,6 +160,12 @@ describes its reference checkpoint.
 
 For [comparisons](comparison.md), `comparison_contract` identifies the
 published inputs, physical declarations, execution limits and external sources.
+Each entry of `sources` gives the draw's `site`, its `reading` (`variable`,
+`availability`, `spawn`, `placement` or `items`), the `name` that is read and its
+`timing`: before every `decision`, before the first of each `episode`, or before
+the first of the `first_episode` only. `play_draws` says which draws play can
+change and how. `pay_draws` lists the draws in the reward. See
+[which random values must match](comparison.md#which-random-values-must-match).
 `input_digests` associate source readings at each live decision with their
 seed, world, episode, site and tick. These are operator records. Keep
 reports with the experiment, especially when a private variable has few
@@ -180,7 +186,7 @@ learner never share one.
 
 ## Episode results
 
-In `policy-evaluation-v14`, each entry in `worlds` covers one episode for one
+In `policy-evaluation-v15`, each entry in `worlds` covers one episode for one
 world. `live_transitions` counts its decisions, including the final step.
 `events` identifies the matched conditions and selected stop with the
 actor, world, episode sequence and timing. A match can occur without
