@@ -3,6 +3,7 @@
 import operator
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import fields, is_dataclass
+from typing import cast
 
 import torch
 
@@ -40,6 +41,7 @@ from townlet.world.expression.functions import (
     checked_int_power,
     element_rows,
     integer_remainder_float,
+    number_literal,
     require_context,
     rowwise_power,
 )
@@ -147,8 +149,13 @@ def _program_roots(program: object) -> Iterator[ASTNode]:
             yield from _program_roots(getattr(program, field.name))
 
 
+def fixed_members(node: FunctionCall) -> torch.Tensor:
+    """The sorted members of a call's fixed set, on the host."""
+    return torch.tensor(sorted(cast(int, number_literal(arg)) for arg in node.arguments[1:]), dtype=torch.long)
+
+
 class BoundLiterals:
-    """The numeric literals of a set of expressions, made once as tensors on one device.
+    """The numeric literals and fixed integer sets of some expressions, made once as tensors on one device.
 
     ``Evaluator.visit_constant`` otherwise fills a new tensor for each literal every time it is
     evaluated. A bound literal is served only while it is still what was bound: the same node,
@@ -159,7 +166,7 @@ class BoundLiterals:
     def __init__(self, asts: Iterable[ASTNode], *, device: torch.device) -> None:
         self.device = torch.device(device)
         self.default_dtype = torch.get_default_dtype()
-        self._bound: dict[int, tuple[Constant, torch.Tensor, int]] = {}
+        self._bound: dict[int, tuple[Constant | FunctionCall, torch.Tensor, int]] = {}
         self._bind(asts)
 
     def bind_programs(self, *programs: object) -> None:
@@ -167,22 +174,31 @@ class BoundLiterals:
         self._bind(_program_roots(programs))
 
     def _bind(self, asts: Iterable[ASTNode]) -> None:
-        for node in walk_nodes(asts):
+        nodes = tuple(walk_nodes(asts))
+        sets = [node for node in nodes if isinstance(node, FunctionCall) and FUNCTION_SPECS[node.function_name].fixed_set]
+        members = {id(node) for call in sets for node in walk_nodes(call.arguments[1:])}
+        for node in nodes:
+            if id(node) in members:
+                continue
             if isinstance(node, Constant) and not isinstance(node.value, str):
                 tensor = torch.tensor(node.value, device=self.device)
-                self._bound[id(node)] = (node, tensor, tensor._version)
+            elif isinstance(node, FunctionCall) and FUNCTION_SPECS[node.function_name].fixed_set:
+                tensor = fixed_members(node).to(self.device)
+            else:
+                continue
+            self._bound[id(node)] = (node, tensor, tensor._version)
 
     def __len__(self) -> int:
         return len(self._bound)
 
-    def tensor_for(self, node: Constant, device: torch.device) -> torch.Tensor | None:
+    def tensor_for(self, node: Constant | FunctionCall, device: torch.device) -> torch.Tensor | None:
         """``node``'s bound tensor, or None when ``node`` is not one of the bound literals."""
         entry = self._bound.get(id(node))
         if entry is None:
             return None
         bound, tensor, version = entry
         if bound is not node:
-            raise RuntimeError(f"Bound literal {node.value!r}: its node was replaced after binding")
+            raise RuntimeError(f"Bound literal {_shown(node)}: its node was replaced after binding")
         if not same_device(torch.device(device), self.device):
             raise RuntimeError(f"Literals bound on {self.device} evaluated on {device}; bind them on that device")
         if torch.get_default_dtype() != self.default_dtype:
@@ -190,8 +206,12 @@ class BoundLiterals:
                 f"Literals bound under default dtype {self.default_dtype} evaluated under {torch.get_default_dtype()}; bind them again"
             )
         if tensor._version != version:
-            raise RuntimeError(f"Bound literal {node.value!r} was written in place after binding")
+            raise RuntimeError(f"Bound literal {_shown(node)} was written in place after binding")
         return tensor
+
+
+def _shown(node: Constant | FunctionCall) -> str:
+    return repr(node.value) if isinstance(node, Constant) else f"set of {node.function_name}()"
 
 
 class Evaluator(ASTVisitor):
@@ -268,6 +288,9 @@ class Evaluator(ASTVisitor):
         host = torch.tensor(node.value)
         return Typed(torch.full((1,) * self.frame.lead, host.item(), dtype=host.dtype, device=self.context.device), kind, 0, None)
 
+    def _members(self, node: FunctionCall) -> torch.Tensor:
+        return fixed_members(node).to(self.context.device)
+
     def _read(self, path: str) -> Typed:
         symbol, value = self.context.reads[path]
         return Typed(value, symbol.type, symbol.element_rank, None)
@@ -338,15 +361,19 @@ class Evaluator(ASTVisitor):
         return Typed(value, kind, operand.rank, poison, IndexTrace(node, operand_traces((operand,)), poison, operands=(operand,)))
 
     def visit_function_call(self, node: FunctionCall) -> Typed:
-        operands = [self._evaluate(arg) for arg in node.arguments]
         spec = FUNCTION_SPECS[node.function_name]
+        if spec.fixed_set:
+            operands = [self._evaluate(node.arguments[0])]
+            inputs = [*operands, Typed(self._members(node), "int", 1, None)]
+        else:
+            operands = inputs = [self._evaluate(arg) for arg in node.arguments]
         kind = spec.return_type([arg.kind for arg in operands])
         if kind == "tensorNd":
             rank = branch_rank([arg.rank for arg in operands if arg.kind == kind])
         else:
             rank = element_rank(kind, ())
         require_context(spec, self.context)
-        value = spec.eval_fn(operands, self.context, node.arguments)
+        value = spec.eval_fn(inputs, self.context, node.arguments)
         if isinstance(value, KernelResult):
             result, poison = value.value, value.poison
             traces, index = value.traces, value.indexed_read
@@ -385,3 +412,7 @@ class FoldedEvaluator(Evaluator):
         if tensor is None:
             return super().visit_constant(node)
         return Typed(tensor.reshape((1,) * self.frame.lead), type(node.value).__name__, 0, None)
+
+    def _members(self, node: FunctionCall) -> torch.Tensor:
+        tensor = self.literals.tensor_for(node, self.context.device)
+        return super()._members(node) if tensor is None else tensor

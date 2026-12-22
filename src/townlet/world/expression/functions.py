@@ -29,10 +29,11 @@ from __future__ import annotations
 
 import math
 import operator
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
-from functools import lru_cache, reduce
+from functools import lru_cache, partial, reduce
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import torch
@@ -181,6 +182,9 @@ class FunctionSpec:
     width_rule: WidthRule | None = None
     #: The two value operands of a conditional selection, used by reference and width proofs.
     selection: tuple[int, int] | None = None
+    #: The arguments after the first are one fixed set of integers. The evaluator receives them as a single
+    #: sorted tensor made at launch, so a call costs no work for each member.
+    fixed_set: bool = False
 
 
 def number_literal(node: ASTNode) -> int | float | None:
@@ -204,6 +208,24 @@ def _literal_int_at(index: int, label: str) -> LiteralRule:
         return []
 
     return check
+
+
+def _fixed_members(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    members = [number_literal(arg) for arg in args[1:]]
+    if any(type(member) is not int for member in members):
+        return [(None, f"Function '{name}' takes the members of its set as integer literals. Compare a value that can change with ==.")]
+    counts = Counter(cast(list[int], members))
+    return [(None, f"Function '{name}' lists {member} more than once.") for member, times in counts.items() if times > 1]
+
+
+def in_member_order(name: str, args: tuple[ASTNode, ...]) -> tuple[ASTNode, ...]:
+    """Put a fixed set's literal members in one order, so that the order they were written in means nothing."""
+    spec = FUNCTION_SPECS.get(name)
+    if spec is None or not spec.fixed_set or any(type(number_literal(arg)) is not int for arg in args[1:]):
+        return args
+    return (args[0], *sorted(args[1:], key=lambda arg: cast(int, number_literal(arg))))
 
 
 def _active_clock(
@@ -1133,6 +1155,15 @@ def _eval_step(operands: list[Typed], context: ExecutionContext, arg_nodes: tupl
 
 def _eval_xor(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     return torch.logical_xor(cast(torch.Tensor, operands[0].value), cast(torch.Tensor, operands[1].value))
+
+
+def _eval_one_of(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    query, members = (cast(torch.Tensor, operand.value) for operand in operands)
+    if not len(members):
+        return torch.zeros_like(query, dtype=torch.bool)
+    # Halving a sorted set compares int64 values exactly. A query above every member lands past the end.
+    at = torch.searchsorted(members, query.contiguous()).clamp(max=len(members) - 1)
+    return members[at] == query
 
 
 def _eval_mean(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -2315,6 +2346,27 @@ _register(
         validate_args=lambda args: _run_validators(lambda: _ensure_arg_count("xor", args, 2, 2), lambda: _ensure_all_bool("xor", args)),
         eval_fn=_eval_xor,
         literal_rules=(),
+    )
+)
+_register(
+    FunctionSpec(
+        name="one_of",
+        signature="one_of(code, 2, 5, ...)",
+        summary="True when the integer `code` equals one of the integer literals after it. The order means nothing. "
+        "With no literals the set is empty and the result is false.",
+        returns="bool",
+        family=FAMILY_LOGIC,
+        requires=(),
+        shape=SHAPE_POINTWISE,
+        min_args=1,
+        max_args=None,
+        return_type=_return_bool,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("one_of", args, 1, None), *(partial(_ensure_int, "one_of", arg) for arg in args)
+        ),
+        eval_fn=_eval_one_of,
+        literal_rules=(_fixed_members,),
+        fixed_set=True,
     )
 )
 _register(

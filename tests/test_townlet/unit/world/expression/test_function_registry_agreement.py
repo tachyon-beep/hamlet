@@ -99,6 +99,7 @@ CASES: dict[str, str] = {
     "all": "all(b, b)",
     "any": "any(b, true)",
     "xor": "xor(b, f > 0.5)",
+    "one_of": "one_of(i, 2, 5, 1000003)",
     "where": "where(b, f, g)",
     "masked_add": "masked_add(f, 1.0, b)",
     "masked_set": "masked_set(f, 1.0, b)",

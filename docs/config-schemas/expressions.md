@@ -691,7 +691,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-80 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+81 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis. For example, `one_hot(2, 3)` is `[3]` and
 `one_hot(slot, 3)` is `[batch, 3]`. The **Needs** column lists the context each call needs.
@@ -781,6 +781,19 @@ Use `placed(item)` to test for a free-standing item on the ground. `located(item
 
 Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner)` to test whether it is assigned. `gather` and `scatter` index elements inside each row. A literal index for either function or `one_hot` must lie between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because the last index is 2. See [constant indices and guards](#world-axis) for computed indices. Use [`type: int`](variables.md#integer-indices) for a changing index. The evaluator checks dynamic indices in the rows that use their results.
 
+**Test a code against a fixed list** with `one_of(code, 2, 5, 1000003)`. The code and every member are integers. Members are literals and none may repeat. The members are sorted once at launch, so a check costs one short search and a large code takes no extra storage. To use one list in several places, name it in a [function](functions.md) and edit it there.
+
+```yaml
+- name: flagged
+  parameters: {seen: int}
+  returns: bool
+  writes: []
+  body:
+    - {return: "one_of(seen, 2, 5, 1000003)"}
+```
+
+`if flagged(code) then 9 else code` hides those codes in a report. `flagged(code)` in a rule's condition acts on the same ones. For a list that changes while the experiment runs, use a [collection](#named-collections).
+
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `all(c1, c2, ...)` | bool | True when every bool argument is true. | — |
@@ -790,6 +803,7 @@ Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner
 | `masked_add(value, delta, mask)` | the numeric type of `value` and `delta` (promoted) | `value + delta` where `mask` holds, `value` elsewhere. | — |
 | `masked_set(value, replacement, mask)` | the type of `value` (numeric pairs promote) | `replacement` where `mask` holds, `value` elsewhere. | — |
 | `one_hot(index, classes)` | vecNf of width `classes` | One-hot vector of width `classes` (an integer literal >= 2) with a 1.0 at `index`. | — |
+| `one_of(code, 2, 5, ...)` | bool | True when the integer `code` equals one of the integer literals after it. The order means nothing. With no literals the set is empty and the result is false. | — |
 | `scatter(base, index, update)` | the type of `base` | A copy of the vector (or tensor1d) `base` with element `index` set to `update`, inside each world's value. | — |
 | `where(condition, if_true, if_false)` | the common branch type, promoted numeric type or world-local reference | Select `if_true` where `condition` holds and `if_false` elsewhere. | — |
 

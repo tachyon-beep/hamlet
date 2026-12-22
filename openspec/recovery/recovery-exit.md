@@ -127,8 +127,7 @@ governs the next decision and any learning target that uses it.
 
 [Training controls](#7-restore-lost-training-controls) and
 [watching real training](#8-let-a-spectator-see-what-happened) remain
-separate exit obligations. The [sparse membership follow-up](first-three-repairs.md#an-editable-set-of-sparse-codes)
-also remains open.
+separate exit obligations.
 
 ### 1. Run the declarations the author meant
 
@@ -170,9 +169,10 @@ A valid scaled value still has to be legal for its recipient.
 The [sparse membership check](first-three-repairs.md#an-editable-set-of-sparse-codes)
 found a remaining primitive gap. Three widely separated IDs consumed
 8,000,032 bytes per world in a dense table. The sparse alternatives repeat
-work for each member. Follow up with exact membership in one typed set
-prepared at compile time. Keep mutable collection reads separate. The
-expression repair covers the measurements and existing masks.
+work for each member. [`one_of`](../../docs/config-schemas/expressions.md#logic-and-masks)
+closes the gap. It prepares one integer set and tests exact membership with
+one search. Recheck it in a signal and a rule, with codes above 2⁵³. Mutable
+collection reads stay separate.
 
 ### 3. Keep independent worlds independent
 

@@ -69,7 +69,21 @@ FAMILY_NOTES: dict[str, str] = {
         "between zero and the known width minus one. For example, `gather(one_hot(0, 3), 3)` fails at compile time because "
         "the last index is 2. See [constant indices and guards](#world-axis) for computed indices. "
         "Use [`type: int`](variables.md#integer-indices) for a changing index. "
-        "The evaluator checks dynamic indices in the rows that use their results."
+        "The evaluator checks dynamic indices in the rows that use their results.\n\n"
+        "**Test a code against a fixed list** with `one_of(code, 2, 5, 1000003)`. The code and every member are integers. "
+        "Members are literals and none may repeat. The members are sorted once at launch, so a check costs one short search "
+        "and a large code takes no extra storage. To use one list in several places, name it in a [function](functions.md) "
+        "and edit it there.\n\n"
+        "```yaml\n"
+        "- name: flagged\n"
+        "  parameters: {seen: int}\n"
+        "  returns: bool\n"
+        "  writes: []\n"
+        "  body:\n"
+        '    - {return: "one_of(seen, 2, 5, 1000003)"}\n'
+        "```\n\n"
+        "`if flagged(code) then 9 else code` hides those codes in a report. `flagged(code)` in a rule's condition acts on "
+        "the same ones. For a list that changes while the experiment runs, use a [collection](#named-collections)."
     ),
     "Sampling": (
         "`uniform` and `normal_dist` take numeric arguments and draw once per element, even when all arguments are literals. "

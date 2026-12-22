@@ -142,9 +142,8 @@ before treating these expressions as interchangeable.
 ## Exact membership in a sparse set
 
 [Recovery item 2](recovery-exit.md#2-give-a-reusable-rule-one-meaning) calls for an immutable
-typed set prepared once for use by several predicates. The following
-is a **proposed first contract** for integer codes. Public syntax and
-the lookup representation remain open.
+typed set prepared once for use by several predicates. [`one_of`](../../docs/config-schemas/expressions.md#logic-and-masks)
+implements this contract for integer codes.
 
 - Use exact signed 64-bit integers for keys and queries. Reject overflow,
   floats, Booleans and implicit rounding. A well-typed miss returns

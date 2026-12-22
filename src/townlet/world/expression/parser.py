@@ -40,7 +40,7 @@ from townlet.world.expression import (
     Variable,
 )
 from townlet.world.expression.ast_nodes import WindowBound
-from townlet.world.expression.functions import FUNCTION_SPECS, SHAPE_AGENT_REDUCTION, number_literal
+from townlet.world.expression.functions import FUNCTION_SPECS, SHAPE_AGENT_REDUCTION, in_member_order, number_literal
 from townlet.world.expression.references import (
     COLLECTION_OPERANDS,
     EXPRESSION_KEYWORDS,
@@ -183,7 +183,7 @@ class ExpressionParser:
                         bound = exact_bound(source, args[i], literal)
                         if bound is not None:
                             operands[i] = WindowBound(value=literal, exact=str(bound))
-            return FunctionCall(function_name=name, arguments=tuple(operands))
+            return FunctionCall(function_name=name, arguments=in_member_order(name, tuple(operands)))
 
         def missing_value(source, location, _tokens):
             # A colon commits to a named argument. Don't backtrack to the outer

@@ -269,7 +269,10 @@ def singleton_reference(node, context):
     poison = None
     if isinstance(node, FunctionCall):
         args = [singleton_reference(arg, context) for arg in node.arguments]
-        value = FUNCTION_SPECS[node.function_name].eval_fn(args, context, node.arguments)
+        spec = FUNCTION_SPECS[node.function_name]
+        if spec.fixed_set:
+            args = [args[0], Typed(torch.tensor([arg.value for arg in node.arguments[1:]]), "int", 1, None)]
+        value = spec.eval_fn(args, context, node.arguments)
         if isinstance(value, KernelResult):
             value, poison = value.value, value.poison
     elif isinstance(node, IfThenElse):

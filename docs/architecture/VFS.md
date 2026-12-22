@@ -1112,15 +1112,13 @@ origin, inputs, recipient, world, decision and stack. An intentional
 replacement is itself subject to these checks.
 
 An [editable sparse set](../../openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes)
-remains a gap. For codes 2, 5 and 1,000,003 the measured dense integer
-lookup used 8,000,032 bytes per world. Explicit comparisons repeated
-work per code. The target is exact membership in a typed constant set
-prepared once for both signal masking and transaction alerts. Storage
-should follow the declared keys without replicating a dense lookup per
-world. The [proposed contract](../../openspec/recovery/vfs-review.md#exact-membership-in-a-sparse-set)
-addresses exact keys, empty sets, duplicates, misses and invalidation.
-Representation and public syntax remain open. Mutable collections and
-relations require live reads.
+uses [`one_of`](../config-schemas/expressions.md#logic-and-masks). For codes 2, 5 and 1,000,003
+a dense integer lookup used 8,000,032 bytes per world, and explicit
+comparisons repeated work per code. `one_of` stores each member once,
+shared by every world, and finds a code with one search. Name the set in
+a [function](../config-schemas/functions.md) to share it between signal
+masking and transaction alerts. Mutable collections and relations require
+live reads.
 
 ---
 
@@ -1522,8 +1520,8 @@ the implemented changes from the remaining work.
   per-instance presence, observer-specific publication, group
   reductions and one reusable outcome per contested request (§§6, 10–11).
 - **Definitions and masks.** Preserve an input's meaning when it is
-  withheld or transformed. The editable sparse membership case remains
-  open (§7). Current named expressions already share equivalent work.
+  withheld or transformed. A fixed set of codes has exact membership
+  (§7). Current named expressions already share equivalent work.
 - **Relations and collections.** Check filtered questions such as
   total carried mass before insertion with expiry and transfer in
   play. General filtered collection reductions remain pending. Assess

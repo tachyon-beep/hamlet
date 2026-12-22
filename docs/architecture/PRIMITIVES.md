@@ -65,8 +65,8 @@ a possible but impractical composition still warrants investigation.
 [Exact membership in a sparse fixed set](../../openspec/recovery/first-three-repairs.md#an-editable-set-of-sparse-codes)
 illustrates the cost test. A fog rule and a transaction alert can both
 check the same codes. A dense table grows with the largest code. The
-target design compiles the typed immutable set once and tests exact
-membership. Its public syntax remains open.
+[`one_of` function](../config-schemas/expressions.md#logic-and-masks) prepares the
+immutable set once and tests exact membership with one search.
 
 A changing debt between two workers needs a different representation.
 Bind the debtor and creditor by typed reference and store the balance

@@ -71,11 +71,10 @@ and 417 / 530 characters, or 32 more gathers and 826 / 939 characters with
 the sparse vector. Dense storage grows with the largest ID. Both alternatives
 repeat the test for every member.
 
-**Follow-up for VFS.** Prepare one typed constant set at compilation and
-test exact membership wherever a predicate is needed. This would let an
-author edit the set once. The [design](../changes/archive/2026-12-21-correct-vfs-expression-reuse/design.md)
-reserves its public contract for separate work. This change adds no new
-membership syntax. Mutable collections still need their current contents.
+**Now available.** [`one_of(code, 2, 5, 1000003)`](../../docs/config-schemas/expressions.md#logic-and-masks)
+prepares the set once and tests exact membership with one search. An author
+names it in a [function](../../docs/config-schemas/functions.md) and edits it
+there. Mutable collections still need their current contents.
 
 ## Randomness
 

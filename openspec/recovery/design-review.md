@@ -210,7 +210,7 @@ For a small, fixed list of codes, the [expression reference](../../docs/config-s
 describes the operations in this example.
 
 ```text
-if obscured and any(code == 2, code == 5, code == 8) then 9 else code
+if obscured and one_of(code, 2, 5, 8) then 9 else code
 ```
 
 | Where the author uses it | What the list selects | What the result means |
@@ -219,15 +219,12 @@ if obscured and any(code == 2, code == 5, code == 8) then 9 else code
 | Inventory | Item types that a worker cannot distinguish in poor light | Show one generic appearance and preserve the actual item. |
 | Training | A group of outcomes the author wants to emphasise early | Give each the same teaching weight during the first lesson. |
 
-**Review the general operation.** An author should be able to edit one
-list and reuse the membership test. A chain of comparisons illustrates
-the meaning for three codes. The [type reference](../../docs/config-schemas/expressions.md#type-system-reference)
+**The general operation.** An author names the list in a
+[function](../../docs/config-schemas/functions.md), edits it once and reuses
+the membership test. The [type reference](../../docs/config-schemas/expressions.md#type-system-reference)
 mentions limited list support and [future extensions](../../docs/config-schemas/expressions.md#future-extensions)
-include array types. Leave the exact list syntax and implementation
-assessment open beyond the [two tested compositions](vfs-gap-analysis.md#can-the-worker-see-a-coarser-report).
-For an [immutable sparse set](first-three-repairs.md#an-editable-set-of-sparse-codes),
-prepare exact membership once at compilation. Avoid repeated author
-comparisons and a scan per actor per tick. Mutable memberships need
+include array types. An [immutable sparse set](first-three-repairs.md#an-editable-set-of-sparse-codes)
+is prepared once, with no scan per actor per tick. Mutable memberships need
 live reads at the selected instant. Apply the [primitive test](#when-a-primitive-is-missing)
 to both the representation and repeated work.
 
