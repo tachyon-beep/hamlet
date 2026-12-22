@@ -8,7 +8,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
-from tests.test_townlet.helpers.group_declarations import add_item
+from tests.test_townlet.helpers.group_declarations import add_item, append_members
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.training.replay_contract import validate_successor_masks
 
@@ -79,6 +79,7 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
         del documents["evaluation"]["baselines"]["wait"]
     write_level_documents(level, documents)
     if terminal:
+        _declare_fate(pack)
         _write(
             pack / "rules.yaml",
             {
@@ -89,7 +90,7 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
                             "id": "authored_lane_death",
                             "priority": None,
                             "phase": "after_effects",
-                            "condition": "tick >= where(agent_id == 0, 1.0, 3.0)",
+                            "condition": "tick >= where(fate < 0.5, 1.0, 3.0)",
                             "writes": [
                                 {
                                     "variable_id": "energy",
@@ -108,6 +109,28 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
             },
         )
     return pack
+
+
+def _declare_fate(pack: Path) -> None:
+    """Let each world draw at its start whether it ends first. The draw follows the world's name."""
+    append_members(
+        pack,
+        [
+            {
+                "id": "fate",
+                "scope": "agent",
+                "type": "scalar",
+                "lifetime": "episode",
+                "initial_value": 0.0,
+                "expression": "where(tick == 0, uniform(0.0, 1.0), lag(fate, 1))",
+                "bounds": None,
+                "readable_by": ["engine"],
+                "writable_by": ["engine"],
+                "exposed_to": [],
+                "description": "Below one half the world ends first",
+            }
+        ],
+    )
 
 
 def _parent(tmp_path, *, only_get, terminal, lifespan):

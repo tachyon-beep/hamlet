@@ -126,15 +126,15 @@ def test_large_polar_movement_reports_its_cost_twice_before_opening_outputs(tmp_
         assert runner.population is not None and runner.population.action_dim == 386
 
 
-def test_expansion_refuses_before_constructing_an_impossible_movement_table(tmp_path, monkeypatch):
+def test_expansion_refuses_before_constructing_an_impossible_movement_menu(tmp_path, monkeypatch):
     from townlet.substrate.continuous import Continuous2DSubstrate
 
     pack = _space(tmp_path, 2, continuous=True, polar=(10**9, 3))
     monkeypatch.setattr(Continuous2DSubstrate, "get_default_actions", lambda self: pytest.fail("materialised the menu"))
     result = compile_result(pack, cache="off")
     assert result.universe is None
-    issue = next(d for d in result.diagnostics if "Movement table" in d.message)
-    assert "2000000002 × 2 = 4000000004" in issue.message and "tensor budget" in issue.message
+    (issue,) = result.diagnostics
+    assert "2000000008 observation slots and actions, including 2000000000 movement actions" in issue.message
     assert "stratum.yaml:" in issue.location
 
 
