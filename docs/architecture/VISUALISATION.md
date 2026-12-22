@@ -1,7 +1,7 @@
 # Visualisation
 
-**22 December 2026.** Current server behaviour below refers to `2ce7dbc0e27`. The viewer and
-exported video follow viewer protocol 6.0.0.
+**22 December 2026.** The training feed, server and viewer described below use viewer
+protocol 6.0.0. The [replay guide](../manual/REPLAY_USAGE.md) lists its messages and commands.
 The [recovery decisions](OPEN_QUESTIONS.md#recovery-decisions) include
 [six commitments for visualisation](../../openspec/recovery/visualisation-review.md#decisions-from-this-review).
 [Recovery scope](../../openspec/recovery/recovery-scope.md#training-observation-and-handoff)
@@ -22,46 +22,68 @@ below answers a different question.
 
 | Source | What the evidence establishes | Current support |
 | --- | --- | --- |
-| Training feed | What the learner actually tried in a named world, with exploration, policy version and updates | **Required before recovery exit.** Training produces metrics and optional recordings. A selectable stream of completed training ticks is missing. |
-| Checkpoint play | How an identified policy behaves in another simulation under the selected viewer settings | **Built.** The server projects the training roster into a separate process in the unified launch. The display follows its first lane. |
-| Recording | What happened in a particular run, world and episode, within the detail captured | **Built in part.** Periodic recordings of one selected lane are indexed by the run. They need the run for interactive playback. |
+| Training feed | What the learner actually tried in a named world, with exploration, policy version and updates | **Built.** A launch with `--watch-world` writes the decisions of one named world to a [bounded feed](#the-training-feed). One world is shown at a time. |
+| Checkpoint play | How an identified policy behaves in another simulation under the selected viewer settings | **Built.** The unified launch plays saves in a separate process. Each connection chooses its world. Before the first save it plays the fresh policy, as a source of its own. |
+| Recording | What happened in a particular run, world and episode, within the detail captured | **Built in part.** Periodic recordings of one selected lane are indexed by the run. They need the run for interactive playback. They hold no entry observation, refused offers or acting model version, and playback says so. |
 | Validation and final evaluation | How a named candidate scored under a declared protocol and measure | **Built in part.** The [evaluator](RUNTIME.md#10-evaluation-and-serving) reports held-out results. Separate validation trials to choose candidates come later. |
 
 The [live server](../../src/townlet/demo/live_inference.py) checks for
 a checkpoint on startup. A viewer can refresh manually or enable
 automatic checks between episodes. With fresh curiosity it can also play
-before any save exists. A checkpoint progress bar reports training work
+before any save exists. A newer save is a new source, so results stay
+with the model that produced them. A checkpoint progress bar reports training work
 at a publication. It says nothing about whether the actions on screen
-trained that model. Distinguish fresh, pending, failed and installed
-models, show the selected version and identify switches. Keep a result
-inspectable with its original model.
+trained that model. Pending and failed loads are not shown yet.
 
-**Before exit**, capture completed training work without changing decisions,
-random streams or update order. Bound the work queued for display and
-report lag, dropped intervals and the retained range. A pause holds the
+### The training feed
+
+The [feed](../../src/townlet/demo/training_feed.py) is one file beside the
+metrics database, of a fixed size chosen at launch. The trainer copies each
+decision of the followed world off the device once, after the step, and the newest
+decisions replace the oldest. It never waits for a reader or learns that
+one exists. A failure to write is logged and counted, and training goes on.
+Learner inputs, draws, updates and saves are bitwise the same without a
+feed, with one, and with a stalled or killed reader.
+
+A decision that was overwritten or could not be recorded is a **gap**, and
+the server reports it with its cursors. It never fills one in. A pause holds the
 spectator's view while learning continues. A gap in a promised recording
 or lesson must remain explicit and preclude uses requiring the lost detail.
+
+An operator can ask for another world. The trainer changes at its next
+batch, and followers receive a new source. The request is refused while
+another connection on the same server follows the current world.
+
+**How a source ends.** The trainer holds a lock on the feed file for as long as
+it lives. Readers only test it. If the trainer closed the feed, `source.ended`
+is `complete`. If the lock is free and the feed was never closed, the trainer was
+killed or crashed, and `source.ended` is `unknown`. The open attempt keeps
+its last standing, because only the next launch settles what became of it.
+
 [Continuing worlds](../../openspec/recovery/execution-review.md#learn-without-resetting-the-world)
 extend the same contract beyond episode boundaries.
 
 ### What survives a retry?
 
-In the [proposed training feed](../../openspec/changes/connect-training-controls-and-observation/specs/training-observation/spec.md)
-a spectator can see a payment before the learner accepts the batch.
-Show how far the run has reached at each boundary.
+A spectator can see a payment before the learner accepts the batch.
+Each decision therefore states how far its attempt has got. The contract is in
+[training observation](../../openspec/changes/connect-training-controls-and-observation/specs/training-observation/spec.md).
 
 | Boundary | What the spectator can count |
 | --- | --- |
-| Observed | A completed step can be shown provisionally. Abandoning the open batch withdraws that attempt. |
-| Accepted | The learner counts the accepted batch once. Disconnecting a spectator leaves this work intact. |
-| Retained on save | A verified continuation establishes what survives restart. Restore or rewind withdraws later attempts, including accepted work beyond the restored frontier. |
+| `observed` | A completed step is shown provisionally. Abandoning the open batch withdraws that attempt. |
+| `accepted` | The learner counts the accepted batch once. Disconnecting a spectator leaves this work intact. |
+| `retained` | A published save holds the attempt, so it survives a restart. A rewind below it withdraws it again. |
+| `withdrawn` | Nothing. A shutdown, a failure, a crash or a rewind discarded the attempt, including accepted work that no save held. |
 
-Identify the logical decision by run, level, world, episode or
-continuing sequence, participant lifetime and entry tick. Distinguish
-each attempt at it, including after rewind. Keep this distinction out
-of the simulation’s draw keys. Publish the authoritative range and
-affected attempts so paused or returning viewers can remove discarded
-payments and count a retry once. Mark any missing history. See
+A logical decision is named by run, level, world, world episode, actor and
+entry tick. Every try at a batch also has a random attempt ID, which takes no
+part in the simulation's draw keys. The [run database](../../src/townlet/demo/attempts.py)
+keeps each attempt's standing and why it was withdrawn. A repeated
+acknowledgement changes nothing. When a batch is played again its decisions keep
+their names and have another attempt, so a spectator who returns later can still
+tell the two apart. `totals` places the episode's delivered payment under one
+standing at a time and leaves withdrawn payment out. See
 [one decision through recovery](../../openspec/recovery/execution-review.md#one-decision-through-recovery).
 
 ## 2. Follow one decision
@@ -72,10 +94,10 @@ decision must remain identifiable.
 
 | Question | Producer and meaning | Evidence at this revision |
 | --- | --- | --- |
-| Who acted and when? | [Runtime](RUNTIME.md#5-one-tick-end-to-end) identifies the source, run, level, world, episode sequence, participant, decision tick and resulting tick. With several controllers retain the brain copy, policy version and memory owner at decision time. | The event record names world, actor and both ticks. A lane index is meaningful only with its roster. The live step counter starts at one and the replay index at zero. |
-| What could it know? | [VFS](VFS.md) publishes the permitted entry observation. Keep absence, delay, masking and transforms. [Strata](STRATA.md#7-the-observation-seam) supplies spatial relations. | The recording holds position and stored agent scalars after stepping. These cannot reconstruct every entry token or its visibility. |
+| Who acted and when? | [Runtime](RUNTIME.md#5-one-tick-end-to-end) identifies the source, run, level, world, episode sequence, participant, decision tick and resulting tick. With several controllers retain the brain copy, policy version and memory owner at decision time. | The event record names world, actor and both ticks. A lane index is meaningful only with its roster. Every frame names its decision, and its cursor within the source starts at zero. |
+| What could it know? | [VFS](VFS.md) publishes the permitted entry observation. Keep absence, delay, masking and transforms. [Strata](STRATA.md#7-the-observation-seam) supplies spatial relations. | Training and policy play send the entry observation, position, scores, exploration rate and acting model version, apart from the successor readings. A recording holds position and stored agent scalars after stepping, which cannot reconstruct the entry tokens. |
 | What could it do? | [UAC](UAC.md) supplies the compiled vocabulary, enabled choices and entry legality. [BAC](BAC.md) supplies action values and the selection rule. | Both streams carry entry and successor masks separately. Use the entry mask with the recorded scores, action and decision clock. The successor mask belongs to the next choice. |
-| What happened? | Preserve attempted action, resolved target, progress, interruption, completion and resulting state. Later filters, arbitration and simultaneous claims need their own evidence. | Interaction and event facts identify the actual subject. An attempted interaction can resolve to nothing. |
+| What happened? | Preserve attempted action, resolved target, progress, interruption, completion and resulting state. Later filters, arbitration and simultaneous claims need their own evidence. | Interaction and event facts identify the actual subject. An attempted interaction can resolve to nothing. Training and policy play also name the offers that refused first and, for the operator, why. |
 | What did it receive? | The [reward ledger](../config-schemas/drive.md) separates ordinary reward, novelty, shaping, delivery adjustment and rounding. Learner target transforms occur later. | The viewer carries term inputs and delivered totals. Live play can also select a component as its metric. Replay selects the recorded total. The [measure](../config-schemas/measures.md) has its own perspective, eligible count and exclusions. |
 | Did it learn from this? | The learner owns sampling and update records. Future teaching links identify the example, student, component, objective and freeze state. | A recorded action establishes a choice. A learner may never sample that example. |
 
@@ -165,29 +187,48 @@ Keep authored age and training progress separate.
 
 The [WebSocket protocol](../../frontend/src/stores/protocol.js) is
 `6.0.0`. [Recording format 10](../../src/townlet/recording/data_structures.py)
-is a separate contract. [Live and replay frames](../../src/townlet/demo/live_inference.py)
-use the same display shape. The live bar payload selects the bar roster.
-Replay currently sends the entire recorded scalar roster, even when a
-panel draws fewer fields. An operator record cannot establish which
-values reached the actor. Check policy inputs, training-only readings
-and spectator access separately. Apply the selected view before
-delivery, including effects, labels, ordering and derived totals.
-Keep the [selected recording lane](RUNTIME.md#9-telemetry-metrics-and-recording)
+is a separate contract. Training, policy play and recordings are described by
+[one frame builder](../../src/townlet/demo/viewer_frames.py). Null marks a reading
+that the source does not hold. Playback of a recording sends its entire recorded
+scalar roster to the operator, even when a panel draws fewer fields. An operator
+record cannot establish which values reached the actor. Keep the
+[selected recording lane](RUNTIME.md#9-telemetry-metrics-and-recording)
 distinct from the database’s lane-zero summary and batch totals.
 
-**Playback before exit.** Preserve source, world, participant and tick on
-late join and seek. Clear stale history on switches. Each spectator needs
-an independent cursor. A single step advances exactly one decision.
-Currently the server shares a replay manager and broadcasts frames to
-all clients. A live `step` starts a whole episode. Pausing live inference
-can let the rest of that episode run without the display delay. Exercise
-two viewers while a third joins mid-replay and verify each displayed
-identity and position.
+**Who is watching** is chosen when the server starts, and no command widens it.
 
-**Cost.** [Score copies](../../src/townlet/population/vectorized.py#L2407)
-can include every row. The [recorder](../../src/townlet/recording/recorder.py#L332)
-can buffer an episode before deciding to keep it. Select eligible
-capture rows and intervals before preparing optional display data.
+| View | What leaves the server |
+| --- | --- |
+| `operator` | Everything, including hidden variables, effects, reward terms, scores, reasons for refusals and the [declared possible writers](../../src/townlet/universe/inspection.py) of each variable. |
+| `participant` | What the agent itself may know in the one watched world: its entry inputs, legal actions, choice, payment and public results. Every object is rebuilt from named fields, so a new field stays withheld until someone allows it. `source.withheld` says that something is missing, without naming it. |
+
+**Playback.** [Each connection](../../src/townlet/demo/viewer_sessions.py) has its own
+source, cursor, speed and pause, and one task that sends to it. A client that stops
+reading holds up only itself. `follow` changes the source, `pause`, `resume`, `step`,
+`seek` and `speed` move within it. A step is exactly one decision in every kind of source.
+Policy play takes a decision only when somebody asks for one that has not been shown,
+and everyone who follows the same world shares it. `list_recordings`,
+`refresh_checkpoint` and `toggle_auto_checkpoint` concern the whole server. A command that
+cannot be carried out is answered with a reason.
+
+When training completes, each connection is told what is already known, with the
+remaining training decisions unless it is paused, and is then closed with code 1001.
+This takes two seconds at most. A client that does not read is not waited for longer.
+
+**Known limits.**
+
+- Policy play and checkpoint loading run on the server's event loop. A slow decision
+  or load briefly delays other connections. It cannot delay the trainer.
+- All training spectators of a launch share the one followed world.
+- Ctrl+C stops the viewer before the trainer has withdrawn its open batch, so
+  spectators do not see that change. The run database records it.
+- The lock behind `source.ended` needs a file system that supports `flock`.
+
+**Cost.** [Score copies](../../src/townlet/population/vectorized.py)
+can include every row. The [recorder](../../src/townlet/recording/recorder.py)
+can buffer an episode before deciding to keep it. The feed copies one
+world's readings per tick and logs its total capture time when it closes.
+Select eligible capture rows and intervals before preparing optional display data.
 Bound preparation work, bytes per frame, queued frames and retained
 history separately. Preserve the numerical inference batch.
 

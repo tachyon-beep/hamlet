@@ -748,7 +748,10 @@ def read_attempt_history(metrics_path: Path, *, limit: int | None) -> tuple[atte
     family = _regular_family(path)
     if not family:
         return ()
-    reader = _live_reader(path) if Path(str(path) + "-wal") in family else _private_frontier_connection(path, family)
+    if Path(str(path) + "-wal") in family:
+        reader = _live_reader(path)
+    else:
+        reader = _private_frontier_connection(path, family)
     try:
         with reader as connection:
             return () if _demo_schema_is_empty(connection) else attempts.read_attempts(connection, limit=limit)

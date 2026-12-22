@@ -12,18 +12,24 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import torch
 
 from tests.test_townlet.helpers.checkpoint_publication import assert_checkpoint_equal
 from tests.test_townlet.helpers.command_pack import edit_yaml
 from tests.test_townlet.helpers.feed_run import read_feed, train
 from tests.test_townlet.helpers.offer_pack import OFFER_LEVEL, offer_pack
 from tests.test_townlet.helpers.transactions import transaction_pack
+from tests.test_townlet.helpers.viewer_client import play_episode
 from tests.test_townlet.integration.test_interaction_reporting import OWNED_BATCHES, RESTARTS, SWITCHES, _follow, _pack
 from townlet.demo import training_feed
 from townlet.demo.database import read_attempt_history
 from townlet.demo.decision_record import DecisionCapture
+from townlet.demo.live_inference import LiveInferenceServer
+from townlet.demo.run_identity import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.demo.training_feed import FeedReader, FeedWriter, feed_path, request_world
+from townlet.environment.action_mask_builder import ActionMaskBuilder
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.population.vectorized import VectorizedPopulation
 
 TICKS = 32
@@ -218,13 +224,87 @@ def _evidence(runner: DemoRunner, choices: list) -> dict[str, Any]:
     }
 
 
-@pytest.mark.parametrize("family", ["transactions", "offers"])
+def _draw_availability(pack: Path) -> None:
+    """Have each world draw on each tick whether each offer is available."""
+
+    def gates(document: Any) -> None:
+        for offer in document["affordances"]["affordances"]:
+            offer["available_when"] = "uniform(0.0, 1.0) < 0.5"
+
+    edit_yaml(pack / "levels" / OFFER_LEVEL / "affordances.yaml", gates)
+
+
+def _entry_masks(monkeypatch: pytest.MonkeyPatch, lane: int) -> list[tuple[dict[str, bool], bool]]:
+    """What the policy's own request for its entry mask read about each offer, and whether it left INTERACT legal."""
+    seen: list[tuple[dict[str, bool], bool]] = []
+    masks, build = VectorizedHamletEnv.get_action_masks, ActionMaskBuilder.build
+
+    def entry(env: VectorizedHamletEnv) -> torch.Tensor:
+        read: dict[str, bool] = {}
+
+        def spy(builder: ActionMaskBuilder, **state: Any) -> torch.Tensor:
+            offered = state["affordance_open"]
+
+            def is_open(name: str) -> torch.Tensor:
+                found = offered(name)
+                read[name] = bool(found[lane])
+                return found
+
+            return build(builder, **{**state, "affordance_open": is_open})
+
+        with monkeypatch.context() as patch:
+            patch.setattr(ActionMaskBuilder, "build", spy)
+            result = masks(env)
+        seen.append((read, bool(result[lane, env.action_ids["INTERACT"]])))
+        return result
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    monkeypatch.setattr(VectorizedHamletEnv, "get_action_masks", entry)
+    return seen
+
+
+def _assert_reported(reported: list[dict[str, bool]], masked: list[tuple[dict[str, bool], bool]]) -> None:
+    # Both offers are always in reach here, so availability alone decides whether INTERACT is legal.
+    assert [(row, any(row.values())) for row in reported] == masked and len(masked) > 4
+    assert len({tuple(row.values()) for row in reported}) > 1, "nothing was drawn"
+
+
+#: The engine draws a level's first mask inside a window that refuses every draw, watched or not.
+_FIRST_MASK = pytest.mark.xfail(
+    strict=True, raises=ValueError, reason="training refuses a pack that draws in available_when, at its first reset"
+)
+
+
+@_FIRST_MASK
+def test_training_reports_the_drawn_availability_that_the_entry_mask_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pack = _pack(tmp_path / "run")
+    _draw_availability(pack)
+    masked = _entry_masks(monkeypatch, 1)
+    train(pack, tmp_path, level=OFFER_LEVEL, follow="w1", max_episodes=1)
+    _assert_reported([{offer["name"]: offer["available"] for offer in entry["offers"]} for entry in read_feed(tmp_path)[1]], masked)
+
+
+def test_policy_play_reports_the_drawn_availability_that_the_entry_mask_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pack = _pack(tmp_path / "run")
+    _draw_availability(pack)
+    masked = _entry_masks(monkeypatch, 0)
+    server = LiveInferenceServer(
+        tmp_path, OFFER_LEVEL, config_dir=pack, world_roster=WorldRosterDeclaration(("w0", "w1")), source_run_id="fresh"
+    )
+    server._initialize_components()
+    frames = [message for message in play_episode(server) if message["type"] == "state_update"]
+    _assert_reported([{offer["name"]: offer["available"] for offer in frame["offers"]} for frame in frames], masked)
+
+
+@pytest.mark.parametrize("family", ["transactions", "offers", pytest.param("lottery", marks=_FIRST_MASK)])
 def test_training_is_bitwise_the_same_whoever_watches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, family: str) -> None:
     """The learner's inputs, draws, samples, updates and results do not move for any reader or feed failure."""
     if family == "transactions":
         level, pack = "L0", transaction_pack(tmp_path / "pack", worlds=2)
     else:
         level, pack = OFFER_LEVEL, _pack(tmp_path / "offers")
+    if family == "lottery":
+        _draw_availability(pack)
     step = VectorizedPopulation.step_population
 
     def run(name: str, *, follow: str | None, reader: str | None = None) -> dict[str, Any]:

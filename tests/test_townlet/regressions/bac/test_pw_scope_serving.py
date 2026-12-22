@@ -382,7 +382,7 @@ def test_held_out_snapshot_sources_are_explicit_and_do_not_rebind_the_live_viewe
             evaluate_policy(**run, overrides=dict(settings, curiosity_source_world_ids=wrong))
     live = _server(donor)
     serving = _load(live)
-    start = live._begin_served_episode()
+    start = live._begin_served_episode([0])
     try:
         assert start["world_ids"] == list(WORLDS)
         assert start["world_episode_seqs"] == [2, 2]

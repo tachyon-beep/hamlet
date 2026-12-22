@@ -1,5 +1,6 @@
 """The feed file keeps a fixed size, overwrites its oldest records and never passes off a lost record as real."""
 
+import fcntl
 import os
 import stat
 import struct
@@ -103,6 +104,31 @@ def test_an_attempts_last_decision_is_found_between_its_neighbours(tmp_path: Pat
         assert [reader.last_cursor(index + 1, since=first) for index, first in enumerate(firsts)] == [
             first + count - 1 for first, count in zip(firsts, lengths, strict=False)
         ]
+
+
+def test_a_reader_tells_a_living_writer_from_one_that_closed_and_one_that_vanished(tmp_path: Path) -> None:
+    path = tmp_path / "feed"
+    writer = _writer(path)
+    reader, greedy = FeedReader(path), FeedReader(path)
+    assert reader.end() is None
+    # Even a reader that keeps the lock it only means to test cannot take the writer's or stand in its way.
+    with pytest.raises(BlockingIOError):
+        fcntl.flock(greedy._descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    writer.publish(attempt=1)
+    writer.close()
+    fcntl.flock(greedy._descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    assert reader.end() == "unknown" and reader.state.standing(1) == "open"
+    successor = _writer(path)
+    successor.publish(attempt=1)
+    assert reader.end() == "unknown"
+    follower = FeedReader(path)
+    assert follower.end() is None
+    successor.publish(closed=True)
+    assert follower.end() == "complete"
+    successor.close()
+    assert follower.end() == "complete"
+    for open_reader in (reader, greedy, follower):
+        open_reader.close()
 
 
 def test_a_late_save_does_not_claim_the_next_attempts_decisions(tmp_path: Path) -> None:

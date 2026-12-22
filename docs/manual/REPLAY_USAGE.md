@@ -86,7 +86,7 @@ Each connection has its own source, place, speed and pause. A slow client delays
 ### Sources
 
 The first message says what the connection follows. It is sent again when the source, the offers'
-places, the pause or the speed changes.
+places, the pause or the speed changes, and when the source ends.
 
 ```javascript
 {
@@ -97,15 +97,25 @@ places, the pause or the speed changes.
   "view": "operator", "withheld": false,
   "worlds": ["w0", "w1"],        // the worlds this view may follow
   "offers": [{"name": "SLEEP", "label": "Sleep", "coordinates": [2, 0]}],
-  "dependencies": [],
+  "dependencies": [{"variable": "energy", "writer": "SLEEP", "kind": "affordance"}],
   "retained_range": {"first": 0, "last": 41},   // null before the first decision
+  "ended": null,                 // complete, or unknown after the trainer was killed
   "playback": {"paused": false, "speed": 1.0}
 }
 ```
 
 A new connection follows training if the run writes a feed, and otherwise plays the latest save, or a
-fresh policy before the first save. Policy play takes a decision only when somebody asks for one that
+fresh policy before the first save. `dependencies` lists what the pack's declarations could change. It says
+nothing about what did change on a tick, and a participant receives an empty list. Policy play takes a decision only when somebody asks for one that
 nobody has seen yet. Loading a newer save starts a new source.
+
+`ended` is `null` while the source may show another decision and `complete` when it cannot. It is `unknown` if
+the trainer stopped without closing its feed, for example because it was killed. Its last decisions keep their
+status, because only the next launch settles whether that work was kept or withdrawn.
+
+When training completes, the server sends each connection the changes of standing it knows of. A connection that is
+following training and not paused also gets the remaining decisions. The server then closes with code 1001. All
+of this takes at most two seconds. A client that does not read is cut off.
 
 ### Commands
 
@@ -196,7 +206,7 @@ and y downward. Other substrates send `grid: null`.
 A new connection to training also receives a `status` for each of the run's recently withdrawn attempts. Its cursors and
 totals are `null`, because the feed may never have held those decisions.
 
-A gap's `reason` is `overwritten`, `not recorded` or `the source changed`. The server never fills one in.
+A gap's `reason` is `overwritten`, `not recorded`, `the source changed` or `the viewer stopped`. The server never fills one in.
 
 ### Other Messages
 

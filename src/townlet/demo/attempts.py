@@ -157,7 +157,9 @@ def reconcile_attempts(connection: sqlite3.Connection, *, sequence: int, next_ep
     """
     retain_attempts(connection, sequence=sequence, next_episode=next_episode)
     status = connection.execute("SELECT value FROM system_state WHERE key='training_status'").fetchone()
-    lost: WithdrawalReason = "crash" if status is None or status[0] == "running" else "failure"
+    lost: WithdrawalReason = "failure"
+    if status is None or status[0] == "running":
+        lost = "crash"
     connection.execute(
         "UPDATE attempts SET reason=CASE status WHEN 'retained' THEN 'rewind' ELSE ? END,status='withdrawn' "
         "WHERE status!='withdrawn' AND batch_episode>=?",

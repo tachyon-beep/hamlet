@@ -87,7 +87,7 @@ def _run_episode(
     server: LiveInferenceServer, baseline: Baseline | None, observer: StepObserver | None, inputs: list[InputSite]
 ) -> tuple[list[dict[str, Any]], EpisodeMeasures | None]:
     """One evaluation episode; one record per world."""
-    start = server._begin_served_episode()
+    start = server._begin_served_episode((0,))
     env = server.env
     assert env is not None and server.compiled_universe is not None
     # The reward program the server is serving: its terms name the per-step term rows.

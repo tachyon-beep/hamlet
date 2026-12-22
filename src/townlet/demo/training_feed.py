@@ -1,9 +1,12 @@
 """A bounded, disposable view of one training world, written by the trainer for any number of readers.
 
 The feed is one file beside the run's metrics database. The trainer appends a record per decision of the
-selected world and overwrites the oldest when the file reaches its fixed size. It takes no lock and never
-learns whether anyone reads, so a slow, stopped or killed reader cannot delay it. Readers check every record,
-and report one that was overwritten or never written as a gap. They never fill it in.
+selected world and overwrites the oldest when the file reaches its fixed size. It never learns whether anyone
+reads, so a slow, stopped or killed reader cannot delay it. Readers check every record, and report one that was
+overwritten or never written as a gap. They never fill it in.
+
+The trainer locks the file before any reader can find it, and holds the lock while it lives. Readers only test
+the lock. If it is free and the feed was not closed, the trainer stopped without saying how its work ended.
 
 Nothing depends on the feed. A failure to write it is counted and logged, and training continues. The run
 database keeps the history of attempts. A new launch starts a new feed.
@@ -11,6 +14,7 @@ database keeps the history of attempts. A new launch starts a new feed.
 
 from __future__ import annotations
 
+import fcntl
 import json
 import logging
 import os
@@ -61,6 +65,9 @@ def _index_slots(limit: int) -> int:
 
 
 GapReason = Literal["overwritten", "not recorded"]
+#: Why no further decision can come: the source is complete, or its trainer stopped without saying how it ended.
+#: The next launch settles what became of that work.
+SourceEnd = Literal["complete", "unknown"]
 
 
 def feed_path(db_path: Path) -> Path:
@@ -212,6 +219,8 @@ class FeedWriter:
         try:
             # Reserve the space now, so that a full disk stops the feed here and not in the middle of a run.
             os.posix_fallocate(self._descriptor, 0, identity.limit)
+            # The file has no reader yet, so nothing can hold this lock. The kernel frees it however the trainer ends.
+            fcntl.flock(self._descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
             _write(self._descriptor, _PREFIX.pack(_MAGIC, FEED_VERSION, len(header), zlib.crc32(header)) + header, 0)
             self.publish()
             os.replace(staged, path)
@@ -233,7 +242,9 @@ class FeedWriter:
     def append(self, payload: bytes | None, *, attempt_id: str, attempt_first: int) -> None:
         """Append one record, or for ``None`` a cursor whose decision could not be recorded."""
         cursor = self.state.latest + 1
-        length = 0 if payload is None else len(payload)
+        length = checksum = 0
+        if payload is not None:
+            length, checksum = len(payload), zlib.crc32(payload)
         if length > self.capacity:
             raise ValueError(f"A decision of {length} bytes does not fit a feed of {self.identity.limit} bytes")
         position = self._position
@@ -247,7 +258,6 @@ class FeedWriter:
         offset = self._ring_at + position % self.capacity
         if payload is not None:
             _write(self._descriptor, payload, offset)
-        checksum = 0 if payload is None else zlib.crc32(payload)
         entry = _ENTRY.pack(cursor, offset, length, checksum, bytes.fromhex(attempt_id), self.state.attempt, attempt_first)
         _write(self._descriptor, _checksummed(entry), _INDEX_AT + cursor % self._slots * _SLOT)
         self.publish(latest=cursor, first=self._kept[0][0], dropped=self.state.dropped + (payload is None))
@@ -266,9 +276,9 @@ class FeedReader:
             info = os.fstat(self._descriptor)
             self._file = (info.st_dev, info.st_ino)
             page = os.pread(self._descriptor, _PAGE, 0)
-            magic, version, length, checksum = _PREFIX.unpack_from(page) if len(page) == _PAGE else (b"", 0, 0, 0)
-            if magic != _MAGIC:
+            if len(page) < _PAGE or not page.startswith(_MAGIC):
                 raise ValueError(f"{path} is not a training feed")
+            _, version, length, checksum = _PREFIX.unpack_from(page)
             if version != FEED_VERSION:
                 raise ValueError(f"{path} is a version {version} training feed. This release reads version {FEED_VERSION}")
             header = page[_PREFIX.size : _PREFIX.size + length]
@@ -293,6 +303,18 @@ class FeedReader:
                 if state.revision > self.state.revision:
                     self.state = state
         return self.state
+
+    def end(self) -> SourceEnd | None:
+        """Why this file gets no further decision, or ``None`` while its writer may still add one."""
+        if self.refresh().closed:
+            return "complete"
+        try:
+            fcntl.flock(self._descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return None
+        fcntl.flock(self._descriptor, fcntl.LOCK_UN)
+        # The writer has gone. It may have closed the feed since the state was read above.
+        return "complete" if self.refresh().closed else "unknown"
 
     def replaced(self) -> bool:
         """Whether the trainer has moved on to another feed, or removed this one."""
@@ -405,21 +427,26 @@ class TrainingFeed:
 
     def _open(self, world_id: str) -> FeedWriter:
         """Start a new file for this world. Followers of the old one see it replaced."""
-        if self._writer is not None:
-            self._writer.publish(closed=True)
-            self._writer.close()
-            self._writer = None
-        self._world_id = world_id
+        previous = self._writer
         identity = FeedIdentity(os.urandom(16).hex(), self._run_id, self._level, world_id, self._world_ids.index(world_id), self._limit)
-        self._writer = FeedWriter(feed_path(self._db_path), identity)
+        writer = self._writer = FeedWriter(feed_path(self._db_path), identity)
+        self._world_id = world_id
+        # Closed only now, so its followers never see an end without a successor.
+        if previous is not None:
+            try:
+                previous.publish(closed=True)
+            finally:
+                previous.close()
         logger.info("Training feed follows world %s in %s", world_id, feed_path(self._db_path))
-        return self._writer
+        return writer
 
     @_contained
     def begin_batch(self, env: VectorizedHamletEnv, *, attempt_id: str, batch_episode: int, stages: tuple[int, ...]) -> None:
         """Start an attempt, after its worlds are reset. A request to follow another world takes effect here."""
         world_id = self._requested_world()
-        writer = self._writer if self._writer is not None and world_id == self._world_id else self._open(world_id)
+        writer = self._writer
+        if writer is None or world_id != self._world_id:
+            writer = self._open(world_id)
         lane = writer.identity.lane
         self._attempt_id, self._batch_episode, self._stage = attempt_id, batch_episode, stages[lane]
         self._first = writer.state.latest + 1

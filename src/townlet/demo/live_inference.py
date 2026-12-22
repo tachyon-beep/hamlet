@@ -11,7 +11,7 @@ import logging
 import os
 from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal, get_args
 
@@ -102,7 +102,7 @@ def frame_text(message: Mapping[str, Any]) -> str:
     """The text of one received WebSocket frame, refusing a binary frame."""
     text = message.get("text")
     if not isinstance(text, str):
-        raise CommandRefusedError(None, "WebSocket frames must be text carrying a JSON object; binary frames are not accepted.")
+        raise CommandRefusedError(None, "WebSocket frames must be text carrying a JSON object, not binary data.", private=False)
     return text
 
 
@@ -111,9 +111,9 @@ def parse_command(text: str) -> dict[str, Any]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as error:
-        raise CommandRefusedError(None, f"WebSocket payload is not JSON: {error}") from None
+        raise CommandRefusedError(None, f"WebSocket payload is not JSON: {error}", private=False) from None
     if not isinstance(data, dict):
-        raise CommandRefusedError(None, f"WebSocket payload must be a JSON object, got {_json_kind(data)}.")
+        raise CommandRefusedError(None, f"WebSocket payload must be a JSON object, got {_json_kind(data)}.", private=False)
     return data
 
 
@@ -125,22 +125,24 @@ def _recording_filters(data: Mapping[str, Any]) -> dict[str, Any]:
     command = "list_recordings"
     filters = data.get("filters", {})
     if not isinstance(filters, dict):
-        raise CommandRefusedError(command, f"list_recordings 'filters' must be an object, got {_json_kind(filters)}.")
+        raise CommandRefusedError(command, f"list_recordings 'filters' must be an object, got {_json_kind(filters)}.", private=False)
     unknown = sorted(set(filters) - set(_RECORDING_FILTERS))
     if unknown:
-        raise CommandRefusedError(command, f"list_recordings has no filter {unknown[0]!r}; filters are {', '.join(_RECORDING_FILTERS)}.")
+        raise CommandRefusedError(
+            command, f"list_recordings has no filter {unknown[0]!r}. It has {', '.join(_RECORDING_FILTERS)}.", private=False
+        )
     stage, reason = filters.get("stage"), filters.get("reason")
     if stage is not None and type(stage) is not int:
-        raise CommandRefusedError(command, f"list_recordings filter 'stage' must be an integer, got {_json_kind(stage)}.")
+        raise CommandRefusedError(command, f"list_recordings filter 'stage' must be an integer, got {_json_kind(stage)}.", private=False)
     if reason is not None and not isinstance(reason, str):
-        raise CommandRefusedError(command, f"list_recordings filter 'reason' must be a string, got {_json_kind(reason)}.")
+        raise CommandRefusedError(command, f"list_recordings filter 'reason' must be a string, got {_json_kind(reason)}.", private=False)
     for key in ("min_reward", "max_reward"):
         bound = filters.get(key)
         if bound is not None and (isinstance(bound, bool) or not isinstance(bound, int | float)):
-            raise CommandRefusedError(command, f"list_recordings filter {key!r} must be a number, got {_json_kind(bound)}.")
+            raise CommandRefusedError(command, f"list_recordings filter {key!r} must be a number, got {_json_kind(bound)}.", private=False)
     limit = filters.get("limit", 100)
     if type(limit) is not int or limit <= 0:
-        raise CommandRefusedError(command, "list_recordings filter 'limit' must be a positive integer.")
+        raise CommandRefusedError(command, "list_recordings filter 'limit' must be a positive integer.", private=False)
     selected = {"stage": stage, "reason": reason, "limit": limit}
     return {**selected, "min_reward": filters.get("min_reward"), "max_reward": filters.get("max_reward")}
 
@@ -157,10 +159,11 @@ class _ServedEpisode:
     #: The worlds that are shown. The others are played with them.
     lanes: tuple[int, ...]
     reward_rows: dict[int, list[RewardRow]]
-    captures: dict[int, DecisionCapture] = field(default_factory=dict)
-    reasons: dict[int, CompletionReason] = field(default_factory=dict)
-    offers: dict[int, list[Any]] = field(default_factory=dict)
-    steps: int = 0
+    #: By shown world: its capture from the first decision on, why it ended and its latest offer readings.
+    captures: dict[int, DecisionCapture]
+    reasons: dict[int, CompletionReason]
+    offers: dict[int, list[Any]]
+    steps: int
 
 
 def build_agent_telemetry_payload(
@@ -230,7 +233,9 @@ class LiveInferenceServer:
         if view not in VIEWS:
             raise ValueError(f"view must be one of {', '.join(VIEWS)}, got {view!r}")
         self.view: View = view
-        self.watch_world = world_roster.world_ids[0] if watch_world is None else watch_world
+        if watch_world is None:
+            watch_world = world_roster.world_ids[0]
+        self.watch_world = watch_world
         if self.watch_world not in world_roster.world_ids:
             raise ValueError(f"This run has no world {watch_world!r} to follow. Its worlds are {', '.join(world_roster.world_ids)}.")
         self.source_run_id = check_run_id(source_run_id)
@@ -267,6 +272,9 @@ class LiveInferenceServer:
 
         self.device = process_device()
         self.clients: set[ViewerSession] = set()
+        self._connections: set[asyncio.Task[Any]] = set()
+        #: When connections stop showing decisions because the server is stopping, in loop time.
+        self._stopping: float | None = None
 
         # Current checkpoint tracking
         self.current_checkpoint_path: Path | None = None
@@ -663,6 +671,13 @@ class LiveInferenceServer:
             logger.warning("Refused WebSocket connection from unlisted origin %r", origin)
             await websocket.close(code=1008)
             return
+        if self._stopping is not None:
+            await websocket.close(code=1001)
+            return
+        connection = asyncio.current_task()
+        assert connection is not None
+        self._connections.add(connection)
+        connection.add_done_callback(self._connections.discard)
         await websocket.accept()
         session = ViewerSession(
             websocket,
@@ -678,6 +693,8 @@ class LiveInferenceServer:
         if first is not None:
             session.follow(first[0], *first[1])
         session.post(self._connected_message())
+        if self._stopping is not None:
+            session.finish(self._stopping)
         tasks = {asyncio.create_task(session.run()), asyncio.create_task(self._receive(websocket, session))}
         try:
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -687,6 +704,10 @@ class LiveInferenceServer:
                     logger.error("Viewer connection failed", exc_info=error)
                     with suppress(RuntimeError, WebSocketDisconnect):
                         await websocket.close(code=1011)
+            if self._stopping is not None:
+                # The client may have left first.
+                with suppress(RuntimeError, WebSocketDisconnect):
+                    await websocket.close(code=1001, reason="The viewer has stopped.")
         finally:
             for task in tasks:
                 task.cancel()
@@ -694,6 +715,18 @@ class LiveInferenceServer:
             self.clients.discard(session)
             session.close()
             logger.info(f"Client removed. Total clients: {len(self.clients)}")
+
+    async def drain(self, seconds: float) -> None:
+        """Tell every connection what is known already and close it properly, within ``seconds`` in all.
+
+        A client that does not read is left as it is. It delays neither the others nor the return.
+        """
+        # The last quarter is for closing.
+        self._stopping = asyncio.get_running_loop().time() + 0.75 * seconds
+        for session in self.clients:
+            session.finish(self._stopping)
+        if self._connections:
+            await asyncio.wait(self._connections, timeout=seconds)
 
     async def _receive(self, websocket: WebSocket, session: ViewerSession) -> None:
         """Carry out one connection's commands until it disconnects."""
@@ -740,14 +773,16 @@ class LiveInferenceServer:
         reason = str(error)
         if error.private and self.view != "operator":
             reason = "The server could not do this. Ask the operator for the reason."
-        command = error.command if isinstance(error.command, str) else None
+        command: str | None = None
+        if isinstance(error.command, str):
+            command = error.command
         return {"type": "refused", "command": command, "reason": reason}
 
     async def _handle_command(self, session: ViewerSession, data: dict[str, Any]) -> None:
         """Carry out one command. All but the last three change only this connection."""
         command = data.get("command")
         if not isinstance(command, str) or not command:
-            raise CommandRefusedError(command, "WebSocket payload requires a non-empty string 'command' field.")
+            raise CommandRefusedError(command, "WebSocket payload requires a non-empty string 'command' field.", private=False)
         if command == "follow":
             await self._follow(session, data)
         elif command == "pause":
@@ -759,12 +794,12 @@ class LiveInferenceServer:
         elif command == "seek":
             cursor = data.get("cursor")
             if type(cursor) is not int:
-                raise CommandRefusedError(command, f"seek requires an integer 'cursor', got {_json_kind(cursor)}.")
+                raise CommandRefusedError(command, f"seek requires an integer 'cursor', got {_json_kind(cursor)}.", private=False)
             session.seek(cursor)
         elif command == "speed":
             value = data.get("value")
             if isinstance(value, bool) or not isinstance(value, int | float) or not 0 < value <= MAX_SPEED:
-                raise CommandRefusedError(command, f"speed requires a positive number 'value' of at most {MAX_SPEED:g}.")
+                raise CommandRefusedError(command, f"speed requires a positive number 'value' of at most {MAX_SPEED:g}.", private=False)
             session.set_speed(float(value))
         elif command == "list_recordings":
             session.post(await asyncio.to_thread(self._recordings_message, data))
@@ -778,7 +813,7 @@ class LiveInferenceServer:
             logger.info(f"Auto checkpoint mode {'enabled' if self.auto_checkpoint_mode else 'disabled'}")
             await self._broadcast_to_clients({"type": "auto_checkpoint_mode", "enabled": self.auto_checkpoint_mode})
         else:
-            raise CommandRefusedError(command, f"Unknown WebSocket command {command!r}.")
+            raise CommandRefusedError(command, f"Unknown WebSocket command {command!r}.", private=False)
 
     # Sources
 
@@ -800,6 +835,7 @@ class LiveInferenceServer:
             "offers": self.viewed.offers(layout),
             "dependencies": self.viewed.dependencies,
             "retained_range": None if latest < first else {"first": first, "last": latest},
+            "ended": source.ended(),
         }
 
     def _first_source(self) -> tuple[Source, list[Message]] | None:
@@ -813,7 +849,7 @@ class LiveInferenceServer:
             source, history = self._open_training()
         except CommandRefusedError:
             return None
-        if source.ended() or (self.view != "operator" and source.world_id != self.watch_world):
+        if source.ended() is not None or (self.view != "operator" and source.world_id != self.watch_world):
             source.close()
             return None
         return source, history
@@ -877,16 +913,16 @@ class LiveInferenceServer:
         kind, world_id = data.get("kind"), data.get("world_id")
         if kind not in ("training", "checkpoint", "fresh_policy", "recording"):
             raise CommandRefusedError(
-                "follow", f"follow 'kind' must be training, checkpoint, fresh_policy or recording, got {json.dumps(kind)}."
+                "follow", f"follow 'kind' must be training, checkpoint, fresh_policy or recording, got {json.dumps(kind)}.", private=False
             )
         if not isinstance(world_id, str):
-            raise CommandRefusedError("follow", f"follow requires a 'world_id' string, got {_json_kind(world_id)}.")
+            raise CommandRefusedError("follow", f"follow requires a 'world_id' string, got {_json_kind(world_id)}.", private=False)
         if self.viewed is None:
-            raise CommandRefusedError("follow", "The viewer has not loaded a world yet.")
+            raise CommandRefusedError("follow", "The viewer has not loaded a world yet.", private=False)
         if self.view != "operator" and world_id != self.watch_world:
-            raise CommandRefusedError("follow", f"This view follows only world {self.watch_world!r}.")
+            raise CommandRefusedError("follow", f"This view follows only world {self.watch_world!r}.", private=False)
         if kind != "recording" and world_id not in self.world_roster.world_ids:
-            raise CommandRefusedError("follow", f"This run has no world {world_id!r}.")
+            raise CommandRefusedError("follow", f"This run has no world {world_id!r}.", private=False)
         history: list[Message] = []
         source: Source
         if kind == "training":
@@ -896,14 +932,10 @@ class LiveInferenceServer:
         else:
             served = self._play_kind()
             if kind != served:
-                raise CommandRefusedError(
-                    "follow",
-                    (
-                        "No save has been published yet. The viewer plays the fresh policy."
-                        if served == "fresh_policy"
-                        else "The viewer has loaded a save and no longer has the fresh policy."
-                    ),
-                )
+                reason = "The viewer has loaded a save and no longer has the fresh policy."
+                if served == "fresh_policy":
+                    reason = "No save has been published yet. The viewer plays the fresh policy."
+                raise CommandRefusedError("follow", reason, private=False)
             source = self._play_log(world_id)
         session.chosen = True
         session.follow(source, *history)
@@ -913,19 +945,19 @@ class LiveInferenceServer:
     def _follow_training(self, session: ViewerSession, world_id: str) -> tuple[TrainingSource, list[Message]]:
         source, history = self._open_training()
         assert self.source_db_path is not None
-        current, ended = source.world_id, source.ended()
+        current = source.world_id
         try:
             if current == world_id:
                 cancel_request(self.source_db_path)
                 return source, history
             if self.view != "operator":
-                raise CommandRefusedError("follow", f"Training does not show world {world_id!r} now.")
-            if ended:
-                raise CommandRefusedError("follow", f"Training has ended. Its feed shows world {current!r}.")
+                raise CommandRefusedError("follow", f"Training does not show world {world_id!r} now.", private=False)
+            if source.ended() is not None:
+                raise CommandRefusedError("follow", f"Training has ended. Its feed shows world {current!r}.", private=False)
             others = (client for client in self.clients if client is not session)
             if any(isinstance(client.source, TrainingSource) and client.source.source_id == source.source_id for client in others):
                 raise CommandRefusedError(
-                    "follow", f"Another connection is following world {current!r}. Training shows one world at a time."
+                    "follow", f"Another connection is following world {current!r}. Training shows one world at a time.", private=False
                 )
             # The trainer changes at its next batch. This connection sees the new source when it does.
             request_world(self.source_db_path, world_id)
@@ -987,11 +1019,8 @@ class LiveInferenceServer:
             population.rollout_hidden, population.last_selected_q_values = hidden, scores
             raise
 
-    def _begin_served_episode(self, lanes: Collection[int] | None = None) -> Message:
-        """Reset the viewer population once and return the ``episode_start`` message of the first shown world.
-
-        ``lanes`` are the worlds to show, by default the one this server watches.
-        """
+    def _begin_served_episode(self, lanes: Collection[int]) -> Message:
+        """Reset the viewer population once and return the ``episode_start`` message of the first of the shown ``lanes``."""
         if self.compiled_universe is None or self.env is None or self.population is None or self.curriculum is None:
             raise RuntimeError("Live inference requires initialized serving components")
         if self._served is not None:
@@ -1008,11 +1037,22 @@ class LiveInferenceServer:
         # Sync curriculum metrics to runtime registry
         population._sync_curriculum_metrics()
         episode_telemetry = self._build_agent_telemetry()
-        shown = tuple(sorted({self.world_roster.world_ids.index(self.watch_world)} if lanes is None else lanes))
+        shown = tuple(sorted(set(lanes)))
         epsilon_snapshot = self.evaluation_view.epsilon
         agents = episode_telemetry["agents"]
         env.requirement_observer = None
-        self._served = _ServedEpisode(policy_mode, max_steps, agents, os.urandom(16).hex(), shown, {lane: [] for lane in shown})
+        self._served = _ServedEpisode(
+            policy_mode=policy_mode,
+            max_steps=max_steps,
+            agents=agents,
+            attempt=os.urandom(16).hex(),
+            lanes=shown,
+            reward_rows={lane: [] for lane in shown},
+            captures={},
+            reasons={},
+            offers={},
+            steps=0,
+        )
 
         # Episode start with curriculum info and substrate metadata
         start = {
@@ -1131,7 +1171,9 @@ class LiveInferenceServer:
             updates.append((lane, update, record["layout"]))
 
         finished = set(served.reasons) == set(served.lanes)
-        measurements = measure_episode(env.level, env, self._endings(served, env)) if finished else None
+        measurements = None
+        if finished:
+            measurements = measure_episode(env.level, env, self._endings(served, env))
         messages = []
         for lane, update, layout in updates:
             if measurements is not None:
@@ -1158,7 +1200,9 @@ class LiveInferenceServer:
         endings = []
         for lane, (world_id, duration) in enumerate(zip(env.world_ids, env.step_counts.tolist(), strict=True)):
             events = env.events_for_lane(lane, steps=duration)
-            selected = events[-1]["terminal_id"] if events else None
+            selected = None
+            if events:
+                selected = events[-1]["terminal_id"]
             closure: CompletionReason
             if selected is not None:
                 closure = "authored_terminal"
@@ -1250,20 +1294,22 @@ class LiveInferenceServer:
         assert self.viewed is not None
         if type(episode) is not int or episode < 0:
             raise CommandRefusedError(
-                "follow", f"Following a recording requires a nonnegative integer 'episode', got {json.dumps(episode)}."
+                "follow", f"Following a recording requires a nonnegative integer 'episode', got {json.dumps(episode)}.", private=False
             )
         source = self._require_replay_source("follow")
         rows = read_scoped_recordings(source[0], run_id=self.source_run_id, lane=None)
         lanes = [row["lane"] for row in rows if row["episode_id"] == episode and json.loads(row["metadata_json"])["world_id"] == world_id]
         if len(lanes) != 1:
-            found = "no recording" if not lanes else f"{len(lanes)} recordings"
-            raise CommandRefusedError("follow", f"This run has {found} of episode {episode} in world {world_id!r}.")
+            found = "no recording"
+            if lanes:
+                found = f"{len(lanes)} recordings"
+            raise CommandRefusedError("follow", f"This run has {found} of episode {episode} in world {world_id!r}.", private=False)
         try:
             recording = self._replay_lane(source, lanes[0]).read_episode(episode)
         except UnsupportedRecordingFormatError as error:
             raise CommandRefusedError("follow", str(error), private=True) from None
         if recording is None:
-            raise CommandRefusedError("follow", f"The recording of episode {episode} in world {world_id!r} could not be verified.")
+            raise CommandRefusedError("follow", f"The recording of episode {episode} in {world_id!r} could not be verified.", private=False)
         recorded, served = recording["metadata"]["substrate"], self.viewed.substrate
         if recorded != served:
             raise CommandRefusedError(
@@ -1298,7 +1344,7 @@ class LiveInferenceServer:
             raise CommandRefusedError(command, str(exc), private=True) from None
         except (OSError, ValueError) as exc:
             logger.warning("Could not list selected recordings: %s", exc)
-            raise CommandRefusedError(command, "Selected recording history could not be verified") from None
+            raise CommandRefusedError(command, "Selected recording history could not be verified", private=False) from None
         recordings.sort(key=lambda row: (-row["episode_id"], row["lane"]))
         return {"type": "recordings_list", "recordings": recordings[: filters["limit"]]}
 

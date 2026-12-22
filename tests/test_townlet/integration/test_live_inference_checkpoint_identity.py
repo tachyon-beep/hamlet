@@ -460,7 +460,7 @@ def _serve_headless_policy(pipe, args, *, connection):
         server.started = True
 
     with connection, patch.object(uvicorn.Server, "serve", serve):
-        serve_live_viewer(*args, on_ready=lambda port: None)
+        serve_live_viewer(*args, on_ready=lambda port, drain: None)
 
 
 @pytest.mark.usefixtures("preserve_training_process_state")
@@ -612,7 +612,18 @@ def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path
 
     def serve():
         serve_live_viewer(
-            tmp_path / "ckpts", SOURCE_PACK, LEVEL, 1, 8766, db_path, "127.0.0.1", (), None, "operator", None, on_ready=lambda port: None
+            tmp_path / "ckpts",
+            SOURCE_PACK,
+            LEVEL,
+            1,
+            8766,
+            db_path,
+            "127.0.0.1",
+            (),
+            None,
+            "operator",
+            None,
+            on_ready=lambda port, drain: None,
         )
 
     # Control leg: serve() completes normally WITH a successful startup — no shutdown.
