@@ -12,7 +12,8 @@
         :data-decision="row.tick"
         :class="{ withdrawn: row.status === 'withdrawn' }"
       >
-        <span class="tick">Episode {{ row.episode }} · tick {{ row.tick }}</span>
+        <span class="tick">Episode {{ row.episode }} · tick {{ row.tick }}<template v-if="row.stage !== null">
+          · practice stage {{ row.stage }}</template></span>
         <b>{{ row.action === null ? 'Action not supplied' : actionLabels[row.action] ?? `Action ${row.action}` }}</b>
         <span v-if="row.resolution?.resolved">→ {{ affordanceLabel(row.resolution.resolved, presentation) }}</span>
         <span class="paid">{{ formatNumber(row.delivered) }}</span>

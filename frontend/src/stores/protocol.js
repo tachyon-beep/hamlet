@@ -11,14 +11,18 @@
  *   retained_range: { first, last } | null                    for a recording, its first and last frame
  *   worlds: [world_id]                                        the worlds this connection can follow
  *   playback: { paused, speed }                               the state of this connection
+ *   ended: null | 'complete' | 'unknown'                      see SOURCE_ENDINGS. A recording is always complete.
  * state_update  one decision.
  *   decision: { run_id, level, world_id, world_episode, actor, tick, attempt, status, optimizer_updates, stage }
+ *                                                             stage: the author's name, or null
  *   entry: { observation: [{ name, value }], action_masks, q_values, epsilon, position }
  *                                                             what the actor had when it chose
  *   successor: { observation: [{ name, value }], action_masks, position }
  *                                                             what the choice led to
  *   position: number[] | null                                 at any rank, with or without a map
- *   resolution: { attempted, resolved: name | null, fell_through: [{ offer, reason: string | null }] }
+ *   resolution: { attempted: 'INTERACT' | null, resolved: name | null,
+ *                 fell_through: [{ offer, reason: string | null }] | null }
+ *                                                             null: the source or the view does not say
  *   offers: [{ name, available, occupied_ticks, arrivals, interaction_ticks, interruptions, completions }]
  *   totals: { provisional, accepted, retained }               delivered payment of the followed world in its
  *                                                             current episode. Each decision counts once, in one of them.
@@ -27,10 +31,13 @@
  *   cumulative_reward, *_reward components, reward_inputs, checkpoint_episode, total_episodes,
  *   and for a recording episode_id and replay_metadata.
  * status        an attempt changed standing. Applies to its decisions from first_cursor to last_cursor.
- *   totals: as above, recomputed for the new standing
+ *   totals: as above, recomputed for the new standing. Null cursors and totals: the attempt was withdrawn
+ *   before this connection began.
  * episode_start, episode_end  name their source_id.
  * gap           decisions this connection will not receive.
  * refused       a command the server did not carry out.
+ *
+ * A server that stops closes the connection with one of STOP_CODES.
  */
 export const VIEWER_PROTOCOL = '6.0.0'
 
@@ -48,10 +55,19 @@ export const STANDINGS = {
   withdrawn: 'Withdrawn. It counts towards no total.',
 }
 
+/** Why no further decision will come. Neither changes the standing of a decision already received. */
+export const SOURCE_ENDINGS = {
+  complete: 'Complete. No further decision will come.',
+  unknown: 'The trainer stopped without saying how its work ended. The next launch settles whether that work is kept.',
+}
+
+/** WebSocket close codes of a server that is going away or restarting. */
+export const STOP_CODES = [1001, 1012]
+
 /** Fields without which a message cannot be placed. */
 export const REQUIRED_FIELDS = {
   source: ['source_id', 'kind', 'run_id', 'level', 'world_id', 'lane', 'view', 'withheld', 'offers', 'dependencies', 'retained_range', 'worlds',
-    'playback'],
+    'playback', 'ended'],
   state_update: ['source_id', 'cursor', 'latest_cursor', 'decision'],
   status: ['source_id', 'attempt', 'status', 'first_cursor', 'last_cursor', 'totals'],
   gap: ['source_id', 'first_cursor', 'last_cursor', 'reason'],

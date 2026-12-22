@@ -1,5 +1,6 @@
 <template>
-  <dl class="ledger">
+  <p v-if="!supplied" class="ledger">This view does not supply the parts of the payment.</p>
+  <dl v-else class="ledger">
     <div v-for="row in contributions" :key="row.name">
       <dt>{{ row.name }}</dt>
       <dd :title="String(row.value)">
@@ -24,6 +25,7 @@ const contributions = computed(() => [
   { name: 'Adjustment', value: props.ledger.adjustment },
   { name: 'Rounding', value: props.ledger.rounding },
 ])
+const supplied = computed(() => contributions.value.every(row => Number.isFinite(row.value)))
 // The centre is zero. Bars compare signed magnitudes within this ledger.
 const scale = computed(() => Math.max(...contributions.value.map(row => Math.abs(row.value))))
 </script>

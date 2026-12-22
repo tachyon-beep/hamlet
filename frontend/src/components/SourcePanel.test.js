@@ -4,7 +4,7 @@ import SourcePanel from './SourcePanel.vue'
 import { frame, source } from '../stores/fixtures'
 
 const panel = props => mount(SourcePanel, { props: {
-  source: source(), frame: null, standing: null, gaps: [], paused: false, totals: null, ...props,
+  source: source(), connected: true, frame: null, standing: null, gaps: [], paused: false, totals: null, ...props,
 } })
 
 it('says something is withheld from the view without naming it', () => {
@@ -14,11 +14,30 @@ it('says something is withheld from the view without naming it', () => {
 })
 
 it('states the decision, how far behind it was and its standing', () => {
-  const wrapper = panel({ frame: frame(3, { cursor: 40, latest_cursor: 52, decision: { stage: 1 } }), standing: 'accepted' })
+  const wrapper = panel({ frame: frame(3, { cursor: 40, latest_cursor: 52, decision: { stage: 'far' } }), standing: 'accepted' })
   expect(wrapper.get('[data-decision-identity]').text()).toContain('Episode 4 · actor 0 · tick 3')
-  expect(wrapper.get('[data-decision-identity]').text()).toContain('practice stage 1')
+  expect(wrapper.get('[data-decision-identity]').text()).toContain('practice stage far')
   expect(wrapper.get('[data-cursor]').text()).toBe('Decision 40 · 12 behind the latest when it was sent')
   expect(wrapper.get('[data-standing]').text()).toContain('Accepted')
+})
+
+it('says why a source has ended, never as withdrawn, and says nothing while it goes on', () => {
+  const ending = (ended, props = {}) => panel({ source: source({ ended }), frame: frame(3), standing: 'observed', ...props })
+  expect(ending(null).find('[data-ended]').exists()).toBe(false)
+  expect(ending('complete').get('[data-ended]').text()).toBe('Complete. No further decision will come.')
+  expect(ending('unknown').get('[data-ended]').text()).toBe(
+    'The trainer stopped without saying how its work ended. The next launch settles whether that work is kept.'
+  )
+  for (const ended of ['complete', 'unknown']) {
+    expect(ending(ended).text()).not.toMatch(/withdrawn/i)
+    expect(ending(ended).get('[data-standing]').text()).toContain('Observed')
+  }
+})
+
+it('offers no command when no server is there to take it', () => {
+  const wrapper = panel({ source: source({ ended: 'complete' }), connected: false })
+  expect(wrapper.findAll('form, button')).toEqual([])
+  expect(wrapper.get('[data-source-identity]').text()).toContain('world w0')
 })
 
 it('reports the three totals separately', () => {

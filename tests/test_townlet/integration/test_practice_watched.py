@@ -156,7 +156,7 @@ def test_a_watched_and_recorded_practice_run_is_the_run_nobody_watched(quick: Pa
     recorded = _recorded(root)
     assert _shown(messages) == _paid(recorded) and sorted(recorded) == list(range(EPISODES))
     assert not [message for message in messages if message["type"] == "gap"]
-    stages = {batch["batch_episode"]: ("near", "far").index(batch["practice"]["stage"]) for batch in _batches(root)}
+    stages = {batch["batch_episode"]: batch["practice"]["stage"] for batch in _batches(root)}
     assert {(m["decision"]["world_episode"] - 1, m["decision"]["stage"]) for m in messages if m["type"] == "state_update"} == set(
         stages.items()
     )

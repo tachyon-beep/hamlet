@@ -25,6 +25,13 @@ describe('ReplayPanel', () => {
     expect(wrapper.emitted('list')).toHaveLength(1)
   })
 
+  it('shows a dash where the view leaves out why an episode was recorded', () => {
+    const { recording_reason, ...row } = ROWS[0]
+    const lines = mountPanel({ recordings: [row, ROWS[1]], listed: true }).findAll('[data-recording]')
+    const reasons = lines.map(line => line.findAll('td')[6].text())
+    expect(reasons).toEqual(['—', 'periodic'])
+  })
+
   it('says when the run has no recordings', () => {
     expect(mountPanel({ listed: true }).text()).toContain('no recordings')
     expect(mountPanel().text()).not.toContain('no recordings')

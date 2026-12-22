@@ -7,6 +7,7 @@
         {{ source.level }} · world {{ source.world_id }}<span v-if="source.lane !== null"> · lane {{ source.lane }}</span>
         <span class="run" :title="source.run_id">run {{ source.run_id }}</span>
       </p>
+      <p v-if="source.ended !== null" data-ended>{{ SOURCE_ENDINGS[source.ended] ?? source.ended }}</p>
       <p v-if="source.withheld" data-withheld>Some readings are withheld from this {{ source.view }} view.</p>
       <template v-if="frame">
         <p data-decision-identity>
@@ -25,18 +26,18 @@
       </p>
 
       <!-- A recording has its own controls in the replay panel. -->
-      <div v-if="source.kind !== 'recording'" class="controls" role="group" aria-label="View controls">
+      <div v-if="connected && source.kind !== 'recording'" class="controls" role="group" aria-label="View controls">
         <button v-if="!paused" data-action="pause" @click="emit('pause')">Pause view</button>
         <button v-else data-action="resume" @click="emit('resume')">Resume</button>
         <button data-action="step" :disabled="!paused" @click="emit('step')">Step one decision</button>
       </div>
-      <form class="controls" @submit.prevent="emit('seek', cursor)">
+      <form v-if="connected" class="controls" @submit.prevent="emit('seek', cursor)">
         <label>Decision <input v-model.number="cursor" type="number" required data-input="cursor" /></label>
         <button data-action="seek">Go</button>
       </form>
     </template>
 
-    <form v-if="source" class="controls" @submit.prevent="emit('follow', { kind, world_id: world })">
+    <form v-if="source && connected" class="controls" @submit.prevent="emit('follow', { kind, world_id: world })">
       <label>
         Follow
         <select v-model="kind" data-input="kind">
@@ -65,13 +66,15 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { SOURCE_KINDS, STANDINGS } from '../stores/protocol'
+import { SOURCE_ENDINGS, SOURCE_KINDS, STANDINGS } from '../stores/protocol'
 import { formatNumber } from '../utils/formatting'
 
 const LIVE_KINDS = ['training', 'checkpoint', 'fresh_policy']
 
 const props = defineProps({
   source: { type: [Object, null], required: true },
+  // Whether a server is there to take a command.
+  connected: { type: Boolean, required: true },
   frame: { type: [Object, null], required: true },
   // The displayed attempt's present standing, which a later status message can change.
   standing: { type: [String, null], required: true },

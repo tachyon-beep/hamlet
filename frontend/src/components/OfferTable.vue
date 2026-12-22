@@ -2,7 +2,7 @@
   <!-- Every deployed offer, visited or not. Each count is its own column. -->
   <section class="offers" aria-labelledby="offers-heading">
     <h3 id="offers-heading">Offers</h3>
-    <p v-if="!offers.length" class="note">This source reports no deployed offer.</p>
+    <p v-if="!rows.length" class="note">No offer reported.</p>
     <div v-else class="scroll">
       <table>
         <thead>
@@ -24,7 +24,7 @@
         </tbody>
       </table>
     </div>
-    <p v-if="offers.length" class="note">An open offer can still refuse. Its own requirement is checked when the choice resolves.</p>
+    <p v-if="rows.length" class="note">An open offer can still refuse. Its own requirement is checked when the choice resolves.</p>
   </section>
 </template>
 
@@ -35,7 +35,7 @@ import { affordanceColor, affordanceGlyph, affordanceLabel, formatCoordinates } 
 const COUNTS = ['occupied_ticks', 'arrivals', 'interaction_ticks', 'interruptions', 'completions']
 
 const props = defineProps({
-  // The deployed offers, from `source`.
+  // The deployed offers, from `source`. A restricted view can leave them out and still report some readings.
   offers: { type: Array, required: true },
   // Their readings at the displayed decision, from `state_update`.
   readings: { type: Array, required: true },
@@ -48,14 +48,16 @@ const AVAILABLE = new Map([[true, 'Open'], [false, 'Closed']])
 
 const rows = computed(() => {
   const byName = new Map(props.readings.map(reading => [reading.name, reading]))
-  return props.offers.map(offer => {
+  const listed = new Set(props.offers.map(offer => offer.name))
+  const unlisted = props.readings.filter(reading => !listed.has(reading.name)).map(({ name }) => ({ name }))
+  return [...props.offers, ...unlisted].map(offer => {
     const reading = byName.get(offer.name)
     return {
       name: offer.name,
       label: offer.label ?? affordanceLabel(offer.name, props.presentation),
       glyph: affordanceGlyph(offer.name, props.presentation, null),
       color: affordanceColor(offer.name, props.presentation),
-      position: formatCoordinates(offer.coordinates),
+      position: listed.has(offer.name) ? formatCoordinates(offer.coordinates) : 'Not supplied',
       available: AVAILABLE.get(reading?.available) ?? 'Not supplied',
       counts: reading ?? {},
       target: offer.name === props.resolved,

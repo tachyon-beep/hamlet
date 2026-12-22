@@ -38,16 +38,28 @@ it('shows signed scores, legality and exploration without a confidence or a favo
 
 it('names the second offer when the first refused', () => {
   const wrapper = panel({ action: 2, resolution: {
-    attempted: 'Gate', resolved: 'Bell', fell_through: [{ offer: 'Gate', reason: 'item.key > 0' }],
+    attempted: 'INTERACT', resolved: 'Bell', fell_through: [{ offer: 'Gate', reason: 'item.key > 0' }],
   } })
   expect(wrapper.get('[data-resolved]').text()).toBe('Target used: Bell')
   expect(wrapper.get('[data-fell-through]').text()).toContain('Gate was open and refused. Reason: item.key > 0')
 })
 
 it('says a reason is withheld instead of leaving it out', () => {
-  const wrapper = panel({ resolution: { attempted: 'Gate', resolved: null, fell_through: [{ offer: 'Gate', reason: null }] } })
+  const wrapper = panel({ resolution: { attempted: 'INTERACT', resolved: null, fell_through: [{ offer: 'Gate', reason: null }] } })
   expect(wrapper.get('[data-fell-through]').text()).toContain('The reason is withheld from this view.')
   expect(wrapper.get('[data-resolved]').text()).toBe('No offer was used.')
+})
+
+it('says refusals were not recorded, which differs from none', async () => {
+  const wrapper = panel({ resolution: { attempted: 'INTERACT', resolved: 'Bell', fell_through: null } })
+  expect(wrapper.get('[data-unrecorded]').text()).toBe('It is not reported which offers refused.')
+  await wrapper.setProps({ resolution: { attempted: 'INTERACT', resolved: 'Bell', fell_through: [] } })
+  expect(wrapper.find('[data-unrecorded]').exists()).toBe(false)
+})
+
+it('shows a dash without a tooltip for a score that is not a number', () => {
+  const cell = row(panel({ entry: entry([true, true, true], [null, 2, 3]) }), 0).findAll('td')[0]
+  expect([cell.text(), cell.attributes('title')]).toEqual(['—', undefined])
 })
 
 it('says a reading was not supplied instead of assuming one', () => {

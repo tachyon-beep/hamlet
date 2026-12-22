@@ -147,7 +147,7 @@ Each decision is one `state_update`. This one comes from a recording and is shor
     "run_id": "run-…", "level": "L1_full_observability", "world_id": "w0", "world_episode": 101, "actor": 0, "tick": 25,
     "attempt": "9f3c…", "status": "retained",
     "optimizer_updates": null,   // the learner updates behind the choice
-    "stage": 2
+    "stage": null                // the practice stage's name, on a level that declares practice
   },
   "entry": {                     // what the agent had when it chose
     "observation": null, "action_masks": [true, true, true, false, false],
@@ -171,7 +171,7 @@ Each decision is one `state_update`. This one comes from a recording and is shor
 
 In training and policy play, `observation` is a list of `{name, value}` and `fell_through` is a list of
 `{offer, reason}`. Recording format 10 holds neither, nor occupancy, arrivals or the learner
-updates. Those fields are `null`, which means not recorded.
+updates. Those fields are `null`, which means not recorded. A participant's `fell_through` is always `null`.
 
 `offers` counts since the start of the world's episode. `totals` holds the episode's delivered payment once,
 under its present standing. `reward` and `cumulative_total_reward` are what the brain received.

@@ -138,6 +138,13 @@ set these rules. Component tests with synthetic protocol messages cover them. Th
   reading or count.
 * **Sources.** A change of source clears every history. Messages still arriving
   from the source that was left are ignored.
+* **Endings.** An ended source is called complete, or says that the trainer stopped
+  without saying how its work ended. Neither changes the standing of a decision. If the
+  server then closes with code 1001 or 1012, the page keeps the last evidence, removes
+  its controls and does not reconnect. Any other close is retried ten times and then
+  reported.
+* **Stages.** An operator sees the name of the practice stage each decision was collected
+  in, on the decision and in the log. Levels without practice show none. A participant's page never mentions a stage.
 * **Colours.** The viewer and the [video renderer](../../src/townlet/recording/video_renderer.py)
   take an affordance's colour from the declared
   [presentation](../config-schemas/presentation.md) or draw a neutral marker. An

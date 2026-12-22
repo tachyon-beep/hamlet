@@ -206,6 +206,8 @@ class PlayLog:
         self.kind, self.source_id, self.world_id, self.lane = kind, source_id, world_id, lane
         #: Set when another model takes over. Its followers move to the new source.
         self.superseded = False
+        #: Set when the server stops, which is the end of its play.
+        self.stopped = False
         self._play = play
         self._limit = limit
         self._frames: deque[tuple[bytes, Layout]] = deque()
@@ -250,7 +252,7 @@ class PlayLog:
         await self._play(self, cursor)
 
     def ended(self) -> SourceEnd | None:
-        return "complete" if self.superseded else None
+        return "complete" if self.superseded or self.stopped else None
 
     def notices(self, seen: int, cursor: int) -> tuple[int, list[Message]]:
         due = [(number, message) for number, position, message in self._notices if number > seen and position <= cursor]
@@ -357,7 +359,7 @@ class RecordingSource:
                 "attempt": self._attempt,
                 "status": self._status,
                 "optimizer_updates": None,
-                "stage": metadata["curriculum_stage"],
+                "stage": self._level.stage_name(metadata["curriculum_stage"]),
             },
             "entry": {
                 "observation": None,
@@ -576,6 +578,10 @@ class ViewerSession:
         """Send what is left. Only training is played out: a recording and a saved policy can be watched again."""
         await self._flush()
         position, loop = self._position, asyncio.get_running_loop()
+        if position is not None and isinstance(position.source, PlayLog):
+            position.source.stopped = True
+            self._post_source()
+            await self._flush()
         if position is None or not isinstance(position.source, TrainingSource):
             return
         source = position.source

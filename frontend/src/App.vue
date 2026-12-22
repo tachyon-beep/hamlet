@@ -30,13 +30,13 @@
             :agent-age="store.agentAge"
           />
 
-          <RewardPanel v-if="isConnected" :transition="store.transition" />
+          <RewardPanel v-if="showing" :transition="store.transition" />
         </aside>
 
         <!-- Agent Behaviour (consolidated panel - centre left) -->
         <aside class="behavior-panel" aria-label="Agent behaviour">
           <AgentBehaviorPanel
-            v-if="store.isConnected"
+            v-if="showing"
             :action="store.lastAction"
             :action-labels="store.actionLabels"
             :entry="store.frame?.entry ?? null"
@@ -47,7 +47,7 @@
             :progress="store.viewerProgress"
           />
           <OfferTable
-            v-if="store.isConnected"
+            v-if="showing"
             :offers="store.source?.offers ?? []"
             :readings="store.frame?.offers ?? []"
             :resolved="store.frame?.resolution?.resolved ?? null"
@@ -59,7 +59,7 @@
       <div class="grid-container" role="region" aria-label="Simulation grid">
         <!-- Time of day is shown only when the frame contains a clock reading. -->
         <TimeOfDayBar
-          v-if="isConnected && store.temporalEnabled"
+          v-if="showing && store.temporalEnabled"
           :time-of-day="store.timeOfDay"
           :day-length="store.dayLength"
           :decision-tick="store.transition.events.decision_tick"
@@ -67,11 +67,16 @@
 
         <!-- ✅ Zoom control in bottom right (only when connected) -->
         <ZoomControl
-          v-if="isConnected"
+          v-if="showing"
           :zoom="store.gridZoom"
           @update:zoom="store.setZoom"
           class="zoom-control-position"
         />
+
+        <p v-if="store.serverStopped && !isConnecting && !connectionError" class="stopped" role="status" data-stopped>
+          The viewer's server has stopped. This is the last it sent.
+          <button @click="store.connect">Connect again</button>
+        </p>
 
         <!-- ✅ Show loading state while connecting -->
         <LoadingState
@@ -87,9 +92,9 @@
           @retry="store.connect"
         />
 
-        <!-- ✅ Show grid when connected -->
+        <!-- ✅ Show grid when connected, and the last one after the server stopped -->
         <div
-          v-else-if="isConnected"
+          v-else-if="showing"
           class="grid-wrapper"
           :style="{ transform: `scale(${store.gridZoom})` }"
         >
@@ -122,8 +127,9 @@
         <!-- ✅ Semantic HTML: aside for right panel (stats and visualizations) -->
         <aside class="right-panel" aria-label="Episode statistics and visualizations">
           <SourcePanel
-            v-if="store.isConnected"
+            v-if="showing"
             :source="store.source"
+            :connected="store.isConnected"
             :frame="store.frame"
             :standing="store.displayed?.status ?? store.decision?.status ?? null"
             :gaps="store.gaps"
@@ -152,18 +158,18 @@
             @dismiss-error="store.dismissError"
           />
           <EpisodeSummaries
-            v-if="store.isConnected"
+            v-if="showing"
             :summaries="store.visibleSummaries"
             :replay="store.sourceKind === 'recording'"
           />
           <DecisionLog
-            v-if="store.isConnected"
+            v-if="showing"
             :decisions="store.recentDecisions"
             :action-labels="store.actionLabels"
             :presentation="store.presentation"
           />
           <StatsPanel
-            v-if="store.isConnected && store.sourceKind !== 'recording'"
+            v-if="showing && store.sourceKind !== 'recording'"
             :current-episode="store.currentEpisode"
             :current-step="store.currentStep"
             :episode-history="store.episodeHistory"
@@ -171,7 +177,7 @@
           />
           <!-- Critical Event Log -->
           <CriticalEventLog
-            v-if="store.isConnected"
+            v-if="showing"
             :events="store.alerts"
             @clear="store.clearAlertLog"
           />
@@ -204,11 +210,15 @@ import ReplayPanel from './components/ReplayPanel.vue'
 
 const store = useSimulationStore()
 const isConnected = computed(() => store.isConnected)
+// What there is to look at: a live connection, or what a stopped server sent last.
+const showing = computed(() => store.isConnected || store.serverStopped)
 const isConnecting = computed(() => store.isConnecting)
 const connectionError = computed(() => store.connectionError)
 </script>
 
 <style scoped>
+.stopped { margin: 0 0 var(--spacing-md); text-align: center; }
+
 /* ✅ Refactored to use design tokens from variables.css */
 .app {
   width: 100%;

@@ -101,15 +101,16 @@ describe('episode facts and payment', () => {
     store.handleMessage(protocol.recording(10, { lane: 3 }))
     const at = index => ({
       ...frame, source_id: 'recorded', cursor: index, decision: protocol.decision(index), episode_id: 4, measurements,
+      completion_reason: index === 9 ? 'authored_terminal' : null, terminal_id: index === 9 ? 'saved' : null,
       offers: [protocol.offer('Desk', { interaction_ticks: 4, completions: 0 })],
       replay_metadata: {
-        ...payments, current_step: index, total_steps: 10, total_reward: 2, measurements,
+        ...payments, adjustment_reward: -3, current_step: index, total_steps: 10, total_reward: 2, measurements,
         completion_reason: 'authored_terminal', terminal_id: 'saved', live_transitions: 10, events: [event],
       },
     })
     store.handleMessage(at(9))
     expect(store.visibleSummaries[0].measurements).toEqual(measurements)
-    expect(store.visibleSummaries[0].ledger.adjustment).toBe(-1)
+    expect(store.visibleSummaries[0].ledger.adjustment).toBe(-3) // The episode's, not the last step's.
     expect(store.visibleSummaries[0].interactionTicks).toEqual([{ name: 'Desk', count: 4 }])
     expect(store.episodeHistory).toHaveLength(0)
     store.handleMessage(at(0))
@@ -135,6 +136,9 @@ describe('episode facts and payment', () => {
     const { attempt, ...unplaced } = frame.decision
     store.handleMessage({ ...frame, decision: unplaced })
     expect(store.connectionError.message).toContain('decision.attempt')
+    const { ended, ...endless } = protocol.source()
+    store.handleMessage(endless)
+    expect(store.connectionError.message).toContain('lacks ended')
     store.handleMessage(protocol.source({ playback: { paused: false } }))
     expect(store.connectionError.message).toContain('playback.speed')
   })

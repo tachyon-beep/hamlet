@@ -9,7 +9,8 @@ export const connected = (fields = {}) => message('connected', {
 
 export const source = (fields = {}) => message('source', {
   source_id: 'live', kind: 'training', run_id: 'run-a', level: 'L0', world_id: 'w0', lane: 0, view: 'operator',
-  withheld: false, offers: [], dependencies: [], retained_range: null, worlds: ['w0', 'w1', 'w2', 'w3'], playback: { paused: false, speed: 1 }, ...fields,
+  withheld: false, offers: [], dependencies: [], retained_range: null, worlds: ['w0', 'w1', 'w2', 'w3'],
+  playback: { paused: false, speed: 1 }, ended: null, ...fields,
 })
 
 export const decision = (tick, fields = {}) => ({
@@ -42,10 +43,23 @@ export const payments = {
   extrinsic_reward: 0, intrinsic_reward: 0, shaping_reward: 0, adjustment_reward: 0, composition_reward: 0,
 }
 
+/** The same decision as a participant receives it: no scores, terms, stage or refusals, and no field for some of them. */
+export function participantFrame(tick, fields = {}) {
+  const { decision: identity = {}, ...rest } = fields
+  const shown = frame(tick, {
+    decision: { optimizer_updates: null, stage: null, ...identity },
+    entry: { observation: [{ name: 'heat', value: 0.5 }], action_masks: [true, true], q_values: null, epsilon: null, position: null },
+    completion_reason: null, terminal_id: null, ...rest,
+  })
+  for (const name of ['reward_inputs', 'measurements', ...Object.keys(payments)]) delete shown[name]
+  return shown
+}
+
 /** A recording of `total` frames, positioned at `index`. */
 export function recordingFrame(index, total, fields = {}) {
   return frame(index, {
-    source_id: 'recorded', episode_id: 9, latest_cursor: total - 1,
+    source_id: 'recorded', episode_id: 9, latest_cursor: total - 1, terminal_id: null,
+    completion_reason: index + 1 === total ? 'cap' : null,
     decision: { world_episode: 9, status: 'retained' },
     replay_metadata: {
       ...payments, total_steps: total, current_step: index, completion_reason: 'cap', terminal_id: null,
@@ -56,5 +70,5 @@ export function recordingFrame(index, total, fields = {}) {
 }
 
 export const recording = (total, fields = {}) => source({
-  source_id: 'recorded', kind: 'recording', lane: 2, retained_range: { first: 0, last: total - 1 }, ...fields,
+  source_id: 'recorded', kind: 'recording', lane: 2, retained_range: { first: 0, last: total - 1 }, ended: 'complete', ...fields,
 })

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef, computed } from 'vue'
 import { criticalMargin, criticalNote, formatMeterValue, isMeterCritical, meterLabel } from '../utils/formatting'
-import { attemptKey, commands, messageFault } from './protocol'
+import { attemptKey, commands, messageFault, STOP_CODES } from './protocol'
 import { clearAlerts, makeRecord, remember, restate, trail } from './history'
 
 /** Fraction of the declared range inside a critical threshold that still reads as 'low'. */
@@ -30,6 +30,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   // ✅ Connection states for UI feedback
   const isConnecting = ref(false)
   const connectionError = ref(null)
+  // The server stopped after its source had ended. What it sent stays on screen.
+  const serverStopped = ref(false)
 
   // What this connection follows, as the last `source` message describes it.
   const source = shallowRef(null)
@@ -180,6 +182,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       console.log('WebSocket connected')
       isConnected.value = true
       isConnecting.value = false  // ✅ Stop loading state
+      serverStopped.value = false
       reconnectAttempts.value = 0
 
       // A new connection starts with no source. The server names one first.
@@ -187,10 +190,16 @@ export const useSimulationStore = defineStore('simulation', () => {
       clearHistory()
     }
 
-    ws.value.onclose = () => {
+    ws.value.onclose = ({ code }) => {
       console.log('WebSocket disconnected')
       isConnected.value = false
       isConnecting.value = false  // ✅ Stop loading state
+
+      // Nothing more was to come, so a server that stops now is no fault and need not be looked for.
+      if (!manualDisconnect.value && STOP_CODES.includes(code) && source.value && source.value.ended !== null) {
+        serverStopped.value = true
+        return
+      }
 
       // Only attempt reconnection if it wasn't a manual disconnect
       if (!manualDisconnect.value && reconnectAttempts.value < maxReconnectAttempts) {
@@ -302,7 +311,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       case 'status':
         if (message.source_id !== source.value?.source_id) break
         history.value = restate(history.value, message)
-        totals.value = message.totals
+        if (message.totals) totals.value = message.totals // An attempt from before this connection has none.
         break
 
       case 'gap':
@@ -371,16 +380,17 @@ export const useSimulationStore = defineStore('simulation', () => {
       measurements: message.measurements,
     }
     const metadata = message.replay_metadata
-    replaySummary.value = metadata && metadata.current_step + 1 === metadata.total_steps
+    // Shown for a recording, whose final frame carries its ending. A restricted view gets no metadata with it.
+    replaySummary.value = message.completion_reason
       ? {
           id: message.episode_id,
           episode: message.episode_id,
-          steps: metadata.live_transitions,
-          reason: metadata.completion_reason,
-          terminalId: metadata.terminal_id,
-          ledger: ledger(metadata, metadata.total_reward),
-          measurements: metadata.measurements,
-          events: metadata.events,
+          steps: metadata?.live_transitions ?? message.latest_cursor + 1,
+          reason: message.completion_reason,
+          terminalId: message.terminal_id,
+          ledger: ledger(metadata ?? message, metadata?.total_reward ?? message.cumulative_total_reward),
+          measurements: metadata?.measurements ?? null,
+          events: metadata?.events ?? [message.events].filter(events => events.matched.length),
           criticalMeters: criticalReadings(meters),
           interactionTicks: (message.offers ?? []).map(offer => ({ name: offer.name, count: offer.interaction_ticks })),
         }
@@ -495,6 +505,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     isConnected,
     isConnecting,
     connectionError,
+    serverStopped,
     connect,
     disconnect,
     handleMessage,
