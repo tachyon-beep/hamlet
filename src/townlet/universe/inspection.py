@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Any
+from itertools import chain
+from typing import Any, TypedDict
 
+from townlet.universe.behavior_check import _command_targets
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.source_map import SourceMap
+from townlet.world.expression.ast_nodes import Variable, walk_nodes
 
 
 def _origin(sources: SourceMap, key: str) -> dict[str, Any]:
@@ -264,3 +267,57 @@ def execution_lines(summary: dict[str, Any]) -> Iterator[str]:
             f"{write['rule']} → {write['target']} ({write['composition']} {write['expression']}){condition} "
             f"at {_location(write['origin'])} from {_location(write['rule_origin'])}"
         )
+
+
+class PossibleWriter(TypedDict):
+    """One declared way a variable can change. It says nothing about any tick that ran."""
+
+    variable: str
+    writer: str
+    kind: str
+
+
+def possible_writers(compiled: CompiledUniverse, name: str) -> list[PossibleWriter]:
+    """What the selected level's declarations could change, one row per variable and writer.
+
+    ``kind`` names the declaration: ``action``, ``affordance``, ``rule``, ``effect``, ``item``
+    (an item type's programs), ``sample`` (the variable is drawn) or ``formula`` (``writer`` is a
+    name the variable's own expression reads). Actions the level disables and affordances it does
+    not deploy are left out. Conditions are not evaluated, so a listed writer may never fire.
+    A write through a bound item keeps its authored ``item.<name>`` spelling.
+    """
+    level = compiled.get_level(name)
+    enabled = {action.name for action in level.action_metadata.actions if action.enabled}
+    deployed = set(level.settings.enabled_affordances)
+    schedule = level.transition_schedule
+    found: list[tuple[str, str, str]] = []
+
+    for write in schedule.action_write_program.writes:
+        if write.action_name in enabled:
+            found.append((write.variable_id, write.action_name, "action"))
+    for action, commands in level.interactions.custom_actions.items():
+        if action in enabled:
+            found.extend((target, action, "action") for target in _command_targets(commands))
+    for affordance, program in level.interactions.affordances.items():
+        if affordance in deployed:
+            stages = chain(program.on_start, program.per_tick, program.on_completion)
+            found.extend((target, affordance, "affordance") for target in _command_targets(stages))
+    found.extend((rule.variable_id, rule.rule_id, "rule") for rule in schedule.transition_rule_program.rules)
+    if (catalog := compiled.compiled_effect_catalog) is not None:
+        for effect in catalog.effects.values():
+            hooks = chain(effect.on_spawn, effect.on_tick, effect.on_despawn, effect.on_interrupt)
+            found.extend((target, effect.id, "effect") for target in _command_targets(hooks))
+    if level.interactions.items is not None:
+        for item in level.interactions.items.item_types:
+            found.extend((target, item.id, "item") for target in _command_targets(chain(*item.programs.values())))
+    if (profiles := compiled.compiled_vfs_profiles) is not None:
+        for profile in (profiles.global_profile, profiles.agent_profile):
+            if profile is None:
+                continue
+            for variable in profile.variables:
+                if variable.sample_site is not None:
+                    found.append((variable.name, variable.sample_site, "sample"))
+                if variable.ast is not None:
+                    reads = (node.name for node in walk_nodes((variable.ast,)) if isinstance(node, Variable))
+                    found.extend((variable.name, read, "formula") for read in reads)
+    return [{"variable": variable, "writer": writer, "kind": kind} for variable, writer, kind in dict.fromkeys(found)]

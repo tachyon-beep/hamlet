@@ -1,13 +1,11 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { criticalMargin, formatMeterValue, meterLabel } from '../utils/formatting'
+import { ref, shallowRef, computed } from 'vue'
+import { criticalMargin, criticalNote, formatMeterValue, isMeterCritical, meterLabel } from '../utils/formatting'
+import { attemptKey, commands, messageFault } from './protocol'
+import { clearAlerts, makeRecord, remember, restate, trail } from './history'
 
 /** Fraction of the declared range inside a critical threshold that still reads as 'low'. */
 const LOW_MARGIN = 0.1
-export const VIEWER_SCHEMA = '5.0.0'
-const versionedMessages = new Set([
-  'connected', 'model_loaded', 'episode_start', 'state_update', 'episode_end', 'replay_loaded', 'recordings_list',
-])
 
 function ledger(message, delivered) {
   return {
@@ -27,31 +25,55 @@ export const useSimulationStore = defineStore('simulation', () => {
   const reconnectAttempts = ref(0)
   const maxReconnectAttempts = 10
   const reconnectDelay = 3000 // ms
-  const mode = ref('inference') // 'inference' or 'training'
   const manualDisconnect = ref(false) // Track if user manually disconnected
 
   // ✅ Connection states for UI feedback
   const isConnecting = ref(false)
   const connectionError = ref(null)
 
-  // Server availability detection
-  const serverAvailability = ref({
-    inference: false,
-    training: false,
-    checked: false
-  })
+  // What this connection follows, as the last `source` message describes it.
+  const source = shallowRef(null)
+  const sourceKind = computed(() => source.value?.kind ?? null)
+  const watching = ref(null) // The last source that was not a recording, to return to.
+  // This connection's playback, as the server reports it. Null before the first source.
+  const paused = computed(() => source.value?.playback.paused ?? null)
+  const speed = computed(() => source.value?.playback.speed ?? null)
 
-  // Simulation state
-  const currentEpisode = ref(0)
-  const currentStep = ref(0)
-  const cumulativeReward = ref(0)
+  // The displayed decision, exactly as its state_update carried it.
+  const frame = shallowRef(null)
+  const history = shallowRef([])
+  const gaps = shallowRef([])
+  const totals = shallowRef(null) // The server's latest. A status message recomputes them.
+
+  const decision = computed(() => frame.value?.decision ?? null)
+  const displayed = computed(() => {
+    if (!frame.value) return null
+    const key = attemptKey(frame.value.decision)
+    return history.value.find(row => row.key === key) ?? null
+  })
+  // Decisions up to the displayed one, newest first.
+  const recentDecisions = computed(() =>
+    frame.value ? history.value.filter(row => row.cursor <= frame.value.cursor).reverse() : []
+  )
+  const agentTrail = computed(() => (displayed.value ? trail(history.value, displayed.value.key) : []))
+  const alerts = computed(() =>
+    history.value.filter(row => !row.alertsCleared).flatMap(row =>
+      row.alerts.map(alert => ({
+        ...alert,
+        id: `${row.key}/${alert.name}`,
+        cursor: row.cursor,
+        episode: row.episode,
+        tick: row.tick,
+        withdrawn: row.status === 'withdrawn',
+      }))
+    )
+  )
+
+  const currentEpisode = computed(() => decision.value?.world_episode ?? null)
+  const currentStep = computed(() => decision.value?.tick ?? null)
   const lastAction = ref(null)
 
-  const trainingMetrics = ref({
-    epsilon: 1.0,
-  })
-
-  // Checkpoint progress (for inference mode)
+  // Checkpoint progress (for checkpoint play)
   const checkpointEpisode = ref(0)
   const checkpointTotalEpisodes = ref(0)  // Default to 0, component handles divide-by-zero
   const autoCheckpointMode = ref(false)  // Auto-update to latest checkpoint after each episode
@@ -59,7 +81,6 @@ export const useSimulationStore = defineStore('simulation', () => {
   // Grid state
   const grid = ref(null)
   const agents = computed(() => grid.value?.agents ?? [])
-  const affordances = ref([])
   const gridZoom = ref(1.0) // Zoom level for grid scaling (0.5 - 2.0)
   const substrateMetadata = ref(null)
 
@@ -83,96 +104,60 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   const episodeSummaries = ref([])
   const replaySummary = ref(null)
-  const visibleSummaries = computed(() => serverMode.value === 'replay'
+  const visibleSummaries = computed(() => sourceKind.value === 'recording'
     ? (replaySummary.value ? [replaySummary.value] : [])
     : episodeSummaries.value.slice().reverse())
   let nextSummaryId = 0
 
-  // Replay screen. serverMode is the server's mode ('inference' or 'replay'); `mode` above is
-  // the connection mode and is reused on reconnect, so the two stay separate.
-  const serverMode = ref('inference')
+  // Recordings
   const recordings = ref([])  // recordings_list rows: run_id, lane, episode_id, metadata
   const recordingsListed = ref(false)
-  const replay = ref(null)  // { runId, lane, episodeId, totalSteps, currentStep, finished } while replaying
-  const replayPlaying = ref(false)
-  const viewerProgress = computed(() => {
-    if (serverMode.value === 'replay') {
-      // Replay steps are zero-based. Count the displayed frame, including a one-frame recording.
-      const step = replay.value?.currentStep
-      return { kind: 'replay', current: step == null ? null : step + 1, total: replay.value?.totalSteps }
+  // The followed recording: { runId, lane, episodeId, totalSteps, currentStep, finished }, or null.
+  const replay = computed(() => {
+    if (sourceKind.value !== 'recording') return null
+    const range = source.value.retained_range
+    const totalSteps = range ? range.last - range.first + 1 : null
+    const currentStep = frame.value && range ? frame.value.cursor - range.first : null
+    return {
+      runId: source.value.run_id,
+      lane: source.value.lane,
+      episodeId: frame.value?.episode_id ?? null,
+      tick: frame.value?.decision.tick ?? null,
+      totalSteps,
+      currentStep,
+      finished: currentStep !== null && currentStep + 1 === totalSteps,
     }
-    return { kind: 'checkpoint', current: checkpointEpisode.value, total: checkpointTotalEpisodes.value }
   })
-  const lastError = ref(null)  // { command, message } from the server's last error frame
+  const viewerProgress = computed(() => {
+    if (replay.value) {
+      // Count the displayed frame, including a one-frame recording.
+      const step = replay.value.currentStep
+      return { kind: 'recording', current: step === null ? null : step + 1, total: replay.value.totalSteps }
+    }
+    if (sourceKind.value === 'checkpoint') {
+      return { kind: 'checkpoint', current: checkpointEpisode.value, total: checkpointTotalEpisodes.value }
+    }
+    return null
+  })
+  const lastError = ref(null)  // { command, message } from the server's last refusal
 
-  // Q-values and affordance stats (for agent behavior panel)
   const actionLabels = ref({})  // Dynamic action labels (received at connection time)
-  const actionNames = ref({})  // Canonical action names (received at connection time); labels may be renamed
-  const qValues = ref([])  // Q-values for all actions (dynamic length based on action space)
-  const actionMasks = ref([])  // Which actions are valid (dynamic length)
-  const affordanceStats = ref([])  // Affordance interaction counts
 
   // Temporal mechanics state
   const dayLength = ref(null)
   const timeOfDay = ref(null)  // Clock phase at the decision, before the tick advances.
-  const interactionProgress = ref(0)  // Current interaction progress (0-1)
+  const interactionProgress = ref(null)  // Current interaction progress (0-1). Null when the source has none.
   const agentAge = ref(0)  // Agent age in steps
-  const lifetimeProgress = ref(0)  // Progress toward the episode step cap (0-1)
+  const capProgress = ref(null)  // Steps against the episode's step cap (0-1). Null when the source has no cap.
 
   // Reward tracking
-  const stepReward = ref(null)
   const transition = ref(null)
   const temporalEnabled = computed(() =>
     dayLength.value > 0 && timeOfDay.value !== null && transition.value?.events?.decision_tick != null
   )
 
-  // Computed
-  const averageDuration = computed(() => {
-    if (episodeHistory.value.length === 0) return 0
-    const sum = episodeHistory.value.reduce((acc, ep) => acc + ep.steps, 0)
-    return Math.round(sum / episodeHistory.value.length)
-  })
-
-  // Check which servers are available
-  async function checkServerAvailability() {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const host = window.location.hostname
-    const port = 8766  // Live inference server port
-
-    const checkEndpoint = (endpoint) => {
-      return new Promise((resolve) => {
-        const wsUrl = `${protocol}//${host}:${port}${endpoint}`
-        const testWs = new WebSocket(wsUrl)
-
-        const timeout = setTimeout(() => {
-          testWs.close()
-          resolve(false)
-        }, 2000) // 2 second timeout
-
-        testWs.onopen = () => {
-          clearTimeout(timeout)
-          testWs.close()
-          resolve(true)
-        }
-
-        testWs.onerror = () => {
-          clearTimeout(timeout)
-          resolve(false)
-        }
-      })
-    }
-
-    // Check both endpoints (they're the same in live_inference, but kept for compatibility)
-    serverAvailability.value.inference = await checkEndpoint('/ws')
-    serverAvailability.value.training = await checkEndpoint('/ws/training')
-    serverAvailability.value.checked = true
-
-    console.log('Server availability:', serverAvailability.value)
-  }
-
   // WebSocket connection
-  function connect(connectionMode = 'inference') {
-    mode.value = connectionMode
+  function connect() {
     manualDisconnect.value = false // User is connecting, not disconnecting
 
     // ✅ Set connecting state and clear previous errors
@@ -185,8 +170,7 @@ export const useSimulationStore = defineStore('simulation', () => {
 
     // Connect to live inference server on port 8766
     const port = 8766
-    const endpoint = '/ws'  // Both modes use same endpoint now
-    const wsUrl = `${protocol}//${host}:${port}${endpoint}`
+    const wsUrl = `${protocol}//${host}:${port}/ws`
 
     console.log(`Connecting to live inference server:`, wsUrl)
 
@@ -198,12 +182,9 @@ export const useSimulationStore = defineStore('simulation', () => {
       isConnecting.value = false  // ✅ Stop loading state
       reconnectAttempts.value = 0
 
-      // Clear ephemeral UI data on new connection
-      episodeSummaries.value = []
-      episodeHistory.value = []
-      replaySummary.value = null
-      transition.value = null
-      nextSummaryId = 0
+      // A new connection starts with no source. The server names one first.
+      source.value = null
+      clearHistory()
     }
 
     ws.value.onclose = () => {
@@ -216,7 +197,7 @@ export const useSimulationStore = defineStore('simulation', () => {
         reconnectAttempts.value++
         console.log(`Reconnecting... attempt ${reconnectAttempts.value}`)
         setTimeout(() => {
-          connect(mode.value)
+          connect()
         }, reconnectDelay)
       } else if (manualDisconnect.value) {
         console.log('Manual disconnect - not reconnecting')
@@ -237,7 +218,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       // ✅ Set error state for UI feedback
       connectionError.value = {
         title: 'Connection Failed',
-        message: `Could not connect to ${connectionMode} server. Please check if the backend server is running on port 8766.`
+        message: `Could not connect to the viewer server. Please check if the backend server is running on port 8766.`
       }
       isConnecting.value = false  // ✅ Stop loading state
     }
@@ -266,80 +247,88 @@ export const useSimulationStore = defineStore('simulation', () => {
     if (message.total_episodes !== undefined) checkpointTotalEpisodes.value = message.total_episodes
   }
 
+  /** Nothing seen from one source may be read as evidence about another. */
+  function clearHistory() {
+    history.value = []
+    gaps.value = []
+    frame.value = null
+    totals.value = null
+    transition.value = null
+    lastAction.value = null
+    grid.value = null
+    agentMeters.value = {}
+    timeOfDay.value = null
+    interactionProgress.value = null
+    agentAge.value = 0
+    capProgress.value = null
+    episodeSummaries.value = []
+    episodeHistory.value = []
+    replaySummary.value = null
+    nextSummaryId = 0
+  }
+
   function handleMessage(message) {
-    if (versionedMessages.has(message.type) && message.schema_version !== VIEWER_SCHEMA) {
+    const fault = messageFault(message)
+    if (fault) {
       disconnect()
       isConnected.value = false
-      connectionError.value = {
-        title: 'Unsupported viewer format',
-        message: `Expected ${VIEWER_SCHEMA}. Received ${message.schema_version ?? 'an unversioned message'}.`,
-      }
+      connectionError.value = { title: 'Unsupported viewer format', message: fault }
       return
-    }
-
-    // Handle substrate metadata (present in connected, episode_start, state_update)
-    if ('substrate' in message) {
-      substrateMetadata.value = message.substrate
-      if (message.type === 'connected') grid.value = null
     }
 
     switch (message.type) {
       case 'connected':
-        serverMode.value = message.mode
-        lastError.value = null
-        if (message.mode === 'replay') {
-          // Another viewer is replaying; its frames name the episode.
-          replay.value = { runId: null, lane: null, episodeId: null, totalSteps: null, currentStep: null, finished: false }
-        } else {
-          replay.value = null
-          // Live inference plays as soon as a viewer connects (no manual play button).
-          sendCommand('play')
-        }
-        // Capture dynamic action labels (static for session)
-        if (message.action_names) {
-          actionNames.value = message.action_names
-        }
-        if (message.action_labels) {
-          actionLabels.value = message.action_labels
-        }
-        updateCheckpoint(message)
-        if (message.epsilon !== undefined) {
-          trainingMetrics.value.epsilon = message.epsilon
-        }
-        if (message.auto_checkpoint_mode !== undefined) {
-          autoCheckpointMode.value = message.auto_checkpoint_mode
-        }
-        // Observer metadata comes from the selected pack.
+        // The selected pack's static description. It outlives a change of source.
+        actionLabels.value = message.action_labels
         dayLength.value = message.day_length
-        meterMetadata.value = Array.isArray(message.meters) ? message.meters : []
-        presentation.value = message.presentation ?? null
+        meterMetadata.value = message.meters
+        presentation.value = message.presentation
+        if ('substrate' in message) substrateMetadata.value = message.substrate
+        if (message.auto_checkpoint_mode !== undefined) autoCheckpointMode.value = message.auto_checkpoint_mode
+        updateCheckpoint(message)
         break
 
-      case 'episode_start':
-        console.log(`[EPISODE_START] Episode ${message.episode} starting`)
-        currentEpisode.value = message.episode
-        currentStep.value = 0
-        cumulativeReward.value = 0
-        lastAction.value = null
-        transition.value = null
-        stepReward.value = null
-        if (message.epsilon !== undefined) {
-          trainingMetrics.value.epsilon = message.epsilon
-        }
-        updateCheckpoint(message)
-        console.log(`Episode ${message.episode} started`)
+      case 'source':
+        if (message.source_id !== source.value?.source_id) clearHistory()
+        source.value = message
+        if (message.kind !== 'recording') watching.value = { kind: message.kind, world_id: message.world_id }
         break
 
       case 'state_update':
-        updateState(message)
-        if (message.replay_metadata && replay.value) {
-          replay.value = {
-            ...replay.value,
-            episodeId: message.episode_id,
-            totalSteps: message.replay_metadata.total_steps,
-            currentStep: message.replay_metadata.current_step,
-          }
-        }
+        // A frame already in flight when the source changed belongs to the source that was left.
+        if (message.source_id === source.value?.source_id) updateState(message)
+        break
+
+      case 'status':
+        if (message.source_id !== source.value?.source_id) break
+        history.value = restate(history.value, message)
+        totals.value = message.totals
+        break
+
+      case 'gap':
+        if (message.source_id !== source.value?.source_id) break
+        gaps.value = [...gaps.value, { first: message.first_cursor, last: message.last_cursor, reason: message.reason }].slice(-20)
+        break
+
+      case 'refused':
+        lastError.value = { command: message.command, message: message.reason }
+        break
+
+      case 'episode_start':
+        if (message.source_id === source.value?.source_id) updateCheckpoint(message)
+        break
+
+      case 'episode_end':
+        if (message.source_id === source.value?.source_id) handleEpisodeEnd(message)
+        break
+
+      case 'model_loaded':
+        if (message.episode !== undefined) checkpointEpisode.value = message.episode
+        if (message.total_episodes !== undefined) checkpointTotalEpisodes.value = message.total_episodes
+        break
+
+      case 'auto_checkpoint_mode':
+        autoCheckpointMode.value = message.enabled
         break
 
       case 'recordings_list':
@@ -348,100 +337,28 @@ export const useSimulationStore = defineStore('simulation', () => {
         lastError.value = null
         break
 
-      case 'replay_loaded':
-        serverMode.value = 'replay'
-        transition.value = null
-        replaySummary.value = null
-        replay.value = {
-          runId: message.run_id,
-          lane: message.lane,
-          episodeId: message.episode_id,
-          totalSteps: message.total_steps,
-          currentStep: 0,
-          finished: false,
-        }
-        replayPlaying.value = false
-        lastError.value = null
-        break
-
-      case 'replay_finished':
-        replayPlaying.value = false
-        if (replay.value) replay.value = { ...replay.value, finished: true }
-        break
-
-      case 'mode_changed':
-        serverMode.value = message.mode
-        if (message.mode !== 'replay') {
-          transition.value = null
-          replaySummary.value = null
-          replay.value = null
-          replayPlaying.value = false
-          updateCheckpoint(message)
-        }
-        break
-
-      case 'episode_end':
-        handleEpisodeEnd(message)
-        break
-
-      case 'model_loaded':
-        console.log(`Model loaded: ${message.model}`)
-        // Handle checkpoint progress update
-        if (message.episode !== undefined) {
-          checkpointEpisode.value = message.episode
-        }
-        if (message.total_episodes !== undefined) {
-          checkpointTotalEpisodes.value = message.total_episodes
-        }
-        if (message.epsilon !== undefined) {
-          trainingMetrics.value.epsilon = message.epsilon
-        }
-        break
-
-      case 'auto_checkpoint_mode':
-        autoCheckpointMode.value = message.enabled
-        console.log(`Auto checkpoint mode ${message.enabled ? 'enabled' : 'disabled'}`)
-        break
-
-      case 'error':
-        console.error('Server error:', message.message)
-        lastError.value = { command: message.command ?? null, message: message.message }
-        break
-
       default:
         console.warn('Unhandled message type:', message.type, message)
     }
   }
 
   function updateState(message) {
-    currentStep.value = message.step
-    cumulativeReward.value = message.cumulative_reward
+    const meters = message.agent_meters?.agent_0?.meters ?? {}
+    history.value = remember(history.value, makeRecord(message, criticalAlerts(meters)))
+    frame.value = message
+    totals.value = message.totals ?? null
 
-    grid.value = message.grid
-    affordances.value = message.grid ? message.grid.affordances : message.affordances
-    lastAction.value = message.last_action
-    agentMeters.value = message.agent_meters
+    if ('substrate' in message) substrateMetadata.value = message.substrate
+    grid.value = message.grid ?? null
+    lastAction.value = message.last_action ?? null
+    agentMeters.value = message.agent_meters ?? {}
 
-    // Handle Q-values and affordance stats (agent behavior panel)
-    if (message.q_values) {
-      console.log('[DEBUG Q-VALUES] Received:', message.q_values, 'Type:', typeof message.q_values, 'Length:', message.q_values.length)
-      console.log('[DEBUG Q-VALUES] First 3 elements:', message.q_values.slice(0, 3))
-      qValues.value = message.q_values
-    }
-    if (message.action_masks) {
-      actionMasks.value = message.action_masks
-    }
-    if (message.affordance_stats) {
-      affordanceStats.value = message.affordance_stats
-    }
-
-    // Live and replay share one telemetry shape. Null marks unavailable data.
+    // Null marks a reading the source does not have.
     const temporal = message.temporal
     timeOfDay.value = temporal?.time_of_day ?? null
     interactionProgress.value = temporal?.interaction_progress ?? null
     agentAge.value = temporal?.agent_age ?? 0
-    lifetimeProgress.value = temporal?.lifetime_progress ?? null
-    stepReward.value = message.step_reward
+    capProgress.value = temporal?.lifetime_progress ?? null
     transition.value = {
       metric: message.reward_metric,
       selected: message.step_reward,
@@ -451,33 +368,41 @@ export const useSimulationStore = defineStore('simulation', () => {
       events: message.events,
       interaction: message.interaction,
       inputs: message.reward_inputs,
-      successorMask: message.successor_action_masks,
       measurements: message.measurements,
     }
-    if (message.mode === 'replay') {
-      const metadata = message.replay_metadata
-      replaySummary.value = metadata && metadata.current_step + 1 === metadata.total_steps
-        ? {
-            id: message.episode_id,
-            episode: message.episode_id,
-            steps: metadata.live_transitions,
-            reason: metadata.completion_reason,
-            terminalId: metadata.terminal_id,
-            ledger: ledger(metadata, metadata.total_reward),
-            measurements: metadata.measurements,
-            events: metadata.events,
-            criticalMeters: criticalReadings(message.agent_meters.agent_0.meters),
-            topAffordances: message.affordance_stats.slice(0, 5),
-          }
-        : null
-    }
+    const metadata = message.replay_metadata
+    replaySummary.value = metadata && metadata.current_step + 1 === metadata.total_steps
+      ? {
+          id: message.episode_id,
+          episode: message.episode_id,
+          steps: metadata.live_transitions,
+          reason: metadata.completion_reason,
+          terminalId: metadata.terminal_id,
+          ledger: ledger(metadata, metadata.total_reward),
+          measurements: metadata.measurements,
+          events: metadata.events,
+          criticalMeters: criticalReadings(meters),
+          interactionTicks: (message.offers ?? []).map(offer => ({ name: offer.name, count: offer.interaction_ticks })),
+        }
+      : null
+    updateCheckpoint(message)
+  }
 
-    // Handle epsilon updates (exploration rate)
-    if (message.epsilon !== undefined) {
-      trainingMetrics.value.epsilon = message.epsilon
+  /** The drawn meters past a threshold the pack's presentation declares. */
+  function criticalAlerts(meters) {
+    const found = []
+    for (const meta of meterMetadata.value) {
+      const value = meters[meta.name]
+      const entry = presentation.value?.meters?.[meta.name] ?? null
+      if (value === undefined || !isMeterCritical(value, meta.bounds, entry)) continue
+      found.push({
+        name: meta.name,
+        label: meterLabel(meta.name, entry),
+        display: formatMeterValue(value, meta.bounds, entry),
+        note: criticalNote(meta.bounds, entry),
+      })
     }
-
-    if (serverMode.value === 'inference') updateCheckpoint(message)
+    return found
   }
 
   function criticalReadings(meters) {
@@ -517,68 +442,44 @@ export const useSimulationStore = defineStore('simulation', () => {
       measurements: message.measurements,
       events: message.events,
       criticalMeters: criticalReadings(message.final_meters),
-      topAffordances: message.affordance_stats.slice(0, 5),
+      interactionTicks: message.affordance_stats,
     })
     episodeSummaries.value = episodeSummaries.value.slice(-20)
   }
 
   // Control commands
-  function sendCommand(command, params = {}) {
+  function send(command) {
     if (!ws.value || !isConnected.value) {
       console.error('WebSocket not connected')
       return
     }
-
-    ws.value.send(JSON.stringify({
-      command,
-      ...params
-    }))
+    lastError.value = null // A new command supersedes the last refusal.
+    ws.value.send(JSON.stringify(command))
   }
 
-  // Live inference auto-plays on connect; replay has its own controls below
-
-  function setSpeed(speed) {
-    sendCommand('set_speed', { speed })
-  }
-
-  function refreshCheckpoint() {
-    sendCommand('refresh_checkpoint')
-  }
-
-  function toggleAutoCheckpoint() {
-    sendCommand('toggle_auto_checkpoint')
-  }
-
-  // Replay commands (protocol: docs/manual/REPLAY_USAGE.md)
-  function listRecordings() {
-    sendCommand('list_recordings')
-  }
-
-  function loadReplay(row) {
-    sendCommand('load_replay', { run_id: row.run_id, lane: row.lane, episode_id: row.episode_id })
-  }
-
-  function playReplay() {
-    sendCommand('play')
-    replayPlaying.value = true
-  }
-
-  function pauseReplay() {
-    sendCommand('pause')
-    replayPlaying.value = false
-  }
-
-  function stepReplay() {
-    sendCommand('step')
-  }
+  const follow = target => send(commands.follow(target))
+  const pause = () => send(commands.pause())
+  const resume = () => send(commands.resume())
+  const step = () => send(commands.step())
+  const seek = cursor => send(commands.seek(cursor))
+  const setSpeed = value => send(commands.speed(value))
+  const refreshCheckpoint = () => send(commands.refreshCheckpoint())
+  const toggleAutoCheckpoint = () => send(commands.toggleAutoCheckpoint())
+  const listRecordings = () => send(commands.listRecordings())
+  const loadReplay = row => follow({ kind: 'recording', episode: row.episode_id, world_id: row.world_id })
 
   function restartReplay() {
-    sendCommand('reset')
-    if (replay.value) replay.value = { ...replay.value, finished: false }
+    if (source.value?.retained_range) seek(source.value.retained_range.first)
   }
 
   function leaveReplay() {
-    sendCommand('leave_replay')
+    if (watching.value) follow(watching.value)
+    else lastError.value = { command: null, message: 'There is no earlier source to return to. Choose a world to follow.' }
+  }
+
+  /** Empties the alert log. The readings, the decision log and every count stay as they are. */
+  function clearAlertLog() {
+    history.value = clearAlerts(history.value)
   }
 
   function dismissError() {
@@ -590,76 +491,78 @@ export const useSimulationStore = defineStore('simulation', () => {
   }
 
   return {
-    // State
+    // Connection
     isConnected,
     isConnecting,
     connectionError,
-    serverAvailability,
-    mode,
+    connect,
+    disconnect,
+    handleMessage,
+
+    // Source and navigation
+    source,
+    sourceKind,
+    watching,
+    paused,
+    speed,
+    gaps,
+    lastError,
+    follow,
+    pause,
+    resume,
+    step,
+    seek,
+    setSpeed,
+    dismissError,
+
+    // The displayed decision and what was received around it
+    frame,
+    decision,
+    displayed,
+    history,
+    recentDecisions,
+    totals,
+    alerts,
+    clearAlertLog,
+    agentTrail,
     currentEpisode,
     currentStep,
-    cumulativeReward,
     lastAction,
+    transition,
+
+    // World
     grid,
     agents,
-    affordances,
     gridZoom,
+    setZoom,
     substrateMetadata,
     agentMeters,
     meterMetadata,
-    meterMetaByName,
     presentation,
-    handleMessage,
-    episodeHistory,
-    episodeSummaries,
-    visibleSummaries,
-    transition,
-    averageDuration,
     actionLabels,
-    actionNames,
-    qValues,
-    actionMasks,
-    affordanceStats,
     temporalEnabled,
     dayLength,
     timeOfDay,
     interactionProgress,
     agentAge,
-    lifetimeProgress,
-    stepReward,
+    capProgress,
 
-    trainingMetrics,
-
-    // Checkpoint progress
+    // Episodes, checkpoints and recordings
+    episodeHistory,
+    episodeSummaries,
+    visibleSummaries,
     checkpointEpisode,
     checkpointTotalEpisodes,
     viewerProgress,
     autoCheckpointMode,
-
-    // Replay screen
-    serverMode,
+    refreshCheckpoint,
+    toggleAutoCheckpoint,
     recordings,
     recordingsListed,
     replay,
-    replayPlaying,
-    lastError,
-
-    // Actions
-    checkServerAvailability,
-    connect,
-    disconnect,
-    sendCommand,
-    setSpeed,
-    setZoom,
-    refreshCheckpoint,
-    toggleAutoCheckpoint,
     listRecordings,
     loadReplay,
-    playReplay,
-    pauseReplay,
-    stepReplay,
     restartReplay,
     leaveReplay,
-    dismissError,
   }
 })

@@ -9,7 +9,11 @@ import {
   meterColor,
   meterLabel,
   affordanceIcon,
+  affordanceColor,
   affordanceGlyph,
+  affordanceLabel,
+  formatCoordinates,
+  formatNumber,
   nameGlyph,
   capitalize
 } from './formatting'
@@ -228,4 +232,22 @@ describe('capitalize (unchanged)', () => {
     expect(capitalize('energy')).toBe('Energy')
     expect(capitalize('')).toBe('')
   })
+})
+
+it('prints readings with their sign and says when there is none', () => {
+  expect([0.35, -2, 0, null, undefined, NaN].map(value => formatNumber(value))).toEqual(['0.35', '-2', '0', '—', '—', '—'])
+})
+
+it('prints coordinates of any rank and invents none', () => {
+  expect(formatCoordinates([3])).toBe('(3)')
+  expect(formatCoordinates([1, 2, 3, 4.5])).toBe('(1, 2, 3, 4.5)')
+  expect(formatCoordinates(null)).toBe('no position')
+  expect(formatCoordinates([])).toBe('no position')
+})
+
+it('takes an offer label and colour from the declaration only', () => {
+  const presentation = { meters: {}, affordances: { Bed: { label: 'Cot', icon: null, color: '#123456' } } }
+  expect([affordanceLabel('Bed', presentation), affordanceColor('Bed', presentation)]).toEqual(['Cot', '#123456'])
+  expect([affordanceLabel('Job', presentation), affordanceColor('Job', presentation)]).toEqual(['Job', null])
+  expect([affordanceLabel('Bed', null), affordanceColor('Bed', null)]).toEqual(['Bed', null])
 })

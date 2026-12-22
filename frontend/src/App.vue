@@ -5,7 +5,8 @@
       <h1>Townlet - Live Viewer</h1>
       <MinimalControls
         v-if="isConnected"
-        :is-connected="store.isConnected"
+        :speed="store.speed"
+        :checkpoint-play="store.sourceKind === 'checkpoint'"
         :auto-mode="store.autoCheckpointMode"
         @disconnect="store.disconnect"
         @set-speed="store.setSpeed"
@@ -24,7 +25,8 @@
             :agent-meters="store.agentMeters"
             :meter-metadata="store.meterMetadata"
             :presentation="store.presentation"
-            :lifetime-progress="store.lifetimeProgress"
+            :dependencies="store.source?.dependencies ?? []"
+            :cap-progress="store.capProgress"
             :agent-age="store.agentAge"
           />
 
@@ -35,15 +37,21 @@
         <aside class="behavior-panel" aria-label="Agent behaviour">
           <AgentBehaviorPanel
             v-if="store.isConnected"
-            :cumulative-reward="store.cumulativeReward"
-            :last-action="store.lastAction"
-            :current-step="store.currentStep"
-            :epsilon="store.trainingMetrics.epsilon"
-            :progress="store.viewerProgress"
+            :action="store.lastAction"
             :action-labels="store.actionLabels"
-            :q-values="store.qValues"
-            :action-masks="store.actionMasks"
-            :affordance-stats="store.affordanceStats"
+            :entry="store.frame?.entry ?? null"
+            :successor="store.frame?.successor ?? null"
+            :resolution="store.frame?.resolution ?? null"
+            :presentation="store.presentation"
+            :mapped="store.grid !== null"
+            :progress="store.viewerProgress"
+          />
+          <OfferTable
+            v-if="store.isConnected"
+            :offers="store.source?.offers ?? []"
+            :readings="store.frame?.offers ?? []"
+            :resolved="store.frame?.resolution?.resolved ?? null"
+            :presentation="store.presentation"
           />
         </aside>
 
@@ -76,7 +84,7 @@
           v-else-if="connectionError"
           :title="connectionError.title"
           :message="connectionError.message"
-          @retry="retryConnection"
+          @retry="store.connect"
         />
 
         <!-- ✅ Show grid when connected -->
@@ -90,36 +98,22 @@
             :meters="store.agentMeters"
             :meter-metadata="store.meterMetadata"
             :presentation="store.presentation"
-            :affordances="store.affordances"
-            :current-step="store.currentStep"
-            :last-action="store.lastAction"
-            :last-affordance="currentAffordanceType"
-            :action-labels="store.actionLabels"
-            :action-names="store.actionNames"
           />
           <Grid
             v-else
             :grid="store.grid"
             :substrate="store.substrateMetadata"
+            :presentation="store.presentation"
+            :trail="store.agentTrail"
+            :progress="store.interactionProgress"
           />
-
-          <template v-if="store.grid">
-            <!-- Interaction progress ring overlay (temporal mechanics) -->
-            <InteractionProgressRing
-              v-if="store.agents && store.agents.length > 0 && store.interactionProgress > 0"
-              :x="store.agents[0].x"
-              :y="store.agents[0].y"
-              :progress="store.interactionProgress"
-              :cell-size="75"
-            />
-          </template>
         </div>
 
         <!-- ✅ Show empty state when not connected -->
         <div v-else class="not-connected-message">
           <p>Not connected to simulation server.</p>
           <p class="hint">Click here to connect and start the simulation.</p>
-          <button @click="handleConnect('inference')" class="connect-button">
+          <button @click="store.connect" class="connect-button">
             Connect
           </button>
         </div>
@@ -127,18 +121,32 @@
 
         <!-- ✅ Semantic HTML: aside for right panel (stats and visualizations) -->
         <aside class="right-panel" aria-label="Episode statistics and visualizations">
+          <SourcePanel
+            v-if="store.isConnected"
+            :source="store.source"
+            :frame="store.frame"
+            :standing="store.displayed?.status ?? store.decision?.status ?? null"
+            :gaps="store.gaps"
+            :paused="store.paused"
+            :totals="store.totals"
+            @follow="store.follow"
+            @pause="store.pause"
+            @resume="store.resume"
+            @step="store.step"
+            @seek="store.seek"
+          />
           <ReplayPanel
             v-if="store.isConnected"
             :recordings="store.recordings"
             :listed="store.recordingsListed"
             :replay="store.replay"
-            :playing="store.replayPlaying"
+            :playing="store.replay !== null && !store.paused && !store.replay.finished"
             :error="store.lastError"
             @list="store.listRecordings"
             @load="store.loadReplay"
-            @play="store.playReplay"
-            @pause="store.pauseReplay"
-            @step="store.stepReplay"
+            @play="store.resume"
+            @pause="store.pause"
+            @step="store.step"
             @restart="store.restartReplay"
             @leave="store.leaveReplay"
             @dismiss-error="store.dismissError"
@@ -146,22 +154,26 @@
           <EpisodeSummaries
             v-if="store.isConnected"
             :summaries="store.visibleSummaries"
-            :replay="store.serverMode === 'replay'"
+            :replay="store.sourceKind === 'recording'"
+          />
+          <DecisionLog
+            v-if="store.isConnected"
+            :decisions="store.recentDecisions"
+            :action-labels="store.actionLabels"
+            :presentation="store.presentation"
           />
           <StatsPanel
-            v-if="store.serverMode === 'inference'"
+            v-if="store.isConnected && store.sourceKind !== 'recording'"
             :current-episode="store.currentEpisode"
             :current-step="store.currentStep"
-            :cumulative-reward="store.cumulativeReward"
-            :last-action="store.lastAction"
             :episode-history="store.episodeHistory"
-            :checkpoint-episode="store.checkpointEpisode"
+            :checkpoint-episode="store.sourceKind === 'checkpoint' ? store.checkpointEpisode : null"
           />
           <!-- Critical Event Log -->
           <CriticalEventLog
             v-if="store.isConnected"
-            :events="criticalEvents"
-            @clear="clearCriticalEvents"
+            :events="store.alerts"
+            @clear="store.clearAlertLog"
           />
         </aside>
       </div>
@@ -170,9 +182,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useSimulationStore } from './stores/simulation'
-import { criticalNote, isMeterCritical, meterLabel, formatMeterValue } from './utils/formatting'
 import Grid from './components/Grid.vue'
 import AspatialView from './components/AspatialView.vue'
 import MeterPanel from './components/MeterPanel.vue'
@@ -180,12 +191,13 @@ import MinimalControls from './components/MinimalControls.vue'
 import EpisodeSummaries from './components/EpisodeSummaries.vue'
 import TimeOfDayBar from './components/TimeOfDayBar.vue'
 import RewardPanel from './components/RewardPanel.vue'
-import InteractionProgressRing from './components/InteractionProgressRing.vue'
 import StatsPanel from './components/StatsPanel.vue'
 import LoadingState from './components/LoadingState.vue'
 import ErrorState from './components/ErrorState.vue'
-import CurriculumTracker from './components/CurriculumTracker.vue'
 import AgentBehaviorPanel from './components/AgentBehaviorPanel.vue'
+import DecisionLog from './components/DecisionLog.vue'
+import OfferTable from './components/OfferTable.vue'
+import SourcePanel from './components/SourcePanel.vue'
 import CriticalEventLog from './components/CriticalEventLog.vue'
 import ZoomControl from './components/ZoomControl.vue'
 import ReplayPanel from './components/ReplayPanel.vue'
@@ -194,86 +206,6 @@ const store = useSimulationStore()
 const isConnected = computed(() => store.isConnected)
 const isConnecting = computed(() => store.isConnecting)
 const connectionError = computed(() => store.connectionError)
-
-// Compute current affordance agent is on (for interaction progress ring)
-const currentAffordanceType = computed(() => {
-  if (!store.agents || store.agents.length === 0) return null
-  if (!store.affordances || store.affordances.length === 0) return null
-
-  const agent = store.agents[0]
-  const affordance = store.affordances.find(
-    a => a.x === agent.x && a.y === agent.y
-  )
-  return affordance ? affordance.type : null
-})
-
-// Critical event log
-const criticalEvents = ref([])
-let eventIdCounter = 0
-
-// Watch for episode end to clear critical events
-watch(() => store.currentEpisode, (newEpisode, oldEpisode) => {
-  // Clear events when episode changes (new episode started)
-  if (newEpisode !== oldEpisode && oldEpisode > 0) {
-    criticalEvents.value = []
-  }
-})
-
-// Watch for critical meter events. "Critical" is a declared fact: the value is past a
-// threshold the pack's presentation declares (see isMeterCritical). Nothing here knows a
-// meter's name. Without a presentation declaration no meter is critical and no events fire.
-watch(() => store.agentMeters, (newMeters) => {
-  if (!newMeters || !newMeters.agent_0) return
-
-  const meters = newMeters.agent_0.meters
-  if (!meters) return
-
-  for (const meta of store.meterMetadata) {
-    const value = meters[meta.name]
-    const entry = store.presentation && store.presentation.meters
-      ? store.presentation.meters[meta.name] ?? null
-      : null
-    if (value === undefined || !isMeterCritical(value, meta.bounds, entry)) continue
-
-    const event = {
-      id: eventIdCounter++,
-      meterName: meta.name,
-      label: meterLabel(meta.name, entry),
-      display: formatMeterValue(value, meta.bounds, entry),
-      note: criticalNote(meta.bounds, entry),
-      timestamp: Date.now()
-    }
-
-    // Avoid duplicate events for same meter in quick succession
-    const recentEvent = criticalEvents.value.find(
-      e => e.meterName === meta.name && (Date.now() - e.timestamp) < 5000
-    )
-
-    if (!recentEvent) {
-      criticalEvents.value.push(event)
-    }
-  }
-}, { deep: true })
-
-// Check which servers are available on mount
-onMounted(() => {
-  store.checkServerAvailability()
-})
-
-// ✅ Retry connection on error
-function retryConnection() {
-  store.connect(store.mode)
-}
-
-// Clear critical event log
-function clearCriticalEvents() {
-  criticalEvents.value = []
-}
-
-// ✅ Handle connect event (always inference mode - auto-plays on connect)
-function handleConnect(mode = 'inference') {
-  store.connect(mode)
-}
 </script>
 
 <style scoped>
@@ -367,6 +299,7 @@ function handleConnect(mode = 'inference') {
   gap: var(--spacing-md);
   height: 100%;
   min-height: 0; /* Allow flex children to shrink */
+  overflow-y: auto;
 }
 
 .grid-container {

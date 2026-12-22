@@ -5,7 +5,7 @@
 
     <div class="stats-grid">
       <div class="stat-item">
-        <span class="stat-label">Steps</span>
+        <span class="stat-label">Decision tick</span>
         <!-- ✅ ARIA live region for real-time updates -->
         <span
           class="stat-value compact-value"
@@ -13,7 +13,7 @@
           aria-atomic="true"
           role="status"
         >
-          {{ props.currentStep }}
+          {{ props.currentStep ?? '—' }}
         </span>
       </div>
 
@@ -26,11 +26,11 @@
           aria-atomic="true"
           role="status"
         >
-          {{ displayEpisode }}
+          {{ props.currentEpisode ?? '—' }}
         </span>
       </div>
 
-      <div v-if="props.checkpointEpisode > 0" class="stat-item checkpoint-ref">
+      <div v-if="props.checkpointEpisode !== null" class="stat-item checkpoint-ref">
         <span class="stat-label">Checkpoint</span>
         <span class="stat-value compact-value">
           {{ props.checkpointEpisode }}
@@ -107,52 +107,35 @@
 
 <script setup>
 import { computed } from 'vue'
-import { ACTION_ICONS } from '../utils/constants'
 
 // ✅ Props First: Receive data from parent instead of importing store
 const props = defineProps({
+  // The episode and tick the displayed decision names, or null before the first one.
   currentEpisode: {
-    type: Number,
-    default: 0
+    type: [Number, null],
+    required: true
   },
   currentStep: {
-    type: Number,
-    default: 0
-  },
-  cumulativeReward: {
-    type: Number,
-    default: 0
-  },
-  lastAction: {
-    type: [Number, String],  // Accept both Number (from server) and String (legacy)
-    default: null
+    type: [Number, null],
+    required: true
   },
   episodeHistory: {
     type: Array,
     default: () => []
   },
+  // Null when the source plays no checkpoint.
   checkpointEpisode: {
-    type: Number,
-    default: 0
+    type: [Number, null],
+    required: true
   }
 })
 
 // Computed for derived values
 
-// ✅ Display episode starting at 1 (backend sends 0-indexed)
-const displayEpisode = computed(() => {
-  return props.currentEpisode + 1
-})
-
 const averageDuration = computed(() => {
   if (props.episodeHistory.length === 0) return 0
   const sum = props.episodeHistory.reduce((acc, ep) => acc + ep.steps, 0)
   return Math.round(sum / props.episodeHistory.length)
-})
-
-// ✅ Extract toFixed() from template to computed property
-const formattedReward = computed(() => {
-  return props.cumulativeReward.toFixed(1)
 })
 
 const lastEpisodeSteps = computed(() => {
@@ -189,12 +172,6 @@ const chartData = computed(() => {
 const chartPoints = computed(() => {
   return chartData.value.map(p => `${p.x},${p.y}`).join(' ')
 })
-
-// ✅ Use imported constant from utils
-function formatAction(action) {
-  if (!action) return '—'
-  return ACTION_ICONS[action] || action
-}
 </script>
 
 <style scoped>

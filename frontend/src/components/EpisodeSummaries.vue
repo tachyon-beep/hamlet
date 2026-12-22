@@ -36,8 +36,8 @@
           {{ meter.label }} {{ meter.display }}
         </span>
       </div>
-      <p v-if="row.topAffordances.length" class="context">
-        {{ row.topAffordances.map(item => item.name + ' ×' + item.count).join(' · ') }}
+      <p v-if="row.interactionTicks.length" class="context">
+        Interaction ticks · {{ row.interactionTicks.map(item => item.name + ' ×' + (item.count ?? '—')).join(' · ') }}
       </p>
     </article>
   </section>

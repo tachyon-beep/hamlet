@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { createPinia } from 'pinia'
 import Grid from './Grid.vue'
 import { CELL_SIZE } from '../utils/constants'
 
-function mountGrid(grid, substrate = { kind: 'grid', rank: 2 }) {
-  return mount(Grid, { props: { grid, substrate }, global: { plugins: [createPinia()] } })
+function mountGrid(grid, substrate = { kind: 'grid', rank: 2 }, props = {}) {
+  return mount(Grid, { props: { grid, substrate, presentation: null, trail: [], progress: null, ...props } })
 }
 
 describe('Grid', () => {
@@ -30,5 +29,23 @@ describe('Grid', () => {
     expect(wrapper.find('svg').exists()).toBe(false)
     expect(wrapper.text()).toContain('No grid view')
     wrapper.unmount()
+  })
+
+  it('colours a marker from its declaration and never from its name', () => {
+    const affordances = [{ type: 'Bed', x: 0, y: 0 }, { type: 'Job', x: 1, y: 0 }]
+    const presentation = { meters: {}, affordances: { Job: { label: 'Work', icon: null, color: '#336699' } } }
+    const wrapper = mountGrid({ width: 2, height: 1, blocked: [], agents: [], affordances }, undefined, { presentation })
+    const fill = name => wrapper.get(`[data-affordance-type="${name}"]`).element.style.fill
+    expect(fill('Bed')).toBe('')
+    expect(fill('Job')).toMatch(/#336699|rgb\(51, 102, 153\)/)
+  })
+
+  it('draws the recorded trail and interaction progress at the agent it is given', () => {
+    const agents = [{ id: 'agent_0', x: 2, y: 0, color: 'blue' }]
+    const wrapper = mountGrid({ width: 3, height: 1, blocked: [], agents, affordances: [] }, undefined,
+      { trail: [{ x: 0, y: 0 }, { x: 1, y: 0 }], progress: 0.25 })
+    expect(wrapper.findAll('.trail-dot').map(dot => Number(dot.attributes('cx')))).toEqual([50, 150])
+    const progress = wrapper.get('.interaction-progress')
+    expect([progress.attributes('cx'), progress.attributes('stroke-dasharray')]).toEqual(['250', '25 100'])
   })
 })

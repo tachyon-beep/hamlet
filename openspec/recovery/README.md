@@ -162,9 +162,10 @@ primitives, explains why each is needed and shows how to enable it.
 
 These are design requirements. Today authors can compose a satchel
 and a watchlist, while the [item manager](../../docs/architecture/UAC.md#64-inventory-as-an-authored-program)
-still controls expiry, cooldown and respawn. The [video renderer](../../docs/architecture/VISUALISATION.md#what-the-viewer-still-gets-wrong)
-still assigns colours to particular names. Neither dependency belongs
-in a completed implementation of this design.
+still controls expiry, cooldown and respawn. That dependency does not belong
+in a completed implementation of this design. The viewer and exported video
+now take colours [from declarations](../../docs/architecture/VISUALISATION.md#what-the-viewer-shows),
+never from particular names.
 
 **[Every experiment state value must be expressible in VFS](design-review.md#experiment-values).**
 This extends the [20 December principle](design-review.md#prefer-vfs-for-definitions).

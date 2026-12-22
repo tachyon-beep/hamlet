@@ -12,6 +12,7 @@ import tempfile
 from fractions import Fraction
 from pathlib import Path
 
+from townlet.config.presentation_config import PresentationConfig
 from townlet.recording.replay import ReplayManager
 from townlet.recording.video_renderer import EpisodeVideoRenderer
 
@@ -75,6 +76,7 @@ def export_episode_video(
     *,
     run_id: str,
     lane: int,
+    presentation: PresentationConfig | None,
 ) -> bool:
     """Export episode to MP4 video.
 
@@ -87,6 +89,8 @@ def export_episode_video(
         speed: Playback speed multiplier (default 1.0)
         dpi: Dots per inch for rendering (default 100 = 1600×900)
         style: Visual style ("dark" or "light")
+        presentation: The pack's declared presentation (``CompiledUniverse.presentation``), or None to
+            draw every affordance and meter in one neutral style. A recording holds no presentation.
 
     Returns:
         True if export succeeded, False otherwise
@@ -98,7 +102,7 @@ def export_episode_video(
     if not ffmpeg_available():
         return False
     replay = ReplayManager(Path(database_path), Path(recordings_base_dir), run_id=run_id, lane=lane)
-    exported = _export_replay(replay, episode_id, Path(output_path), fps=fps, speed=speed, dpi=dpi, style=style)
+    exported = _export_replay(replay, episode_id, Path(output_path), fps=fps, speed=speed, dpi=dpi, style=style, presentation=presentation)
     if not exported:
         _report_unrecorded_lane(Path(database_path), run_id=run_id, lane=lane)
     return exported
@@ -113,6 +117,7 @@ def _export_replay(
     speed: float,
     dpi: int,
     style: str,
+    presentation: PresentationConfig | None,
 ) -> bool:
     logger.info("Loading episode %s...", episode_id)
     if not replay.load_episode(episode_id):
@@ -136,7 +141,7 @@ def _export_replay(
     logger.info(f"Rendering {total_steps} frames at {dpi} DPI (stage {metadata['curriculum_stage']})...")
 
     width, height = substrate["sizes"]
-    renderer = EpisodeVideoRenderer(width=width, height=height, dpi=dpi, style=style)
+    renderer = EpisodeVideoRenderer(width=width, height=height, presentation=presentation, dpi=dpi, style=style)
 
     # Render frames to temporary directory
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -240,6 +245,7 @@ def batch_export_videos(
     *,
     run_id: str,
     lane: int,
+    presentation: PresentationConfig | None,
 ) -> int:
     """Batch export multiple episodes to MP4.
 
@@ -256,6 +262,7 @@ def batch_export_videos(
         speed: Playback speed multiplier
         dpi: Dots per inch for rendering
         style: Visual style
+        presentation: The pack's declared presentation, as for ``export_episode_video``
 
     Returns:
         Number of successfully exported videos
@@ -281,7 +288,7 @@ def batch_export_videos(
     for recording in recordings:
         episode = recording["episode_id"]
         output = output_dir / f"episode_{episode:06d}.mp4"
-        if _export_replay(replay, episode, output, fps=fps, speed=speed, dpi=dpi, style=style):
+        if _export_replay(replay, episode, output, fps=fps, speed=speed, dpi=dpi, style=style, presentation=presentation):
             success_count += 1
     logger.info("Exported %s/%s videos", success_count, len(recordings))
     return success_count

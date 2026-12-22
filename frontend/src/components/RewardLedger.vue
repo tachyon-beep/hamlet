@@ -6,7 +6,7 @@
         <span v-if="scale" aria-hidden="true" class="axis">
           <span :class="{ negative: row.value < 0 }" :style="{ width: 50 * Math.abs(row.value) / scale + '%' }"></span>
         </span>
-        {{ format(row.value) }}
+        {{ formatNumber(row.value) }}
       </dd>
     </div>
   </dl>
@@ -14,6 +14,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { formatNumber } from '../utils/formatting'
 
 const props = defineProps({ ledger: { type: Object, required: true } })
 const contributions = computed(() => [
@@ -25,7 +26,6 @@ const contributions = computed(() => [
 ])
 // The centre is zero. Bars compare signed magnitudes within this ledger.
 const scale = computed(() => Math.max(...contributions.value.map(row => Math.abs(row.value))))
-const format = value => Number.isFinite(value) ? String(Number(value.toPrecision(6))) : '—'
 </script>
 
 <style scoped>

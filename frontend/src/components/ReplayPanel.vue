@@ -4,7 +4,7 @@
     <h3 id="replay-heading">{{ replay ? 'Replay' : 'Recordings' }}</h3>
 
     <p v-if="error" class="replay-error" role="alert">
-      <span>{{ error.message }}</span>
+      <span><b v-if="error.command">{{ error.command }} refused. </b>{{ error.message }}</span>
       <button class="link-button" @click="emit('dismiss-error')" aria-label="Dismiss error">dismiss</button>
     </p>
 
@@ -15,7 +15,7 @@
         <span v-if="replay.runId" class="run-id" :title="replay.runId">{{ replay.runId }}</span>
       </p>
       <p class="replay-progress" data-replay-progress>
-        Decision tick {{ replay.currentStep ?? '…' }} · frame {{ frame }} / {{ replay.totalSteps ?? '…' }}
+        Decision tick {{ replay.tick ?? '…' }} · frame {{ frame }} / {{ replay.totalSteps ?? '…' }}
         <span v-if="replay.finished">· finished</span>
       </p>
       <div class="replay-buttons" role="group" aria-label="Replay controls">
@@ -34,10 +34,11 @@
       <div v-if="recordings.length > 0" class="recordings-scroll">
       <table class="recordings">
         <thead>
-          <tr><th>Lane</th><th>Episode</th><th>Steps</th><th>Reward</th><th>Ending</th><th>Recorded for</th><th></th></tr>
+          <tr><th>World</th><th>Lane</th><th>Episode</th><th>Steps</th><th>Reward</th><th>Ending</th><th>Recorded for</th><th></th></tr>
         </thead>
         <tbody>
           <tr v-for="row in recordings" :key="`${row.run_id}/${row.lane}/${row.episode_id}`" data-recording>
+            <td>{{ row.world_id }}</td>
             <td>{{ row.lane }}</td>
             <td>{{ row.episode_id }}</td>
             <td>{{ row.live_transitions }}</td>
@@ -67,7 +68,7 @@ const props = defineProps({
 
 const emit = defineEmits(['list', 'load', 'play', 'pause', 'step', 'restart', 'leave', 'dismiss-error'])
 
-// The recorded tick starts at zero. The frame count includes the selected frame.
+// Ticks start at zero. The frame count includes the selected frame.
 const frame = computed(() => (props.replay?.currentStep == null ? '…' : props.replay.currentStep + 1))
 </script>
 

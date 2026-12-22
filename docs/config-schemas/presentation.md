@@ -3,8 +3,8 @@
 ---
 ## AI-Friendly Frontmatter
 
-**Purpose**: How an observer (the live-inference frontend) *shows* a universe — which variables
-are drawn as bars, labels, value formats, colours, critical thresholds, affordance icons —
+**Purpose**: How an observer (the live viewer or an exported video) *shows* a universe — which variables
+are drawn as bars, labels, value formats, colours, critical thresholds, affordance icons and colours —
 declared by the pack, optional, observer-only.
 
 **When to Read**: Building a showcase / "locked" pack that should render prettified stats;
@@ -44,7 +44,7 @@ ignored key.
 
 ---
 
-**Status**: In production (live-inference server + frontend), 2026-08-17.
+**Status**: In production (live-inference server, frontend and video export), 2026-12-22.
 **Version**: 1.0
 
 ---
@@ -120,6 +120,7 @@ presentation:
     EAT:
       label: Eat
       icon: "🍽️"                       # glyph rendered for the affordance
+      color: "#4caf50"                 # a CSS colour for its marker, or null: the neutral marker
 ```
 
 **Field rules**
@@ -138,14 +139,23 @@ presentation:
 | `affordances.<name>` | entry | `<name>` must be an affordance the compiled universe declares |
 | `affordances.<name>.label` | non-empty string | required |
 | `affordances.<name>.icon` | non-empty string | required |
+| `affordances.<name>.color` | CSS colour or `null` | required; the same colours as a meter's; `null` draws the neutral marker every undeclared affordance gets |
 
 Every model is `extra="forbid"`; a declared entry declares **all** of its fields (no partial
 entries, no per-field defaults). With a declaration, the viewer draws exactly the meters it lists,
-in the order listed; affordances you do not list get the honest default glyph.
+in the order listed; affordances you do not list get the honest default glyph and the neutral marker.
 
 **Colour.** A declared colour is used as written. `color: null` colours the bar by the fraction
 of its declared range: above 0.6 the success colour, above 0.3 the warning colour, otherwise the
-error colour (`frontend/src/utils/formatting.js: meterColor`).
+error colour (`frontend/src/utils/formatting.js: meterColor`). An affordance has no value to
+colour by, so `color: null` gives it the one neutral marker.
+
+**Exported video.** `export_episode_video` and `batch_export_videos` take the same
+declaration as `presentation`. They use its labels and its meter and affordance colours, and the
+neutral marker for the rest. The argument is required: pass `None` for neutral. On the command line,
+`python -m townlet.recording export` and `batch` take the pack as `--config`. Matplotlib cannot draw every CSS colour. One it cannot read, such as
+`oklch()`, is drawn neutral with a warning that names it. Without a presentation every marker is
+neutral, whatever the affordance is called, and the command says so.
 
 **Critical.** A meter is critical while its value is strictly below `critical_below` or strictly
 above `critical_above`. The viewer pulses its bar, notes "critical below X" under it, logs a
@@ -172,6 +182,7 @@ The frontend draws every exposed, bounded agent-scope scalar, in declaration ord
   ≤ 100 → 1, else 0) — never `%`, never a currency symbol;
 - **colour** = by value, as for `color: null` above;
 - **critical** = never: no threshold is declared;
+- **affordance colour** = one neutral marker for every affordance;
 - **affordance glyph** = a deterministic abbreviation of the affordance name, never a lookup
   table: split on non-alphanumerics; two or more words → first letter of each of the first three
   (`DRINK_WATER` → `DW`, `CLEAN_HOUSE` → `CH`); one word → its first two characters (`EAT` →
@@ -198,6 +209,11 @@ On `connected`:
 `presentation` is `null` or the validated file as JSON (`{"meters": {...}, "affordances": {...}}`).
 Per-affordance `icon` in `state_update.grid.affordances[]` is the declared icon or `null`.
 
+What could change a meter comes from the compiled declarations, not from this file.
+`possible_writers(compiled, level)` in `src/townlet/universe/inspection.py` lists each variable
+with the actions, affordances, rules, effects, items, samples and formulas declared to write it. The
+viewer labels them **Possible causes**. They are not observed on any tick.
+
 ## Failure modes (all loud, all at compile time)
 
 | mistake | result |
@@ -206,7 +222,7 @@ Per-affordance `icon` in `state_update.grid.affordances[]` is the declared icon 
 | critical threshold outside the variable's bounds, or `critical_below >= critical_above` | `[UAC-RES-PRESENTATION] <file>:<line>` in stage 5 |
 | `color` that is not a CSS colour, or a threshold that is not a finite number | `[LOAD_ERROR]` at parse |
 | `symbol` on a non-currency format, or missing on `currency` | `[LOAD_ERROR]` at parse |
-| unknown `kind`, missing field (including `color`, `critical_below` or `critical_above`), stray key, wrong `version` | `[LOAD_ERROR]` at parse |
+| unknown `kind`, missing field (including either `color`, `critical_below` or `critical_above`), stray key, wrong `version` | `[LOAD_ERROR]` at parse |
 | `presentation` wrapper missing one of `version` / `meters` / `affordances` | `[LOAD_ERROR]` at parse |
 | unrecognised wrapper | `[DECLARATION_UNKNOWN]` at discovery |
 | declaration absent | the viewer uses the ordinary labels and colours |

@@ -57,8 +57,9 @@ def build_bar_roster(universe: CompiledUniverse, level_name: str) -> list[dict[s
     ``index`` is the variable's column in the agent state roster (``agent_state()``), where the
     server reads the value it sends.
 
-    TODO: the bars no longer carry cascade text. A per-variable "changed by" view, derived from
-    the compiled rule read/write graph, awaits the holistic visualisation design.
+    A row says nothing about what changes the variable. The declared possibilities come from
+    :func:`townlet.universe.inspection.possible_writers`, and what happened on a tick comes from
+    that tick's own record.
     """
     level = universe.get_level(level_name)
     columns = {name: index for index, name in enumerate(agent_state_roster(level.vfs_variables))}

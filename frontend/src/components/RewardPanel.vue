@@ -44,8 +44,9 @@
 
 <script setup>
 import RewardLedger from './RewardLedger.vue'
+import { formatNumber } from '../utils/formatting'
 defineProps({ transition: { type: [Object, null], required: true } })
-const format = value => Number.isFinite(value) ? String(Number(value.toPrecision(7))) : '—'
+const format = value => formatNumber(value, 7)
 </script>
 
 <style scoped>

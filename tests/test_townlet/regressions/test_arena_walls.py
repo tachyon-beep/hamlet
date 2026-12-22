@@ -325,7 +325,7 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
         return draw(canvas)
 
     monkeypatch.setattr(FigureCanvasAgg, "draw", capture)
-    renderer = EpisodeVideoRenderer(width=7, height=3, dpi=30, style="dark")
+    renderer = EpisodeVideoRenderer(width=7, height=3, presentation=None, dpi=30, style="dark")
     assert renderer.render_frame(replay.steps[0], recorded, replay.get_affordances()).shape == (270, 480, 3)
     grid_panel, meter_panel = figures[0].axes[:2]
     assert [label.get_text() for label in meter_panel.get_yticklabels()] == ["energy", "health", "money"]

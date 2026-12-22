@@ -21,7 +21,7 @@ from __future__ import annotations
 import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, FiniteFloat
 
 __all__ = [
     "PlainFormat",
@@ -88,6 +88,21 @@ _CSS_HEX = re.compile(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
 _CSS_FUNCTION = re.compile(r"(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\([^()]*\)")
 
 
+def _require_css_colour(color: str | None) -> str | None:
+    if color is None:
+        return None
+    if color.lower() in _CSS_COLOR_NAMES or _CSS_HEX.fullmatch(color) or _CSS_FUNCTION.fullmatch(color):
+        return color
+    raise ValueError(
+        f"color {color!r} is not a CSS colour: use a hex colour (#rgb, #rrggbb, with optional alpha), "
+        "a CSS named colour, an rgb()/hsl()-style function, or null for the viewer's own neutral or by-value colour"
+    )
+
+
+#: A CSS colour, or null: the author declares none and the viewer says so by its neutral style.
+DeclaredColour = Annotated[str | None, AfterValidator(_require_css_colour)]
+
+
 class MeterPresentation(BaseModel):
     """How one meter is shown. Keyed by meter name in `PresentationConfig.meters`."""
 
@@ -95,25 +110,13 @@ class MeterPresentation(BaseModel):
 
     label: str = Field(min_length=1, description="Display label")
     format: MeterFormat = Field(description="Value format")
-    color: str | None = Field(description="CSS colour for the meter's bar, or null: the viewer colours the bar by its value")
+    color: DeclaredColour = Field(description="CSS colour for the meter's bar, or null: the viewer colours the bar by its value")
     critical_below: FiniteFloat | None = Field(
         description="The viewer marks the meter critical while its value is below this (null: never from below)"
     )
     critical_above: FiniteFloat | None = Field(
         description="The viewer marks the meter critical while its value is above this (null: never from above)"
     )
-
-    @field_validator("color")
-    @classmethod
-    def _css_colour(cls, color: str | None) -> str | None:
-        if color is None:
-            return None
-        if color.lower() in _CSS_COLOR_NAMES or _CSS_HEX.fullmatch(color) or _CSS_FUNCTION.fullmatch(color):
-            return color
-        raise ValueError(
-            f"color {color!r} is not a CSS colour: use a hex colour (#rgb, #rrggbb, with optional alpha), "
-            "a CSS named colour, an rgb()/hsl()-style function, or null for the viewer's colour by value"
-        )
 
 
 class AffordancePresentation(BaseModel):
@@ -123,6 +126,7 @@ class AffordancePresentation(BaseModel):
 
     label: str = Field(min_length=1, description="Display label")
     icon: str = Field(min_length=1, description="Glyph rendered for the affordance")
+    color: DeclaredColour = Field(description="CSS colour for the affordance's marker, or null: the one neutral marker colour")
 
 
 class PresentationConfig(BaseModel):

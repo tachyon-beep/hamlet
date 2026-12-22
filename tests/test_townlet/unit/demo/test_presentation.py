@@ -42,7 +42,7 @@ presentation:
       critical_below: null
       critical_above: null
   affordances:
-    EAT: {label: Eat, icon: "E"}
+    EAT: {label: Eat, icon: "E", color: "#336699"}
 """
 
 
@@ -118,7 +118,7 @@ def test_declared_presentation_reaches_the_artifact_and_the_payload(test_config_
                 "critical_above": None,
             }
         },
-        "affordances": {"EAT": {"label": "Eat", "icon": "E"}},
+        "affordances": {"EAT": {"label": "Eat", "icon": "E", "color": "#336699"}},
     }
 
 
@@ -176,7 +176,7 @@ presentation:
   version: "1.0"
   meters: {}
   affordances:
-    DANCE: {label: Dance, icon: "D"}
+    DANCE: {label: Dance, icon: "D", color: null}
 """,
     )
     issue = _single_refusal(pack).issues[0]

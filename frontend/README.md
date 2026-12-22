@@ -3,12 +3,17 @@
 A Vue 3 + Pinia + Vite app that watches Townlet agents act, step by step, in the browser. It
 connects over WebSocket to a Townlet inference server and shows:
 
-- the world: a grid view of agent and affordance positions on spatial levels, or an aspatial
-  view for levels without positions;
-- the agent's meters, rendered from the metadata the server sends for the compiled universe
-  (bounds, lethal limits, cascades) rather than from meter names;
-- the realised reward, selected evaluation metric, elapsed ticks and interaction progress. On levels with a clock, the decision uses the declared day length. A 24-tick day shows hours. Other periods show the phase within the cycle.
-- action and affordance usage, critical events and recent episode summaries with authored measures.
+- which source it follows: training, checkpoint play, a fresh policy or a recording, with its run,
+  level, world and decision;
+- the world: a grid view on two-dimensional grids. Every other space has no map. There the decision
+  panel gives the agent's position as numbers. The offers table does so for offers of any rank;
+- the agent's meters, drawn from each variable's declared bounds and the pack's presentation, never
+  from its name;
+- each decision: the chosen action, signed Q-values, what was legal, the exploration rate, which
+  offer it used and which open offers refused;
+- every deployed offer, visited or not;
+- the delivered reward, selected evaluation metric, elapsed ticks and interaction progress. On levels with a clock, the decision uses the declared day length. A 24-tick day shows hours. Other periods show the phase within the cycle;
+- alerts, the decisions received and recent episode summaries with authored measures.
 
 ## Prerequisites
 
@@ -27,7 +32,7 @@ npm run dev
 ```
 
 The dev server listens on port 5173 on loopback only (`vite.config.js`), like the backend it
-talks to, so open <http://127.0.0.1:5173>. Select **Connect** to watch the checkpoint play. The page uses the same host for the viewer and inference.
+talks to, so open <http://127.0.0.1:5173>. Select **Connect** to follow the source the server offers. The page uses the same host for the viewer and inference.
 
 ## Connecting to the backend
 
@@ -64,7 +69,7 @@ See [launch overrides](../docs/config-schemas/run.md#launch-overrides).
 
 **Replaying recorded episodes.** The **Recordings** panel lists the served run's recorded episodes
 (lane, episode, steps, reward), loads one, plays, pauses, steps or restarts it, and **Exit replay**
-returns to live inference. Any backend above serves the recordings of a run trained with
+returns to the world you followed before. Any backend above serves the recordings of a run trained with
 `run.envelope.recording` enabled; the run's metrics database tells it where they are. See
 [the replay guide](../docs/manual/REPLAY_USAGE.md).
 
@@ -80,10 +85,50 @@ returns to live inference. Any backend above serves the recordings of a run trai
 
 There is no lint script.
 
+## Protocol
+
+The viewer speaks protocol `6.0.0` and refuses every other version. `src/stores/protocol.js` is the
+one place that states the messages, their required fields and the commands. `src/stores/fixtures.js`
+builds the same shapes for tests.
+
+## Choose what to watch
+
+The source panel names the evidence on screen. **Follow** takes a kind of source and one
+of the worlds the server lists.
+**Pause view** holds this page. Learning and other viewers continue. **Step one decision** advances a
+paused view by exactly one decision. **Go** seeks to a decision within the available range. The
+pause state and speed on screen are the ones the server reports for this page.
+
+A new source clears the decisions, alerts, trail, gaps, totals and summaries of the old one. The
+panel reports decisions the page missed and says when a view withholds readings.
+
+In training a payment is provisional until the learner accepts its batch, then accepted, then
+retained once a save holds it. A withdrawn attempt leaves the totals. Its decisions stay in the log,
+marked. The totals come from the server. They sum the delivered payment of the followed world in its
+current episode. Each decision counts once, in one standing.
+
+## Read a decision
+
+Open **Observations** for each value the agent received, by name. **Legal then** is what the agent
+could choose. **Legal next** belongs to the following decision.
+Q-values are signed score estimates. They are not probabilities or a measure of confidence. The
+exploration rate is the chance that the choice was drawn at random from the legal actions.
+
+An open offer can still refuse. The panel names each open offer that refused, its reason and the
+offer finally used. A restricted view can withhold the reason. It says so.
+
+The offers table keeps five counts apart: ticks occupied, arrivals, interaction ticks,
+interruptions and completions. A dash means the source supplied no reading. Zero means none.
+
+**Possible causes** under a meter lists what the pack declares could change it. It records nothing
+that happened.
+
+Alerts and decisions are counted by decision, at any playback speed. The page keeps the latest
+1,000 decisions. **Clear Log** empties the alert log and changes no reading or count.
+
 ## Read an episode
 
-The viewer requires schema `5.0.0`. A frame shows the delivered amount and
-running total. The step ledger separates ordinary payment, curiosity,
+A frame shows the delivered amount and running total. The step ledger separates ordinary payment, curiosity,
 shaping, the authored adjustment and rounding. Bars compare signed
 magnitudes about zero within that ledger. Expand **Reward inputs** to
 see which terms fired, the ledger each pays and the values and weights
