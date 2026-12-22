@@ -136,6 +136,17 @@ def function_facts():
 POSITIVE_FIRST_ARGUMENT = frozenset({"log", "sqrt"})
 
 
+def sized_checker(widths):
+    """A bare check knows no read's width, and two differently named vectors agree only by width."""
+    checker = TypeChecker(SCHEMA)
+    checker._read_widths = widths
+    return checker
+
+
+def vector_widths(width):
+    return {name: 2 if kind == "vec2f" else width for name, kind in SCHEMA.items() if kind in VectorTypes}
+
+
 def cases(checker, carries, width):
     facts, symbols = function_facts()
     for spec in FUNCTION_SPECS.values():
@@ -253,8 +264,8 @@ def singleton_reference(node, context):
     if isinstance(node, Variable):
         symbol, value = context.reads[node.name]
         return Typed(value, symbol.type, symbol.element_rank, None)
-    checker = TypeChecker(SCHEMA)
-    kind = checker.check(node)
+    reads = context.reads
+    kind = sized_checker({name: reads[name][1].shape[-1] for name in SCHEMA if name in reads and SCHEMA[name] in VectorTypes}).check(node)
     poison = None
     if isinstance(node, FunctionCall):
         args = [singleton_reference(arg, context) for arg in node.arguments]
@@ -310,7 +321,7 @@ def test_generated_in_domain_parity(n, rows, width):
         {REQUIRES_RANDOM, REQUIRES_DAY_LENGTH} if rows else {REQUIRES_RANDOM, REQUIRES_POSITIONS, REQUIRES_HISTORY, REQUIRES_DAY_LENGTH}
     )
     seen = set()
-    for name, node, kind in cases(TypeChecker(SCHEMA), carries, width):
+    for name, node, kind in cases(sized_checker(vector_widths(width)), carries, width):
         if kind == "tensor2d":
             trailing = (3, width)
         elif kind == "vec2f" or (kind in VectorTypes and name in FUNCTION_SPECS and FUNCTION_SPECS[name].shape == SHAPE_AGENT_ROWS):
@@ -641,7 +652,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
 
     yes, no = (modify("branch", Constant(v)) for v in (1.0, 0.0))
     seen = set()
-    for name, node, kind in cases(TypeChecker(SCHEMA), INTERACTION_PIPELINE.carries, width):
+    for name, node, kind in cases(sized_checker(vector_widths(width)), INTERACTION_PIPELINE.carries, width):
         key = (name, type(node), kind)
         if key in seen:
             continue

@@ -17,10 +17,10 @@ The final expression consumes ``combined = (extrinsic + intrinsic) + shaping`` a
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass, fields, replace
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 import torch
 
@@ -38,7 +38,7 @@ from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import REWARD_POTENTIAL, REWARD_TERM, Namespace, ReadContext, Symbol, SymbolKind
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.vtc import expression_uses_draws
-from townlet.world.expression.ast_nodes import ASTNode, Constant, FunctionCall, Variable
+from townlet.world.expression.ast_nodes import ASTNode, Constant, FunctionCall, Variable, walk_nodes
 from townlet.world.expression.checked import Expr, ExpressionCheckError, Origin, check_expr
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.domain import ExpressionDomainError, expression_source
@@ -90,6 +90,9 @@ class CompiledRewards:
     """The curiosity base weight; None without curiosity."""
     weight: Expr | None
     """The intrinsic weight; None without curiosity or when it is the literal 1.0."""
+    written_as: Mapping[str, str]
+    """What each authored expression that calls a function stands for, by its pointer. The drive's
+    and the learner's identities cover their text, folded terms included, so they take this instead."""
 
     @property
     def identity_delivery(self) -> bool:
@@ -161,17 +164,9 @@ class CompiledRewards:
 
 def _requirements(ast: ASTNode) -> frozenset[str]:
     found: set[str] = set()
-    pending: list[Any] = [ast]
-    while pending:
-        value = pending.pop()
-        if isinstance(value, FunctionCall):
-            spec = FUNCTION_SPECS.get(value.function_name)
-            if spec is not None:
-                found.update(spec.requires)
-        if isinstance(value, ASTNode):
-            pending.extend(getattr(value, field.name) for field in fields(value))
-        elif isinstance(value, list | tuple):
-            pending.extend(value)
+    for node in walk_nodes((ast,)):
+        if isinstance(node, FunctionCall):
+            found.update(FUNCTION_SPECS[node.function_name].requires)
     return frozenset(found)
 
 
@@ -578,6 +573,7 @@ class _Lowering:
         if namespace.function_facts is not None:
             self.day_length = namespace.function_facts.day_lengths[level]
         self.problems: list[CompilationMessage] = []
+        self.written_as: dict[str, str] = {}
 
     def locate(self, key: str) -> tuple[Origin, str]:
         """The authored origin of ``key`` (its pointer kept as the key) and its ``path:line``."""
@@ -611,6 +607,8 @@ class _Lowering:
         elif (expr.type not in {"int", "float"}) if expected == "numeric" else (expr.type != "bool"):
             message = f"{key}: expression {text!r} is {expr.type}, not {expected}."
         else:
+            if expr.written_as is not None:
+                self.written_as[key] = expr.written_as
             # Diagnostics above locate the authored line. The product keeps only the field's
             # pointer: the source map is not in the artifact, and load must re-lower identically.
             return replace(expr, origin=Origin(self.experiment_dir, None, None, key))
@@ -796,4 +794,5 @@ def lower_drive(
         intrinsic=intrinsic,
         base_weight=base_weight,
         weight=weight,
+        written_as=lowering.written_as,
     )

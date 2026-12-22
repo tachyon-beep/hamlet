@@ -25,6 +25,7 @@ from townlet.vfs.namespace import (
     ENGINE_AGENT_ID,
     ENGINE_TICK,
     INTERACTION_PIPELINE,
+    MOVE_FUNCTION,
     RESERVED_NAMES,
     TRANSITION_WRITE,
     ItemBinding,
@@ -170,7 +171,7 @@ def _line_of(path: Path, needle: str, *, occurrence: int = 1) -> int:
 
 def test_the_reserved_set_names_engine_bindings_effect_locals_and_collection_reads() -> None:
     operations = {name for name, spec in FUNCTION_SPECS.items() if spec.family == FAMILY_COLLECTIONS}
-    assert RESERVED_NAMES == {ENGINE_TICK, *TRANSITION_WRITE.engine, *EFFECT_LOCALS, *ENTITY_NAMES, *operations}
+    assert RESERVED_NAMES == {ENGINE_TICK, *TRANSITION_WRITE.engine, *MOVE_FUNCTION.engine, *EFFECT_LOCALS, *ENTITY_NAMES, *operations}
     assert ENGINE_AGENT_ID in RESERVED_NAMES
 
 

@@ -78,5 +78,5 @@ def test_affordance_hash_matches_existing_checkpoints() -> None:
     # The same declaration must retain its checkpoint stamp across a Python class rename.
     family = dict(artifact_hash_fields(level=True))["affordances_hash"]
     declaration = family.schema.model_validate({"version": "1.0", "traits": {}, "affordances": []})
-    stamp = family.hash(declaration, HashContext({}, {}, LEVEL, None), level=True)
+    stamp = family.hash(declaration, HashContext({}, {}, LEVEL, None, {}), level=True)
     assert stamp == "09c999a81d686b9b503c3bef522259e914716c8a8e84684f61fc3a59efb5c66f"

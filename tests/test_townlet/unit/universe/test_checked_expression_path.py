@@ -19,7 +19,7 @@ from townlet.world.expression.parser import ExpressionParser
 
 PACK = Path(__file__).resolve().parents[4] / "configs" / "reference" / "model_pack"
 LEVEL = "L0_demo"
-CHECK_EXPR = ("checked.py", "check_expr")
+CHECK_EXPR = ("checked.py", "parse_expr")
 SITES = {
     "spawn": f"levels/{LEVEL}/items.yaml",
     "effect": "effects.yaml",

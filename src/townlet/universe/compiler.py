@@ -63,6 +63,7 @@ from .compilers.actions import ActionCompiler
 from .compilers.artifact import pack_registry_variables, require_declaration, require_product
 from .compilers.effects import EffectCompileError, EffectsCompiler, level_command_prefixes
 from .compilers.expressions import CheckedExpressions, expression_origin, resolve_expressions
+from .compilers.functions import pack_programs
 from .compilers.legality import lower_legality
 from .compilers.metadata import SCHEMA_VERSION, MetadataCompiler
 from .compilers.observation import ObservationCompiler, declared_traits
@@ -241,6 +242,8 @@ class UniverseCompiler:
             ) from exc
 
         shared_profiles = shared_artifacts.compiled_vfs_profiles
+        shared_sources = expression_sources((shared_profiles.global_profile, shared_profiles.agent_profile))
+        pack_programs(raw.function_library, shared_sources)
         effect_expressions = {key: expr for key, expr in checked.sites.items() if key.startswith("effects:")}
         effect_commands = {key: nodes for key, nodes in checked.commands.items() if key.startswith("effects:")}
         try:
@@ -250,7 +253,7 @@ class UniverseCompiler:
                     collections=raw.groups.collections,
                     variables=pack_registry_variables(raw),
                     compiled_vfs_profiles=shared_profiles,
-                    expressions=expression_sources((shared_profiles.global_profile, shared_profiles.agent_profile)),
+                    expressions=shared_sources,
                     time_enabled=temporal_supported,
                 ),
                 effect_expressions,
@@ -320,7 +323,7 @@ class UniverseCompiler:
             effect_commands,
             level_bundle.vfs_evaluation_marks,
             shared_artifacts.vfs_history_spec,
-            pack_hashes(raw.family_values, HashContext(checked.sites, checked.pack_operands, None, None)),
+            pack_hashes(raw.family_values, HashContext(checked.sites, checked.pack_operands, None, None, {})),
         )
         return compiled
 
@@ -608,11 +611,19 @@ class UniverseCompiler:
             variable_schema_hash, observation_schema_hash, action_schema_hash, transition_graph_hash, expression_schema_hash
         )
 
+        level_expressions = dict(checked.levels[level_name])
+        terminal_program = lower_terminals(level, level_expressions)
+        reward_program = lower_rewards(raw, level_name, terminal_program, source_map=raw.source_map)
         hashes = level_hashes(
             level_values,
-            HashContext(checked.sites, checked.levels[level_name], level_name, transition_schedule.transition_rule_program),
+            HashContext(
+                checked.sites,
+                checked.levels[level_name],
+                level_name,
+                transition_schedule.transition_rule_program,
+                reward_program.written_as,
+            ),
         )
-        level_expressions = dict(checked.levels[level_name])
         level_commands = {key: nodes for key, nodes in checked.commands.items() if key.startswith(level_command_prefixes(level_name))}
         sources = expression_sources((compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile))
         interactions = self._effects_compiler.lower_interactions(
@@ -632,7 +643,6 @@ class UniverseCompiler:
             commands=level_commands,
             catalog=effect_metadata,
         )
-        terminal_program = lower_terminals(level, level_expressions)
         spawn_program = (
             None
             if level.items_appearance is None
@@ -655,7 +665,7 @@ class UniverseCompiler:
             spawn_program=spawn_program,
             terminal_program=terminal_program,
             legality_program=legality,
-            reward_program=lower_rewards(raw, level_name, terminal_program, source_map=raw.source_map),
+            reward_program=reward_program,
             practice_program=lower_practice(level, level_expressions, raw.variables),
             candidate_program=lower_candidate(level, level_expressions),
             family_hashes=hashes,

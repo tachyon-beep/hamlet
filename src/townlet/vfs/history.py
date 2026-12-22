@@ -17,7 +17,6 @@ from townlet.world.expression.ast_nodes import (
     ASTNode,
     Constant,
     FunctionCall,
-    PathAccess,
     Variable,
     children,
     walk_nodes,
@@ -44,13 +43,21 @@ def same_instant_refs(node: ASTNode) -> set[str]:
     it is not an edge, and ``t: where(e, 0.0, lag(t, 1) + 1.0)`` is no cycle. Every other
     temporal operator also reads its argument's current value, so its read is an edge.
     """
-    if isinstance(node, Variable):
-        return {node.name}
-    if isinstance(node, PathAccess):
-        return set()  # item state (``item.x``): never a profile variable
-    if isinstance(node, FunctionCall) and node.function_name == "lag":
-        return set().union(*(same_instant_refs(argument) for argument in node.arguments[1:]))
-    return set().union(*(same_instant_refs(child) for child in children(node)))
+    found: set[str] = set()
+    pending = [node]
+    seen: set[int] = set()
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        if isinstance(current, Variable):
+            found.add(current.name)  # Item state (``item.x``) is a path, never a profile variable.
+        elif isinstance(current, FunctionCall) and current.function_name == "lag":
+            pending.extend(current.arguments[1:])
+        else:
+            pending.extend(children(current))
+    return found
 
 
 def _ring_depth(call: FunctionCall) -> int:

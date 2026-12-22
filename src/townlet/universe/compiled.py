@@ -97,6 +97,7 @@ from townlet.universe.families import (
     level_hashes,
     lowered_items,
     lowered_variables,
+    measure_as_written,
     pack_hashes,
     resume_gate_hash,
     scoped_families,
@@ -286,7 +287,9 @@ from townlet.world.expression.checked import Expr, Origin
 # It also binds the spawn attempt rules into items_appearance_hash.
 # 1.102 stores each level's practice plan and candidate rule with their checked expressions and compiled
 # programs. Every level now carries a practice_hash, null without a plan, and the resume gate binds it.
-COMPILED_SCHEMA_VERSION = "1.102"
+# 1.103 stores the pack's functions, and each distinct calculation of an expression once where its written-out
+# tree could not say which random draws are shared, or would be too large. No identity of an earlier pack changes.
+COMPILED_SCHEMA_VERSION = "1.103"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -518,6 +521,12 @@ class CompiledUniverse:
                 raise ValueError(f"Missing declared progress measure {name!r}")
             return self.measures.measures[name]
 
+        def measure_identity(self, name: str) -> dict[str, Any]:
+            """The declared measure in plain values, with what each function call stands for."""
+            assert self.measures is not None
+            measure = measure_as_written(self.measures.measures[name], name, self.level_name, self.level_expressions)
+            return measure.model_dump(mode="json")
+
         items_appearance = OptionalConfig("items_appearance", ItemsAppearanceConfig)
 
         @property
@@ -592,14 +601,15 @@ class CompiledUniverse:
         for family in scoped_families(False):
             if family.verify_on_export:
                 field = family.hash_field(False)
-                pack_stamps[field] = family.hash(self._family_values[family.key], HashContext({}, {}, None, None), level=False)
+                pack_stamps[field] = family.hash(self._family_values[family.key], HashContext({}, {}, None, None, {}), level=False)
         for name, level in self._all_levels.items():
             expected: FamilyHashes = {}
+            context = HashContext({}, level.level_expressions, name, None, level.reward_program.written_as)
             for family in scoped_families(True):
                 if not family.verify_on_export:
                     continue
                 field = family.hash_field(True)
-                digest = family.hash(level.family_values[family.key], HashContext({}, level.level_expressions, name, None), level=True)
+                digest = family.hash(level.family_values[family.key], context, level=True)
                 expected[field] = digest
                 if family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
                     pack_field = family.hash_field(False)
@@ -617,7 +627,7 @@ class CompiledUniverse:
                             break
                 if getattr(level.settings, setting) != declared:
                     raise ValueError(f"Compiled universe level {name!r} {setting} disagrees with its declaration")
-            bind_progress_measure(level.family_values, expected, name)
+            bind_progress_measure(level.family_values, expected, context)
             _require_hashes(level.family_hashes, expected, prefix=f"all_levels.{name}.")
         _require_hashes(self._family_hashes, pack_stamps, prefix="")
 
@@ -679,7 +689,7 @@ class CompiledUniverse:
         selected = replace(
             level,
             family_values={**level.family_values, family.key: run},
-            family_hashes={**level.family_hashes, field: family.hash(run, HashContext({}, {}, level_name, None), level=True)},
+            family_hashes={**level.family_hashes, field: family.hash(run, HashContext({}, {}, level_name, None, {}), level=True)},
         )
         return replace(self, _all_levels={**self._all_levels, level_name: selected})
 
@@ -775,6 +785,7 @@ class CompiledUniverse:
             validate_stored_commands,
         )
         from townlet.universe.compilers.effects import EffectsCompiler, level_command_prefixes
+        from townlet.universe.compilers.functions import pack_functions, pack_programs
         from townlet.universe.compilers.metadata import SCHEMA_VERSION, MetadataCompiler
         from townlet.universe.compilers.observation import ObservationCompiler, declared_traits
         from townlet.universe.compilers.vfs import VFSCompiler, compile_item_spawn_conditions
@@ -810,6 +821,7 @@ class CompiledUniverse:
         clocks = collect_clock_periods(
             variables,
             _required_mapping(payload, "variables")["declarations"],
+            functions=pack_functions(pack_values, source_map, Path(".") if experiment_dir is None else experiment_dir),
             at=lambda pointer: Origin.synthetic(f"variables.{pointer}", pointer),
             errors=clock_errors,
         )
@@ -850,6 +862,10 @@ class CompiledUniverse:
             root=experiment_dir,
         )
         sources = expression_sources(expression_profiles)
+        try:
+            pack_programs(declarations.function_library, sources)
+        except CompilationError as exc:
+            raise ValueError(f"Compiled universe cache field 'functions' cannot be rebuilt: {exc}") from exc
         items = declarations.items
         time_enabled = stratum.temporal_support == "enabled"
         effects_compiler = EffectsCompiler()
@@ -974,7 +990,9 @@ class CompiledUniverse:
             for product, program in (("practice_program", practice_program), ("candidate_program", candidate_program)):
                 require_product(meta[product], None if program is None else program.to_plain(), field_name=f"{level_field}.{product}")
             appearance = level.items_appearance
-            context = HashContext(checked.sites, checked.levels[name], name, level_schedule.transition_rule_program)
+            context = HashContext(
+                checked.sites, checked.levels[name], name, level_schedule.transition_rule_program, reward_program.written_as
+            )
             hashes = level_hashes(values, context)
             for family in scoped_families(True):
                 if family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL and family.key not in replacements:
@@ -1096,7 +1114,7 @@ class CompiledUniverse:
             elif not isinstance(value, str) or not value:
                 raise ValueError(f"Compiled metadata.{field} requires a nonempty string. Recompile the config pack.")
         metadata = UniverseMetadata(**{**stored_metadata, **universe_summary})
-        computed_pack_hashes = pack_hashes(pack_values, HashContext(checked.sites, checked.pack_operands, None, None))
+        computed_pack_hashes = pack_hashes(pack_values, HashContext(checked.sites, checked.pack_operands, None, None, {}))
         _require_hashes(stored_pack_hashes, computed_pack_hashes, prefix="")
         compiled = CompiledUniverse(
             metadata=metadata,

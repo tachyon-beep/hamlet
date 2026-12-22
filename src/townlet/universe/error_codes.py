@@ -91,6 +91,11 @@ class ErrorCode(StrEnum):
     UAC_RES_MEASURE = "UAC-RES-MEASURE"
     UAC_RES_PRESENTATION = "UAC-RES-PRESENTATION"
     UAC_STATIC_WRITE = "UAC-STATIC-WRITE"
+    FUNCTION_DECLARATION = "FUNCTION-DECLARATION"
+    FUNCTION_BODY = "FUNCTION-BODY"
+    FUNCTION_CALL = "FUNCTION-CALL"
+    FUNCTION_WRITES = "FUNCTION-WRITES"
+    FUNCTION_RECURSION = "FUNCTION-RECURSION"
     PRACTICE = "PRACTICE"
     PRACTICE_SETTING_WRITE = "PRACTICE-SETTING-WRITE"
     CANDIDATE = "CANDIDATE"
@@ -182,6 +187,11 @@ _HELP = {
     ErrorCode.ARENA_PLACEMENT_ROSTER: "affordances",
     ErrorCode.AFFORDANCE_VOCAB_MISMATCH: "affordances",
     ErrorCode.AFFORDANCE_HINT: "affordances",
+    ErrorCode.FUNCTION_DECLARATION: "functions",
+    ErrorCode.FUNCTION_BODY: "functions",
+    ErrorCode.FUNCTION_CALL: "functions",
+    ErrorCode.FUNCTION_WRITES: "functions",
+    ErrorCode.FUNCTION_RECURSION: "functions",
     ErrorCode.PRACTICE: "practice-and-candidates",
     ErrorCode.PRACTICE_SETTING_WRITE: "practice-and-candidates",
     ErrorCode.CANDIDATE: "practice-and-candidates",

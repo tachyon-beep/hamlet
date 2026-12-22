@@ -19,11 +19,12 @@ from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
+from townlet.config.functions_config import FunctionsConfig
 from townlet.config.groups_config import GroupsConfig, WorldVariablesConfig
 from townlet.config.items_config import SPAWN_SEMANTICS_VERSION, AuthoredItemsConfig, ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import AuthoredLevelConfig
-from townlet.config.measures_config import MeasuresConfig
+from townlet.config.measures_config import FinalExpression, MeasureConfig, MeasuresConfig
 from townlet.config.practice_config import PracticeConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
@@ -130,6 +131,7 @@ def lowered_items(values: FamilyValues) -> ItemsCatalogConfig | None:
 
 
 PACK_EFFECTS = OptionalConfig("effects", EffectsConfig)
+PACK_FUNCTIONS = OptionalConfig("functions", FunctionsConfig)
 AUTHORED_LEVEL = RequiredConfig("level", AuthoredLevelConfig)
 LEVEL_ARENA = OptionalConfig("arena", ArenaConfig)
 LEVEL_MEASURES = OptionalConfig("measures", MeasuresConfig)
@@ -197,6 +199,8 @@ class HashContext:
     level_name: str | None
     #: The level's lowered rule program: the ``rules`` identity (None outside a level).
     rule_program: VTCTransitionRuleProgram | None
+    #: What a drive or learner expression that calls a function stands for (``CompiledRewards.written_as``).
+    texts: Mapping[str, str]
 
 
 @dataclass(frozen=True)
@@ -256,7 +260,8 @@ class Family[M: BaseModel]:
         if level:
             assert ctx.level_name is not None, f"level-scope {self.key} identity needs its level"
             scoped = f"levels/{ctx.level_name}/{scoped}"
-        operands = {key: expr for key, expr in chain(ctx.shared.items(), ctx.level.items()) if key.startswith(scoped)}
+        operands: dict[str, Expr | str] = {key: text for key, text in ctx.texts.items() if key.startswith(scoped)}
+        operands.update({key: expr for key, expr in chain(ctx.shared.items(), ctx.level.items()) if key.startswith(scoped)})
         projected: object = value
         if self.project_identity is not None:
             projected = self.project_identity(value, ctx)
@@ -552,6 +557,15 @@ FAMILIES: tuple[Family[Any], ...] = (
         Role.GATES_RESUME,
         validate_input=_check_traits,
     ),
+    # Each expression's identity already holds what its calls mean, so a name or a file moves no hash.
+    Family(
+        "functions",
+        FunctionsConfig,
+        Scope.PACK,
+        False,
+        Catalog({"functions": _field("name")}, frozenset({"version"}), frozenset()),
+        Role.NONE,
+    ),
     Family("action_labels", CustomActionLabels, Scope.PACK, False, SINGLETON, Role.NONE, validate_input=_label_collisions),
     Family("presentation", PresentationConfig, Scope.PACK, False, SINGLETON, Role.NONE),
     Family("level", AuthoredLevelConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME, lower=_lower_level, verify_on_export=True),
@@ -692,19 +706,31 @@ def _scope_hashes(values: FamilyValues, ctx: HashContext, *, level: bool) -> Fam
     }
 
 
-def bind_progress_measure(values: FamilyValues, hashes: FamilyHashes, level_name: str | None) -> None:
+def measure_as_written(measure: MeasureConfig, name: str, level_name: str | None, checked: Mapping[str, Expr]) -> MeasureConfig:
+    """The measure with what its expressions stand for, so that moving a formula into a function changes nothing."""
+    key = f"levels/{level_name}/measures:{name}"
+    select, source = checked[f"{key}.select"], measure.source
+    if select.written_as is not None:
+        measure = measure.model_copy(update={"select": select.written_as})
+    if isinstance(source, FinalExpression) and (text := checked[f"{key}.source.expression"].written_as) is not None:
+        measure = measure.model_copy(update={"source": source.model_copy(update={"expression": text})})
+    return measure
+
+
+def bind_progress_measure(values: FamilyValues, hashes: FamilyHashes, ctx: HashContext) -> None:
     """Only the selected declaration feeds training. Reporting-only changes allow resume."""
     selected = AUTHORED_LEVEL.read(values).progress_measure
     if selected is not None:
         measures = LEVEL_MEASURES.read(values)
         if measures is None or selected not in measures.measures:
-            raise ValueError(f"Missing progress_measure {selected!r} for level {level_name!r}")
-        hashes["level_hash"] = identity((hashes["level_hash"], measures.measures[selected]))
+            raise ValueError(f"Missing progress_measure {selected!r} for level {ctx.level_name!r}")
+        measure = measure_as_written(measures.measures[selected], selected, ctx.level_name, ctx.level)
+        hashes["level_hash"] = identity((hashes["level_hash"], measure))
 
 
 def level_hashes(values: FamilyValues, ctx: HashContext) -> FamilyHashes:
     hashes = _scope_hashes(values, ctx, level=True)
-    bind_progress_measure(values, hashes, ctx.level_name)
+    bind_progress_measure(values, hashes, ctx)
     return hashes
 
 

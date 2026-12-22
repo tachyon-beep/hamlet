@@ -23,7 +23,7 @@ Design:
 """
 
 import math
-from collections.abc import Mapping, Set
+from collections.abc import Callable, Mapping, Set
 
 from townlet.world.expression.ast_nodes import (
     ASTNode,
@@ -82,6 +82,8 @@ class TypeChecker(ASTVisitor):
         self.index_widths: dict[int, int | None] = {}
         self._read_widths: Mapping[str, int] = {}
         self._facts: FunctionFacts | None = None
+        #: Appended to each issue: where its node was authored, when not in the text being checked.
+        self.place: Callable[[ASTNode], str] = lambda node: ""
 
     def check(self, node: ASTNode) -> str:
         """Type check an AST and return inferred type.
@@ -116,6 +118,8 @@ class TypeChecker(ASTVisitor):
         ranks: dict[int, int] = {}
 
         def infer(current: ASTNode) -> str | None:
+            if id(current) in inferred:
+                return inferred[id(current)]
             refused = isinstance(current, Variable) and current.name in refused_reads
             if isinstance(current, PathAccess):
                 refused = ".".join(current.segments) in refused_reads
@@ -147,7 +151,7 @@ class TypeChecker(ASTVisitor):
                     ranks[id(current)] = rank
                 except TypeCheckError as error:
                     result = None
-                    issues.append((error.code, str(error)))
+                    issues.append((error.code, f"{error}{self.place(current)}"))
             inferred[id(current)] = result
             return result
 
@@ -289,6 +293,8 @@ class TypeChecker(ASTVisitor):
         if result.startswith("tensor") and a is not None and b is not None and 1 in (a, b):
             # Tensor selection broadcasts singleton element axes within each row.
             return max(a, b)
+        if left[1] != right[1] and result in VectorTypes and (a is None or b is None):
+            raise VectorWidthError(f"'{name}' needs two vectors of one known width, got {left[1]} and {right[1]}")
         return common_width(name, a, b)
 
     def visit_function_call(self, node: FunctionCall) -> str:
