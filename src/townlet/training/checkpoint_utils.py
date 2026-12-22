@@ -232,7 +232,8 @@ def _validate_checkpoint_format_version(checkpoint: Mapping[str, Any]) -> None:
             f"Unsupported checkpoint version: {version}\nExpected version {CHECKPOINT_FORMAT_VERSION}. "
             "The current format requires event-scoped command draws and consumer-snapshot VFS expressions. "
             f"Recorded expression semantics: {checkpoint.get('expression_semantics')!r}. Expected {EXPRESSION_SEMANTICS_VERSION!r}, "
-            "in which each `parallel` branch reads the values its group was entered with. "
+            "in which each `parallel` branch reads the values its group was entered with and an effect hook reads "
+            "`elapsed_ticks` and `duration_remaining` as exact ints. "
             "Use the matching version to inspect the original run. Please retrain from scratch."
         )
 
@@ -248,7 +249,8 @@ def _validate_expression_semantics(checkpoint: Mapping[str, Any]) -> None:
     if type(recorded) is not str or recorded != EXPRESSION_SEMANTICS_VERSION:
         raise ValueError(
             f"Checkpoint expression semantics {recorded!r} are incompatible. Expected {EXPRESSION_SEMANTICS_VERSION!r}. "
-            "The same declarations now evaluate differently. Continue this run with the release that wrote it."
+            "The same declarations now evaluate differently: an effect hook reads `elapsed_ticks` and `duration_remaining` as exact ints, "
+            "and each `parallel` branch reads the values its group was entered with. Continue this run with the release that wrote it."
         )
 
 

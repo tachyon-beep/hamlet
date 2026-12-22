@@ -31,6 +31,9 @@ __all__ = [
     "SpawnRefusal",
 ]
 
+MAX_ELAPSED_TICKS = (1 << 63) - 1
+"""The highest count an int64 expression operand can hold."""
+
 
 class NullItemManager:
     """Fallback ItemManager to satisfy ExecutionContext when items are disabled."""
@@ -825,6 +828,12 @@ class EffectManager:
             if not self.is_active(effect, index=index):
                 # A hook can replace its own instance. It cannot expire twice.
                 continue
+            if effect.elapsed_ticks >= MAX_ELAPSED_TICKS:
+                # Renewals can outlast the count. Refuse before changing either counter, whether or not a hook reads it.
+                raise OverflowError(
+                    f"Effect {effect.effect_id!r} in world {effect.world} cannot advance at tick {self.current_step}: "
+                    f"it has already been active for {effect.elapsed_ticks} ticks, the most `elapsed_ticks` can count"
+                )
             effect.duration_remaining -= 1
             effect.elapsed_ticks += 1
             if effect.duration_remaining <= 0:

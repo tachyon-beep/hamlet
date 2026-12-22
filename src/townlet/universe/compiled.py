@@ -278,7 +278,8 @@ from townlet.world.expression.checked import Expr, Origin
 # 1.99 binds independent command branches, bounded delivery and source-row transition reads.
 # 1.100 stores the declared execution limits in the effects declaration. An older artifact
 # ran under engine constants, so rebuild it from a pack that declares them.
-COMPILED_SCHEMA_VERSION = "1.100"
+# 1.101 types an effect hook's elapsed and remaining ticks as int. An older hook was checked against floats.
+COMPILED_SCHEMA_VERSION = "1.101"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -1227,7 +1228,8 @@ def _validate_compiled_schema_version(payload: Mapping[str, Any], *, source: str
             f"Compiled universe schema mismatch for {source}: "
             f"found '{schema_version}', expected '{COMPILED_SCHEMA_VERSION}'. "
             f"Expression semantics are now {EXPRESSION_SEMANTICS_VERSION!r}: each `parallel` branch reads the values its group "
-            "was entered with, not an earlier sibling's writes. "
+            "was entered with, not an earlier sibling's writes, and an effect hook reads `elapsed_ticks` and `duration_remaining` "
+            "as exact ints. "
             "Check world layouts, event stops, brain reward bindings, measure selection and explicit payment rules. "
             "For packs predating 0.2.1 also migrate level.yaml, Q head settings and structure and item tokens. "
             "Recompile the config pack with `python -m townlet.universe compile <config_dir>`."

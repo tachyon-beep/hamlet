@@ -89,8 +89,9 @@ ENGINE_TICK = "tick"
 ENGINE_AGENT_ID = "agent_id"
 """The acting agent's row, served to transition writes and rules."""
 
-EFFECT_LOCALS: dict[str, str] = {"intensity": "float", "elapsed_ticks": "float", "duration_remaining": "float"}
-"""The names an active effect binds while its pipeline runs, with their expression types."""
+EFFECT_LOCALS: dict[str, str] = {"intensity": "float", "elapsed_ticks": "int", "duration_remaining": "int"}
+"""The names an active effect binds while its pipeline runs, with their expression types. The checker
+proves a hook against these and the executor stores each reading in the same type's dtype."""
 
 ENTITY_SELF = "self"
 ENTITY_TARGET = "target"

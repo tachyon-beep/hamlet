@@ -104,10 +104,14 @@ Simple identifiers reference values from the execution context. Besides declared
 and the engine names `tick` and `agent_id`, an active effect's pipeline binds three locals:
 
 ```
-intensity           # the effect's intensity (effects only)
-elapsed_ticks       # ticks the effect has been active (effects only)
-duration_remaining  # ticks left before it expires (effects only)
+intensity           # float: the effect's intensity (effects only)
+elapsed_ticks       # int: ticks the effect has been active (effects only)
+duration_remaining  # int: ticks left before it expires (effects only)
 ```
+
+The two counters are exact integers, so they follow the [integer rules](#arithmetic-operators).
+See [effect counters](effects.md#effect-counters) for when each moves and how to mix one with
+floats.
 
 An effect's `duration` expression can use the incoming `intensity`.
 The hook counters become available when the effect runs. A [`let`
@@ -1182,7 +1186,7 @@ Fix: Use comparison first: (energy > 0.5) and (health > 0.5)
 **Branch type mismatch:**
 ```
 Expression: if energy < 0.2 then 1 else 0.5
-Error: If branches must have same type. Got int (true) and float (false)
+Error: If branches must have same type. Got int (true) and float (false). Multiply the int by 1.0 to make it a float
 
 Fix: Make both branches same type: if energy < 0.2 then 1.0 else 0.5
 ```
@@ -1207,8 +1211,8 @@ schema = {
     "energy": "float",
     "health": "float",
     "intensity": "float",
-    "elapsed_ticks": "float",
-    "duration_remaining": "float",
+    "elapsed_ticks": "int",
+    "duration_remaining": "int",
 }
 ```
 

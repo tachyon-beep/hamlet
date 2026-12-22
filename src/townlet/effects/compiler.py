@@ -33,6 +33,7 @@ from townlet.world.expression.functions import REQUIRES_RANDOM
 from townlet.world.expression.proofs import calls_requiring, world_local_at_every_level
 from townlet.world.expression.references import ENTITY_NAMES, RESERVED_NAMES
 from townlet.world.expression.type_checker import TypeCheckError
+from townlet.world.expression.types import numeric_pair_hint
 
 __all__ = ["CommandCompileError", "CommandCompiler", "link_parallel"]
 
@@ -331,7 +332,10 @@ class CommandCompiler:
             # Verify type matches target path
             target_type = schema[path]
             if value_type != target_type:
-                raise TypeCheckError(f"Type mismatch for path '{path}': expected {target_type}, got {value_type}")
+                hint = ""
+                if target_type == "float":
+                    hint = numeric_pair_hint(target_type, value_type)
+                raise TypeCheckError(f"Type mismatch for path '{path}': expected {target_type}, got {value_type}{hint}")
 
             return replace(
                 node, path=path, value_ast=value_ast, value_expr=None, draw_sites=sites.expression("value", checked_expr, node.type, path)
@@ -530,7 +534,8 @@ class CommandCompiler:
                 checked_expr = self._checked(when_expr, binding, f"{origin}.cases[{case_index}].when")
                 when_ast, when_type = self._lower(checked_expr)
                 if when_type != switch_type:
-                    raise TypeCheckError(f"SWITCH case type mismatch: switch is {switch_type}, case is {when_type}")
+                    hint = numeric_pair_hint(switch_type, when_type)
+                    raise TypeCheckError(f"SWITCH case type mismatch: switch is {switch_type}, case is {when_type}{hint}")
                 if calls_requiring(checked_expr.ast, REQUIRES_RANDOM):
                     draws[f"case[{case_index}]"] = switch.next("when", checked_expr.ast)
                 compiled_body = self._compile_children(

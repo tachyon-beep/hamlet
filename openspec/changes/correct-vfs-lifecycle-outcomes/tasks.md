@@ -32,9 +32,9 @@ in each affected change.
 
 ## 5. R5 · Expose exact effect ticks
 
-- [ ] 5.1 Change hook local types, binding and integer comparison together. Exercise both counters at 16,777,216 and 16,777,217 through authored hooks. Confirm an out-of-range result fails with the responsible expression and world.
-- [ ] 5.2 Preserve [renewal and expiry](specs/effect-time-readings/spec.md), interrupt ordering, replacement safety, real division and float intensity. Check the pre-decrement reading, the single final hook at zero and overflow when advancing a renewed timer even without another read.
-- [ ] 5.3 Align expression and effect references and affected packs. Check compiler and loader agreement on integer locals, incompatible old artifacts and any resulting VFS and effect identity changes.
+- [x] 5.1 Change hook local types, binding and integer comparison together. Exercise both counters at 16,777,216 and 16,777,217 through authored hooks. Confirm an out-of-range result fails with the responsible expression and world.
+- [x] 5.2 Preserve [renewal and expiry](specs/effect-time-readings/spec.md), interrupt ordering, replacement safety, real division and float intensity. Check the pre-decrement reading, the single final hook at zero and overflow when advancing a renewed timer even without another read.
+- [x] 5.3 Align expression and effect references and affected packs. Check compiler and loader agreement on integer locals, incompatible old artifacts and any resulting VFS and effect identity changes.
 
 ## 6. R6 · Report committed completions
 

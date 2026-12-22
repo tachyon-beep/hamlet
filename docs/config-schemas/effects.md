@@ -436,7 +436,8 @@ and world. Syntax errors and unavailable names fail at compile time.
 On spawn, both total and remaining ticks take this count and `elapsed_ticks` starts at zero.
 Each effects tick runs `on_tick`, reduces the remaining count by one, and increases
 `elapsed_ticks` by one. When the count reaches zero, `on_despawn` runs and the instance
-leaves. A duration of one therefore allows one `on_tick` execution.
+leaves. A duration of one therefore allows one `on_tick` execution. See
+[effect counters](#effect-counters) for what each hook reads.
 
 - `stack` gives each instance its own count.
 - `renew` evaluates the duration again with the incoming intensity. It replaces both
@@ -445,6 +446,37 @@ leaves. A duration of one therefore allows one `on_tick` execution.
 - `merge` adds intensity to the live instance and keeps its timer without evaluating duration.
 - `replace` evaluates the new duration before interrupting the old instance. An invalid
   count leaves the old instance intact.
+
+##### Effect counters
+
+`elapsed_ticks` and `duration_remaining` are exact `int` values in every hook, on a fresh
+compile and from a loaded artifact. `intensity` stays a `float`. For an effect of duration 3:
+
+| Hook | `elapsed_ticks` | `duration_remaining` |
+| --- | --- | --- |
+| First `on_tick` | 0 | 3 |
+| Last `on_tick` | 2 | 1 |
+| `on_despawn` | 3 | 0 |
+
+`on_tick` reads both counts before they move. A renewal sets the remaining count to the new
+duration and leaves the elapsed count alone. `on_interrupt` reads the departing instance's counts.
+
+The [integer rules](expressions.md#arithmetic-operators) apply to both counters. `+`, `-`, `*`,
+`%` and `**` between ints stay exact, and a result beyond int64 raises
+`ExpressionDomainError` with the effect, source line, expression and world. `/` is real
+division and gives a float, as does any operation with a float operand. In particular:
+
+- A write needs the target's own type. To write a count into a `scalar`, make it a float with
+  `1.0 * elapsed_ticks`. To keep the exact count, declare the target `type: int`.
+- Both branches of `if ... then ... else ...`, and a `switch` and its cases, need one type:
+  `if done then 0 else duration_remaining`, or `when: "5"` for `switch: "elapsed_ticks"`.
+- Give a decaying power a float base. `0.9 ** elapsed_ticks` and `2.0 ** -elapsed_ticks` are
+  floats, while `2 ** -elapsed_ticks` is outside the integer domain from the second tick.
+- A `delay` can use a counter directly, for example `delay: "duration_remaining - 1"`.
+
+Repeated renewals can keep one instance alive for any number of ticks. The elapsed count stops
+at 9,223,372,036,854,775,807, the largest int64. The effects tick that would pass it raises
+`OverflowError` with the effect, world and tick, whether or not a hook reads the counter.
 
 **Episode boundary**: effects are episode-scoped. `env.reset()` discards them before anything
 in the new episode can spawn: every global, agent, item and affordance effect is discarded,
@@ -1042,7 +1074,7 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 - `sin(x)`, `cos(x)`: Trigonometric functions
 
 **Variables Available in Expressions**:
-- `intensity`, `elapsed_ticks`, `duration_remaining`: the active effect's locals (an
+- `intensity` (float), `elapsed_ticks` and `duration_remaining` (exact ints): the active effect's locals (an
   interaction has no active effect, so they refuse there)
 - Variables (meters included) by bare id, the bound item's state as `item.<name>`
 
@@ -2072,6 +2104,9 @@ Available: ['energy', 'health', ...]
 TypeCheckError: Type mismatch for path 'energy':
 expected float, got bool
 ```
+
+An int written to a float variable is refused too. Multiply it by 1.0, as in
+`1.0 * elapsed_ticks`.
 
 **Expression Syntax Error**:
 ```

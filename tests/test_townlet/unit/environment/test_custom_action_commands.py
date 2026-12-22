@@ -361,7 +361,7 @@ def test_check_restores_a_delayed_command_bound_to_the_live_effect(tmp_path: Pat
     from townlet.environment.viewer_world import ViewerWorld
     from townlet.universe.behavior_check import _apply, _restore_branch, _world_state, check
 
-    timer = _effect("timer", "renew", [{"delay": "2", "do": [{"modify": "apples", "value": "elapsed_ticks"}]}])
+    timer = _effect("timer", "renew", [{"delay": "2", "do": [{"modify": "apples", "value": "1.0 * elapsed_ticks"}]}])
     universe = _compile(_pack(tmp_path, [{**_spawn("timer"), "target": "target"}], effects=(timer,), temporal=True))
 
     def viewer():

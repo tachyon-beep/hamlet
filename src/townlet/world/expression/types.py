@@ -66,6 +66,13 @@ def branch_type(left: str, right: str) -> str | None:
     return None
 
 
+def numeric_pair_hint(left: str, right: str) -> str:
+    """How to make an int and a float agree where a refusal needs one type. Empty for any other pair."""
+    if {left, right} == Numeric:
+        return ". Multiply the int by 1.0 to make it a float"
+    return ""
+
+
 def binary_type(op: OperatorType, left_type: str, right_type: str) -> str:
     # Helper to check if type is numeric (int or float)
     def is_numeric(t: str) -> bool:
@@ -163,7 +170,7 @@ def if_type(condition: str, left: str, right: str) -> str:
         raise TypeCheckError(f"If condition must be bool, got {condition}")
     unified = branch_type(left, right)
     if left == "str" or right == "str" or unified is None or (left != right and {left, right} <= {"int", "float"}):
-        raise TypeCheckError(f"If branches must have same type. Got {left} (true) and {right} (false)")
+        raise TypeCheckError(f"If branches must have same type. Got {left} (true) and {right} (false){numeric_pair_hint(left, right)}")
     return unified
 
 

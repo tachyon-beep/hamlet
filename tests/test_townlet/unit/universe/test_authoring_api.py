@@ -209,7 +209,7 @@ def test_payload_schemas_never_add_a_second_wrapper_or_offer_compiler_products()
         (
             "effect_hook",
             "wear_and_tear",
-            {"item.condition": "float", "intensity": "float", "elapsed_ticks": "float", "duration_remaining": "float"},
+            {"item.condition": "float", "intensity": "float", "elapsed_ticks": "int", "duration_remaining": "int"},
             {"item.freshness", "item.durability"},
         ),
         (

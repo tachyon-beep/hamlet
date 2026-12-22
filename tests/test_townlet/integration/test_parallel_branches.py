@@ -427,7 +427,7 @@ def test_an_artifact_from_before_the_change_is_refused_naming_the_semantics(copy
         _use_earlier_semantics(earlier)
         earlier.setattr(compiled_module, "COMPILED_SCHEMA_VERSION", "1.98")
         payload = compile_pack(copying_pack).to_dict()
-    with pytest.raises(ValueError, match="schema mismatch.*1.98.*Expression semantics.*consumer-snapshot-v2.*`parallel` branch"):
+    with pytest.raises(ValueError, match="schema mismatch.*1.98.*Expression semantics.*consumer-snapshot-v3.*`parallel` branch"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -446,7 +446,7 @@ def test_the_selected_level_identity_gate_names_both_semantics(copying_pack: Pat
     current = stamped(universe)
     assert {key for key, value in current.items() if prior[key] != value} == {"vfs_hash", "expression_semantics"}
     assert checkpoint_utils.assert_checkpoint_identity(current, universe, LEVEL)
-    with pytest.raises(ValueError, match="expression semantics 'consumer-snapshot-v1'.*Expected 'consumer-snapshot-v2'"):
+    with pytest.raises(ValueError, match="expression semantics 'consumer-snapshot-v1'.*Expected 'consumer-snapshot-v3'"):
         checkpoint_utils.assert_checkpoint_identity(prior, universe, LEVEL)
 
 
@@ -470,5 +470,5 @@ def test_a_run_trained_under_earlier_semantics_cannot_resume(
                 earlier.setattr(module, "CHECKPOINT_FORMAT_VERSION", 39)
         train(1)
     reason = "Unsupported checkpoint version: 39" if checkpoint_format == "39" else "Checkpoint expression semantics"
-    with pytest.raises(ValueError, match=f"(?s){reason}.*'consumer-snapshot-v1'.*Expected 'consumer-snapshot-v2'"):
+    with pytest.raises(ValueError, match=f"(?s){reason}.*'consumer-snapshot-v1'.*Expected 'consumer-snapshot-v3'"):
         train(2)

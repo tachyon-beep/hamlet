@@ -18,7 +18,8 @@ if TYPE_CHECKING:
 # v2 includes the entry snapshot of parallel commands (including their
 # immediate hooks) and source-bound action reads. Gate resume and comparison
 # even when the declarations and random draw addresses are unchanged.
-EXPRESSION_SEMANTICS_VERSION = "consumer-snapshot-v2"
+# v3 reads an effect's elapsed and remaining ticks as exact integers.
+EXPRESSION_SEMANTICS_VERSION = "consumer-snapshot-v3"
 
 
 def compute_variable_schema_hash(variables: Iterable[VariableDef], item_profiles: Mapping[str, CompiledItemProfile]) -> str:

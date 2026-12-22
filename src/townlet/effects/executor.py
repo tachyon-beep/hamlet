@@ -33,7 +33,7 @@ from townlet.vfs.storage_dtype import storage_dtype
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
-from townlet.world.expression.domain import ExpressionDomainError
+from townlet.world.expression.domain import ExpressionDomainError, Typed
 from townlet.world.expression.evaluator import Evaluator, FoldedEvaluator
 from townlet.world.expression.frame import Frame
 
@@ -65,12 +65,24 @@ def _evaluator(context: ExecutionContext, row: ExprExecutionContext) -> Evaluato
     return FoldedEvaluator(row.frame, row, context.vfs_registry.program_literals)
 
 
+def _check_operand(evaluator: Evaluator, result: Typed, context: ExecutionContext, site: str) -> None:
+    """Refuse a value outside its domain in a live world. An operand of a hook, or of work it delayed, names its effect."""
+    if result.poison is None:
+        return
+    world = context.world_row()
+    if not context.row_is_live(world):
+        return
+    try:
+        evaluator.check_live(result, site=site, live=None, world_offset=world)
+    except ExpressionDomainError as error:
+        if context.effect is None:
+            raise
+        raise ExpressionDomainError(f"effect {context.effect.effect_id!r} {site}", error.worlds, *error.details) from None
+
+
 def _row_operand(evaluator: Evaluator, node: ASTNode, context: ExecutionContext, site: str) -> Any:
     result = evaluator.evaluate(node)
-    if result.poison is not None:
-        world = context.world_row()
-        if context.row_is_live(world):
-            evaluator.check_live(result, site=site, live=None, world_offset=world)
+    _check_operand(evaluator, result, context, site)
     return result.value if isinstance(result.value, str) else result.value[0]
 
 
@@ -258,10 +270,7 @@ class CommandExecutor:
         eval_ctx = self._make_eval_context(context, effect=context.effect, draw_site=command.draw_sites.get("value"))
         evaluator = _evaluator(context, eval_ctx)
         result = evaluator.evaluate(command.value_ast)
-        if result.poison is not None:
-            world = context.world_row()
-            if context.row_is_live(world):
-                evaluator.check_live(result, site=f"let {command.path}", live=None, world_offset=world)
+        _check_operand(evaluator, result, context, f"let {command.path}")
         assert isinstance(result.value, torch.Tensor)
         self._scopes[-1][command.path] = (result.kind, eval_ctx.frame.settle(result.value, result.rank))
 
@@ -820,7 +829,7 @@ class CommandExecutor:
 
     def _make_eval_context(self, context: ExecutionContext, effect: Any | None, *, draw_site: str | None) -> ExprExecutionContext:
         read_context: ReadContext
-        counters: dict[str, float] = {}
+        counters: dict[str, int | float] = {}
         if effect is not None:
             read_context = EFFECT_PIPELINE
             counters.update(intensity=effect.intensity, elapsed_ticks=effect.elapsed_ticks, duration_remaining=effect.duration_remaining)
@@ -834,7 +843,7 @@ class CommandExecutor:
     def _bind_eval_context(
         context: ExecutionContext,
         read_context: ReadContext,
-        counters: dict[str, float],
+        counters: dict[str, int | float],
         lets: dict[str, tuple[str, torch.Tensor]],
         draw_site: str | None,
     ) -> ExprExecutionContext:
@@ -872,7 +881,7 @@ class CommandExecutor:
                 bounds.update({f"item.{name}": bound for name, bound in registry.item_bounds[profile].items()})
         bind_branch_reads(context, values)
         for name, counter in counters.items():
-            values[name] = torch.tensor([counter], device=device, dtype=torch.float32)
+            values[name] = torch.tensor([counter], device=device, dtype=storage_dtype(read_context.locals[name]))
         if lets:
             read_context = replace(read_context, locals={**read_context.locals, **{name: kind for name, (kind, _) in lets.items()}})
             values.update({name: value for name, (_, value) in lets.items()})
